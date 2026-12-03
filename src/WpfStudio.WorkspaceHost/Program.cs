@@ -24,9 +24,10 @@ try
     // would otherwise wait for ever, holding the workspace folder as its working directory.
     try { await connected.WaitAsync(TimeSpan.FromMinutes(3), cancellation.Token); }
     catch (TimeoutException) { Console.Error.WriteLine("No client connected; the language worker is exiting."); return 1; }
-    using var engine = new WorkspaceEngine();
     // Every request is timed, and the IDE is told of the slow ones over the same connection, beside the workspace protocol.
+    // The engine times the stages inside them on the same monitor, so one report shows both.
     var perf = new PerfMonitor("worker");
+    using var engine = new WorkspaceEngine(perf);
     using var diagnostics = new WorkerDiagnostics(perf);
     using var rpc = new TimedJsonRpc(pipe, perf);
     rpc.AddLocalRpcTarget(engine);

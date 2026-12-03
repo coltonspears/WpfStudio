@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis;
 using WpfStudio.Contracts;
+using WpfStudio.Contracts.Diagnostics;
 using WpfStudio.Workspace.Xaml;
 
 namespace WpfStudio.Workspace;
@@ -71,6 +72,8 @@ public sealed partial class WorkspaceEngine
     private async Task EnsurePageProjectionAsync(CancellationToken token)
     {
         lock (_gate) if (!_pages.Pending || _pages.Authored is null) return;
+        // Every semantic request comes through here, so this is how long requests stood behind the projection, building it or not.
+        long held = PerfMonitor.Now;
         await _pages.BuildGate.WaitAsync(token).ConfigureAwait(false);
         try
         {
@@ -90,8 +93,11 @@ public sealed partial class WorkspaceEngine
                         _documents.Text(item.Path) ?? _pages.Texts.GetValueOrDefault(item.Path) ?? "")).ToArray();
                 }
                 // The usual edit to a page changes nothing it declares, and then the last result stands for all but that page's text.
-                var result = (previous is null ? null : await XamlPageSemanticProjection.TryUpdateAsync(previous, inputs, token).ConfigureAwait(false))
-                    ?? await XamlPageSemanticProjection.BuildAsync(authored, inputs, token).ConfigureAwait(false);
+                long started = PerfMonitor.Now;
+                var updated = previous is null ? null : await XamlPageSemanticProjection.TryUpdateAsync(previous, inputs, token).ConfigureAwait(false);
+                var result = updated ?? await XamlPageSemanticProjection.BuildAsync(authored, inputs, token).ConfigureAwait(false);
+                _perf?.RecordSince(PerfAreas.WorkerStep, updated is null ? "XAML page projection: full build" : "XAML page projection: page update", started,
+                    inputs.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " pages");
                 token.ThrowIfCancellationRequested();
                 lock (_gate)
                 {
@@ -108,12 +114,17 @@ public sealed partial class WorkspaceEngine
                 }
             }
         }
-        finally { _pages.BuildGate.Release(); }
+        finally
+        {
+            _pages.BuildGate.Release();
+            _perf?.RecordSince(PerfAreas.Wait, "a request, for the XAML page projection", held);
+        }
     }
 
     private async Task<DocumentUpdateResult> UpdateXamlProjectionDocumentAsync(UpdateDocumentRequest request, CancellationToken token)
     {
         string path = Path.GetFullPath(request.Path);
+        bool changed;
         lock (_gate)
         {
             if (!_ownership.Owners.ContainsKey(path)) return new(false, request.Version, []);
@@ -128,12 +139,16 @@ public sealed partial class WorkspaceEngine
             // Rebuilding here needlessly invalidates concurrent hover/F12.
             string? previousText = _documents.Text(path) ?? _pages.Texts.GetValueOrDefault(path);
             bool clearedReadStatus = _pages.ReadStatuses.Remove(path);
-            if (previousText != request.Text || clearedReadStatus)
+            changed = previousText != request.Text || clearedReadStatus;
+            if (changed)
             {
                 _pages.Invalidate();
                 SemanticsChanged();
             }
             _documents.Set(path, request.Version, request.Text);
+            // Nor does it wait for a build that another request started: what this page declares is already in place, and the
+            // analyses that need the projection wait for it themselves. Waiting here held the IDE's edit queue for the whole build.
+            if (!changed && !request.Analyze) return new(true, request.Version, []);
         }
         await EnsurePageProjectionAsync(token).ConfigureAwait(false);
         lock (_gate)

@@ -4,6 +4,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.Completion;
 using WpfStudio.Contracts;
+using WpfStudio.Contracts.Diagnostics;
 using WpfStudio.Workspace.Xaml;
 
 namespace WpfStudio.Workspace;
@@ -25,9 +26,12 @@ public sealed partial class WorkspaceEngine
     private readonly LatestRequestEntries<CompletionItem> _completions;
     private readonly LatestRequestEntries<CodeAction> _codeActions;
     private readonly CodeLensCounts _codeLensCounts;
+    private readonly PerfMonitor? _perf;
 
-    public WorkspaceEngine()
+    /// <param name="perf">Where the stages of requests and of background work are timed, beside the requests themselves.</param>
+    public WorkspaceEngine(PerfMonitor? perf = null)
     {
+        _perf = perf;
         _documents = new(_gate);
         _lifetime = new(_gate);
         _pages = new(_gate);

@@ -21,6 +21,8 @@ public static class PerfAreas
     public const string Worker = "worker";
     /// <summary>Waiting for something another operation holds.</summary>
     public const string Wait = "wait";
+    /// <summary>One stage inside the language worker: part of a request, or of the work it does in the background.</summary>
+    public const string WorkerStep = "worker step";
     /// <summary>A request to the preview process, including its wait for the request before it.</summary>
     public const string PreviewCall = "preview call";
     /// <summary>A Code Assist model run.</summary>

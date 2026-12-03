@@ -73,12 +73,25 @@ internal static class SolutionCache
     /// <summary>A project file, an import beside one or the restore output changed since the model was saved.</summary>
     public static bool IsOutOfDate(Entry entry) => !entry.Inputs.All(Matches);
 
+    /// <summary>
+    /// Why this load's model cannot be saved, or null when it can. A model that is never saved costs every start a full MSBuild
+    /// load, so the reason is worth showing: nothing else tells the user why the quick start never happens.
+    /// </summary>
+    public static string? WhyNotSaved(Solution solution, IReadOnlyDictionary<string, ProjectDiscovery.EvaluatedProject?> evaluations)
+    {
+        // Only C# projects can be rebuilt from saved options; anything else waits for MSBuild every time.
+        if (solution.Projects.FirstOrDefault(project => project.Language != LanguageNames.CSharp) is { } other) return $"{other.Name} is a {other.Language} project";
+        if (solution.Projects.FirstOrDefault(project => project.FilePath is null) is { } unnamed) return $"{unnamed.Name} has no project file";
+        if (evaluations.FirstOrDefault(pair => pair.Value is null) is { Key: { } failed }) return $"{Path.GetFileName(failed)} could not be evaluated";
+        if (solution.Projects.FirstOrDefault(project => Capture(project) is null) is { } uncaptured)
+            return $"{uncaptured.Name} has a reference, analyzer or file that is not on disk";
+        return null;
+    }
+
     public static void Write(LoadWorkspaceRequest request, string sdk, Solution solution,
         IReadOnlyDictionary<string, ProjectDiscovery.EvaluatedProject?> evaluations, IReadOnlyList<WorkspaceProject> models)
     {
-        // Only C# projects can be rebuilt from saved options; anything else waits for MSBuild every time.
-        if (solution.Projects.Any(project => project.Language != LanguageNames.CSharp || project.FilePath is null)) return;
-        if (evaluations.Values.Any(evaluation => evaluation is null)) return;
+        if (WhyNotSaved(solution, evaluations) is not null) return;
         var projects = solution.Projects.Select(Capture).ToArray();
         if (projects.Any(project => project is null)) return;
         var path = Path.GetFullPath(request.Path);

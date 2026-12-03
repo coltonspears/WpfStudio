@@ -11,6 +11,7 @@ using Microsoft.CodeAnalysis.Formatting;
 using Microsoft.CodeAnalysis.MSBuild;
 using Microsoft.CodeAnalysis.Text;
 using WpfStudio.Contracts;
+using WpfStudio.Contracts.Diagnostics;
 using WorkspaceDiagnostic = WpfStudio.Contracts.WorkspaceDiagnostic;
 
 namespace WpfStudio.Workspace;
@@ -26,6 +27,7 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             var acquired = request.UseCache ? await AcquireCachedAsync(request, cancellationToken).ConfigureAwait(false) : null;
             acquired ??= await AcquireAsync(request, cancellationToken).ConfigureAwait(false);
             var snapshot = await PublishAsync(request, acquired, cancellationToken).ConfigureAwait(false);
+            acquired.Timings.Record(_perf, acquired.Cached ? "cached load" : "load");
             // Discovering Roslyn's code fix providers takes a few seconds; do it before the first Ctrl+.
             Task.Run(CodeActionCatalog.Warm, CancellationToken.None).Forget(fault => Console.Error.WriteLine("Code action catalog: " + fault.Message));
             lock (_gate) _lifetime.InventoryPublished(CurrentSolution is not null);
@@ -50,7 +52,15 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
     /// </summary>
     public async Task<bool> PrepareRefreshAsync(LoadWorkspaceRequest request, CancellationToken cancellationToken)
     {
+        // A refresh follows every cached start, while the first page projection is still being built and the open editors wait for
+        // it. Design-time builds and generator runs started now take the processor from that build and make the editors wait longer
+        // for a model that, once committed, throws the finished projection away. The current model answers until then, so wait.
+        // A projection that fails is the current model's problem, which the refreshed model may well not have.
+        try { await EnsurePageProjectionAsync(cancellationToken).ConfigureAwait(false); }
+        catch (Exception exception) when (exception is not OperationCanceledException) { }
+        long started = PerfMonitor.Now;
         var acquired = await AcquireAsync(request, cancellationToken).ConfigureAwait(false);
+        _perf?.RecordSince(PerfAreas.WorkerStep, "refresh: MSBuild load", started);
         try
         {
             if (acquired.Solution is not { } solution)
@@ -65,8 +75,10 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             if (failures.Length > 0 && current is not null && acquired.Paths.Any(path => HasDocuments(current, path) && !HasDocuments(solution, path)))
                 throw new InvalidOperationException(string.Join(" ", failures));
             // Generators would otherwise run while publishing, when the client waits.
+            started = PerfMonitor.Now;
             foreach (var project in solution.Projects)
                 await project.GetSourceGeneratedDocumentsAsync(cancellationToken).ConfigureAwait(false);
+            _perf?.RecordSince(PerfAreas.WorkerStep, "refresh: compilations and source generators", started);
         }
         catch { acquired.Workspace?.Dispose(); throw; }
         _lifetime.ExchangePrepared(acquired)?.Workspace?.Dispose();
@@ -283,7 +295,9 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             foreach (var projectPath in loadedProjects.Select(project => project.FilePath).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Where(item => !evaluated.ContainsKey(item)))
                 if (await Evaluate(projectPath).ConfigureAwait(false) is { } reference) evaluated[projectPath] = reference;
             var saved = models.ToArray();
-            Task.Run(() => SolutionCache.Write(request, sdk, fresh, evaluated, saved), CancellationToken.None)
+            if (SolutionCache.WhyNotSaved(fresh, evaluated) is { } reason)
+                issues.Enqueue(new WorkspaceIssue($"Every start of this workspace loads it with MSBuild: its project model cannot be saved for a quick start because {reason}.", "Info"));
+            else Task.Run(() => SolutionCache.Write(request, sdk, fresh, evaluated, saved), CancellationToken.None)
                 .Forget(fault => Console.Error.WriteLine("Workspace cache: " + fault.Message));
         }
         return new WorkspaceSnapshot(path, sdk, models, issues.ToArray(), configurations.OrderBy(value => value == "Debug" ? 0 : value == "Release" ? 1 : 2).ThenBy(value => value, StringComparer.OrdinalIgnoreCase).ToArray(), acquired.Cached);
@@ -306,8 +320,9 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         // projection deliberately replaces it in the semantic solution. It is
         // never an authored replay buffer and must not mutate the input model.
         if (IsGenerated(path)) return new(false, request.Version, []);
-        var sameDeclarations = await SolutionWithSameDeclarationsAsync(path, request, cancellationToken).ConfigureAwait(false);
-        bool declarationsChanged = false;
+        var holding = await SolutionHoldingTextAsync(path, request, cancellationToken).ConfigureAwait(false);
+        var sameDeclarations = holding is null ? await SolutionWithSameDeclarationsAsync(path, request, cancellationToken).ConfigureAwait(false) : null;
+        bool declarationsChanged = false, unchanged = false;
         lock (_gate)
         {
             if (_documents.OpenVersion(path) is { } current && request.Version < current) return new DocumentUpdateResult(false, current, []);
@@ -317,6 +332,17 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             if (_documents.OpenVersion(path) == request.Version && _documents.Text(path) is { } existingText)
             {
                 if (!string.Equals(existingText, request.Text, StringComparison.Ordinal)) throw new InvalidOperationException("A document version cannot identify different text. Increment its version before updating.");
+                unchanged = true;
+            }
+            else if (ReferenceEquals(solution, holding))
+            {
+                // Opening a tab, or a new version with the same text, changes nothing the compiler sees. Replacing the text regardless
+                // gave the project a new syntax tree to bind and analyze again, and while the page projection was being built, as it is
+                // after every load, threw the build away and started it again: each tab opened at startup cost a whole projection.
+                _disk.Settled(path);
+                _documents.Set(path, request.Version, request.Text);
+                _codeActions.Clear();
+                unchanged = true;
             }
             else
             {
@@ -347,6 +373,9 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             }
             document = solution.GetDocument(ids[0])!;
         }
+        // Text the worker already had is in place the moment it is recorded, so with nothing to analyze there is nothing to wait for.
+        // Waiting for the page projection here held the IDE's edit queue for the length of a build this request did not start.
+        if (unchanged && !request.Analyze) return new DocumentUpdateResult(true, request.Version, []);
         await EnsurePageProjectionAsync(cancellationToken).ConfigureAwait(false);
         lock (_gate)
         {
@@ -359,6 +388,30 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         var diagnostics = await GetDiagnosticsAsync(document, cancellationToken).ConfigureAwait(false);
         lock (_gate)
             return _documents.OpenVersion(path) == request.Version && !_pages.Pending && ReferenceEquals(document.Project.Solution, CurrentSolution) ? new DocumentUpdateResult(true, request.Version, diagnostics, declarationsChanged) : new DocumentUpdateResult(false, _documents.Version(path), []);
+    }
+
+    /// <summary>The authored solution when every document at <paramref name="path"/> in it already holds the request's text; otherwise null.</summary>
+    private async Task<Solution?> SolutionHoldingTextAsync(string path, UpdateDocumentRequest request, CancellationToken cancellationToken)
+    {
+        Solution? authored;
+        lock (_gate)
+        {
+            if (_documents.OpenVersion(path) == request.Version) return null;
+            authored = _pages.Authored;
+        }
+        if (authored is null) return null;
+        var ids = authored.GetDocumentIdsWithFilePath(path);
+        if (ids.IsEmpty) return null;
+        SourceText? requested = null;
+        foreach (var id in ids)
+        {
+            if (authored.GetDocument(id) is not { } document) return null;
+            var text = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
+            if (text.Length != request.Text.Length) return null;
+            requested ??= SourceText.From(request.Text);
+            if (!text.ContentEquals(requested)) return null;
+        }
+        return authored;
     }
 
     /// <summary>
@@ -627,17 +680,23 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
 
     private async Task<IReadOnlyList<WorkspaceDiagnostic>> GetDiagnosticsAsync(Document document, CancellationToken cancellationToken)
     {
+        long started = PerfMonitor.Now;
         var compilation = await document.Project.GetCompilationAsync(cancellationToken).ConfigureAwait(false);
         var semantic = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+        _perf?.RecordSince(PerfAreas.WorkerStep, "diagnostics: compilation", started);
         if (compilation is null || semantic is null) return [];
+        started = PerfMonitor.Now;
         var diagnostics = semantic.GetDiagnostics(cancellationToken: cancellationToken);
+        _perf?.RecordSince(PerfAreas.WorkerStep, "diagnostics: compiler", started);
         var analyzers = document.Project.AnalyzerReferences.SelectMany(r => r.GetAnalyzers(document.Project.Language)).ToImmutableArray();
         if (!analyzers.IsEmpty)
         {
+            started = PerfMonitor.Now;
             var options = new CompilationWithAnalyzersOptions(document.Project.AnalyzerOptions, null, true, false, false);
             var analysis = compilation.WithAnalyzers(analyzers, options);
                 diagnostics = diagnostics.AddRange(await analysis.GetAnalyzerSyntaxDiagnosticsAsync(semantic.SyntaxTree, cancellationToken).ConfigureAwait(false));
                 diagnostics = diagnostics.AddRange(await analysis.GetAnalyzerSemanticDiagnosticsAsync(semantic, null, cancellationToken).ConfigureAwait(false));
+            _perf?.RecordSince(PerfAreas.WorkerStep, "diagnostics: analyzers", started, analyzers.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " analyzers");
             }
         return CompleteDiagnostics(document, compilation, await semantic.SyntaxTree.GetTextAsync(cancellationToken).ConfigureAwait(false), diagnostics);
     }
@@ -749,4 +808,11 @@ internal sealed class LoadTimings
 
     public override string ToString() =>
         $"{_total.Elapsed.TotalSeconds:0.0} s ({string.Join(" · ", _phases.Select(item => $"{item.Phase} {item.Elapsed.TotalSeconds:0.0} s"))})";
+
+    /// <summary>Each phase as a stage of its own in the worker's report, named after <paramref name="load"/>.</summary>
+    public void Record(PerfMonitor? perf, string load)
+    {
+        if (perf is null) return;
+        foreach (var (phase, elapsed) in _phases) perf.Record(PerfAreas.WorkerStep, load + ": " + phase, elapsed);
+    }
 }

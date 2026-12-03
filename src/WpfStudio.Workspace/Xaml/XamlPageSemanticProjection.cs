@@ -73,21 +73,29 @@ internal static class XamlPageSemanticProjection
         Solution derived = authored;
         // Establish ownership from the original compiler documents before removing any of them. A changed XAML
         // checksum is expected while typing; it is not an ownership failure and is never claimed as verification.
-        foreach (var group in pages.Except(duplicateInputs).GroupBy(page => page.Input.ProjectId))
-        {
-            token.ThrowIfCancellationRequested();
-            var project = authored.GetProject(group.Key);
-            if (project?.Language != LanguageNames.CSharp || await project.GetCompilationAsync(token).ConfigureAwait(false) is not { } compilation)
-            { foreach (var page in group) page.Incomplete("Live XAML page declarations require the current C# project compilation."); continue; }
-            var byPath = group.ToDictionary(page => Normalize(page.Input.Path), StringComparer.OrdinalIgnoreCase);
-            foreach (var document in project.Documents)
+        // Each project is read from the authored solution alone and touches only its own pages, so the projects are examined
+        // together. After a load this is where every page project is compiled for the first time, and one at a time it was most
+        // of the build, with every editor request waiting for it. The removals are applied afterwards, in the order found.
+        var owned = await Task.WhenAll(pages.Except(duplicateInputs).GroupBy(page => page.Input.ProjectId).Select(group =>
+            Task.Run(async () =>
             {
+                var found = new List<(Page Owner, DocumentId Document)>();
                 token.ThrowIfCancellationRequested();
-                var owner = await OwnedPageAsync(document, compilation, byPath, token).ConfigureAwait(false);
-                if (owner is null) continue;
-                owner.Replaced.Add(document.Id);
-                derived = derived.RemoveDocument(document.Id);
-            }
+                var project = authored.GetProject(group.Key);
+                if (project?.Language != LanguageNames.CSharp || await project.GetCompilationAsync(token).ConfigureAwait(false) is not { } compilation)
+                { foreach (var page in group) page.Incomplete("Live XAML page declarations require the current C# project compilation."); return found; }
+                var byPath = group.ToDictionary(page => Normalize(page.Input.Path), StringComparer.OrdinalIgnoreCase);
+                foreach (var document in project.Documents)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (await OwnedPageAsync(document, compilation, byPath, token).ConfigureAwait(false) is { } owner) found.Add((owner, document.Id));
+                }
+                return found;
+            }, token))).ConfigureAwait(false);
+        foreach (var (owner, document) in owned.SelectMany(found => found))
+        {
+            owner.Replaced.Add(document);
+            derived = derived.RemoveDocument(document);
         }
         // First introduce every page class, so unbuilt pages and cross-page custom controls can be resolved using
         // ordinary compiler symbols. Then resolve lexical base types against that common bootstrap snapshot.

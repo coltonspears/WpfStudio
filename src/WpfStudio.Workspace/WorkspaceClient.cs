@@ -166,9 +166,20 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     public async Task<DocumentUpdateResult> UpdateDocumentAsync(UpdateDocumentRequest request, CancellationToken cancellationToken = default)
     {
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
+        DocumentUpdateResult synchronized;
+        // Only the text is ordered with closes and reloads. The analysis that follows changes nothing, so it runs after the lock is
+        // released: holding it there kept every other tab's synchronization waiting for this tab's diagnostics, and at startup
+        // for the whole first build of the page projection that the analysis waits for.
         await EnterLifecycleAsync(lifetime.Token).ConfigureAwait(false);
-        try { return await UpdateDocumentCoreAsync(request, lifetime.Token).ConfigureAwait(false); }
+        try { synchronized = await UpdateDocumentCoreAsync(request with { Analyze = false }, lifetime.Token).ConfigureAwait(false); }
         finally { _lifecycle.Release(); }
+        if (!request.Analyze || !synchronized.Accepted || synchronized.Version != request.Version) return synchronized;
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        // The worker holds this version now, so the request repeats text it already has: it waits for the semantic state the
+        // text belongs to and reports diagnostics, or declines if a newer edit, a close or a reload got there first.
+        var analyzed = await Timed(PerfMonitor.Now, Proxy.UpdateDocumentAsync(request, lifetime.Token), "UpdateDocumentAsync: analysis").WaitAsync(lifetime.Token).ConfigureAwait(false);
+        if (analyzed.Accepted) DiagnosticsReceived?.Invoke(this, new WorkspaceDiagnosticEvent(request.Path, analyzed.Version, analyzed.Diagnostics));
+        return analyzed with { DeclarationsChanged = synchronized.DeclarationsChanged };
     }
 
     private async Task<DocumentUpdateResult> UpdateDocumentCoreAsync(UpdateDocumentRequest request, CancellationToken cancellationToken)
