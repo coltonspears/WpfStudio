@@ -72,7 +72,8 @@ for (int i = 0; i < csTabs && csFiles.Length > 0; i++)
     open.Add(new($"cs#{i}", cs, await File.ReadAllTextAsync(cs, token), projectOf.GetValueOrDefault(cs)));
 }
 
-int errors = 0;
+// Error codes per pass, without messages or locations: enough to tell real errors from a model the worker loaded wrongly.
+var errorCodes = new ConcurrentDictionary<(string Pass, string Id), int>();
 async Task EditorAsync(Doc doc, string pass)
 {
     try
@@ -86,7 +87,8 @@ async Task EditorAsync(Doc doc, string pass)
         else
         {
             var result = await Time($"{pass}: cs update+diagnostics", () => client.UpdateDocumentAsync(new(doc.Path, doc.Text, 1), token), doc.Label);
-            Interlocked.Add(ref errors, result.Diagnostics.Count(d => d.Severity == "Error"));
+            if (result.Accepted)
+                foreach (var error in result.Diagnostics.Where(d => d.Severity == "Error")) errorCodes.AddOrUpdate((pass, error.Id), 1, (_, count) => count + 1);
             await Time($"{pass}: cs decorations", () => client.GetEditorDecorationsAsync(new(doc.Path, 1), token), doc.Label);
         }
         events.Enqueue(new($"{pass}: editor ready", doc.Label, 0, Now()));
@@ -150,7 +152,12 @@ Console.WriteLine($"== {label}: {(cached ? "cached start" : "full MSBuild load")
 foreach (var info in issues) Console.WriteLine("   " + info);
 Console.WriteLine($"   {"step",-48} {"n",3} {"max ms",9} {"done at ms",11}");
 foreach (var s in summary) Console.WriteLine($"   {s.Step,-48} {s.Count,3} {s.MaxMs,9} {s.LastDoneAtMs,11}");
-Console.WriteLine($"   all quiet at {quiet:0} ms; worker peak RSS {peak / 1048576} MiB, now {working / 1048576} MiB, private {privateBytes / 1048576} MiB; error diagnostics in open C#: {errors}");
+Console.WriteLine($"   all quiet at {quiet:0} ms; worker peak RSS {peak / 1048576} MiB, now {working / 1048576} MiB, private {privateBytes / 1048576} MiB");
+var errors = errorCodes.GroupBy(pair => pair.Key.Pass).ToDictionary(group => group.Key,
+    group => new { Count = group.Sum(pair => pair.Value), Codes = group.OrderByDescending(pair => pair.Value).ThenBy(pair => pair.Key.Id, StringComparer.Ordinal).ToDictionary(pair => pair.Key.Id, pair => pair.Value) });
+foreach (var pass in new[] { "open", "after refresh" }.Where(errors.ContainsKey))
+    Console.WriteLine($"   errors in open C# ({pass}): {errors[pass].Count}: {string.Join(", ", errors[pass].Codes.Take(8).Select(code => $"{code.Key} x{code.Value}"))}");
+if (errors.Count == 0) Console.WriteLine("   errors in open C#: none");
 foreach (var note in notes.Distinct().Take(20)) Console.WriteLine("   note: " + note);
 Console.WriteLine(workerReport);
 
