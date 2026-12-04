@@ -276,7 +276,12 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         }
         await RefreshPageProjectionSourcesAsync(null, cancellationToken).ConfigureAwait(false);
         // Every semantic request waits for the projection itself, so a cached start returns without it.
-        if (acquired.Cached) Task.Run(WarmPageProjectionAsync, CancellationToken.None).Forget();
+        if (acquired.Cached)
+        {
+            Task.Run(WarmPageProjectionAsync, CancellationToken.None).Forget();
+            // A full load has compiled every project already, to list what source generators produce; a cached start has not.
+            Task.Run(WarmCompilationsAsync, CancellationToken.None).Forget(fault => Console.Error.WriteLine("Compilation warm-up: " + fault.Message));
+        }
         else await EnsurePageProjectionAsync(cancellationToken).ConfigureAwait(false);
         timings.Mark("XAML pages");
         issues.Enqueue(new WorkspaceIssue(acquired.OutOfDate
@@ -307,6 +312,43 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
     {
         try { await EnsurePageProjectionAsync(CancellationToken.None).ConfigureAwait(false); }
         catch (Exception exception) { Console.Error.WriteLine("XAML page projection: " + exception.Message); }
+    }
+
+    /// <summary>
+    /// Compiles every project after a cached start, dependencies first, so that a tab's first analysis finds its project compiled.
+    /// The saved model answers within a second, but each project's first compilation (reading and parsing its files and its
+    /// dependencies', binding its references, running its source generators) then happened inside the first request that needed
+    /// it, seconds per tab. Nothing is built or written: these are Roslyn's in-memory compilations, which every semantic answer
+    /// needs, and the solutions that edits derive from this one keep them.
+    /// </summary>
+    private async Task WarmCompilationsAsync()
+    {
+        long epoch;
+        Solution? solution;
+        lock (_gate) { epoch = _pages.LoadEpoch; solution = _pages.Authored; }
+        if (solution is null) return;
+        long started = PerfMonitor.Now;
+        int warmed = 0;
+        // Half the processors: the editors' own requests and the background MSBuild refresh run meanwhile. The semaphore lets
+        // projects in as they were queued, so dependencies are compiled before the projects that wait for them.
+        using var slots = new SemaphoreSlim(Math.Max(1, Environment.ProcessorCount / 2));
+        await Task.WhenAll(solution.GetProjectDependencyGraph().GetTopologicallySortedProjects().Select(async id =>
+        {
+            await slots.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                // The current snapshot, so that what is compiled is what the next request uses; nothing once another load began.
+                Project? project;
+                lock (_gate) project = epoch == _pages.LoadEpoch ? _pages.Authored?.GetProject(id) : null;
+                if (project is null) return;
+                // Binding the references, as the first symbol lookup would, is part of what the first analysis waited for.
+                if (await project.GetCompilationAsync().ConfigureAwait(false) is { } compilation) compilation.GetSpecialType(SpecialType.System_Object);
+                Interlocked.Increment(ref warmed);
+            }
+            finally { slots.Release(); }
+        })).ConfigureAwait(false);
+        _perf?.RecordSince(PerfAreas.WorkerStep, "cached load: compilations (background)", started,
+            warmed.ToString(System.Globalization.CultureInfo.InvariantCulture) + " projects");
     }
 
     public async Task<DocumentUpdateResult> UpdateDocumentAsync(UpdateDocumentRequest request, CancellationToken cancellationToken)
@@ -685,20 +727,32 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         var semantic = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
         _perf?.RecordSince(PerfAreas.WorkerStep, "diagnostics: compilation", started);
         if (compilation is null || semantic is null) return [];
-        started = PerfMonitor.Now;
-        var diagnostics = semantic.GetDiagnostics(cancellationToken: cancellationToken);
-        _perf?.RecordSince(PerfAreas.WorkerStep, "diagnostics: compiler", started);
         var analyzers = document.Project.AnalyzerReferences.SelectMany(r => r.GetAnalyzers(document.Project.Language)).ToImmutableArray();
-        if (!analyzers.IsEmpty)
+        // The compiler's diagnostics and the analyzers' are independent, and each takes about as long as the other. Run together on
+        // one semantic model, which is safe to share and keeps what either has bound, the tab waits for the longer of the two.
+        var compiler = Task.Run(() =>
         {
-            started = PerfMonitor.Now;
-            var options = new CompilationWithAnalyzersOptions(document.Project.AnalyzerOptions, null, true, false, false);
-            var analysis = compilation.WithAnalyzers(analyzers, options);
-                diagnostics = diagnostics.AddRange(await analysis.GetAnalyzerSyntaxDiagnosticsAsync(semantic.SyntaxTree, cancellationToken).ConfigureAwait(false));
-                diagnostics = diagnostics.AddRange(await analysis.GetAnalyzerSemanticDiagnosticsAsync(semantic, null, cancellationToken).ConfigureAwait(false));
-            _perf?.RecordSince(PerfAreas.WorkerStep, "diagnostics: analyzers", started, analyzers.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " analyzers");
-            }
+            long begun = PerfMonitor.Now;
+            var found = semantic.GetDiagnostics(cancellationToken: cancellationToken);
+            _perf?.RecordSince(PerfAreas.WorkerStep, "diagnostics: compiler", begun);
+            return found;
+        }, cancellationToken);
+        var analyzed = analyzers.IsEmpty ? Task.FromResult(ImmutableArray<Diagnostic>.Empty) : AnalyzerDiagnosticsAsync(document.Project, compilation, semantic, analyzers, cancellationToken);
+        await Task.WhenAll(compiler, analyzed).ConfigureAwait(false);
+        var diagnostics = (await compiler.ConfigureAwait(false)).AddRange(await analyzed.ConfigureAwait(false));
         return CompleteDiagnostics(document, compilation, await semantic.SyntaxTree.GetTextAsync(cancellationToken).ConfigureAwait(false), diagnostics);
+    }
+
+    private async Task<ImmutableArray<Diagnostic>> AnalyzerDiagnosticsAsync(Project project, Compilation compilation, SemanticModel semantic,
+        ImmutableArray<DiagnosticAnalyzer> analyzers, CancellationToken cancellationToken)
+    {
+        long started = PerfMonitor.Now;
+        var options = new CompilationWithAnalyzersOptions(project.AnalyzerOptions, null, true, false, false);
+        var analysis = compilation.WithAnalyzers(analyzers, options);
+        var syntax = await analysis.GetAnalyzerSyntaxDiagnosticsAsync(semantic.SyntaxTree, cancellationToken).ConfigureAwait(false);
+        var semanticDiagnostics = await analysis.GetAnalyzerSemanticDiagnosticsAsync(semantic, null, cancellationToken).ConfigureAwait(false);
+        _perf?.RecordSince(PerfAreas.WorkerStep, "diagnostics: analyzers", started, analyzers.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " analyzers");
+        return syntax.AddRange(semanticDiagnostics);
     }
 
     private static WorkspaceDiagnostic ToDiagnostic(Diagnostic diagnostic)
