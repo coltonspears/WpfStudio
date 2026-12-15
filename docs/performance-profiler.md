@@ -18,7 +18,7 @@ While it records, the strip under the toolbar shows the elapsed time, the size o
 
 **Start a program** records from the first instruction, which is the only way to see startup. It lists the programs the open solution builds and takes any `.exe`, or a `.dll` that runs with `dotnet`.
 
-**Open trace…** reads a `.nettrace` file: one recorded here, by `dotnet-trace collect`, or by an agent through the [MCP server](mcp.md). Up to eight traces stay open; the selector at the right of the view bar switches between them, and closing one leaves its file on disk.
+**Open trace…** reads a `.nettrace` file: one recorded here, by `dotnet-trace collect`, or by an agent through the [MCP server](mcp.md). Up to eight traces stay open; the selector at the right of the view bar switches between them, and closing one leaves its file on disk. A recording stopped while eight are open is saved all the same: the workbench names its file, and it opens once another is closed.
 
 Recordings are written to `traces` in WpfStudio's data folder (`%LOCALAPPDATA%\WpfStudio\traces`). They are standard `.nettrace` files, which PerfView and Visual Studio also open. The export button writes a copy of the shown recording anywhere you choose, or its sampled stacks as a [speedscope](https://www.speedscope.app) file.
 
@@ -78,7 +78,7 @@ The flame graph, the call tree and hot spots are three views of the same stacks,
 
 - **What is counted**: *Time*, *Allocations* (bytes, by the code that allocated), *Lock waits* (time spent waiting for contended locks) or *Exceptions* (by the code that threw).
 - **Which time**: *CPU* is managed code running. *Active*, the default, adds native calls. *Blocked* is locks, sleeps, I/O, waits and blocking on tasks. *Wall clock* is all of it, without idling.
-- **My code** folds framework and runtime frames into the method of yours that called them. A method's own time then includes the framework work it caused, which is usually the question. It starts off, so the first thing shown is every frame, the framework's included. Framework code is recognized by where its module lives and by its name; packages your application ships count as yours.
+- **My code**, on by default, folds framework and runtime frames into the method of yours that called them. A method's own time then includes the framework work it caused, which is usually the question. Turn it off to see inside the framework. Framework code is recognized by where its module lives and by its name; packages your application ships count as yours.
 - The time range and the thread chosen in the timeline.
 
 ![The flame graph with one method selected, and the method inspector beside it](images/performance/flame-graph.png)

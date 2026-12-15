@@ -15,6 +15,8 @@ public sealed class TraceProfilerEngine : ITraceProfiler, IAsyncDisposable
     public const int MaxOpenTraces = 8;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly ConcurrentDictionary<string, TraceRecorder> _recordings = new(StringComparer.Ordinal);
+    /// <summary>Processes a recording is connecting to: not in <see cref="_recordings"/> yet, and not free either.</summary>
+    private readonly HashSet<int> _starting = [];
     private readonly Dictionary<string, TraceAnalysis> _sessions = new(StringComparer.Ordinal);
     private readonly List<string> _order = [];
     private bool _disposed;
@@ -40,11 +42,25 @@ public sealed class TraceProfilerEngine : ITraceProfiler, IAsyncDisposable
     public async Task<TraceRecordingStatus> StartRecordingAsync(TraceRecordingRequest request, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (request.ProcessId is int id && _recordings.Values.Any(r => r.ProcessId == id && !r.TargetExited))
-            throw new InvalidOperationException($"Process {id} is already being recorded. Stop that recording first.");
-        var recorder = await TraceRecorder.StartAsync(request, cancellationToken).ConfigureAwait(false);
-        _recordings[recorder.Id] = recorder;
-        return recorder.Status();
+        // Connecting takes a while, and the workbench and an agent can both ask meanwhile. The process is taken before
+        // the connection starts, so the second request is refused instead of both finding nothing recording yet.
+        if (request.ProcessId is int id)
+            lock (_starting)
+            {
+                if (_starting.Contains(id) || _recordings.Values.Any(r => r.ProcessId == id && !r.TargetExited))
+                    throw new InvalidOperationException($"Process {id} is already being recorded. Stop that recording first.");
+                _starting.Add(id);
+            }
+        try
+        {
+            var recorder = await TraceRecorder.StartAsync(request, cancellationToken).ConfigureAwait(false);
+            _recordings[recorder.Id] = recorder;
+            return recorder.Status();
+        }
+        finally
+        {
+            if (request.ProcessId is int started) lock (_starting) _starting.Remove(started);
+        }
     }
 
     public Task<TraceRecordingStatus> GetRecordingStatusAsync(string recordingId, CancellationToken cancellationToken = default) => Task.FromResult(Recording(recordingId).Status());
@@ -58,7 +74,7 @@ public sealed class TraceProfilerEngine : ITraceProfiler, IAsyncDisposable
             File.Delete(path);
             throw new InvalidOperationException("Nothing was recorded: the process ended before it sent any data.");
         }
-        return await OpenTraceAsync(path, cancellationToken).ConfigureAwait(false);
+        return await OpenAsync(path, recorded: true, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task CancelRecordingAsync(string recordingId, CancellationToken cancellationToken = default)
@@ -75,9 +91,15 @@ public sealed class TraceProfilerEngine : ITraceProfiler, IAsyncDisposable
     public Task<IReadOnlyList<TraceSessionInfo>> GetOpenTracesAsync(CancellationToken cancellationToken = default) => Run<IReadOnlyList<TraceSessionInfo>>(() =>
         [.. _order.Select(id => _sessions[id].Model).Zip(_order, (m, id) => new TraceSessionInfo(id, m.Source, m.ProcessName, m.ProcessId, m.StartedAt, m.DurationMs, m.SampleTime.Length))], cancellationToken);
 
-    public Task<TraceSummary> OpenTraceAsync(string path, CancellationToken cancellationToken = default) => Run(() =>
+    public Task<TraceSummary> OpenTraceAsync(string path, CancellationToken cancellationToken = default) => OpenAsync(path, recorded: false, cancellationToken);
+
+    private Task<TraceSummary> OpenAsync(string path, bool recorded, CancellationToken cancellationToken) => Run(() =>
     {
-        if (_sessions.Count >= MaxOpenTraces) throw new InvalidOperationException($"{MaxOpenTraces} traces are open. Close one before opening another.");
+        // A recording that was just stopped is over and its file is whole. With no room to show it, the answer says where it is.
+        if (_sessions.Count >= MaxOpenTraces)
+            throw new InvalidOperationException(recorded
+                ? $"{MaxOpenTraces} traces are open, so this one was not opened. The recording is saved as {path}: close a trace, then open that file."
+                : $"{MaxOpenTraces} traces are open. Close one before opening another.");
         var model = TraceFileReader.Read(path, cancellationToken);
         string id = Guid.NewGuid().ToString("N")[..12];
         var analysis = new TraceAnalysis(model, id);

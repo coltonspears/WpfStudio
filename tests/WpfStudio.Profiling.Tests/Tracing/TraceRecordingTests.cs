@@ -216,6 +216,54 @@ public sealed class TraceRecordingTests : IDisposable
     }
 
     [Fact]
+    public async Task AProcessIsRecordedOnceHoweverManyAskAtTheSameTime()
+    {
+        using var fixture = await TraceWorkloadProcess.StartAsync();
+        await using var engine = new TraceProfilerEngine();
+        // Neither request has connected when the other arrives: the workbench and an agent pressing Record together.
+        var requests = Enumerable.Range(0, 4).Select(_ => engine.StartRecordingAsync(new(_directory, fixture.Process.Id))).ToArray();
+        var refused = new List<Exception>();
+        var started = new List<TraceRecordingStatus>();
+        foreach (var request in requests)
+        {
+            try { started.Add(await request); }
+            catch (InvalidOperationException ex) { refused.Add(ex); }
+        }
+        var recording = Assert.Single(started);
+        Assert.Equal(3, refused.Count);
+        Assert.All(refused, ex => Assert.Contains("already being recorded", ex.Message));
+        Assert.Equal([recording.RecordingId], (await engine.GetRecordingsAsync()).Select(r => r.RecordingId));
+        // The refusals took nothing with them: once this one ends, the process can be recorded again.
+        await engine.CancelRecordingAsync(recording.RecordingId);
+        var again = await engine.StartRecordingAsync(new(_directory, fixture.Process.Id));
+        await engine.CancelRecordingAsync(again.RecordingId);
+    }
+
+    [Fact]
+    public async Task ARecordingStoppedWithNoRoomToShowItIsKeptAndSaysWhereItIs()
+    {
+        using var fixture = await TraceWorkloadProcess.StartAsync();
+        await using var engine = new TraceProfilerEngine();
+        var first = await engine.StartRecordingAsync(new(_directory, fixture.Process.Id));
+        await fixture.CommandAsync("cpu");
+        var opened = new List<string> { (await engine.StopRecordingAsync(first.RecordingId)).SessionId };
+        while (opened.Count < TraceProfilerEngine.MaxOpenTraces) opened.Add((await engine.OpenTraceAsync(first.Path)).SessionId);
+
+        var second = await engine.StartRecordingAsync(new(_directory, fixture.Process.Id));
+        await fixture.CommandAsync("cpu");
+        var full = await Assert.ThrowsAsync<InvalidOperationException>(() => engine.StopRecordingAsync(second.RecordingId));
+        Assert.Contains("8 traces are open", full.Message);
+        Assert.Contains(second.Path, full.Message);
+        // The recording ended and its file is whole: with room made, it opens like any other.
+        Assert.Empty(await engine.GetRecordingsAsync());
+        await engine.CloseTraceAsync(opened[0]);
+        var summary = await engine.OpenTraceAsync(second.Path);
+        Assert.Contains((await engine.GetHotSpotsAsync(new(summary.SessionId))).Items, s => s.Method == "WpfStudio.TraceWorkload.Orders.Hash(int)");
+        // Opening a file with no room is refused in the words it always was.
+        Assert.Equal("8 traces are open. Close one before opening another.", (await Assert.ThrowsAsync<InvalidOperationException>(() => engine.OpenTraceAsync(first.Path))).Message);
+    }
+
+    [Fact]
     public async Task AFileThatIsNotATraceIsRefused()
     {
         await using var engine = new TraceProfilerEngine();

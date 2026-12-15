@@ -53,7 +53,8 @@ public sealed partial class PerformanceProfilerViewModel
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsInspectorVisible), nameof(IsStackView), nameof(ShowFilterBar), nameof(SelectionNote))] public partial int SelectedView { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsTimeMetric), nameof(FilterDescription))] public partial TraceChoice<TraceMetric> Metric { get; set; } = MetricChoices[0];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(FilterDescription))] public partial TraceChoice<TraceStates> Scope { get; set; } = ScopeChoices[1];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(FilterDescription))] public partial bool UserCodeOnly { get; set; }
+    /// <summary>On to begin with, as it is for the trace tools an agent uses: the first answer is about the application's own methods.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(FilterDescription))] public partial bool UserCodeOnly { get; set; } = true;
     /// <summary>The selected part of the trace, in ms from its start. Both zero is the whole trace.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRange), nameof(RangeText), nameof(FilterDescription), nameof(ShowFilterBar), nameof(SelectionNote)), NotifyCanExecuteChangedFor(nameof(ZoomToRangeCommand), nameof(ClearRangeCommand))] public partial double RangeStartMs { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRange), nameof(RangeText), nameof(FilterDescription), nameof(ShowFilterBar), nameof(SelectionNote)), NotifyCanExecuteChangedFor(nameof(ZoomToRangeCommand), nameof(ClearRangeCommand))] public partial double RangeEndMs { get; set; }
@@ -586,6 +587,8 @@ public sealed partial class PerformanceProfilerViewModel
         if (string.IsNullOrWhiteSpace(method)) return;
         var spots = await _profiler.GetHotSpotsAsync(new(sessionId, new(Metric: Metric.Value, States: TraceStates.All), Take: 1, Sort: "inclusive", Search: method), token);
         if (spots.Items.Count == 0) throw new InvalidOperationException($"No method in this trace is named like '{method}'. trace_hot_spots with a search finds the exact name.");
+        // "My code" folds a framework method into its caller, and there would be nothing of it to show.
+        if (!spots.Items[0].IsUserCode) UserCodeOnly = false;
         SelectFrame(spots.Items[0].FrameId);
     }
 }

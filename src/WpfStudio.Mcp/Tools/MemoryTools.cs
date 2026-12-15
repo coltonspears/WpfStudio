@@ -60,7 +60,10 @@ public sealed class MemoryToolProvider(IMemoryProfiler profiler) : IMcpToolProvi
         Both .NET (Core) and .NET Framework processes can be captured.
         """;
 
-    public IReadOnlyList<StudioMcpTool> CreateTools(StudioMcpOptions options) => StudioMcpTools.FromObject(new MemoryTools(profiler, _sessions));
+    private MemoryTools? _tools;
+
+    // One tools object for the provider's life: it counts the captures in progress, which a restarted server must still see.
+    public IReadOnlyList<StudioMcpTool> CreateTools(StudioMcpOptions options) => StudioMcpTools.FromObject(_tools ??= new MemoryTools(profiler, _sessions));
 
     public async ValueTask DisposeAsync()
     {
@@ -72,6 +75,9 @@ public sealed class MemoryToolProvider(IMemoryProfiler profiler) : IMcpToolProvi
 internal sealed class MemoryTools(IMemoryProfiler profiler, ConcurrentDictionary<string, IMemorySession> sessions)
 {
     private const double Mb = 1048576.0;
+    private readonly object _slots = new();
+    /// <summary>Captures that have taken a place and are still reading their heap.</summary>
+    private int _capturing;
 
     [McpServerTool(Name = "memory_list_processes", Title = "List .NET processes", ReadOnly = true, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
     [Description("Lists the running .NET and .NET Framework processes whose managed heap memory_capture can snapshot.")]
@@ -88,7 +94,22 @@ internal sealed class MemoryTools(IMemoryProfiler profiler, ConcurrentDictionary
         CancellationToken cancellationToken = default)
     {
         if (processId is null == string.IsNullOrWhiteSpace(dumpPath)) throw new McpException("Give exactly one of processId (from memory_list_processes) or dumpPath.");
-        if (sessions.Count >= MemoryToolProvider.MaxSnapshots) throw new McpException($"{MemoryToolProvider.MaxSnapshots} snapshots are open already: {string.Join(", ", sessions.Keys)}. Close one with memory_close first.");
+        // A capture takes its place before it reads the heap. Checked only against the snapshots that are open, several
+        // captures at once would each find room and each keep a whole heap.
+        lock (_slots)
+        {
+            if (sessions.Count + _capturing >= MemoryToolProvider.MaxSnapshots)
+                throw new McpException(sessions.IsEmpty
+                    ? $"{MemoryToolProvider.MaxSnapshots} snapshots are being captured already. Wait for one to finish, then close one with memory_close before capturing another."
+                    : $"{MemoryToolProvider.MaxSnapshots} snapshots are open already{(_capturing > 0 ? ", counting the ones being captured" : "")}: {string.Join(", ", sessions.Keys)}. Close one with memory_close first.");
+            _capturing++;
+        }
+        try { return await CaptureAsync(processId, dumpPath, progress, cancellationToken).ConfigureAwait(false); }
+        finally { lock (_slots) _capturing--; }
+    }
+
+    private async Task<MemorySnapshot> CaptureAsync(int? processId, string? dumpPath, IProgress<ProgressNotificationValue>? progress, CancellationToken cancellationToken)
+    {
         HeapCaptureRequest request;
         if (processId is int id)
         {

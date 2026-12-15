@@ -71,17 +71,49 @@ public sealed class McpMemoryToolsTests
         Assert.All(memory.Sessions, s => Assert.Equal(1, s.Disposed));
     }
 
+    [Fact]
+    public async Task CapturesTakenAtTheSameTimeShareTheLimit()
+    {
+        var memory = new FakeMemory { Reading = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+        await using var provider = new MemoryToolProvider(memory);
+        await using var test = await McpTestServer.StartAsync([provider]);
+        var agent = await test.ConnectAsync();
+        // Three heaps are being read and no snapshot is open yet, which is when a fourth used to find room.
+        var captures = Enumerable.Range(0, 3).Select(_ => agent.CallAsync("memory_capture", new { processId = 4242 })).ToArray();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (memory.RequestCount < 3)
+        {
+            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(30), "The three captures did not all reach the profiler.");
+            await Task.Delay(20);
+        }
+        Assert.Contains("3 snapshots are being captured already", await agent.FailAsync("memory_capture", new { processId = 4242 }));
+        Assert.Equal(3, memory.RequestCount);
+
+        memory.Reading.SetResult();
+        var sessions = (await Task.WhenAll(captures)).Select(snapshot => snapshot.Str("sessionId")).ToArray();
+        Assert.Equal(3, sessions.Distinct().Count());
+        Assert.Contains("3 snapshots are open already", await agent.FailAsync("memory_capture", new { processId = 4242 }));
+        // A place is given back when its snapshot is closed, as before.
+        await agent.CallAsync("memory_close", new { sessionId = sessions[0] });
+        await agent.CallAsync("memory_capture", new { processId = 4242 });
+    }
+
     private sealed class FakeMemory : IMemoryProfiler
     {
+        private readonly object _gate = new();
         public List<HeapCaptureRequest> Requests { get; } = [];
         public List<FakeSession> Sessions { get; } = [];
+        /// <summary>When set, a capture stays in progress until this completes.</summary>
+        public TaskCompletionSource? Reading { get; init; }
+        public int RequestCount { get { lock (_gate) return Requests.Count; } }
         public Task<IReadOnlyList<ProfileProcess>> GetProcessesAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<ProfileProcess>>([new(4242, "Shop", 7_000_000, 256 * 1048576L, ".NET Framework")]);
-        public Task<IMemorySession> OpenAsync(HeapCaptureRequest request, CancellationToken cancellationToken = default)
+        public async Task<IMemorySession> OpenAsync(HeapCaptureRequest request, CancellationToken cancellationToken = default)
         {
-            Requests.Add(request);
-            Sessions.Add(new());
-            return Task.FromResult<IMemorySession>(Sessions[^1]);
+            FakeSession session = new();
+            lock (_gate) { Requests.Add(request); Sessions.Add(session); }
+            if (Reading is not null) await Reading.Task.WaitAsync(cancellationToken);
+            return session;
         }
     }
 

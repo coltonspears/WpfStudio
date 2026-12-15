@@ -60,7 +60,9 @@ public sealed class PerformanceProfilerViewModelTests : IDisposable
         await model.OpenAsync("shop.nettrace");
         model.SelectedView = PerformanceProfilerViewModel.HotSpotsView;
         var first = Assert.Single(_profiler.HotSpotRequests);
-        Assert.Equal(new TraceQueryFilter(States: TraceStates.Active), first.Filter);
+        // "My code" starts on, as it does for an agent's tools: the first answer is about the application's own methods.
+        Assert.True(model.UserCodeOnly);
+        Assert.Equal(new TraceQueryFilter(States: TraceStates.Active, UserCodeOnly: true), first.Filter);
         Assert.Equal("Orders.Hash(int)", model.HotSpots[0].Name);
         Assert.Equal(TraceFormat.Ms(1600), model.TotalText);
 
@@ -72,18 +74,18 @@ public sealed class PerformanceProfilerViewModelTests : IDisposable
         // A time range, a thread and "my code" each change what is counted; the view on screen follows, the others wait.
         model.RangeStartMs = 500; model.RangeEndMs = 1500;
         model.SelectedThreadId = 1;
-        model.UserCodeOnly = true;
-        Assert.Equal(new TraceQueryFilter(500, 1500, [1], TraceMetric.Time, TraceStates.Active, true), _profiler.HotSpotRequests[^1].Filter, FilterComparer.Instance);
+        model.UserCodeOnly = false;
+        Assert.Equal(new TraceQueryFilter(500, 1500, [1], TraceMetric.Time, TraceStates.Active, false), _profiler.HotSpotRequests[^1].Filter, FilterComparer.Instance);
         Assert.True(model.HasRange); Assert.True(model.HasThread); Assert.True(model.ShowFilterBar);
         Assert.Equal("Main thread", model.ThreadText);
         Assert.Empty(_profiler.FlameRequests);
         model.SelectedView = PerformanceProfilerViewModel.FlameView;
-        Assert.Equal(new TraceQueryFilter(500, 1500, [1], TraceMetric.Time, TraceStates.Active, true), Assert.Single(_profiler.FlameRequests).Filter, FilterComparer.Instance);
+        Assert.Equal(new TraceQueryFilter(500, 1500, [1], TraceMetric.Time, TraceStates.Active, false), Assert.Single(_profiler.FlameRequests).Filter, FilterComparer.Instance);
         Assert.Equal(2, model.Flame!.Nodes.Count);
 
         model.ClearRangeCommand.Execute(null); model.ClearThreadCommand.Execute(null);
         Assert.False(model.HasRange); Assert.False(model.HasThread);
-        Assert.Equal(new TraceQueryFilter(States: TraceStates.Active, UserCodeOnly: true), _profiler.FlameRequests[^1].Filter, FilterComparer.Instance);
+        Assert.Equal(new TraceQueryFilter(States: TraceStates.Active, UserCodeOnly: false), _profiler.FlameRequests[^1].Filter, FilterComparer.Instance);
     }
 
     [Fact]
