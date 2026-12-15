@@ -39,7 +39,8 @@ internal sealed partial class TraceAnalysis
                 float overlap = (float)(Math.Min(to, low + bucketMs) - Math.Max(from, low));
                 if (overlap <= 0) continue;
                 if (row >= 0) weights[(row * buckets + bucket) * 8 + state] += overlap;
-                if (state == (int)TraceThreadState.Running) cpu[bucket] += overlap;
+                // In a recording Windows measured, native code on a processor is processor time too.
+                if (state == (int)TraceThreadState.Running || (_model.Measured && state == (int)TraceThreadState.Native)) cpu[bucket] += overlap;
             }
         }
         for (int bucket = 0; bucket < buckets; bucket++) cpu[bucket] = (float)(cpu[bucket] / bucketMs);

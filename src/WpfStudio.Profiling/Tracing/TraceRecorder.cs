@@ -9,10 +9,11 @@ using WpfStudio.Contracts.Profiling;
 namespace WpfStudio.Profiling.Tracing;
 
 /// <summary>
-/// One recording: an EventPipe session streamed into a <c>.nettrace</c> file. The target keeps running when recording
-/// stops; a process this recorder started is the user's from then on.
+/// One recording of a modern .NET process: an EventPipe session streamed into a <c>.nettrace</c> file. The target keeps
+/// running when recording stops; a process this recorder started is the user's from then on.
+/// <see cref="EtwTraceRecorder"/> records .NET Framework processes, which have no such connection.
 /// </summary>
-internal sealed class TraceRecorder : IAsyncDisposable
+internal sealed class TraceRecorder : ITraceRecording
 {
     private const string SampleProfiler = "Microsoft-DotNETCore-SampleProfiler";
     private const string RuntimeProvider = "Microsoft-Windows-DotNETRuntime";
@@ -52,6 +53,7 @@ internal sealed class TraceRecorder : IAsyncDisposable
     public int ProcessId { get; }
     public string ProcessName { get; }
     public DateTimeOffset StartedAt { get; } = DateTimeOffset.UtcNow;
+    public IReadOnlyList<string> Files => [Path];
     public bool TargetExited => _copy.IsCompleted && Volatile.Read(ref _stopped) == 0;
 
     public TraceRecordingStatus Status() => new(Id, ProcessId, ProcessName, StartedAt, _clock.Elapsed.TotalSeconds, _file.Written, TargetExited, Path,
@@ -74,7 +76,7 @@ internal sealed class TraceRecorder : IAsyncDisposable
         }
         catch (ArgumentException) { throw new InvalidOperationException($"Process {processId} is not running."); }
         if (!DiagnosticsClient.GetPublishedProcesses().Contains(processId))
-            throw new InvalidOperationException($"{name} ({processId}) does not accept a diagnostics connection. Recording needs a .NET 5 or later process of the same user; .NET Framework processes are not supported, and DOTNET_EnableDiagnostics=0 turns the connection off.");
+            throw new InvalidOperationException($"{name} ({processId}) does not accept a diagnostics connection, and has no .NET Framework runtime in it either. Recording needs a .NET process of the same user: .NET 5 or later (DOTNET_EnableDiagnostics=0 turns its connection off), or .NET Framework 4 or later.");
         var client = new DiagnosticsClient(processId);
         var session = await StartSessionAsync(client, configuration, name, token).ConfigureAwait(false);
         return new(FilePath(request.OutputDirectory, name), processId, name, session, null, null, await LiveCounters.TryStartAsync(client, token).ConfigureAwait(false));
@@ -172,14 +174,14 @@ internal sealed class TraceRecorder : IAsyncDisposable
             {
                 await connecting.CancelAsync().ConfigureAwait(false);
                 await Observe(listen).ConfigureAwait(false);
-                throw new InvalidOperationException($"{System.IO.Path.GetFileName(launch.FileName)} ended before its runtime connected (exit code {process.ExitCode}). Startup recording needs a .NET 5 or later program.");
+                throw new InvalidOperationException($"{System.IO.Path.GetFileName(launch.FileName)} ended before its runtime connected (exit code {process.ExitCode}). Startup recording needs a .NET 5 or later program, or the .exe of a .NET Framework one.");
             }
             connector = await listen.ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
             Abandon(process);
-            throw new InvalidOperationException($"{System.IO.Path.GetFileName(launch.FileName)} started, but no .NET runtime connected within {ConnectTimeout.TotalSeconds:N0} seconds. Startup recording needs a .NET 5 or later program; .NET Framework programs are not supported.");
+            throw new InvalidOperationException($"{System.IO.Path.GetFileName(launch.FileName)} started, but no .NET runtime connected within {ConnectTimeout.TotalSeconds:N0} seconds. Startup recording needs a .NET 5 or later program, or the .exe of a .NET Framework one.");
         }
         catch (Exception) { Abandon(process); throw; }
         try

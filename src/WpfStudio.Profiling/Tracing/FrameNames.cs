@@ -17,6 +17,8 @@ internal enum FrameRole : byte
     IdleOwner,
     MessagePump,
     Io,
+    /// <summary>Code of a native module, in a recording that has native frames. Like a stub, the frame below it matters.</summary>
+    Native,
 }
 
 [Flags]
@@ -51,7 +53,8 @@ internal static class FrameNames
     [
         "System.Threading.Monitor.Enter", "System.Threading.Monitor.TryEnter", "System.Threading.Monitor.ReliableEnter", "System.Threading.Lock.Enter",
         "System.Threading.Lock.TryEnter", "System.Threading.ReaderWriterLockSlim.Enter", "System.Threading.ReaderWriterLockSlim.TryEnter",
-        "System.Threading.ReaderWriterLockSlim.WaitOnEvent", "System.Threading.SpinLock.",
+        "System.Threading.ReaderWriterLockSlim.WaitOnEvent", "System.Threading.SpinLock.", "System.Threading.ReaderWriterLock.Acquire",
+        "System.Threading.ReaderWriterLock.UpgradeToWriterLock",
     ];
     private static readonly string[] Waits =
     [
@@ -81,6 +84,12 @@ internal static class FrameNames
         "Interop+Kernel32.WriteFile", "Interop+Kernel32.FlushFileBuffers", "Interop+Kernel32.CreateFile", "Interop+Kernel32.GetQueuedCompletionStatus",
         "Interop+Kernel32.ConnectNamedPipe", "Interop+Kernel32.ReadConsole", "Interop+Kernel32.DeviceIoControl", "Interop+Winsock.", "Interop+NtDll.Nt",
         "System.Net.Sockets.SocketPal.", "System.ConsolePal.Read",
+        // .NET Framework reaches the operating system through stubs that have no name of their own, so the method that
+        // calls the stub is the innermost frame that says what the thread is doing.
+        "System.IO.__ConsoleStream.", "System.IO.FileStream.ReadFileNative", "System.IO.FileStream.WriteFileNative", "System.IO.FileStream.FlushOSBuffer",
+        "System.IO.Pipes.PipeStream.ReadFileNative", "System.IO.Pipes.PipeStream.WriteFileNative", "System.IO.Pipes.NamedPipeServerStream.WaitForConnection",
+        "System.Net.Sockets.Socket.Receive", "System.Net.Sockets.Socket.Send", "System.Net.Sockets.Socket.Accept", "System.Net.Sockets.Socket.Connect",
+        "System.Net.Sockets.Socket.Poll", "System.Net.Sockets.Socket.Select", "System.Net.Sockets.Socket.DoConnect",
     ];
     private static readonly string[] PumpMethods = ["GetMessageW", "GetMessage", "MsgWaitForMultipleObjectsEx", "MsgWaitForMultipleObjects", "WaitMessage"];
     private static readonly string[] UiLoops =
@@ -99,6 +108,7 @@ internal static class FrameNames
         "System.Diagnostics.Tracing.EventPipeEventProvider.Callback", "System.Diagnostics.Tracing.EventPipeEventDispatcher.",
         "System.Net.Sockets.SocketAsyncEngine.EventLoop",
     ];
+    private static readonly string[] ThreadStartModules = ["ntdll", "kernel32", "kernelbase", "wow64", "wow64cpu", "wow64win", "mscoree", "mscoreei"];
     private static readonly string[] FrameworkModules =
     [
         "System", "Microsoft", "mscorlib", "netstandard", "WindowsBase", "PresentationCore", "PresentationFramework", "PresentationUI", "ReachFramework",
@@ -152,7 +162,15 @@ internal static class FrameNames
 
     /// <summary>The runtime's own frames at the bottom of every thread it starts for <c>new Thread(...)</c>.</summary>
     public static bool IsThreadStart(string key) => key.StartsWith("System.Threading.Thread.Start", StringComparison.Ordinal)
-        || key.StartsWith("System.Threading.Thread+StartHelper.", StringComparison.Ordinal) || key.StartsWith("System.Threading.ExecutionContext.Run", StringComparison.Ordinal);
+        || key.StartsWith("System.Threading.Thread+StartHelper.", StringComparison.Ordinal) || key.StartsWith("System.Threading.ExecutionContext.Run", StringComparison.Ordinal)
+        || key.StartsWith("System.Threading.ThreadHelper.", StringComparison.Ordinal);
+
+    /// <summary>The native modules every thread starts in, whatever it goes on to do.</summary>
+    public static bool IsThreadStartModule(string module)
+    {
+        foreach (string name in ThreadStartModules) if (module.Equals(name, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
 
     /// <summary>An entry point: <c>Main</c>, or the method the compiler generates for top-level statements.</summary>
     public static bool IsEntryPoint(string key) => key.EndsWith(".Main", StringComparison.Ordinal) || key.EndsWith(".<Main>$", StringComparison.Ordinal) || key.EndsWith(".<Main>", StringComparison.Ordinal);

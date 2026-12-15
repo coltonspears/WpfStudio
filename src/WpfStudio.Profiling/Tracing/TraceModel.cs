@@ -103,6 +103,11 @@ internal sealed class TraceModel
     public required long LostEvents { get; init; }
     public required bool IsComplete { get; init; }
     public required double SampleIntervalMs { get; init; }
+    /// <summary>
+    /// True when Windows measured the samples (a .NET Framework recording): each one is a millisecond on a processor or
+    /// a stretch off it, with native frames. False when the runtime sampled its managed threads and the rest is derived.
+    /// </summary>
+    public bool Measured { get; init; }
     public required TraceFrameInfo[] Frames { get; init; }
     public required StackTable Stacks { get; init; }
     public required TraceThread[] Threads { get; init; }
@@ -128,7 +133,12 @@ internal sealed class TraceModelBuilder
     private readonly List<TraceFrameInfo> _frames = [];
     private readonly Dictionary<(string Name, string Module), int> _frameIndex = [];
     private readonly StackTable _stacks = new();
-    private readonly List<(double Time, int Thread, int Stack, bool Managed)> _samples = [];
+    private readonly List<(double Time, int Thread, int Stack, bool Managed, byte State, float Weight)> _samples = [];
+    private readonly Dictionary<string, int> _nativeFrames = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<int, byte> _waitKinds = [];
+    private readonly Dictionary<int, string> _threadNames = [];
+    private readonly HashSet<int> _managedNodes = [];
+    private bool _measured;
     private readonly List<TraceEventRecord> _events = [];
     private readonly Dictionary<string, (string Display, string Unit, List<TraceCounterPoint> Points)> _counters = new(StringComparer.Ordinal);
     public string Source { get; set; } = "";
@@ -142,6 +152,10 @@ internal sealed class TraceModelBuilder
     public long EventCount { get; set; }
     public long LostEvents { get; set; }
     public bool IsComplete { get; set; } = true;
+    /// <summary>How often the processors were sampled, for a trace whose samples carry their own length.</summary>
+    public double SampleIntervalMs { get; set; }
+    /// <summary>Set by a reader whose samples are measured, even when the recording turned out to hold none.</summary>
+    public bool Measured { get => _measured; set => _measured = value; }
     public StackTable Stacks => _stacks;
 
     public int Frame(string rawName, string module, string modulePath = "")
@@ -152,6 +166,59 @@ internal sealed class TraceModelBuilder
         _frames.Add(new(FrameNames.Display(rawName), module, modulePath, FrameNames.IsUserModule(module, modulePath), key, FrameNames.Role(key), FrameNames.Markers(key)));
         _frameIndex[(rawName, module)] = id;
         return id;
+    }
+
+    /// <summary>
+    /// A stretch of a native module's code. No symbol files are read, so the module is all there is to say; it is
+    /// skipped when the frames below it decide what a thread waits for.
+    /// </summary>
+    public int NativeFrame(string file, string path = "")
+    {
+        if (_nativeFrames.TryGetValue(file, out int id)) return id;
+        string name = "[native code in " + file + "]";
+        id = _frames.Count;
+        _frames.Add(new(name, System.IO.Path.GetFileNameWithoutExtension(file), path, false, name, FrameRole.Native, ThreadMarkers.None));
+        _nativeFrames[file] = id;
+        return id;
+    }
+
+    public bool IsNative(int frame) => _frames[frame].Role == FrameRole.Native;
+
+    /// <summary>
+    /// Adds a frame to a stack of a recording that has native frames. Without symbol files a native frame says only
+    /// which module it is in, so a run of frames in one module is one frame. The native frames under a thread's first
+    /// managed frame are Windows and the runtime starting the thread: they are dropped, so that a thread's managed
+    /// entry point is where its stacks start. A stack with no managed frame keeps all of its modules.
+    /// </summary>
+    public int Push(int node, int frame)
+    {
+        if (IsNative(frame))
+        {
+            if (node != 0 && _stacks.Frame(node) == frame) return node;
+            int child = _stacks.Intern(node, frame);
+            if (_managedNodes.Contains(node)) _managedNodes.Add(child);
+            return child;
+        }
+        int managed = _stacks.Intern(_managedNodes.Contains(node) ? node : 0, frame);
+        _managedNodes.Add(managed);
+        return managed;
+    }
+
+    /// <summary>True for a stack built with <see cref="Push"/> that has a managed frame.</summary>
+    public bool HasManagedFrame(int node) => _managedNodes.Contains(node);
+
+    /// <summary>
+    /// The stack of a thread that is off the processor, as its code sees it: without the native frames above its
+    /// innermost managed frame, which are the runtime and Windows carrying out the wait. The time then belongs to the
+    /// method that waits, as it does in a recording that has managed frames only. A wait inside a native function the
+    /// program called keeps the module that was called, which is the only thing that says where the wait is.
+    /// </summary>
+    public int WaitStack(int node)
+    {
+        if (!_managedNodes.Contains(node)) return node;
+        int called = 0;
+        while (node != 0 && IsNative(_stacks.Frame(node))) (called, node) = (node, _stacks.Parent(node));
+        return called != 0 && _frames[_stacks.Frame(node)].Role == FrameRole.Stub ? called : node;
     }
 
     public int Stack(int parent, int frame) => _stacks.Intern(parent, frame);
@@ -171,7 +238,23 @@ internal sealed class TraceModelBuilder
         return node;
     }
 
-    public void AddSample(double timeMs, int threadId, int stack, bool managed) => _samples.Add((timeMs, threadId, stack, managed));
+    public void AddSample(double timeMs, int threadId, int stack, bool managed) => _samples.Add((timeMs, threadId, stack, managed, byte.MaxValue, 0));
+
+    /// <summary>
+    /// A sample whose state and length were measured, not derived from its neighbours. A trace holds samples of one
+    /// kind only: with one of these in it, no sample is weighed against the next.
+    /// </summary>
+    public void AddSample(double timeMs, int threadId, int stack, TraceThreadState state, double weightMs)
+    {
+        _samples.Add((timeMs, threadId, stack, false, (byte)state, (float)weightMs));
+        _measured = true;
+    }
+
+    /// <summary>The name the operating system has for a thread, used when its frames do not say what it is.</summary>
+    public void NameThread(int threadId, string name)
+    {
+        if (!string.IsNullOrWhiteSpace(name)) _threadNames[threadId] = name.Trim();
+    }
 
     public void AddEvent(TraceEventRecord record) => _events.Add(record);
 
@@ -193,8 +276,6 @@ internal sealed class TraceModelBuilder
         var weight = new float[count];
         var threads = new List<TraceThread>();
         var threadLookup = new Dictionary<int, int>();
-        var stateOfNode = new byte[_stacks.Count];
-        Array.Fill(stateOfNode, byte.MaxValue);
         for (int i = 0; i < count; i++)
         {
             var sample = _samples[i];
@@ -207,9 +288,11 @@ internal sealed class TraceModelBuilder
             threadIndex[i] = index;
             stack[i] = sample.Stack;
             // A thread with no managed frame is a runtime helper or a native thread: nothing here can say what it does.
-            state[i] = sample.Managed ? (byte)TraceThreadState.Running : sample.Stack == 0 ? (byte)TraceThreadState.Idle : WaitState(sample.Stack, frames, stateOfNode);
+            state[i] = sample.State != byte.MaxValue ? sample.State : sample.Managed ? (byte)TraceThreadState.Running
+                : sample.Stack == 0 ? (byte)TraceThreadState.Idle : (byte)(WaitKind(sample.Stack) ?? TraceThreadState.Native);
+            weight[i] = sample.Weight;
         }
-        double interval = Weigh(time, threadIndex, weight, threads.Count);
+        double interval = _measured ? (SampleIntervalMs > 0 ? SampleIntervalMs : 1) : Weigh(time, threadIndex, weight, threads.Count);
         var markers = NodeMarkers(frames);
         for (int i = 0; i < count; i++)
         {
@@ -232,7 +315,7 @@ internal sealed class TraceModelBuilder
         return new()
         {
             Source = Source, ProcessName = ProcessName, ProcessId = ProcessId, CommandLine = CommandLine, Runtime = Runtime, ProcessorCount = ProcessorCount,
-            StartedAt = StartedAt, DurationMs = duration, EventCount = EventCount, LostEvents = LostEvents, IsComplete = IsComplete, SampleIntervalMs = interval,
+            StartedAt = StartedAt, DurationMs = duration, EventCount = EventCount, LostEvents = LostEvents, IsComplete = IsComplete, SampleIntervalMs = interval, Measured = _measured,
             Frames = frames, Stacks = _stacks, Threads = [.. threads], SampleTime = time, SampleThread = threadIndex, SampleStack = stack, SampleState = state,
             SampleWeight = weight, Events = events,
             Counters = [.. _counters.Select(pair => new TraceCounterSeries(pair.Key, pair.Value.Display, pair.Value.Unit, pair.Value.Points.OrderBy(p => p.TimeMs).ToArray()))],
@@ -267,18 +350,21 @@ internal sealed class TraceModelBuilder
         return interval;
     }
 
-    /// <summary>What a thread sampled outside managed code was waiting for, judged from its innermost frames.</summary>
-    private byte WaitState(int node, TraceFrameInfo[] frames, byte[] cache)
+    /// <summary>
+    /// What a thread that is not running managed code waits for, judged from its innermost frames; null when they do
+    /// not say. Marshalling stubs and native code are looked through: the managed method that called them decides.
+    /// </summary>
+    public TraceThreadState? WaitKind(int node)
     {
-        if (cache[node] != byte.MaxValue) return cache[node];
+        if (_waitKinds.TryGetValue(node, out byte known)) return known == byte.MaxValue ? null : (TraceThreadState)known;
         var leaf = FrameRole.None;
         bool first = true, task = false, lockEnter = false;
         var result = (TraceThreadState?)null;
         int scanned = 0;
         for (int current = node; current > 0 && scanned < 12; current = _stacks.Parent(current))
         {
-            var frame = frames[_stacks.Frame(current)];
-            if (frame.Role == FrameRole.Stub) continue;
+            var frame = _frames[_stacks.Frame(current)];
+            if (frame.Role is FrameRole.Stub or FrameRole.Native) continue;
             scanned++;
             if (first) { leaf = frame.Role; first = false; }
             if (frame.Role is FrameRole.IdleOwner or FrameRole.MessagePump) { result = TraceThreadState.Idle; break; }
@@ -294,9 +380,10 @@ internal sealed class TraceModelBuilder
             FrameRole.Wait or FrameRole.TaskWait when task => TraceThreadState.BlockedOnTask,
             FrameRole.Wait or FrameRole.TaskWait => TraceThreadState.Waiting,
             FrameRole.Io => TraceThreadState.Io,
-            _ => TraceThreadState.Native,
+            _ => null,
         };
-        return cache[node] = (byte)result.Value;
+        _waitKinds[node] = result is null ? byte.MaxValue : (byte)result.Value;
+        return result;
     }
 
     private ThreadMarkers[] NodeMarkers(TraceFrameInfo[] frames)
@@ -325,11 +412,12 @@ internal sealed class TraceModelBuilder
             if (found[thread] || stack[i] == 0) continue;
             path.Clear();
             for (int node = stack[i]; node > 0; node = _stacks.Parent(node)) path.Add(_stacks.Frame(node));
-            entry[thread] ??= ShortName(frames[path[^1]].Method);
+            if (frames[path[^1]].Role != FrameRole.Native) entry[thread] ??= ShortName(frames[path[^1]].Method);
             for (int depth = path.Count - 1; depth >= 0; depth--)
             {
                 var frame = frames[path[depth]];
-                if (FrameNames.IsThreadStart(frame.Key)) continue;
+                // Native code under a thread's first managed frame is the operating system and the runtime starting it.
+                if (FrameNames.IsThreadStart(frame.Key) || frame.Role == FrameRole.Native) continue;
                 (entry[thread], found[thread]) = (ShortName(frame.Method), true);
                 break;
             }
@@ -344,8 +432,31 @@ internal sealed class TraceModelBuilder
             else if (markers.HasFlag(ThreadMarkers.Timer)) (thread.Kind, thread.Name) = ("Timer", "Timer thread");
             else if (markers.HasFlag(ThreadMarkers.Runtime)) (thread.Kind, thread.Name) = ("Runtime", "Runtime: " + (entry[i] ?? "helper"));
             else if (markers.HasFlag(ThreadMarkers.PoolWorker)) (thread.Kind, thread.Name) = ("Pool", "Pool worker " + ++pool);
-            else (thread.Kind, thread.Name) = ("Thread", entry[i] is string name ? "Thread: " + name : "Thread " + ++plain);
+            else if (entry[i] is string name) (thread.Kind, thread.Name) = ("Thread", "Thread: " + name);
+            else if (_threadNames.TryGetValue(thread.Id, out string? given)) (thread.Kind, thread.Name) = ("Thread", "Thread: " + given);
+            else (thread.Kind, thread.Name) = ("Thread", NativeHome(i, threadIndex, stack, frames) is string module ? $"Native thread {++plain} ({module})" : "Thread " + ++plain);
         }
+    }
+
+    /// <summary>
+    /// The module a thread without managed frames lives in: the outermost one that is not the operating system
+    /// starting a thread. The render thread of a WPF application is found this way.
+    /// </summary>
+    private string? NativeHome(int thread, int[] threadIndex, int[] stack, TraceFrameInfo[] frames)
+    {
+        for (int i = 0; i < stack.Length; i++)
+        {
+            if (threadIndex[i] != thread || stack[i] == 0) continue;
+            string? home = null;
+            for (int node = stack[i]; node > 0; node = _stacks.Parent(node))
+            {
+                var frame = frames[_stacks.Frame(node)];
+                if (frame.Role != FrameRole.Native) return null;
+                if (!FrameNames.IsThreadStartModule(frame.Module)) home = frame.Module;
+            }
+            if (home is not null) return home;
+        }
+        return null;
     }
 
     /// <summary><c>Shop.Orders.Load(int) [async]</c> becomes <c>Orders.Load</c>.</summary>

@@ -145,7 +145,7 @@ internal static class Program
         // Work before the first prompt, for traces that start with the process.
         if (Array.IndexOf(args, "--startup-work") >= 0) Startup.Warm(150 * scale);
         if (Array.IndexOf(args, "--once") >= 0) { Round(scale); return 0; }
-        Console.WriteLine("READY " + Environment.ProcessId);
+        using (var self = Process.GetCurrentProcess()) Console.WriteLine("READY " + self.Id);
         while (true)
         {
             var command = Console.ReadLine();
