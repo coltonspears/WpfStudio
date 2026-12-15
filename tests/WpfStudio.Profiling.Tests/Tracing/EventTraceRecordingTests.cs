@@ -338,16 +338,29 @@ public sealed class EventTraceRecordingTests(ITestOutputHelper output) : IDispos
             var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
             var firsts = new List<string>();
             var ends = new Dictionary<int, double>();
-            var wakes = new List<(double Time, int By, int Woken, int Process)>();
+            var ours = new HashSet<int>();
+            var wakes = new List<(double Time, int By, int Woken, int Process, int WokenProcess)>();
+            var lives = new List<string>();
+            var switches = new List<(double Time, string Text)>();
+            int readies = 0;
             foreach (var data in log.Events)
             {
                 if (data is Microsoft.Diagnostics.Tracing.Parsers.Kernel.DispatcherReadyThreadTraceData ready)
                 {
-                    if (ready.AwakenedProcessID == summary.ProcessId) wakes.Add((data.TimeStampRelativeMSec, data.ThreadID, ready.AwakenedThreadID, data.ProcessID));
+                    readies++;
+                    if (ready.AwakenedProcessID == summary.ProcessId || ours.Contains(ready.AwakenedThreadID) || ours.Contains(data.ThreadID))
+                        wakes.Add((data.TimeStampRelativeMSec, data.ThreadID, ready.AwakenedThreadID, data.ProcessID, ready.AwakenedProcessID));
                     continue;
                 }
+                if (data is Microsoft.Diagnostics.Tracing.Parsers.Kernel.CSwitchTraceData change && (ours.Contains(change.OldThreadID) || ours.Contains(data.ThreadID) || data.ProcessID == summary.ProcessId))
+                    switches.Add((data.TimeStampRelativeMSec, $"thread {change.OldThreadID} out ({change.OldThreadState}, {change.OldThreadWaitReason}), thread {data.ThreadID} in (process {data.ProcessID})"));
                 if (data.ProcessID != summary.ProcessId) continue;
-                if (data is Microsoft.Diagnostics.Tracing.Parsers.Kernel.ThreadTraceData && data.Opcode == Microsoft.Diagnostics.Tracing.TraceEventOpcode.Stop) ends[data.ThreadID] = data.TimeStampRelativeMSec;
+                if (data.ThreadID > 0) ours.Add(data.ThreadID);
+                if (data is Microsoft.Diagnostics.Tracing.Parsers.Kernel.ThreadTraceData life)
+                {
+                    lives.Add($"    {data.TimeStampRelativeMSec:N4} {data.EventName} thread {data.ThreadID} (payload {life.ThreadID}, parent {life.ParentThreadID})");
+                    if (data.Opcode == Microsoft.Diagnostics.Tracing.TraceEventOpcode.Stop) ends[data.ThreadID] = data.TimeStampRelativeMSec;
+                }
                 string key = data.ProviderName + " | " + data.EventName;
                 counts[key] = counts.GetValueOrDefault(key) + 1;
                 bool telling = data.ProviderName.Contains("DiagnosticSource", StringComparison.Ordinal) || data.EventName.Contains("Contention", StringComparison.Ordinal) || data.ProviderName == "WpfStudio-TraceWorkload";
@@ -355,9 +368,14 @@ public sealed class EventTraceRecordingTests(ITestOutputHelper output) : IDispos
             }
             foreach (var (key, count) in counts) text.AppendLine($"  {count,7:N0}  {key}");
             foreach (string first in firsts) text.AppendLine(first);
-            text.AppendLine($"  {wakes.Count:N0} wakes of the process's threads; those by a thread within 5 ms of its end:");
-            foreach (var (time, by, woken, process) in wakes)
-                if (ends.TryGetValue(by, out double ended) && Math.Abs(time - ended) < 5) text.AppendLine($"    {time:N4} thread {by} (process {process}) woke {woken}; it ended at {ended:N4} ({time - ended:+0.0000;-0.0000} ms)");
+            text.AppendLine("  Threads of the process:");
+            foreach (string life in lives) text.AppendLine(life);
+            text.AppendLine($"  {readies:N0} wakes in the recording, {wakes.Count:N0} of or by the process's threads:");
+            foreach (var (time, by, woken, process, wokenProcess) in wakes.Take(400))
+                text.AppendLine($"    {time:N4} thread {by} (process {process}) woke {woken} (process {wokenProcess}){(ends.TryGetValue(by, out double ended) ? $"; the waker ended at {ended:N4}" : "")}");
+            text.AppendLine("  Switches of the process's threads within 2 ms of a thread's end:");
+            foreach (var (time, line) in switches)
+                if (ends.Values.Any(end => Math.Abs(time - end) < 2)) text.AppendLine($"    {time:N4} {line}");
         }
         catch (Exception ex) { text.AppendLine("  " + ex); }
         finally { File.Delete(index); }
