@@ -1,0 +1,358 @@
+using System.Collections;
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Microsoft.Diagnostics.Tracing;
+using Microsoft.Diagnostics.Tracing.Analysis;
+using Microsoft.Diagnostics.Tracing.Etlx;
+using TraceLog = Microsoft.Diagnostics.Tracing.Etlx.TraceLog;
+using Microsoft.Diagnostics.Tracing.EventPipe;
+using Microsoft.Diagnostics.Tracing.Parsers.Clr;
+using WpfStudio.Contracts.Profiling;
+
+namespace WpfStudio.Profiling.Tracing;
+
+/// <summary>Reads a <c>.nettrace</c> file (an EventPipe recording, as this profiler or dotnet-trace writes them) into a <see cref="TraceModel"/>.</summary>
+internal static partial class TraceFileReader
+{
+    private const int MaxCustomEvents = 200_000;
+    private const string RuntimeProvider = "Microsoft-Windows-DotNETRuntime";
+    private const string ActivityProvider = "Microsoft-Diagnostics-DiagnosticSource";
+    private static readonly HashSet<string> IgnoredProviders = new(StringComparer.Ordinal)
+    {
+        "Microsoft-Windows-DotNETRuntimeRundown", "Microsoft-DotNETCore-SampleProfiler", "Microsoft-DotNETCore-EventPipe",
+        "Microsoft-Windows-DotNETRuntimePrivate", "System.Threading.Tasks.TplEventSource",
+    };
+
+    public static TraceModel Read(string path, CancellationToken token)
+    {
+        string full = Path.GetFullPath(path);
+        if (!File.Exists(full)) throw new FileNotFoundException("The trace file does not exist.", full);
+        // TraceEvent indexes the recording into a file of its own before it can resolve stacks. It is scratch data.
+        string index = Path.Combine(Path.GetTempPath(), "wpfstudio-trace-" + Guid.NewGuid().ToString("N") + ".etlx");
+        try
+        {
+            try { TraceLog.CreateFromEventPipeDataFile(full, index, new TraceLogOptions { ContinueOnError = true }); }
+            catch (Exception ex) when (ex is not OperationCanceledException and not IOException and not UnauthorizedAccessException)
+            { throw new InvalidDataException("The file is not a readable .nettrace recording: " + ex.Message, ex); }
+            token.ThrowIfCancellationRequested();
+            using var log = new TraceLog(index);
+            return Read(log, full, token);
+        }
+        finally
+        {
+            try { File.Delete(index); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    private static TraceModel Read(TraceLog log, string path, CancellationToken token)
+    {
+        var builder = new TraceModelBuilder
+        {
+            Source = path, DurationMs = log.SessionDuration.TotalMilliseconds, EventCount = log.EventCount, LostEvents = log.EventsLost,
+            ProcessorCount = log.NumberOfProcessors, StartedAt = new DateTimeOffset(log.SessionStartTime.ToUniversalTime(), TimeSpan.Zero),
+        };
+        var process = log.Processes.OrderByDescending(p => p.Threads.Count()).FirstOrDefault();
+        builder.ProcessId = process?.ProcessID ?? 0;
+        builder.CommandLine = process?.CommandLine ?? "";
+        builder.ProcessName = ProcessName(process?.Name ?? "", builder.CommandLine);
+        var stacks = new StackMapper(log, builder);
+        var contention = new Dictionary<int, (double Time, int Stack, string Owner)>();
+        var spanStarts = new Dictionary<string, (double Time, int Thread, int Stack, string Title, string Source)>(StringComparer.Ordinal);
+        var customStarts = new Dictionary<(string Provider, string Task, Guid Activity, int Thread), (double Time, int Stack, string Detail)>();
+        int custom = 0, seen = 0;
+        foreach (TraceEvent data in log.Events)
+        {
+            if ((++seen & 0xFFF) == 0) token.ThrowIfCancellationRequested();
+            double time = data.TimeStampRelativeMSec;
+            if (data is ClrThreadSampleTraceData sample)
+            {
+                if (sample.Type is ClrThreadSampleType.Managed or ClrThreadSampleType.External)
+                    builder.AddSample(time, data.ThreadID, stacks.Node(data.CallStackIndex()), sample.Type == ClrThreadSampleType.Managed);
+                continue;
+            }
+            string provider = data.ProviderName;
+            if (IgnoredProviders.Contains(provider)) continue;
+            string name = data.EventName;
+            if (name == "EventCounters") { ReadCounter(builder, data, provider, time); continue; }
+            if (provider == RuntimeProvider)
+            {
+                switch (name)
+                {
+                    case "Exception/Start":
+                        builder.AddEvent(new(TraceEventKind.Exception, time, 0, data.ThreadID, stacks.Node(data.CallStackIndex()), Text(data, "ExceptionType"), Text(data, "ExceptionMessage")));
+                        break;
+                    case "Contention/Start":
+                        contention[data.ThreadID] = (time, stacks.Node(data.CallStackIndex()), Text(data, "LockOwnerThreadID"));
+                        break;
+                    case "Contention/Stop":
+                        if (contention.Remove(data.ThreadID, out var wait))
+                        {
+                            double duration = data.PayloadByName("DurationNs") is double ns && ns > 0 ? ns / 1_000_000 : time - wait.Time;
+                            string detail = wait.Owner is "" or "0" ? "" : "Held by thread " + wait.Owner + ".";
+                            builder.AddEvent(new(TraceEventKind.Contention, wait.Time, duration, data.ThreadID, wait.Stack, "Lock taken in " + stacks.CallSite(wait.Stack), detail));
+                        }
+                        break;
+                    case "GC/AllocationTick":
+                        builder.AddEvent(new(TraceEventKind.Allocation, time, 0, data.ThreadID, stacks.Node(data.CallStackIndex()), TypeName(Text(data, "TypeName")), Text(data, "AllocationKind") + " object heap")
+                        { Value = Number(data, "AllocationAmount64") is > 0 and var bytes ? bytes : Number(data, "AllocationAmount") });
+                        break;
+                    case "ThreadPoolWorkerThreadAdjustment/Adjustment" when Text(data, "Reason") == "Starvation":
+                        builder.AddEvent(new(TraceEventKind.ThreadPool, time, 0, data.ThreadID, 0, "Thread pool starvation", $"The pool added a worker because queued work was not being picked up ({Text(data, "NewWorkerThreadCount")} workers)."));
+                        break;
+                }
+                continue;
+            }
+            if (provider == ActivityProvider)
+            {
+                if (name is "Activity/Start" or "Activity/Stop") ReadSpan(builder, stacks, data, name == "Activity/Stop", spanStarts);
+                continue;
+            }
+            if (provider == "System.Runtime" || ++custom > MaxCustomEvents) continue;
+            ReadCustom(builder, stacks, data, customStarts);
+        }
+        // What was still running when recording stopped.
+        foreach (var (key, start) in spanStarts)
+            builder.AddEvent(new(TraceEventKind.Span, start.Time, Math.Max(0, builder.DurationMs - start.Time), start.Thread, start.Stack, start.Title + " (unfinished)", start.Source) { Key = key });
+        ReadRuntime(log, builder, token);
+        builder.Runtime = RuntimeName(stacks.RuntimeDirectory, builder.Runtime);
+        // Without the runtime's closing description of its methods, code compiled before recording started has no name.
+        builder.IsComplete = stacks.UnresolvedShare < 0.2;
+        return builder.Build();
+    }
+
+    private static void ReadRuntime(TraceLog log, TraceModelBuilder builder, CancellationToken token)
+    {
+        var source = log.Events.GetSource();
+        source.NeedLoadedDotNetRuntimes();
+        source.Process();
+        token.ThrowIfCancellationRequested();
+        foreach (var process in source.Processes())
+        {
+            var runtime = process.LoadedDotNetRuntime();
+            if (runtime is null) continue;
+            if (builder.Runtime.Length == 0) builder.Runtime = runtime.RuntimeVersion ?? "";
+            foreach (var gc in runtime.GC.GCs)
+            {
+                if (!double.IsFinite(gc.PauseStartRelativeMSec) || !double.IsFinite(gc.PauseDurationMSec)) continue;
+                bool background = gc.Type == GCType.BackgroundGC;
+                string heap = double.IsFinite(gc.HeapSizeBeforeMB) && double.IsFinite(gc.HeapSizeAfterMB) ? $"; heap {gc.HeapSizeBeforeMB:N1} MB to {gc.HeapSizeAfterMB:N1} MB" : "";
+                builder.AddEvent(new(TraceEventKind.GarbageCollection, gc.PauseStartRelativeMSec, Math.Max(0, gc.PauseDurationMSec), 0, 0,
+                    $"Gen {gc.Generation} {(background ? "background" : "blocking")} collection", $"{gc.Reason}{heap}")
+                {
+                    Value = gc.Generation,
+                    Properties =
+                    [
+                        new("Number", gc.Number.ToString(CultureInfo.InvariantCulture)), new("Generation", gc.Generation.ToString(CultureInfo.InvariantCulture)),
+                        new("Reason", gc.Reason.ToString()), new("Type", gc.Type.ToString()), new("Pause ms", Round(gc.PauseDurationMSec)),
+                        new("Duration ms", Round(gc.DurationMSec)), new("Heap before MB", Round(gc.HeapSizeBeforeMB)), new("Heap after MB", Round(gc.HeapSizeAfterMB)),
+                        new("Promoted MB", Round(gc.PromotedMB)), new("Allocated since last MB", Round(gc.AllocedSinceLastGCMB)),
+                    ],
+                });
+            }
+            foreach (var method in runtime.JIT.Methods)
+            {
+                if (!double.IsFinite(method.StartTimeMSec) || !double.IsFinite(method.CompileCpuTimeMSec)) continue;
+                builder.AddEvent(new(TraceEventKind.Jit, method.StartTimeMSec, Math.Max(0, method.CompileCpuTimeMSec), method.ThreadID, 0,
+                    FrameNames.Display(method.MethodName ?? "?"), $"{method.OptimizationTier}; {method.ILSize:N0} bytes of IL to {method.NativeSize:N0} bytes of code")
+                { Value = method.NativeSize });
+            }
+        }
+    }
+
+    private static void ReadCounter(TraceModelBuilder builder, TraceEvent data, string provider, double time)
+    {
+        if (data.PayloadValue(0) is not IDictionary<string, object> outer || !outer.TryGetValue("Payload", out var inner) || inner is not IDictionary<string, object> payload) return;
+        string name = payload.TryGetValue("Name", out var n) ? n?.ToString() ?? "" : "";
+        if (name.Length == 0) return;
+        bool sum = payload.TryGetValue("CounterType", out var type) && type?.ToString() == "Sum";
+        if (!payload.TryGetValue(sum ? "Increment" : "Mean", out var raw) || raw is null) return;
+        double value = Convert.ToDouble(raw, CultureInfo.InvariantCulture);
+        if (!double.IsFinite(value)) return;
+        string display = payload.TryGetValue("DisplayName", out var d) && d?.ToString() is { Length: > 0 } text ? text : name;
+        string unit = payload.TryGetValue("DisplayUnits", out var u) ? u?.ToString() ?? "" : "";
+        builder.AddCounter(provider == "System.Runtime" ? name : provider + "/" + name, display, sum ? (unit.Length == 0 ? "per interval" : unit + " per interval") : unit, time, value);
+    }
+
+    private static void ReadSpan(TraceModelBuilder builder, StackMapper stacks, TraceEvent data, bool stop,
+        Dictionary<string, (double Time, int Thread, int Stack, string Title, string Source)> starts)
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (data.PayloadByName("Arguments") is IEnumerable arguments)
+            foreach (object? item in arguments)
+                if (item is IDictionary<string, object> pair && pair.TryGetValue("Key", out var key) && key is not null)
+                    values[key.ToString()!] = pair.TryGetValue("Value", out var value) ? value?.ToString() ?? "" : "";
+        string source = Text(data, "SourceName");
+        string title = values.GetValueOrDefault("DisplayName") is { Length: > 0 } display ? display : Text(data, "ActivityName");
+        string id = values.GetValueOrDefault("SpanId") is { Length: > 0 } span ? values.GetValueOrDefault("TraceId") + "/" + span : $"{data.ThreadID}/{title}";
+        double time = data.TimeStampRelativeMSec;
+        if (!stop)
+        {
+            starts[id] = (time, data.ThreadID, stacks.Node(data.CallStackIndex()), title, source);
+            return;
+        }
+        double duration = long.TryParse(values.GetValueOrDefault("DurationTicks"), NumberStyles.Integer, CultureInfo.InvariantCulture, out long ticks) ? ticks / 10_000.0 : 0;
+        bool started = starts.Remove(id, out var start);
+        var properties = new List<TraceProperty> { new("Source", source) };
+        string tags = Tags(values.GetValueOrDefault("Tags") ?? "", properties);
+        foreach (string key in (string[])["Kind", "Status", "StatusDescription", "TraceId", "SpanId", "ParentSpanId"])
+            if (values.GetValueOrDefault(key) is { Length: > 0 } value && value != "Unset" && value != "0000000000000000") properties.Add(new(key, value));
+        string parent = values.GetValueOrDefault("ParentSpanId") ?? "";
+        builder.AddEvent(new(TraceEventKind.Span, started ? start.Time : Math.Max(0, time - duration), started && duration <= 0 ? time - start.Time : duration,
+            started ? start.Thread : data.ThreadID, started ? start.Stack : stacks.Node(data.CallStackIndex()), title, tags.Length == 0 ? source : source + " · " + tags)
+        {
+            Key = id, Properties = properties,
+            ParentKey = parent.Length == 0 || parent == "0000000000000000" ? null : values.GetValueOrDefault("TraceId") + "/" + parent,
+        });
+    }
+
+    private static void ReadCustom(TraceModelBuilder builder, StackMapper stacks, TraceEvent data,
+        Dictionary<(string Provider, string Task, Guid Activity, int Thread), (double Time, int Stack, string Detail)> starts)
+    {
+        string name = data.EventName;
+        double time = data.TimeStampRelativeMSec;
+        var properties = new List<TraceProperty>();
+        string[] names = data.PayloadNames;
+        for (int i = 0; i < names.Length && i < 16; i++)
+        {
+            string value;
+            try { value = data.PayloadString(i) ?? ""; }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { value = "?"; }
+            properties.Add(new(names[i], value.Length > 300 ? value[..300] + "…" : value));
+        }
+        string detail = string.Join(", ", properties.Select(p => p.Name + "=" + p.Value));
+        bool start = data.Opcode == TraceEventOpcode.Start, stop = data.Opcode == TraceEventOpcode.Stop;
+        string task = start || stop ? name[..Math.Max(0, name.LastIndexOf('/'))] : name;
+        if (task.Length == 0) task = name;
+        // An activity id pairs a start with its stop across threads; without one the thread does.
+        var key = (data.ProviderName, task, data.ActivityID, data.ActivityID == Guid.Empty ? data.ThreadID : 0);
+        if (start) { starts[key] = (time, stacks.Node(data.CallStackIndex()), detail); return; }
+        if (stop && starts.Remove(key, out var begun))
+        {
+            builder.AddEvent(new(TraceEventKind.Custom, begun.Time, time - begun.Time, data.ThreadID, begun.Stack, data.ProviderName + "/" + task,
+                detail.Length == 0 ? begun.Detail : begun.Detail.Length == 0 ? detail : begun.Detail + "; " + detail) { Properties = properties });
+            return;
+        }
+        builder.AddEvent(new(TraceEventKind.Custom, time, 0, data.ThreadID, stacks.Node(data.CallStackIndex()), data.ProviderName + "/" + name, detail) { Properties = properties });
+    }
+
+    /// <summary>Activity tags arrive as <c>[key, value],[key, value]</c>.</summary>
+    private static string Tags(string text, List<TraceProperty> properties)
+    {
+        var parts = new List<string>();
+        foreach (Match match in TagPattern().Matches(text))
+        {
+            properties.Add(new(match.Groups[1].Value, match.Groups[2].Value));
+            parts.Add(match.Groups[1].Value + "=" + match.Groups[2].Value);
+        }
+        return string.Join(", ", parts);
+    }
+
+    private static string Text(TraceEvent data, string name)
+    {
+        try { return data.PayloadByName(name)?.ToString() ?? ""; }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { return ""; }
+    }
+
+    private static double Number(TraceEvent data, string name)
+    {
+        try { return data.PayloadByName(name) is IConvertible value ? value.ToDouble(CultureInfo.InvariantCulture) : 0; }
+        catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException or ArgumentException) { return 0; }
+    }
+
+    private static string Round(double value) => double.IsFinite(value) ? value.ToString("0.###", CultureInfo.InvariantCulture) : "";
+
+    private static string TypeName(string name) => name.Length == 0 ? "(unknown type)" : FrameNames.Display(name + ".x()") is var display && display.EndsWith(".x()", StringComparison.Ordinal) ? display[..^4] : name;
+
+    /// <summary>A process started through the <c>dotnet</c> host is named after the assembly it runs.</summary>
+    private static string ProcessName(string name, string commandLine)
+    {
+        if (!name.Equals("dotnet", StringComparison.OrdinalIgnoreCase) && name.Length > 0) return name;
+        foreach (string part in commandLine.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1))
+        {
+            string trimmed = part.Trim('"');
+            if (trimmed.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || trimmed.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return Path.GetFileNameWithoutExtension(trimmed.Replace('\\', '/'));
+        }
+        return name.Length == 0 ? "process" : name;
+    }
+
+    private static string RuntimeName(string? runtimeDirectory, string version)
+    {
+        // The shared framework directory carries the version people know (10.0.2); the runtime reports its file version.
+        if (runtimeDirectory is not null && RuntimeDirectoryPattern().Match(runtimeDirectory.Replace('\\', '/')) is { Success: true } match) return ".NET " + match.Groups[1].Value;
+        return version.Length == 0 ? ".NET" : ".NET runtime " + version.TrimStart('V', 'v', ' ');
+    }
+
+    [GeneratedRegex(@"\[([^,\]]+), ([^\]]*)\]")]
+    private static partial Regex TagPattern();
+    [GeneratedRegex(@"/Microsoft\.NETCore\.App/(\d+\.\d+\.\d+[^/]*)/", RegexOptions.IgnoreCase)]
+    private static partial Regex RuntimeDirectoryPattern();
+
+    /// <summary>Maps TraceEvent's stacks, which distinguish every instruction, onto method-level stacks.</summary>
+    private sealed class StackMapper(TraceLog log, TraceModelBuilder builder)
+    {
+        private readonly int[] _nodes = NewFilled(log.CallStacks.Count);
+        private readonly int[] _methodFrames = NewFilled(log.CodeAddresses.Methods.Count);
+        private readonly Dictionary<string, int> _unresolved = new(StringComparer.Ordinal);
+        private readonly Stack<CallStackIndex> _pending = new();
+        private readonly HashSet<int> _unresolvedFrames = [];
+        private long _resolvedLeaves, _unresolvedLeaves;
+        public string? RuntimeDirectory { get; private set; }
+        public double UnresolvedShare => _resolvedLeaves + _unresolvedLeaves == 0 ? 0 : (double)_unresolvedLeaves / (_resolvedLeaves + _unresolvedLeaves);
+
+        public int Node(CallStackIndex index)
+        {
+            if (index == CallStackIndex.Invalid || (int)index >= _nodes.Length) return 0;
+            var current = index;
+            while (current != CallStackIndex.Invalid && _nodes[(int)current] < 0) { _pending.Push(current); current = log.CallStacks.Caller(current); }
+            int node = current == CallStackIndex.Invalid ? 0 : _nodes[(int)current];
+            while (_pending.Count > 0)
+            {
+                var next = _pending.Pop();
+                node = builder.Stack(node, Frame(log.CallStacks.CodeAddressIndex(next)));
+                _nodes[(int)next] = node;
+            }
+            if (_unresolvedFrames.Contains(builder.Stacks.Frame(node))) _unresolvedLeaves++; else _resolvedLeaves++;
+            return node;
+        }
+
+        /// <summary>The method that asked for a lock: the innermost frame that is not the lock's own machinery.</summary>
+        public string CallSite(int node)
+        {
+            for (int current = node; current > 0; current = builder.Stacks.Parent(current))
+            {
+                string name = builder.FrameName(builder.Stacks.Frame(current));
+                if (!name.StartsWith("System.Threading.", StringComparison.Ordinal)) return TraceModelBuilder.ShortName(name);
+            }
+            return "unknown code";
+        }
+
+        private int Frame(CodeAddressIndex address)
+        {
+            var method = log.CodeAddresses.MethodIndex(address);
+            if (method != MethodIndex.Invalid && (int)method < _methodFrames.Length)
+            {
+                if (_methodFrames[(int)method] >= 0) return _methodFrames[(int)method];
+                var module = log.CodeAddresses.ModuleFile(address);
+                string path = module?.FilePath ?? "";
+                if (RuntimeDirectory is null && path.Replace('\\', '/').Contains("/Microsoft.NETCore.App/", StringComparison.OrdinalIgnoreCase)) RuntimeDirectory = path;
+                return _methodFrames[(int)method] = builder.Frame(log.CodeAddresses.Methods.FullMethodName(method) ?? "?", module?.Name ?? "", path);
+            }
+            var file = log.CodeAddresses.ModuleFile(address);
+            string name = file is null ? "[code without a name]" : "[code without a name in " + file.Name + "]";
+            if (!_unresolved.TryGetValue(name, out int frame))
+            {
+                _unresolved[name] = frame = builder.Frame(name, "", file?.FilePath ?? "");
+                _unresolvedFrames.Add(frame);
+            }
+            return frame;
+        }
+
+        private static int[] NewFilled(int count)
+        {
+            var array = new int[count];
+            Array.Fill(array, -1);
+            return array;
+        }
+    }
+}

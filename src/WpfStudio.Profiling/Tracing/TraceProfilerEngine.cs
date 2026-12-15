@@ -1,0 +1,177 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using Microsoft.Diagnostics.NETCore.Client;
+using WpfStudio.Contracts.Profiling;
+
+namespace WpfStudio.Profiling.Tracing;
+
+/// <summary>
+/// Records and analyzes traces in this process. Recordings run side by side; analysis of every open trace goes through
+/// one gate, so a long question never runs next to another one on the same data.
+/// </summary>
+public sealed class TraceProfilerEngine : ITraceProfiler, IAsyncDisposable
+{
+    /// <summary>A trace is held in memory whole. This many is enough to compare a few runs without exhausting the worker.</summary>
+    public const int MaxOpenTraces = 8;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly ConcurrentDictionary<string, TraceRecorder> _recordings = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, TraceAnalysis> _sessions = new(StringComparer.Ordinal);
+    private readonly List<string> _order = [];
+    private bool _disposed;
+
+    public Task<IReadOnlyList<ProfileProcess>> GetTraceableProcessesAsync(CancellationToken cancellationToken = default) => Task.Run<IReadOnlyList<ProfileProcess>>(() =>
+    {
+        var result = new List<ProfileProcess>();
+        foreach (int id in DiagnosticsClient.GetPublishedProcesses())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (id == Environment.ProcessId) continue;
+            try
+            {
+                using var process = Process.GetProcessById(id);
+                result.Add(new(id, process.ProcessName, process.StartTime.ToUniversalTime().Ticks, process.WorkingSet64, ".NET"));
+            }
+            // It ended between the listing and the lookup, or belongs to someone else.
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException) { }
+        }
+        return result.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id).ToArray();
+    }, cancellationToken);
+
+    public async Task<TraceRecordingStatus> StartRecordingAsync(TraceRecordingRequest request, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (request.ProcessId is int id && _recordings.Values.Any(r => r.ProcessId == id && !r.TargetExited))
+            throw new InvalidOperationException($"Process {id} is already being recorded. Stop that recording first.");
+        var recorder = await TraceRecorder.StartAsync(request, cancellationToken).ConfigureAwait(false);
+        _recordings[recorder.Id] = recorder;
+        return recorder.Status();
+    }
+
+    public Task<TraceRecordingStatus> GetRecordingStatusAsync(string recordingId, CancellationToken cancellationToken = default) => Task.FromResult(Recording(recordingId).Status());
+
+    public async Task<TraceSummary> StopRecordingAsync(string recordingId, CancellationToken cancellationToken = default)
+    {
+        if (!_recordings.TryRemove(recordingId, out var recorder)) throw Unknown("recording", recordingId);
+        string path = await recorder.StopAsync(cancellationToken).ConfigureAwait(false);
+        if (new FileInfo(path).Length == 0)
+        {
+            File.Delete(path);
+            throw new InvalidOperationException("Nothing was recorded: the process ended before it sent any data.");
+        }
+        return await OpenTraceAsync(path, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task CancelRecordingAsync(string recordingId, CancellationToken cancellationToken = default)
+    {
+        if (!_recordings.TryRemove(recordingId, out var recorder)) return;
+        await recorder.DisposeAsync().ConfigureAwait(false);
+        try { File.Delete(recorder.Path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    public Task<IReadOnlyList<TraceRecordingStatus>> GetRecordingsAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<TraceRecordingStatus>>([.. _recordings.Values.OrderBy(r => r.StartedAt).Select(r => r.Status())]);
+
+    public Task<IReadOnlyList<TraceSessionInfo>> GetOpenTracesAsync(CancellationToken cancellationToken = default) => Run<IReadOnlyList<TraceSessionInfo>>(() =>
+        [.. _order.Select(id => _sessions[id].Model).Zip(_order, (m, id) => new TraceSessionInfo(id, m.Source, m.ProcessName, m.ProcessId, m.StartedAt, m.DurationMs, m.SampleTime.Length))], cancellationToken);
+
+    public Task<TraceSummary> OpenTraceAsync(string path, CancellationToken cancellationToken = default) => Run(() =>
+    {
+        if (_sessions.Count >= MaxOpenTraces) throw new InvalidOperationException($"{MaxOpenTraces} traces are open. Close one before opening another.");
+        var model = TraceFileReader.Read(path, cancellationToken);
+        string id = Guid.NewGuid().ToString("N")[..12];
+        var analysis = new TraceAnalysis(model, id);
+        var summary = analysis.GetSummary(cancellationToken);
+        _sessions[id] = analysis;
+        _order.Add(id);
+        return summary;
+    }, cancellationToken);
+
+    public Task<TraceSummary> GetSummaryAsync(string sessionId, CancellationToken cancellationToken = default) => Run(() => Session(sessionId).GetSummary(cancellationToken), cancellationToken);
+
+    public Task CloseTraceAsync(string sessionId, CancellationToken cancellationToken = default) => Run(() =>
+    {
+        if (!_sessions.Remove(sessionId)) return false;
+        _order.Remove(sessionId);
+        // A trace is hundreds of megabytes of arrays that nothing refers to any more. This process exists to hold
+        // traces, so it gives the memory back now rather than whenever the next collection happens to run.
+        GC.Collect();
+        return true;
+    }, cancellationToken);
+
+    public Task<TraceCallTree> GetCallTreeAsync(TraceCallTreeRequest request, CancellationToken cancellationToken = default) =>
+        Run(() => Session(request.SessionId).GetCallTree(request, cancellationToken), cancellationToken);
+
+    public Task<TraceHotSpots> GetHotSpotsAsync(TraceHotSpotRequest request, CancellationToken cancellationToken = default) =>
+        Run(() => Session(request.SessionId).GetHotSpots(request, cancellationToken), cancellationToken);
+
+    public Task<TraceMethodDetails> GetMethodAsync(TraceMethodRequest request, CancellationToken cancellationToken = default) =>
+        Run(() => Session(request.SessionId).GetMethod(request, cancellationToken), cancellationToken);
+
+    public Task<TraceFlameGraph> GetFlameGraphAsync(TraceFlameRequest request, CancellationToken cancellationToken = default) =>
+        Run(() => Session(request.SessionId).GetFlameGraph(request, cancellationToken), cancellationToken);
+
+    public Task<TraceTimeline> GetTimelineAsync(TraceTimelineRequest request, CancellationToken cancellationToken = default) =>
+        Run(() => Session(request.SessionId).GetTimeline(request, cancellationToken), cancellationToken);
+
+    public Task<TraceEventPage> GetEventsAsync(TraceEventQuery query, CancellationToken cancellationToken = default) =>
+        Run(() => Session(query.SessionId).GetEvents(query, cancellationToken), cancellationToken);
+
+    public Task<TraceEventGroups> GetEventGroupsAsync(TraceEventQuery query, CancellationToken cancellationToken = default) =>
+        Run(() => Session(query.SessionId).GetEventGroups(query, cancellationToken), cancellationToken);
+
+    public Task<TraceEventDetails> GetEventAsync(TraceEventRequest request, CancellationToken cancellationToken = default) =>
+        Run(() => Session(request.SessionId).GetEvent(request.EventId), cancellationToken);
+
+    public Task<TraceComparison> CompareAsync(TraceCompareRequest request, CancellationToken cancellationToken = default) =>
+        Run(() => Session(request.SessionId).Compare(Session(request.BaselineSessionId), request, cancellationToken), cancellationToken);
+
+    public Task<string> ExportAsync(TraceExportRequest request, CancellationToken cancellationToken = default) => Run(() =>
+    {
+        var model = Session(request.SessionId).Model;
+        if (string.IsNullOrWhiteSpace(request.Path)) throw new ArgumentException("Choose a file to export to.");
+        string path = Path.GetFullPath(request.Path);
+        if (Path.GetDirectoryName(path) is { Length: > 0 } directory) Directory.CreateDirectory(directory);
+        switch (request.Format.ToLowerInvariant())
+        {
+            case "nettrace":
+                if (!string.Equals(path, model.Source, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) File.Copy(model.Source, path, overwrite: true);
+                break;
+            case "speedscope": SpeedscopeExport.Write(model, path, cancellationToken); break;
+            default: throw new ArgumentException($"'{request.Format}' is not an export format. Use nettrace or speedscope.");
+        }
+        return path;
+    }, cancellationToken);
+
+    public async ValueTask DisposeAsync()
+    {
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _sessions.Clear();
+            _order.Clear();
+        }
+        finally { _gate.Release(); }
+        foreach (var recorder in _recordings.Values) await recorder.DisposeAsync().ConfigureAwait(false);
+        _recordings.Clear();
+    }
+
+    private TraceRecorder Recording(string id) => _recordings.TryGetValue(id, out var recorder) ? recorder : throw Unknown("recording", id);
+
+    private TraceAnalysis Session(string id) => _sessions.TryGetValue(id, out var session) ? session : throw Unknown("trace", id);
+
+    private static InvalidOperationException Unknown(string kind, string id) => new($"There is no open {kind} '{id}'. It was closed, or the profiler restarted.");
+
+    private async Task<T> Run<T>(Func<T> action, CancellationToken token)
+    {
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return await Task.Run(action, token).ConfigureAwait(false);
+        }
+        finally { _gate.Release(); }
+    }
+}
