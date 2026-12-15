@@ -59,7 +59,8 @@ public sealed class EventTraceRecordingTests(ITestOutputHelper output) : IDispos
 
         Assert.Equal("WpfStudio.TraceWorkload", summary.ProcessName);
         Assert.Equal(fixture.Process.Id, summary.ProcessId);
-        Assert.StartsWith(".NET Framework", summary.Runtime, StringComparison.Ordinal);
+        // The runtime is named by its release, which is read from the version of its file: ".NET Framework 4.8 (4.8.9363.0)".
+        Assert.Matches(@"^\.NET Framework 4\.\d+ \(4\.\d+\.\d+\.\d+\)$", summary.Runtime);
         Assert.True(summary.IsComplete, string.Join(" ", summary.Limits));
         Assert.True(summary.SampleCount > 500, $"{summary.SampleCount} samples");
         Assert.InRange(summary.SampleIntervalMs, 0.1, 10);
@@ -221,7 +222,8 @@ public sealed class EventTraceRecordingTests(ITestOutputHelper output) : IDispos
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(90), $"Stopping took {clock.Elapsed.TotalSeconds:N0} s.");
         Assert.Equal("WpfStudio.TraceWorkload", summary.ProcessName);
         Assert.Equal(started.ProcessId, summary.ProcessId);
-        Assert.StartsWith(".NET Framework", summary.Runtime, StringComparison.Ordinal);
+        // The runtime is named by its release, which is read from the version of its file: ".NET Framework 4.8 (4.8.9363.0)".
+        Assert.Matches(@"^\.NET Framework 4\.\d+ \(4\.\d+\.\d+\.\d+\)$", summary.Runtime);
         Assert.True(summary.IsComplete, string.Join(" ", summary.Limits));
         Assert.Equal([Path.GetFileName(summary.Source)], Directory.GetFiles(_directory).Select(Path.GetFileName));
         var spots = await engine.GetHotSpotsAsync(new(summary.SessionId, new(UserCodeOnly: true), Sort: "inclusive"));

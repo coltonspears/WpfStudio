@@ -248,18 +248,20 @@ internal sealed class EtwTraceRecorder : ITraceRecording
     }
 
     /// <summary>
-    /// Makes one file of the recording and the runtime's description of its methods. Side by side the two read the
-    /// same, so a merge that fails costs tidiness only.
+    /// Makes one file of the recording and the runtime's description of its methods. Merging also writes into the
+    /// file what its images are, their versions among it, which is how the runtime is named by its release; so a
+    /// recording with nothing to merge with, of a program that had ended, goes through it too. Side by side the two
+    /// files read the same, so a merge that fails costs tidiness and the release only.
     /// </summary>
     private void Merge()
     {
         string rundown = RundownPath(Path), merged = Path + ".merged";
-        if (!File.Exists(rundown)) return;
+        bool described = File.Exists(rundown);
         try
         {
-            TraceEventSession.Merge([Path, rundown], merged);
+            TraceEventSession.Merge(described ? [Path, rundown] : [Path], merged);
             File.Move(merged, Path, overwrite: true);
-            File.Delete(rundown);
+            if (described) File.Delete(rundown);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
         {
