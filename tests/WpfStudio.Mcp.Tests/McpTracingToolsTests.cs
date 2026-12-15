@@ -23,7 +23,7 @@ public sealed class McpTracingToolsTests
         var agent = await test.ConnectAsync();
 
         // Find the process, record it while it works, stop.
-        Assert.Contains((await agent.CallAsync("trace_list_processes")).Items("processes"), p => p.GetProperty("processId").GetInt32() == fixture.Process.Id);
+        Assert.Contains((await agent.CallAsync("trace_list_processes")).Items("processes"), p => p.GetProperty("processId").GetInt32() == fixture.Process.Id && p.Str("runtime") == ".NET");
         var recording = await agent.CallAsync("trace_start", new { processId = fixture.Process.Id, providers = new[] { "WpfStudio-TraceWorkload" } });
         string recordingId = recording.Str("recordingId");
         Assert.StartsWith(test.Directory, recording.Str("tracePath"), StringComparison.Ordinal);
@@ -140,7 +140,8 @@ public sealed class McpTracingToolsTests
         Assert.Equal(Path.Combine(test.Directory, "exports", "checkout.speedscope.json"), export.Str("path"));
         Assert.True(File.Exists(export.Str("path")));
         Assert.Equal(Path.Combine(test.Directory, "exports", "checkout (2).speedscope.json"), (await agent.CallAsync("trace_export", new { sessionId, fileName = "checkout" })).Str("path"));
-        Assert.EndsWith(".nettrace", (await agent.CallAsync("trace_export", new { sessionId, format = "nettrace" })).Str("path"), StringComparison.Ordinal);
+        // A copy of the recording has the format the process was recorded in.
+        Assert.EndsWith(".nettrace", (await agent.CallAsync("trace_export", new { sessionId, format = "recording" })).Str("path"), StringComparison.Ordinal);
         foreach (string name in new[] { "../escape", Path.Combine(Path.GetTempPath(), "elsewhere"), "..", "" })
             Assert.Contains("plain file name", await agent.FailAsync("trace_export", new { sessionId, fileName = name }));
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(test.Directory)!, "escape*"));
@@ -196,6 +197,61 @@ public sealed class McpTracingToolsTests
         Assert.Contains("between 0 and 600", await agent.FailAsync("trace_stop", new { recordingId = "x", waitSeconds = 601 }));
         Assert.Contains("no open recording 'x'", await agent.FailAsync("trace_stop", new { recordingId = "x" }));
         await agent.CallAsync("trace_discard", new { recordingId = "x" });
+    }
+
+    /// <summary>
+    /// The desktop runtime is recorded another way, with Windows event tracing, which only an administrator on Windows
+    /// may use: the build machines. To an agent it is the same tools, and a trace file of another kind.
+    /// </summary>
+    [Fact]
+    public async Task AnAgentRecordsADotNetFrameworkProcessWithTheSameTools()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        if (!Environment.IsPrivilegedProcess)
+        {
+            Assert.False(Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true", "The build machine is expected to run its tests as an administrator.");
+            return;
+        }
+        using var fixture = await TraceWorkloadProcess.StartAsync(framework: true);
+        await using var profiler = new TraceProfilerClient(WorkerPath);
+        await using var test = await McpTestServer.StartAsync([new TracingToolProvider(profiler)]);
+        var agent = await test.ConnectAsync();
+
+        Assert.Contains((await agent.CallAsync("trace_list_processes")).Items("processes"), p => p.GetProperty("processId").GetInt32() == fixture.Process.Id && p.Str("runtime") == ".NET Framework");
+        var recording = await agent.CallAsync("trace_start", new { processId = fixture.Process.Id });
+        string recordingId = recording.Str("recordingId");
+        Assert.StartsWith(test.Directory, recording.Str("tracePath"), StringComparison.Ordinal);
+        Assert.EndsWith(".etl", recording.Str("tracePath"), StringComparison.Ordinal);
+        await fixture.CommandAsync("run");
+        // What Windows knows about the process stands in for the counters the desktop runtime does not publish.
+        Assert.Contains((await agent.CallAsync("trace_status", new { recordingId })).Items("counters"), c => c.Str("name") == "working-set");
+        var overview = await agent.CallAsync("trace_stop", new { recordingId });
+        string sessionId = overview.Str("sessionId");
+
+        Assert.Equal("WpfStudio.TraceWorkload", overview.Str("process"));
+        Assert.StartsWith(".NET Framework", overview.Str("runtime"), StringComparison.Ordinal);
+        Assert.True(overview.GetProperty("complete").GetBoolean(), string.Join(" ", overview.Items("limits").Select(l => l.GetString())));
+        Assert.Contains(overview.Items("timeByState"), s => s.Str("state") == "running" && s.Num("ms") > 300);
+        Assert.Contains(overview.Items("timeByState"), s => s.Str("state") == "blocked_on_task");
+        Assert.Equal("Main thread", overview.Items("threads").First().Str("name"));
+        Assert.Equal(25, overview.GetProperty("events").GetProperty("exceptions").GetInt32());
+        string[] findings = [.. overview.Items("findings").Select(f => f.Str("id"))];
+        Assert.Contains("lock-contention", findings);
+        Assert.Contains("sync-over-async", findings);
+        Assert.Contains(overview.Items("limits"), l => l.GetString()!.StartsWith("Windows recorded this trace", StringComparison.Ordinal));
+        var hash = (await agent.CallAsync("trace_hot_spots", new { sessionId, limit = 5 })).Items("methods").First();
+        Assert.Equal("WpfStudio.TraceWorkload.Orders.Hash(int)", hash.Str("method"));
+        Assert.InRange(hash.Num("selfPercent"), 50, 100);
+
+        // The recording is one .etl file, written where the IDE keeps traces, and a copy of it opens as the same trace.
+        Assert.Equal(recording.Str("tracePath"), overview.Str("tracePath"));
+        var export = await agent.CallAsync("trace_export", new { sessionId, format = "recording", fileName = "desktop" });
+        Assert.Equal(Path.Combine(test.Directory, "exports", "desktop.etl"), export.Str("path"));
+        var reopened = await agent.CallAsync("trace_open", new { path = export.Str("path") });
+        Assert.Equal(overview.GetProperty("samples").GetInt32(), reopened.GetProperty("samples").GetInt32());
+        Assert.Equal(fixture.Process.Id, reopened.GetProperty("processId").GetInt32());
+        await agent.CallAsync("trace_close", new { sessionId });
+        Assert.False(fixture.Process.HasExited);
     }
 
     private sealed class SynchronousProgress(List<ProgressNotificationValue> reports) : IProgress<ProgressNotificationValue>

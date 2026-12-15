@@ -185,6 +185,25 @@ internal sealed class TraceModelBuilder
     public bool IsNative(int frame) => _frames[frame].Role == FrameRole.Native;
 
     /// <summary>
+    /// Gives each managed module the spelling the runtime reported for its file, so that a module has one name
+    /// whichever way its recording first heard of it. Methods are compared between recordings by name and module.
+    /// </summary>
+    public void SpellModules(IReadOnlyDictionary<string, string> paths)
+    {
+        for (int i = 0; i < _frames.Count; i++)
+        {
+            var frame = _frames[i];
+            if (frame.Role == FrameRole.Native || frame.ModulePath.Length == 0 || !paths.TryGetValue(frame.ModulePath, out string? path)) continue;
+            int slash = path.LastIndexOfAny(['\\', '/']);
+            string name = slash >= 0 ? path[(slash + 1)..] : path;
+            int extension = name.LastIndexOf('.');
+            if (extension > 0) name = name[..extension];
+            // Only the spelling changes: a native image keeps the name of the assembly it was compiled from.
+            _frames[i] = frame with { Module = name.Equals(frame.Module, StringComparison.OrdinalIgnoreCase) ? name : frame.Module, ModulePath = path };
+        }
+    }
+
+    /// <summary>
     /// Adds a frame to a stack of a recording that has native frames. Without symbol files a native frame says only
     /// which module it is in, so a run of frames in one module is one frame. The native frames under a thread's first
     /// managed frame are Windows and the runtime starting the thread: they are dropped, so that a thread's managed
@@ -432,21 +451,28 @@ internal sealed class TraceModelBuilder
             else if (markers.HasFlag(ThreadMarkers.Timer)) (thread.Kind, thread.Name) = ("Timer", "Timer thread");
             else if (markers.HasFlag(ThreadMarkers.Runtime)) (thread.Kind, thread.Name) = ("Runtime", "Runtime: " + (entry[i] ?? "helper"));
             else if (markers.HasFlag(ThreadMarkers.PoolWorker)) (thread.Kind, thread.Name) = ("Pool", "Pool worker " + ++pool);
+            // The runtime names its own threads for the operating system (".NET Finalizer Thread").
+            else if (_threadNames.TryGetValue(thread.Id, out string? given) && given.StartsWith(".NET ", StringComparison.Ordinal))
+                (thread.Kind, thread.Name) = ("Runtime", "Runtime: " + (given.EndsWith(" Thread", StringComparison.Ordinal) ? given[5..^7] : given[5..]));
             else if (entry[i] is string name) (thread.Kind, thread.Name) = ("Thread", "Thread: " + name);
-            else if (_threadNames.TryGetValue(thread.Id, out string? given)) (thread.Kind, thread.Name) = ("Thread", "Thread: " + given);
-            else (thread.Kind, thread.Name) = ("Thread", NativeHome(i, threadIndex, stack, frames) is string module ? $"Native thread {++plain} ({module})" : "Thread " + ++plain);
+            else if (given is not null) (thread.Kind, thread.Name) = ("Thread", "Thread: " + given);
+            else if (!_measured) (thread.Kind, thread.Name) = ("Thread", "Thread " + ++plain);
+            else (thread.Kind, thread.Name) = ("Thread", NativeHome(i, threadIndex, stack, frames) is string module ? $"Native thread {++plain} ({module})" : "Native thread " + ++plain);
         }
     }
 
     /// <summary>
-    /// The module a thread without managed frames lives in: the outermost one that is not the operating system
-    /// starting a thread. The render thread of a WPF application is found this way.
+    /// The module a thread without managed frames lives in: the outermost one that is neither the operating system
+    /// starting a thread nor its kernel. The render thread of a WPF application is found this way; a thread that only
+    /// ever waits in the operating system's own thread pool has no such module.
     /// </summary>
     private string? NativeHome(int thread, int[] threadIndex, int[] stack, TraceFrameInfo[] frames)
     {
-        for (int i = 0; i < stack.Length; i++)
+        int looked = 0;
+        for (int i = 0; i < stack.Length && looked < 2000; i++)
         {
             if (threadIndex[i] != thread || stack[i] == 0) continue;
+            looked++;
             string? home = null;
             for (int node = stack[i]; node > 0; node = _stacks.Parent(node))
             {

@@ -14,4 +14,8 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
     <Using Include="Xunit" />
   </ItemGroup>
+  <!-- A project reference builds the workload for this project's framework only; an agent also records it on the desktop runtime. -->
+  <Target Name="BuildFrameworkFixture" BeforeTargets="Build">
+    <MSBuild Projects="../WpfStudio.Profiling.Tests/Fixtures/TraceWorkload/TraceWorkload.csproj" Targets="Build" Properties="Configuration=$(Configuration);TargetFramework=net48" />
+  </Target>
 </Project>

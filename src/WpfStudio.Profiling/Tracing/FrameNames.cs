@@ -101,6 +101,8 @@ internal static class FrameNames
     [
         "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart", "System.Threading.ThreadPoolWorkQueue.Dispatch",
         "System.Threading.PortableThreadPool+IOCompletionPoller.", "System.Threading._ThreadPoolWaitCallback.", "System.Threading._IOCompletionCallback.",
+        // The desktop runtime fires timers on a pool thread, which has no other managed frame under them.
+        "System.Threading.TimerQueue.AppDomainTimerCallback", "System.Threading.TimerQueue.FireNextTimers",
     ];
     private static readonly string[] RuntimeHelpers =
     [
@@ -108,7 +110,12 @@ internal static class FrameNames
         "System.Diagnostics.Tracing.EventPipeEventProvider.Callback", "System.Diagnostics.Tracing.EventPipeEventDispatcher.",
         "System.Net.Sockets.SocketAsyncEngine.EventLoop",
     ];
-    private static readonly string[] ThreadStartModules = ["ntdll", "kernel32", "kernelbase", "wow64", "wow64cpu", "wow64win", "mscoree", "mscoreei"];
+    private static readonly string[] ThreadStartModules =
+    [
+        "ntdll", "kernel32", "kernelbase", "wow64", "wow64cpu", "wow64win", "mscoree", "mscoreei",
+        // The kernel, where every waiting thread's stack ends.
+        "ntoskrnl", "ntkrnlmp", "hal", "win32k", "win32kbase", "win32kfull", "win32u",
+    ];
     private static readonly string[] FrameworkModules =
     [
         "System", "Microsoft", "mscorlib", "netstandard", "WindowsBase", "PresentationCore", "PresentationFramework", "PresentationUI", "ReachFramework",
@@ -165,7 +172,7 @@ internal static class FrameNames
         || key.StartsWith("System.Threading.Thread+StartHelper.", StringComparison.Ordinal) || key.StartsWith("System.Threading.ExecutionContext.Run", StringComparison.Ordinal)
         || key.StartsWith("System.Threading.ThreadHelper.", StringComparison.Ordinal);
 
-    /// <summary>The native modules every thread starts in, whatever it goes on to do.</summary>
+    /// <summary>The native modules every thread starts in or waits in, whatever it does in between: they say nothing about a thread.</summary>
     public static bool IsThreadStartModule(string module)
     {
         foreach (string name in ThreadStartModules) if (module.Equals(name, StringComparison.OrdinalIgnoreCase)) return true;

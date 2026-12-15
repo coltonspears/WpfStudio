@@ -196,10 +196,12 @@ internal sealed class EtwTraceRecorder : ITraceRecording
     private void Finish(CancellationToken token)
     {
         // A process that has ended described its methods on its way out, and is not there to be asked.
-        try { if (!TargetExited) Rundown(token); }
+        bool running = !TargetExited;
+        // Sampling ends first: listing its methods is work the runtime does for the profiler, not something the program did.
+        _session.Stop(noThrow: true);
+        try { if (running) Rundown(token); }
         catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or IOException or InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception)
         { _error = "The runtime could not be asked to describe its methods, so some frames may have no name: " + ex.Message; }
-        _session.Stop(noThrow: true);
         Merge();
     }
 

@@ -147,20 +147,83 @@ public sealed class EventTraceModelTests
     [Fact]
     public void AWaitTheRuntimeReportsAsContentionIsALockWait()
     {
-        var builder = new TraceModelBuilder { Measured = true, SampleIntervalMs = 1, DurationMs = 300 };
+        var builder = new TraceModelBuilder { Measured = true, SampleIntervalMs = 1, DurationMs = 400 };
         var time = new EtwThreadTime(builder);
-        // Optimized code: the call that enters the lock was inlined, so the stack is the same with and without contention.
+        // The runtime enters a lock in its own native code: the stack of a lock wait has no frame that says so.
         int save = Native(builder, Managed(builder, 0, "Desk.Importer.Save()"), "clr.dll", "ntoskrnl.exe");
+        int load = Native(builder, Managed(builder, 0, "Desk.Importer.Load()"), "clr.dll", "ntoskrnl.exe");
         time.Ran(1);
+        // Announced: the runtime says when the wait for the lock starts and when it ends.
+        time.Contending(1);
         time.SwitchedOut(1, 10, waiting: true, UserRequest);
-        time.Contending(1, true);
         time.SwitchedIn(1, 90, save, true);
-        time.Contending(1, false);
+        Assert.Null(time.Contended(1, 90.1));
+        // Not announced, which is what the desktop runtime does for a lock nobody waited for before: only the end is reported.
+        // The lock went to another thread first, so the thread waited twice, and lost its processor in between.
         time.SwitchedOut(1, 100, waiting: true, UserRequest);
-        time.SwitchedIn(1, 150, save, true);
+        time.SwitchedIn(1, 130, load, true);
+        time.SwitchedOut(1, 131, waiting: false, 0);
+        time.SwitchedIn(1, 132, load, true);
+        time.SwitchedOut(1, 133, waiting: true, UserRequest);
+        time.SwitchedIn(1, 150, load, true);
+        Assert.Equal((100, 150, builder.WaitStack(load)), time.Contended(1, 150.2));
+        // A wait that ended long before the report, or at another place than the wait just before the report, was for something else.
+        time.SwitchedOut(1, 160, waiting: true, UserRequest);
+        time.SwitchedIn(1, 200, load, true);
+        Assert.Null(time.Contended(1, 260));
+        time.SwitchedOut(1, 300, waiting: true, UserRequest);
+        time.SwitchedIn(1, 320, save, true);
+        time.SwitchedOut(1, 330, waiting: true, UserRequest);
+        time.SwitchedIn(1, 335, load, true);
+        Assert.Equal((330, 335, builder.WaitStack(load)), time.Contended(1, 335));
         time.Complete();
         var thread = Assert.Single(builder.Build().Threads);
-        Assert.Equal((80, 50), (Math.Round(thread.StateMs[(int)TraceThreadState.Lock]), Math.Round(thread.StateMs[(int)TraceThreadState.Waiting])));
+        Assert.Equal((80 + 30 + 17 + 5, 40 + 20, 1), (Math.Round(thread.StateMs[(int)TraceThreadState.Lock]), Math.Round(thread.StateMs[(int)TraceThreadState.Waiting]), Math.Round(thread.StateMs[(int)TraceThreadState.Running])));
+    }
+
+    [Fact]
+    public void AModuleIsSpelledAsTheRuntimeReportsItsFile()
+    {
+        var builder = new TraceModelBuilder();
+        // Windows named these files first, and the trace library keeps what Windows says in lower case.
+        int main = builder.Frame("Desk.App.Main()", "desk.app", @"c:\apps\desk\desk.app.exe");
+        int concat = builder.Frame("System.String.Concat(class System.String,class System.String)", "mscorlib", @"c:\windows\assembly\nativeimages_v4.0.30319_64\mscorlib\abc\mscorlib.ni.dll");
+        int native = builder.NativeFrame("clr.dll", @"c:\windows\microsoft.net\framework64\v4.0.30319\clr.dll");
+        builder.SpellModules(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            [@"C:\Apps\Desk\Desk.App.exe"] = @"C:\Apps\Desk\Desk.App.exe",
+            [@"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\clr.dll"] = @"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\clr.dll",
+        });
+        var frames = builder.Build().Frames;
+        Assert.Equal(("Desk.App", @"C:\Apps\Desk\Desk.App.exe", true), (frames[main].Module, frames[main].ModulePath, frames[main].IsUserCode));
+        Assert.Equal("mscorlib", frames[concat].Module);
+        Assert.Equal("clr", frames[native].Module);
+        Assert.StartsWith(@"c:\windows", frames[native].ModulePath, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ThreadsThatRunNoManagedCodeAreNamedByWhatWindowsKnowsOfThem()
+    {
+        var builder = new TraceModelBuilder { Measured = true, SampleIntervalMs = 1 };
+        int waiting = Native(builder, 0, "ntdll.dll", "ntoskrnl.exe");
+        int runtime = Native(builder, 0, "ntdll.dll", "kernel32.dll", "clr.dll", "KernelBase.dll", "ntoskrnl.exe");
+        int tick = Managed(builder, Native(builder, 0, "ntdll.dll", "clr.dll"), "System.Threading.TimerQueue.AppDomainTimerCallback(int32)", "System.Threading.TimerQueue.FireNextTimers()", "Desk.Clock.Tick(class System.Object)");
+        builder.AddSample(0, 1, waiting, TraceThreadState.Idle, 5);
+        builder.AddSample(1, 2, runtime, TraceThreadState.Idle, 5);
+        builder.NameThread(2, ".NET Finalizer Thread");
+        builder.AddSample(2, 3, tick, TraceThreadState.Running, 1);
+        builder.AddSample(3, 4, waiting, TraceThreadState.Idle, 5);
+        builder.AddSample(9, 4, runtime, TraceThreadState.Native, 1);
+        builder.AddSample(4, 5, runtime, TraceThreadState.Idle, 5);
+        builder.NameThread(5, "importer");
+        var threads = builder.Build().Threads.ToDictionary(t => t.Id, t => (t.Kind, t.Name));
+        // The operating system's own pool thread: nothing but the system's modules, so nothing to name it by.
+        Assert.Equal(("Thread", "Native thread 1"), threads[1]);
+        Assert.Equal(("Runtime", "Runtime: Finalizer"), threads[2]);
+        // The desktop runtime fires timers on a pool thread.
+        Assert.Equal(("Pool", "Pool worker 1"), threads[3]);
+        Assert.Equal(("Thread", "Native thread 2 (clr)"), threads[4]);
+        Assert.Equal(("Thread", "Thread: importer"), threads[5]);
     }
 
     [Fact]
@@ -185,19 +248,23 @@ public sealed class EventTraceModelTests
         time.SwitchedIn(1, 120, wait, true);
         time.Started(2, 200);
         time.SwitchedIn(2, 260, wait, true);
-        // A processor sample first: the thread was running, so its next switch in ends a wait that started at its switch out.
+        // A processor sample first: the thread was running, so its first switch in ends no wait.
         time.Ran(3);
         time.SwitchedIn(3, 90, wait, true);
         time.SwitchedOut(3, 100, waiting: true, UserRequest);
+        // The thread says it is ending. Windows still schedules it while it is taken down, which is no wait of the program's.
         time.Ended(3);
         time.SwitchedIn(3, 300, wait, true);
+        time.SwitchedOut(3, 301, waiting: true, UserRequest);
+        // Its id then goes to a thread that starts later, and waits from its own start.
+        time.Started(3, 320);
+        time.SwitchedIn(3, 350, wait, true);
         time.Complete();
         var model = builder.Build();
         double Total(int thread) => model.Threads.Single(t => t.Id == thread).StateMs[(int)TraceThreadState.Waiting];
         Assert.Equal(120, Math.Round(Total(1)));
         Assert.Equal(60, Math.Round(Total(2)));
-        // The id went to a new thread, which is seen first when it resumes: it waited since the recording started, not since the old thread left.
-        Assert.Equal(300, Math.Round(Total(3)));
+        Assert.Equal(30, Math.Round(Total(3)));
         Assert.All(model.SampleWeight, weight => Assert.InRange(weight, 0.0001f, (float)EtwThreadTime.MaxSliceMs));
     }
 

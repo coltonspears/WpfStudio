@@ -294,6 +294,35 @@ public sealed class EventTraceRecordingTests(ITestOutputHelper output) : IDispos
         text.AppendLine("Events:");
         foreach (var group in events.Items) text.AppendLine($"  {group.Kind} x{group.Count} {group.TotalMs:N0} ms  {group.Title}");
         foreach (var finding in summary.Findings) text.AppendLine($"Finding {finding.Id}: {finding.Title}");
+        text.Append(Census(summary));
+        return text.ToString();
+    }
+
+    /// <summary>TEMPORARY: which events the recorded process wrote, by provider and name, to see what the desktop runtime reports.</summary>
+    private static string Census(TraceSummary summary)
+    {
+        if (!OperatingSystem.IsWindows()) return "";
+        string index = Path.Combine(Path.GetTempPath(), "wpfstudio-census-" + Guid.NewGuid().ToString("N") + ".etlx");
+        var text = new StringBuilder("Census:\n");
+        try
+        {
+            Microsoft.Diagnostics.Tracing.Etlx.TraceLog.CreateFromEventTraceLogFile(summary.Source, index, new() { ContinueOnError = true, ShouldResolveSymbols = static _ => false, ConversionLog = TextWriter.Null });
+            using var log = new Microsoft.Diagnostics.Tracing.Etlx.TraceLog(index);
+            var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
+            var firsts = new List<string>();
+            foreach (var data in log.Events)
+            {
+                if (data.ProcessID != summary.ProcessId) continue;
+                string key = data.ProviderName + " | " + data.EventName;
+                counts[key] = counts.GetValueOrDefault(key) + 1;
+                bool telling = data.ProviderName.Contains("DiagnosticSource", StringComparison.Ordinal) || data.EventName.Contains("Contention", StringComparison.Ordinal) || data.ProviderName == "WpfStudio-TraceWorkload";
+                if (telling && counts[key] <= 2 && data.ToString() is string dump) firsts.Add($"  {data.TimeStampRelativeMSec:N1} thread {data.ThreadID}: {dump[..Math.Min(dump.Length, 1500)]}");
+            }
+            foreach (var (key, count) in counts) text.AppendLine($"  {count,7:N0}  {key}");
+            foreach (string first in firsts) text.AppendLine(first);
+        }
+        catch (Exception ex) { text.AppendLine("  " + ex); }
+        finally { File.Delete(index); }
         return text.ToString();
     }
 

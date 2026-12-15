@@ -77,11 +77,17 @@ internal static partial class TraceFileReader
         var contention = new Dictionary<int, (double Time, int Stack, string Owner)>();
         var spanStarts = new Dictionary<string, (double Time, int Thread, int Stack, string Title, string Source)>(StringComparer.Ordinal);
         var customStarts = new Dictionary<(string Provider, string Task, Guid Activity, int Thread), (double Time, int Stack, string Detail)>();
+        // The spelling the runtime gives each module's file. The trace library keeps a path in lower case when Windows named the file first.
+        var modulePaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         int custom = 0, seen = 0;
+        double recordedMs = 0;
         foreach (TraceEvent data in log.Events)
         {
             if ((++seen & 0xFFF) == 0) token.ThrowIfCancellationRequested();
             double time = data.TimeStampRelativeMSec;
+            if (data is ModuleLoadUnloadTraceData loaded && loaded.ModuleILPath is { Length: > 0 } file) modulePaths[file] = file;
+            // In a Windows recording the runtime describes its methods after sampling stopped: that is not part of what was recorded.
+            if (scheduler is not null && data.ProviderGuid != ClrRundownTraceEventParser.ProviderGuid) recordedMs = time;
             if (scheduler is not null)
             {
                 if (!scheduler.Accept(data, time)) continue;
@@ -105,16 +111,22 @@ internal static partial class TraceFileReader
                         break;
                     case "Contention/Start":
                         contention[data.ThreadID] = (time, stacks.Node(data.CallStackIndex()), Text(data, "LockOwnerThreadID"));
-                        scheduler?.Contending(data.ThreadID, true);
+                        scheduler?.Contending(data.ThreadID);
                         break;
                     case "Contention/Stop":
-                        scheduler?.Contending(data.ThreadID, false);
+                        var measured = scheduler?.Contended(data.ThreadID, time);
                         if (contention.Remove(data.ThreadID, out var wait))
                         {
                             double duration = data.PayloadByName("DurationNs") is double ns && ns > 0 ? ns / 1_000_000 : time - wait.Time;
                             string detail = wait.Owner is "" or "0" ? "" : "Held by thread " + wait.Owner + ".";
                             builder.AddEvent(new(TraceEventKind.Contention, wait.Time, duration, data.ThreadID, wait.Stack, "Lock taken in " + stacks.CallSite(wait.Stack), detail));
                         }
+                        // The desktop runtime reports the end of a lock wait without its start when the lock was still a
+                        // thin one. How long the wait was is then what Windows measured, or unknown without context switches.
+                        else if (measured is { } lockWait)
+                            builder.AddEvent(new(TraceEventKind.Contention, lockWait.StartMs, lockWait.EndMs - lockWait.StartMs, data.ThreadID, lockWait.Stack, "Lock taken in " + stacks.CallSite(lockWait.Stack), ""));
+                        else if (scheduler is not null && stacks.Node(data.CallStackIndex()) is var taken)
+                            builder.AddEvent(new(TraceEventKind.Contention, time, 0, data.ThreadID, taken, "Lock taken in " + stacks.CallSite(taken), "How long the thread waited is not known: the runtime reported only the end of the wait."));
                         break;
                     case "GC/AllocationTick":
                         builder.AddEvent(new(TraceEventKind.Allocation, time, 0, data.ThreadID, stacks.Node(data.CallStackIndex()), TypeName(Text(data, "TypeName")), Text(data, "AllocationKind") + " object heap")
@@ -128,12 +140,16 @@ internal static partial class TraceFileReader
             }
             if (provider == ActivityProvider)
             {
-                if (name is "Activity/Start" or "Activity/Stop") ReadSpan(builder, stacks, data, name == "Activity/Stop", spanStarts);
+                // An event that describes itself, as the desktop runtime writes them for Windows, keeps its method's name.
+                if (name is "Activity/Start" or "ActivityStart" or "ActivityStart/Start") ReadSpan(builder, stacks, data, false, spanStarts);
+                else if (name is "Activity/Stop" or "ActivityStop" or "ActivityStop/Stop") ReadSpan(builder, stacks, data, true, spanStarts);
                 continue;
             }
             if (provider == "System.Runtime" || ++custom > MaxCustomEvents) continue;
             ReadCustom(builder, stacks, data, customStarts);
         }
+        if (recordedMs > 0) builder.DurationMs = recordedMs;
+        builder.SpellModules(modulePaths);
         // What was still running when recording stopped.
         foreach (var (key, start) in spanStarts)
             builder.AddEvent(new(TraceEventKind.Span, start.Time, Math.Max(0, builder.DurationMs - start.Time), start.Thread, start.Stack, start.Title + " (unfinished)", start.Source) { Key = key });

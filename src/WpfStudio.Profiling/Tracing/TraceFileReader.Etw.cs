@@ -86,7 +86,9 @@ internal static partial class TraceFileReader
             return data.ProviderGuid != Microsoft.Diagnostics.Tracing.Parsers.KernelTraceEventParser.ProviderGuid;
         }
 
-        public void Contending(int threadId, bool waiting) => _time.Contending(threadId, waiting);
+        public void Contending(int threadId) => _time.Contending(threadId);
+
+        public (double StartMs, double EndMs, int Stack)? Contended(int threadId, double time) => _time.Contended(threadId, time);
 
         public void Complete()
         {
