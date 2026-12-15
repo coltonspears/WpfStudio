@@ -1,5 +1,7 @@
 # Performance tracing
 
+This page is about WpfStudio measuring itself. To profile your own application, see the [performance profiler](performance-profiler.md).
+
 WpfStudio measures itself while it runs, so that "it felt slow" can be answered with where the time went. Nothing leaves the machine: the measurements are counted in memory, slow operations are written to a local log, and a report is shown when you ask for one.
 
 **Status: built on 2026-11-11 without a Windows machine.** The measuring core, the language worker's side and the log are tested natively; the UI thread monitor was run on the .NET 10 Windows desktop runtime under Wine. Nothing here has run on Windows yet. See [VALIDATION.md](../VALIDATION.md#performance-tracing-2026-11-11).

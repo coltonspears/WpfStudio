@@ -2,7 +2,7 @@
 
 Open **Tools > Memory profiler**, or find **Memory profiler** in the command palette. The workbench works independently of a loaded solution.
 
-This first profiling update implements managed-memory investigations. CPU, counters, async, database, File I/O, and Windows events are planned in the [profiling suite roadmap](profiling-suite-design.md); they are not implemented by this update.
+This page covers managed-memory investigations. Execution time (CPU, waits, garbage collections, exceptions, locks) is the [performance profiler](performance-profiler.md). Counters, async causality, database, File I/O, and Windows events are planned in the [profiling suite roadmap](profiling-suite-design.md) and not implemented.
 
 ## Start an investigation
 

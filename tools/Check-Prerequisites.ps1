@@ -53,6 +53,11 @@ $selfContained = Test-Path -LiteralPath (Join-Path $ApplicationDirectory 'corecl
 $hasDesktop = @($runtimes | Where-Object { $_ -match '^Microsoft\.WindowsDesktop\.App 10\.' }).Count -gt 0
 Add-Check '.NET 10 Desktop runtime' $true ($selfContained -or $hasDesktop) $(if ($selfContained) { 'This package includes its own runtime (coreclr.dll).' } elseif ($hasDesktop) { ($runtimes | Where-Object { $_ -match '^Microsoft\.WindowsDesktop\.App 10\.' }) -join '; ' } else { 'Install the .NET 10 Windows Desktop Runtime (x64) from https://dotnet.microsoft.com/download/dotnet/10.0, or use a package published with -SelfContained.' })
 
+# The MCP server for coding agents is hosted in the IDE itself, on ASP.NET Core. The .NET SDK installs this runtime, so it is
+# only missing where the runtimes were installed one by one.
+$hasAspNet = @($runtimes | Where-Object { $_ -match '^Microsoft\.AspNetCore\.App 10\.' }).Count -gt 0
+Add-Check 'ASP.NET Core 10 runtime' $true ($selfContained -or $hasAspNet) $(if ($selfContained) { 'This package includes its own runtime.' } elseif ($hasAspNet) { ($runtimes | Where-Object { $_ -match '^Microsoft\.AspNetCore\.App 10\.' }) -join '; ' } else { 'Install the ASP.NET Core 10 x64 runtime (it comes with the .NET 10 SDK) from https://dotnet.microsoft.com/download/dotnet/10.0, or use a package published with -SelfContained. WpfStudio does not start without it.' })
+
 $appPresent = Test-Path -LiteralPath (Join-Path $ApplicationDirectory 'WpfStudio.exe')
 $workerPresent = (Test-Path -LiteralPath (Join-Path $ApplicationDirectory 'WorkspaceHost/WpfStudio.WorkspaceHost.dll')) -and (Test-Path -LiteralPath (Join-Path $ApplicationDirectory 'WorkspaceHost/BuildHost-netcore/Microsoft.CodeAnalysis.Workspaces.MSBuild.BuildHost.dll'))
 Add-Check 'Application package' $true ($appPresent -and $workerPresent) $(if ($appPresent -and $workerPresent) { "App and Roslyn workspace host found in $ApplicationDirectory." } else { 'Copy the complete published folder, including WorkspaceHost and BuildHost-netcore. From source, run tools/Publish.ps1, or pass -ApplicationDirectory with the complete build output.' })

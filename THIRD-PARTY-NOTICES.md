@@ -13,7 +13,9 @@ WpfStudio combines the following packages. Their licenses remain with their resp
 | PolySharp | 1.15.0 | [Sergio0694/PolySharp](https://github.com/Sergio0694/PolySharp), MIT; compile-time language support in the .NET Framework preview host |
 | StreamJsonRpc | 2.25.29 | [microsoft/vs-streamjsonrpc](https://github.com/microsoft/vs-streamjsonrpc), MIT |
 | Microsoft.Diagnostics.Runtime (ClrMD) | 4.1.745802 | [microsoft/clrmd](https://github.com/microsoft/clrmd), MIT; managed dump/snapshot analysis in the isolated profiling worker |
-| Microsoft.Diagnostics.NETCore.Client | 0.2.661903 | [dotnet/diagnostics](https://github.com/dotnet/diagnostics), MIT; transitive profiling dependency |
+| Microsoft.Diagnostics.NETCore.Client | 0.2.750501 | [dotnet/diagnostics](https://github.com/dotnet/diagnostics), MIT; records EventPipe traces in the isolated profiling worker, and a ClrMD dependency |
+| Microsoft.Diagnostics.Tracing.TraceEvent | 4.0.2 | [microsoft/perfview](https://github.com/microsoft/perfview), MIT; reads `.nettrace` recordings in the isolated profiling worker. Its package also places Microsoft's `KernelTraceControl.dll` and `msdia140.dll` beside the worker (`amd64/`, `x86/`); WpfStudio reads recordings without calling them |
+| ModelContextProtocol C# SDK (ModelContextProtocol, .Core, .AspNetCore) | 2.4.1 | [modelcontextprotocol/csharp-sdk](https://github.com/modelcontextprotocol/csharp-sdk), Apache-2.0; the MCP server for coding agents |
 | Microsoft.Extensions libraries | 10.0.12 and transitive versions | [dotnet/runtime](https://github.com/dotnet/runtime), MIT |
 | Microsoft.Data.SqlClient | 7.1.0 | [dotnet/SqlClient](https://github.com/dotnet/SqlClient), MIT |
 | Microsoft.Web.WebView2 SDK | 1.0.4191.47 | [Microsoft WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), Microsoft software license terms included in the SDK package |
