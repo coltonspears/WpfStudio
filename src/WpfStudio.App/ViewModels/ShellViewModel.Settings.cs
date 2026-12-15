@@ -13,7 +13,7 @@ namespace WpfStudio.App.ViewModels;
 public sealed partial class ShellViewModel
 {
     public const string AppearancePage = "Appearance", EditorPage = "Editor", IntelligencePage = "Intelligence",
-        FilesPage = "Files", DebuggingPage = "Debugging", NetworkPage = "Network", AssistantPage = "Assistant", ExperimentalPage = "Experimental", ShortcutsPage = "Shortcuts";
+        FilesPage = "Files", DebuggingPage = "Debugging", NetworkPage = "Network", AssistantPage = "Assistant", AgentsPage = "Agents", ExperimentalPage = "Experimental", ShortcutsPage = "Shortcuts";
     private SerialDebouncedWork? _settingsSave;
 
     public EditorPreferences Editor { get; }

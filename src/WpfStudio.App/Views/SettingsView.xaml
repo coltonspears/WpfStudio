@@ -106,6 +106,7 @@
         <ListBoxItem Tag="{x:Static vm:ShellViewModel.DebuggingPage}" c:Ui.Icon="Bug" Content="Debugging" ContentTemplate="{StaticResource NavEntry}" />
         <ListBoxItem Tag="{x:Static vm:ShellViewModel.NetworkPage}" c:Ui.Icon="Globe" Content="Network" ContentTemplate="{StaticResource NavEntry}" />
         <ListBoxItem Tag="{x:Static vm:ShellViewModel.AssistantPage}" c:Ui.Icon="Chat" Content="ColtonGPT" ContentTemplate="{StaticResource NavEntry}" />
+        <ListBoxItem Tag="{x:Static vm:ShellViewModel.AgentsPage}" c:Ui.Icon="Plug" Content="Agents (MCP)" ContentTemplate="{StaticResource NavEntry}" />
         <ListBoxItem Tag="{x:Static vm:ShellViewModel.ExperimentalPage}" c:Ui.Icon="Flask" Content="Experimental" ContentTemplate="{StaticResource NavEntry}" />
         <ListBoxItem Tag="{x:Static vm:ShellViewModel.ShortcutsPage}" c:Ui.Icon="Keyboard" Content="Keyboard shortcuts" ContentTemplate="{StaticResource NavEntry}" />
       </ListBox>
@@ -525,6 +526,156 @@
           <TextBlock Text="ColtonGPT" Style="{StaticResource PageTitle}" />
           <TextBlock Text="The model and connection the assistant uses." Style="{StaticResource PageIntro}" />
           <ai:AssistantSettingsView DataContext="{Binding Features.Assistant.Settings}" MaxWidth="10000" />
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- ================================================== Agents (MCP) -->
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Agents}">
+        <StackPanel Margin="28,22,28,24" DataContext="{Binding Agents}">
+          <TextBlock Text="Agents (MCP)" Style="{StaticResource PageTitle}" />
+          <TextBlock Text="Let a coding agent use WpfStudio's tools through the Model Context Protocol: record and read performance traces, snapshot the managed heap, and find its way around the open solution. The server runs inside WpfStudio, listens on this computer only, and answers only requests that carry the token below." Style="{StaticResource PageIntro}" TextWrapping="Wrap" />
+          <TextBlock Text="SERVER" Style="{StaticResource GroupLabel}" />
+          <Border Style="{StaticResource Group}" Padding="16,8">
+            <StackPanel>
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding IsEnabled}" AutomationProperties.Name="Run the MCP server">
+                <StackPanel><TextBlock Text="Run the MCP server while WpfStudio is open" Style="{StaticResource RowName}" /><TextBlock Text="Off by default. While it is off nothing listens and no agent can reach WpfStudio." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
+              <Border Style="{StaticResource Divider}" />
+              <DockPanel Margin="0,10,0,4">
+                <Border DockPanel.Dock="Left" Style="{StaticResource Badge}" Margin="0,0,10,0" VerticalAlignment="Center">
+                  <StackPanel Orientation="Horizontal">
+                    <Ellipse Width="7" Height="7" Margin="0,1,6,0" VerticalAlignment="Center">
+                      <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                          <Setter Property="Fill" Value="{DynamicResource SubtleBrush}" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsRunning}" Value="True"><Setter Property="Fill" Value="{DynamicResource SuccessBrush}" /></DataTrigger>
+                            <DataTrigger Binding="{Binding HasError}" Value="True"><Setter Property="Fill" Value="{DynamicResource DangerBrush}" /></DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock Text="{Binding StatusText}" FontSize="11.5" FontWeight="SemiBold" />
+                  </StackPanel>
+                </Border>
+                <TextBlock Text="{Binding StatusDetail}" Style="{StaticResource RowNote}" VerticalAlignment="Center" Margin="0" AutomationProperties.LiveSetting="Polite" />
+              </DockPanel>
+              <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,4,0,4" Visibility="{Binding Error, Converter={StaticResource Presence}}" />
+              <Grid Margin="0,8,0,8">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="130" /></Grid.ColumnDefinitions>
+                <StackPanel>
+                  <TextBlock Text="Address" Style="{StaticResource RowName}" Margin="0,0,0,6" />
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Copy" Command="{Binding CopyEndpointCommand}" ToolTip="Copy the address" AutomationProperties.Name="Copy the server address" Margin="6,0,0,0" />
+                    <TextBox Text="{Binding Endpoint, Mode=OneWay}" IsReadOnly="True" FontFamily="{DynamicResource CodeFont}" AutomationProperties.Name="MCP server address" />
+                  </DockPanel>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Text="Port" Style="{StaticResource RowName}" Margin="0,0,0,6" />
+                  <c:NumberBox Value="{Binding Port}" Minimum="1024" Maximum="65535" AutomationProperties.Name="MCP server port" ToolTip="A fixed port, so a client configured once keeps working. Change it if another program uses this one." />
+                </StackPanel>
+              </Grid>
+              <TextBlock Text="Streamable HTTP on 127.0.0.1. Requests from other computers, from web pages (a foreign Origin or Host) and without the token are refused." Style="{StaticResource RowNote}" Margin="0,0,0,6" />
+            </StackPanel>
+          </Border>
+
+          <TextBlock Text="TOKEN" Style="{StaticResource GroupLabel}" />
+          <Border Style="{StaticResource Group}" Padding="16,14">
+            <StackPanel>
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                  <Button Content="{Binding RevealLabel}" Command="{Binding ToggleTokenCommand}" Style="{StaticResource QuietButton}" AutomationProperties.Name="Reveal or hide the token" />
+                  <Button Content="Copy" c:Ui.Icon="Copy" Command="{Binding CopyTokenCommand}" Margin="4,0,0,0" />
+                  <Button Content="Replace…" Command="{Binding RegenerateTokenCommand}" Style="{StaticResource QuietButton}" Margin="4,0,0,0" ToolTip="Make a new token. Clients using the current one stop working until they are given the new one." />
+                </StackPanel>
+                <TextBox Text="{Binding TokenText, Mode=OneWay}" IsReadOnly="True" FontFamily="{DynamicResource CodeFont}" AutomationProperties.Name="MCP bearer token" />
+              </DockPanel>
+              <TextBlock Text="Treat it like a password: whoever has it can use every tool allowed below for as long as WpfStudio runs. It is stored protected for your Windows account in mcp.json, in WpfStudio's data folder." Style="{StaticResource RowNote}" Margin="0,8,0,0" />
+              <TextBlock Text="{Binding Notice}" Foreground="{DynamicResource WarningBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding Notice, Converter={StaticResource Presence}}" />
+            </StackPanel>
+          </Border>
+
+          <TextBlock Text="WHAT AN AGENT MAY DO" Style="{StaticResource GroupLabel}" />
+          <Border Style="{StaticResource Group}">
+            <StackPanel>
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="True" IsEnabled="False">
+                <StackPanel><TextBlock Text="Read" Style="{StaticResource RowName}" /><TextBlock Text="List processes, read open traces and heap snapshots, see the open solution and search its declarations. Always on while the server runs." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
+              <Border Style="{StaticResource Divider}" />
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding AllowControl}">
+                <StackPanel><TextBlock Text="Control the profilers and the window" Style="{StaticResource RowName}" /><TextBlock Text="Start and stop recordings of running processes, capture heap snapshots, open and close traces, export them to the trace folder, and bring a file or a trace in front of you." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
+              <Border Style="{StaticResource Divider}" />
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding AllowLaunch}" IsEnabled="{Binding AllowControl}">
+                <StackPanel><TextBlock Text="Start programs" Style="{StaticResource RowName}" /><TextBlock Text="Launch a program to record it from its first instruction. That runs code as you, so leave it off unless you trust the agent and what it is working on." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
+            </StackPanel>
+          </Border>
+
+          <TextBlock Text="CONNECT A CLIENT" Style="{StaticResource GroupLabel}" />
+          <Border Style="{StaticResource Group}" Padding="16,14">
+            <StackPanel>
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Copy" c:Ui.Icon="Copy" Command="{Binding CopySetupCommand}" Margin="8,0,0,0" />
+                <ComboBox ItemsSource="{Binding Clients}" SelectedIndex="{Binding SelectedClient}" AutomationProperties.Name="MCP client" />
+              </DockPanel>
+              <TextBox Text="{Binding SetupPreview, Mode=OneWay}" IsReadOnly="True" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" TextWrapping="Wrap" AcceptsReturn="True" MaxHeight="190" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0" Padding="8,6" AutomationProperties.Name="Client configuration" />
+              <TextBlock Text="Run the command, or add the entry to the client's configuration file, then restart the client. The text contains the token." Style="{StaticResource RowNote}" Margin="0,8,0,0" />
+              <TextBlock Text="{Binding Message}" FontSize="11.5" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource AccentBrush}" Visibility="{Binding Message, Converter={StaticResource Presence}}" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+          </Border>
+
+          <TextBlock Text="TOOLS" Style="{StaticResource GroupLabel}" />
+          <Border Style="{StaticResource Group}" Padding="16,10">
+            <StackPanel>
+              <ItemsControl ItemsSource="{Binding Providers}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Margin="0,6">
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Caption}" FontSize="11.5"><Run Text="{Binding ToolCount, Mode=OneWay}" /><Run Text=" tools" /></TextBlock>
+                        <TextBlock Text="{Binding Title}" Style="{StaticResource RowName}" />
+                      </DockPanel>
+                      <TextBlock Text="{Binding Summary}" Style="{StaticResource RowNote}" />
+                      <TextBlock Text="{Binding Tools}" FontFamily="{DynamicResource CodeFont}" FontSize="11" Foreground="{DynamicResource SubtleBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Border Style="{StaticResource Divider}" Margin="0,6,0,8" />
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Open trace folder" c:Ui.Icon="FolderOpen" Command="{Binding OpenTraceFolderCommand}" Style="{StaticResource QuietButton}" />
+                <TextBlock Text="Recordings and exports are written to WpfStudio's trace folder and nowhere else." Style="{StaticResource RowNote}" VerticalAlignment="Center" Margin="0" />
+              </DockPanel>
+            </StackPanel>
+          </Border>
+
+          <DockPanel Margin="2,0,0,8">
+            <Button DockPanel.Dock="Right" Content="Clear" Command="{Binding ClearActivityCommand}" Style="{StaticResource QuietButton}" Visibility="{Binding HasActivity, Converter={StaticResource SettingsBoolVisibility}}" />
+            <TextBlock Text="RECENT ACTIVITY" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+          </DockPanel>
+          <Border Style="{StaticResource Group}" Padding="16,10">
+            <StackPanel>
+              <TextBlock Text="Nothing has called a tool since WpfStudio started." Style="{StaticResource RowNote}" Margin="0,2" Visibility="{Binding HasActivity, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+              <ItemsControl ItemsSource="{Binding Activity}" Focusable="False" MaxHeight="260">
+                <ItemsControl.Template><ControlTemplate TargetType="ItemsControl"><ScrollViewer VerticalScrollBarVisibility="Auto" CanContentScroll="False"><ItemsPresenter /></ScrollViewer></ControlTemplate></ItemsControl.Template>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Margin="0,3">
+                      <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="78" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="70" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Time}" Style="{StaticResource Caption}" FontSize="11.5" />
+                        <TextBlock Grid.Column="1" Text="{Binding Tool}" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="2" Text="{Binding Client}" Style="{StaticResource Caption}" FontSize="11.5" Margin="8,0" />
+                        <TextBlock Grid.Column="3" Text="{Binding Duration}" Style="{StaticResource Caption}" FontSize="11.5" TextAlignment="Right" />
+                      </Grid>
+                      <TextBlock Text="{Binding Error}" Foreground="{DynamicResource WarningBrush}" FontSize="11" TextWrapping="Wrap" Margin="78,1,0,0" Visibility="{Binding Failed, Converter={StaticResource SettingsBoolVisibility}}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
         </StackPanel>
       </ScrollViewer>
 

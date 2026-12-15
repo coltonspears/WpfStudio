@@ -49,7 +49,11 @@ public sealed class StudioMcpServer : IAsyncDisposable
             if (provider.Instructions is { Length: > 0 } text) instructions.Append("\n\n## ").Append(provider.Title).Append('\n').Append(text);
         }
 
-        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = [], ApplicationName = typeof(StudioMcpServer).Assembly.GetName().Name });
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = [], ApplicationName = typeof(StudioMcpServer).Assembly.GetName().Name, ContentRootPath = AppContext.BaseDirectory });
+        // The builder has by now read the environment and any appsettings.json, and Kestrel also listens wherever a
+        // Kestrel:Endpoints entry among them says. The IDE is not a web application to be configured from outside:
+        // this server listens where its options say and nowhere else.
+        builder.Configuration.Sources.Clear();
         builder.Logging.ClearProviders();
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         if (logging is not null) builder.Logging.AddProvider(logging);
@@ -140,5 +144,5 @@ public sealed class StudioMcpServer : IAsyncDisposable
 /// <summary>Which failures are the caller's to act on.</summary>
 internal static class ToolError
 {
-    public static bool IsExpected(Exception ex) => ex is McpException and not McpProtocolException or InvalidOperationException or ArgumentException or IOException or TimeoutException or UnauthorizedAccessException or OperationCanceledException;
+    public static bool IsExpected(Exception ex) => ex is McpException and not McpProtocolException or InvalidOperationException or ArgumentException or IOException or InvalidDataException or TimeoutException or UnauthorizedAccessException or OperationCanceledException;
 }

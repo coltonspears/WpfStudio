@@ -1,4 +1,6 @@
+using WpfStudio.App.Features.Agents;
 using WpfStudio.App.Features.Designer;
+using WpfStudio.App.Features.Performance;
 using WpfStudio.App.Features.Profiling;
 using WpfStudio.Contracts;
 using WpfStudio.Core;
@@ -13,7 +15,11 @@ using WpfStudio.Workspace.Xaml;
 namespace WpfStudio.App.Services;
 
 /// <summary>The feature panes the container builds and the shell shows.</summary>
-public sealed record ShellPanes(DebuggerViewModel Debugger, TerminalViewModel Terminal, DatabasePaneViewModel Database, DesignerViewModel Designer, MemoryProfilerViewModel MemoryProfiler);
+public sealed record ShellPanes(DebuggerViewModel Debugger, TerminalViewModel Terminal, DatabasePaneViewModel Database, DesignerViewModel Designer, MemoryProfilerViewModel MemoryProfiler,
+    PerformanceProfilerViewModel PerformanceProfiler);
+
+/// <summary>The MCP server offered to coding agents: the server itself, its settings page, and the door through which its tools reach the shell.</summary>
+public sealed record AgentServices(McpServerController Server, McpSettingsViewModel Settings, StudioMcpHost Host);
 
 /// <summary>The language and project services behind the shell's editing and build commands.</summary>
 public sealed record ShellLanguageServices(WorkspaceClient Workspace, BuildService Build, WpfIndexService Indexer, ScaffoldingService Scaffolding,
@@ -28,4 +34,4 @@ public sealed record ShellDesktopServices(IFileDialogService Files, IUserDialogS
 /// </summary>
 public sealed record ShellToolServices(WorkspaceStateStore<UserTaskItem> Tasks, WorkspaceStateStore<FileGroup> FileGroups,
     OpenDocumentWatcherFactory WatchOpenDocuments, KnownSourceWatcherFactory WatchSources, WpfStudio.App.Features.Runtimes.RuntimeCheckServices Runtimes, PerfLog Performance,
-    NetworkPreferences Network, WpfStudio.Core.Updates.UpdateService Updates, IUpdateLauncher UpdateLauncher);
+    NetworkPreferences Network, WpfStudio.Core.Updates.UpdateService Updates, IUpdateLauncher UpdateLauncher, AgentServices Agents);

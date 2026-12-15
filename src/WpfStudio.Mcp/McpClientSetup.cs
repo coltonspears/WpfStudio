@@ -15,7 +15,7 @@ public static class McpClientSetup
     /// <summary>The command that registers the server with Claude Code.</summary>
     public static string ClaudeCode(Uri endpoint, string token) => $"claude mcp add --transport http {ServerName} {endpoint} --header \"Authorization: Bearer {token}\"";
 
-    /// <summary>The <c>mcpServers</c> entry most clients read (a project's <c>.mcp.json</c>, Cursor, Claude Desktop, Windsurf).</summary>
+    /// <summary>The <c>mcpServers</c> entry of a project's <c>.mcp.json</c> and of Cursor's <c>mcp.json</c>.</summary>
     public static string McpServersJson(Uri endpoint, string token) => Document("mcpServers", endpoint, token);
 
     /// <summary>The <c>servers</c> entry of VS Code's <c>.vscode/mcp.json</c>.</summary>

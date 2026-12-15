@@ -8,6 +8,15 @@ public static class ReleaseNoteCatalog
 {
     public static IReadOnlyList<ReleaseNote> All { get; } =
     [
+        new("Unreleased", "Performance profiler, and tools for coding agents",
+        [
+            "Tools > Performance profiler records a running .NET application, or starts one to capture its startup, and shows where the time went. The process is not paused, and recordings are standard .nettrace files.",
+            "A thread timeline coloured by what each thread was doing, a flame graph, a call tree and hot spots, by CPU, active, blocked or wall-clock time, or by allocations, lock waits and exceptions. Drag across the timeline to look at one slow moment; click a thread to follow it.",
+            "Findings point out UI freezes, threads blocked on tasks, lock contention, GC pauses and exception storms with their evidence. Every garbage collection, exception, lock wait and activity is listed with its exact duration and stack.",
+            "Open any method to see who calls it and what it calls, go to its source, and compare two recordings to see what a change made slower or faster.",
+            "Settings > Agents (MCP) lets a coding agent such as Claude Code use these tools through the Model Context Protocol: record and read traces, snapshot the managed heap, find declarations and show you a file or a trace. It is off by default, listens on this computer only and requires a token.",
+            "WpfStudio now also needs the ASP.NET Core 10 runtime, which the .NET 10 SDK installs.",
+        ]),
         new("Unreleased", "Check for updates",
         [
             "Help > Check for updates asks GitHub for the newest WpfStudio release and shows its notes. Nothing is sent until you ask.",

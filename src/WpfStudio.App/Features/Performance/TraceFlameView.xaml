@@ -1,0 +1,22 @@
+<UserControl x:Class="WpfStudio.App.Features.Performance.TraceFlameView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:v="clr-namespace:WpfStudio.App.Features.Performance.Visuals" xmlns:c="clr-namespace:WpfStudio.App.Controls">
+ <UserControl.Resources>
+  <ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source="PerformanceStyles.xaml"/></ResourceDictionary.MergedDictionaries></ResourceDictionary>
+ </UserControl.Resources>
+ <Grid>
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <DockPanel Margin="10,8,10,6" LastChildFill="False">
+   <TextBox DockPanel.Dock="Left" Width="240" Text="{Binding FlameSearch, UpdateSourceTrigger=PropertyChanged, Delay=120}" c:Ui.Placeholder="Highlight a method or module"
+    AutomationProperties.Name="Highlight in the flame graph" ToolTip="Boxes whose method or module contains this text stay bright; the rest step back"/>
+   <Button DockPanel.Dock="Left" Content="Whole graph" c:Ui.Icon="Fit" Style="{StaticResource ToolbarButton}" Command="{Binding ResetFlameCommand}" Margin="6,0,0,0" ToolTip="Leave the zoomed-in box and draw every call path again"
+    Visibility="{Binding IsFlameZoomed, Converter={StaticResource BooleanToVisibility}}"/>
+   <TextBlock DockPanel.Dock="Left" Text="{Binding FlameNote}" Style="{StaticResource Note}" TextWrapping="NoWrap" VerticalAlignment="Center" Margin="10,0,0,0"/>
+   <TextBlock DockPanel.Dock="Right" Text="Callers on top · width is the share of the total · strong colours are your code · double-click zooms" Style="{StaticResource SubtleNote}" TextWrapping="NoWrap" VerticalAlignment="Center"/>
+  </DockPanel>
+  <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+   <v:FlameGraph Graph="{Binding Flame}" Search="{Binding FlameSearch}" SelectedFrameId="{Binding SelectedFrameId}" SelectCommand="{Binding SelectFlameFrameCommand}" ZoomCommand="{Binding ZoomFlameCommand}"
+    EmptyText="Nothing was measured with this filter. Widen the thread states, clear the time range, or choose another thread." Margin="10,0,10,10"/>
+  </ScrollViewer>
+ </Grid>
+</UserControl>

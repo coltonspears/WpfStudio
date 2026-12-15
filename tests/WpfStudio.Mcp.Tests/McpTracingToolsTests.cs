@@ -159,6 +159,12 @@ public sealed class McpTracingToolsTests
         var reopened = await agent.CallAsync("trace_open", new { path = overview.Str("tracePath") });
         Assert.Equal(overview.GetProperty("samples").GetInt32(), reopened.GetProperty("samples").GetInt32());
         Assert.Contains(".nettrace", await agent.FailAsync("trace_open", new { path = export.Str("path") }));
+        // A file with the right name and the wrong contents is answered in words too, not with the protocol's generic error.
+        string garbage = Path.Combine(test.Directory, "garbage.nettrace");
+        await File.WriteAllTextAsync(garbage, "this is not a trace");
+        string unreadable = await agent.FailAsync("trace_open", new { path = garbage });
+        Assert.Contains("not a readable .nettrace recording", unreadable);
+        Assert.DoesNotContain("An error occurred", unreadable);
         Assert.False(fixture.Process.HasExited);
 
         // The user can see what the agent did, and what it was told when a call failed.

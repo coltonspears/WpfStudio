@@ -1,0 +1,53 @@
+<UserControl x:Class="WpfStudio.App.Features.Performance.TraceMethodInspector"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:pv="clr-namespace:WpfStudio.App.Features.Profiling.Visuals" xmlns:c="clr-namespace:WpfStudio.App.Controls">
+ <UserControl.Resources>
+  <ResourceDictionary>
+   <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="PerformanceStyles.xaml"/></ResourceDictionary.MergedDictionaries>
+   <DataTemplate x:Key="Edge">
+    <Button Style="{StaticResource RowButton}" Padding="6,3" Command="{Binding DataContext.InspectMethodCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" ToolTip="{Binding Method}">
+     <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="44"/><ColumnDefinition Width="64"/><ColumnDefinition Width="40"/></Grid.ColumnDefinitions>
+      <TextBlock Text="{Binding Name}" Style="{StaticResource MethodName}"/>
+      <pv:RatioBar Grid.Column="1" Value="{Binding InclusiveShare}" Maximum="1" Margin="6,0,0,0" VerticalAlignment="Center"/>
+      <TextBlock Grid.Column="2" Text="{Binding InclusiveText}" Style="{StaticResource Number}"/>
+      <TextBlock Grid.Column="3" Text="{Binding InclusivePercent}" Style="{StaticResource MutedNumber}"/>
+     </Grid>
+    </Button>
+   </DataTemplate>
+  </ResourceDictionary>
+ </UserControl.Resources>
+ <ScrollViewer VerticalScrollBarVisibility="Auto" Background="{DynamicResource EditorBrush}">
+  <StackPanel Margin="12,10,10,14">
+   <StackPanel Visibility="{Binding HasMethod, Converter={StaticResource Presence}, ConverterParameter=Invert}">
+    <c:Glyph Kind="SymbolMethod" Width="22" Height="22" Foreground="{DynamicResource SubtleBrush}" HorizontalAlignment="Left" Margin="0,4,0,8"/>
+    <TextBlock Style="{StaticResource Note}" FontSize="12" Text="Select a method in the flame graph, the call tree or the hot spots to see who calls it, what it calls and which threads ran it."/>
+   </StackPanel>
+   <StackPanel Visibility="{Binding HasMethod, Converter={StaticResource BooleanToVisibility}}">
+    <TextBlock Text="{Binding MethodName}" FontFamily="{DynamicResource CodeFont}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+    <TextBlock Text="{Binding MethodDetail}" Style="{StaticResource SubtleNote}" FontSize="10.5" Margin="0,4,0,0" MaxHeight="64" TextTrimming="CharacterEllipsis" ToolTip="{Binding MethodDetail}"/>
+    <UniformGrid Rows="1" Margin="0,10,0,0">
+     <Border Style="{StaticResource Panel}" Background="{DynamicResource SurfaceBrush}" Padding="10,7" Margin="0,0,4,0">
+      <StackPanel><TextBlock Text="OWN" Style="{StaticResource Eyebrow}"/><TextBlock Text="{Binding MethodSelf}" FontSize="16" FontWeight="SemiBold" Margin="0,2,0,0"/></StackPanel>
+     </Border>
+     <Border Style="{StaticResource Panel}" Background="{DynamicResource SurfaceBrush}" Padding="10,7" Margin="4,0,0,0">
+      <StackPanel><TextBlock Text="TOTAL" Style="{StaticResource Eyebrow}"/><TextBlock Text="{Binding MethodTotal}" FontSize="16" FontWeight="SemiBold" Margin="0,2,0,0" Foreground="{DynamicResource AccentBrush}"/></StackPanel>
+     </Border>
+    </UniformGrid>
+    <TextBlock Text="{Binding MethodShare}" Style="{StaticResource Note}" Margin="0,6,0,0"/>
+    <StackPanel Orientation="Horizontal" Margin="-2,8,0,0">
+     <Button Content="Go to source" c:Ui.Icon="Braces" Command="{Binding GoToSourceCommand}" ToolTip="Open this method in the editor, when it is part of the open solution"/>
+     <Button Style="{StaticResource IconButton}" c:Ui.Icon="Copy" Command="{Binding CopyMethodCommand}" ToolTip="Copy the full method name" AutomationProperties.Name="Copy method name"/>
+    </StackPanel>
+
+    <TextBlock Text="CALLED BY" Style="{StaticResource Eyebrow}" Margin="0,16,0,4"/>
+    <ItemsControl ItemsSource="{Binding Callers}" ItemTemplate="{StaticResource Edge}" Focusable="False"/>
+    <TextBlock Text="CALLS" Style="{StaticResource Eyebrow}" Margin="0,14,0,4"/>
+    <ItemsControl ItemsSource="{Binding Callees}" ItemTemplate="{StaticResource Edge}" Focusable="False"/>
+    <TextBlock Text="Nothing that was measured: the time is the method's own." Style="{StaticResource SubtleNote}" Margin="6,0,0,0" Visibility="{Binding Callees.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}"/>
+    <TextBlock Text="THREADS" Style="{StaticResource Eyebrow}" Margin="0,14,0,4"/>
+    <TextBlock Text="{Binding MethodThreads}" Style="{StaticResource Note}" FontSize="11.5" Margin="6,0,0,0"/>
+   </StackPanel>
+  </StackPanel>
+ </ScrollViewer>
+</UserControl>

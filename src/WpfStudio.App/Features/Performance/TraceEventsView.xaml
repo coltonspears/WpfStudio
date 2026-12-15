@@ -1,0 +1,112 @@
+<UserControl x:Class="WpfStudio.App.Features.Performance.TraceEventsView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:p="clr-namespace:WpfStudio.App.Features.Profiling" xmlns:pv="clr-namespace:WpfStudio.App.Features.Profiling.Visuals" xmlns:c="clr-namespace:WpfStudio.App.Controls">
+ <UserControl.Resources>
+  <ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source="PerformanceStyles.xaml"/></ResourceDictionary.MergedDictionaries></ResourceDictionary>
+ </UserControl.Resources>
+ <Grid>
+  <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="280"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="360" MinWidth="220"/></Grid.ColumnDefinitions>
+  <Grid>
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+   <DockPanel Margin="10,8,10,4" LastChildFill="False">
+    <ComboBox DockPanel.Dock="Left" ItemsSource="{Binding EventKinds}" SelectedItem="{Binding EventKind}" DisplayMemberPath="Label" Style="{StaticResource ToolbarCombo}" MinWidth="150" VerticalAlignment="Center" AutomationProperties.Name="Kind of event"/>
+    <TextBox DockPanel.Dock="Left" Width="200" Margin="6,0,0,0" Text="{Binding EventSearch, UpdateSourceTrigger=PropertyChanged, Delay=200}" c:Ui.Placeholder="Filter by name or detail" AutomationProperties.Name="Filter events"/>
+    <ComboBox DockPanel.Dock="Left" ItemsSource="{Binding EventSorts}" SelectedItem="{Binding EventSort}" DisplayMemberPath="Label" Style="{StaticResource ToolbarCombo}" MinWidth="112" Margin="6,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="Order of events"/>
+    <CheckBox DockPanel.Dock="Left" Content="Group" c:Ui.Icon="Group" Style="{StaticResource ToolbarToggle}" IsChecked="{Binding GroupEvents}" Margin="6,0,0,0"
+     ToolTip="One row for every span of one name, every exception of one type and so on, with count, total, average, 95th percentile and longest"/>
+    <TextBlock DockPanel.Dock="Right" Text="{Binding EventSummary}" Style="{StaticResource Note}" VerticalAlignment="Center" TextWrapping="NoWrap"/>
+   </DockPanel>
+
+   <!-- One row per event -->
+   <Grid Grid.Row="1" Margin="14,5,26,5" Visibility="{Binding GroupEvents, Converter={StaticResource Presence}, ConverterParameter=Invert}">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="16"/><ColumnDefinition Width="72"/><ColumnDefinition Width="84"/><ColumnDefinition Width="*"/><ColumnDefinition Width="80"/><ColumnDefinition Width="120"/></Grid.ColumnDefinitions>
+    <TextBlock Grid.Column="1" Text="AT" Style="{StaticResource ColumnCaption}"/>
+    <TextBlock Grid.Column="2" Text="KIND" Style="{StaticResource ColumnCaption}"/>
+    <TextBlock Grid.Column="3" Text="EVENT" Style="{StaticResource ColumnCaption}"/>
+    <TextBlock Grid.Column="4" Text="TOOK" Style="{StaticResource ColumnCaptionRight}"/>
+    <TextBlock Grid.Column="5" Text="THREAD" Style="{StaticResource ColumnCaption}" Margin="12,0,0,0"/>
+   </Grid>
+   <ListBox Grid.Row="2" Style="{StaticResource FlatList}" ItemsSource="{Binding Events}" SelectedItem="{Binding SelectedEvent}" AutomationProperties.Name="Events"
+    Visibility="{Binding GroupEvents, Converter={StaticResource Presence}, ConverterParameter=Invert}">
+    <ListBox.ItemTemplate>
+     <DataTemplate>
+      <Grid ToolTip="{Binding Detail}">
+       <Grid.ColumnDefinitions><ColumnDefinition Width="16"/><ColumnDefinition Width="72"/><ColumnDefinition Width="84"/><ColumnDefinition Width="*"/><ColumnDefinition Width="80"/><ColumnDefinition Width="120"/></Grid.ColumnDefinitions>
+       <Border Style="{StaticResource Swatch}" Background="{Binding ColorIndex, Converter={x:Static p:SeriesBrushConverter.Instance}}" HorizontalAlignment="Left"/>
+       <TextBlock Grid.Column="1" Text="{Binding Time}" Style="{StaticResource Mono}" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
+       <TextBlock Grid.Column="2" Text="{Binding Kind}" FontSize="11" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
+       <TextBlock Grid.Column="3" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontSize="11.5"><Run Text="{Binding Title, Mode=OneWay}"/><Run Text="   "/><Run Text="{Binding Detail, Mode=OneWay}" Foreground="{DynamicResource SubtleBrush}" FontSize="11"/></TextBlock>
+       <TextBlock Grid.Column="4" Text="{Binding Duration}" Style="{StaticResource Number}"/>
+       <TextBlock Grid.Column="5" Text="{Binding ThreadName}" FontSize="11" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="12,0,0,0"/>
+      </Grid>
+     </DataTemplate>
+    </ListBox.ItemTemplate>
+   </ListBox>
+
+   <!-- One row per name -->
+   <Grid Grid.Row="1" Margin="14,5,26,5" Visibility="{Binding GroupEvents, Converter={StaticResource BooleanToVisibility}}">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/><ColumnDefinition Width="90"/><ColumnDefinition Width="58"/><ColumnDefinition Width="74"/><ColumnDefinition Width="70"/><ColumnDefinition Width="70"/><ColumnDefinition Width="70"/></Grid.ColumnDefinitions>
+    <TextBlock Grid.Column="1" Text="EVENT" Style="{StaticResource ColumnCaption}"/>
+    <TextBlock Grid.Column="3" Text="COUNT" Style="{StaticResource ColumnCaptionRight}"/>
+    <TextBlock Grid.Column="4" Text="TOTAL" Style="{StaticResource ColumnCaptionRight}"/>
+    <TextBlock Grid.Column="5" Text="AVERAGE" Style="{StaticResource ColumnCaptionRight}"/>
+    <TextBlock Grid.Column="6" Text="95%" Style="{StaticResource ColumnCaptionRight}" ToolTip="95 of 100 took no longer than this"/>
+    <TextBlock Grid.Column="7" Text="LONGEST" Style="{StaticResource ColumnCaptionRight}"/>
+   </Grid>
+   <ListBox Grid.Row="2" Style="{StaticResource FlatList}" ItemsSource="{Binding EventGroups}" SelectedItem="{Binding SelectedEventGroup}" AutomationProperties.Name="Events by name"
+    Visibility="{Binding GroupEvents, Converter={StaticResource BooleanToVisibility}}">
+    <ListBox.ItemTemplate>
+     <DataTemplate>
+      <Grid ToolTip="Select to see the longest one of these">
+       <Grid.ColumnDefinitions><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/><ColumnDefinition Width="90"/><ColumnDefinition Width="58"/><ColumnDefinition Width="74"/><ColumnDefinition Width="70"/><ColumnDefinition Width="70"/><ColumnDefinition Width="70"/></Grid.ColumnDefinitions>
+       <Border Style="{StaticResource Swatch}" Background="{Binding ColorIndex, Converter={x:Static p:SeriesBrushConverter.Instance}}" HorizontalAlignment="Left"/>
+       <TextBlock Grid.Column="1" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontSize="11.5"><Run Text="{Binding Title, Mode=OneWay}"/><Run Text="   "/><Run Text="{Binding Kind, Mode=OneWay}" Foreground="{DynamicResource SubtleBrush}" FontSize="10.5"/></TextBlock>
+       <pv:RatioBar Grid.Column="2" Value="{Binding Ratio}" Maximum="1" Margin="10,0,0,0" VerticalAlignment="Center"/>
+       <TextBlock Grid.Column="3" Text="{Binding Count}" Style="{StaticResource Number}"/>
+       <TextBlock Grid.Column="4" Text="{Binding Total}" Style="{StaticResource Number}" FontWeight="SemiBold"/>
+       <TextBlock Grid.Column="5" Text="{Binding Average}" Style="{StaticResource MutedNumber}"/>
+       <TextBlock Grid.Column="6" Text="{Binding P95}" Style="{StaticResource MutedNumber}"/>
+       <TextBlock Grid.Column="7" Text="{Binding Max}" Style="{StaticResource MutedNumber}"/>
+      </Grid>
+     </DataTemplate>
+    </ListBox.ItemTemplate>
+   </ListBox>
+  </Grid>
+  <GridSplitter Grid.Column="1" Style="{StaticResource SplitterH}"/>
+
+  <!-- The selected event -->
+  <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+   <StackPanel Margin="12,10,10,14">
+    <TextBlock Style="{StaticResource Note}" FontSize="12" Text="Select an event to see what it was, the stack it happened on and what the runtime reported about it."
+     Visibility="{Binding HasEventDetails, Converter={StaticResource Presence}, ConverterParameter=Invert}"/>
+    <StackPanel Visibility="{Binding HasEventDetails, Converter={StaticResource BooleanToVisibility}}">
+     <TextBlock Text="{Binding EventTitle}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap"/>
+     <TextBlock Text="{Binding EventSubtitle}" Style="{StaticResource Note}" FontSize="11.5" Margin="0,3,0,8"/>
+     <Button Content="Look at this moment" c:Ui.Icon="Target" HorizontalAlignment="Left" Margin="0,0,0,6" Command="{Binding SelectEventRangeCommand}"
+      ToolTip="Limit the flame graph, call tree and hot spots to the time this event took, to see what ran during it"/>
+     <ItemsControl ItemsSource="{Binding EventProperties}" Focusable="False" Margin="0,4,0,0">
+      <ItemsControl.ItemTemplate>
+       <DataTemplate>
+        <Grid Margin="0,2">
+         <Grid.ColumnDefinitions><ColumnDefinition Width="116"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+         <TextBlock Text="{Binding Name}" Foreground="{DynamicResource MutedBrush}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+         <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="11.5" TextWrapping="Wrap"/>
+        </Grid>
+       </DataTemplate>
+      </ItemsControl.ItemTemplate>
+     </ItemsControl>
+     <TextBlock Text="STACK" Style="{StaticResource Eyebrow}" Margin="0,14,0,4" Visibility="{Binding EventStack.Count, Converter={StaticResource Presence}}"/>
+     <ItemsControl ItemsSource="{Binding EventStack}" Focusable="False">
+      <ItemsControl.ItemTemplate>
+       <DataTemplate>
+        <Button Style="{StaticResource RowButton}" Padding="6,2" Command="{Binding DataContext.InspectMethodCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" ToolTip="{Binding Method}">
+         <TextBlock Text="{Binding Name}" Style="{StaticResource MethodName}"/>
+        </Button>
+       </DataTemplate>
+      </ItemsControl.ItemTemplate>
+     </ItemsControl>
+    </StackPanel>
+   </StackPanel>
+  </ScrollViewer>
+ </Grid>
+</UserControl>
