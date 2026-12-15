@@ -175,11 +175,72 @@ public sealed class EventTraceModelTests
         // Neither is a wait Windows says is a sleep.
         time.SwitchedOut(1, 350, waiting: true, EtwThreadTime.DelayExecution);
         time.SwitchedIn(1, 360, load, true);
+        // A lock entered through a method that says so is an unreported wait too, whenever it began.
+        int tryEnter = Native(builder, Managed(builder, 0, "Desk.Importer.Load()", "System.Threading.Monitor.TryEnter(class System.Object,int32,bool&)"), "clr.dll", "ntoskrnl.exe");
+        time.Paused(370, 390);
+        time.SwitchedOut(1, 371, waiting: true, UserRequest);
+        time.SwitchedIn(1, 386, tryEnter, true);
         int waited = builder.WaitStack(load);
         Assert.Equal("Desk.Importer.Load()", builder.FrameName(builder.Stacks.Frame(waited)));
-        Assert.Equal(new[] { (1, 100d, 150d, waited), (1, 200d, 220d, waited) }, time.Complete());
+        Assert.Equal(new[] { (1, 100d, 150d, waited, EtwThreadTime.LockWait.Shaped), (1, 200d, 220d, waited, EtwThreadTime.LockWait.Shaped), (1, 371d, 386d, builder.WaitStack(tryEnter), EtwThreadTime.LockWait.Named) }, time.Complete());
         var thread = Assert.Single(builder.Build().Threads);
-        Assert.Equal((80 + 30 + 19 + 20, 40, 10), (Math.Round(thread.StateMs[(int)TraceThreadState.Lock]), Math.Round(thread.StateMs[(int)TraceThreadState.Waiting]), Math.Round(thread.StateMs[(int)TraceThreadState.Sleep])));
+        Assert.Equal((80 + 30 + 19 + 20 + 15, 40, 10), (Math.Round(thread.StateMs[(int)TraceThreadState.Lock]), Math.Round(thread.StateMs[(int)TraceThreadState.Waiting]), Math.Round(thread.StateMs[(int)TraceThreadState.Sleep])));
+    }
+
+    [Fact]
+    public void AWaitThatAnEndingThreadWakesIsForThatThreadAndNotForALock()
+    {
+        var builder = new TraceModelBuilder { Measured = true, SampleIntervalMs = 1, DurationMs = 1400 };
+        var time = new EtwThreadTime(builder);
+        // Thread.Join blocks inside the runtime with no managed frame of its own, as entering a lock does.
+        int run = Native(builder, Managed(builder, 0, "Desk.Importer.Stop()"), "clr.dll", "KernelBase.dll", "ntdll.dll", "ntoskrnl.exe");
+        int ui = Native(builder, Managed(builder, 0, "Desk.MainWindow.OnClosing()"), "clr.dll", "combase.dll", "user32.dll", "ntoskrnl.exe");
+        time.Ran(1);
+        time.Ran(4);
+        // Stopping a worker: the first thread takes the lock the worker holds, to tell it to stop. The worker releases
+        // the lock and goes on running, so a thread that is alive does the waking: that was a lock.
+        time.SwitchedOut(1, 10, waiting: true, UserRequest);
+        time.Readied(1, 2, 60);
+        time.SwitchedIn(1, 60.1, run, true);
+        // At once it waits for the worker to end, in the same method. The worker says it is ending, and wakes those who wait for it as the last thing it does.
+        time.SwitchedOut(1, 60.2, waiting: true, UserRequest);
+        time.Ended(2, 100);
+        time.Readied(1, 2, 100.1);
+        time.SwitchedIn(1, 100.2, run, true);
+        // A thread that serves messages while it waits for another to end waits in pieces. Only the last is ended by that thread.
+        time.SwitchedOut(4, 110, waiting: true, EtwThreadTime.WrUserRequest);
+        time.Readied(4, 9, 130);
+        time.SwitchedIn(4, 130, ui, true);
+        time.SwitchedOut(4, 130.4, waiting: true, EtwThreadTime.WrUserRequest);
+        time.Ended(5, 170);
+        time.Readied(4, 5, 170);
+        time.SwitchedIn(4, 170, ui, true);
+        // Windows gives the id of a thread that ended to another one later: what that one wakes is not waiting for a thread to end.
+        time.SwitchedOut(4, 1200, waiting: true, EtwThreadTime.WrUserRequest);
+        time.Readied(4, 5, 170 + EtwThreadTime.TakenDownMs + 90);
+        time.SwitchedIn(4, 1260, ui, true);
+        Assert.Equal(new[] { (1, 10d, 60.1, builder.WaitStack(run), EtwThreadTime.LockWait.Shaped), (4, 1200d, 1260d, builder.WaitStack(ui), EtwThreadTime.LockWait.Shaped) }, time.Complete());
+        var model = builder.Build();
+        (double Lock, double Waiting) Of(int thread) => (Math.Round(model.Threads.Single(t => t.Id == thread).StateMs[(int)TraceThreadState.Lock]), Math.Round(model.Threads.Single(t => t.Id == thread).StateMs[(int)TraceThreadState.Waiting]));
+        Assert.Equal((50, 40), Of(1));
+        Assert.Equal((60, 60), Of(4));
+    }
+
+    [Fact]
+    public void ASpanIsKnownByItsSpanIdOrByItsTextId()
+    {
+        // W3C ids: a span is its trace and span id, and names its parent by the same trace.
+        Assert.Equal("dc5fc3fe2cdf60f5acbb8d2fe82437d8/4d9bb3e23244953e", TraceFileReader.SpanKey("dc5fc3fe2cdf60f5acbb8d2fe82437d8", "4d9bb3e23244953e", "00-dc5fc3fe2cdf60f5acbb8d2fe82437d8-4d9bb3e23244953e-00"));
+        Assert.Null(TraceFileReader.SpanKey("dc5fc3fe2cdf60f5acbb8d2fe82437d8", "0000000000000000", null));
+        Assert.Null(TraceFileReader.SpanKey("dc5fc3fe2cdf60f5acbb8d2fe82437d8", "0000000000000000", ""));
+        // What .NET Framework gives an activity by default: no W3C ids, and a text id. A span under it has W3C ids of
+        // its own and no parent span id, and names its parent by the parent's text id.
+        string root = TraceFileReader.SpanKey("00000000000000000000000000000000", "0000000000000000", "|7f2a4c1e.1.")!;
+        Assert.Equal("|7f2a4c1e.1.", root);
+        Assert.Equal(root, TraceFileReader.SpanKey("dc5fc3fe2cdf60f5acbb8d2fe82437d8", "0000000000000000", "|7f2a4c1e.1."));
+        // A recording made before the text ids were asked for has neither.
+        Assert.Null(TraceFileReader.SpanKey("00000000000000000000000000000000", "0000000000000000", null));
+        Assert.Null(TraceFileReader.SpanKey(null, null, null));
     }
 
     [Fact]
@@ -231,7 +292,7 @@ public sealed class EventTraceModelTests
         time.SwitchedIn(Ui, 110, onTask, true);
         time.SwitchedOut(Ui, 120, waiting: true, EtwThreadTime.WrUserRequest);
         time.SwitchedIn(Ui, 180, onLock, true);
-        Assert.Equal(new[] { (Ui, 120d, 180d, click) }, time.Complete());
+        Assert.Equal(new[] { (Ui, 120d, 180d, click, EtwThreadTime.LockWait.Shaped) }, time.Complete());
         var thread = Assert.Single(builder.Build().Threads);
         Assert.Equal((100, 60, 0), (Math.Round(thread.StateMs[(int)TraceThreadState.BlockedOnTask]), Math.Round(thread.StateMs[(int)TraceThreadState.Lock]), Math.Round(thread.StateMs[(int)TraceThreadState.Idle])));
 
@@ -329,7 +390,7 @@ public sealed class EventTraceModelTests
         time.SwitchedIn(3, 90, wait, true);
         time.SwitchedOut(3, 100, waiting: true, UserRequest);
         // The thread says it is ending. Windows still schedules it while it is taken down, which is no wait of the program's.
-        time.Ended(3);
+        time.Ended(3, 100);
         time.SwitchedIn(3, 300, wait, true);
         time.SwitchedOut(3, 301, waiting: true, UserRequest);
         // Its id then goes to a thread that starts later, and waits from its own start.

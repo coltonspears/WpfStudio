@@ -124,6 +124,11 @@ public sealed class EventTraceRecordingTests(ITestOutputHelper output) : IDispos
         Assert.Equal("WpfStudio.TraceWorkload.Inventory.WaitForStock()", waiting.Stack[0].Method);
         Assert.Equal(3, contentions.Count(c => c.Title == "Lock taken in Inventory.WaitForStock" && c.DurationMs is > 35 and < 250));
         Assert.Equal(summary.Totals.ContentionCount, contentions.Count);
+        // Waiting for a thread to end blocks inside the runtime too, with no frame that says so. What tells it from a
+        // lock is who woke the waiting thread: a thread that had ended. The main thread waits so for the one below.
+        Assert.DoesNotContain(contentions, c => c.Title.Contains("RelaySynchronizationContext.Run", StringComparison.Ordinal));
+        var joined = await engine.GetHotSpotsAsync(new(id, new(ThreadIds: [main.ThreadId], States: TraceStates.Waiting)));
+        Assert.Contains(joined.Items, s => s.Method == "WpfStudio.TraceWorkload.RelaySynchronizationContext.Run(int)" && s.Self is > 80 and < 400);
 
         // A thread whose synchronization context does its waiting, as a WPF dispatcher's does for the UI thread: what
         // it is blocked on is read through the context's frames, and the time is the method's that waits.
@@ -332,16 +337,27 @@ public sealed class EventTraceRecordingTests(ITestOutputHelper output) : IDispos
             using var log = new Microsoft.Diagnostics.Tracing.Etlx.TraceLog(index);
             var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
             var firsts = new List<string>();
+            var ends = new Dictionary<int, double>();
+            var wakes = new List<(double Time, int By, int Woken, int Process)>();
             foreach (var data in log.Events)
             {
+                if (data is Microsoft.Diagnostics.Tracing.Parsers.Kernel.DispatcherReadyThreadTraceData ready)
+                {
+                    if (ready.AwakenedProcessID == summary.ProcessId) wakes.Add((data.TimeStampRelativeMSec, data.ThreadID, ready.AwakenedThreadID, data.ProcessID));
+                    continue;
+                }
                 if (data.ProcessID != summary.ProcessId) continue;
+                if (data is Microsoft.Diagnostics.Tracing.Parsers.Kernel.ThreadTraceData && data.Opcode == Microsoft.Diagnostics.Tracing.TraceEventOpcode.Stop) ends[data.ThreadID] = data.TimeStampRelativeMSec;
                 string key = data.ProviderName + " | " + data.EventName;
                 counts[key] = counts.GetValueOrDefault(key) + 1;
                 bool telling = data.ProviderName.Contains("DiagnosticSource", StringComparison.Ordinal) || data.EventName.Contains("Contention", StringComparison.Ordinal) || data.ProviderName == "WpfStudio-TraceWorkload";
-                if (telling && counts[key] <= 2 && data.ToString() is string dump) firsts.Add($"  {data.TimeStampRelativeMSec:N1} thread {data.ThreadID}: {dump[..Math.Min(dump.Length, 1500)]}");
+                if (telling && counts[key] <= 3 && data.ToString() is string dump) firsts.Add($"  {data.TimeStampRelativeMSec:N1} thread {data.ThreadID}: {dump[..Math.Min(dump.Length, 1500)]}");
             }
             foreach (var (key, count) in counts) text.AppendLine($"  {count,7:N0}  {key}");
             foreach (string first in firsts) text.AppendLine(first);
+            text.AppendLine($"  {wakes.Count:N0} wakes of the process's threads; those by a thread within 5 ms of its end:");
+            foreach (var (time, by, woken, process) in wakes)
+                if (ends.TryGetValue(by, out double ended) && Math.Abs(time - ended) < 5) text.AppendLine($"    {time:N4} thread {by} (process {process}) woke {woken}; it ended at {ended:N4} ({time - ended:+0.0000;-0.0000} ms)");
         }
         catch (Exception ex) { text.AppendLine("  " + ex); }
         finally { File.Delete(index); }

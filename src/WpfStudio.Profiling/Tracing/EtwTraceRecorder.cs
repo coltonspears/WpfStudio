@@ -36,7 +36,7 @@ internal sealed class EtwTraceRecorder : ITraceRecording
     public const string NeedsAdministrator = "Recording a .NET Framework process uses Windows event tracing, which Windows allows administrators only. Close WpfStudio, start it with 'Run as administrator', and record again. Modern .NET processes need no such rights.";
     private const string SessionPrefix = "WpfStudio-Trace-";
     private const string ActivityProvider = "Microsoft-Diagnostics-DiagnosticSource";
-    private const string ActivitySpec = "[AS]*:-TraceId;SpanId;ParentSpanId;Kind;DisplayName;OperationName;StartTimeTicks=StartTimeUtc.Ticks;DurationTicks=Duration.Ticks;Status;StatusDescription;Tags=TagObjects.*Enumerate";
+    private const string ActivitySpec = "[AS]*:-TraceId;SpanId;ParentSpanId;Id;ParentId;Kind;DisplayName;OperationName;StartTimeTicks=StartTimeUtc.Ticks;DurationTicks=Duration.Ticks;Status;StatusDescription;Tags=TagObjects.*Enumerate";
     // GC, Loader, Jit, NGen, Contention, Exception, Threading and Stack, as for modern .NET, and StopEnumeration: a
     // process that ends while it is recorded then describes its methods on its way out, when nothing can ask it to.
     private const ulong RuntimeKeywords = 0x1 | 0x8 | 0x10 | 0x20 | 0x80 | 0x4000 | 0x8000 | 0x10000 | 0x40000000;
@@ -288,7 +288,8 @@ internal sealed class EtwTraceRecorder : ITraceRecording
             if (options.SampleCpu)
             {
                 stacks = KernelTraceEventParser.Keywords.Profile | KernelTraceEventParser.Keywords.ContextSwitch;
-                kernel |= stacks;
+                // Which thread wakes a waiting one, without a stack: it tells a wait for a thread to end from a wait for a lock.
+                kernel |= stacks | KernelTraceEventParser.Keywords.Dispatcher;
             }
             session.EnableKernelProvider(kernel, stacks);
             // Allocation samples are verbose events of the runtime.

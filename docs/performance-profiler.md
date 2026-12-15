@@ -1,6 +1,6 @@
 # Performance profiler
 
-Open **Tools > Performance profiler…**, or find **Performance profiler** in the command palette. The workbench records a running .NET application, or starts one under the profiler, and shows where its time went: a thread timeline, a flame graph, a call tree, hot spots, every garbage collection, exception, lock wait and activity with its stack, and a comparison of two recordings. It works without a loaded solution.
+Open **Tools > Performance profiler…**, or find **Performance profiler** in the command palette. The workbench records a running .NET application, on modern .NET or on [.NET Framework](#net-framework), or starts one under the profiler, and shows where its time went: a thread timeline, a flame graph, a call tree, hot spots, every garbage collection, exception, lock wait and activity with its stack, and a comparison of two recordings. It works without a loaded solution.
 
 It is the execution-time counterpart of the [memory profiler](memory-profiler.md), and the fourth stage of the [profiling suite](profiling-suite-design.md). It is a different thing from [performance tracing](performance-tracing.md), which is WpfStudio measuring itself.
 
@@ -10,7 +10,7 @@ It is the execution-time counterpart of the [memory profiler](memory-profiler.md
 
 ## Record
 
-1. Pick a process in the toolbar. The list holds the running .NET processes of your account that accept a diagnostics connection, and refreshes when you open it.
+1. Pick a process in the toolbar. The list holds the running .NET processes of your account, and refreshes when you open it: those on modern .NET that accept a diagnostics connection, and those on .NET Framework, which are marked as such and [need WpfStudio to run as administrator](#net-framework).
 2. Press **Record**, then use the application the way that feels slow.
 3. Press **Stop and analyze**. **Discard** stops and deletes what was recorded.
 
@@ -18,9 +18,9 @@ While it records, the strip under the toolbar shows the elapsed time, the size o
 
 **Start a program** records from the first instruction, which is the only way to see startup. It lists the programs the open solution builds and takes any `.exe`, or a `.dll` that runs with `dotnet`.
 
-**Open trace…** reads a `.nettrace` file: one recorded here, by `dotnet-trace collect`, or by an agent through the [MCP server](mcp.md). Up to eight traces stay open; the selector at the right of the view bar switches between them, and closing one leaves its file on disk. A recording stopped while eight are open is saved all the same: the workbench names its file, and it opens once another is closed.
+**Open trace…** reads a `.nettrace` file or, on Windows, an `.etl` file: one recorded here, by `dotnet-trace collect`, by PerfView, or by an agent through the [MCP server](mcp.md). Up to eight traces stay open; the selector at the right of the view bar switches between them, and closing one leaves its file on disk. A recording stopped while eight are open is saved all the same: the workbench names its file, and it opens once another is closed.
 
-Recordings are written to `traces` in WpfStudio's data folder (`%LOCALAPPDATA%\WpfStudio\traces`). They are standard `.nettrace` files, which PerfView and Visual Studio also open. The export button writes a copy of the shown recording anywhere you choose, or its sampled stacks as a [speedscope](https://www.speedscope.app) file.
+Recordings are written to `traces` in WpfStudio's data folder (`%LOCALAPPDATA%\WpfStudio\traces`). They are standard files: `.nettrace` for modern .NET, which PerfView and Visual Studio also open, and `.etl` for .NET Framework, which PerfView and Windows Performance Analyzer open. The export button writes a copy of the shown recording anywhere you choose, or its sampled stacks as a [speedscope](https://www.speedscope.app) file.
 
 ### What a recording collects
 
@@ -39,7 +39,22 @@ The options button (the sliders at the right of the toolbar) adds:
 - **Activities (spans)**, on by default: the start and duration of every `System.Diagnostics.Activity`, which is how HTTP requests, database commands and an application's own operations show up with exact times. **This changes what the application does while it is recorded:** it creates activities it would otherwise skip, so `HttpClient` adds a `traceparent` header to outgoing requests. Turn it off where that matters.
 - **More providers**: `EventSource` names in `dotnet-trace` syntax, `Name[:Keywords[:Level]]`, separated by commas. Their events appear as *Custom events*; a Start/Stop pair becomes one event with a duration.
 
-Only modern .NET can be recorded (the diagnostics connection arrived with .NET Core 3.0, and the tests run against .NET 10). A .NET Framework process does not appear in the list, and neither does a process started with `DOTNET_EnableDiagnostics=0`.
+Modern .NET is recorded through the runtime's diagnostics connection, which arrived with .NET Core 3.0; the tests run against .NET 10. A process started with `DOTNET_EnableDiagnostics=0` does not appear in the list. .NET Framework has no such connection and is recorded by Windows instead.
+
+## .NET Framework
+
+A process on .NET Framework 4 or later is recorded with Windows event tracing (ETW). The workbench, the views, the findings and the agent tools are the same, and a program of a .NET Framework project is offered under **Start a program** like any other. What differs:
+
+- **WpfStudio has to run as administrator.** Windows allows only administrators to sample the processors. Without that, a .NET Framework process is still listed, marked *run WpfStudio as administrator to record*, and a recording that is started anyway is refused with that reason. Close WpfStudio and start it with **Run as administrator**. A program started from the workbench then runs as administrator too.
+- **The recording is an `.etl` file.** It is one file, with the runtime's list of its methods merged in, and reads the same in PerfView. An `.etl` file that PerfView recorded with the .NET runtime's events opens here as well; when it holds several .NET processes, the busiest is shown. Reading `.etl` files works on Windows only.
+- **Time on and off a processor is measured.** Windows samples every processor each millisecond and logs every context switch. *Running* and *Native code* are then the time a thread had a processor, in managed or in native code, and every wait lasts exactly as long as the thread was off the processor. What a wait was for still comes from the frames it was in.
+- **Native code is in the stacks, by module.** A frame reads `[native code in clr.dll]`: no symbol files are read, so the module is all there is to say. A wait is shown in the managed method that waits, not in the runtime and the kernel under it. Threads that never run managed code appear too, as *Native thread*.
+- **A wait for a lock is partly recognized by where the thread waits.** The desktop runtime enters a lock in native code the compiler calls directly, with no managed frame to say so, and it reports a wait only for a lock that was waited for before: on the build machine the first wait for the fixture's lock had no event, and the two that followed had one. So a method that blocks inside the runtime without calling a wait method is taken to be entering a lock, and gets a lock-wait event with the measured duration; the event says that it was recognized this way. `Thread.Join` blocks the same way, and is told apart by who woke the thread: Windows logs which thread makes a waiting one ready, and one woken by a thread that had ended was waiting for that thread, not for a lock. Waiting for one of the runtime's own locks does look the same, as when another thread is running a static constructor this thread needs. A wait that began while the runtime had the threads suspended, for a garbage collection, is not taken for a lock.
+- **Activities** are recorded when the application uses the `System.Diagnostics.DiagnosticSource` package, which is where `ActivitySource` lives on .NET Framework. They keep their parents whichever ids they carry. Unless a program asks for W3C ids, .NET Framework gives an activity an id of the older kind, a text that grows with each level, and both kinds can occur in one program. A span is linked to its parent by whichever the two have.
+- **The strip while recording** shows the process's CPU use and working set as Windows reports them. The desktop runtime does not publish the counters modern .NET does.
+- **Files are large and stopping takes a while.** While it records, Windows samples every process on the machine, not only the one you chose. On the build machine a recording of a few seconds was 21 to 37 MB, and stopping one took about nine seconds: the runtime is asked to list its methods, and the two parts are merged.
+
+What it cannot show: a wait that had not ended when the recording stopped is not counted, so a thread that stayed blocked the whole time does not appear (Windows reports where a thread waited when it runs again). Native functions have no names. .NET Framework 2.0 to 3.5 is not offered.
 
 ## The timeline
 
@@ -51,7 +66,9 @@ The timeline stays above every view. Each lane is a thread, coloured by what it 
 - **Click a thread's name** to follow that thread alone; click it again for all threads.
 - **Ctrl+wheel** zooms around the pointer, **Shift+wheel** moves sideways, and the zoom button fits the selected range. The lanes are drawn again from the samples at each zoom level, so a short stall does not disappear in a wide view.
 
-Only *Running* is measured: the runtime reports the thread inside managed code. The other states are inferred from the innermost frames of a sample taken outside managed code, so a thread shown in native code may be working or blocked in a call this build does not recognize.
+In a recording of modern .NET only *Running* is measured: the runtime reports the thread inside managed code. The other states are inferred from the innermost frames of a sample taken outside managed code, so a thread shown in native code may be working or blocked in a call this build does not recognize. A recording of [.NET Framework](#net-framework) measures both the time on a processor and every wait.
+
+A UI thread's waits are carried out by its dispatcher: the runtime calls the dispatcher's synchronization context to do the waiting, so that the window is not re-entered meanwhile. Those frames are read through, in recordings of both runtimes, so a UI thread blocked on a task or on a lock is shown as that.
 
 ## Overview: findings first
 
@@ -117,9 +134,9 @@ Async methods read as written: `Shop.Orders+<LoadAsync>d__4.MoveNext()` is shown
 
 - Time is **sampled**. A method that ran for less than the sampling interval may not appear, and a few milliseconds either way are noise. More samples make a better estimate; a figure built from a handful of samples is a hint.
 - Events carry **exact** durations: a collection's pause, a lock wait and a span are measured by the runtime or the application, not sampled.
-- Only threads that run managed code are sampled, and only their managed frames. Native code shows as time in the managed method that called it.
+- In a recording of modern .NET, only threads that run managed code are sampled, and only their managed frames: native code shows as time in the managed method that called it. A recording of .NET Framework has every thread and its native frames, by module.
 - An async method appears under the thread that ran each part of it, not under the method that awaited it. Time awaiting is not in the stack views at all; a span around the operation measures it.
-- When the recording buffer (256 MB) fills faster than it is read, events are lost. The trace then says how many, and its totals are lower bounds. Record for a shorter time or turn off **Allocations**.
+- When the recording buffer (256 MB) fills faster than it is emptied, events are lost. The trace then says how many, and its totals are lower bounds. Record for a shorter time or turn off **Allocations**.
 - A process that is closed before the recording stops may leave methods without names, because the runtime describes them at the end. Stop the recording first.
 
 Every trace lists what it cannot show at the foot of its overview, and an incomplete trace says so in a banner above every view.
@@ -136,17 +153,18 @@ flowchart LR
   Tools[MCP tools] --> Client
   VM --> Client[Shared trace profiler client]
   Client -->|JSON-RPC over a current-user pipe| Worker[Profiling worker]
-  Worker -->|EventPipe| Target[The recorded process]
-  Worker --> File[.nettrace file]
+  Worker -->|EventPipe| Target[A process on modern .NET]
+  Worker -->|Windows event tracing| Desktop[A process on .NET Framework]
+  Worker --> File[.nettrace or .etl file]
   File --> Model[Samples, stacks and events in memory]
   Model --> Analysis[Call trees, hot spots, timelines, findings]
 ```
 
-`WpfStudio.Contracts` defines the requests and results. `WpfStudio.Profiling` records through `Microsoft.Diagnostics.NETCore.Client` and reads the file with `Microsoft.Diagnostics.Tracing.TraceEvent`, with no WPF dependency, so its tests run on any platform. `WpfStudio.ProfilingHost`, the worker that already hosts the memory profiler, holds the traces outside the IDE. The IDE asks bounded questions (one level of a tree, one page of events, 800 slices of a timeline) and never loads a trace into its own process.
+`WpfStudio.Contracts` defines the requests and results. `WpfStudio.Profiling` records modern .NET through `Microsoft.Diagnostics.NETCore.Client` and .NET Framework through an event tracing session of `Microsoft.Diagnostics.Tracing.TraceEvent`, the library that also reads both kinds of file into one model. It has no WPF dependency, so its tests run on any platform; recording and reading `.etl` files need Windows. `WpfStudio.ProfilingHost`, the worker that already hosts the memory profiler, holds the traces outside the IDE. The IDE asks bounded questions (one level of a tree, one page of events, 800 slices of a timeline) and never loads a trace into its own process.
 
 A recording is read whole when it stops: opening a trace has a twenty-minute deadline, a question two minutes. If the worker is lost, the open traces close and the workbench says so; the files stay on disk and can be opened again.
 
-Not built: .NET Framework and native processes (they need ETW, which needs elevation), native frames and kernel time, async causality (which method awaited which), per-line timing, and instrumentation that counts calls. The [profiling suite design](profiling-suite-design.md) keeps these in its later stages.
+Not built: native processes, names for native functions (which need symbol files), async causality (which method awaited which), per-line timing, and instrumentation that counts calls. The [profiling suite design](profiling-suite-design.md) keeps these in its later stages.
 
 ## Validation
 

@@ -21,7 +21,7 @@ internal sealed class TraceRecorder : ITraceRecording
     private const string CounterProvider = "System.Runtime";
     // GC, Loader, Jit, NGen, Contention, Exception, Threading and Stack: what the views are built from.
     private const long RuntimeKeywords = 0x1 | 0x8 | 0x10 | 0x20 | 0x4000 | 0x8000 | 0x10000 | 0x40000000;
-    private const string ActivitySpec = "[AS]*:-TraceId;SpanId;ParentSpanId;Kind;DisplayName;OperationName;StartTimeTicks=StartTimeUtc.Ticks;DurationTicks=Duration.Ticks;Status;StatusDescription;Tags=TagObjects.*Enumerate";
+    private const string ActivitySpec = "[AS]*:-TraceId;SpanId;ParentSpanId;Id;ParentId;Kind;DisplayName;OperationName;StartTimeTicks=StartTimeUtc.Ticks;DurationTicks=Duration.Ticks;Status;StatusDescription;Tags=TagObjects.*Enumerate";
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan StopTimeout = TimeSpan.FromMinutes(3);
     private static readonly TimeSpan AbandonTimeout = TimeSpan.FromSeconds(10);

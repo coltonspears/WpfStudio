@@ -229,7 +229,8 @@ internal static partial class TraceFileReader
                     values[key.ToString()!] = pair.TryGetValue("Value", out var value) ? value?.ToString() ?? "" : "";
         string source = Text(data, "SourceName");
         string title = values.GetValueOrDefault("DisplayName") is { Length: > 0 } display ? display : Text(data, "ActivityName");
-        string id = values.GetValueOrDefault("SpanId") is { Length: > 0 } span ? values.GetValueOrDefault("TraceId") + "/" + span : $"{data.ThreadID}/{title}";
+        string? known = SpanKey(values.GetValueOrDefault("TraceId"), values.GetValueOrDefault("SpanId"), values.GetValueOrDefault("Id"));
+        string id = known ?? $"{data.ThreadID}/{title}";
         double time = data.TimeStampRelativeMSec;
         if (!stop)
         {
@@ -241,14 +242,30 @@ internal static partial class TraceFileReader
         var properties = new List<TraceProperty> { new("Source", source) };
         string tags = Tags(values.GetValueOrDefault("Tags") ?? "", properties);
         foreach (string key in (string[])["Kind", "Status", "StatusDescription", "TraceId", "SpanId", "ParentSpanId"])
-            if (values.GetValueOrDefault(key) is { Length: > 0 } value && value != "Unset" && value != "0000000000000000") properties.Add(new(key, value));
-        string parent = values.GetValueOrDefault("ParentSpanId") ?? "";
+            if (values.GetValueOrDefault(key) is { Length: > 0 } value && value != "Unset" && value.AsSpan().ContainsAnyExcept('0')) properties.Add(new(key, value));
+        // A span without W3C ids is known by its text id, and names its parent by the parent's.
+        if (known is not null && known == values.GetValueOrDefault("Id"))
+            foreach (string key in (string[])["Id", "ParentId"])
+                if (values.GetValueOrDefault(key) is { Length: > 0 } value) properties.Add(new(key, value));
         builder.AddEvent(new(TraceEventKind.Span, started ? start.Time : Math.Max(0, time - duration), started && duration <= 0 ? time - start.Time : duration,
             started ? start.Thread : data.ThreadID, started ? start.Stack : stacks.Node(data.CallStackIndex()), title, tags.Length == 0 ? source : source + " · " + tags)
         {
             Key = id, Properties = properties,
-            ParentKey = parent.Length == 0 || parent == "0000000000000000" ? null : values.GetValueOrDefault("TraceId") + "/" + parent,
+            ParentKey = SpanKey(values.GetValueOrDefault("TraceId"), values.GetValueOrDefault("ParentSpanId"), values.GetValueOrDefault("ParentId")),
         });
+    }
+
+    /// <summary>
+    /// What a span is known by, and by which it names its parent. An activity has ids of one of two kinds: a trace id
+    /// and a span id (W3C), or one text that grows with each level, which is what .NET Framework gives an activity
+    /// unless the program says otherwise. One program can hold both: on .NET Framework a span that an activity
+    /// source starts under a span with a text id gets W3C ids of its own, a new trace id among them, and no parent
+    /// span id. So a span goes by its span id when it has one and by its text id when not, and so does its parent.
+    /// </summary>
+    internal static string? SpanKey(string? traceId, string? spanId, string? id)
+    {
+        if (spanId is { Length: > 0 } && spanId.AsSpan().ContainsAnyExcept('0')) return traceId + "/" + spanId;
+        return id is { Length: > 0 } ? id : null;
     }
 
     private static void ReadCustom(TraceModelBuilder builder, StackMapper stacks, TraceEvent data,

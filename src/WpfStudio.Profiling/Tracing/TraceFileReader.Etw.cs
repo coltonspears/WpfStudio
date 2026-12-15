@@ -53,7 +53,8 @@ internal static partial class TraceFileReader
     }
 
     private const double ShortestLockWaitMs = 1;
-    private const string UnreportedLockWait = "The runtime did not report this wait, as it does not for the first wait for a lock. It was recognized by where the thread waited: inside the runtime, called straight from this method. Waiting for the runtime's own locks looks the same, as when another thread runs a static constructor.";
+    private const string NamedLockWait = "The runtime did not report this wait: Windows measured it, and its frames say it was for a lock.";
+    private const string ShapedLockWait = "The runtime did not report this wait: Windows measured it. It was taken for a lock by where the thread waited: inside the runtime, called straight from this method, and woken by a thread that went on running. Waiting for one of the runtime's own locks looks the same, as when another thread runs a static constructor this one needs.";
 
     private sealed class EtwEvents(TraceModelBuilder builder, StackMapper stacks, int processId, double sampleMs)
     {
@@ -78,6 +79,12 @@ internal static partial class TraceFileReader
                 }
                 return false;
             }
+            if (data is DispatcherReadyThreadTraceData ready)
+            {
+                // The event belongs to the thread that did the waking, whatever process it is in.
+                if (_threads.Contains(ready.AwakenedThreadID)) _time.Readied(ready.AwakenedThreadID, data.ThreadID, time);
+                return false;
+            }
             if (data.ProcessID != processId) return false;
             if (data is SampledProfileTraceData sample)
             {
@@ -92,7 +99,7 @@ internal static partial class TraceFileReader
             if (data is ThreadTraceData thread)
             {
                 int id = data.ThreadID;
-                if (data.Opcode == TraceEventOpcode.Stop) { _threads.Remove(id); _time.Ended(id); }
+                if (data.Opcode == TraceEventOpcode.Stop) { _threads.Remove(id); _time.Ended(id, time); }
                 else if (data.Opcode != TraceEventOpcode.DataCollectionStop)
                 {
                     if (data.Opcode == TraceEventOpcode.Start) _time.Started(id, time);
@@ -116,9 +123,9 @@ internal static partial class TraceFileReader
         {
             builder.Measured = true;
             builder.SampleIntervalMs = _sampleMs;
-            foreach (var (thread, start, end, stack) in _time.Complete())
+            foreach (var (thread, start, end, stack, kind) in _time.Complete())
                 if (end - start >= ShortestLockWaitMs)
-                    builder.AddEvent(new(TraceEventKind.Contention, start, end - start, thread, stack, "Lock taken in " + stacks.CallSite(stack), UnreportedLockWait));
+                    builder.AddEvent(new(TraceEventKind.Contention, start, end - start, thread, stack, "Lock taken in " + stacks.CallSite(stack), kind == EtwThreadTime.LockWait.Shaped ? ShapedLockWait : NamedLockWait));
         }
     }
 }

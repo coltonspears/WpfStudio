@@ -75,6 +75,8 @@ Asked "why does saving an order take two seconds?", an agent would typically cal
 
 The workbench and the tools share one profiler. A recording an agent starts appears in the workbench while it runs, and a trace you recorded is in `trace_list`.
 
+The same tools record a .NET Framework process. `trace_list_processes` says which runtime each process has, and an agent does not have to treat them differently: the recording is an `.etl` file in place of a `.nettrace`, the overview's `limits` say what that kind of trace measures and what it cannot show, and `trace_export` with `recording` copies whichever file it is. Recording .NET Framework needs WpfStudio to run as administrator; when it does not, `trace_start` fails with an error that says so, which the agent can pass on to you. See [.NET Framework](performance-profiler.md#net-framework) in the profiler's guide.
+
 ## Security
 
 The server lets a program act inside your IDE, so it is built to refuse everything it cannot tie to you.
