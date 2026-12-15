@@ -102,8 +102,9 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
     {
         try
         {
-            var selected = SelectedProcess?.Id;
             var processes = await _profiler.GetTraceableProcessesAsync(_lifetime.Token);
+            // Read after the answer: the list of the first refresh arrives while the reader may already have picked a process.
+            var selected = SelectedProcess?.Id;
             Processes.Clear();
             foreach (var process in processes) Processes.Add(process);
             SelectedProcess = Processes.FirstOrDefault(process => process.Id == selected);

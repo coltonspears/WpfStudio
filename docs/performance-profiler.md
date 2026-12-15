@@ -78,7 +78,7 @@ The flame graph, the call tree and hot spots are three views of the same stacks,
 
 - **What is counted**: *Time*, *Allocations* (bytes, by the code that allocated), *Lock waits* (time spent waiting for contended locks) or *Exceptions* (by the code that threw).
 - **Which time**: *CPU* is managed code running. *Active*, the default, adds native calls. *Blocked* is locks, sleeps, I/O, waits and blocking on tasks. *Wall clock* is all of it, without idling.
-- **My code**, on by default, folds framework and runtime frames into the method of yours that called them. A method's own time then includes the framework work it caused, which is usually the question. Turn it off to see inside the framework. Framework code is recognized by where its module lives and by its name; packages your application ships count as yours.
+- **My code** folds framework and runtime frames into the method of yours that called them. A method's own time then includes the framework work it caused, which is usually the question. It starts off, so the first thing shown is every frame, the framework's included. Framework code is recognized by where its module lives and by its name; packages your application ships count as yours.
 - The time range and the thread chosen in the timeline.
 
 ![The flame graph with one method selected, and the method inspector beside it](images/performance/flame-graph.png)

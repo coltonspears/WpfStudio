@@ -73,8 +73,10 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         services.AddSingleton<IFileDialogService>(dialogs); services.AddSingleton<IUserDialogService>(dialogs);
         var configuration = typeof(ShellSmokeTests).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()?.Configuration ?? "Debug";
         services.AddSingleton(new WorkspaceClient(Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_WORKSPACE_HOST") ?? Path.Combine(root, $"src/WpfStudio.WorkspaceHost/bin/{configuration}/net10.0/WpfStudio.WorkspaceHost.dll")));
-        services.AddSingleton<WpfStudio.Contracts.Profiling.IMemoryProfiler>(new WpfStudio.Runtime.Profiling.MemoryProfilerClient(
-            Path.Combine(root, $"src/WpfStudio.App/bin/{configuration}/net10.0-windows/ProfilingHost/WpfStudio.ProfilingHost.dll")));
+        var profilingHost = Path.Combine(root, $"src/WpfStudio.App/bin/{configuration}/net10.0-windows/ProfilingHost/WpfStudio.ProfilingHost.dll");
+        services.AddSingleton<WpfStudio.Contracts.Profiling.IMemoryProfiler>(new WpfStudio.Runtime.Profiling.MemoryProfilerClient(profilingHost));
+        // The shared trace profiler and the plain one both resolve this registration, so the workbench talks to the same worker.
+        services.AddSingleton(_ => new WpfStudio.Hosting.Profiling.TraceProfilerClient(profilingHost));
         services.AddSingleton<WpfStudio.Runtime.Design.IPreviewClient>(_ => new WpfStudio.Runtime.Design.PreviewClient(
             Environment.GetEnvironmentVariable("WPFSTUDIO_PREVIEW_HOST_UNDER_TEST")));
         await using var provider = services.BuildServiceProvider();
@@ -125,6 +127,12 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             if (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_MEMORY_ONLY") == "1")
             {
                 await VerifyMemoryProfilerAsync(root, window, manager, shell);
+                Assert.Empty(bindingErrors.Messages);
+                return;
+            }
+            if (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_PERFORMANCE_ONLY") == "1")
+            {
+                await VerifyPerformanceProfilerAsync(root, window, manager, shell);
                 Assert.Empty(bindingErrors.Messages);
                 return;
             }
@@ -365,6 +373,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             }
             await VerifyColtonGptViewsAsync(root, shell.Theme, shell.ThemeName);
             await VerifyMemoryProfilerAsync(root, window, manager, shell);
+            await VerifyPerformanceProfilerAsync(root, window, manager, shell);
             await VerifyProjectXamlAnalysisAsync(root, data, window, shell);
             await VerifyXamlEventsAsync(root, data, window, shell);
             await VerifyXamlNamesAsync(root, data, window, shell);
@@ -501,7 +510,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         await shell.OpenSettingsCommand.ExecuteAsync(null); await Idle();
         Assert.True(shell.IsSettingsOpen);
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/settings.png"));
-        foreach (var page in new[] { ShellViewModel.EditorPage, ShellViewModel.IntelligencePage, ShellViewModel.FilesPage, ShellViewModel.ShortcutsPage })
+        foreach (var page in new[] { ShellViewModel.EditorPage, ShellViewModel.IntelligencePage, ShellViewModel.FilesPage, ShellViewModel.AgentsPage, ShellViewModel.ShortcutsPage })
         {
             shell.ShowSettingsPageCommand.Execute(page); await Idle();
             Assert.Equal(page, shell.SettingsPage);
