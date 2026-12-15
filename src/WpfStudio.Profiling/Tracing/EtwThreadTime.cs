@@ -28,11 +28,11 @@ internal sealed class EtwThreadTime(TraceModelBuilder builder)
     private readonly HashSet<int> _gone = [];
     /// <summary>The threads that have said they are ending and still get a processor while Windows takes them down.</summary>
     private readonly HashSet<int> _ending = [];
-    /// <summary>Whether the thread that last made a waiting thread ready had ended.</summary>
+    /// <summary>Whether the thread that last made a waiting thread ready was one that was ending.</summary>
     private readonly Dictionary<int, bool> _wokenByEnd = [];
     /// <summary>When the runtime had the program's threads suspended, for a garbage collection mostly.</summary>
     private readonly List<(double Start, double End)> _pauses = [];
-    /// <remarks>ForThread: a thread that had ended woke the waiting one. Pumped: the wait was one that also ends when a window message arrives.</remarks>
+    /// <remarks>ForThread: a thread that was ending woke the waiting one. Pumped: the wait was one that also ends when a window message arrives.</remarks>
     private readonly List<(int Thread, double Start, double End, int Stack, TraceThreadState State, LockWait Lock, bool ForThread, bool Pumped)> _intervals = [];
 
     /// <summary>How a wait for a lock that the runtime did not report was told from other waits.</summary>
