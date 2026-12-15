@@ -190,7 +190,7 @@ public sealed class EventTraceModelTests
     [Fact]
     public void AWaitThatAnEndingThreadWakesIsForThatThreadAndNotForALock()
     {
-        var builder = new TraceModelBuilder { Measured = true, SampleIntervalMs = 1, DurationMs = 1400 };
+        var builder = new TraceModelBuilder { Measured = true, SampleIntervalMs = 1, DurationMs = 400 };
         var time = new EtwThreadTime(builder);
         // Thread.Join blocks inside the runtime with no managed frame of its own, as entering a lock does.
         int run = Native(builder, Managed(builder, 0, "Desk.Importer.Stop()"), "clr.dll", "KernelBase.dll", "ntdll.dll", "ntoskrnl.exe");
@@ -200,26 +200,29 @@ public sealed class EventTraceModelTests
         // Stopping a worker: the first thread takes the lock the worker holds, to tell it to stop. The worker releases
         // the lock and goes on running, so a thread that is alive does the waking: that was a lock.
         time.SwitchedOut(1, 10, waiting: true, UserRequest);
-        time.Readied(1, 2, 60);
+        time.Readied(1, 2);
         time.SwitchedIn(1, 60.1, run, true);
         // At once it waits for the worker to end, in the same method. The worker says it is ending, and wakes those who wait for it as the last thing it does.
         time.SwitchedOut(1, 60.2, waiting: true, UserRequest);
-        time.Ended(2, 100);
-        time.Readied(1, 2, 100.1);
+        time.Ended(2);
+        time.Readied(1, 2);
         time.SwitchedIn(1, 100.2, run, true);
+        time.TakenDown(2);
         // A thread that serves messages while it waits for another to end waits in pieces. Only the last is ended by that thread.
         time.SwitchedOut(4, 110, waiting: true, EtwThreadTime.WrUserRequest);
-        time.Readied(4, 9, 130);
+        time.Readied(4, 9);
         time.SwitchedIn(4, 130, ui, true);
         time.SwitchedOut(4, 130.4, waiting: true, EtwThreadTime.WrUserRequest);
-        time.Ended(5, 170);
-        time.Readied(4, 5, 170);
+        time.Ended(5);
+        time.Readied(4, 5);
         time.SwitchedIn(4, 170, ui, true);
-        // Windows gives the id of a thread that ended to another one later: what that one wakes is not waiting for a thread to end.
-        time.SwitchedOut(4, 1200, waiting: true, EtwThreadTime.WrUserRequest);
-        time.Readied(4, 5, 170 + EtwThreadTime.TakenDownMs + 90);
-        time.SwitchedIn(4, 1260, ui, true);
-        Assert.Equal(new[] { (1, 10d, 60.1, builder.WaitStack(run), EtwThreadTime.LockWait.Shaped), (4, 1200d, 1260d, builder.WaitStack(ui), EtwThreadTime.LockWait.Shaped) }, time.Complete());
+        // The thread that ended gives up its processor for good, and Windows gives its id to another thread, of any
+        // process: what that one wakes is not waiting for a thread to end.
+        time.TakenDown(5);
+        time.SwitchedOut(4, 200, waiting: true, EtwThreadTime.WrUserRequest);
+        time.Readied(4, 5);
+        time.SwitchedIn(4, 260, ui, true);
+        Assert.Equal(new[] { (1, 10d, 60.1, builder.WaitStack(run), EtwThreadTime.LockWait.Shaped), (4, 200d, 260d, builder.WaitStack(ui), EtwThreadTime.LockWait.Shaped) }, time.Complete());
         var model = builder.Build();
         (double Lock, double Waiting) Of(int thread) => (Math.Round(model.Threads.Single(t => t.Id == thread).StateMs[(int)TraceThreadState.Lock]), Math.Round(model.Threads.Single(t => t.Id == thread).StateMs[(int)TraceThreadState.Waiting]));
         Assert.Equal((50, 40), Of(1));
@@ -390,7 +393,7 @@ public sealed class EventTraceModelTests
         time.SwitchedIn(3, 90, wait, true);
         time.SwitchedOut(3, 100, waiting: true, UserRequest);
         // The thread says it is ending. Windows still schedules it while it is taken down, which is no wait of the program's.
-        time.Ended(3, 100);
+        time.Ended(3);
         time.SwitchedIn(3, 300, wait, true);
         time.SwitchedOut(3, 301, waiting: true, UserRequest);
         // Its id then goes to a thread that starts later, and waits from its own start.

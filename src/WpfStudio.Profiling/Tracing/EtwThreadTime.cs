@@ -14,19 +14,20 @@ internal sealed class EtwThreadTime(TraceModelBuilder builder)
     public const int DelayExecution = 4, UserRequest = 6, WrDelayExecution = 11, WrUserRequest = 13;
     /// <summary>The thread state Windows reports for a thread that blocked, as opposed to one that lost its processor to another.</summary>
     public const int Waiting = 5;
+    /// <summary>The thread state Windows reports for a thread that loses its processor for the last time.</summary>
+    public const int Terminated = 4;
     /// <summary>A wait becomes samples this long at most, so a time range cuts it where the range ends.</summary>
     public const double MinSliceMs = 5, MaxSliceMs = 20;
     /// <summary>A thread that is handed a lock and loses it to another before it runs waits again at once: waits this close together at one place are one wait.</summary>
     public const double SameWaitMs = 1;
-    /// <summary>A thread that says it is ending is taken down within this time: Windows may give its id to another thread later.</summary>
-    public const double TakenDownMs = 1000;
     private const int MaxSlices = 2_000_000;
     private readonly Dictionary<int, (double Since, bool Waiting, int Reason)> _out = [];
     private readonly Dictionary<int, double> _started = [];
     private readonly HashSet<int> _seen = [];
     private readonly HashSet<int> _contending = [];
-    /// <summary>The threads that have ended, and when each said so.</summary>
-    private readonly Dictionary<int, double> _gone = [];
+    private readonly HashSet<int> _gone = [];
+    /// <summary>The threads that have said they are ending and still get a processor while Windows takes them down.</summary>
+    private readonly HashSet<int> _ending = [];
     /// <summary>Whether the thread that last made a waiting thread ready had ended.</summary>
     private readonly Dictionary<int, bool> _wokenByEnd = [];
     /// <summary>When the runtime had the program's threads suspended, for a garbage collection mostly.</summary>
@@ -48,8 +49,9 @@ internal sealed class EtwThreadTime(TraceModelBuilder builder)
     /// <summary>A thread created while recording: its first wait starts here, not at the start of the recording.</summary>
     public void Started(int threadId, double timeMs)
     {
-        Ended(threadId, timeMs);
+        Ended(threadId);
         _gone.Remove(threadId);
+        _ending.Remove(threadId);
         _started[threadId] = timeMs;
     }
 
@@ -57,24 +59,27 @@ internal sealed class EtwThreadTime(TraceModelBuilder builder)
     /// The thread has said it is ending. Windows still schedules it while it is taken down, and may give its id to
     /// another thread afterwards: until one starts with this id, a switch says nothing about a thread of the program.
     /// </summary>
-    public void Ended(int threadId, double timeMs)
+    public void Ended(int threadId)
     {
         _out.Remove(threadId);
         _started.Remove(threadId);
         _seen.Remove(threadId);
         _contending.Remove(threadId);
         _wokenByEnd.Remove(threadId);
-        _gone[threadId] = timeMs;
+        _gone.Add(threadId);
+        _ending.Add(threadId);
     }
+
+    /// <summary>The thread lost its processor for the last time. Its id may go to another thread, which wakes others for reasons of its own.</summary>
+    public void TakenDown(int threadId) => _ending.Remove(threadId);
 
     /// <summary>
     /// The scheduler says which thread made a waiting thread ready to run. A thread that has said it is ending wakes
-    /// those that wait for it to end, as its last act. That is what tells <c>Thread.Join</c> from a lock on the desktop
-    /// runtime, where both block inside the runtime with no managed frame of their own: a lock is released by a
-    /// thread that is alive.
+    /// those that wait for it to end, as its last act before it gives up its processor for good. That is what tells
+    /// <c>Thread.Join</c> from a lock on the desktop runtime, where both block inside the runtime with no managed
+    /// frame of their own: a lock is released by a thread that goes on running.
     /// </summary>
-    public void Readied(int threadId, int byThreadId, double timeMs) =>
-        _wokenByEnd[threadId] = _gone.TryGetValue(byThreadId, out double ended) && timeMs - ended <= TakenDownMs;
+    public void Readied(int threadId, int byThreadId) => _wokenByEnd[threadId] = _ending.Contains(byThreadId);
 
     /// <summary>
     /// The runtime says the thread starts to wait for a lock another thread holds, or that it has the lock. The desktop
@@ -100,7 +105,7 @@ internal sealed class EtwThreadTime(TraceModelBuilder builder)
     /// <param name="reason">The kernel's wait reason.</param>
     public void SwitchedOut(int threadId, double timeMs, bool waiting, int reason)
     {
-        if (_gone.ContainsKey(threadId)) return;
+        if (_gone.Contains(threadId)) return;
         _seen.Add(threadId);
         _wokenByEnd.Remove(threadId);
         _out[threadId] = (timeMs, waiting, reason);
@@ -110,7 +115,7 @@ internal sealed class EtwThreadTime(TraceModelBuilder builder)
     /// <param name="managed">The stack has a managed frame.</param>
     public void SwitchedIn(int threadId, double timeMs, int stack, bool managed)
     {
-        if (_gone.ContainsKey(threadId)) return;
+        if (_gone.Contains(threadId)) return;
         bool forThread = _wokenByEnd.Remove(threadId, out bool byEnd) && byEnd;
         if (_out.Remove(threadId, out var left)) Add(threadId, left.Since, timeMs, stack, managed, left.Waiting, left.Reason, forThread);
         // The first sight of a thread that was off the processor when recording started (or since it was created):

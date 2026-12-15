@@ -60,6 +60,8 @@ internal static partial class TraceFileReader
     {
         private readonly EtwThreadTime _time = new(builder);
         private readonly HashSet<int> _threads = [];
+        /// <summary>The thread that last got each processor, of whatever process.</summary>
+        private readonly Dictionary<int, int> _running = [];
         private readonly double _sampleMs = sampleMs > 0 ? sampleMs : 1;
 
         /// <summary>Takes what the kernel logged, and returns true for an event of the recorded process that the runtime or the application wrote.</summary>
@@ -70,6 +72,8 @@ internal static partial class TraceFileReader
                 // The event belongs to the thread that gets the processor. The thread that loses it is in the payload,
                 // and is one of ours only if an earlier event said so.
                 int old = change.OldThreadID;
+                _running[data.ProcessorNumber] = data.ThreadID;
+                if ((int)change.OldThreadState == EtwThreadTime.Terminated) _time.TakenDown(old);
                 if (old != 0 && _threads.Contains(old)) _time.SwitchedOut(old, time, (int)change.OldThreadState == EtwThreadTime.Waiting, (int)change.OldThreadWaitReason);
                 if (data.ProcessID == processId && data.ThreadID != 0)
                 {
@@ -81,8 +85,10 @@ internal static partial class TraceFileReader
             }
             if (data is DispatcherReadyThreadTraceData ready)
             {
-                // The event belongs to the thread that did the waking, whatever process it is in.
-                if (_threads.Contains(ready.AwakenedThreadID)) _time.Readied(ready.AwakenedThreadID, data.ThreadID, time);
+                // Windows logs a wake on the processor of the thread that does the waking, and does not say which
+                // thread that is: it is the one that last got that processor, of whatever process.
+                if (_threads.Contains(ready.AwakenedThreadID))
+                    _time.Readied(ready.AwakenedThreadID, data.ThreadID > 0 ? data.ThreadID : _running.GetValueOrDefault(data.ProcessorNumber, -1));
                 return false;
             }
             if (data.ProcessID != processId) return false;
@@ -99,7 +105,7 @@ internal static partial class TraceFileReader
             if (data is ThreadTraceData thread)
             {
                 int id = data.ThreadID;
-                if (data.Opcode == TraceEventOpcode.Stop) { _threads.Remove(id); _time.Ended(id, time); }
+                if (data.Opcode == TraceEventOpcode.Stop) { _threads.Remove(id); _time.Ended(id); }
                 else if (data.Opcode != TraceEventOpcode.DataCollectionStop)
                 {
                     if (data.Opcode == TraceEventOpcode.Start) _time.Started(id, time);
