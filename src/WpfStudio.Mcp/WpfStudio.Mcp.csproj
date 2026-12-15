@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+  <ItemGroup>
+    <!-- Kestrel ships in the ASP.NET Core shared framework only; there is no package to carry it. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../WpfStudio.Contracts/WpfStudio.Contracts.csproj" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
+  </ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="WpfStudio.Mcp.Tests" /></ItemGroup>
+</Project>

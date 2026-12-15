@@ -184,7 +184,10 @@ internal sealed class TraceRecorder : IAsyncDisposable
         catch (Exception) { Abandon(process); throw; }
         try
         {
+            // A managed .dll runs inside the dotnet host, whose name says nothing about which program this is.
             string name = process.ProcessName;
+            if (name.Equals("dotnet", StringComparison.OrdinalIgnoreCase) && launch.Arguments is [{ } assembly, ..] && assembly.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+                name = System.IO.Path.GetFileNameWithoutExtension(assembly);
             var session = await StartSessionAsync(connector.Instance, configuration, name, token).ConfigureAwait(false);
             var recorder = new TraceRecorder(FilePath(directory, name), process.Id, name, session, connector, process, await LiveCounters.TryStartAsync(connector.Instance, token).ConfigureAwait(false));
             connector.Instance.ResumeRuntime();

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><IsPackable>false</IsPackable></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/WpfStudio.Mcp/WpfStudio.Mcp.csproj" />
+    <ProjectReference Include="../../src/WpfStudio.Hosting/WpfStudio.Hosting.csproj" />
+    <!-- The tracing tools are tested as an agent meets them: a client over HTTP, the real profiling worker, a real recorded process. -->
+    <ProjectReference Include="../../src/WpfStudio.ProfilingHost/WpfStudio.ProfilingHost.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../WpfStudio.Profiling.Tests/Fixtures/TraceWorkload/TraceWorkload.csproj" ReferenceOutputAssembly="false" />
+    <Compile Include="../WpfStudio.Profiling.Tests/Tracing/TraceWorkloadProcess.cs" Link="TraceWorkloadProcess.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>
