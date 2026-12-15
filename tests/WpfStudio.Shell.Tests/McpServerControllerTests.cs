@@ -162,6 +162,16 @@ public sealed class McpServerControllerTests : IDisposable
         Assert.DoesNotContain(controller.Token, page.TokenText);
         Assert.DoesNotContain(controller.Token, page.SetupPreview);
         Assert.Contains(controller.Token, page.Setup);
+        // Every client's text shows the hidden token as the same dots the token box shows, not as escape codes.
+        for (int client = 0; client < page.Clients.Count; client++)
+        {
+            page.SelectedClient = client;
+            Assert.Contains("Bearer " + page.TokenText, page.SetupPreview);
+            Assert.DoesNotContain("\\u", page.SetupPreview);
+            Assert.Contains("Bearer " + controller.Token, page.Setup);
+        }
+        page.SelectedClient = 0;
+        Assert.Contains("hidden", page.SetupNote);
 
         page.Port = port;
         page.IsEnabled = true;
@@ -176,6 +186,7 @@ public sealed class McpServerControllerTests : IDisposable
         page.ToggleTokenCommand.Execute(null);
         Assert.Equal(controller.Token, page.TokenText);
         Assert.Contains(controller.Token, page.SetupPreview);
+        Assert.DoesNotContain("hidden", page.SetupNote);
 
         page.OpenTraceFolderCommand.Execute(null);
         Assert.Equal([Path.Combine(_data, "traces")], desktop.Revealed);

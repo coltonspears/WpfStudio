@@ -223,6 +223,29 @@ public sealed class McpServerTests
         var server = JsonDocument.Parse(McpClientSetup.McpServersJson(endpoint, McpTestServer.Token)).RootElement.GetProperty("mcpServers").GetProperty("wpfstudio");
         Assert.Equal(("http", "http://127.0.0.1:47631/mcp", "Bearer " + McpTestServer.Token), (server.Str("type"), server.Str("url"), server.GetProperty("headers").Str("Authorization")));
         Assert.Equal("http://127.0.0.1:47631/mcp", JsonDocument.Parse(McpClientSetup.VsCodeJson(endpoint, McpTestServer.Token)).RootElement.GetProperty("servers").GetProperty("wpfstudio").Str("url"));
+        // Cursor's entry is the address and the headers and nothing else: that is the whole of what its documentation shows.
+        var cursor = JsonDocument.Parse(McpClientSetup.CursorJson(endpoint, McpTestServer.Token)).RootElement.GetProperty("mcpServers").GetProperty("wpfstudio");
+        Assert.Equal(["url", "headers"], cursor.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(("http://127.0.0.1:47631/mcp", "Bearer " + McpTestServer.Token), (cursor.Str("url"), cursor.GetProperty("headers").Str("Authorization")));
+    }
+
+    [Fact]
+    public void SetupSnippetsAreWrittenAsAPersonReadsThem()
+    {
+        var endpoint = new StudioMcpOptions { Token = McpTestServer.Token, TraceDirectory = "." }.Endpoint;
+        // The settings page shows the snippet with the token masked by bullets. Written as \u2022 they read as a broken header.
+        string masked = new('\u2022', 12);
+        foreach (string text in (string[])[McpClientSetup.McpServersJson(endpoint, masked), McpClientSetup.CursorJson(endpoint, masked), McpClientSetup.VsCodeJson(endpoint, masked), McpClientSetup.ClaudeCode(endpoint, masked)])
+        {
+            Assert.Contains("Bearer " + masked, text);
+            Assert.DoesNotContain("\\u", text);
+        }
+        // Characters a token or an address may hold stay as they are, and the text is still the JSON a client parses.
+        string awkward = "a+b/c=d&e<f>'g";
+        string json = McpClientSetup.CursorJson(endpoint, awkward);
+        Assert.Contains("Bearer " + awkward, json);
+        Assert.Equal("Bearer " + awkward, JsonDocument.Parse(json).RootElement.GetProperty("mcpServers").GetProperty("wpfstudio").GetProperty("headers").Str("Authorization"));
+        Assert.Equal("Bearer quote\"and\\slash", JsonDocument.Parse(McpClientSetup.VsCodeJson(endpoint, "quote\"and\\slash")).RootElement.GetProperty("servers").GetProperty("wpfstudio").GetProperty("headers").Str("Authorization"));
     }
 }
 

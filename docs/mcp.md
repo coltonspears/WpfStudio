@@ -14,15 +14,16 @@ The picture was drawn in a test harness that registers the tracing and workspace
 
 1. Open **Tools > Agents (MCP server)…**, which is **Settings > Agents (MCP)**.
 2. Tick **Run the MCP server while WpfStudio is open**. The page shows **Running** and how many tools are offered. The choice is remembered, so the server starts with WpfStudio from then on.
-3. Under **Connect a client**, pick your client and press **Copy**. On screen the token is masked; the copied text contains it.
+3. Under **Connect a client**, pick your client and press **Copy**. On screen the token is shown as dots until you choose **Reveal**, so use **Copy** rather than selecting the text: the copied text contains the real token.
 
 | Client | What is copied |
 | --- | --- |
-| Claude Code | `claude mcp add --transport http wpfstudio http://127.0.0.1:47631/mcp --header "Authorization: Bearer <token>"` |
-| Cursor, or a project's `.mcp.json` | An `mcpServers` entry with `"type": "http"`, the `url` and an `Authorization` header |
-| VS Code | The same entry under `servers`, for `.vscode/mcp.json` |
+| Claude Code (command) | `claude mcp add --transport http wpfstudio http://127.0.0.1:47631/mcp --header "Authorization: Bearer <token>"` |
+| Claude Code (a project's `.mcp.json`) | An `mcpServers` entry with `"type": "http"`, the `url` and an `Authorization` header |
+| Cursor | An `mcpServers` entry with the `url` and an `Authorization` header, for `.cursor/mcp.json` in a project or in your home folder |
+| VS Code | An entry like Claude Code's under `servers`, for `.vscode/mcp.json` |
 
-Any client that speaks Streamable HTTP and can send a header works the same way: the address is `http://127.0.0.1:47631/mcp`, and every request needs `Authorization: Bearer <token>`. Clients differ in where they keep such an entry and what they call its fields, so check your client's own documentation when it is not one of these three.
+Any client that speaks Streamable HTTP and can send a header works the same way: the address is `http://127.0.0.1:47631/mcp`, and every request needs `Authorization: Bearer <token>`. Clients differ in where they keep such an entry and what they call its fields, so check your client's own documentation when it is not one of these.
 
 The port is fixed so that a client configured once keeps working. Change it on the page when another program uses 47631; the page says so when the port is taken.
 
