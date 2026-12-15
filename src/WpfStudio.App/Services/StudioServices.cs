@@ -3,12 +3,14 @@ using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using WpfStudio.Api.Storage;
+using WpfStudio.App.Features.Agents;
 using WpfStudio.App.Features.Api;
 using WpfStudio.App.Features.ColtonGpt;
 using WpfStudio.App.Features.DevOps;
 using WpfStudio.App.Features.Designer;
 using WpfStudio.App.Features.Git;
 using WpfStudio.App.Features.Packages;
+using WpfStudio.App.Features.Performance;
 using WpfStudio.App.Features.Profiling;
 using WpfStudio.App.ViewModels;
 using WpfStudio.CodeAssist;
@@ -21,6 +23,9 @@ using WpfStudio.Core.Documents;
 using WpfStudio.Core.Net;
 using WpfStudio.Core.Wpf;
 using WpfStudio.Database;
+using WpfStudio.Hosting.Profiling;
+using WpfStudio.Mcp;
+using WpfStudio.Mcp.Tools;
 using WpfStudio.Runtime.Debugging;
 using WpfStudio.Runtime.Design;
 using WpfStudio.Runtime.Profiling;
@@ -36,7 +41,7 @@ public static class StudioServices
     private static string DataDirectory(IServiceProvider services) => services.GetRequiredService<IOptions<StudioPaths>>().Value.DataDirectory;
 
     public static IServiceCollection AddWpfStudio(this IServiceCollection services, IUiDispatcher dispatcher) => services
-        .AddStudioCore(dispatcher).AddNetwork().AddWorkspaceServices().AddCodeAssist().AddDesigner().AddDebugging().AddTerminal().AddDatabaseFeature().AddGit().AddDevOps().AddPackages().AddAssistant().AddApiClient().AddProfiling().AddUpdates().AddShell();
+        .AddStudioCore(dispatcher).AddNetwork().AddWorkspaceServices().AddCodeAssist().AddDesigner().AddDebugging().AddTerminal().AddDatabaseFeature().AddGit().AddDevOps().AddPackages().AddAssistant().AddApiClient().AddProfiling().AddAgents().AddUpdates().AddShell();
 
     public static IServiceCollection AddStudioCore(this IServiceCollection services, IUiDispatcher dispatcher)
     {
@@ -178,6 +183,30 @@ public static class StudioServices
         services.AddSingleton<IMemoryProfiler, MemoryProfilerClient>();
         services.AddSingleton<IProcessMemorySampler, ProcessMemorySampler>();
         services.AddSingleton<MemoryProfilerViewModel>();
+        // One trace profiler for the performance workbench and for the tools offered to agents: what either records or opens, both see.
+        services.AddSingleton<TraceProfilerClient>();
+        services.AddSingleton<ISharedTraceProfiler>(sp => sp.GetRequiredService<TraceProfilerClient>());
+        services.AddSingleton<ITraceProfiler>(sp => sp.GetRequiredService<TraceProfilerClient>());
+        services.AddSingleton<PerformanceProfilerViewModel>();
+        return services;
+    }
+
+    /// <summary>
+    /// The MCP server: off until Settings › Agents turns it on. Its tool sets are registered one by one, so a new area of
+    /// the IDE is offered to agents by adding an <see cref="IMcpToolProvider"/> here.
+    /// </summary>
+    public static IServiceCollection AddAgents(this IServiceCollection services)
+    {
+        services.AddSingleton(sp => new McpSettingsStore(DataDirectory(sp)));
+        services.AddSingleton<McpActivityLog>();
+        services.AddSingleton<StudioMcpHost>();
+        services.AddSingleton<IStudioHost>(sp => sp.GetRequiredService<StudioMcpHost>());
+        services.AddSingleton<IMcpToolProvider, StudioToolProvider>();
+        services.AddSingleton<IMcpToolProvider, TracingToolProvider>();
+        services.AddSingleton<IMcpToolProvider, MemoryToolProvider>();
+        services.AddSingleton<McpServerController>();
+        services.AddSingleton<McpSettingsViewModel>();
+        services.AddSingleton<AgentServices>();
         return services;
     }
 

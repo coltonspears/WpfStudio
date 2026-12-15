@@ -137,11 +137,14 @@ try {
 
     $required = @(
         'WpfStudio.exe',
+        'WpfStudio.Mcp.dll',
+        'ModelContextProtocol.AspNetCore.dll',
         'WorkspaceHost/WpfStudio.WorkspaceHost.dll',
         'PreviewHost/WpfStudio.PreviewHost.exe',
         'PreviewHost/WpfStudio.PreviewHost.dll',
         'PreviewHost/WpfStudio.PreviewHost.deps.json',
         'ProfilingHost/WpfStudio.ProfilingHost.dll',
+        'ProfilingHost/Microsoft.Diagnostics.Tracing.TraceEvent.dll',
         'ProfilingHost/x86/WpfStudio.ProfilingHost.exe',
         'PreviewHost/WpfStudio.PreviewHost.runtimeconfig.json',
         'PreviewHost/WpfStudio.Wpf.PropertyEditing.dll',

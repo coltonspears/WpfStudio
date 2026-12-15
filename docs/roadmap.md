@@ -159,7 +159,7 @@ Build one wizard shell and add each source as a plug-in:
 ## Pipedreams: feasibility
 
 - **Web tunnel to launch in a browser:** a WPF window cannot render in a browser. The realistic version tunnels the app's backend services (Microsoft Dev Tunnels CLI) so a phone or teammate can reach them. For the UI itself, the closest option is remote streaming, which is a different product.
-- **dotTrace-like tracing:** the profiling suite design already points this way. For .NET Core, use EventPipe through `Microsoft.Diagnostics.NETCore.Client` with the sample profiler and `TraceEvent` to build call trees, a flame graph and a timeline. .NET Framework needs ETW.
+- **dotTrace-like tracing:** built for modern .NET as the [performance profiler](performance-profiler.md): EventPipe through `Microsoft.Diagnostics.NETCore.Client` with the sample profiler, and `TraceEvent` to build call trees, a flame graph, a thread timeline and findings. Its tools are also offered to coding agents through the [MCP server](mcp.md). .NET Framework and native frames still need ETW.
 - **IDE-scoped context debugging:** the intent needs clarifying: debugging WpfStudio's own extensions, or scoping debugging to the active feature? A file group could define "my code" for Just My Code.
 - **Record and replay debug sessions:** the inspection agent (startup hook) already sits in the target process. Start with **input recording** (routed input plus UIA element paths) and replay through UIA, together with VM property snapshots at each step. Full state replay (time-travel) is far harder and out of reach without a TTD-style engine.
 - **Smart breakpoints:** the most achievable pipedream, because conditions, hit counts and tracepoints already go through DAP. Design:

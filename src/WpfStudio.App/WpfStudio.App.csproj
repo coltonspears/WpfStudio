@@ -8,6 +8,7 @@
     <ProjectReference Include="..\WpfStudio.Database\WpfStudio.Database.csproj" />
     <ProjectReference Include="..\WpfStudio.Api\WpfStudio.Api.csproj" />
     <ProjectReference Include="..\WpfStudio.Runtime\WpfStudio.Runtime.csproj" />
+    <ProjectReference Include="..\WpfStudio.Mcp\WpfStudio.Mcp.csproj" />
     <ProjectReference Include="..\WpfStudio.WorkspaceHost\WpfStudio.WorkspaceHost.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\WpfStudio.PreviewHost\WpfStudio.PreviewHost.csproj" ReferenceOutputAssembly="false" />
     <!-- Build order only. Naming their one framework here would make MSBuild build them a second time, at once, into the same obj folder. -->

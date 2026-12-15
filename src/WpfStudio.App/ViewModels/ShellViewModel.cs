@@ -50,10 +50,12 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         _store = store; _settings = settings; _workspace = language.Workspace; _build = language.Build; _indexer = language.Indexer; _scaffolding = language.Scaffolding; _edits = language.Edits; _xaml = language.Xaml; _xamlFormatter = language.XamlFormatter;
         _files = desktop.Files; _dialogs = desktop.Dialogs; _desktop = desktop.Desktop; _clipboard = desktop.Clipboard; Theme = desktop.Theme;
         _dispatcher = dispatcher; Messenger = messenger; _logger = logger; _paths = paths.Value;
-        Debugger = panes.Debugger; Terminal = panes.Terminal; Database = panes.Database; MemoryProfiler = panes.MemoryProfiler; Designer = panes.Designer; Features = features; Editor = editor; CodeAssist = language.CodeAssist;
+        Debugger = panes.Debugger; Terminal = panes.Terminal; Database = panes.Database; MemoryProfiler = panes.MemoryProfiler; PerformanceProfiler = panes.PerformanceProfiler; Designer = panes.Designer; Features = features; Editor = editor; CodeAssist = language.CodeAssist;
         // System colours and syntax highlighting are not set until a theme is applied.
         Theme.Apply(ThemeName);
         Designer.AttachSourceHost(this);
+        _agents = tools.Agents; Agents = tools.Agents.Settings;
+        PerformanceProfiler.AttachHost(this); tools.Agents.Host.Attach(this);
         TaskList = new(this, tools.Tasks, messenger); FileGroups = new(this, tools.FileGroups, messenger); Problems = new(this, Diagnostics); ExternalChanges = new(this, store, dispatcher, tools.WatchOpenDocuments);
         Palette = new(this); ChangeReview = new(this, dispatcher); _verifiedEdits = new(this, store, _edits);
         Tasks = new(this, Terminal, dispatcher, messenger); Runtimes = new(this, tools.Runtimes);
@@ -177,6 +179,8 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         Configuration = settings.Configuration;
         foreach (var recent in settings.RecentWorkspaces.Where(File.Exists)) RecentWorkspaces.Add(recent);
         _initialized = true; AutoSave.IsEnabled = true;
+        // The MCP server starts only if Settings › Agents left it on; why it could not start is shown on that page.
+        _agents.Server.InitializeAsync(_lifetime.Token).Forget(ReportBackgroundFault);
         // Personal tasks are there before any workspace opens; a workspace load reads its own tasks again.
         await GuardAsync(Tasks.ReloadAsync);
         var requested = arguments.FirstOrDefault(a => File.Exists(a) && Path.GetExtension(a).ToLowerInvariant() is ".sln" or ".slnx" or ".csproj");
@@ -605,6 +609,9 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         await Designer.DisposeAsync();
         await LiveInspection.DisposeAsync();
         await MemoryProfiler.DisposeAsync();
+        // Before the shell goes: a tool call that arrives now must not reach a shell that is taking itself apart.
+        await _agents.Server.DisposeAsync();
+        await PerformanceProfiler.DisposeAsync();
         await _workspace.DisposeAsync(); _lifetime.Dispose();
     }
 }

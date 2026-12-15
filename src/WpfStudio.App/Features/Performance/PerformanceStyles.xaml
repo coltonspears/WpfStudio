@@ -1,0 +1,109 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:c="clr-namespace:WpfStudio.App.Controls">
+ <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="/WpfStudio;component/Features/Profiling/MemoryStyles.xaml"/></ResourceDictionary.MergedDictionaries>
+
+ <!-- Column captions above a list. -->
+ <Style x:Key="ColumnCaption" TargetType="TextBlock">
+  <Setter Property="FontSize" Value="10.5"/>
+  <Setter Property="FontWeight" Value="SemiBold"/>
+  <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+ </Style>
+ <Style x:Key="ColumnCaptionRight" TargetType="TextBlock" BasedOn="{StaticResource ColumnCaption}">
+  <Setter Property="HorizontalAlignment" Value="Right"/>
+ </Style>
+
+ <!-- A method name. The user's own code reads at full strength, framework and runtime code steps back. -->
+ <Style x:Key="MethodName" TargetType="TextBlock">
+  <Setter Property="FontFamily" Value="{DynamicResource CodeFont}"/>
+  <Setter Property="FontSize" Value="11.5"/>
+  <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+  <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+  <Style.Triggers>
+   <DataTrigger Binding="{Binding IsUserCode}" Value="True"><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger>
+  </Style.Triggers>
+ </Style>
+ <Style x:Key="Number" TargetType="TextBlock">
+  <Setter Property="FontSize" Value="11.5"/>
+  <Setter Property="HorizontalAlignment" Value="Right"/>
+  <Setter Property="VerticalAlignment" Value="Center"/>
+ </Style>
+ <Style x:Key="MutedNumber" TargetType="TextBlock" BasedOn="{StaticResource Number}">
+  <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+  <Setter Property="FontSize" Value="11"/>
+ </Style>
+
+ <!-- A filter that is in effect, with a button to drop it. -->
+ <Style x:Key="FilterChip" TargetType="Border">
+  <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+  <Setter Property="CornerRadius" Value="11"/>
+  <Setter Property="Padding" Value="9,1,2,1"/>
+  <Setter Property="Margin" Value="0,0,6,0"/>
+  <Setter Property="VerticalAlignment" Value="Center"/>
+  <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentBrush}"/>
+ </Style>
+
+ <!-- A coloured square in front of a legend entry. -->
+ <Style x:Key="Swatch" TargetType="Border">
+  <Setter Property="Width" Value="9"/>
+  <Setter Property="Height" Value="9"/>
+  <Setter Property="CornerRadius" Value="2"/>
+  <Setter Property="Margin" Value="0,0,5,0"/>
+  <Setter Property="VerticalAlignment" Value="Center"/>
+ </Style>
+
+ <!-- The drop-down under a toolbar button. -->
+ <Style x:Key="MenuCard" TargetType="Border">
+  <Setter Property="Background" Value="{DynamicResource RaisedBrush}"/>
+  <Setter Property="BorderBrush" Value="{DynamicResource StrongBorderBrush}"/>
+  <Setter Property="BorderThickness" Value="1"/>
+  <Setter Property="CornerRadius" Value="8"/>
+  <Setter Property="Padding" Value="5"/>
+  <Setter Property="Margin" Value="0,4,10,10"/>
+  <Setter Property="Effect" Value="{DynamicResource PopupShadow}"/>
+ </Style>
+
+ <!-- List rows that are read rather than selected keep their content stretched. -->
+ <Style x:Key="FlatList" TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+  <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+  <Setter Property="BorderThickness" Value="0"/>
+  <Setter Property="Background" Value="Transparent"/>
+  <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+  <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel"/>
+ </Style>
+
+ <!-- Expands or collapses a row of the call tree. -->
+ <Style x:Key="RowExpander" TargetType="Button">
+  <Setter Property="Width" Value="16"/>
+  <Setter Property="Height" Value="16"/>
+  <Setter Property="Background" Value="Transparent"/>
+  <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+  <Setter Property="Focusable" Value="False"/>
+  <Setter Property="Cursor" Value="Hand"/>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="Button">
+     <Border Background="{TemplateBinding Background}" CornerRadius="3">
+      <c:Glyph x:Name="Arrow" Kind="ChevronRight" Width="10" Height="10" Foreground="{TemplateBinding Foreground}"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <DataTrigger Binding="{Binding IsExpanded}" Value="True"><Setter TargetName="Arrow" Property="Kind" Value="ChevronDown"/></DataTrigger>
+      <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource HoverBrush}"/><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
+
+ <!-- The sweep that says work is under way. It exists only while Tag is true, so that nothing animates out of sight. -->
+ <Style x:Key="BusyBar" TargetType="ContentControl">
+  <Setter Property="Visibility" Value="Collapsed"/>
+  <Setter Property="Focusable" Value="False"/>
+  <Setter Property="IsHitTestVisible" Value="False"/>
+  <Style.Triggers>
+   <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+    <Setter Property="Visibility" Value="Visible"/>
+    <Setter Property="ContentTemplate"><Setter.Value><DataTemplate><ProgressBar Style="{StaticResource ActivityBar}"/></DataTemplate></Setter.Value></Setter>
+   </DataTrigger>
+  </Style.Triggers>
+ </Style>
+</ResourceDictionary>

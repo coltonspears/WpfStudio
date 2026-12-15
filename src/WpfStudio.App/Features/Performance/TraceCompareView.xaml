@@ -1,0 +1,58 @@
+<UserControl x:Class="WpfStudio.App.Features.Performance.TraceCompareView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:pv="clr-namespace:WpfStudio.App.Features.Profiling.Visuals" xmlns:c="clr-namespace:WpfStudio.App.Controls" xmlns:b="clr-namespace:WpfStudio.App.Behaviors">
+ <UserControl.Resources>
+  <ResourceDictionary>
+   <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="PerformanceStyles.xaml"/></ResourceDictionary.MergedDictionaries>
+   <Style x:Key="ChangeText" TargetType="TextBlock" BasedOn="{StaticResource Number}">
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+    <Style.Triggers><DataTrigger Binding="{Binding IsSlower}" Value="True"><Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/></DataTrigger></Style.Triggers>
+   </Style>
+  </ResourceDictionary>
+ </UserControl.Resources>
+ <Grid>
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <DockPanel Margin="10,8,10,4">
+   <TextBlock DockPanel.Dock="Left" Text="Since" VerticalAlignment="Center" Margin="4,0,8,0"/>
+   <ComboBox DockPanel.Dock="Left" ItemsSource="{Binding BaselineChoices}" SelectedItem="{Binding Baseline}" Style="{StaticResource ToolbarCombo}" MinWidth="230" VerticalAlignment="Center" AutomationProperties.Name="Trace to compare with"
+    ToolTip="The earlier trace. Open or record a second trace to have one to choose.">
+    <ComboBox.ItemTemplate>
+     <DataTemplate><TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  "/><Run Text="{Binding Detail, Mode=OneWay}" Foreground="{DynamicResource MutedBrush}"/></TextBlock></DataTemplate>
+    </ComboBox.ItemTemplate>
+   </ComboBox>
+   <TextBlock Text="{Binding CompareSummary}" Style="{StaticResource Note}" FontSize="11.5" VerticalAlignment="Center" Margin="12,0,0,0"/>
+  </DockPanel>
+  <Grid Grid.Row="1" Margin="14,5,26,5" Visibility="{Binding HasBaseline, Converter={StaticResource BooleanToVisibility}}">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="44"/><ColumnDefinition Width="120"/><ColumnDefinition Width="84"/><ColumnDefinition Width="80"/><ColumnDefinition Width="80"/></Grid.ColumnDefinitions>
+   <TextBlock Text="METHOD" Style="{StaticResource ColumnCaption}"/>
+   <TextBlock Grid.Column="3" Text="CHANGE" Style="{StaticResource ColumnCaptionRight}" ToolTip="Own time now, less own time before"/>
+   <TextBlock Grid.Column="4" Text="BEFORE" Style="{StaticResource ColumnCaptionRight}"/>
+   <TextBlock Grid.Column="5" Text="NOW" Style="{StaticResource ColumnCaptionRight}"/>
+  </Grid>
+  <ListBox Grid.Row="2" Style="{StaticResource FlatList}" ItemsSource="{Binding Deltas}" AutomationProperties.Name="Methods that changed" b:Interaction.ActivateCommand="{Binding InspectDeltaCommand}"
+   Visibility="{Binding HasBaseline, Converter={StaticResource BooleanToVisibility}}">
+   <ListBox.ItemTemplate>
+    <DataTemplate>
+     <Grid Margin="0,1" ToolTip="{Binding Delta.Method}">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="44"/><ColumnDefinition Width="120"/><ColumnDefinition Width="84"/><ColumnDefinition Width="80"/><ColumnDefinition Width="80"/></Grid.ColumnDefinitions>
+      <StackPanel>
+       <TextBlock Text="{Binding Name}" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
+       <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource SubtleBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis"/>
+      </StackPanel>
+      <Border Grid.Column="1" Style="{StaticResource Pill}" Margin="6,0,0,0" HorizontalAlignment="Left" Visibility="{Binding Status, Converter={StaticResource Presence}}"><TextBlock Text="{Binding Status}" FontSize="10" Foreground="{DynamicResource MutedBrush}"/></Border>
+      <pv:RatioBar Grid.Column="2" Value="{Binding Ratio}" Maximum="1" Fill="{DynamicResource DangerBrush}" NegativeFill="{DynamicResource SuccessBrush}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+      <TextBlock Grid.Column="3" Text="{Binding ChangeText}" Style="{StaticResource ChangeText}"/>
+      <TextBlock Grid.Column="4" Text="{Binding Before}" Style="{StaticResource MutedNumber}"/>
+      <TextBlock Grid.Column="5" Text="{Binding After}" Style="{StaticResource MutedNumber}"/>
+     </Grid>
+    </DataTemplate>
+   </ListBox.ItemTemplate>
+  </ListBox>
+  <StackPanel Grid.Row="2" MaxWidth="560" Margin="32,40" HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="{Binding HasBaseline, Converter={StaticResource Presence}, ConverterParameter=Invert}">
+   <c:Glyph Kind="Baseline" Width="26" Height="26" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Left"/>
+   <TextBlock Text="Did the change help?" FontSize="18" FontWeight="SemiBold" Margin="0,10,0,6"/>
+   <TextBlock Style="{StaticResource Note}" FontSize="12.5" Text="Record the same scenario before and after a change, keep both traces open, and choose the earlier one above. Methods are matched by name and listed by how much their own time changed: red got slower, green got faster. The metric, thread states and My code choices apply; time ranges and threads do not, because they mean different things in two recordings."/>
+  </StackPanel>
+ </Grid>
+</UserControl>

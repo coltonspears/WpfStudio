@@ -56,6 +56,7 @@ public sealed class ContentGlyphConverter : IValueConverter
         Workbenches.Git => "Git",
         Workbenches.DevOps => "PullRequest",
         Workbenches.ApiClient => "Request",
+        Workbenches.Performance => "Gauge",
         Workbenches.Welcome => "Window",
         _ => ""
     };

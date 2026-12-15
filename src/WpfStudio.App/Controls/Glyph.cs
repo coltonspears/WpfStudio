@@ -190,6 +190,10 @@ public sealed class Glyph : FrameworkElement
         ["Baseline"] = new(Parse("M2.5,13.5 H13.5 M4,10.5 V7.5 M7,10.5 V4.5 M10,10.5 V6 M13,10.5 V8.5"), null),
         ["Timeline"] = new(Parse("M2.5,13.5 H13.5 M2.5,11 L5.75,7.25 L8.75,9.5 L13.5,4 M13.5,4 V6.5 M13.5,4 H11"), null),
         ["Sunburst"] = new(Parse("M5.75,8 A2.25,2.25 0 1 0 10.25,8 A2.25,2.25 0 1 0 5.75,8 Z M8,2.5 A5.5,5.5 0 0 1 13.5,8 M13.1,10.1 A5.5,5.5 0 0 1 6.3,13.25 M4.4,12.2 A5.5,5.5 0 0 1 4,4.25"), null),
+        // Performance profiler: an icicle of stack frames, a gauge, and the recording dot.
+        ["Flame"] = new(Parse("M2.5,3 H13.5 V5.5 H2.5 Z M2.5,7 H9.5 V9.5 H2.5 Z M11,7 H13.5 V9.5 H11 Z M2.5,11 H6 V13.5 H2.5 Z M7.5,11 H9.5 V13.5 H7.5 Z"), null),
+        ["Gauge"] = new(Parse("M3.1,12.25 A5.75,5.75 0 1 1 12.9,12.25 M8,9.75 L10.75,5.75 M2.25,9 H3.75 M12.25,9 H13.75 M8,3.25 V4.75"), Parse("M6.9,9.75 A1.1,1.1 0 1 0 9.1,9.75 A1.1,1.1 0 1 0 6.9,9.75 Z")),
+        ["Record"] = new(Parse("M2.5,8 A5.5,5.5 0 1 0 13.5,8 A5.5,5.5 0 1 0 2.5,8 Z"), Parse("M5.25,8 A2.75,2.75 0 1 0 10.75,8 A2.75,2.75 0 1 0 5.25,8 Z")),
         ["Group"] = new(Parse("M3,2.5 H8 C8.3,2.5 8.5,2.7 8.5,3 V6 C8.5,6.3 8.3,6.5 8,6.5 H3 C2.7,6.5 2.5,6.3 2.5,6 V3 C2.5,2.7 2.7,2.5 3,2.5 Z M10.5,4.5 H13.5 M3,9.5 H8 C8.3,9.5 8.5,9.7 8.5,10 V13 C8.5,13.3 8.3,13.5 8,13.5 H3 C2.7,13.5 2.5,13.3 2.5,13 V10 C2.5,9.7 2.7,9.5 3,9.5 Z M10.5,11.5 H13.5"), null),
         // A request going out and its response coming back: the API client.
         ["Request"] = new(Parse("M2.5,5.25 H12.5 M10,2.75 L12.5,5.25 L10,7.75 M13.5,10.75 H3.5 M6,8.25 L3.5,10.75 L6,13.25"), null),

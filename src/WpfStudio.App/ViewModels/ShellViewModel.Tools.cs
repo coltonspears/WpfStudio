@@ -16,6 +16,7 @@ public sealed partial class ShellViewModel
         new(Workbenches.Git, "Git changes", Features.Git),
         new(Workbenches.DevOps, "DevOps", Features.DevOps),
         new(Workbenches.Profiler, "Memory profiler", MemoryProfiler),
+        new(Workbenches.Performance, "Performance profiler", PerformanceProfiler),
         new(Workbenches.ApiClient, "API client", Features.ApiClient),
         new(Workbenches.Designer, "XAML Designer", Designer),
         new(Workbenches.LiveInspection, "Live XAML", LiveInspection),
@@ -58,6 +59,8 @@ public sealed partial class ShellViewModel
         }
         // Loads collections, environments and the tabs left open last time; later calls return at once.
         else if (name == Workbenches.ApiClient) _ = GuardAsync(Features.ApiClient.InitializeAsync);
+        // Lists the processes that can be recorded and picks up what agents recorded or opened before the tab existed.
+        else if (name == Workbenches.Performance) _ = GuardAsync(PerformanceProfiler.InitializeAsync);
     }
     [RelayCommand] private Task OpenSettingsAsync(string? page) => GuardAsync(async () =>
     {

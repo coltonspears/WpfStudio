@@ -1,11 +1,14 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using WpfStudio.App.Features.Agents;
 using WpfStudio.App.Features.ColtonGpt;
 using WpfStudio.App.Features.Designer;
+using WpfStudio.App.Features.Performance;
 using WpfStudio.App.Features.Profiling;
 using WpfStudio.App.Services;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
+using WpfStudio.Contracts.Profiling;
 using WpfStudio.Core;
 using WpfStudio.Core.Debugging;
 using WpfStudio.Database.Models;
@@ -37,6 +40,12 @@ public sealed class CompositionTests
             Assert.Same(provider.GetRequiredService<StudioFeatures>(), shell.Features);
             Assert.Same(provider.GetRequiredService<DesignerViewModel>(), shell.Designer);
             Assert.Same(provider.GetRequiredService<MemoryProfilerViewModel>(), shell.MemoryProfiler);
+            Assert.Same(provider.GetRequiredService<PerformanceProfilerViewModel>(), shell.PerformanceProfiler);
+            Assert.Same(provider.GetRequiredService<McpSettingsViewModel>(), shell.Agents);
+            // The MCP server is off until the user turns it on: building the application starts nothing and writes nothing.
+            Assert.False(provider.GetRequiredService<McpServerController>().IsRunning);
+            // One trace service behind the workbench and the agent tools, so each sees what the other records and opens.
+            Assert.Same(provider.GetRequiredService<ISharedTraceProfiler>(), provider.GetRequiredService<ITraceProfiler>());
             Assert.Equal(data, shell.DataFolder);
         }
         finally { Directory.Delete(data, true); }
@@ -62,7 +71,8 @@ public sealed class CompositionTests
             await provider.GetRequiredService<IConnectionProfileStore>().SaveAsync([]);
             await provider.GetRequiredService<IQueryRecoveryStore>().SaveAsync([new(Guid.NewGuid(), "Query", "SELECT 1;", "", null)]);
             await provider.GetRequiredService<AssistantSettingsStore>().SaveAsync(new());
-            foreach (var file in new[] { "settings.json", "sql-connections.json", "sql-recovery.json", "coltongpt.json" }) Assert.True(File.Exists(Path.Combine(data, file)), file);
+            await provider.GetRequiredService<McpSettingsStore>().SaveAsync(new());
+            foreach (var file in new[] { "settings.json", "sql-connections.json", "sql-recovery.json", "coltongpt.json", "mcp.json" }) Assert.True(File.Exists(Path.Combine(data, file)), file);
             await provider.GetRequiredService<WorkspaceStateStore<UserTaskItem>>().SaveAsync(Path.Combine(data, "App.sln"), [new("Item")]);
             await provider.GetRequiredService<WorkspaceStateStore<FileGroup>>().SaveAsync(Path.Combine(data, "App.sln"), [new("Group", [])]);
             foreach (var folder in new[] { "tasks", "file-groups" }) Assert.NotEmpty(Directory.GetFiles(Path.Combine(data, folder)));

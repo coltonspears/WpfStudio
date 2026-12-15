@@ -25,13 +25,14 @@ public static class Workbenches
     public const string DevOps = "DevOps";
     public const string Profiler = "Profiler";
     public const string ApiClient = "ApiClient";
+    public const string Performance = "Performance";
     public const string Welcome = "Welcome";
 
     public static IReadOnlyList<string> All { get; } =
-        [Explorer, FileGroups, WpfTools, Assistant, Output, Problems, TaskList, Tasks, Search, Terminal, Debugger, Database, Designer, LiveInspection, Packages, Git, DevOps, Profiler, ApiClient, Welcome];
+        [Explorer, FileGroups, WpfTools, Assistant, Output, Problems, TaskList, Tasks, Search, Terminal, Debugger, Database, Designer, LiveInspection, Packages, Git, DevOps, Profiler, ApiClient, Performance, Welcome];
 
     /// <summary>Workbenches that open as closable document tabs rather than tool panes.</summary>
-    public static bool IsDocument(string? id) => id is Packages or Git or DevOps or Profiler or ApiClient;
+    public static bool IsDocument(string? id) => id is Packages or Git or DevOps or Profiler or ApiClient or Performance;
 
     /// <summary>Resolves the older names a tool can be requested by.</summary>
     public static string Canonical(string id) => id switch
@@ -39,6 +40,7 @@ public static class Workbenches
         "WPF" or "Resources" => WpfTools,
         "SQL Server" => Database,
         "API client" or "Api" or "OpenAPI" => ApiClient,
+        "Performance profiler" or "Trace" or "Tracing" => Performance,
         _ => id
     };
 }

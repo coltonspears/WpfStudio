@@ -1,0 +1,44 @@
+<UserControl x:Class="WpfStudio.App.Features.Performance.TraceCallTreeView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:pv="clr-namespace:WpfStudio.App.Features.Profiling.Visuals" xmlns:b="clr-namespace:WpfStudio.App.Behaviors">
+ <UserControl.Resources>
+  <ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source="PerformanceStyles.xaml"/></ResourceDictionary.MergedDictionaries></ResourceDictionary>
+ </UserControl.Resources>
+ <Grid>
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <Grid Margin="14,9,26,5">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="100"/><ColumnDefinition Width="80"/><ColumnDefinition Width="52"/><ColumnDefinition Width="80"/></Grid.ColumnDefinitions>
+   <TextBlock Text="CALL PATH" Style="{StaticResource ColumnCaption}"/>
+   <TextBlock Grid.Column="2" Text="TOTAL" Style="{StaticResource ColumnCaptionRight}" ToolTip="The method and everything it called"/>
+   <TextBlock Grid.Column="3" Text="SHARE" Style="{StaticResource ColumnCaptionRight}" ToolTip="Total as a share of everything counted"/>
+   <TextBlock Grid.Column="4" Text="OWN" Style="{StaticResource ColumnCaptionRight}" ToolTip="The method's own code, without what it called"/>
+  </Grid>
+  <ListBox x:Name="TreeList" Grid.Row="1" Style="{StaticResource FlatList}" ItemsSource="{Binding CallTree}" SelectedItem="{Binding SelectedCallTreeRow}" AutomationProperties.Name="Call tree"
+   b:Interaction.ActivateCommand="{Binding ToggleCallTreeRowCommand}">
+   <ListBox.InputBindings>
+    <KeyBinding Key="Right" Command="{Binding ExpandCallTreeRowCommand}" CommandParameter="{Binding SelectedItem, ElementName=TreeList}"/>
+    <KeyBinding Key="Left" Command="{Binding CollapseCallTreeRowCommand}" CommandParameter="{Binding SelectedItem, ElementName=TreeList}"/>
+   </ListBox.InputBindings>
+   <ListBox.ItemTemplate>
+    <DataTemplate>
+     <Grid ToolTip="{Binding ToolTip}">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="100"/><ColumnDefinition Width="80"/><ColumnDefinition Width="52"/><ColumnDefinition Width="80"/></Grid.ColumnDefinitions>
+      <DockPanel Margin="{Binding Indent}">
+       <Border DockPanel.Dock="Left" Width="20">
+        <Button Style="{StaticResource RowExpander}" Command="{Binding DataContext.ToggleCallTreeRowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" HorizontalAlignment="Left"
+         Visibility="{Binding HasChildren, Converter={StaticResource BooleanToVisibility}}" AutomationProperties.Name="Expand or collapse"/>
+       </Border>
+       <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center"><Run Text="{Binding Name, Mode=OneWay}"/><Run Text="   "/><Run Text="{Binding Detail, Mode=OneWay}" Foreground="{DynamicResource SubtleBrush}" FontSize="10.5" FontFamily="{DynamicResource UiFont}" FontWeight="Normal"/>
+        <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource MethodName}"/></TextBlock.Style>
+       </TextBlock>
+      </DockPanel>
+      <pv:RatioBar Grid.Column="1" Value="{Binding Ratio}" Maximum="1" Margin="10,0,0,0" VerticalAlignment="Center"/>
+      <TextBlock Grid.Column="2" Text="{Binding Inclusive}" Style="{StaticResource Number}"/>
+      <TextBlock Grid.Column="3" Text="{Binding Share}" Style="{StaticResource MutedNumber}"/>
+      <TextBlock Grid.Column="4" Text="{Binding Self}" Style="{StaticResource MutedNumber}"/>
+     </Grid>
+    </DataTemplate>
+   </ListBox.ItemTemplate>
+  </ListBox>
+ </Grid>
+</UserControl>
