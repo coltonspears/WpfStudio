@@ -80,7 +80,7 @@ internal static partial class TraceFileReader
         // The spelling the runtime gives each module's file. The trace library keeps a path in lower case when Windows named the file first.
         var modulePaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         int custom = 0, seen = 0;
-        double recordedMs = 0;
+        double recordedMs = 0, suspendedAt = -1;
         foreach (TraceEvent data in log.Events)
         {
             if ((++seen & 0xFFF) == 0) token.ThrowIfCancellationRequested();
@@ -111,22 +111,24 @@ internal static partial class TraceFileReader
                         break;
                     case "Contention/Start":
                         contention[data.ThreadID] = (time, stacks.Node(data.CallStackIndex()), Text(data, "LockOwnerThreadID"));
-                        scheduler?.Contending(data.ThreadID);
+                        scheduler?.Contending(data.ThreadID, true);
                         break;
                     case "Contention/Stop":
-                        var measured = scheduler?.Contended(data.ThreadID, time);
+                        scheduler?.Contending(data.ThreadID, false);
                         if (contention.Remove(data.ThreadID, out var wait))
                         {
                             double duration = data.PayloadByName("DurationNs") is double ns && ns > 0 ? ns / 1_000_000 : time - wait.Time;
                             string detail = wait.Owner is "" or "0" ? "" : "Held by thread " + wait.Owner + ".";
                             builder.AddEvent(new(TraceEventKind.Contention, wait.Time, duration, data.ThreadID, wait.Stack, "Lock taken in " + stacks.CallSite(wait.Stack), detail));
                         }
-                        // The desktop runtime reports the end of a lock wait without its start when the lock was still a
-                        // thin one. How long the wait was is then what Windows measured, or unknown without context switches.
-                        else if (measured is { } lockWait)
-                            builder.AddEvent(new(TraceEventKind.Contention, lockWait.StartMs, lockWait.EndMs - lockWait.StartMs, data.ThreadID, lockWait.Stack, "Lock taken in " + stacks.CallSite(lockWait.Stack), ""));
-                        else if (scheduler is not null && stacks.Node(data.CallStackIndex()) is var taken)
-                            builder.AddEvent(new(TraceEventKind.Contention, time, 0, data.ThreadID, taken, "Lock taken in " + stacks.CallSite(taken), "How long the thread waited is not known: the runtime reported only the end of the wait."));
+                        break;
+                    // The runtime suspends the program's threads, to collect garbage mostly: what stops a thread then is not a lock.
+                    case "GC/SuspendEEStart":
+                        suspendedAt = time;
+                        break;
+                    case "GC/RestartEEStop":
+                        if (suspendedAt >= 0) scheduler?.Paused(suspendedAt, time);
+                        suspendedAt = -1;
                         break;
                     case "GC/AllocationTick":
                         builder.AddEvent(new(TraceEventKind.Allocation, time, 0, data.ThreadID, stacks.Node(data.CallStackIndex()), TypeName(Text(data, "TypeName")), Text(data, "AllocationKind") + " object heap")

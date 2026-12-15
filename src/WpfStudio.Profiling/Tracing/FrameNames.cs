@@ -19,6 +19,12 @@ internal enum FrameRole : byte
     Io,
     /// <summary>Code of a native module, in a recording that has native frames. Like a stub, the frame below it matters.</summary>
     Native,
+    /// <summary>
+    /// A synchronization context carrying out a wait for the runtime. A context that asks to be told of waits, as a WPF
+    /// dispatcher's does, is called by the runtime to do the waiting, whatever the wait is for: a lock, a task, a
+    /// handle. Its frames then sit between the wait and the code that waits, and the frames below them matter.
+    /// </summary>
+    WaitRelay,
 }
 
 [Flags]
@@ -116,6 +122,18 @@ internal static class FrameNames
         // The kernel, where every waiting thread's stack ends.
         "ntoskrnl", "ntkrnlmp", "hal", "win32k", "win32kbase", "win32kfull", "win32u",
     ];
+    /// <summary>What the desktop runtime waits through besides the modules above: itself, and on a thread with a message queue the calls that keep the queue served.</summary>
+    private static readonly string[] RuntimeWaitModules = ["clr", "user32", "combase", "ole32"];
+    /// <summary>
+    /// Framework types whose methods are the runtime's own services under a managed name. When one of them blocks
+    /// inside the runtime it is doing what it was asked (starting a thread, loading an assembly, collecting), not
+    /// waiting for a lock.
+    /// </summary>
+    private static readonly string[] RuntimeServices =
+    [
+        "System.Threading.Thread.", "System.GC.", "System.AppDomain.", "System.Environment.", "System.Reflection.", "System.RuntimeType", "System.Activator.",
+        "System.Runtime.InteropServices.", "System.Runtime.CompilerServices.RuntimeHelpers.", "System.Runtime.Remoting.",
+    ];
     private static readonly string[] FrameworkModules =
     [
         "System", "Microsoft", "mscorlib", "netstandard", "WindowsBase", "PresentationCore", "PresentationFramework", "PresentationUI", "ReachFramework",
@@ -142,6 +160,7 @@ internal static class FrameNames
 
     public static FrameRole Role(string key)
     {
+        if (key.EndsWith("SynchronizationContext.Wait", StringComparison.Ordinal) || key is "System.Threading.SynchronizationContext.WaitHelper" or "System.Threading.SynchronizationContext.InvokeWaitMethodHelper") return FrameRole.WaitRelay;
         if (key.Contains("IL_STUB", StringComparison.Ordinal) || key.StartsWith("dynamicClass.", StringComparison.Ordinal) || key.StartsWith("ILStubClass.", StringComparison.Ordinal)) return FrameRole.Stub;
         if (StartsWithAny(key, IdleOwners)) return FrameRole.IdleOwner;
         if (IsMessagePump(key)) return FrameRole.MessagePump;
@@ -178,6 +197,16 @@ internal static class FrameNames
         foreach (string name in ThreadStartModules) if (module.Equals(name, StringComparison.OrdinalIgnoreCase)) return true;
         return false;
     }
+
+    /// <summary>A native module the desktop runtime's own waits pass through. A wait that also passes through anything else is a call the runtime made for the program, such as one to a COM object.</summary>
+    public static bool IsRuntimeWaitModule(string module)
+    {
+        foreach (string name in RuntimeWaitModules) if (module.Equals(name, StringComparison.OrdinalIgnoreCase)) return true;
+        return IsThreadStartModule(module);
+    }
+
+    /// <summary>True for a framework method that is one of the runtime's services, which blocks inside the runtime for reasons of its own.</summary>
+    public static bool IsRuntimeService(string key) => StartsWithAny(key, RuntimeServices);
 
     /// <summary>An entry point: <c>Main</c>, or the method the compiler generates for top-level statements.</summary>
     public static bool IsEntryPoint(string key) => key.EndsWith(".Main", StringComparison.Ordinal) || key.EndsWith(".<Main>$", StringComparison.Ordinal) || key.EndsWith(".<Main>", StringComparison.Ordinal);

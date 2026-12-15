@@ -53,8 +53,8 @@ public sealed class EventTraceModelTests
 
         int run = Managed(builder, Native(builder, 0, "ntdll.dll", "kernel32.dll", "clr.dll"), [.. Start, "Desk.Importer.Run()"]);
         int sleep = Native(builder, Managed(builder, run, "System.Threading.Thread.Sleep(int32)"), "clr.dll", "KernelBase.dll", "ntdll.dll", "ntoskrnl.exe");
-        // The lock call was inlined, so no managed frame says what the wait is.
-        int save = Native(builder, Managed(builder, run, "Desk.Importer.Save()"), "clr.dll", "ntdll.dll", "ntoskrnl.exe");
+        // A call the runtime makes for the program, to a COM object in another process: no managed frame says what the wait is.
+        int save = Native(builder, Managed(builder, run, "Desk.Importer.Save()"), "clr.dll", "rpcrt4.dll", "ntdll.dll", "ntoskrnl.exe");
         for (int t = 0; t < 50; t++) { time.Ran(Worker); builder.AddSample(t, Worker, run, TraceThreadState.Running, 1); }
         time.SwitchedOut(Worker, 50, waiting: true, EtwThreadTime.DelayExecution);
         time.SwitchedIn(Worker, 150, sleep, true);
@@ -145,41 +145,117 @@ public sealed class EventTraceModelTests
     }
 
     [Fact]
-    public void AWaitTheRuntimeReportsAsContentionIsALockWait()
+    public void AMethodThatBlocksInsideTheRuntimeIsWaitingForALock()
     {
         var builder = new TraceModelBuilder { Measured = true, SampleIntervalMs = 1, DurationMs = 400 };
         var time = new EtwThreadTime(builder);
-        // The runtime enters a lock in its own native code: the stack of a lock wait has no frame that says so.
-        int save = Native(builder, Managed(builder, 0, "Desk.Importer.Save()"), "clr.dll", "ntoskrnl.exe");
-        int load = Native(builder, Managed(builder, 0, "Desk.Importer.Load()"), "clr.dll", "ntoskrnl.exe");
+        // The desktop runtime enters a lock in native code the compiler calls directly: no managed frame says so.
+        int save = Native(builder, Managed(builder, 0, "Desk.Importer.Save()"), "clr.dll", "KernelBase.dll", "ntdll.dll", "ntoskrnl.exe");
+        int load = Native(builder, Managed(builder, 0, "Desk.Importer.Load()"), "clr.dll", "ntdll.dll", "ntoskrnl.exe");
         time.Ran(1);
-        // Announced: the runtime says when the wait for the lock starts and when it ends.
-        time.Contending(1);
+        // A wait the runtime reports: it has an event of its own, and is none of the waits returned below.
+        time.Contending(1, true);
         time.SwitchedOut(1, 10, waiting: true, UserRequest);
         time.SwitchedIn(1, 90, save, true);
-        Assert.Null(time.Contended(1, 90.1));
-        // Not announced, which is what the desktop runtime does for a lock nobody waited for before: only the end is reported.
-        // The lock went to another thread first, so the thread waited twice, and lost its processor in between.
+        time.Contending(1, false);
+        // A wait it does not report. The lock went to another thread first, so the thread waited twice, losing its processor in between: one wait.
         time.SwitchedOut(1, 100, waiting: true, UserRequest);
         time.SwitchedIn(1, 130, load, true);
-        time.SwitchedOut(1, 131, waiting: false, 0);
-        time.SwitchedIn(1, 132, load, true);
-        time.SwitchedOut(1, 133, waiting: true, UserRequest);
+        time.SwitchedOut(1, 130.2, waiting: false, 0);
+        time.SwitchedIn(1, 130.5, load, true);
+        time.SwitchedOut(1, 130.6, waiting: true, UserRequest);
         time.SwitchedIn(1, 150, load, true);
-        Assert.Equal((100, 150, builder.WaitStack(load)), time.Contended(1, 150.2));
-        // A wait that ended long before the report, or at another place than the wait just before the report, was for something else.
-        time.SwitchedOut(1, 160, waiting: true, UserRequest);
-        time.SwitchedIn(1, 200, load, true);
-        Assert.Null(time.Contended(1, 260));
-        time.SwitchedOut(1, 300, waiting: true, UserRequest);
-        time.SwitchedIn(1, 320, save, true);
-        time.SwitchedOut(1, 330, waiting: true, UserRequest);
-        time.SwitchedIn(1, 335, load, true);
-        Assert.Equal((330, 335, builder.WaitStack(load)), time.Contended(1, 335));
-        time.Complete();
+        // The same place later is another wait.
+        time.SwitchedOut(1, 200, waiting: true, UserRequest);
+        time.SwitchedIn(1, 220, load, true);
+        // The runtime suspended the thread to collect garbage: it waits inside the runtime in the middle of a method, and that is no lock.
+        time.Paused(300, 340);
+        time.SwitchedOut(1, 301, waiting: true, UserRequest);
+        time.SwitchedIn(1, 341, load, true);
+        // Neither is a wait Windows says is a sleep.
+        time.SwitchedOut(1, 350, waiting: true, EtwThreadTime.DelayExecution);
+        time.SwitchedIn(1, 360, load, true);
+        int waited = builder.WaitStack(load);
+        Assert.Equal("Desk.Importer.Load()", builder.FrameName(builder.Stacks.Frame(waited)));
+        Assert.Equal(new[] { (1, 100d, 150d, waited), (1, 200d, 220d, waited) }, time.Complete());
         var thread = Assert.Single(builder.Build().Threads);
-        Assert.Equal((80 + 30 + 17 + 5, 40 + 20, 1), (Math.Round(thread.StateMs[(int)TraceThreadState.Lock]), Math.Round(thread.StateMs[(int)TraceThreadState.Waiting]), Math.Round(thread.StateMs[(int)TraceThreadState.Running])));
+        Assert.Equal((80 + 30 + 19 + 20, 40, 10), (Math.Round(thread.StateMs[(int)TraceThreadState.Lock]), Math.Round(thread.StateMs[(int)TraceThreadState.Waiting]), Math.Round(thread.StateMs[(int)TraceThreadState.Sleep])));
     }
+
+    [Fact]
+    public void WhatBlocksInsideTheRuntimeForAnotherReasonIsNotTakenForALock()
+    {
+        var builder = new TraceModelBuilder();
+        int click = Managed(builder, 0, "Desk.MainWindow.OnClick(class System.Object,class System.Windows.RoutedEventArgs)");
+        Assert.True(builder.BlocksInRuntime(Native(builder, click, "clr.dll", "KernelBase.dll", "ntdll.dll", "ntoskrnl.exe")));
+        // A synchronized method of the framework is entered the same way.
+        Assert.True(builder.BlocksInRuntime(Native(builder, Managed(builder, click, "System.IO.TextWriter+SyncTextWriter.WriteLine(class System.String)"), "clr.dll", "ntoskrnl.exe")));
+        // A native function the program called through a stub waits for itself.
+        Assert.False(builder.BlocksInRuntime(Native(builder, Managed(builder, click, "DomainBoundILStubClass.IL_STUB_PInvoke(int)"), "kernel32.dll", "ntoskrnl.exe")));
+        // A call to a COM object passes through the runtime and then leaves it.
+        Assert.False(builder.BlocksInRuntime(Native(builder, click, "clr.dll", "combase.dll", "rpcrt4.dll", "ntdll.dll", "ntoskrnl.exe")));
+        // The runtime's services under a managed name block for reasons of their own: starting a thread, waiting for finalizers.
+        Assert.False(builder.BlocksInRuntime(Native(builder, Managed(builder, click, "System.Threading.Thread.Start()"), "clr.dll", "ntoskrnl.exe")));
+        Assert.False(builder.BlocksInRuntime(Native(builder, Managed(builder, click, "System.GC.WaitForPendingFinalizers()"), "clr.dll", "ntoskrnl.exe")));
+        Assert.False(builder.BlocksInRuntime(Native(builder, 0, "ntdll.dll", "clr.dll", "ntoskrnl.exe")));
+        Assert.False(builder.BlocksInRuntime(click));
+    }
+
+    [Fact]
+    public void AWaitThatASynchronizationContextCarriesOutIsNamedByTheCodeThatWaits()
+    {
+        var builder = new TraceModelBuilder { Measured = true, SampleIntervalMs = 1, DurationMs = 400 };
+        var time = new EtwThreadTime(builder);
+        string[] relay = ["System.Threading.SynchronizationContext.InvokeWaitMethodHelper(class System.Threading.SynchronizationContext,native int[],bool,int32)", "System.Windows.Threading.DispatcherSynchronizationContext.Wait(native int[],bool,int32)"];
+        string[] pumping = ["clr.dll", "combase.dll", "user32.dll", "win32u.dll", "ntoskrnl.exe"];
+        int click = Managed(builder, Managed(builder, 0, Loop), "Desk.MainWindow.OnClick(class System.Object,class System.Windows.RoutedEventArgs)");
+        // A dispatcher's context asks to be told of waits. The runtime then has the context do the waiting, which keeps
+        // the window's messages served meanwhile: Windows sees a thread waiting for a message, as an idle one does.
+        int result = Managed(builder, click, "System.Threading.Tasks.Task.Wait()", "System.Threading.Tasks.Task.InternalWait(int32,value class System.Threading.CancellationToken)",
+            "System.Threading.Tasks.Task.SpinThenBlockingWait(int32,value class System.Threading.CancellationToken)", "System.Threading.ManualResetEventSlim.Wait(int32,value class System.Threading.CancellationToken)");
+        int onTask = Native(builder, Managed(builder, Native(builder, result, "clr.dll"), relay), pumping);
+        int onLock = Native(builder, Managed(builder, Native(builder, click, "clr.dll"), relay), pumping);
+        // With its message processing switched off, the dispatcher waits through a native function instead.
+        int unpumped = Native(builder, Managed(builder, Native(builder, click, "clr.dll"), [.. relay, "DomainBoundILStubClass.IL_STUB_PInvoke(int32,native int[],bool,int32,bool)"]), "KernelBase.dll", "ntdll.dll", "ntoskrnl.exe");
+        Assert.Equal(TraceThreadState.BlockedOnTask, builder.WaitKind(onTask));
+        Assert.Null(builder.WaitKind(onLock));
+        Assert.True(builder.BlocksInRuntime(onLock));
+        Assert.True(builder.BlocksInRuntime(unpumped));
+        // The time is the method's that waits: how the wait was carried out is not part of its stack.
+        Assert.Equal(result, builder.WaitStack(onTask));
+        Assert.Equal(click, builder.WaitStack(onLock));
+        Assert.Equal(click, builder.WaitStack(unpumped));
+
+        time.Ran(Ui);
+        time.SwitchedOut(Ui, 10, waiting: true, EtwThreadTime.WrUserRequest);
+        time.SwitchedIn(Ui, 110, onTask, true);
+        time.SwitchedOut(Ui, 120, waiting: true, EtwThreadTime.WrUserRequest);
+        time.SwitchedIn(Ui, 180, onLock, true);
+        Assert.Equal(new[] { (Ui, 120d, 180d, click) }, time.Complete());
+        var thread = Assert.Single(builder.Build().Threads);
+        Assert.Equal((100, 60, 0), (Math.Round(thread.StateMs[(int)TraceThreadState.BlockedOnTask]), Math.Round(thread.StateMs[(int)TraceThreadState.Lock]), Math.Round(thread.StateMs[(int)TraceThreadState.Idle])));
+
+        // A recording of modern .NET has the managed frames only, with the method that makes the operating system's call innermost.
+        var modern = new TraceModelBuilder();
+        string[] blocked = ["Desk.MainWindow.OnClick(class System.Object,class System.Windows.RoutedEventArgs)", "System.Threading.Tasks.Task.Wait()", "System.Threading.Tasks.Task.InternalWait(int32,value class System.Threading.CancellationToken)",
+            "System.Threading.Tasks.Task.SpinThenBlockingWait(int32,value class System.Threading.CancellationToken)", "System.Threading.ManualResetEventSlim.Wait(int32,value class System.Threading.CancellationToken)", "System.Threading.Monitor.Wait(class System.Object,int32)"];
+        string[] carried = ["System.Threading.SynchronizationContext.InvokeWaitMethodHelper(class System.Threading.SynchronizationContext,native int[],bool,int32)", "System.Windows.Threading.DispatcherSynchronizationContext.Wait(native int[],bool,int32)",
+            "System.Threading.SynchronizationContext.WaitHelper(native int[],bool,int32)", "System.Threading.WaitHandle.WaitMultipleIgnoringSyncContext(value class System.ReadOnlySpan`1<native int>,bool,int32)"];
+        Assert.Equal(TraceThreadState.BlockedOnTask, modern.WaitKind(modern.Stack("Desk", [.. blocked, .. carried])));
+        Assert.Equal(TraceThreadState.Lock, modern.WaitKind(modern.Stack("Desk", [blocked[0], "System.Threading.Monitor.ReliableEnter(class System.Object,bool&)", .. carried])));
+    }
+
+    [Theory]
+    [InlineData("4.8.4718.0", "V 4.0.30319.0", ".NET Framework 4.8 (4.8.4718.0)")]
+    [InlineData("4.8.9232.0 built by: NET481REL1LAST_C", "V 4.0.30319.0", ".NET Framework 4.8 (4.8.9232.0)")]
+    [InlineData("4.7.3062.0", "", ".NET Framework 4.7 (4.7.3062.0)")]
+    // Every release from 4.0 to 4.5.2 carries the same number.
+    [InlineData("4.0.30319.34209", "V 4.0.30319.0", ".NET Framework 4")]
+    [InlineData(null, "V 4.0.30319.0", ".NET Framework 4")]
+    [InlineData("", "v2.0.50727", ".NET Framework 2.0 to 3.5")]
+    [InlineData(null, "", ".NET Framework")]
+    public void TheDesktopRuntimeIsNamedByTheReleaseItsFileCarries(string? fileVersion, string runtimeVersion, string expected) =>
+        Assert.Equal(expected, TraceFileReader.DesktopRuntimeName(fileVersion, runtimeVersion));
 
     [Fact]
     public void AModuleIsSpelledAsTheRuntimeReportsItsFile()

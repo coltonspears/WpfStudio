@@ -83,7 +83,7 @@ internal sealed partial class TraceAnalysis
         {
             limits.Add("Windows recorded this trace: Running and Native are time a thread had a processor, in managed code and in native code, and each wait is as long as the thread was off the processor. What a wait was for is inferred from the frames it was in.");
             limits.Add("Native code appears as the module it is in ([native code in clr.dll]), not as a function: no symbol files are read.");
-            limits.Add("A thread that stayed blocked from before the recording until it ended does not appear: Windows reports where a thread waited when it runs again.");
+            limits.Add("A wait that had not ended when the recording stopped is not counted, so a thread that was blocked the whole time does not appear: Windows reports where a thread waited when it runs again.");
         }
         else
         {

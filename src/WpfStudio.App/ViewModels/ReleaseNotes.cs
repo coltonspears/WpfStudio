@@ -8,6 +8,13 @@ public static class ReleaseNoteCatalog
 {
     public static IReadOnlyList<ReleaseNote> All { get; } =
     [
+        new("Unreleased", "Performance profiler for .NET Framework",
+        [
+            "The performance profiler now records .NET Framework applications too, with Windows event tracing: the same timeline, flame graph, call tree, hot spots, events and findings, and the same tools for coding agents. Recordings are standard .etl files, and .etl files from PerfView open as well.",
+            "Windows lets only an administrator record this way, so WpfStudio has to be started as administrator for it. A process you cannot record yet says so in the process list.",
+            "In these traces the time a thread spent on a processor and the time it waited are both measured. Code outside .NET is shown by its module, as [native code in clr.dll].",
+            "Settings > Agents (MCP) shows the setup text for Cursor and VS Code as it should be pasted, instead of escaped characters.",
+        ]),
         new("Unreleased", "Performance profiler, and tools for coding agents",
         [
             "Tools > Performance profiler records a running .NET application, or starts one to capture its startup, and shows where the time went. The process is not paused, and recordings are standard .nettrace files.",

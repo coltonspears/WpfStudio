@@ -44,6 +44,7 @@ public sealed class EventTraceRecordingTests(ITestOutputHelper output) : IDispos
         Assert.EndsWith(".etl", started.Path, StringComparison.Ordinal);
         Assert.Contains("already being recorded", (await Assert.ThrowsAsync<InvalidOperationException>(() => engine.StartRecordingAsync(new(_directory, fixture.Process.Id)))).Message);
         await fixture.CommandAsync("run");
+        await fixture.CommandAsync("locks");
         // The desktop runtime publishes no counters; the recording shows what Windows knows about the process.
         var status = await WaitForAsync(() => engine.GetRecordingStatusAsync(started.RecordingId), s => s.Counters.Count > 0 && s.BytesWritten > 0);
         Assert.Contains(status.Counters, c => c.Name == "cpu-usage");
@@ -100,23 +101,41 @@ public sealed class EventTraceRecordingTests(ITestOutputHelper output) : IDispos
         var everything = await engine.GetHotSpotsAsync(new(id, new(States: TraceStates.All), Sort: "inclusive", Take: 2000));
         Assert.Contains(everything.Items, s => s.Method == "[native code in clr.dll]" && s.Module == "clr" && !s.IsUserCode);
 
-        // What the threads waited for, from the context switches Windows logged.
+        // What the threads waited for, from the context switches Windows logged. The lock of Inventory is waited for
+        // three times (120, 60 and 60 ms) and the one of the thread with a synchronization context once (60 ms).
         double State(TraceThreadState state) => summary.States.Single(s => s.State == state).Ms;
-        Assert.InRange(State(TraceThreadState.Lock), 70, 300);
-        Assert.InRange(State(TraceThreadState.Sleep), 300, 900);
-        Assert.InRange(State(TraceThreadState.BlockedOnTask), 100, 500);
+        Assert.InRange(State(TraceThreadState.Lock), 240, 520);
+        Assert.InRange(State(TraceThreadState.Sleep), 450, 1100);
+        Assert.InRange(State(TraceThreadState.BlockedOnTask), 150, 600);
         var wall = await engine.GetCallTreeAsync(new(id, new(States: TraceStates.Sleep, UserCodeOnly: true), Depth: 6));
         Assert.Contains(wall.Nodes, n => n.Method == "WpfStudio.TraceWorkload.Inventory.Nap(int)" && n.Self is > 60 and < 250);
         // Without the 'user code only' fold, the time of a wait is the method's that waits.
         var sleeps = await engine.GetHotSpotsAsync(new(id, new(States: TraceStates.Sleep)));
         Assert.StartsWith("System.Threading.Thread.Sleep(", sleeps.Items[0].Method, StringComparison.Ordinal);
 
-        // Events the runtime measured exactly.
-        var contention = (await engine.GetEventsAsync(new(id, TraceEventKind.Contention, Sort: "duration"))).Items[0];
+        // Every wait for a lock is an event, whether the runtime reported it or only the place of the wait gave it away:
+        // the desktop runtime enters a lock without a managed frame, and does not report the first wait for one.
+        var contentions = (await engine.GetEventsAsync(new(id, TraceEventKind.Contention, Sort: "duration"))).Items;
+        var contention = contentions[0];
         Assert.Equal("Lock taken in Inventory.WaitForStock", contention.Title);
         Assert.InRange(contention.DurationMs, 80, 400);
         var waiting = await engine.GetEventAsync(new(id, contention.EventId));
         Assert.Contains(waiting.Stack, f => f.Method == "WpfStudio.TraceWorkload.Inventory.Contend(int)");
+        Assert.Equal("WpfStudio.TraceWorkload.Inventory.WaitForStock()", waiting.Stack[0].Method);
+        Assert.Equal(3, contentions.Count(c => c.Title == "Lock taken in Inventory.WaitForStock" && c.DurationMs is > 35 and < 250));
+        Assert.Equal(summary.Totals.ContentionCount, contentions.Count);
+
+        // A thread whose synchronization context does its waiting, as a WPF dispatcher's does for the UI thread: what
+        // it is blocked on is read through the context's frames, and the time is the method's that waits.
+        var relayed = Assert.Single(summary.Threads, t => t.Name == "Thread: RelaySynchronizationContext.Run");
+        var onTask = await engine.GetHotSpotsAsync(new(id, new(ThreadIds: [relayed.ThreadId], States: TraceStates.BlockedOnTask), Sort: "inclusive"));
+        Assert.Contains(onTask.Items, s => s.Method == "WpfStudio.TraceWorkload.RelaySynchronizationContext.AwaitBlocking(int)" && s.Inclusive is > 40 and < 200);
+        var onLock = await engine.GetHotSpotsAsync(new(id, new(ThreadIds: [relayed.ThreadId], States: TraceStates.Lock)));
+        Assert.Equal("WpfStudio.TraceWorkload.RelaySynchronizationContext.Enter(int)", onLock.Items[0].Method);
+        Assert.InRange(onLock.Items[0].Self, 40, 200);
+        Assert.Contains(contentions, c => c.Title == "Lock taken in RelaySynchronizationContext.Enter" && c.DurationMs is > 35 and < 250);
+        var blocked = await engine.GetHotSpotsAsync(new(id, new(ThreadIds: [relayed.ThreadId], States: TraceStates.Wall & ~TraceStates.Active), Take: 200));
+        Assert.DoesNotContain(blocked.Items, s => s.Method.Contains("SynchronizationContext.Wait", StringComparison.Ordinal) || s.Method.Contains("InvokeWaitMethodHelper", StringComparison.Ordinal));
         var thrown = await engine.GetEventGroupsAsync(new(id, TraceEventKind.Exception));
         Assert.Equal(("System.InvalidOperationException", 25), (Assert.Single(thrown.Items).Title, thrown.Items[0].Count));
         Assert.StartsWith("Order line", (await engine.GetEventAsync(new(id, thrown.Items[0].LongestEventId))).Event.Detail, StringComparison.Ordinal);
@@ -159,8 +178,8 @@ public sealed class EventTraceRecordingTests(ITestOutputHelper output) : IDispos
         Assert.Contains(flame.Frames, f => f.Method == "WpfStudio.TraceWorkload.Orders.Checkout(int)");
 
         // The recording is an ordinary .etl file: a copy opens as the same trace, with nobody saying which process it is of.
-        Assert.Contains("not an EventPipe recording", (await Assert.ThrowsAsync<ArgumentException>(() => engine.ExportAsync(new(id, Path.Combine(_directory, "copy", "run.nettrace"))))).Message);
-        string copy = await engine.ExportAsync(new(id, Path.Combine(_directory, "copy", "run.etl"), "recording"));
+        Assert.Contains("not an EventPipe recording", (await Assert.ThrowsAsync<ArgumentException>(() => engine.ExportAsync(new(id, Path.Combine(_directory, "copy", "run.nettrace"), "nettrace")))).Message);
+        string copy = await engine.ExportAsync(new(id, Path.Combine(_directory, "copy", "run.etl")));
         var reopened = await engine.OpenTraceAsync(copy);
         Assert.Equal((summary.ProcessId, summary.SampleCount), (reopened.ProcessId, reopened.SampleCount));
         var comparison = await engine.CompareAsync(new(id, reopened.SessionId, new(UserCodeOnly: true)));
@@ -290,6 +309,9 @@ public sealed class EventTraceRecordingTests(ITestOutputHelper output) : IDispos
             text.AppendLine($"Hot spots ({states}), {spots.Total:N0} {spots.Unit}:");
             foreach (var spot in spots.Items) text.AppendLine($"  {spot.Inclusive,8:N0} {spot.Self,8:N0}  {spot.Method} [{spot.Module}]{(spot.IsUserCode ? " *" : "")}");
         }
+        text.AppendLine("Lock waits:");
+        foreach (var wait in (await engine.GetEventsAsync(new(summary.SessionId, TraceEventKind.Contention))).Items)
+            text.AppendLine($"  {wait.TimeMs,8:N1} {wait.DurationMs,7:N1} ms thread {wait.ThreadId}  {wait.Title}  {(wait.Detail.Length > 60 ? wait.Detail[..60] : wait.Detail)}");
         var events = await engine.GetEventGroupsAsync(new(summary.SessionId, Take: 60));
         text.AppendLine("Events:");
         foreach (var group in events.Items) text.AppendLine($"  {group.Kind} x{group.Count} {group.TotalMs:N0} ms  {group.Title}");

@@ -235,9 +235,41 @@ internal sealed class TraceModelBuilder
     public int WaitStack(int node)
     {
         if (!_managedNodes.Contains(node)) return node;
+        // A synchronization context that does the waiting for the runtime is part of how the wait is carried out too.
+        int relay = 0;
+        for (int current = node; current != 0; current = _stacks.Parent(current))
+        {
+            var role = _frames[_stacks.Frame(current)].Role;
+            if (role == FrameRole.WaitRelay) relay = current;
+            else if (role is not (FrameRole.Native or FrameRole.Stub)) break;
+        }
+        if (relay != 0) node = _stacks.Parent(relay);
         int called = 0;
         while (node != 0 && IsNative(_stacks.Frame(node))) (called, node) = (node, _stacks.Parent(node));
-        return called != 0 && _frames[_stacks.Frame(node)].Role == FrameRole.Stub ? called : node;
+        return relay == 0 && called != 0 && _frames[_stacks.Frame(node)].Role == FrameRole.Stub ? called : node;
+    }
+
+    /// <summary>
+    /// True when the method that waits called straight into the desktop runtime and the runtime itself blocked: no
+    /// wait method in between, no stub to a native function, and nothing but the runtime and Windows between the
+    /// method and the wait. That is what entering a lock another thread holds looks like, because the desktop runtime
+    /// enters a lock in native code the compiler calls directly. It is also what waiting for the runtime's own locks
+    /// looks like, as when another thread is running the static constructor this one needs.
+    /// </summary>
+    public bool BlocksInRuntime(int node)
+    {
+        int inner = 0;
+        bool runtimeOnly = true;
+        for (int current = node; current > 0; current = _stacks.Parent(current))
+        {
+            var frame = _frames[_stacks.Frame(current)];
+            if (frame.Role == FrameRole.Native) { runtimeOnly &= FrameNames.IsRuntimeWaitModule(frame.Module); inner = current; continue; }
+            // What a context that relays the wait calls is its own business: only the frames between it and the waiting method count.
+            if (frame.Role is FrameRole.Stub or FrameRole.WaitRelay) { runtimeOnly = true; inner = current; continue; }
+            return inner != 0 && runtimeOnly && _frames[_stacks.Frame(inner)] is { Role: FrameRole.Native } called
+                && called.Module.Equals("clr", StringComparison.OrdinalIgnoreCase) && !FrameNames.IsRuntimeService(frame.Key);
+        }
+        return false;
     }
 
     public int Stack(int parent, int frame) => _stacks.Intern(parent, frame);
@@ -380,10 +412,10 @@ internal sealed class TraceModelBuilder
         bool first = true, task = false, lockEnter = false;
         var result = (TraceThreadState?)null;
         int scanned = 0;
-        for (int current = node; current > 0 && scanned < 12; current = _stacks.Parent(current))
+        for (int current = node; current > 0 && scanned < 16; current = _stacks.Parent(current))
         {
             var frame = _frames[_stacks.Frame(current)];
-            if (frame.Role is FrameRole.Stub or FrameRole.Native) continue;
+            if (frame.Role is FrameRole.Stub or FrameRole.Native or FrameRole.WaitRelay) continue;
             scanned++;
             if (first) { leaf = frame.Role; first = false; }
             if (frame.Role is FrameRole.IdleOwner or FrameRole.MessagePump) { result = TraceThreadState.Idle; break; }

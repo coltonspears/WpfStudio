@@ -45,13 +45,13 @@ Tools are sorted into three levels, and a tool you have not allowed is not offer
 
 | Tool | Level | What it does |
 | --- | --- | --- |
-| `trace_list_processes` | Read | The running .NET processes that can be recorded |
-| `trace_start` | Control (Launch when given a `program`) | Start recording a process, or start a program under the profiler |
+| `trace_list_processes` | Read | The running .NET processes that can be recorded, each with its runtime: modern .NET or .NET Framework |
+| `trace_start` | Control (Launch when given a `program`) | Start recording a process, or start a program under the profiler. A .NET Framework process needs WpfStudio to run as administrator, and the tool says so when it does not |
 | `trace_status` | Read | How a running recording is doing, with the runtime's latest counters |
 | `trace_stop` | Control | Stop, read the trace and return its overview |
 | `trace_discard` | Control | Stop and delete what was recorded |
 | `trace_list` | Read | Recordings in progress and open traces, including the ones you made in the workbench |
-| `trace_open` / `trace_close` | Control | Open a `.nettrace` file; free an open trace |
+| `trace_open` / `trace_close` | Control | Open a `.nettrace` or `.etl` file; free an open trace |
 | `trace_summary` | Read | Headline numbers, what the threads were doing, the findings with their evidence, the heaviest call path and what the trace cannot show |
 | `trace_hot_spots` | Read | Methods by own or total time, allocations, lock waits or exceptions |
 | `trace_call_tree` | Read | The call tree below any node, to a depth, above a share |
@@ -59,7 +59,7 @@ Tools are sorted into three levels, and a tool you have not allowed is not offer
 | `trace_timeline` | Read | Each thread's state over time as one character per slice, CPU per slice and the longest events |
 | `trace_events` / `trace_event_groups` / `trace_event` | Read | Exact events by kind, in pages; grouped with count, total, average, 95th percentile and worst; one event with its stack and properties |
 | `trace_compare` | Read | What got slower or faster between two traces |
-| `trace_export` | Control | Write a trace as speedscope JSON or `.nettrace` into the trace folder |
+| `trace_export` | Control | Write a trace into the trace folder as speedscope JSON, or as a copy of the recording (`.nettrace`, or `.etl` for .NET Framework) |
 
 ### Memory profiler
 
