@@ -74,7 +74,8 @@ internal static class McpClientExtensions
         if (!Schemas.TryGetValue(client, out var schemas))
         {
             schemas = (await client.ListToolsAsync()).ToDictionary(t => t.Name, t => t.ProtocolTool.OutputSchema);
-            Schemas.Add(client, schemas);
+            // Calls made together each find nothing cached and each ask; the lists are the same, so whichever is first stays.
+            Schemas.TryAdd(client, schemas);
         }
         Conforms(structured, schemas[tool] ?? throw new Xunit.Sdk.XunitException(tool + " has no output schema."), tool);
         // Numbers are rounded for the reader: nothing like 600.9835361242294.

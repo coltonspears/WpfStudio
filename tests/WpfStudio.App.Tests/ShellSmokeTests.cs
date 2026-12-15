@@ -1481,6 +1481,9 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
                 await Task.Delay(25, deadline.Token);
             }
             Assert.False(model.IsPicking);
+            // While picking, the view model refreshes on a timer of its own. When that refresh is the one that sees the pick,
+            // the refresh above returns at once, and nothing here has yet waited for the picked element to be read.
+            while (!model.LayoutDetails.Available && !deadline.IsCancellationRequested) await Task.Delay(25);
             model.SelectedTabIndex = 2;
             await Idle();
             var inspectionContent = (FrameworkElement)manager.Layout.Descendents().OfType<LayoutAnchorable>().Single(t => t.ContentId == "LiveInspection").Content;
