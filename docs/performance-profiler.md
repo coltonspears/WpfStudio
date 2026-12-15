@@ -4,7 +4,7 @@ Open **Tools > Performance profiler…**, or find **Performance profiler** in th
 
 It is the execution-time counterpart of the [memory profiler](memory-profiler.md), and the fourth stage of the [profiling suite](profiling-suite-design.md). It is a different thing from [performance tracing](performance-tracing.md), which is WpfStudio measuring itself.
 
-**Status: built on 2026-12-15 without a Windows machine.** Recording and analysis are tested natively against a real .NET process. The workbench was drawn by WPF on the .NET 10 Windows desktop runtime under Wine, from recordings of that process, which is where the pictures below come from. Nothing here has run on Windows yet. See [VALIDATION.md](../VALIDATION.md#performance-profiler-and-mcp-server-2026-12-15).
+**Status: built on 2026-12-15 in a Linux container, then run on Windows by CI.** Recording, analysis and the worker are tested against a real .NET process, on Linux and on `windows-latest`, where the shell smoke test also records through the workbench in the real window. Nobody has used the workbench by hand yet, and attaching to a WPF application is untested. The pictures below were drawn by WPF under Wine from recordings of the test fixture. See [VALIDATION.md](../VALIDATION.md#performance-profiler-and-mcp-server-2026-12-15).
 
 ![The overview of a recording: the thread timeline, headline numbers, what the threads were doing and the findings](images/performance/overview.png)
 
@@ -151,5 +151,7 @@ Not built: .NET Framework and native processes (they need ETW, which needs eleva
 ## Validation
 
 `WpfStudio.Profiling.Tests` records `WpfStudio.TraceWorkload`, a fixture program that burns CPU in a known method, recurses, blocks on a task, contends a lock, sleeps, throws, allocates and emits spans, and checks that each shows up where it should: the hot method and its callers, the states of the main thread, the findings, exact event durations, allocation stacks, the comparison of two runs and the speedscope export. It also covers the model on hand-built samples, frame naming, and the worker and its client end to end.
+
+`WpfStudio.App.Tests`, the shell smoke test, records the same fixture through the workbench in the real window with the real worker, and opens the overview, hot spots, the flame graph, the call tree and the events.
 
 `WpfStudio.Shell.Tests` covers the workbench's view model against a scripted profiler: what is asked for and when, how the filters reach every view, the method inspector, findings as navigation, recordings started by an agent, comparison and export.

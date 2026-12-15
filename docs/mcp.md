@@ -4,7 +4,7 @@ WpfStudio can serve its own tools to a coding agent over the [Model Context Prot
 
 The server is **off until you turn it on**, listens on this computer only, and answers only requests that carry its token.
 
-**Status: built on 2026-12-15 without a Windows machine.** The server and its tools are tested natively through real HTTP requests, with a real profiling worker and a real recorded process behind them. The settings page, the token store and the server inside the application's own composition ran on the .NET 10 Windows desktop runtime under Wine. Nothing here has run on Windows yet, and no third-party client has been connected to it. See [VALIDATION.md](../VALIDATION.md#performance-profiler-and-mcp-server-2026-12-15).
+**Status: built on 2026-12-15 in a Linux container, then run on Windows by CI.** The server and its tools are tested through real HTTP requests, with a real profiling worker and a real recorded process behind them, on Linux and on `windows-latest`. The token store and the server inside the application's own composition are tested there too, and the shell smoke test shows the settings page. No third-party client has been connected to it yet. See [VALIDATION.md](../VALIDATION.md#performance-profiler-and-mcp-server-2026-12-15).
 
 ![Settings, Agents (MCP): the server running, its address and token, what an agent may do, and the setup text for a client](images/mcp/agents-settings.png)
 
