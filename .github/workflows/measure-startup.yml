@@ -9,7 +9,7 @@ on:
     inputs:
       base:
         description: Packages to compare this branch with, as Name=commit separated by commas, or none.
-        default: Main=origin/main,Marks=d30b3d5
+        default: Main=origin/main,Marks=d30b3d5,First=fa23326
       rounds:
         description: Starts of each package.
         default: '9'
@@ -30,7 +30,7 @@ concurrency:
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
-  BASE: ${{ github.event_name == 'workflow_dispatch' && inputs.base || 'Main=origin/main,Marks=d30b3d5' }}
+  BASE: ${{ github.event_name == 'workflow_dispatch' && inputs.base || 'Main=origin/main,Marks=d30b3d5,First=fa23326' }}
   ROUNDS: ${{ inputs.rounds || '9' }}
   RECORD: ${{ inputs.record || 'Marks,After' }}
 
