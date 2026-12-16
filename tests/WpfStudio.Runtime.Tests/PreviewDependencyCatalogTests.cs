@@ -84,6 +84,65 @@ public sealed class PreviewDependencyCatalogTests : IDisposable
         Assert.DoesNotContain(PreviewDependencyCatalog.Read(request).Assets, asset => asset.Source.StartsWith(lib, StringComparison.OrdinalIgnoreCase));
     }
 
+    [Fact]
+    public void SymbolDirectoriesAreSearchedInTheirOrderAndTheirLibrariesAreWatchedNotStaged()
+    {
+        string vendor = Directory.CreateDirectory(Path.Combine(_root, "vendor")).FullName;
+        string controls = Directory.CreateDirectory(Path.Combine(_root, "controls")).FullName;
+        string hinted = Directory.CreateDirectory(Path.Combine(_root, "lib")).FullName;
+        string library = Path.Combine(vendor, "Vendor.Core.dll");
+        File.WriteAllText(library, "core");
+        string nested = Path.Combine(Directory.CreateDirectory(Path.Combine(vendor, "nested")).FullName, "Deep.dll");
+        File.WriteAllText(nested, "deep");
+        var request = Fixture() with
+        {
+            References = new([], [hinted], []),
+            // A trailing separator, a share, a relative path, a folder that is not there, the HintPath folder and a repeat.
+            SymbolDirectories = [vendor + Path.DirectorySeparatorChar, @"\\server\share", "relative", Path.Combine(_root, "absent"), hinted, controls, vendor.ToUpperInvariant()]
+        };
+        Assert.Equal([vendor, controls], PreviewDependencyCatalog.SymbolDirectories(request));
+        Assert.Empty(PreviewDependencyCatalog.SymbolDirectories(Fixture()));
+
+        // A library is copied from a symbol directory only when the host asks for it, so nothing there can shadow the project's own.
+        var catalog = PreviewDependencyCatalog.Read(request);
+        Assert.DoesNotContain(catalog.Assets, asset => asset.Source.StartsWith(vendor, StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(library, catalog.Inputs);
+        Assert.DoesNotContain(nested, catalog.Inputs);
+        Assert.Equal([library], PreviewDependencyCatalog.Libraries(vendor));
+        Assert.Empty(PreviewDependencyCatalog.Libraries(Path.Combine(_root, "absent")));
+    }
+
+    [Fact]
+    public void AChangeInASymbolDirectoryOrToTheSearchOrderChangesTheFingerprint()
+    {
+        string vendor = Directory.CreateDirectory(Path.Combine(_root, "vendor")).FullName;
+        string controls = Directory.CreateDirectory(Path.Combine(_root, "controls")).FullName;
+        File.WriteAllText(Path.Combine(vendor, "Vendor.dll"), "built");
+        var request = Fixture();
+        string unlisted = PreviewDependencyCatalog.Read(request).Fingerprint();
+        var listed = request with { SymbolDirectories = [vendor, controls] };
+        string fingerprint = PreviewDependencyCatalog.Read(listed).Fingerprint();
+        Assert.NotEqual(unlisted, fingerprint);
+        Assert.Equal(fingerprint, PreviewDependencyCatalog.Read(listed).Fingerprint());
+
+        // The earlier folder's copy of a library is the one loaded, and a folder with nothing in it yet is still searched.
+        Assert.NotEqual(fingerprint, PreviewDependencyCatalog.Read(request with { SymbolDirectories = [controls, vendor] }).Fingerprint());
+        Assert.NotEqual(fingerprint, PreviewDependencyCatalog.Read(request with { SymbolDirectories = [vendor] }).Fingerprint());
+
+        File.WriteAllText(Path.Combine(vendor, "Vendor.dll"), "built again, and longer");
+        string rebuilt = PreviewDependencyCatalog.Read(listed).Fingerprint();
+        Assert.NotEqual(fingerprint, rebuilt);
+        File.WriteAllText(Path.Combine(controls, "Controls.dll"), "added");
+        Assert.NotEqual(rebuilt, PreviewDependencyCatalog.Read(listed).Fingerprint());
+
+        // A listed folder that is not there changes nothing until it is.
+        string absent = Path.Combine(_root, "absent");
+        var waiting = request with { SymbolDirectories = [absent] };
+        Assert.Equal(unlisted, PreviewDependencyCatalog.Read(waiting).Fingerprint());
+        Directory.CreateDirectory(absent);
+        Assert.NotEqual(unlisted, PreviewDependencyCatalog.Read(waiting).Fingerprint());
+    }
+
     private PreviewRequest Fixture(string? runtimePath = null)
     {
         Assert.Equal(Architecture.X64, RuntimeInformation.ProcessArchitecture);

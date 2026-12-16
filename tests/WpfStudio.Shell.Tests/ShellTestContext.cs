@@ -121,6 +121,10 @@ internal sealed class FakeDialogs : IFileDialogService, IUserDialogService
     public Queue<bool> Confirmations { get; } = new();
     public Queue<string?> Prompts { get; } = new();
     public Queue<string?> SavePaths { get; } = new();
+    /// <summary>What the folder picker answers, one per question. With nothing queued the picker was cancelled.</summary>
+    public Queue<string?> Folders { get; } = new();
+    /// <summary>The folder each folder picker was asked to open in.</summary>
+    public List<string?> FolderStarts { get; } = [];
     public List<string> Errors { get; } = [];
     public List<string> SaveQuestions { get; } = [];
     /// <summary>Runs while the named confirmation is open, as dispatcher work does behind a modal message box.</summary>
@@ -142,5 +146,9 @@ internal sealed class FakeDialogs : IFileDialogService, IUserDialogService
     public Task ShowErrorAsync(string title, string message) { Errors.Add(title + ": " + message); return Task.CompletedTask; }
     public Task<string?> OpenFileAsync(string title, string filter, string? initialDirectory = null) => Task.FromResult<string?>(null);
     public Task<string?> SaveFileAsync(string title, string filter, string? suggestedFileName = null) => Task.FromResult(SavePaths.TryDequeue(out string? path) ? path : null);
-    public Task<string?> OpenFolderAsync(string title, string? initialDirectory = null) => Task.FromResult<string?>(null);
+    public Task<string?> OpenFolderAsync(string title, string? initialDirectory = null)
+    {
+        FolderStarts.Add(initialDirectory);
+        return Task.FromResult(Folders.TryDequeue(out string? path) ? path : null);
+    }
 }

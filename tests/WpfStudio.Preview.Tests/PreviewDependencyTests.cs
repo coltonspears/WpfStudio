@@ -99,6 +99,77 @@ public sealed class PreviewDependencyTests
         }
     }
 
+    private const string DependencyButtonSource = "<control:DependencyButton xmlns:control='clr-namespace:PreviewDependency.Controls;assembly=PreviewDependency.Controls' Name='Subject'/>";
+    private static bool LoadedFromSymbolDirectory(PreviewDiagnostic diagnostic) => diagnostic.Severity == "Information" && diagnostic.Message.Contains("from symbol directory", StringComparison.Ordinal);
+
+    [Fact]
+    public async Task ALibraryTheBuildDidNotCopyLoadsFromASymbolDirectoryAndEveryRenderSaysSo()
+    {
+        string directory = Directory.CreateTempSubdirectory("WpfStudio-SymbolDirectory-").FullName;
+        try
+        {
+            CopyFixture(Path.Combine(AppContext.BaseDirectory, "DependencyFixture"), directory);
+            // Beside the output, not in it: the control's own library is built, the one it needs is only in a folder of vendor libraries.
+            string vendor = Directory.CreateDirectory(Path.Combine(directory, "vendor")).FullName;
+            File.Move(Path.Combine(directory, "bin", "PreviewDependency.Models.dll"), Path.Combine(vendor, "PreviewDependency.Models.dll"));
+            await using var client = new PreviewClient(PreviewHostUnderTest.ExecutablePath);
+            var request = new PreviewRequest("C:/preview/View.xaml", DependencyButtonSource, 1, 400, 300,
+                Path.Combine(directory, "bin", "PreviewDependency.Controls.dll"), directory, ApplicationResourcePath: null);
+
+            var failed = await client.RenderAsync(request);
+            Assert.False(failed.Success);
+            Assert.Contains(failed.Diagnostics, diagnostic => diagnostic.Message.Contains("'PreviewDependency.Models'", StringComparison.Ordinal)
+                && diagnostic.Message.Contains("Settings > Symbol directories", StringComparison.Ordinal));
+            Assert.DoesNotContain(failed.Diagnostics, LoadedFromSymbolDirectory);
+            int first = client.ProcessId!.Value;
+
+            // Listing the folder replaces the process, which had already failed to find the library.
+            var listed = request with { Version = 2, SymbolDirectories = [vendor] };
+            var found = await client.RenderAsync(listed);
+            Assert.True(found.Success, string.Join("\n", found.Diagnostics.Select(d => d.Message)));
+            int second = client.ProcessId!.Value;
+            Assert.NotEqual(first, second);
+            var properties = await client.InspectAsync(new(found.Version, Assert.Single(found.Nodes, node => node.Name == "Subject").Id));
+            Assert.Contains(properties.Properties, p => p.Name == "Content" && p.Value == "Transitive package loaded");
+            var loaded = Assert.Single(found.Diagnostics, LoadedFromSymbolDirectory);
+            Assert.Contains("PreviewDependency.Models.dll", loaded.Message, StringComparison.Ordinal);
+            Assert.Contains(vendor, loaded.Message, StringComparison.OrdinalIgnoreCase);
+
+            // The library stays loaded for the life of the process, so a later render of it still says where it came from.
+            var again = await client.RenderAsync(listed with { Version = 3, Text = DependencyButtonSource + " " });
+            Assert.True(again.Success, string.Join("\n", again.Diagnostics.Select(d => d.Message)));
+            Assert.Equal(second, client.ProcessId);
+            Assert.Single(again.Diagnostics, LoadedFromSymbolDirectory);
+        }
+        finally
+        {
+            Assert.Equal(Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar), Path.GetDirectoryName(directory), ignoreCase: true);
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [Fact]
+    public async Task TheBuildOutputsCopyOfALibraryWinsOverASymbolDirectorys()
+    {
+        string directory = Directory.CreateTempSubdirectory("WpfStudio-SymbolDirectory-").FullName;
+        try
+        {
+            CopyFixture(Path.Combine(AppContext.BaseDirectory, "DependencyFixture"), directory);
+            string vendor = Directory.CreateDirectory(Path.Combine(directory, "vendor")).FullName;
+            File.Copy(Path.Combine(directory, "bin", "PreviewDependency.Models.dll"), Path.Combine(vendor, "PreviewDependency.Models.dll"));
+            await using var client = new PreviewClient(PreviewHostUnderTest.ExecutablePath);
+            var snapshot = await client.RenderAsync(new("C:/preview/View.xaml", DependencyButtonSource, 1, 400, 300,
+                Path.Combine(directory, "bin", "PreviewDependency.Controls.dll"), directory, ApplicationResourcePath: null, SymbolDirectories: [vendor]));
+            Assert.True(snapshot.Success, string.Join("\n", snapshot.Diagnostics.Select(d => d.Message)));
+            Assert.DoesNotContain(snapshot.Diagnostics, LoadedFromSymbolDirectory);
+        }
+        finally
+        {
+            Assert.Equal(Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar), Path.GetDirectoryName(directory), ignoreCase: true);
+            Directory.Delete(directory, true);
+        }
+    }
+
     [Theory]
     [InlineData("clr-namespace:PreviewDependency.Controls;assembly=PreviewDependency.Controls")]
     [InlineData("urn:wpfstudio:dependency-controls")]

@@ -15,12 +15,15 @@ public sealed record PreviewScenarioProvenance(PreviewScenario Configuration, st
 /// <paramref name="Height"/> remain the fallback for a dimension the root leaves automatic.
 /// <paramref name="InferDesignData"/> lets a source preview whose root declares no DataContext fill one with sample
 /// data from the view model that matches the view by name. It applies only with <paramref name="UseDesignTimeValues"/>.
+/// <paramref name="SymbolDirectories"/> are the folders from Settings › Symbol directories, in their order. They are
+/// searched last, for an assembly that is in neither the build output, the staged references nor a HintPath folder.
 /// </summary>
 public sealed record PreviewRequest(string Path, string Text, long Version, double Width = 960, double Height = 640,
     string? AssemblyPath = null, string? ProjectDirectory = null, PreviewMode Mode = PreviewMode.Source,
     string? ViewTypeName = null, string? ApplicationResourcePath = "App.xaml",
     PreviewScenario? Scenario = null, bool UseDesignTimeValues = true, bool SizeToRoot = false,
-    string? ProjectAssetsPath = null, PreviewReferenceSet? References = null, bool InferDesignData = true);
+    string? ProjectAssetsPath = null, PreviewReferenceSet? References = null, bool InferDesignData = true,
+    IReadOnlyList<string>? SymbolDirectories = null);
 /// <summary>
 /// A non-package assembly the project references, as MSBuild resolved it: a HintPath or file reference, a project
 /// reference's output, or a dependency or satellite found beside one. <see cref="RelativePath"/> is its place in

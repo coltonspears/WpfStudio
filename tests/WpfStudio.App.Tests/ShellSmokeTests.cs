@@ -510,7 +510,9 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         await shell.OpenSettingsCommand.ExecuteAsync(null); await Idle();
         Assert.True(shell.IsSettingsOpen);
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/settings.png"));
-        foreach (var page in new[] { ShellViewModel.EditorPage, ShellViewModel.IntelligencePage, ShellViewModel.FilesPage, ShellViewModel.AgentsPage, ShellViewModel.ShortcutsPage })
+        // One row for the Symbol directories page to lay out and bind. The folder is not there, so no preview ever searches it.
+        Assert.True(shell.Symbols.Add(Path.Combine(Path.GetTempPath(), "WpfStudio-ui-symbols-" + Guid.NewGuid().ToString("N"))));
+        foreach (var page in new[] { ShellViewModel.EditorPage, ShellViewModel.IntelligencePage, ShellViewModel.FilesPage, ShellViewModel.SymbolsPage, ShellViewModel.AgentsPage, ShellViewModel.ShortcutsPage })
         {
             shell.ShowSettingsPageCommand.Execute(page); await Idle();
             Assert.Equal(page, shell.SettingsPage);

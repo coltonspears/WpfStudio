@@ -28,7 +28,7 @@ Status for each item on the wants list, ordered roughly by how much it gives for
 | Formatting | 🟢 Existing | Code > Format document (C# and XAML) |
 | Custom design-time DataContexts | ✅ Done | `d:DataContext` with generated sample data, and preview scenarios (`wpfstudio.preview.json`) |
 | Global/scoped tools and tasks (like VS Code) | ✅ Done | View > Tasks; `Core/Tasks`, `Features/Tasks` |
-| Debug symbols / extra DLLs / source files | ✅ Done (partial) | Settings > Debugging, Debugger > Modules; symbol paths need another adapter |
+| Debug symbols / extra DLLs / source files | ✅ Done (partial) | Settings > Debugging, Debugger > Modules; Settings > Symbol directories for assemblies the designer cannot find; PDB symbol paths need another adapter |
 | Runtime downloader | ✅ Done | Banner on workspace load; `Workspace/Runtimes`, `Features/Runtimes` |
 | Split designer view | 🟡 Next | — |
 | Template wizards (models from DB/REST/CSV, SQL from model) | 🔵 Later | — |
