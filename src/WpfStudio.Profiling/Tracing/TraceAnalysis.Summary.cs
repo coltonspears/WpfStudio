@@ -78,10 +78,19 @@ internal sealed partial class TraceAnalysis
         var limits = new List<string>
         {
             $"Time is sampled about every {_model.SampleIntervalMs:0.##} ms: a method that ran for less than that may not appear, and its time is an estimate that gets better with more samples.",
-            "Only threads that run managed code are sampled, and only their managed frames: native code shows up as time in the managed method that called it.",
-            "Running means the runtime saw the thread inside managed code. Waiting states are inferred from the innermost frames; a thread in native code may be working or blocked.",
-            "Async methods appear under the thread that ran each part of them, not under the method that awaited them.",
         };
+        if (_model.Measured)
+        {
+            limits.Add("Windows recorded this trace: Running and Native are time a thread had a processor, in managed code and in native code, and each wait is as long as the thread was off the processor. What a wait was for is inferred from the frames it was in.");
+            limits.Add("Native code appears as the module it is in ([native code in clr.dll]), not as a function: no symbol files are read.");
+            limits.Add("A wait that had not ended when the recording stopped is not counted, so a thread that was blocked the whole time does not appear: Windows reports where a thread waited when it runs again.");
+        }
+        else
+        {
+            limits.Add("Only threads that run managed code are sampled, and only their managed frames: native code shows up as time in the managed method that called it.");
+            limits.Add("Running means the runtime saw the thread inside managed code. Waiting states are inferred from the innermost frames; a thread in native code may be working or blocked.");
+        }
+        limits.Add("Async methods appear under the thread that ran each part of them, not under the method that awaited them.");
         if (!_model.IsComplete) limits.Add("The process ended, or recording was cut off, before the runtime described its methods: some frames have no name.");
         if (_model.LostEvents > 0) limits.Add($"{_model.LostEvents:N0} events were lost because the recording buffer was full; totals are lower bounds.");
         if (_model.SampleCount == 0) limits.Add("The trace has no CPU samples, so the call tree, hot spots and flame graph by time are empty.");

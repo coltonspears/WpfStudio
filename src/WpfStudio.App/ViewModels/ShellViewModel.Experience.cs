@@ -178,7 +178,7 @@ public sealed partial class ShellViewModel
         yield return Command("View", "SQL Server", ShowToolCommand, Workbenches.Database, icon: "Database");
         yield return Command("Tools", "Memory profiler", ShowToolCommand, Workbenches.Profiler, icon: "Layers", detail: "Dumps, live snapshots, GC roots and reference-removal estimates");
         yield return Command("Tools", "Performance profiler", ShowToolCommand, Workbenches.Performance, icon: "Gauge", detail: "Record a .NET process: flame graph, call tree, hot spots, thread timeline and findings");
-        yield return Command("Tools", "Open performance trace…", OpenPerformanceTraceCommand, icon: "FolderOpen", detail: "A .nettrace file recorded here, by dotnet-trace or by an agent");
+        yield return Command("Tools", "Open performance trace…", OpenPerformanceTraceCommand, icon: "FolderOpen", detail: "A .nettrace or .etl file recorded here, by dotnet-trace, by PerfView or by an agent");
         yield return Command("Tools", "Agents (MCP server) settings", OpenSettingsCommand, AgentsPage, icon: "Plug", detail: "Let a coding agent record traces, read snapshots and open files in this IDE");
         yield return Command("Tools", "API client", OpenApiClientCommand, icon: "Request", detail: "Send HTTP requests, import OpenAPI or Postman collections, generate C# models");
         yield return Command("Tools", "Generate C# models from JSON or OpenAPI", OpenModelGeneratorCommand, icon: "Braces", detail: "System.Text.Json or Newtonsoft.Json classes, with quicktype's options");

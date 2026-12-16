@@ -1,8 +1,10 @@
 namespace WpfStudio.Contracts.Profiling;
 
 /// <summary>
-/// What a sampled thread was doing. <see cref="Running"/> is measured: the runtime reported the thread inside managed
-/// code. Every other state is inferred from the innermost frames of a sample taken outside managed code.
+/// What a sampled thread was doing. In a recording of modern .NET, <see cref="Running"/> is measured: the runtime
+/// reported the thread inside managed code, and every other state is inferred from the innermost frames of a sample
+/// taken outside managed code. In a Windows event trace, which is how a .NET Framework process is recorded, time on a
+/// processor and time off it are both measured, and the frames say only what kind of wait it was.
 /// </summary>
 public enum TraceThreadState
 {
@@ -74,7 +76,8 @@ public enum TraceEventKind
     UiFreeze = 8,
 }
 
-/// <param name="SampleCpu">Sample every managed thread's stack about once a millisecond.</param>
+/// <param name="SampleCpu">Sample every managed thread's stack about once a millisecond. For a .NET Framework process
+/// Windows samples the processors instead and logs each context switch, which is also what measures its waits.</param>
 /// <param name="Allocations">Record the runtime's allocation samples with their stacks.</param>
 /// <param name="Spans">Record activities of every <c>ActivitySource</c>. The target then creates activities it would
 /// otherwise skip, so <c>HttpClient</c> adds a <c>traceparent</c> header to outgoing requests while recording.</param>
@@ -86,7 +89,8 @@ public sealed record TraceLaunchRequest(string FileName, IReadOnlyList<string>? 
     IReadOnlyDictionary<string, string>? Environment = null);
 
 /// <summary>Records a running process (<paramref name="ProcessId"/>) or starts one and records it from its first instruction (<paramref name="Launch"/>).</summary>
-/// <param name="OutputDirectory">Where the <c>.nettrace</c> file is written.</param>
+/// <param name="OutputDirectory">Where the recording is written: a <c>.nettrace</c> file for modern .NET, an <c>.etl</c>
+/// file for a .NET Framework process, which only an administrator can record.</param>
 public sealed record TraceRecordingRequest(string OutputDirectory, int? ProcessId = null, TraceLaunchRequest? Launch = null,
     TraceRecordingOptions? Options = null);
 
@@ -233,8 +237,9 @@ public sealed record TraceMethodDelta(string Method, string Module, double Basel
 public sealed record TraceComparison(double BaselineTotal, double Total, string Unit, double BaselineDurationMs, double DurationMs,
     IReadOnlyList<TraceMethodDelta> Methods);
 
-/// <param name="Format">nettrace copies the recording; speedscope writes the sampled stacks as a speedscope JSON file.</param>
-public sealed record TraceExportRequest(string SessionId, string Path, string Format = "nettrace");
+/// <param name="Format">recording copies the recorded file, a <c>.nettrace</c> or an <c>.etl</c>, and nettrace or etl do
+/// the same for a trace of that kind; speedscope writes the sampled stacks as a speedscope JSON file.</param>
+public sealed record TraceExportRequest(string SessionId, string Path, string Format = "recording");
 
 /// <summary>One open trace, as much as a list of them needs.</summary>
 public sealed record TraceSessionInfo(string SessionId, string Source, string ProcessName, int ProcessId, DateTimeOffset StartedAt, double DurationMs, int SampleCount);
@@ -264,12 +269,13 @@ public interface ISharedTraceProfiler : ITraceProfiler
 }
 
 /// <summary>
-/// Records and analyzes performance traces of modern .NET processes. A recording becomes a session when it stops; a
-/// session keeps the whole trace in the analyzing process and answers bounded questions about it.
+/// Records and analyzes performance traces of .NET processes: modern .NET over its diagnostics connection, and .NET
+/// Framework with Windows event tracing. A recording becomes a session when it stops; a session keeps the whole trace
+/// in the analyzing process and answers bounded questions about it.
 /// </summary>
 public interface ITraceProfiler
 {
-    /// <summary>The .NET processes of this user that accept a diagnostics connection.</summary>
+    /// <summary>The .NET processes of this user that can be recorded: those that accept a diagnostics connection, and those that run on .NET Framework.</summary>
     Task<IReadOnlyList<ProfileProcess>> GetTraceableProcessesAsync(CancellationToken cancellationToken = default);
     Task<TraceRecordingStatus> StartRecordingAsync(TraceRecordingRequest request, CancellationToken cancellationToken = default);
     Task<TraceRecordingStatus> GetRecordingStatusAsync(string recordingId, CancellationToken cancellationToken = default);

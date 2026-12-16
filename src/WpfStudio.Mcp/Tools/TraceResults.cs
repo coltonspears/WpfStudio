@@ -5,7 +5,8 @@ namespace WpfStudio.Mcp.Tools;
 // What the tracing tools answer with. These are shaped for a model to read: rounded numbers, percentages instead of
 // fractions, the ids the next call needs, and nothing a view would draw but a reader cannot use.
 
-public sealed record ProcessRow(int ProcessId, string Name, DateTimeOffset StartedAt, double WorkingSetMb);
+/// <param name="Runtime">".NET" or ".NET Framework", with a note when recording it needs something the IDE does not have now.</param>
+public sealed record ProcessRow(int ProcessId, string Name, DateTimeOffset StartedAt, double WorkingSetMb, string Runtime);
 
 public sealed record ProcessList(IReadOnlyList<ProcessRow> Processes, string Note);
 
@@ -131,4 +132,4 @@ public enum EventOrder { Time, Duration, Value }
 
 public enum EventGroupOrder { TotalDuration, Count, Value }
 
-public enum TraceExportFormat { Speedscope, Nettrace }
+public enum TraceExportFormat { Speedscope, Recording }

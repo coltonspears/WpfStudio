@@ -22,9 +22,10 @@ public sealed class TracingToolProvider(ITraceProfiler profiler) : IMcpToolProvi
 
         Reading the numbers:
         - Stack samples are taken about once a millisecond per thread, so times from the stack tools are estimates; a few milliseconds are noise. Events (collections, lock waits, spans) carry exact durations.
-        - `time` chooses which thread time counts: cpu is running managed code; active (the default) adds native calls; blocked is waiting on locks, handles, tasks, I/O or sleep; wall is all of these. Only cpu is measured. The waiting states are inferred from the innermost frames.
+        - `time` chooses which thread time counts: cpu is running managed code; active (the default) adds native calls; blocked is waiting on locks, handles, tasks, I/O or sleep; wall is all of these. For a modern .NET process only cpu is measured and the waiting states are inferred from the innermost frames. For a .NET Framework process Windows measured both: the processor samples and the length of every wait.
         - userCodeOnly, on by default, folds framework frames into the application method that called them, so a method's self value includes the framework work it caused. Turn it off to see inside the framework.
-        - Only .NET 5 and later processes can be recorded. .NET Framework processes cannot.
+        - .NET 5 and later processes are recorded through their runtime's diagnostics connection, into a .nettrace file. .NET Framework 4 and later processes are recorded with Windows event tracing, into an .etl file, which works only while WpfStudio runs as administrator: trace_list_processes says which runtime a process has and whether it can be recorded now, and a refused trace_start says why. Only the user can restart WpfStudio as administrator.
+        - A .NET Framework trace answers every tool the same way. It also shows native code, as one frame per module (`[native code in clr.dll]`), and threads that never run managed code. The overview's limits say what each kind of trace cannot show.
         """;
 
     public IReadOnlyList<StudioMcpTool> CreateTools(StudioMcpOptions options) => StudioMcpTools.FromObject(new TraceTools(profiler, options));
@@ -36,20 +37,20 @@ internal sealed class TraceTools(ITraceProfiler profiler, StudioMcpOptions optio
     private const string StateLetters = "RNWLSOT.";
 
     [McpServerTool(Name = "trace_list_processes", Title = "List recordable .NET processes", ReadOnly = true, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Lists the running .NET processes on this machine that trace_start can record. Only .NET 5 and later processes of the current user appear; a .NET Framework process, or one started with DOTNET_EnableDiagnostics=0, does not.")]
+    [Description("Lists the running .NET processes on this machine that trace_start can record, each with its runtime: .NET (5 and later, of the current user) or .NET Framework (4 and later). A .NET Framework process can be recorded only while WpfStudio runs as administrator; its runtime says so when it does not. A modern .NET process started with DOTNET_EnableDiagnostics=0 does not appear.")]
     public async Task<ProcessList> ListProcesses(CancellationToken cancellationToken)
     {
         var processes = await profiler.GetTraceableProcessesAsync(cancellationToken).ConfigureAwait(false);
-        return new([.. processes.Select(p => new ProcessRow(p.Id, p.Name, Second(new DateTimeOffset(p.StartTimeUtcTicks, TimeSpan.Zero)), Math.Round(p.WorkingSetBytes / 1048576.0, 1)))],
+        return new([.. processes.Select(p => new ProcessRow(p.Id, p.Name, Second(new DateTimeOffset(p.StartTimeUtcTicks, TimeSpan.Zero)), Math.Round(p.WorkingSetBytes / 1048576.0, 1), p.RuntimeHint))],
             processes.Count == 0 ? "No recordable .NET process is running. Start the application first, or pass its program to trace_start to record it from its first instruction." : "Pass a processId to trace_start.");
     }
 
     [McpServerTool(Name = "trace_start", Title = "Start recording a trace", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [McpToolAccess(McpAccess.Control)]
-    [Description("Starts recording a performance trace: stack samples of every managed thread about once a millisecond, plus garbage collections, exceptions, lock contention, JIT, and optionally allocations and Activity spans. Give either processId (attach to a running process; it is not paused and keeps running when recording stops) or program (start it under the profiler so the trace covers startup). The recording runs until trace_stop. Overhead is a few percent; allocation sampling adds a little more.")]
+    [Description("Starts recording a performance trace: stack samples of every managed thread about once a millisecond, plus garbage collections, exceptions, lock contention, JIT, and optionally allocations and Activity spans. Give either processId (attach to a running process; it is not paused and keeps running when recording stops) or program (start it under the profiler so the trace covers startup). The recording runs until trace_stop. Overhead is a few percent; allocation sampling adds a little more. A .NET Framework process or program is recorded with Windows event tracing instead, which is refused with the reason unless WpfStudio runs as administrator; while it records, Windows samples every process of the machine, so its file is tens of megabytes even for a few seconds.")]
     public async Task<RecordingRow> Start(
         [Description("The process to attach to, from trace_list_processes. Omit when giving program.")] int? processId = null,
-        [Description("Full path of a program to start and record from its first instruction: an .exe, or a .dll that is run with dotnet. Needs 'Allow starting programs' in WpfStudio's settings.")] string? program = null,
+        [Description("Full path of a program to start and record from its first instruction: an .exe (modern .NET or .NET Framework), or a .dll that is run with dotnet. Needs 'Allow starting programs' in WpfStudio's settings.")] string? program = null,
         [Description("Command-line arguments for program.")] string[]? arguments = null,
         [Description("Working directory for program. Defaults to the program's own folder.")] string? workingDirectory = null,
         [Description("Sample allocations with their stacks, for the allocations metric and allocation events.")] bool allocations = true,
@@ -81,11 +82,11 @@ internal sealed class TraceTools(ITraceProfiler profiler, StudioMcpOptions optio
         var traces = await profiler.GetOpenTracesAsync(cancellationToken).ConfigureAwait(false);
         return new([.. recordings.Select(Recording)],
             [.. traces.Select(t => new OpenTraceRow(t.SessionId, t.ProcessName, t.ProcessId, Second(t.StartedAt), Ms(t.DurationMs), t.SampleCount, t.Source))],
-            recordings.Count + traces.Count == 0 ? "Nothing is being recorded and no trace is open. Start with trace_list_processes and trace_start, or trace_open for a .nettrace file." : null);
+            recordings.Count + traces.Count == 0 ? "Nothing is being recorded and no trace is open. Start with trace_list_processes and trace_start, or trace_open for a .nettrace or .etl file." : null);
     }
 
     [McpServerTool(Name = "trace_status", Title = "Check a recording", ReadOnly = true, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Reports how a running recording is doing: how long it has run, how much it has written, whether the recorded process is still alive, and the runtime's latest counters (CPU, heap size, thread pool queue, exceptions per second).")]
+    [Description("Reports how a running recording is doing: how long it has run, how much it has written, whether the recorded process is still alive, and the runtime's latest counters (CPU, heap size, thread pool queue, exceptions per second). A .NET Framework process has no such counters; for it these are what Windows knows: CPU, working set, threads and handles.")]
     public async Task<RecordingRow> Status([Description("From trace_start or trace_list.")] string recordingId, CancellationToken cancellationToken) =>
         Recording(await profiler.GetRecordingStatusAsync(recordingId, cancellationToken).ConfigureAwait(false));
 
@@ -122,16 +123,17 @@ internal sealed class TraceTools(ITraceProfiler profiler, StudioMcpOptions optio
 
     [McpServerTool(Name = "trace_open", Title = "Open a trace file", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [McpToolAccess(McpAccess.Control)]
-    [Description("Opens a .nettrace file for analysis: one recorded earlier here, or by dotnet-trace. Returns the same overview as trace_summary. At most eight traces are open at a time; trace_close frees one.")]
-    public async Task<TraceOverview> Open([Description("Full path of a .nettrace file.")] string path, IProgress<ProgressNotificationValue>? progress = null, CancellationToken cancellationToken = default)
+    [Description("Opens a trace file for analysis: a .nettrace file (recorded earlier here for modern .NET, or by dotnet-trace) or an .etl file (recorded earlier here for .NET Framework, or by PerfView with the .NET runtime's events; it shows the busiest .NET process in it). Returns the same overview as trace_summary. At most eight traces are open at a time; trace_close frees one.")]
+    public async Task<TraceOverview> Open([Description("Full path of a .nettrace or .etl file.")] string path, IProgress<ProgressNotificationValue>? progress = null, CancellationToken cancellationToken = default)
     {
-        if (!path.EndsWith(".nettrace", StringComparison.OrdinalIgnoreCase)) throw new McpException("Only .nettrace files can be opened. Record one with trace_start, or with 'dotnet-trace collect'.");
+        if (!path.EndsWith(".nettrace", StringComparison.OrdinalIgnoreCase) && !path.EndsWith(".etl", StringComparison.OrdinalIgnoreCase))
+            throw new McpException("Only .nettrace and .etl files can be opened. Record one with trace_start, with 'dotnet-trace collect' or with PerfView.");
         return Overview(await WithProgress(profiler.OpenTraceAsync(Path.GetFullPath(path), cancellationToken), progress, "Reading the trace", cancellationToken).ConfigureAwait(false));
     }
 
     [McpServerTool(Name = "trace_close", Title = "Close a trace", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
     [McpToolAccess(McpAccess.Control)]
-    [Description("Closes an open trace and frees the memory it holds. The .nettrace file stays on disk and can be opened again. The user sees the trace close in the IDE too, so close only traces you opened or recorded.")]
+    [Description("Closes an open trace and frees the memory it holds. The trace file stays on disk and can be opened again. The user sees the trace close in the IDE too, so close only traces you opened or recorded.")]
     public async Task<Done> Close([Description("From trace_list, trace_stop or trace_open.")] string sessionId, CancellationToken cancellationToken)
     {
         await profiler.CloseTraceAsync(sessionId, cancellationToken).ConfigureAwait(false);
@@ -321,19 +323,17 @@ internal sealed class TraceTools(ITraceProfiler profiler, StudioMcpOptions optio
 
     [McpServerTool(Name = "trace_export", Title = "Export a trace", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [McpToolAccess(McpAccess.Control)]
-    [Description("Writes an open trace to a file in WpfStudio's trace folder and returns its path: speedscope (sampled stacks as JSON, for speedscope.app and other flame graph viewers) or nettrace (a copy of the recording, for PerfView, Visual Studio or dotnet-trace).")]
+    [Description("Writes an open trace to a file in WpfStudio's trace folder and returns its path: speedscope (sampled stacks as JSON, for speedscope.app and other flame graph viewers) or recording (a copy of the recorded file, for PerfView or Visual Studio: a .nettrace file for modern .NET, an .etl file for .NET Framework).")]
     public async Task<ExportResult> Export(
         [Description("From trace_list, trace_stop or trace_open.")] string sessionId,
-        [Description("speedscope or nettrace.")] TraceExportFormat format = TraceExportFormat.Speedscope,
+        [Description("speedscope or recording.")] TraceExportFormat format = TraceExportFormat.Speedscope,
         [Description("A file name without a folder. Defaults to the trace's own name.")] string? fileName = null,
         CancellationToken cancellationToken = default)
     {
-        string extension = format == TraceExportFormat.Speedscope ? ".speedscope.json" : ".nettrace";
-        if (fileName is null)
-        {
-            var summary = await profiler.GetSummaryAsync(sessionId, cancellationToken).ConfigureAwait(false);
-            fileName = Path.GetFileNameWithoutExtension(summary.Source);
-        }
+        // A copy of the recording keeps the format it was recorded in, which its file name says.
+        string source = (await profiler.GetSummaryAsync(sessionId, cancellationToken).ConfigureAwait(false)).Source;
+        string extension = format == TraceExportFormat.Speedscope ? ".speedscope.json" : source.EndsWith(".etl", StringComparison.OrdinalIgnoreCase) ? ".etl" : ".nettrace";
+        fileName ??= Path.GetFileNameWithoutExtension(source);
         // A name only: where the file goes is the IDE's decision, not the caller's.
         if (fileName.Length == 0 || fileName != Path.GetFileName(fileName) || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || fileName is "." or "..")
             throw new McpException("fileName must be a plain file name, without a folder. The export is written to WpfStudio's trace folder.");

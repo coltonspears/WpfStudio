@@ -620,7 +620,7 @@
                 <ComboBox ItemsSource="{Binding Clients}" SelectedIndex="{Binding SelectedClient}" AutomationProperties.Name="MCP client" />
               </DockPanel>
               <TextBox Text="{Binding SetupPreview, Mode=OneWay}" IsReadOnly="True" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" TextWrapping="Wrap" AcceptsReturn="True" MaxHeight="190" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0" Padding="8,6" AutomationProperties.Name="Client configuration" />
-              <TextBlock Text="Run the command, or add the entry to the client's configuration file, then restart the client. The text contains the token." Style="{StaticResource RowNote}" Margin="0,8,0,0" />
+              <TextBlock Text="{Binding SetupNote}" Style="{StaticResource RowNote}" Margin="0,8,0,0" />
               <TextBlock Text="{Binding Message}" FontSize="11.5" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource AccentBrush}" Visibility="{Binding Message, Converter={StaticResource Presence}}" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
           </Border>

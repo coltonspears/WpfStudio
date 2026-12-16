@@ -25,10 +25,13 @@ internal sealed class TraceWorkloadProcess(Process process) : IDisposable
 
     public static string Assembly => Path.Combine(Root, "tests", "WpfStudio.Profiling.Tests", "Fixtures", "TraceWorkload", "bin", Configuration, "net10.0", "WpfStudio.TraceWorkload.dll");
 
-    public static async Task<TraceWorkloadProcess> StartAsync(Dictionary<string, string>? environment = null)
+    /// <summary>The same program built for .NET Framework, which Windows runs by itself.</summary>
+    public static string FrameworkProgram => Path.Combine(Root, "tests", "WpfStudio.Profiling.Tests", "Fixtures", "TraceWorkload", "bin", Configuration, "net48", "WpfStudio.TraceWorkload.exe");
+
+    public static async Task<TraceWorkloadProcess> StartAsync(Dictionary<string, string>? environment = null, bool framework = false)
     {
-        var start = new ProcessStartInfo("dotnet") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
-        start.ArgumentList.Add(Assembly);
+        var start = new ProcessStartInfo(framework ? FrameworkProgram : "dotnet") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        if (!framework) start.ArgumentList.Add(Assembly);
         foreach (var (key, value) in environment ?? []) start.Environment[key] = value;
         var process = Process.Start(start)!;
         try

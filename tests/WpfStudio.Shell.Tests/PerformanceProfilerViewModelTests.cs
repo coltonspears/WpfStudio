@@ -292,6 +292,45 @@ public sealed class PerformanceProfilerViewModelTests : IDisposable
         Assert.Equal("shop.speedscope.json", _files.SuggestedName);
     }
 
+    [Fact]
+    public async Task SavingATraceCopiesTheRecordingInTheFormatItWasMadeIn()
+    {
+        await using var model = Model();
+        _files.SavePath = Path.Combine(_data, "copy");
+        await model.OpenAsync(@"C:\traces\shop.nettrace");
+        await model.ExportCommand.ExecuteAsync("recording");
+        Assert.Equal(("shop.nettrace", "EventPipe trace|*.nettrace"), (_files.SuggestedName, _files.SaveFilter));
+        // A .NET Framework process is recorded by Windows, as an .etl file: its copy is one too.
+        await model.OpenAsync(@"C:\traces\desktop.etl");
+        await model.ExportCommand.ExecuteAsync("recording");
+        Assert.Equal(("desktop.etl", "Windows event trace|*.etl"), (_files.SuggestedName, _files.SaveFilter));
+        Assert.All(_profiler.Exports, export => Assert.Equal("recording", export.Format));
+        Assert.Equal(2, _profiler.Exports.Count);
+    }
+
+    [Fact]
+    public async Task EveryProgramOfTheWorkspaceCanBeStartedUnderTheProfilerWhateverItsRuntime()
+    {
+        var messenger = new WeakReferenceMessenger();
+        await using var model = new PerformanceProfilerViewModel(_profiler, _files, _desktop, new InlineDispatcher(), messenger, Options.Create(new StudioPaths { DataDirectory = _data }));
+        Assert.False(model.HasLaunchTargets);
+        messenger.Send(new WpfStudio.App.Services.WorkspaceChangedMessage(new(@"C:\src\Shop.sln", "10.0.100",
+        [
+            new("1", "Shop", @"C:\src\Shop\Shop.csproj", "net10.0-windows", @"C:\src\Shop\bin\Shop.dll", true, []),
+            new("2", "Shop.Legacy", @"C:\src\Legacy\Shop.Legacy.csproj", "net48", @"C:\src\Legacy\bin\Shop.Legacy.exe", true, [], IsSdkStyle: false, TargetFrameworkMoniker: ".NETFramework,Version=v4.8"),
+            new("3", "Shop.Core", @"C:\src\Core\Shop.Core.csproj", "net10.0", @"C:\src\Core\bin\Shop.Core.dll", false, []),
+            new("4", "Shop.Unbuilt", @"C:\src\Unbuilt\Shop.Unbuilt.csproj", "net10.0", null, true, []),
+        ], [])));
+        Assert.Equal(["Shop", "Shop.Legacy"], model.LaunchTargets.Select(target => target.Name));
+        Assert.True(model.HasLaunchTargets);
+        // A .NET Framework program is its own host.
+        var legacy = PerformanceProfilerViewModel.LaunchRequest(model.LaunchTargets[1].Path);
+        Assert.Equal(@"C:\src\Legacy\bin\Shop.Legacy.exe", legacy.FileName);
+        Assert.Null(legacy.Arguments);
+        messenger.Send(new WpfStudio.App.Services.WorkspaceChangedMessage(null));
+        Assert.False(model.HasLaunchTargets);
+    }
+
     [Theory]
     [InlineData("Shop.exe", "Shop.exe", null)]
     [InlineData("Tool.dll", "dotnet", "Tool.dll")]
@@ -332,8 +371,9 @@ public sealed class PerformanceProfilerViewModelTests : IDisposable
     {
         public string? SavePath { get; set; }
         public string? SuggestedName { get; private set; }
+        public string? SaveFilter { get; private set; }
         public Task<string?> OpenFileAsync(string title, string filter, string? initialDirectory = null) => Task.FromResult<string?>(null);
         public Task<string?> OpenFolderAsync(string title, string? initialDirectory = null) => Task.FromResult<string?>(null);
-        public Task<string?> SaveFileAsync(string title, string filter, string? suggestedFileName = null) { SuggestedName = suggestedFileName; return Task.FromResult(SavePath); }
+        public Task<string?> SaveFileAsync(string title, string filter, string? suggestedFileName = null) { SuggestedName = suggestedFileName; SaveFilter = filter; return Task.FromResult(SavePath); }
     }
 }

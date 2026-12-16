@@ -45,7 +45,7 @@
     <TextBlock Grid.Column="1" Text="Choose a running .NET process…" Foreground="{DynamicResource SubtleBrush}" VerticalAlignment="Center" Margin="10,0,30,0" IsHitTestVisible="False" Panel.ZIndex="1"
      Visibility="{Binding SelectedProcess, Converter={StaticResource Presence}, ConverterParameter=Invert}"/>
     <ComboBox Grid.Column="1" ItemsSource="{Binding Processes}" SelectedItem="{Binding SelectedProcess}" IsEnabled="{Binding IsIdle}" MinWidth="170" b:Interaction.OpenedCommand="{Binding RefreshProcessesCommand}"
-     AutomationProperties.Name="Process to record" ToolTip="Running .NET processes that can be recorded. The list refreshes when you open it." VerticalAlignment="Center">
+     AutomationProperties.Name="Process to record" ToolTip="Running .NET and .NET Framework processes. A .NET Framework process is recorded with Windows event tracing, which needs WpfStudio to run as administrator. The list refreshes when you open it." VerticalAlignment="Center">
      <ComboBox.ItemTemplate>
       <DataTemplate>
        <DockPanel>
@@ -80,14 +80,14 @@
        </StackPanel>
       </Border>
      </Popup>
-     <Button Content="Open trace…" c:Ui.Icon="FolderOpen" Style="{StaticResource ToolbarButton}" Command="{Binding OpenTraceCommand}" ToolTip="Open a .nettrace file: one recorded here, by dotnet-trace, or by an agent"/>
+     <Button Content="Open trace…" c:Ui.Icon="FolderOpen" Style="{StaticResource ToolbarButton}" Command="{Binding OpenTraceCommand}" ToolTip="Open a trace file: a .nettrace recorded here, by dotnet-trace or by an agent, or an .etl recorded here or by PerfView"/>
     </StackPanel>
     <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
      <ToggleButton x:Name="ExportButton" Style="{StaticResource IconButton}" c:Ui.Icon="Export" IsEnabled="{Binding HasTrace}" ToolTip="Save or export the shown trace" AutomationProperties.Name="Export trace"/>
      <Popup IsOpen="{Binding IsChecked, ElementName=ExportButton}" PlacementTarget="{Binding ElementName=ExportButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
       <Border Style="{StaticResource MenuCard}" MinWidth="230" ButtonBase.Click="CloseMenus">
        <StackPanel>
-        <Button Style="{StaticResource RowButton}" Command="{Binding ExportCommand}" CommandParameter="nettrace" ToolTip="A copy of the recording, which this workbench, PerfView and Visual Studio open">
+        <Button Style="{StaticResource RowButton}" Command="{Binding ExportCommand}" CommandParameter="recording" ToolTip="A copy of the recording, which this workbench, PerfView and Visual Studio open">
          <TextBlock Text="Save the trace file…"/>
         </Button>
         <Button Style="{StaticResource RowButton}" Command="{Binding ExportCommand}" CommandParameter="speedscope" ToolTip="The sampled stacks of every thread, for speedscope.app and other viewers of that format">
@@ -112,7 +112,7 @@
      <TextBox Text="{Binding ExtraProviders, UpdateSourceTrigger=PropertyChanged}" Width="320" c:Ui.Placeholder="MyCompany-MyApp, Microsoft-Extensions-Logging:4:4" AutomationProperties.Name="More event providers"
       ToolTip="EventSource names to record as custom events, in dotnet-trace syntax: Name[:Keywords[:Level]], separated by commas"/>
     </WrapPanel>
-    <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="Every recording samples the stack of every managed thread about a thousand times a second and records garbage collections, exceptions, lock waits, JIT compilation and thread pool changes. Only modern .NET (Core 3.0 and later) can be recorded; the process is not paused and needs no restart. Recordings are saved as .nettrace files, which other tools open too."/>
+    <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="Every recording samples the stack of every managed thread about a thousand times a second and records garbage collections, exceptions, lock waits, JIT compilation and thread pool changes. The process is not paused and needs no restart. Modern .NET (Core 3.0 and later) is recorded through its runtime and saved as a .nettrace file. .NET Framework 4 and later is recorded with Windows event tracing and saved as an .etl file: that needs WpfStudio to run as administrator, also shows native code and what Windows measured of every wait, and writes tens of megabytes even for a few seconds, because Windows samples the whole machine meanwhile. Other tools open both kinds of file."/>
     <TextBlock Style="{StaticResource SubtleNote}" Margin="0,4,0,0"><Run Text="Recordings are kept in "/><Run Text="{Binding TraceDirectory, Mode=OneWay}"/></TextBlock>
    </StackPanel>
   </Border>
@@ -250,7 +250,7 @@
       </StackPanel>
      </DockPanel>
     </Border>
-    <TextBlock Text="Modern .NET only (Core 3.0 and later). The process is never paused. Traces are standard .nettrace files." Style="{StaticResource SubtleNote}" Margin="0,16,0,0" HorizontalAlignment="Center" TextAlignment="Center"/>
+    <TextBlock Text="Modern .NET, and .NET Framework 4 or later when WpfStudio runs as administrator. The process is never paused. Traces are standard .nettrace and .etl files." Style="{StaticResource SubtleNote}" Margin="0,16,0,0" HorizontalAlignment="Center" TextAlignment="Center"/>
    </StackPanel>
   </ScrollViewer>
 

@@ -17,7 +17,8 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
     <Using Include="Xunit" />
   </ItemGroup>
-  <Target Name="BuildFrameworkRetentionFixture" BeforeTargets="Build">
-    <MSBuild Projects="Fixtures/RetentionFixture/RetentionFixture.csproj" Targets="Build" Properties="Configuration=$(Configuration);TargetFramework=net48" />
+  <!-- A project reference builds a fixture for this project's framework only; the tests also run each on the desktop runtime. -->
+  <Target Name="BuildFrameworkFixtures" BeforeTargets="Build">
+    <MSBuild Projects="Fixtures/RetentionFixture/RetentionFixture.csproj;Fixtures/TraceWorkload/TraceWorkload.csproj" Targets="Build" Properties="Configuration=$(Configuration);TargetFramework=net48" />
   </Target>
 </Project>

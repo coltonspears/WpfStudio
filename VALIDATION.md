@@ -2,6 +2,68 @@
 
 Validation was performed on this Windows 11 x64 workstation on 2026-09-26–28. The machine has a Ryzen 9 5900X, approximately 96 GiB of RAM, .NET SDKs 9 and 10, Desktop runtimes 8–10, WebView2, and SQL Server LocalDB. An isolated SDK 8.0.425 installation was also used for compatibility verification without changing the system toolchain. Full Visual Studio is installed on this workstation; this is not a clean-machine certification.
 
+## Performance profiler for .NET Framework (2026-12-15)
+
+The performance profiler now records processes on .NET Framework 4 and later. The desktop runtime has no diagnostics connection, so Windows records it: one event tracing (ETW) session takes the kernel's processor samples and context switches with their stacks, and the runtime's own events for the one process. When recording stops the runtime is asked to list its methods, and the parts are merged into one `.etl` file. The reader turns that file into the model the EventPipe recordings use, so the workbench, the findings and the agent's `trace_*` tools serve both. Recording needs WpfStudio to run as administrator, which the process list says and a refused recording explains. See [.NET Framework in the profiler's guide](docs/performance-profiler.md#net-framework).
+
+The same change fixes the setup text Settings > Agents shows for an MCP client: with the token hidden, the `Authorization` header read `Bearer \u2022\u2022\u2022…`, because the JSON was written with an encoder that escapes everything outside ASCII. It now shows the bullets, and Cursor has an entry of its own in the form Cursor reads.
+
+**Where this was checked.** Event tracing exists on Windows only and needs an administrator, so the recorder and the `.etl` reader ran in one place: CI's `windows-latest`, whose tests run elevated. Everything else was checked in the Linux container first, as in the entry below. The recorded program was the console fixture built for .NET Framework 4.8. Nobody has recorded a .NET Framework application through the workbench by hand, and no WPF application on .NET Framework was recorded at all.
+
+### On Windows: CI run 39
+
+[Run 39](https://github.com/coltonspears/WpfStudio/actions/runs/49670228146) on commit aa62175, `dotnet test WpfStudio.sln` in Release on `windows-2025` with an EPYC 7763 and 4 logical processors: **3,617 passed, 0 failed, 1 skipped** (`PinnedSdk8Tests`, gated on an SDK 8 setup). The commit that adds this entry changes documents only.
+
+| Suite | Result on Windows |
+| --- | --- |
+| `WpfStudio.Profiling.Tests` | 134 of 134. Of the 92 trace cases, six are about recording .NET Framework: a running process, a program started under the profiler, a cancelled recording, a file that is not a trace, telling a .NET Framework program from a modern one, and the refusal without administrator rights (which returns at once on an elevated machine, see below). The 42 others are the memory profiler's, unchanged |
+| `WpfStudio.Mcp.Tests` | 15 of 15. One records the .NET Framework fixture through the agent tools, with a real worker |
+| `WpfStudio.Shell.Tests` | 1,062 of 1,062, two more than before: the workbench's view model for `.etl` files and .NET Framework programs |
+| `WpfStudio.App.Tests`, the shell smoke test | Passed, unchanged: it records the modern .NET fixture through the workbench |
+| The nine other suites | Core 674, Workspace 749 (1 skipped), Runtime 125, Database 52, NativeView 68, Preview 329, Inspection 224, CodeAssist 63, Api 121: all passed |
+
+The cases that record .NET Framework fail, and do not pass quietly, when the build machine is not elevated. What they establish, on .NET Framework 4.8 (clr.dll 4.8.9363.0):
+
+- **A running process** is found in the process list, recorded, and described: the hot method, its callers and their proportions, recursion counted once, native code as `[native code in clr.dll]`, the runtime named `.NET Framework 4.8 (4.8.9363.0)`, 25 exceptions with their message, a blocking gen 2 collection, allocation stacks, JIT time, spans with their tags and parents, the fixture's own EventSource events with their durations, the findings, the timeline, the speedscope export, and a copy of the `.etl` that opens as the same trace with nobody saying which process it is of. The process runs on afterwards.
+- **Waits are measured.** Sleep, blocking on a task and lock time are within the fixture's known durations. The four lock waits (three for one lock, one on a thread with a synchronization context) are each an event with its duration and stack. The runtime reported two of them; the other two were recognized by where the thread blocked.
+- **A program started under the profiler** is recorded from its first instruction (`Startup.Warm`, which runs before `Main` prints anything, is in the recording), and stopping after it ended asks it nothing.
+- **Cancelling** deletes the files and ends the session; the process can be recorded again, also without processor samples.
+- **An agent** records the fixture with `trace_list_processes`, `trace_start`, `trace_status`, `trace_stop` and reads it with the tools it uses for modern .NET.
+
+These details are read from the output of runs 31 to 36, which printed each recording; run 39 ran the same cases with the ordinary output. In those runs a recording of about two seconds of the fixture was 18 to 37 MB. Stopping took about 9 seconds for a running process and 1 to 2 for a program that had ended; the second was measured before such a recording went through the merge too (the last item of the list below), so it takes longer now by a time that was not measured.
+
+### Before CI, in the container
+
+| Check | Result |
+| --- | --- |
+| Whole solution, Release, every project and target framework including net48, with `EnableWindowsTargeting` | 0 warnings, 0 errors |
+| Trace cases of `WpfStudio.Profiling.Tests`, natively on Linux | 92 of 92, where main has 58. The new ones build the model by hand from what Windows logs (processor samples with weights, context switches, wakes, native frames, thread starts and ends) and check frame names as the desktop runtime writes them, the runtime's name from its file version, and span ids. The cases that record .NET Framework return at once here, so on Linux they show nothing |
+| Whole Profiling suite, natively on Linux | 130 of 134. The 4 others are the `ClrHeapSnapshotTests` cases that snapshot a Windows process, as before |
+| `WpfStudio.Mcp.Tests`, natively on Linux | 15 of 15; the .NET Framework case returns at once here |
+| `PerformanceProfilerViewModelTests` on Wine | 19 of 19, two of them new: saving a trace offers the format it was recorded in, and a .NET Framework program of the workspace is offered under **Start a program**. The rest of the Shell suite was left to CI |
+
+### What the build machine showed
+
+Nothing here could be tried before CI, so the first runs were for finding out. Runs 31 to 36 ran the profiler's and the MCP server's suites only, with a listing of each recording's events in the test output; that listing and the narrowed workflow are gone again. Each run changed the code:
+
+- **Run 31.** The recording worked at the first attempt: samples, stacks, method names, modules. The lock time was 0. It also showed threads that Windows schedules once more while they end, module names in lower case, and the runtime's own threads without names.
+- **Run 32.** Still no lock time: the desktop runtime had written no contention event for the fixture's lock wait, and it enters a lock in native code the compiler calls directly, so no managed frame says "lock" either. A wait is now taken for a lock when the method that waits called straight into the runtime and the runtime itself blocked. The MCP case failed in the test helper's check for unrounded numbers, which took `4.0.30319.0` for one; the runtime is now named by its release, and the check knows a version from a number.
+- **Run 33.** Lock waits were right, and showed that the runtime does report a wait for a lock that was waited for before: the second and third waits for the fixture's lock had events, the first had none. Two things were wrong. The spans had no parents: .NET Framework gives an activity a text id (`|83e4f2bf-4ab5db5501469aef.`) unless the program asks for W3C ids, and a span started under it gets W3C ids of its own and no parent span id. A span is now known by its span id when it has one and by its text id when not. And `Thread.Join` on the main thread was listed as a 126 ms lock, since it blocks inside the runtime exactly as a lock does. The recorder now asks Windows for its wake events too, to tell the two apart by who did the waking.
+- **Run 34.** The spans' ids were as expected. No wake was by a thread that had ended, so the join was still a lock.
+- **Run 35**, with every wake and switch around a thread's end listed. Windows logs a wake without the id of the thread that does the waking; the event is written on that thread's processor. And a thread's end has an order: it says it is ending, wakes those that wait for it some 70 microseconds later, and then loses its processor for the last time. The waking thread is now the one that last got the processor the wake was logged on, and a wait ended by a thread between the first and the last of those steps is a wait for that thread.
+- **Run 36.** All of it passed: 92 trace cases and 15 MCP cases. The join was shown as waiting (127 ms of it in the whole recording), and the lock waits were the four the fixture makes.
+- **Afterwards**, reading run 36's output: a program that had ended was named `.NET Framework 4` without its release, because the step that writes the images' versions into the file was skipped when there was nothing to merge. It is no longer skipped, and both recordings are checked for the release; run 39 is the run that checked it.
+
+### Not validated
+
+- **A WPF application on .NET Framework.** The fixture is a console program. One of its threads has a synchronization context that is told of waits, as a WPF dispatcher's is, and its waits are read correctly; a real message loop, the UI thread being recognized, and UI-freeze findings were not recorded on .NET Framework.
+- **The workbench by hand**: starting WpfStudio as administrator, the marked process list, **Start a program** with a .NET Framework project, the strip while recording.
+- **Without administrator rights on Windows.** The case that checks the refusal and the hint in the process list runs only where the tests are not elevated. CI's are, so that case has run nowhere.
+- **32-bit processes, .NET Framework 4.0 to 4.7.2, and other Windows versions** than the build machine's.
+- **Recordings of real size.** The longest was three seconds. Every process on the machine is sampled while one is recorded, so files grow with the machine's load, not only with the program's.
+- **A lock recognized by where the thread blocks** is a deduction. Waiting for one of the runtime's own locks looks the same, and so may a wait method the compiler folded into its caller; the event says how it was recognized.
+- **A recording another tool made.** A whole-machine `.etl` from PerfView or `xperf` is read with the busiest .NET process chosen; none was opened.
+
 ## Performance profiler and MCP server (2026-12-15)
 
 Two features were added together. The **performance profiler** records a modern .NET process over EventPipe, or starts one so that its startup is recorded, and shows a thread timeline, a flame graph, a call tree, hot spots, events with their stacks, automatic findings and a comparison of two recordings. The **MCP server** offers the IDE's own tools to coding agents over Streamable HTTP on the loopback interface: the trace tools, the memory profiler's, and the workspace's. It is off by default. See [performance profiler](docs/performance-profiler.md) and [MCP server](docs/mcp.md).

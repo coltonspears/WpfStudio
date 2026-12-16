@@ -36,14 +36,14 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
         Refresh();
     }
 
-    public IReadOnlyList<string> Clients { get; } = ["Claude Code", "Cursor or a project's .mcp.json (mcpServers)", "VS Code (.vscode/mcp.json)"];
+    public IReadOnlyList<string> Clients { get; } = ["Claude Code (command)", "Claude Code (a project's .mcp.json)", "Cursor (.cursor/mcp.json)", "VS Code (.vscode/mcp.json)"];
     public ObservableCollection<McpActivityItem> Activity { get; } = [];
 
     [ObservableProperty] public partial bool IsEnabled { get; set; }
     [ObservableProperty] public partial int Port { get; set; } = StudioMcpOptions.DefaultPort;
     [ObservableProperty] public partial bool AllowControl { get; set; } = true;
     [ObservableProperty] public partial bool AllowLaunch { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(TokenText), nameof(RevealLabel), nameof(SetupPreview))] public partial bool ShowToken { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(TokenText), nameof(RevealLabel), nameof(SetupPreview), nameof(SetupNote))] public partial bool ShowToken { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Setup), nameof(SetupPreview))] public partial int SelectedClient { get; set; }
     [ObservableProperty] public partial bool IsRunning { get; set; }
     [ObservableProperty] public partial string StatusText { get; set; } = "Off";
@@ -62,11 +62,16 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
     public string Setup => SetupFor(_controller.Token);
     /// <summary>The same text for the screen: the token is written out only while it is revealed, so a shared screen or a screenshot does not leak it.</summary>
     public string SetupPreview => ShowToken ? Setup : SetupFor(TokenText);
+    /// <summary>Says which of the two the screen shows, so nobody selects the masked text and pastes dots into a client.</summary>
+    public string SetupNote => ShowToken
+        ? "Run the command, or add the entry to the client's configuration file, then restart the client. This text contains the token."
+        : "Run the command, or add the entry to the client's configuration file, then restart the client. The token is hidden here: Copy takes the text with the real token, and Reveal shows it.";
 
     private string SetupFor(string token) => SelectedClient switch
     {
         1 => McpClientSetup.McpServersJson(_controller.Endpoint, token),
-        2 => McpClientSetup.VsCodeJson(_controller.Endpoint, token),
+        2 => McpClientSetup.CursorJson(_controller.Endpoint, token),
+        3 => McpClientSetup.VsCodeJson(_controller.Endpoint, token),
         _ => McpClientSetup.ClaudeCode(_controller.Endpoint, token),
     };
 

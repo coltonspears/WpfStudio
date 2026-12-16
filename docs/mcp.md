@@ -14,15 +14,16 @@ The picture was drawn in a test harness that registers the tracing and workspace
 
 1. Open **Tools > Agents (MCP server)…**, which is **Settings > Agents (MCP)**.
 2. Tick **Run the MCP server while WpfStudio is open**. The page shows **Running** and how many tools are offered. The choice is remembered, so the server starts with WpfStudio from then on.
-3. Under **Connect a client**, pick your client and press **Copy**. On screen the token is masked; the copied text contains it.
+3. Under **Connect a client**, pick your client and press **Copy**. On screen the token is shown as dots until you choose **Reveal**, so use **Copy** rather than selecting the text: the copied text contains the real token.
 
 | Client | What is copied |
 | --- | --- |
-| Claude Code | `claude mcp add --transport http wpfstudio http://127.0.0.1:47631/mcp --header "Authorization: Bearer <token>"` |
-| Cursor, or a project's `.mcp.json` | An `mcpServers` entry with `"type": "http"`, the `url` and an `Authorization` header |
-| VS Code | The same entry under `servers`, for `.vscode/mcp.json` |
+| Claude Code (command) | `claude mcp add --transport http wpfstudio http://127.0.0.1:47631/mcp --header "Authorization: Bearer <token>"` |
+| Claude Code (a project's `.mcp.json`) | An `mcpServers` entry with `"type": "http"`, the `url` and an `Authorization` header |
+| Cursor | An `mcpServers` entry with the `url` and an `Authorization` header, for `.cursor/mcp.json` in a project or in your home folder |
+| VS Code | An entry like Claude Code's under `servers`, for `.vscode/mcp.json` |
 
-Any client that speaks Streamable HTTP and can send a header works the same way: the address is `http://127.0.0.1:47631/mcp`, and every request needs `Authorization: Bearer <token>`. Clients differ in where they keep such an entry and what they call its fields, so check your client's own documentation when it is not one of these three.
+Any client that speaks Streamable HTTP and can send a header works the same way: the address is `http://127.0.0.1:47631/mcp`, and every request needs `Authorization: Bearer <token>`. Clients differ in where they keep such an entry and what they call its fields, so check your client's own documentation when it is not one of these.
 
 The port is fixed so that a client configured once keeps working. Change it on the page when another program uses 47631; the page says so when the port is taken.
 
@@ -44,13 +45,13 @@ Tools are sorted into three levels, and a tool you have not allowed is not offer
 
 | Tool | Level | What it does |
 | --- | --- | --- |
-| `trace_list_processes` | Read | The running .NET processes that can be recorded |
-| `trace_start` | Control (Launch when given a `program`) | Start recording a process, or start a program under the profiler |
+| `trace_list_processes` | Read | The running .NET processes that can be recorded, each with its runtime: modern .NET or .NET Framework |
+| `trace_start` | Control (Launch when given a `program`) | Start recording a process, or start a program under the profiler. A .NET Framework process needs WpfStudio to run as administrator, and the tool says so when it does not |
 | `trace_status` | Read | How a running recording is doing, with the runtime's latest counters |
 | `trace_stop` | Control | Stop, read the trace and return its overview |
 | `trace_discard` | Control | Stop and delete what was recorded |
 | `trace_list` | Read | Recordings in progress and open traces, including the ones you made in the workbench |
-| `trace_open` / `trace_close` | Control | Open a `.nettrace` file; free an open trace |
+| `trace_open` / `trace_close` | Control | Open a `.nettrace` or `.etl` file; free an open trace |
 | `trace_summary` | Read | Headline numbers, what the threads were doing, the findings with their evidence, the heaviest call path and what the trace cannot show |
 | `trace_hot_spots` | Read | Methods by own or total time, allocations, lock waits or exceptions |
 | `trace_call_tree` | Read | The call tree below any node, to a depth, above a share |
@@ -58,7 +59,7 @@ Tools are sorted into three levels, and a tool you have not allowed is not offer
 | `trace_timeline` | Read | Each thread's state over time as one character per slice, CPU per slice and the longest events |
 | `trace_events` / `trace_event_groups` / `trace_event` | Read | Exact events by kind, in pages; grouped with count, total, average, 95th percentile and worst; one event with its stack and properties |
 | `trace_compare` | Read | What got slower or faster between two traces |
-| `trace_export` | Control | Write a trace as speedscope JSON or `.nettrace` into the trace folder |
+| `trace_export` | Control | Write a trace into the trace folder as speedscope JSON, or as a copy of the recording (`.nettrace`, or `.etl` for .NET Framework) |
 
 ### Memory profiler
 
@@ -73,6 +74,8 @@ Tools are sorted into three levels, and a tool you have not allowed is not offer
 Asked "why does saving an order take two seconds?", an agent would typically call `studio_get_workspace` to find the program, `trace_list_processes` and `trace_start` to record it, ask you to save an order, then `trace_stop`. The overview it gets back names the findings; `trace_hot_spots` and `trace_method` say which of your methods the time is in and who calls it, `studio_find_symbol` turns that into a file and line, and `studio_show_trace` with `studio_open_file` put the flame graph and the code in front of you while it explains.
 
 The workbench and the tools share one profiler. A recording an agent starts appears in the workbench while it runs, and a trace you recorded is in `trace_list`.
+
+The same tools record a .NET Framework process. `trace_list_processes` says which runtime each process has, and an agent does not have to treat them differently: the recording is an `.etl` file in place of a `.nettrace`, the overview's `limits` say what that kind of trace measures and what it cannot show, and `trace_export` with `recording` copies whichever file it is. Recording .NET Framework needs WpfStudio to run as administrator; when it does not, `trace_start` fails with an error that says so, which the agent can pass on to you. See [.NET Framework](performance-profiler.md#net-framework) in the profiler's guide.
 
 ## Security
 

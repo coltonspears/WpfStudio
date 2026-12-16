@@ -78,8 +78,8 @@ internal static class McpClientExtensions
             Schemas.TryAdd(client, schemas);
         }
         Conforms(structured, schemas[tool] ?? throw new Xunit.Sdk.XunitException(tool + " has no output schema."), tool);
-        // Numbers are rounded for the reader: nothing like 600.9835361242294.
-        Assert.DoesNotMatch(@"\d\.\d{4,}", structured.GetRawText());
+        // Numbers are rounded for the reader: nothing like 600.9835361242294. A version (4.8.4718.0) is not a number.
+        Assert.DoesNotMatch(@"(?<![\d.])\d+\.\d{4,}(?![\d.])", structured.GetRawText());
         return structured;
     }
 

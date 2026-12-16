@@ -17,6 +17,14 @@ internal enum FrameRole : byte
     IdleOwner,
     MessagePump,
     Io,
+    /// <summary>Code of a native module, in a recording that has native frames. Like a stub, the frame below it matters.</summary>
+    Native,
+    /// <summary>
+    /// A synchronization context carrying out a wait for the runtime. A context that asks to be told of waits, as a WPF
+    /// dispatcher's does, is called by the runtime to do the waiting, whatever the wait is for: a lock, a task, a
+    /// handle. Its frames then sit between the wait and the code that waits, and the frames below them matter.
+    /// </summary>
+    WaitRelay,
 }
 
 [Flags]
@@ -51,7 +59,8 @@ internal static class FrameNames
     [
         "System.Threading.Monitor.Enter", "System.Threading.Monitor.TryEnter", "System.Threading.Monitor.ReliableEnter", "System.Threading.Lock.Enter",
         "System.Threading.Lock.TryEnter", "System.Threading.ReaderWriterLockSlim.Enter", "System.Threading.ReaderWriterLockSlim.TryEnter",
-        "System.Threading.ReaderWriterLockSlim.WaitOnEvent", "System.Threading.SpinLock.",
+        "System.Threading.ReaderWriterLockSlim.WaitOnEvent", "System.Threading.SpinLock.", "System.Threading.ReaderWriterLock.Acquire",
+        "System.Threading.ReaderWriterLock.UpgradeToWriterLock",
     ];
     private static readonly string[] Waits =
     [
@@ -81,6 +90,12 @@ internal static class FrameNames
         "Interop+Kernel32.WriteFile", "Interop+Kernel32.FlushFileBuffers", "Interop+Kernel32.CreateFile", "Interop+Kernel32.GetQueuedCompletionStatus",
         "Interop+Kernel32.ConnectNamedPipe", "Interop+Kernel32.ReadConsole", "Interop+Kernel32.DeviceIoControl", "Interop+Winsock.", "Interop+NtDll.Nt",
         "System.Net.Sockets.SocketPal.", "System.ConsolePal.Read",
+        // .NET Framework reaches the operating system through stubs that have no name of their own, so the method that
+        // calls the stub is the innermost frame that says what the thread is doing.
+        "System.IO.__ConsoleStream.", "System.IO.FileStream.ReadFileNative", "System.IO.FileStream.WriteFileNative", "System.IO.FileStream.FlushOSBuffer",
+        "System.IO.Pipes.PipeStream.ReadFileNative", "System.IO.Pipes.PipeStream.WriteFileNative", "System.IO.Pipes.NamedPipeServerStream.WaitForConnection",
+        "System.Net.Sockets.Socket.Receive", "System.Net.Sockets.Socket.Send", "System.Net.Sockets.Socket.Accept", "System.Net.Sockets.Socket.Connect",
+        "System.Net.Sockets.Socket.Poll", "System.Net.Sockets.Socket.Select", "System.Net.Sockets.Socket.DoConnect",
     ];
     private static readonly string[] PumpMethods = ["GetMessageW", "GetMessage", "MsgWaitForMultipleObjectsEx", "MsgWaitForMultipleObjects", "WaitMessage"];
     private static readonly string[] UiLoops =
@@ -92,12 +107,32 @@ internal static class FrameNames
     [
         "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart", "System.Threading.ThreadPoolWorkQueue.Dispatch",
         "System.Threading.PortableThreadPool+IOCompletionPoller.", "System.Threading._ThreadPoolWaitCallback.", "System.Threading._IOCompletionCallback.",
+        // The desktop runtime fires timers on a pool thread, which has no other managed frame under them.
+        "System.Threading.TimerQueue.AppDomainTimerCallback", "System.Threading.TimerQueue.FireNextTimers",
     ];
     private static readonly string[] RuntimeHelpers =
     [
         "System.Threading.PortableThreadPool+GateThread.", "System.Threading.PortableThreadPool+WaitThread.", "System.Diagnostics.Tracing.CounterGroup.",
         "System.Diagnostics.Tracing.EventPipeEventProvider.Callback", "System.Diagnostics.Tracing.EventPipeEventDispatcher.",
         "System.Net.Sockets.SocketAsyncEngine.EventLoop",
+    ];
+    private static readonly string[] ThreadStartModules =
+    [
+        "ntdll", "kernel32", "kernelbase", "wow64", "wow64cpu", "wow64win", "mscoree", "mscoreei",
+        // The kernel, where every waiting thread's stack ends.
+        "ntoskrnl", "ntkrnlmp", "hal", "win32k", "win32kbase", "win32kfull", "win32u",
+    ];
+    /// <summary>What the desktop runtime waits through besides the modules above: itself, and on a thread with a message queue the calls that keep the queue served.</summary>
+    private static readonly string[] RuntimeWaitModules = ["clr", "user32", "combase", "ole32"];
+    /// <summary>
+    /// Framework types whose methods are the runtime's own services under a managed name. When one of them blocks
+    /// inside the runtime it is doing what it was asked (starting a thread, loading an assembly, collecting), not
+    /// waiting for a lock.
+    /// </summary>
+    private static readonly string[] RuntimeServices =
+    [
+        "System.Threading.Thread.", "System.GC.", "System.AppDomain.", "System.Environment.", "System.Reflection.", "System.RuntimeType", "System.Activator.",
+        "System.Runtime.InteropServices.", "System.Runtime.CompilerServices.RuntimeHelpers.", "System.Runtime.Remoting.",
     ];
     private static readonly string[] FrameworkModules =
     [
@@ -125,6 +160,7 @@ internal static class FrameNames
 
     public static FrameRole Role(string key)
     {
+        if (key.EndsWith("SynchronizationContext.Wait", StringComparison.Ordinal) || key is "System.Threading.SynchronizationContext.WaitHelper" or "System.Threading.SynchronizationContext.InvokeWaitMethodHelper") return FrameRole.WaitRelay;
         if (key.Contains("IL_STUB", StringComparison.Ordinal) || key.StartsWith("dynamicClass.", StringComparison.Ordinal) || key.StartsWith("ILStubClass.", StringComparison.Ordinal)) return FrameRole.Stub;
         if (StartsWithAny(key, IdleOwners)) return FrameRole.IdleOwner;
         if (IsMessagePump(key)) return FrameRole.MessagePump;
@@ -152,7 +188,25 @@ internal static class FrameNames
 
     /// <summary>The runtime's own frames at the bottom of every thread it starts for <c>new Thread(...)</c>.</summary>
     public static bool IsThreadStart(string key) => key.StartsWith("System.Threading.Thread.Start", StringComparison.Ordinal)
-        || key.StartsWith("System.Threading.Thread+StartHelper.", StringComparison.Ordinal) || key.StartsWith("System.Threading.ExecutionContext.Run", StringComparison.Ordinal);
+        || key.StartsWith("System.Threading.Thread+StartHelper.", StringComparison.Ordinal) || key.StartsWith("System.Threading.ExecutionContext.Run", StringComparison.Ordinal)
+        || key.StartsWith("System.Threading.ThreadHelper.", StringComparison.Ordinal);
+
+    /// <summary>The native modules every thread starts in or waits in, whatever it does in between: they say nothing about a thread.</summary>
+    public static bool IsThreadStartModule(string module)
+    {
+        foreach (string name in ThreadStartModules) if (module.Equals(name, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+
+    /// <summary>A native module the desktop runtime's own waits pass through. A wait that also passes through anything else is a call the runtime made for the program, such as one to a COM object.</summary>
+    public static bool IsRuntimeWaitModule(string module)
+    {
+        foreach (string name in RuntimeWaitModules) if (module.Equals(name, StringComparison.OrdinalIgnoreCase)) return true;
+        return IsThreadStartModule(module);
+    }
+
+    /// <summary>True for a framework method that is one of the runtime's services, which blocks inside the runtime for reasons of its own.</summary>
+    public static bool IsRuntimeService(string key) => StartsWithAny(key, RuntimeServices);
 
     /// <summary>An entry point: <c>Main</c>, or the method the compiler generates for top-level statements.</summary>
     public static bool IsEntryPoint(string key) => key.EndsWith(".Main", StringComparison.Ordinal) || key.EndsWith(".<Main>$", StringComparison.Ordinal) || key.EndsWith(".<Main>", StringComparison.Ordinal);

@@ -11,7 +11,11 @@ using WpfStudio.Contracts.Profiling;
 
 namespace WpfStudio.Profiling.Tracing;
 
-/// <summary>Reads a <c>.nettrace</c> file (an EventPipe recording, as this profiler or dotnet-trace writes them) into a <see cref="TraceModel"/>.</summary>
+/// <summary>
+/// Reads a recording into a <see cref="TraceModel"/>: a <c>.nettrace</c> file (EventPipe, as this profiler or
+/// dotnet-trace writes them for modern .NET) or an <c>.etl</c> file (Windows event tracing, as this profiler writes
+/// them for .NET Framework, and PerfView for anything).
+/// </summary>
 internal static partial class TraceFileReader
 {
     private const int MaxCustomEvents = 200_000;
@@ -21,22 +25,34 @@ internal static partial class TraceFileReader
     {
         "Microsoft-Windows-DotNETRuntimeRundown", "Microsoft-DotNETCore-SampleProfiler", "Microsoft-DotNETCore-EventPipe",
         "Microsoft-Windows-DotNETRuntimePrivate", "System.Threading.Tasks.TplEventSource",
+        // What Windows itself writes into an .etl file, and what merging one adds.
+        "Windows Kernel", "MSNT_SystemTrace", "KernelTraceControl",
     };
 
-    public static TraceModel Read(string path, CancellationToken token)
+    public static bool IsEventTrace(string path) => path.EndsWith(".etl", StringComparison.OrdinalIgnoreCase);
+
+    /// <param name="processId">The process an <c>.etl</c> file was recorded for, when the caller knows: such a file holds every process of the machine.</param>
+    public static TraceModel Read(string path, CancellationToken token, int? processId = null)
     {
         string full = Path.GetFullPath(path);
         if (!File.Exists(full)) throw new FileNotFoundException("The trace file does not exist.", full);
+        bool windows = IsEventTrace(full);
+        if (windows && !OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("An .etl file is a Windows event trace, and only Windows can read one.");
         // TraceEvent indexes the recording into a file of its own before it can resolve stacks. It is scratch data.
         string index = Path.Combine(Path.GetTempPath(), "wpfstudio-trace-" + Guid.NewGuid().ToString("N") + ".etlx");
         try
         {
-            try { TraceLog.CreateFromEventPipeDataFile(full, index, new TraceLogOptions { ContinueOnError = true }); }
+            try
+            {
+                // Symbol files are not read: native frames stay modules, and a server is never asked for anything.
+                if (windows) TraceLog.CreateFromEventTraceLogFile(full, index, new TraceLogOptions { ContinueOnError = true, ShouldResolveSymbols = static _ => false, ConversionLog = TextWriter.Null });
+                else TraceLog.CreateFromEventPipeDataFile(full, index, new TraceLogOptions { ContinueOnError = true });
+            }
             catch (Exception ex) when (ex is not OperationCanceledException and not IOException and not UnauthorizedAccessException)
-            { throw new InvalidDataException("The file is not a readable .nettrace recording: " + ex.Message, ex); }
+            { throw new InvalidDataException($"The file is not a readable {(windows ? ".etl" : ".nettrace")} recording: " + ex.Message, ex); }
             token.ThrowIfCancellationRequested();
             using var log = new TraceLog(index);
-            return Read(log, full, token);
+            return Read(log, full, windows, processId, token);
         }
         finally
         {
@@ -45,27 +61,38 @@ internal static partial class TraceFileReader
         }
     }
 
-    private static TraceModel Read(TraceLog log, string path, CancellationToken token)
+    private static TraceModel Read(TraceLog log, string path, bool windows, int? processId, CancellationToken token)
     {
         var builder = new TraceModelBuilder
         {
             Source = path, DurationMs = log.SessionDuration.TotalMilliseconds, EventCount = log.EventCount, LostEvents = log.EventsLost,
             ProcessorCount = log.NumberOfProcessors, StartedAt = new DateTimeOffset(log.SessionStartTime.ToUniversalTime(), TimeSpan.Zero),
         };
-        var process = log.Processes.OrderByDescending(p => p.Threads.Count()).FirstOrDefault();
+        var process = windows ? EtwProcess(log, processId) : log.Processes.OrderByDescending(p => p.Threads.Count()).FirstOrDefault();
         builder.ProcessId = process?.ProcessID ?? 0;
         builder.CommandLine = process?.CommandLine ?? "";
         builder.ProcessName = ProcessName(process?.Name ?? "", builder.CommandLine);
-        var stacks = new StackMapper(log, builder);
+        var stacks = new StackMapper(log, builder, native: windows);
+        var scheduler = windows ? new EtwEvents(builder, stacks, builder.ProcessId, log.SampleProfileInterval.TotalMilliseconds) : null;
         var contention = new Dictionary<int, (double Time, int Stack, string Owner)>();
         var spanStarts = new Dictionary<string, (double Time, int Thread, int Stack, string Title, string Source)>(StringComparer.Ordinal);
         var customStarts = new Dictionary<(string Provider, string Task, Guid Activity, int Thread), (double Time, int Stack, string Detail)>();
+        // The spelling the runtime gives each module's file. The trace library keeps a path in lower case when Windows named the file first.
+        var modulePaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         int custom = 0, seen = 0;
+        double recordedMs = 0, suspendedAt = -1;
         foreach (TraceEvent data in log.Events)
         {
             if ((++seen & 0xFFF) == 0) token.ThrowIfCancellationRequested();
             double time = data.TimeStampRelativeMSec;
-            if (data is ClrThreadSampleTraceData sample)
+            if (data is ModuleLoadUnloadTraceData loaded && loaded.ModuleILPath is { Length: > 0 } file) modulePaths[file] = file;
+            // In a Windows recording the runtime describes its methods after sampling stopped: that is not part of what was recorded.
+            if (scheduler is not null && data.ProviderGuid != ClrRundownTraceEventParser.ProviderGuid) recordedMs = time;
+            if (scheduler is not null)
+            {
+                if (!scheduler.Accept(data, time)) continue;
+            }
+            else if (data is ClrThreadSampleTraceData sample)
             {
                 if (sample.Type is ClrThreadSampleType.Managed or ClrThreadSampleType.External)
                     builder.AddSample(time, data.ThreadID, stacks.Node(data.CallStackIndex()), sample.Type == ClrThreadSampleType.Managed);
@@ -84,14 +111,24 @@ internal static partial class TraceFileReader
                         break;
                     case "Contention/Start":
                         contention[data.ThreadID] = (time, stacks.Node(data.CallStackIndex()), Text(data, "LockOwnerThreadID"));
+                        scheduler?.Contending(data.ThreadID, true);
                         break;
                     case "Contention/Stop":
+                        scheduler?.Contending(data.ThreadID, false);
                         if (contention.Remove(data.ThreadID, out var wait))
                         {
                             double duration = data.PayloadByName("DurationNs") is double ns && ns > 0 ? ns / 1_000_000 : time - wait.Time;
                             string detail = wait.Owner is "" or "0" ? "" : "Held by thread " + wait.Owner + ".";
                             builder.AddEvent(new(TraceEventKind.Contention, wait.Time, duration, data.ThreadID, wait.Stack, "Lock taken in " + stacks.CallSite(wait.Stack), detail));
                         }
+                        break;
+                    // The runtime suspends the program's threads, to collect garbage mostly: what stops a thread then is not a lock.
+                    case "GC/SuspendEEStart":
+                        suspendedAt = time;
+                        break;
+                    case "GC/RestartEEStop":
+                        if (suspendedAt >= 0) scheduler?.Paused(suspendedAt, time);
+                        suspendedAt = -1;
                         break;
                     case "GC/AllocationTick":
                         builder.AddEvent(new(TraceEventKind.Allocation, time, 0, data.ThreadID, stacks.Node(data.CallStackIndex()), TypeName(Text(data, "TypeName")), Text(data, "AllocationKind") + " object heap")
@@ -105,23 +142,31 @@ internal static partial class TraceFileReader
             }
             if (provider == ActivityProvider)
             {
-                if (name is "Activity/Start" or "Activity/Stop") ReadSpan(builder, stacks, data, name == "Activity/Stop", spanStarts);
+                // An event that describes itself, as the desktop runtime writes them for Windows, keeps its method's name.
+                if (name is "Activity/Start" or "ActivityStart" or "ActivityStart/Start") ReadSpan(builder, stacks, data, false, spanStarts);
+                else if (name is "Activity/Stop" or "ActivityStop" or "ActivityStop/Stop") ReadSpan(builder, stacks, data, true, spanStarts);
                 continue;
             }
             if (provider == "System.Runtime" || ++custom > MaxCustomEvents) continue;
             ReadCustom(builder, stacks, data, customStarts);
         }
+        if (recordedMs > 0) builder.DurationMs = recordedMs;
+        builder.SpellModules(modulePaths);
         // What was still running when recording stopped.
         foreach (var (key, start) in spanStarts)
             builder.AddEvent(new(TraceEventKind.Span, start.Time, Math.Max(0, builder.DurationMs - start.Time), start.Thread, start.Stack, start.Title + " (unfinished)", start.Source) { Key = key });
-        ReadRuntime(log, builder, token);
-        builder.Runtime = RuntimeName(stacks.RuntimeDirectory, builder.Runtime);
+        scheduler?.Complete();
+        // Names a thread was given (by the application, or by the runtime for its own threads) help where frames say nothing.
+        if (windows && process is not null)
+            foreach (var thread in process.Threads) builder.NameThread(thread.ThreadID, thread.ThreadInfo ?? "");
+        ReadRuntime(log, builder, windows ? builder.ProcessId : null, token);
+        builder.Runtime = windows && process is not null && EtwRuntimeName(process, builder.Runtime) is { } desktop ? desktop : RuntimeName(stacks.RuntimeDirectory, builder.Runtime);
         // Without the runtime's closing description of its methods, code compiled before recording started has no name.
         builder.IsComplete = stacks.UnresolvedShare < 0.2;
         return builder.Build();
     }
 
-    private static void ReadRuntime(TraceLog log, TraceModelBuilder builder, CancellationToken token)
+    private static void ReadRuntime(TraceLog log, TraceModelBuilder builder, int? processId, CancellationToken token)
     {
         var source = log.Events.GetSource();
         source.NeedLoadedDotNetRuntimes();
@@ -130,7 +175,7 @@ internal static partial class TraceFileReader
         foreach (var process in source.Processes())
         {
             var runtime = process.LoadedDotNetRuntime();
-            if (runtime is null) continue;
+            if (runtime is null || (processId is int only && process.ProcessID != only)) continue;
             if (builder.Runtime.Length == 0) builder.Runtime = runtime.RuntimeVersion ?? "";
             foreach (var gc in runtime.GC.GCs)
             {
@@ -184,7 +229,8 @@ internal static partial class TraceFileReader
                     values[key.ToString()!] = pair.TryGetValue("Value", out var value) ? value?.ToString() ?? "" : "";
         string source = Text(data, "SourceName");
         string title = values.GetValueOrDefault("DisplayName") is { Length: > 0 } display ? display : Text(data, "ActivityName");
-        string id = values.GetValueOrDefault("SpanId") is { Length: > 0 } span ? values.GetValueOrDefault("TraceId") + "/" + span : $"{data.ThreadID}/{title}";
+        string? known = SpanKey(values.GetValueOrDefault("TraceId"), values.GetValueOrDefault("SpanId"), values.GetValueOrDefault("Id"));
+        string id = known ?? $"{data.ThreadID}/{title}";
         double time = data.TimeStampRelativeMSec;
         if (!stop)
         {
@@ -196,14 +242,30 @@ internal static partial class TraceFileReader
         var properties = new List<TraceProperty> { new("Source", source) };
         string tags = Tags(values.GetValueOrDefault("Tags") ?? "", properties);
         foreach (string key in (string[])["Kind", "Status", "StatusDescription", "TraceId", "SpanId", "ParentSpanId"])
-            if (values.GetValueOrDefault(key) is { Length: > 0 } value && value != "Unset" && value != "0000000000000000") properties.Add(new(key, value));
-        string parent = values.GetValueOrDefault("ParentSpanId") ?? "";
+            if (values.GetValueOrDefault(key) is { Length: > 0 } value && value != "Unset" && value.AsSpan().ContainsAnyExcept('0')) properties.Add(new(key, value));
+        // A span without W3C ids is known by its text id, and names its parent by the parent's.
+        if (known is not null && known == values.GetValueOrDefault("Id"))
+            foreach (string key in (string[])["Id", "ParentId"])
+                if (values.GetValueOrDefault(key) is { Length: > 0 } value) properties.Add(new(key, value));
         builder.AddEvent(new(TraceEventKind.Span, started ? start.Time : Math.Max(0, time - duration), started && duration <= 0 ? time - start.Time : duration,
             started ? start.Thread : data.ThreadID, started ? start.Stack : stacks.Node(data.CallStackIndex()), title, tags.Length == 0 ? source : source + " · " + tags)
         {
             Key = id, Properties = properties,
-            ParentKey = parent.Length == 0 || parent == "0000000000000000" ? null : values.GetValueOrDefault("TraceId") + "/" + parent,
+            ParentKey = SpanKey(values.GetValueOrDefault("TraceId"), values.GetValueOrDefault("ParentSpanId"), values.GetValueOrDefault("ParentId")),
         });
+    }
+
+    /// <summary>
+    /// What a span is known by, and by which it names its parent. An activity has ids of one of two kinds: a trace id
+    /// and a span id (W3C), or one text that grows with each level, which is what .NET Framework gives an activity
+    /// unless the program says otherwise. One program can hold both: on .NET Framework a span that an activity
+    /// source starts under a span with a text id gets W3C ids of its own, a new trace id among them, and no parent
+    /// span id. So a span goes by its span id when it has one and by its text id when not, and so does its parent.
+    /// </summary>
+    internal static string? SpanKey(string? traceId, string? spanId, string? id)
+    {
+        if (spanId is { Length: > 0 } && spanId.AsSpan().ContainsAnyExcept('0')) return traceId + "/" + spanId;
+        return id is { Length: > 0 } ? id : null;
     }
 
     private static void ReadCustom(TraceModelBuilder builder, StackMapper stacks, TraceEvent data,
@@ -288,8 +350,11 @@ internal static partial class TraceFileReader
     [GeneratedRegex(@"/Microsoft\.NETCore\.App/(\d+\.\d+\.\d+[^/]*)/", RegexOptions.IgnoreCase)]
     private static partial Regex RuntimeDirectoryPattern();
 
-    /// <summary>Maps TraceEvent's stacks, which distinguish every instruction, onto method-level stacks.</summary>
-    private sealed class StackMapper(TraceLog log, TraceModelBuilder builder)
+    /// <summary>
+    /// Maps TraceEvent's stacks, which distinguish every instruction, onto method-level stacks. A Windows recording
+    /// has native frames too, which <see cref="TraceModelBuilder.Push"/> folds by module.
+    /// </summary>
+    private sealed class StackMapper(TraceLog log, TraceModelBuilder builder, bool native = false)
     {
         private readonly int[] _nodes = NewFilled(log.CallStacks.Count);
         private readonly int[] _methodFrames = NewFilled(log.CodeAddresses.Methods.Count);
@@ -300,6 +365,12 @@ internal static partial class TraceFileReader
         public string? RuntimeDirectory { get; private set; }
         public double UnresolvedShare => _resolvedLeaves + _unresolvedLeaves == 0 ? 0 : (double)_unresolvedLeaves / (_resolvedLeaves + _unresolvedLeaves);
 
+        /// <summary>True when the stack has a managed frame. Without native frames every stack counts as managed.</summary>
+        public bool HasManaged(int node) => !native ? node != 0 : builder.HasManagedFrame(node);
+
+        /// <summary>True when the innermost frame is managed code, not a native module's.</summary>
+        public bool LeafIsManaged(int node) => node != 0 && !builder.IsNative(builder.Stacks.Frame(node));
+
         public int Node(CallStackIndex index)
         {
             if (index == CallStackIndex.Invalid || (int)index >= _nodes.Length) return 0;
@@ -309,10 +380,16 @@ internal static partial class TraceFileReader
             while (_pending.Count > 0)
             {
                 var next = _pending.Pop();
-                node = builder.Stack(node, Frame(log.CallStacks.CodeAddressIndex(next)));
+                int frame = Frame(log.CallStacks.CodeAddressIndex(next));
+                node = native ? builder.Push(node, frame) : builder.Stack(node, frame);
                 _nodes[(int)next] = node;
             }
-            if (_unresolvedFrames.Contains(builder.Stacks.Frame(node))) _unresolvedLeaves++; else _resolvedLeaves++;
+            // Whether names are missing is judged by the innermost frame that should have one. A stack of native frames
+            // only says nothing either way.
+            int named = node;
+            while (native && named > 0 && builder.IsNative(builder.Stacks.Frame(named))) named = builder.Stacks.Parent(named);
+            if (named > 0) { if (_unresolvedFrames.Contains(builder.Stacks.Frame(named))) _unresolvedLeaves++; else _resolvedLeaves++; }
+            else if (!native) _resolvedLeaves++;
             return node;
         }
 
@@ -321,7 +398,9 @@ internal static partial class TraceFileReader
         {
             for (int current = node; current > 0; current = builder.Stacks.Parent(current))
             {
-                string name = builder.FrameName(builder.Stacks.Frame(current));
+                int frame = builder.Stacks.Frame(current);
+                if (builder.IsNative(frame)) continue;
+                string name = builder.FrameName(frame);
                 if (!name.StartsWith("System.Threading.", StringComparison.Ordinal)) return TraceModelBuilder.ShortName(name);
             }
             return "unknown code";
@@ -334,11 +413,17 @@ internal static partial class TraceFileReader
             {
                 if (_methodFrames[(int)method] >= 0) return _methodFrames[(int)method];
                 var module = log.CodeAddresses.ModuleFile(address);
+                // Precompiled framework code runs from a native image (mscorlib.ni.dll); the method belongs to the assembly it was compiled from.
+                if (native && log.CodeAddresses.Methods.MethodModuleFileIndex(method) is var owner && owner != ModuleFileIndex.Invalid) module = log.CodeAddresses.ModuleFiles[owner] ?? module;
+                if (native && module?.ManagedModule is { } assembly) module = assembly;
                 string path = module?.FilePath ?? "";
                 if (RuntimeDirectory is null && path.Replace('\\', '/').Contains("/Microsoft.NETCore.App/", StringComparison.OrdinalIgnoreCase)) RuntimeDirectory = path;
-                return _methodFrames[(int)method] = builder.Frame(log.CodeAddresses.Methods.FullMethodName(method) ?? "?", module?.Name ?? "", path);
+                return _methodFrames[(int)method] = builder.Frame(log.CodeAddresses.Methods.FullMethodName(method) ?? "?", AssemblyName(module?.Name ?? ""), path);
             }
             var file = log.CodeAddresses.ModuleFile(address);
+            // A native image of a managed assembly is managed code: an address in it without a name is a method the runtime did not describe.
+            if (native && file is not null && file.ManagedModule is null && !file.Name.EndsWith(".ni", StringComparison.OrdinalIgnoreCase))
+                return builder.NativeFrame(FileName(file), file.FilePath ?? "");
             string name = file is null ? "[code without a name]" : "[code without a name in " + file.Name + "]";
             if (!_unresolved.TryGetValue(name, out int frame))
             {
@@ -346,6 +431,16 @@ internal static partial class TraceFileReader
                 _unresolvedFrames.Add(frame);
             }
             return frame;
+        }
+
+        private static string AssemblyName(string module) => module.EndsWith(".ni", StringComparison.OrdinalIgnoreCase) ? module[..^3] : module;
+
+        private static string FileName(TraceModuleFile file)
+        {
+            string path = file.FilePath ?? "";
+            int slash = path.LastIndexOfAny(['\\', '/']);
+            string name = slash >= 0 ? path[(slash + 1)..] : path;
+            return name.Length == 0 ? file.Name : name;
         }
 
         private static int[] NewFilled(int count)

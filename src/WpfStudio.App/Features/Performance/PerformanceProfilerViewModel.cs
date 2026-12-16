@@ -59,7 +59,7 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
 
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(StartCommand))] public partial ProfileProcess? SelectedProcess { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasTrace))] public partial TraceTab? SelectedTrace { get; set; }
-    [ObservableProperty] public partial string Status { get; set; } = "Record a running .NET process, start a program under the profiler, or open a .nettrace file.";
+    [ObservableProperty] public partial string Status { get; set; } = "Record a running .NET process, start a program under the profiler, or open a trace file.";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsIdle)), NotifyCanExecuteChangedFor(nameof(StartCommand), nameof(LaunchCommand), nameof(OpenTraceCommand))] public partial bool IsBusy { get; set; }
     [ObservableProperty] public partial string BusyMessage { get; set; } = "";
     [ObservableProperty] public partial bool ShowOptions { get; set; }
@@ -192,7 +192,7 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
     [RelayCommand(CanExecute = nameof(CanRecord))]
     private async Task OpenTraceAsync()
     {
-        string? path = await _files.OpenFileAsync("Open a performance trace", "EventPipe traces|*.nettrace|All files|*.*", Directory.Exists(_traceDirectory) ? _traceDirectory : null);
+        string? path = await _files.OpenFileAsync("Open a performance trace", "Performance traces|*.nettrace;*.etl|EventPipe traces (modern .NET)|*.nettrace|Windows event traces (.NET Framework)|*.etl|All files|*.*", Directory.Exists(_traceDirectory) ? _traceDirectory : null);
         if (path is not null) await OpenAsync(path);
     }
 
@@ -231,11 +231,14 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
         if (SelectedTrace is not { } trace) return;
         bool speedscope = format == "speedscope";
         string name = Path.GetFileNameWithoutExtension(trace.Path);
-        string? path = await _files.SaveFileAsync(speedscope ? "Export for speedscope" : "Save the trace", speedscope ? "speedscope JSON|*.speedscope.json" : "EventPipe trace|*.nettrace", speedscope ? name + ".speedscope.json" : name + ".nettrace");
+        // A copy of the recording keeps its format: a Windows event trace for .NET Framework, an EventPipe trace for modern .NET.
+        bool windows = trace.Path.EndsWith(".etl", StringComparison.OrdinalIgnoreCase);
+        string? path = await _files.SaveFileAsync(speedscope ? "Export for speedscope" : "Save the trace", speedscope ? "speedscope JSON|*.speedscope.json" : windows ? "Windows event trace|*.etl" : "EventPipe trace|*.nettrace",
+            name + (speedscope ? ".speedscope.json" : windows ? ".etl" : ".nettrace"));
         if (path is null) return;
         try
         {
-            string written = await _profiler.ExportAsync(new(trace.SessionId, path, speedscope ? "speedscope" : "nettrace"), _lifetime.Token);
+            string written = await _profiler.ExportAsync(new(trace.SessionId, path, speedscope ? "speedscope" : "recording"), _lifetime.Token);
             Status = speedscope ? $"Exported to {written}. Open it at speedscope.app or in any viewer that reads the format." : "Saved to " + written;
         }
         catch (OperationCanceledException) { }
@@ -339,9 +342,9 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
     private void SetWorkspace(WorkspaceSnapshot? workspace)
     {
         LaunchTargets.Clear();
-        // Only modern .NET can be traced; a .NET Framework project is left out instead of offered and refused.
+        // Modern .NET and .NET Framework programs are both recorded, each in its runtime's way; the profiler tells them apart.
         foreach (var project in workspace?.Projects ?? [])
-            if (project is { IsExecutable: true, OutputPath: { Length: > 0 } output } && project.TargetFrameworkMoniker?.StartsWith(".NETFramework", StringComparison.OrdinalIgnoreCase) != true)
+            if (project is { IsExecutable: true, OutputPath: { Length: > 0 } output })
                 LaunchTargets.Add(new(project.Name, output));
         OnPropertyChanged(nameof(HasLaunchTargets));
     }

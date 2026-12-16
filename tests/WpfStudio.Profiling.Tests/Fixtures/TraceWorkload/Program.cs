@@ -135,6 +135,46 @@ public static class Waits
     }
 }
 
+/// <summary>
+/// A synchronization context that asks to be told of waits, as a WPF dispatcher's does. The runtime then calls the
+/// context to do the waiting, whatever the wait is for, so the context's frames sit between a wait and the code that
+/// waits. A recording has to see through them to say what a UI thread is blocked on.
+/// </summary>
+public sealed class RelaySynchronizationContext : SynchronizationContext
+{
+    private static readonly object Door = new object();
+
+    public RelaySynchronizationContext() => SetWaitNotificationRequired();
+
+    public override int Wait(IntPtr[] waitHandles, bool waitAll, int millisecondsTimeout) => WaitHelper(waitHandles, waitAll, millisecondsTimeout);
+
+    /// <summary>A thread with such a context blocks on a task, then waits for a lock.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static void Run(int milliseconds)
+    {
+        var thread = new Thread(() =>
+        {
+            SetSynchronizationContext(new RelaySynchronizationContext());
+            AwaitBlocking(milliseconds);
+            Enter(milliseconds);
+        }) { Name = "relay-context", IsBackground = true };
+        thread.Start();
+        thread.Join();
+    }
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void AwaitBlocking(int milliseconds) => Task.Delay(milliseconds).Wait();
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void Enter(int milliseconds)
+    {
+        using var held = new ManualResetEventSlim();
+        var holder = new Thread(() => { lock (Door) { held.Set(); Thread.Sleep(milliseconds); } }) { Name = "door-holder", IsBackground = true };
+        holder.Start();
+        held.Wait();
+        lock (Door) { GC.KeepAlive(Door); }
+        holder.Join();
+    }
+}
+
 internal static class Program
 {
     public static int Main(string[] args)
@@ -145,15 +185,27 @@ internal static class Program
         // Work before the first prompt, for traces that start with the process.
         if (Array.IndexOf(args, "--startup-work") >= 0) Startup.Warm(150 * scale);
         if (Array.IndexOf(args, "--once") >= 0) { Round(scale); return 0; }
-        Console.WriteLine("READY " + Environment.ProcessId);
+        using (var self = Process.GetCurrentProcess()) Console.WriteLine("READY " + self.Id);
         while (true)
         {
             var command = Console.ReadLine();
             if (command is null || command == "exit") return 0;
             if (command == "run") Round(scale);
             else if (command == "cpu") Orders.Checkout(300 * scale);
+            else if (command == "locks") Locks(scale);
             Console.WriteLine("DONE");
         }
+    }
+    /// <summary>
+    /// The lock of <see cref="Inventory"/> twice more, right after each other: by then it has been waited for before,
+    /// which is when the desktop runtime reports a wait. Then the waits of a thread with a synchronization context.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void Locks(int scale)
+    {
+        Inventory.Contend(60 * scale);
+        Inventory.Contend(60 * scale);
+        RelaySynchronizationContext.Run(60 * scale);
     }
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void Round(int scale)
