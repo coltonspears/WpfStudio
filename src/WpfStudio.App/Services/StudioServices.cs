@@ -214,6 +214,7 @@ public static class StudioServices
     {
         services.AddSingleton<FontCatalog>();
         services.AddSingleton<EditorPreferences>();
+        services.AddSingleton<SymbolPreferences>();
         services.AddSingleton(sp => new WorkspaceStateStore<UserTaskItem>("tasks", DataDirectory(sp)));
         services.AddSingleton(sp => new WorkspaceStateStore<FileGroup>("file-groups", DataDirectory(sp)));
         // Factories, not instances: a watcher holds the paths of one workspace or one set of open files.

@@ -9,55 +9,95 @@ internal sealed partial class PreviewAssemblyResolver
 {
     private readonly Dictionary<string, string> _missingDependencies = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<string> _searchDirectories = [];
+    private IReadOnlyList<string> _symbolDirectories = [];
     private readonly HashSet<string> _unresolved = new(StringComparer.OrdinalIgnoreCase);
+    // File name to the symbol directory it was staged from. Kept for the life of the process: a library loads once, and every later render runs on it.
+    private readonly SortedDictionary<string, string> _fromSymbolDirectories = new(StringComparer.OrdinalIgnoreCase);
 
     public void ForgetUnresolved() { lock (_unresolved) _unresolved.Clear(); }
 
-    /// <summary>Assemblies requested since the last call that were in neither the output, the staged references nor a HintPath folder.</summary>
+    /// <summary>Assemblies requested since the last call that were in neither the output, the staged references, a HintPath folder nor a symbol directory.</summary>
     public IReadOnlyList<string> UnresolvedAssemblies()
     {
         string[] names;
         lock (_unresolved) { names = [.. _unresolved.Order(StringComparer.OrdinalIgnoreCase)]; _unresolved.Clear(); }
-        string searched = _searchDirectories.Count == 0 ? "the build output and restored packages"
-            : $"the build output, restored packages and HintPath folders {string.Join(", ", _searchDirectories)}";
-        return names.Select(name => $"Assembly '{name}' was not found in {searched}. Reference it from the XAML's project, or build the project that copies it.").ToArray();
+        string searched = "the build output" + (_searchDirectories.Count + _symbolDirectories.Count == 0 ? " and restored packages" : ", restored packages")
+            + (_searchDirectories.Count == 0 ? "" : $"{(_symbolDirectories.Count == 0 ? " and" : ",")} HintPath folders {string.Join(", ", _searchDirectories)}")
+            + (_symbolDirectories.Count == 0 ? "" : $" and symbol directories {string.Join(", ", _symbolDirectories)}");
+        return names.Select(name => $"Assembly '{name}' was not found in {searched}. Reference it from the XAML's project, build the project that copies it, " +
+            "or add the folder that holds it under Settings > Symbol directories.").ToArray();
+    }
+
+    /// <summary>
+    /// What this preview runs on that came from a symbol directory. A real run of the project would not find these
+    /// libraries there, so every render says which ones they are.
+    /// </summary>
+    public IReadOnlyList<PreviewDiagnostic> SymbolDirectoryLoads()
+    {
+        KeyValuePair<string, string>[] staged;
+        lock (_fromSymbolDirectories) staged = [.. _fromSymbolDirectories];
+        return staged.Concat(NativeLoadsFromSymbolDirectories()).GroupBy(loaded => loaded.Value, StringComparer.OrdinalIgnoreCase).Select(group =>
+        {
+            var files = group.Select(loaded => loaded.Key).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            return new PreviewDiagnostic($"Loaded {string.Join(", ", files)} from symbol directory {group.Key}. " +
+                "Neither the build output nor the project's references provide " + (files.Length == 1 ? "it." : "them."), "Information");
+        }).ToArray();
     }
 
     private void StageDependencies(PreviewRequest request)
     {
         _searchDirectories = PreviewDependencyCatalog.SearchDirectories(request);
+        _symbolDirectories = PreviewDependencyCatalog.SymbolDirectories(request);
         foreach (var missing in PreviewOutputStage.StageReferences(request, _directory!)) _missingDependencies[missing.Key] = missing.Value;
     }
 
+    /// <summary>A dependency the build recorded that is nowhere it should be, and in no symbol directory either.</summary>
+    private FileNotFoundException MissingDependency(string name, string expected) => new(
+        $"Preview dependency '{name}' is missing from the built output, its HintPath folder{(_symbolDirectories.Count == 0 ? " and" : ",")} the restored package cache" +
+        $"{(_symbolDirectories.Count == 0 ? "" : " and the symbol directories")}. Restore and rebuild the selected project. Expected: {expected}", expected);
+
     /// <summary>
-    /// Copies an assembly that is in a HintPath folder but not in the output into the shadow directory, the way
-    /// MSBuild would find it beside its references. Returns the staged path, or null when no folder has it.
+    /// The copy of a file the search takes: the first folder's that has it, HintPath folders before the symbol
+    /// directories from the settings, or those alone with <paramref name="symbolsOnly"/>. Never a filesystem link.
     /// </summary>
-    private string? StageFromSearchDirectories(string fileName, string? culture = null)
+    private (string Source, string Directory, bool Symbols)? FindInSearchDirectories(string relative, bool symbolsOnly = false)
     {
-        if (_directory is null || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return null;
-        string relative = string.IsNullOrWhiteSpace(culture) ? fileName : Path.Combine(culture, fileName);
-        foreach (string directory in _searchDirectories)
+        for (int index = symbolsOnly ? _searchDirectories.Count : 0; index < _searchDirectories.Count + _symbolDirectories.Count; index++)
         {
+            bool symbols = index >= _searchDirectories.Count;
+            string directory = symbols ? _symbolDirectories[index - _searchDirectories.Count] : _searchDirectories[index];
             string source = Path.Combine(directory, relative);
-            if (!File.Exists(source) || (File.GetAttributes(source) & FileAttributes.ReparsePoint) != 0) continue;
-            string destination = PreviewDependencyCatalog.Within(_directory, relative.Replace('\\', '/'));
-            if (!File.Exists(destination))
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-                File.Copy(source, destination);
-            }
-            return destination;
+            if (File.Exists(source) && (File.GetAttributes(source) & FileAttributes.ReparsePoint) == 0) return (source, directory, symbols);
         }
         return null;
     }
 
     /// <summary>
+    /// Copies an assembly that is in a HintPath folder but not in the output into the shadow directory, the way
+    /// MSBuild would find it beside its references. The symbol directories are searched after those folders.
+    /// Returns the staged path, or null when no folder has it.
+    /// </summary>
+    private string? StageFromSearchDirectories(string fileName, string? culture = null, bool symbolsOnly = false)
+    {
+        if (_directory is null || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return null;
+        string relative = string.IsNullOrWhiteSpace(culture) ? fileName : Path.Combine(culture, fileName);
+        if (FindInSearchDirectories(relative, symbolsOnly) is not { } found) return null;
+        string destination = PreviewDependencyCatalog.Within(_directory, relative.Replace('\\', '/'));
+        if (!File.Exists(destination))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            File.Copy(found.Source, destination);
+            if (found.Symbols) lock (_fromSymbolDirectories) _fromSymbolDirectories[relative] = found.Directory;
+        }
+        return destination;
+    }
+
+    /// <summary>
     /// Loads the libraries that declare the document's XAML namespaces (XmlnsDefinition), so the XAML reader can map
     /// URL namespaces such as <c>http://schemas.vendor.com/wpf</c> to types. Only assemblies the build placed or
-    /// staged at the output root are considered, then HintPath folders, so design-time and per-platform copies
-    /// in subfolders are never loaded. Returns diagnostics for namespaces no library declares and libraries
-    /// that fail to load, instead of failing the whole preview.
+    /// staged at the output root are considered, then HintPath folders and symbol directories, so design-time and
+    /// per-platform copies in subfolders are never loaded. Returns diagnostics for namespaces no library declares
+    /// and libraries that fail to load, instead of failing the whole preview.
     /// </summary>
     public IReadOnlyList<PreviewDiagnostic> PrepareXamlNamespaces(string text)
     {
@@ -70,18 +110,26 @@ internal sealed partial class PreviewAssemblyResolver
             .Order(StringComparer.OrdinalIgnoreCase).Select(ReadLibrary).OfType<XamlNamespaceLibrary>().ToArray();
         var selection = XamlNamespaceIndex.Select(use, output, defined);
         var libraries = selection.Libraries.ToList();
-        if (selection.Unresolved.Count > 0 && _searchDirectories.Count > 0)
+        if (selection.Unresolved.Count > 0 && _searchDirectories.Count + _symbolDirectories.Count > 0)
         {
-            // MSBuild normally reports these as references; this covers projects it could not evaluate.
+            // MSBuild normally reports these as references; this covers projects it could not evaluate, and libraries only a symbol directory has.
             var names = output.Select(library => library.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            // Of several folders' copies of a file, only the one the search takes is read: it is the one that would be
+            // loaded, so it alone can declare a namespace. A file the output already has is the build's and stays.
             var hinted = _searchDirectories.SelectMany(directory => Directory.EnumerateFiles(directory, "*.dll").Take(2_000))
+                .Concat(_symbolDirectories.SelectMany(PreviewDependencyCatalog.Libraries))
+                .Select(file => Path.GetFileName(file)!).Distinct(StringComparer.OrdinalIgnoreCase)
+                .Where(file => !File.Exists(Path.Combine(_directory, file)))
+                .Select(file => FindInSearchDirectories(file)?.Source).OfType<string>()
                 .Select(ReadLibrary).OfType<XamlNamespaceLibrary>().Where(library => !names.Contains(library.Name)).ToArray();
             var fallback = XamlNamespaceIndex.Select(new(selection.Unresolved.ToHashSet(StringComparer.Ordinal), selection.Unresolved.ToHashSet(StringComparer.Ordinal)), hinted, []);
             foreach (var library in fallback.Libraries)
                 if (StageFromSearchDirectories(Path.GetFileName(library.Path)) is { } staged)
                 {
                     libraries.Add(library with { Path = staged });
-                    diagnostics.Add(new($"Loaded {library.Name} from HintPath folder {Path.GetDirectoryName(library.Path)} for xmlns \"{string.Join("\", \"", library.Namespaces)}\". MSBuild did not report it as a reference of this project.", "Information"));
+                    // One staged from a symbol directory is named on every render, by SymbolDirectoryLoads.
+                    if (_searchDirectories.Contains(Path.GetDirectoryName(library.Path)!, StringComparer.OrdinalIgnoreCase))
+                        diagnostics.Add(new($"Loaded {library.Name} from HintPath folder {Path.GetDirectoryName(library.Path)} for xmlns \"{string.Join("\", \"", library.Namespaces)}\". MSBuild did not report it as a reference of this project.", "Information"));
                 }
             selection = selection with { Unresolved = fallback.Unresolved };
         }
@@ -101,7 +149,7 @@ internal sealed partial class PreviewAssemblyResolver
         }
         foreach (var uri in selection.Unresolved)
             diagnostics.Add(new($"No referenced assembly declares xmlns \"{uri}\" with [XmlnsDefinition]. Build the project, and check that the library " +
-                "is referenced by the XAML's project or one of its project references.", "Warning"));
+                "is referenced by the XAML's project or one of its project references, or that its folder is listed under Settings > Symbol directories.", "Warning"));
         return diagnostics;
     }
 

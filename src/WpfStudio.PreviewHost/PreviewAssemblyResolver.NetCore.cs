@@ -47,7 +47,11 @@ internal sealed partial class PreviewAssemblyResolver
             Path.Combine(_directory, name.CultureName, name.Name + ".dll");
         if (IsShadowPath(candidate) && File.Exists(candidate)) return context.LoadFromAssemblyPath(candidate);
         if (_missingDependencies.TryGetValue(name.Name, out var missing))
-            throw new FileNotFoundException($"Preview dependency '{name.Name}' is missing from the built output, its HintPath folder and the restored package cache. Restore and rebuild the selected project. Expected: {missing}", missing);
+        {
+            // The build recorded where this one belongs and it is not there. Another HintPath folder's copy is not taken for it; one in a folder listed for the purpose is.
+            if (StageFromSearchDirectories(name.Name + ".dll", name.CultureName, symbolsOnly: true) is { } listed) return context.LoadFromAssemblyPath(listed);
+            throw MissingDependency(name.Name, missing);
+        }
         if (StageFromSearchDirectories(name.Name + ".dll", name.CultureName) is { } staged) return context.LoadFromAssemblyPath(staged);
         // Satellite and serializer probes are optional; anything else is reported if the render fails.
         if (string.IsNullOrEmpty(name.CultureName) && !name.Name.EndsWith(".resources", StringComparison.OrdinalIgnoreCase)
@@ -55,6 +59,9 @@ internal sealed partial class PreviewAssemblyResolver
             lock (_unresolved) _unresolved.Add(name.Name);
         return null;
     }
+
+    // A native library goes through ResolveNative below, which stages it like a managed one and records where it came from.
+    private static IReadOnlyList<KeyValuePair<string, string>> NativeLoadsFromSymbolDirectories() => [];
 
     private IntPtr ResolveNative(Assembly assembly, string name)
     {

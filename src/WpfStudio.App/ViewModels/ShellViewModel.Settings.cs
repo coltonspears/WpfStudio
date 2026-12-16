@@ -13,14 +13,19 @@ namespace WpfStudio.App.ViewModels;
 public sealed partial class ShellViewModel
 {
     public const string AppearancePage = "Appearance", EditorPage = "Editor", IntelligencePage = "Intelligence",
-        FilesPage = "Files", DebuggingPage = "Debugging", NetworkPage = "Network", AssistantPage = "Assistant", AgentsPage = "Agents", ExperimentalPage = "Experimental", ShortcutsPage = "Shortcuts";
+        FilesPage = "Files", DebuggingPage = "Debugging", SymbolsPage = "Symbols", NetworkPage = "Network", AssistantPage = "Assistant", AgentsPage = "Agents", ExperimentalPage = "Experimental", ShortcutsPage = "Shortcuts";
     private SerialDebouncedWork? _settingsSave;
 
     public EditorPreferences Editor { get; }
     public CodeAssistPreferences CodeAssist { get; }
     /// <summary>The proxy for the API client, the DevOps workbench, ColtonGPT and runtime downloads.</summary>
     public NetworkPreferences Network { get; }
+    /// <summary>The folders searched for assemblies a project's own output and references do not provide; the XAML designer searches them.</summary>
+    public SymbolPreferences Symbols { get; }
     [ObservableProperty] public partial string SettingsPage { get; set; } = AppearancePage;
+    partial void OnSettingsPageChanged(string value) => RefreshShownSymbolDirectories();
+    /// <summary>The page marks the folders that are gone as of the moment it is shown: a drive may have been plugged in since.</summary>
+    private void RefreshShownSymbolDirectories() { if (IsSettingsOpen && SettingsPage == SymbolsPage) Symbols.RefreshAsync().Forget(ReportBackgroundFault); }
     [ObservableProperty] public partial bool ShowQuickInfo { get; set; } = true;
     partial void OnShowQuickInfoChanged(bool value) { foreach (var document in Documents) document.ShowQuickInfo = value; ScheduleSettingsSave(); }
     partial void OnShowInlayHintsChanged(bool oldValue, bool newValue) => ScheduleSettingsSave();
@@ -70,6 +75,7 @@ public sealed partial class ShellViewModel
         Editor.PropertyChanged += EditorPreferenceChanged;
         CodeAssist.PropertyChanged += CodeAssistPreferenceChanged;
         Network.Changed += ScheduleSettingsSave;
+        Symbols.Changed += ScheduleSettingsSave;
         Debugger.PropertyChanged += DebuggerPreferenceChanged;
     }
     private void DisposeSettings()
@@ -77,6 +83,7 @@ public sealed partial class ShellViewModel
         Editor.PropertyChanged -= EditorPreferenceChanged;
         CodeAssist.PropertyChanged -= CodeAssistPreferenceChanged;
         Network.Changed -= ScheduleSettingsSave;
+        Symbols.Changed -= ScheduleSettingsSave;
         Debugger.PropertyChanged -= DebuggerPreferenceChanged;
         _settingsSave?.Dispose(); _settingsSave = null;
     }

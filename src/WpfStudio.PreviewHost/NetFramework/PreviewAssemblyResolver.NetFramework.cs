@@ -32,11 +32,39 @@ internal sealed partial class PreviewAssemblyResolver
     private static XamlNamespaceLibrary? ReadLibraryMetadata(string path) => FrameworkEngineServer.ReadLibrary(path);
 
     // .NET Framework has no native-library event. The output is already searched as the assembly's own directory; the
-    // process search path adds the HintPath folders vendors often keep their native parts in.
+    // process search path adds the HintPath folders vendors often keep their native parts in. The symbol directories
+    // go after everything else on it: they are for what nothing else has.
     private void PrependNativeSearchPath()
     {
-        if (_searchDirectories.Count == 0) return;
-        Environment.SetEnvironmentVariable("PATH", string.Join(";", _searchDirectories) + ";" + Environment.GetEnvironmentVariable("PATH"));
+        if (_searchDirectories.Count + _symbolDirectories.Count == 0) return;
+        string path = string.Join(";", _searchDirectories.Append(Environment.GetEnvironmentVariable("PATH")).Concat(_symbolDirectories).Where(part => !string.IsNullOrEmpty(part)));
+        Environment.SetEnvironmentVariable("PATH", path);
+    }
+
+    /// <summary>
+    /// The native libraries Windows loaded from a symbol directory, each with its folder. Its loader finds them on the
+    /// search path without asking this resolver, so they can only be read back from the modules the process holds.
+    /// </summary>
+    private IReadOnlyList<KeyValuePair<string, string>> NativeLoadsFromSymbolDirectories()
+    {
+        var loads = new List<KeyValuePair<string, string>>();
+        if (_symbolDirectories.Count == 0) return loads;
+        try
+        {
+            using var process = System.Diagnostics.Process.GetCurrentProcess();
+            foreach (System.Diagnostics.ProcessModule module in process.Modules)
+            {
+                string directory = Path.GetDirectoryName(module.FileName);
+                if (directory is not null && _symbolDirectories.Contains(directory, StringComparer.OrdinalIgnoreCase))
+                    loads.Add(new KeyValuePair<string, string>(Path.GetFileName(module.FileName), directory));
+            }
+            return loads;
+        }
+        // Other threads load and unload modules while the list is read, and it can fail part-way. The next render reads it again.
+        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException or ArgumentException)
+        {
+            return loads;
+        }
     }
 
     private Assembly? Resolve(object? sender, ResolveEventArgs arguments)
@@ -50,7 +78,11 @@ internal sealed partial class PreviewAssemblyResolver
         candidate = Path.ChangeExtension(candidate, ".exe");
         if (File.Exists(candidate)) return LoadFromPath(candidate);
         if (_missingDependencies.TryGetValue(name.Name, out var missing))
-            throw new FileNotFoundException($"Preview dependency '{name.Name}' is missing from the built output, its HintPath folder and the restored package cache. Restore and rebuild the selected project. Expected: {missing}", missing);
+        {
+            // The build recorded where this one belongs and it is not there. Another HintPath folder's copy is not taken for it; one in a folder listed for the purpose is.
+            if (StageFromSearchDirectories(name.Name + ".dll", name.CultureName, symbolsOnly: true) is { } listed) return LoadFromPath(listed);
+            throw MissingDependency(name.Name, missing);
+        }
         if (StageFromSearchDirectories(name.Name + ".dll", name.CultureName) is { } staged) return LoadFromPath(staged);
         // Satellite and serializer probes are optional; anything else is reported if the render fails.
         if (string.IsNullOrEmpty(name.CultureName) && !name.Name.EndsWith(".resources", StringComparison.OrdinalIgnoreCase)

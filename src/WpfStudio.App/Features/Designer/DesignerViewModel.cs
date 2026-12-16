@@ -3,6 +3,7 @@ using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.Features.Layout;
+using WpfStudio.App.Services;
 using WpfStudio.Contracts;
 using WpfStudio.Contracts.Diagnostics;
 using WpfStudio.Core.Documents;
@@ -67,13 +68,15 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
     private PreviewReferenceSet? _references;
     private bool _disposed;
     private bool _picking;
-    public DesignerViewModel(IPreviewClient client, IUiDispatcher dispatcher, PerfMonitor? perf = null)
+    private readonly SymbolPreferences? _symbols;
+    public DesignerViewModel(IPreviewClient client, IUiDispatcher dispatcher, PerfMonitor? perf = null, SymbolPreferences? symbols = null)
     {
-        _client = client; _dispatcher = dispatcher; _perf = perf;
+        _client = client; _dispatcher = dispatcher; _perf = perf; _symbols = symbols;
         Canvas = new(() => DocumentName, ArtboardSizeChanged);
         Scenarios = new(this, dispatcher);
         LayoutGesture = new(this);
         _client.Disconnected += Disconnected;
+        if (_symbols is not null) _symbols.Changed += SymbolDirectoriesChanged;
         Diagnostics.CollectionChanged += (_, _) => NotifyDiagnosticCounts();
         InitializePropertyFilter();
     }
@@ -204,7 +207,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
                 assembly, ProjectDirectory, Mode,
                 string.IsNullOrWhiteSpace(ViewTypeName) ? null : ViewTypeName,
                 string.IsNullOrWhiteSpace(ApplicationResourcePath) ? null : ApplicationResourcePath,
-                scenario, UseDesignTimeValues, Canvas.AutoSize, _projectAssetsPath, _references, InferDesignData), token);
+                scenario, UseDesignTimeValues, Canvas.AutoSize, _projectAssetsPath, _references, InferDesignData, _symbols?.Paths), token);
             if (!Current(revision) || document.Version != sourceVersion || snapshot.Version != revision)
             {
                 if (Current(revision)) Status = "Source changed; updating preview…";
@@ -226,6 +229,17 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
             if (Current(revision)) { Status = exception.Message; Diagnostics.Add(new(exception.Message)); SetRenderError(exception.Message, null); }
         }
         finally { if (Current(revision)) { IsBusy = false; if (_renderQueued) { _renderQueued = false; NotifyCanvasState(); } } }
+    }
+    /// <summary>
+    /// Settings › Symbol directories changed, so the preview may find a library it could not, or no longer find one it
+    /// rendered with. Applies immediately when live preview may render without further confirmation.
+    /// </summary>
+    private void SymbolDirectoriesChanged()
+    {
+        if (_document is null || _disposed) return;
+        if (AutoRefresh && !IsCompiledPreview && !Scenarios.SelectionPending) { RenderAsync(debounce: true).Forget(ReportFault); return; }
+        Invalidate();
+        Status = "Symbol directories changed. Refresh to apply them.";
     }
     /// <summary>How long typing must pause before live preview renders. A render that starts too early is superseded and drained, not killed.</summary>
     private static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(400);
@@ -548,6 +562,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
         LayoutDetails.Clear("Preview closed. Open a preview to inspect layout.");
         if (_document != null) _document.ContentChanged -= ContentChanged;
         _client.Disconnected -= Disconnected; _lifetime.Cancel(); _render?.Cancel();
+        if (_symbols is not null) _symbols.Changed -= SymbolDirectoriesChanged;
         await _client.DisposeAsync(); _render?.Dispose(); _lifetime.Dispose();
     }
 }

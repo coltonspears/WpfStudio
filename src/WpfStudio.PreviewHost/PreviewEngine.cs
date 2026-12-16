@@ -69,6 +69,7 @@ public sealed class PreviewEngine : IPreviewRpc, IDisposable
                 // Name every assembly the loader asked for and could not find, with the places it looked.
                 _log.AddRange(_assemblies.UnresolvedAssemblies().Select(message => new PreviewDiagnostic(message, "Warning")));
             }
+            _log.AddRange(_assemblies.SymbolDirectoryLoads());
             return Snapshot();
         }, cancellationToken);
 

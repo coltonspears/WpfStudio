@@ -104,6 +104,7 @@
         <ListBoxItem Tag="{x:Static vm:ShellViewModel.IntelligencePage}" c:Ui.Icon="Bulb" Content="Code intelligence" ContentTemplate="{StaticResource NavEntry}" />
         <ListBoxItem Tag="{x:Static vm:ShellViewModel.FilesPage}" c:Ui.Icon="Save" Content="Files and saving" ContentTemplate="{StaticResource NavEntry}" />
         <ListBoxItem Tag="{x:Static vm:ShellViewModel.DebuggingPage}" c:Ui.Icon="Bug" Content="Debugging" ContentTemplate="{StaticResource NavEntry}" />
+        <ListBoxItem Tag="{x:Static vm:ShellViewModel.SymbolsPage}" c:Ui.Icon="FolderOpen" Content="Symbol directories" ContentTemplate="{StaticResource NavEntry}" />
         <ListBoxItem Tag="{x:Static vm:ShellViewModel.NetworkPage}" c:Ui.Icon="Globe" Content="Network" ContentTemplate="{StaticResource NavEntry}" />
         <ListBoxItem Tag="{x:Static vm:ShellViewModel.AssistantPage}" c:Ui.Icon="Chat" Content="ColtonGPT" ContentTemplate="{StaticResource NavEntry}" />
         <ListBoxItem Tag="{x:Static vm:ShellViewModel.AgentsPage}" c:Ui.Icon="Plug" Content="Agents (MCP)" ContentTemplate="{StaticResource NavEntry}" />
@@ -448,6 +449,45 @@
             </StackPanel>
           </Border>
           <TextBlock Text="Which assemblies loaded with symbols is listed on the Modules tab of the Debugger pane while a program runs. The bundled debugger reads symbols from next to each assembly, so it has no symbol search paths to set." Style="{StaticResource RowNote}" TextWrapping="Wrap" Margin="2,10,0,0" />
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- ================================================== Symbol directories -->
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Symbols}">
+        <StackPanel Margin="28,22,28,24" DataContext="{Binding Symbols}">
+          <TextBlock Text="Symbol directories" Style="{StaticResource PageTitle}" />
+          <TextBlock Text="Folders that are searched for the assemblies a project's own build output and references do not provide. The XAML designer loads controls, resources and the libraries they depend on from them." Style="{StaticResource PageIntro}" />
+          <TextBlock Text="FOLDERS" Style="{StaticResource GroupLabel}" />
+          <Border Style="{StaticResource Group}" Padding="16,10">
+            <StackPanel>
+              <TextBlock Text="No folders are listed. The designer uses only what the project's build and its references provide." Style="{StaticResource RowNote}" Margin="0,4,0,6" Visibility="{Binding HasDirectories, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+              <ItemsControl ItemsSource="{Binding Directories}" Focusable="False" AutomationProperties.Name="Symbol directories">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <!-- Docked from the right: remove, later, earlier. The folder takes what is left. -->
+                    <DockPanel Margin="0,2">
+                      <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Trash" Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" ToolTip="Remove from the list" AutomationProperties.Name="Remove from the list" />
+                      <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="ChevronDown" Command="{Binding DataContext.MoveDownCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" IsEnabled="{Binding CanMoveDown}" ToolTip="Search this folder later" AutomationProperties.Name="Search this folder later" />
+                      <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="ChevronUp" Command="{Binding DataContext.MoveUpCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" IsEnabled="{Binding CanMoveUp}" ToolTip="Search this folder earlier" AutomationProperties.Name="Search this folder earlier" Margin="8,0,1,0" />
+                      <c:Glyph DockPanel.Dock="Left" Kind="Folder" Width="16" Height="16" Margin="0,0,10,0" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Path}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}" />
+                        <TextBlock Text="This folder was not found. It is searched again once it is back." Foreground="{DynamicResource WarningBrush}" FontSize="11.5" TextWrapping="Wrap" Visibility="{Binding IsMissing, Converter={StaticResource SettingsBoolVisibility}}" />
+                      </StackPanel>
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Border Style="{StaticResource Divider}" Margin="0,6,0,8" />
+              <DockPanel Margin="0,0,0,2">
+                <Button DockPanel.Dock="Left" Content="Add folder…" c:Ui.Icon="Plus" Command="{Binding AddCommand}" VerticalAlignment="Top" />
+                <TextBlock Text="{Binding Message}" Foreground="{DynamicResource WarningBrush}" FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" Visibility="{Binding Message, Converter={StaticResource Presence}}" AutomationProperties.LiveSetting="Polite" />
+              </DockPanel>
+            </StackPanel>
+          </Border>
+          <TextBlock Text="The folders are searched from the top, and only after the project's build output, its restored packages and the folders its HintPath references point to, so nothing here replaces a library the build provides. Each folder is searched itself, not the folders inside it; folders on a network share are not searched." Style="{StaticResource RowNote}" Margin="2,0,0,0" />
+          <TextBlock Text="An open preview follows a change to this list. Its diagnostics name every library it took from one of these folders, because the project would not find that library when it runs." Style="{StaticResource RowNote}" Margin="2,8,0,0" />
+          <TextBlock Text="The debugger does not use these folders: it reads PDB files from next to each assembly." Style="{StaticResource RowNote}" Margin="2,8,0,0" />
         </StackPanel>
       </ScrollViewer>
 
