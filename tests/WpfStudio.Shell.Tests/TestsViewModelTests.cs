@@ -221,9 +221,16 @@ public sealed class TestsViewModelTests
         shell.ActiveDocument!.State.CaretLine = 9;
         await shell.Breakpoints.ToggleCommand.ExecuteAsync(null);
         var run = shell.DebugTestAtCaretCommand.ExecuteAsync(null);
-        await WaitForAsync(() => shell.Debugger.IsStopped || run.IsCompleted);
+        // The frames are read once it has stopped.
+        await WaitForAsync(() => shell.Debugger.Frames.Count > 0 || run.IsCompleted);
         Assert.True(shell.Debugger.IsStopped, shell.Status + "\n" + shell.Output);
         Assert.Contains("Fails", shell.Debugger.Frames[0].Name, StringComparison.Ordinal);
+
+        // The assertion fails next. Only the test framework catches that, so the debugger stops there too and says why.
+        await shell.Debugger.ContinueCommand.ExecuteAsync(null);
+        await WaitForAsync(() => shell.Debugger.ExceptionDetails.Length > 0 || run.IsCompleted);
+        Assert.Contains("Assert.Equal() Failure", shell.Debugger.ExceptionDetails, StringComparison.Ordinal);
+        Assert.True(shell.Debugger.IsStopped);
         await shell.Debugger.ContinueCommand.ExecuteAsync(null);
         await run.WaitAsync(TimeSpan.FromSeconds(30));
         Assert.Equal("The test failed", shell.Status);
