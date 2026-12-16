@@ -8,6 +8,11 @@ public static class ReleaseNoteCatalog
 {
     public static IReadOnlyList<ReleaseNote> All { get; } =
     [
+        new("Unreleased", "The window appears sooner",
+        [
+            "WpfStudio shows its window sooner after it is started: in about a third of the time on the machines it was measured on. A start no longer lays out what is not open. Settings, What's new, the change review and the tool workbenches are built when they are first opened.",
+            "Logs/performance.log lists the stages of every start with their times.",
+        ]),
         new("Unreleased", "Performance profiler for .NET Framework",
         [
             "The performance profiler now records .NET Framework applications too, with Windows event tracing: the same timeline, flame graph, call tree, hot spots, events and findings, and the same tools for coding agents. Recordings are standard .etl files.",
