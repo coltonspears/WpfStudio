@@ -73,6 +73,18 @@ internal sealed class EditorGuides : IBackgroundRenderer
         if (word == _word) return;
         _word = word;
         _owner.TextArea.TextView.InvalidateLayer(Layer);
+        _owner.RaiseMarkersChanged();
+    }
+
+    /// <summary>Where the selected word occurs in the whole file, for the bar beside the scroll bar.</summary>
+    public IReadOnlyList<int> Occurrences()
+    {
+        if (_word is not { } word) return [];
+        var found = new List<int>();
+        var text = _owner.Text;
+        for (int at = text.IndexOf(word, StringComparison.Ordinal); at >= 0 && found.Count < MaximumOccurrences; at = text.IndexOf(word, at + word.Length, StringComparison.Ordinal))
+            if (IsWholeWord(_owner.Document, at, word.Length)) found.Add(at);
+        return found;
     }
 
     public void Draw(TextView textView, DrawingContext context)

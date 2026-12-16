@@ -288,6 +288,10 @@
               <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.HighlightOccurrences}">
                 <StackPanel><TextBlock Text="Highlight the selected word elsewhere" Style="{StaticResource RowName}" /><TextBlock Text="Select a word, by double-clicking it for instance, and its other occurrences on screen are marked." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>
+              <Border Style="{StaticResource Divider}" />
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.ShowMarkerBar}">
+                <StackPanel><TextBlock Text="Marker bar beside the scroll bar" Style="{StaticResource RowName}" /><TextBlock Text="The whole file at a glance: its problems, the lines changed since the last commit and the selected word. Click a mark to go there." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
             </StackPanel>
           </Border>
 
@@ -304,6 +308,10 @@
               <Border Style="{StaticResource Divider}" />
               <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.IndentPastedLines}">
                 <StackPanel><TextBlock Text="Indent pasted lines" Style="{StaticResource RowName}" /><TextBlock Text="Several lines of C# or XAML pasted at the start of a line are moved to that line's indentation, keeping their shape. A paste into the middle of a line is left as copied." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
+              <Border Style="{StaticResource Divider}" />
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.PostfixTemplates}">
+                <StackPanel><TextBlock Text="Postfix templates" Style="{StaticResource RowName}" /><TextBlock Text="In C#, the list after a dot also offers to wrap what is before it: items.foreach becomes a loop, ready.if a condition, value.var a variable." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>
             </StackPanel>
           </Border>

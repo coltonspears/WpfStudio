@@ -71,6 +71,57 @@ public sealed class CommandPaletteViewModelTests
     }
 
     [Fact]
+    public async Task OutlineModeListsTheActiveFileInOrderAndOpensOnTheMemberAtTheCaret()
+    {
+        var host = new Host
+        {
+            Outline = new(@"C:\Shop\Cart.cs", 130,
+            [
+                new("Cart", "Class", null, null, 0, 400, 1, 7), new("Total(int rate)", "Method", "int", "Cart", 100, 180, 5, 9), new("Lines", "Property", "List<Line>", "Cart", 200, 240, 9, 23),
+            ])
+        };
+        var palette = new CommandPaletteViewModel(host);
+        palette.OpenOutline();
+        Assert.Equal(PaletteMode.Outline, palette.Mode);
+        Assert.Equal("File structure", palette.ModeLabel);
+        Assert.Equal(["Cart", "Total(int rate)", "Lines"], palette.Results.Select(entry => entry.Label));
+        Assert.Equal("Total(int rate)", palette.Selected?.Label);
+        Assert.Equal("int · Cart", palette.Selected?.Detail);
+
+        palette.Query = "@lin";
+        Assert.Equal("Lines", palette.Selected?.Label);
+        Assert.Equal(1, host.OutlineRequests); // Narrowing the list does not ask the worker again.
+        await palette.ExecuteCommand.ExecuteAsync(null);
+        Assert.Equal([(@"C:\Shop\Cart.cs", 9, 23)], host.Navigations);
+
+        // The next time it may be another file.
+        host.Outline = null;
+        palette.OpenOutline();
+        Assert.Empty(palette.Results);
+        Assert.Equal(2, host.OutlineRequests);
+    }
+
+    [Fact]
+    public void RecentModeListsOnlyWhatWasUsedAndKeepsThatOrder()
+    {
+        var host = new Host { Files = [@"C:\Shop\Other.cs"], Recent = [@"C:\Shop\Zebra.cs", @"C:\Shop\Apple.xaml"] };
+        var palette = new CommandPaletteViewModel(host);
+        palette.OpenRecent();
+        Assert.Equal(PaletteMode.Recent, palette.Mode);
+        Assert.Equal(["Zebra.cs", "Apple.xaml"], palette.Results.Select(entry => entry.Label));
+        palette.Query = "app";
+        Assert.Equal("Apple.xaml", Assert.Single(palette.Results).Label);
+        Assert.Equal(PaletteMode.Recent, palette.Mode);
+
+        // Another mode's mark still works from here, and Go to file afterwards lists every file again.
+        palette.Query = ">";
+        Assert.True(palette.IsCommandMode);
+        palette.OpenFiles();
+        Assert.Equal(PaletteMode.Files, palette.Mode);
+        Assert.Contains(palette.Results, entry => entry.Label == "Other.cs");
+    }
+
+    [Fact]
     public void FuzzyScoreFavoursPrefixesAndWordStarts()
     {
         Assert.Null(CommandPaletteViewModel.FuzzyScore("Build", "xyz"));
@@ -98,6 +149,11 @@ public sealed class CommandPaletteViewModelTests
         public bool IsSymbolSearchAvailable => true;
         public Task<IReadOnlyList<SymbolSearchResult>> SearchSymbolsAsync(string query, CancellationToken token) =>
             Task.FromResult<IReadOnlyList<SymbolSearchResult>>(Symbols.Where(s => s.Name.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray());
+        public List<string> Recent { get; set; } = [];
+        public IReadOnlyList<string> RecentFiles => Recent;
+        public DocumentOutline? Outline { get; set; }
+        public int OutlineRequests { get; private set; }
+        public Task<DocumentOutline?> GetOutlineAsync(CancellationToken token) { OutlineRequests++; return Task.FromResult(Outline); }
         public string? WorkspacePath => @"C:\Shop\Shop.sln";
         public IReadOnlyList<string> WorkspaceFiles => Files;
         public IReadOnlyList<string> OpenDocumentPaths => OpenPaths;

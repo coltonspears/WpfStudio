@@ -17,6 +17,10 @@ internal static class XamlSyntax
         public int NameStart { get; } = nameStart;
         public int NameLength => Name.Length;
         public int StartTagEnd { get; set; }
+        /// <summary>Where the closing tag's <c>&lt;</c> is; null for a self-closing element and for one whose closing tag is missing.</summary>
+        public int? EndTagStart { get; set; }
+        /// <summary>The offset after the whole element, or after its start tag when the closing tag is missing.</summary>
+        public int End { get => field == 0 ? StartTagEnd : field; set; }
         public bool IsClosed { get; set; }
         public bool HasSignificantText { get; set; }
         public string LocalName => SplitName(Name).Local;
@@ -122,7 +126,12 @@ internal static class XamlSyntax
                 if (stack.Any(e => e.Name == closeName))
                 {
                     while (stack.TryPop(out var closing))
-                        if (closing.Name == closeName) { closing.IsClosed = i < text.Length && text[i..After(text, ">", i)].TrimEnd().EndsWith('>'); break; }
+                        if (closing.Name == closeName)
+                        {
+                            closing.EndTagStart = open; closing.End = After(text, ">", i);
+                            closing.IsClosed = i < text.Length && text[i..closing.End].TrimEnd().EndsWith('>');
+                            break;
+                        }
                 }
                 i = After(text, ">", i); continue;
             }

@@ -23,6 +23,8 @@ public sealed partial class WorkspaceEngine
     {
         public Compilation Compilation => compilation;
         public CancellationTokenSource Cancellation { get; } = new();
+        /// <summary>Ends when the diagnostics are recorded, and is cancelled when they no longer will be.</summary>
+        public Task Completion { get; set; } = Task.CompletedTask;
         /// <summary>Null until the compilation has finished.</summary>
         public ImmutableArray<Diagnostic>? Diagnostics { get; set; }
     }
@@ -43,7 +45,8 @@ public sealed partial class WorkspaceEngine
             {
                 pass?.Cancellation.Cancel();
                 _projectDiagnostics.Passes[project] = pass = new(compilation);
-                RunProjectDiagnosticsAsync(project, pass).Forget(exception => Console.Error.WriteLine("Project diagnostics: " + exception.Message));
+                pass.Completion = RunProjectDiagnosticsAsync(document.Project, pass, ProjectDiagnosticsDelay);
+                pass.Completion.Forget(exception => Console.Error.WriteLine("Project diagnostics: " + exception.Message));
             }
             var path = document.FilePath!;
             var file = fileDiagnostics.Where(diagnostic => AppliesTo(diagnostic, path)).Select(ToDiagnostic).Distinct().ToArray();
@@ -76,20 +79,25 @@ public sealed partial class WorkspaceEngine
         }
     }
 
-    private async Task RunProjectDiagnosticsAsync(ProjectId project, ProjectDiagnosticsPass pass)
+    private async Task RunProjectDiagnosticsAsync(Project source, ProjectDiagnosticsPass pass, TimeSpan delay)
     {
+        var project = source.Id;
         var token = pass.Cancellation.Token;
-        await Task.Delay(ProjectDiagnosticsDelay, token).ConfigureAwait(false);
+        await Task.Delay(delay, token).ConfigureAwait(false);
         var diagnostics = await Task.Run(() => pass.Compilation.GetDiagnostics(token), token).ConfigureAwait(false);
-        bool contradicted;
+        bool contradicted, errorsChanged;
         lock (_gate)
         {
             if (!ReferenceEquals(_projectDiagnostics.Passes.GetValueOrDefault(project), pass) || token.IsCancellationRequested) return;
             var visible = diagnostics.Where(diagnostic => diagnostic.Severity != DiagnosticSeverity.Hidden).ToImmutableArray();
             pass.Diagnostics = visible;
             contradicted = _projectDiagnostics.Reported.Any(reported => reported.Value.Project == project && Contradicts(visible, reported.Key, reported.Value));
+            errorsChanged = RecordProjectErrors(source, visible);
+            // Only the analysis of an open file asks a finished pass anything, and the pass holds on to a whole compilation.
+            if (_projectDiagnostics.Reported.Values.All(reported => reported.Project != project)) _projectDiagnostics.Passes.Remove(project);
         }
         if (contradicted) ProjectDiagnosticsChanged?.Invoke(this, EventArgs.Empty);
+        if (errorsChanged) ProjectErrorsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private static bool Contradicts(ImmutableArray<Diagnostic> known, string path, ReportedDiagnostics reported)

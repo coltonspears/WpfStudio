@@ -122,6 +122,8 @@
           <MenuItem Header="Copy" Command="ApplicationCommands.Copy" InputGestureText="Ctrl+C" />
           <MenuItem Header="Paste" Command="ApplicationCommands.Paste" InputGestureText="Ctrl+V" />
           <MenuItem Header="Select all" Command="ApplicationCommands.SelectAll" InputGestureText="Ctrl+A" />
+          <MenuItem Header="Extend selection" Command="{Binding ExtendSelectionCommand}" InputGestureText="Shift+Alt+=" />
+          <MenuItem Header="Shrink selection" Command="{Binding ShrinkSelectionCommand}" InputGestureText="Shift+Alt+-" />
           <Separator />
           <MenuItem Header="Find in file…" c:Ui.Icon="Search" Command="ApplicationCommands.Find" InputGestureText="Ctrl+F" />
           <MenuItem Header="Find in workspace…" Command="{Binding FindInWorkspaceCommand}" />
@@ -133,6 +135,7 @@
         <MenuItem Header="_View">
           <MenuItem Header="Command palette…" c:Ui.Icon="Command" Command="{Binding CommandPaletteCommand}" InputGestureText="Ctrl+Shift+P" />
           <MenuItem Header="Go to file…" c:Ui.Icon="Search" Command="{Binding QuickOpenCommand}" InputGestureText="Ctrl+P" />
+          <MenuItem Header="Recent files…" c:Ui.Icon="Clock" Command="{Binding ShowRecentFilesCommand}" InputGestureText="Ctrl+E" />
           <Separator />
           <MenuItem Header="Solution Explorer" c:Ui.Icon="Folder" Command="{Binding ShowToolCommand}" CommandParameter="Explorer" />
           <MenuItem Header="File Groups" c:Ui.Icon="Pin" Command="{Binding ShowToolCommand}" CommandParameter="FileGroups" />
@@ -176,9 +179,15 @@
           <MenuItem Header="Go to implementation" Command="{Binding GoToImplementationCommand}" InputGestureText="Ctrl+F12" />
           <MenuItem Header="Find references" Command="{Binding FindReferencesCommand}" InputGestureText="Shift+F12" />
           <MenuItem Header="Go to symbol…" c:Ui.Icon="Braces" Command="{Binding GoToSymbolCommand}" InputGestureText="Ctrl+T" />
+          <MenuItem Header="File structure…" Command="{Binding ShowFileStructureCommand}" InputGestureText="Alt+\" />
+          <Separator />
+          <MenuItem Header="Next problem in file" c:Ui.Icon="Warning" Command="{Binding NextIssueCommand}" InputGestureText="Alt+PgDn" />
+          <MenuItem Header="Previous problem in file" Command="{Binding PreviousIssueCommand}" InputGestureText="Alt+PgUp" />
+          <MenuItem Header="Open copied stack trace" Command="{Binding OpenStackTraceCommand}" ToolTip="Finds the source lines of a stack trace on the clipboard" />
           <Separator />
           <MenuItem Header="Navigate back" c:Ui.Icon="ArrowLeft" Command="{Binding NavigateBackCommand}" InputGestureText="Ctrl+-" />
           <MenuItem Header="Navigate forward" c:Ui.Icon="ArrowRight" Command="{Binding NavigateForwardCommand}" InputGestureText="Ctrl+Shift+-" />
+          <MenuItem Header="Go to last edit" Command="{Binding LastEditCommand}" InputGestureText="Ctrl+Shift+Backspace" />
           <Separator />
           <MenuItem Header="Rename symbol…" Command="{Binding RenameSymbolCommand}" InputGestureText="F2" />
           <MenuItem Header="Organize usings…" Command="{Binding RefactorCommand}" CommandParameter="OrganizeUsings" />

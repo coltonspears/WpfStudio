@@ -6,9 +6,11 @@ using WpfStudio.CodeAssist;
 using WpfStudio.Contracts;
 using WpfStudio.Contracts.Diagnostics;
 using WpfStudio.Core.Documents;
+using WpfStudio.Core.Text;
 using WpfStudio.Core.Threading;
 using WpfStudio.App.Services;
 using WpfStudio.Workspace;
+using XamlOutline = WpfStudio.Workspace.Xaml.XamlOutline;
 
 namespace WpfStudio.App.ViewModels;
 
@@ -85,6 +87,8 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
     public string ContentId => State.Path;
     public bool IsReadOnly => State.Path.Contains(System.IO.Path.Combine("WpfStudio", "GeneratedSources"), StringComparison.OrdinalIgnoreCase);
     public BulkObservableCollection<WorkspaceDiagnostic> Diagnostics { get; } = [];
+    /// <summary>False until the first analysis has answered, when <see cref="Diagnostics"/> is empty because nothing is known yet.</summary>
+    public bool HasAnalyzed { get; private set; }
     public ObservableCollection<XamlQuickFix> QuickFixes { get; } = [];
     /// <summary>The shell computes a XAML quick fix's edits and opens the change review.</summary>
     public Func<EditorViewModel, XamlCodeAction, Task>? XamlCodeActionApplier { get; init; }
@@ -220,6 +224,37 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
     /// </summary>
     public Func<WpfStudio.Core.Text.CodeSnippet, string?, bool>? MemberSnippetInserter { get; set; }
     public bool InsertMember(WpfStudio.Core.Text.CodeSnippet snippet, string? requiredUsing = null) => !IsReadOnly && MemberSnippetInserter?.Invoke(snippet, requiredUsing) == true;
+    /// <summary>Asks the attached editor to select the next larger piece of syntax (true) or go back to the one before it (false).</summary>
+    public event Action<bool>? SelectionResizeRequested;
+    public void ResizeSelection(bool extend) => SelectionResizeRequested?.Invoke(extend);
+    /// <summary>The pieces of code or markup around a selection. Empty for other text, and while the worker cannot answer: words, brackets and lines still are there to select.</summary>
+    internal async Task<IReadOnlyList<TextRange>> SelectionRangesAsync(int start, int length, CancellationToken token = default)
+    {
+        var text = State.Content;
+        if (IsXaml) return XamlOutline.Around(text, start, length, token).Select(range => new TextRange(range.Start, range.Length)).ToArray();
+        if (!IsCSharp || !_workspace.IsConnected) return [];
+        try { return (await _workspace.GetSelectionRangesAsync(new(State.Path, text, start, length), token)).Select(range => new TextRange(range.Start, range.Length)).ToArray(); }
+        catch (Exception) when (!token.IsCancellationRequested) { return []; }
+    }
+    /// <summary>The types and members, or the named elements and resources, this file declares; null when its language has none or the worker is needed and away.</summary>
+    internal async Task<IReadOnlyList<OutlineEntry>?> OutlineAsync(CancellationToken token = default) =>
+        IsXaml ? XamlOutline.Declarations(State.Content, token) : IsCSharp && _workspace.IsConnected ? await _workspace.GetOutlineAsync(new(State.Path, State.Content), token) : null;
+
+    /// <summary>
+    /// Moves the caret to the next or previous problem in this file, going round at the end. Suggestions are only visited
+    /// once there is no error or warning left. False when the file has no problem at all.
+    /// </summary>
+    public bool GoToIssue(bool forward)
+    {
+        var issues = Diagnostics.Where(diagnostic => diagnostic.Start >= 0 && diagnostic.Start <= State.Content.Length).OrderBy(issue => issue.Start).ToArray();
+        if (issues.Any(issue => issue.Severity is "Error" or "Warning")) issues = issues.Where(issue => issue.Severity is "Error" or "Warning").ToArray();
+        if (issues.Length == 0) return false;
+        int caret = State.CaretOffset;
+        var next = forward ? issues.FirstOrDefault(issue => issue.Start > caret) ?? issues[0] : issues.LastOrDefault(issue => issue.Start < caret) ?? issues[^1];
+        Navigate(next.Start);
+        LanguageStatus = $"{next.Severity}{(next.Id.Length > 0 ? " " + next.Id : "")}: {next.Message}";
+        return true;
+    }
     private void ContentChanged(object? sender, EventArgs e)
     {
         if (_disposed) return;
@@ -338,6 +373,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
             await _dispatcher.InvokeAsync(() =>
             {
                 if (!IsCurrentAnalysis(version, semanticRevision, resources.Generation, token) || !_workspace.IsConnected) return;
+                HasAnalyzed = true;
                 // One notification: the shell rebuilds the whole Problems list on each change to this collection.
                 Diagnostics.ReplaceAll(diagnostics);
                 LanguageStatus = status ?? ""; // Counts are shown by the status bar's error and warning summary.

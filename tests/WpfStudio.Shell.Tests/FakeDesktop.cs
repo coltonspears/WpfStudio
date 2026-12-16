@@ -9,6 +9,8 @@ internal sealed class FakeDesktop : IDesktopService, IClipboardService
     public List<string> Opened { get; } = [];
     public List<string> Copied { get; } = [];
     public bool ClipboardBusy { get; set; }
+    public string? ClipboardText { get; set; }
+    public string? TryGetText() => ClipboardBusy ? null : ClipboardText;
     public void Reveal(string path) => Revealed.Add(path);
     public void OpenUrl(string url) => Opened.Add(url);
     public bool TrySetText(string text)

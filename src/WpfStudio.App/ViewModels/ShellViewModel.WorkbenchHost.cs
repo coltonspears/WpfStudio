@@ -23,6 +23,7 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     public TaskListViewModel TaskList { get; }
     public FileGroupsViewModel FileGroups { get; }
     public ProblemsViewModel Problems { get; }
+    public ProjectErrorsViewModel ProjectErrors { get; }
     public ExternalChangesViewModel ExternalChanges { get; }
     public CommandPaletteViewModel Palette { get; }
     public ChangeReviewViewModel ChangeReview { get; }
@@ -89,6 +90,9 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     string ICommandPaletteHost.WorkspaceRoot => WorkspaceRoot;
     bool ICommandPaletteHost.IsSymbolSearchAvailable => _workspace.IsConnected;
     Task<IReadOnlyList<SymbolSearchResult>> ICommandPaletteHost.SearchSymbolsAsync(string query, CancellationToken token) => _workspace.SearchSymbolsAsync(new(query, 80), token);
+    IReadOnlyList<string> ICommandPaletteHost.RecentFiles => RecentFiles();
+    async Task<DocumentOutline?> ICommandPaletteHost.GetOutlineAsync(CancellationToken token) =>
+        ActiveDocument is { } document && await document.OutlineAsync(token) is { } entries ? new(document.State.Path, document.State.CaretOffset, entries) : null;
     void ICommandPaletteHost.PaletteOpenChanged() => UpdateDesignerOverlay();
 
     // ------------------------------------------------------------------ IChangeReviewHost

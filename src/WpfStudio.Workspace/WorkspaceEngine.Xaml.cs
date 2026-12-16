@@ -27,7 +27,7 @@ public sealed partial class WorkspaceEngine
         var names = _xamlNames.AnalyzeDetailed(request.Path, request.Text, request.Version, compilation, token: cancellationToken);
         var diagnostics = _xamlSchema.Analyze(request.Path, request.Text, request.Version, compilation, cancellationToken)
             .Concat(_xamlLanguage.Analyze(request.Path, request.Text, request.Version, compilation, cancellationToken, resources.Context(project, request.Path)))
-            .Concat(events.Diagnostics).Concat(names.Diagnostics).Distinct().ToArray();
+            .Concat(events.Diagnostics).Concat(names.Diagnostics).Concat(XamlInspections.Analyze(request.Path, request.Text, token: cancellationToken)).Distinct().ToArray();
         lock (_gate)
             return IsCurrentXamlProject(project)
                 ? new(request.Version, true, diagnostics, JoinResourceStatus(JoinResourceStatus(JoinResourceStatus(events.Status, names.Status), resources.Status),
@@ -116,6 +116,8 @@ public sealed partial class WorkspaceEngine
         var actions = _xamlLanguage.GetCodeActions(request.Path, request.Text, request.Position, request.Version, compilation, cancellationToken,
             resources.Context(project, request.Path)).ToList();
         actions.AddRange(_xamlNames.GetCodeActions(request.Path, request.Text, request.Position, request.Version, compilation, cancellationToken));
+        actions.AddRange(XamlTypeImports.GetCodeActions(request.Path, request.Text, request.Position, request.Version, compilation, cancellationToken));
+        actions.AddRange(XamlInspections.GetCodeActions(request.Path, request.Text, request.Position, request.Version, cancellationToken));
         var eventTarget = _xamlEvents.GetTarget(request.Text, request.Position, compilation, cancellationToken);
         if (eventTarget is not null && await CreateXamlEventHandlerActionAsync(project, request, compilation, eventTarget, cancellationToken).ConfigureAwait(false) is { } action)
             actions.Add(action);

@@ -138,6 +138,7 @@ public sealed class DevOpsHardeningTests
     private sealed class FakeDesktop : IClipboardService
     {
         public bool TrySetText(string text) => true;
+        public string? TryGetText() => null;
     }
 
     private sealed class StubDevOpsHost : IDevOpsHost

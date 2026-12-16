@@ -132,9 +132,10 @@ public sealed partial class EditorSurface : TextEditor
         ViewModel.SelectionRequested += RestoreSelection;
         ViewModel.BreakpointMarkers.CollectionChanged += BreakpointsChanged;
         ViewModel.SnippetRequested += InsertRequestedSnippet;
+        ViewModel.SelectionResizeRequested += ResizeSelection;
         ViewModel.DecorationsChanged += ApplyDecorations;
         ViewModel.FoldingRequested += _folding.SetAllFolded;
-        ViewModel.GitChanged += _annotations.OnGitChanged;
+        ViewModel.GitChanged += _annotations.OnGitChanged; ViewModel.GitChanged += RaiseMarkersChanged;
         ViewModel.CodeLensChanged += _annotations.ApplyCodeLens;
         ViewModel.ApplyReplacements = ApplyReplacements;
         ViewModel.MemberSnippetInserter = InsertRequestedMember;
@@ -145,6 +146,7 @@ public sealed partial class EditorSurface : TextEditor
         _annotations.UpdateChangeMargin(); _annotations.ApplyCodeLens();
         _guides.Refresh();
         _syncing = false; Navigate();
+        RaiseMarkersChanged();
     }
     private void Detach()
     {
@@ -161,9 +163,10 @@ public sealed partial class EditorSurface : TextEditor
             _attached.SelectionRequested -= RestoreSelection;
             _attached.BreakpointMarkers.CollectionChanged -= BreakpointsChanged;
             _attached.SnippetRequested -= InsertRequestedSnippet;
+            _attached.SelectionResizeRequested -= ResizeSelection;
             _attached.DecorationsChanged -= ApplyDecorations;
             _attached.FoldingRequested -= _folding.SetAllFolded;
-            _attached.GitChanged -= _annotations.OnGitChanged;
+            _attached.GitChanged -= _annotations.OnGitChanged; _attached.GitChanged -= RaiseMarkersChanged;
             _attached.CodeLensChanged -= _annotations.ApplyCodeLens;
             if (_attached.ApplyReplacements == ApplyReplacements) _attached.ApplyReplacements = null;
             if (_attached.MemberSnippetInserter == InsertRequestedMember) _attached.MemberSnippetInserter = null;
@@ -193,7 +196,18 @@ public sealed partial class EditorSurface : TextEditor
     {
         _hover.Cancel();
         TextArea.TextView.InvalidateLayer(KnownLayer.Selection);
+        RaiseMarkersChanged();
     }
+    /// <summary>What the bar beside the scroll bar shows has changed.</summary>
+    internal event Action? MarkersChanged;
+    internal void RaiseMarkersChanged() => MarkersChanged?.Invoke();
+    /// <summary>Everything in the file worth marking beside the scroll bar.</summary>
+    internal IReadOnlyList<EditorMark> Marks() => ViewModel is not { } vm || !ReferenceEquals(vm, _attached) ? [] :
+    [
+        .. EditorMarks.Changes(vm.LineChanges, Document.LineCount, line => Document.GetLineByNumber(line).Offset),
+        .. _guides.Occurrences().Select(offset => EditorMarks.Occurrence(Document.GetLineByOffset(offset), offset, Document)),
+        .. EditorMarks.Problems(vm.Diagnostics, Document.TextLength, offset => Document.GetLineByOffset(offset).LineNumber),
+    ];
     private void BreakpointsChanged(object? sender, NotifyCollectionChangedEventArgs args) => _margin.InvalidateVisual();
     private void SyncText()
     {

@@ -51,6 +51,8 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     public event EventHandler<string>? CSharpBodyChanged;
     /// <summary>A whole-project compilation contradicted an analysis reply. Nothing semantic changed, so same-version observations stay valid; subscribers must marshal to their UI dispatcher.</summary>
     public event EventHandler? ProjectDiagnosticsChanged;
+    /// <summary>The errors of projects beyond the open files changed, or the worker that knew them is gone; subscribers must marshal to their UI dispatcher.</summary>
+    public event EventHandler? ProjectErrorsChanged;
     public int? WorkerProcessId => _worker is { HasExited: false } worker ? worker.ProcessId : null;
     public bool IsConnected => _rpc is { IsDisposed: false } && _worker is { HasExited: false };
 
@@ -391,8 +393,11 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     public Task<WorkspaceEditResult> FormatXamlAsync(XamlFormattingRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.FormatXamlAsync(request, cancellationToken));
     public Task<WorkspaceEditResult> RenameAsync(RenameRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.RenameAsync(request, cancellationToken));
     public Task<WorkspaceEditResult> RefactorAsync(RefactorRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.RefactorAsync(request, cancellationToken));
+    public Task<IReadOnlyList<SourceRange>> GetSelectionRangesAsync(SyntaxRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.GetSelectionRangesAsync(request, cancellationToken));
+    public Task<IReadOnlyList<OutlineEntry>> GetOutlineAsync(SyntaxRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.GetOutlineAsync(request, cancellationToken));
     public Task<EditorDecorationsResult> GetEditorDecorationsAsync(DocumentRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.GetEditorDecorationsAsync(request, cancellationToken));
     public Task<CodeLensResult> GetCodeLensAsync(DocumentRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.GetCodeLensAsync(request, cancellationToken));
+    public Task<ProjectErrorsResult> GetProjectErrorsAsync(CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.GetProjectErrorsAsync(cancellationToken));
     public Task<CodeActionsResult> GetCodeActionsAsync(CodeActionsRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.GetCodeActionsAsync(request, cancellationToken));
     public Task<WorkspaceEditResult> ApplyCodeActionAsync(ApplyCodeActionRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.ApplyCodeActionAsync(request, cancellationToken));
 
@@ -455,6 +460,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
             {
                 SemanticStateChanged?.Invoke(this, EventArgs.Empty);
                 NotifyNameProjectionChanged();
+                ProjectErrorsChanged?.Invoke(this, EventArgs.Empty);
                 WorkerExited?.Invoke(this, worker.ErrorTail);
             }
         };
@@ -480,6 +486,11 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
             {
                 if (ReferenceEquals(_rpc, rpc) && ReferenceEquals(_worker, worker) && !_disposed)
                     ProjectDiagnosticsChanged?.Invoke(this, EventArgs.Empty);
+            };
+            _proxy.ProjectErrorsChanged += (_, _) =>
+            {
+                if (ReferenceEquals(_rpc, rpc) && ReferenceEquals(_worker, worker) && !_disposed)
+                    ProjectErrorsChanged?.Invoke(this, EventArgs.Empty);
             };
             _rpc.StartListening();
         }
@@ -517,7 +528,12 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         _diagnostics = null;
         _rpc?.Dispose(); _rpc = null;
         lock (_bufferGate) _acceptedDocumentTexts.Clear();
-        if (worker is not null) { SemanticStateChanged?.Invoke(this, EventArgs.Empty); NotifyNameProjectionChanged(); }
+        if (worker is not null)
+        {
+            SemanticStateChanged?.Invoke(this, EventArgs.Empty);
+            NotifyNameProjectionChanged();
+            ProjectErrorsChanged?.Invoke(this, EventArgs.Empty);
+        }
         return worker;
     }
 

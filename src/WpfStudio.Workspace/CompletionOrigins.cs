@@ -44,7 +44,8 @@ internal sealed class CompletionOrigins
         return new(symbols);
     }
 
-    private static ExpressionSyntax? Receiver(SyntaxNode root, int position)
+    /// <summary>What stands before the dot at a position, or null when no dot does.</summary>
+    internal static ExpressionSyntax? Receiver(SyntaxNode root, int position)
     {
         var token = root.FindToken(position);
         if (token.SpanStart >= position) token = token.GetPreviousToken();

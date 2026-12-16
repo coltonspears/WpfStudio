@@ -18,18 +18,32 @@ public interface ICommandPaletteHost : IWorkbenchHost
     string WorkspaceRoot { get; }
     bool IsSymbolSearchAvailable { get; }
     Task<IReadOnlyList<SymbolSearchResult>> SearchSymbolsAsync(string query, CancellationToken token);
+    /// <summary>Files that were in front, the latest first, without the one that is now.</summary>
+    IReadOnlyList<string> RecentFiles { get; }
+    /// <summary>What the active file declares, or null when there is no file whose structure is known.</summary>
+    Task<DocumentOutline?> GetOutlineAsync(CancellationToken token);
     void PaletteOpenChanged();
 }
 
+/// <summary>The declarations of the file at <paramref name="Path"/> and where its caret is.</summary>
+public sealed record DocumentOutline(string Path, int Caret, IReadOnlyList<OutlineEntry> Entries);
+
+public enum PaletteMode { Files, Recent, Commands, Symbols, Outline }
+
 /// <summary>
-/// The unified palette: files by name, <c>#</c> for types and members across the solution, <c>&gt;</c> for commands.
+/// The unified palette: files by name, <c>#</c> for types and members across the solution, <c>@</c> for those of the active
+/// file, <c>&gt;</c> for commands. It also opens on the files used last.
 /// </summary>
 public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposable
 {
-    private const int MaximumResults = 80;
+    private const int MaximumResults = 80, MaximumOutline = 1000;
     private const StringComparison IgnoreCase = StringComparison.OrdinalIgnoreCase;
     private readonly ICommandPaletteHost _host;
     private CancellationTokenSource? _symbolSearch;
+    // Asked for once each time the palette opens: while it is open, the file behind it does not change.
+    private DocumentOutline? _outline;
+    private bool _outlineKnown;
+    private bool _recentOnly, _opening;
 
     public CommandPaletteViewModel(ICommandPaletteHost host) => _host = host;
 
@@ -37,16 +51,37 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
     [ObservableProperty] public partial string Query { get; set; } = "";
     [ObservableProperty] public partial bool IsOpen { get; set; }
     partial void OnIsOpenChanged(bool value) => _host.PaletteOpenChanged();
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Placeholder))] public partial bool IsCommandMode { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsCommandMode), nameof(ModeLabel), nameof(Placeholder))] public partial PaletteMode Mode { get; set; }
+    public bool IsCommandMode => Mode == PaletteMode.Commands;
+    public string ModeLabel => Mode switch
+    {
+        PaletteMode.Commands => "Commands", PaletteMode.Symbols => "Symbols", PaletteMode.Outline => "File structure", PaletteMode.Recent => "Recent files", _ => "Files"
+    };
     [ObservableProperty] public partial PaletteEntry? Selected { get; set; }
-    public string Placeholder => IsCommandMode ? "Type a command name" : "Go to file by name — # for a type or member, > to run a command";
-    partial void OnQueryChanged(string value) => Refresh();
+    public string Placeholder => Mode switch
+    {
+        PaletteMode.Commands => "Type a command name",
+        PaletteMode.Recent => "Go to a file used recently",
+        _ => "Go to file by name — # for a type or member, @ for this file's members, > to run a command"
+    };
+    partial void OnQueryChanged(string value) { if (!_opening) Refresh(); }
 
-    public void OpenFiles() => Open(commandMode: false, "");
+    public void OpenFiles() => Open("");
     /// <summary>Opens on the command list; a query such as <c>"&gt; Snippet: "</c> narrows it at once.</summary>
-    public void OpenCommands(string query = ">") => Open(commandMode: true, query);
-    public void OpenSymbols() => Open(commandMode: false, "#");
-    private void Open(bool commandMode, string query) { IsCommandMode = commandMode; Query = query; IsOpen = true; Refresh(); }
+    public void OpenCommands(string query = ">") => Open(query);
+    public void OpenSymbols() => Open("#");
+    public void OpenOutline() => Open("@");
+    public void OpenRecent() => Open("", recentOnly: true);
+    private void Open(string query, bool recentOnly = false)
+    {
+        _recentOnly = recentOnly;
+        (_outline, _outlineKnown) = (null, false);
+        // The list is made once, when both the query and the mode are set.
+        _opening = true;
+        try { Query = query; IsOpen = true; }
+        finally { _opening = false; }
+        Refresh();
+    }
 
     [RelayCommand] private void Close() => IsOpen = false;
     [RelayCommand] private Task ExecuteAsync() => _host.GuardAsync(async () => { var entry = Selected; if (entry == null) return; IsOpen = false; await entry.Execute(); });
@@ -63,18 +98,28 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
     {
         Results.Clear();
         var query = Query.TrimStart();
-        var commandMode = query.StartsWith('>');
-        if (IsCommandMode != commandMode) IsCommandMode = commandMode;
-        if (commandMode) query = query[1..].Trim();
-        else if (query.StartsWith('#')) { RefreshSymbols(query[1..].Trim()); return; }
+        Mode = query.Length == 0 ? _recentOnly ? PaletteMode.Recent : PaletteMode.Files : query[0] switch
+        {
+            '>' => PaletteMode.Commands, '#' => PaletteMode.Symbols, '@' => PaletteMode.Outline, _ => _recentOnly ? PaletteMode.Recent : PaletteMode.Files
+        };
+        if (Mode is PaletteMode.Commands or PaletteMode.Symbols or PaletteMode.Outline) query = query[1..].Trim();
+        if (Mode == PaletteMode.Symbols) { RefreshSymbols(query); return; }
         _symbolSearch?.Cancel();
+        if (Mode == PaletteMode.Outline) { RefreshOutline(query); return; }
         IEnumerable<PaletteEntry> results;
-        if (commandMode)
+        if (Mode == PaletteMode.Commands)
         {
             var commands = _host.CommandEntries().ToList();
             results = query.Length == 0 ? commands : commands
                 .Select(entry => (entry, score: Best(FuzzyScore(entry.Label, query), FuzzyScore(entry.Category + " " + entry.Label, query) - 6)))
                 .Where(x => x.score != null).OrderByDescending(x => x.score).Select(x => x.entry);
+        }
+        else if (Mode == PaletteMode.Recent)
+        {
+            var root = _host.WorkspaceRoot;
+            results = _host.RecentFiles.Select(path => Names(path, root))
+                .Select(file => (path: file.Path, score: query.Length == 0 ? 0 : Best(FuzzyScore(file.Name, query), FuzzyScore(file.Relative, query) - 20)))
+                .Where(x => x.score != null).OrderByDescending(x => x.score).Select(x => _host.FileEntry(x.path));
         }
         else
         {
@@ -133,6 +178,40 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
         var where = $"{Path.GetFileName(location.Path)}:{location.Line}";
         return new(result.Name, result.Container is { Length: > 0 } container ? container + " · " + where : where,
             () => _host.NavigateAsync(location.Path, location.Line, location.Column), result.Kind, Icon: "Braces");
+    }
+
+    /// <summary>'@' mode: the active file's declarations in order, or the ones a query matches, best first.</summary>
+    private void RefreshOutline(string query)
+    {
+        Selected = null;
+        if (!_outlineKnown) { _symbolSearch?.Dispose(); _symbolSearch = new(); LoadOutlineAsync(_symbolSearch.Token).Forget(); return; }
+        if (_outline is not { } outline) return;
+        var entries = query.Length == 0 ? outline.Entries : outline.Entries
+            .Select(entry => (entry, score: Best(FuzzyScore(entry.Name, query), FuzzyScore(entry.Container + "." + entry.Name, query) - 6)))
+            .Where(x => x.score != null).OrderByDescending(x => x.score).Select(x => x.entry);
+        OutlineEntry? around = null;
+        foreach (var entry in entries.Take(MaximumOutline))
+        {
+            var item = new PaletteEntry(entry.Name, string.Join(" · ", new[] { entry.Type, entry.Container }.Where(part => part is { Length: > 0 })),
+                () => _host.NavigateAsync(outline.Path, entry.Line, entry.Column), entry.Kind, Icon: "Braces");
+            Results.Add(item);
+            // Opens on the member the caret is in: the last one to begin around it is the innermost.
+            if (query.Length == 0 && entry.Start <= outline.Caret && entry.End >= outline.Caret && (around is null || entry.Start >= around.Start)) { around = entry; Selected = item; }
+        }
+        Selected ??= Results.FirstOrDefault();
+    }
+    private async Task LoadOutlineAsync(CancellationToken token)
+    {
+        try
+        {
+            var outline = await _host.GetOutlineAsync(token);
+            if (token.IsCancellationRequested || !IsOpen) return;
+            (_outline, _outlineKnown) = (outline, true);
+            if (outline is null) _host.ReportStatus("File structure is available in C# and XAML files");
+            Refresh();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { if (!token.IsCancellationRequested) _host.ReportStatus("File structure: " + ex.Message); }
     }
 
     private static int? Best(int? first, int? second) => first == null ? second : second == null ? first : Math.Max(first.Value, second.Value);

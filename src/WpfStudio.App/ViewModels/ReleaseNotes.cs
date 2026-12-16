@@ -8,6 +8,21 @@ public static class ReleaseNoteCatalog
 {
     public static IReadOnlyList<ReleaseNote> All { get; } =
     [
+        new("Unreleased", "Errors in files you don't have open",
+        [
+            "Problems now lists the C# errors an edit causes in closed files, in the same project and in every project that depends on it, without a build. Undo the edit and they go.",
+            "Dependent projects are checked when you pause, and only after a change they can see. Problems says how many are still to be checked.",
+        ]),
+        new("Unreleased", "Faster ways through code",
+        [
+            "Postfix templates: after a dot in C#, the list also offers to wrap what is before it. orders.foreach becomes a loop, ready.if a condition and GetOrders().var a variable, with the names ready to change.",
+            "Shift+Alt+= extends the selection to the next larger piece of code or markup, and Shift+Alt+- goes back.",
+            "A bar beside the scroll bar marks the whole file's problems, the lines changed since the last commit and the selected word. Alt+PgDn and Alt+PgUp go from one problem to the next.",
+            "Alt+\\ lists the types and members of the file, Ctrl+E the files you were in, and Ctrl+Shift+Backspace returns to your last edit.",
+            "Code > Open copied stack trace finds the lines of your solution in a stack trace from a log or bug report.",
+            "In a XAML Grid, Ctrl+. inserts or removes rows and columns and renumbers the cells. Cells outside their Grid and unused namespace aliases are pointed out, and a missing xmlns can be added from the type that needs it.",
+            "The marker bar and the postfix templates can be turned off in Settings > Text editor.",
+        ]),
         new("Unreleased", "Symbol directories for the designer",
         [
             "Settings > Symbol directories lists folders the XAML designer searches for assemblies that a project's build output and references do not provide, such as a vendor library installed outside the solution.",

@@ -5,6 +5,9 @@ namespace WpfStudio.Workspace.Tests;
 
 public sealed class CodeActionCatalogTests(ITestOutputHelper output)
 {
+    // Which actions there are is tested here, not how many a loaded machine finds within the time an editor waits.
+    private static readonly TimeSpan Unhurried = TimeSpan.FromMinutes(2);
+
     [Fact]
     public void BuiltInProvidersAreDiscovered()
     {
@@ -51,7 +54,7 @@ public sealed class CodeActionCatalogTests(ITestOutputHelper output)
         const string source = "class C { int M(int a, int b) { var total = a * b + 1; return total; } }";
         using var fixture = RoslynFixture.Create(source);
         var start = source.IndexOf("a * b + 1", StringComparison.Ordinal);
-        var candidates = await CodeActionCatalog.GetAsync(fixture.Document, new TextSpan(start, "a * b + 1".Length), CancellationToken.None);
+        var candidates = await CodeActionCatalog.GetAsync(fixture.Document, new TextSpan(start, "a * b + 1".Length), CancellationToken.None, Unhurried);
         output.WriteLine(string.Join(Environment.NewLine, candidates.Select(c => c.Kind + ": " + c.Title)));
         var extract = Assert.Single(candidates, c => c.Title == "Extract method");
         var changes = await CodeActionCatalog.GetChangesAsync(extract.Action, fixture.Solution, CancellationToken.None);
@@ -66,14 +69,14 @@ public sealed class CodeActionCatalogTests(ITestOutputHelper output)
     public async Task ActionsAreOrderedWithErrorFixesFirst()
     {
         using var fixture = RoslynFixture.Create("class C : System.IDis$$posable { }");
-        var candidates = await CodeActionCatalog.GetAsync(fixture.Document, new TextSpan(fixture.Position, 0), CancellationToken.None);
+        var candidates = await CodeActionCatalog.GetAsync(fixture.Document, new TextSpan(fixture.Position, 0), CancellationToken.None, Unhurried);
         Assert.Equal("Fix", candidates[0].Kind);
         Assert.Equal(candidates.Count, candidates.Select(c => c.Title).Distinct().Count());
     }
 
     private async Task<string> ApplyAsync(RoslynFixture fixture, string title)
     {
-        var candidates = await CodeActionCatalog.GetAsync(fixture.Document, new TextSpan(fixture.Position, 0), CancellationToken.None);
+        var candidates = await CodeActionCatalog.GetAsync(fixture.Document, new TextSpan(fixture.Position, 0), CancellationToken.None, Unhurried);
         output.WriteLine(string.Join(Environment.NewLine, candidates.Select(c => c.Kind + ": " + c.Title)));
         var chosen = candidates.First(c => c.Title.StartsWith(title, StringComparison.Ordinal));
         var changes = await CodeActionCatalog.GetChangesAsync(chosen.Action, fixture.Solution, CancellationToken.None);

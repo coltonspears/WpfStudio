@@ -84,6 +84,8 @@ public sealed partial class WorkspaceEngine
             _pages.Published(result, candidate);
             foreach (var page in result.Pages)
                 if (page.Status is not null) _pages.NameStatuses[page.Input.Path] = page.Status;
+            PagesPublished(result);
+            ProjectsChanged(candidate, updates.Keys.SelectMany(path => candidate.GetDocumentIdsWithFilePath(path)).Select(id => id.ProjectId), declarations: true);
             SemanticsChanged();
         }
         // No historical plan is needed: restart and undo replay authored buffers.

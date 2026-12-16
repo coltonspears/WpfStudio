@@ -19,7 +19,7 @@ public sealed class EditorSettingsTests
         var directory = Directory.CreateTempSubdirectory("WpfStudio-EditorSettings-").FullName;
         try
         {
-            var preferences = new EditorPreferences(new FontCatalog()) { FontFamily = "JetBrains Mono", FontSize = 15, TabSize = 2, InsertSpaces = false, WordWrap = true, ShowColumnRuler = true, ColumnRulerPosition = 100, TrimTrailingWhitespace = true, AutoSave = true };
+            var preferences = new EditorPreferences(new FontCatalog()) { FontFamily = "JetBrains Mono", PostfixTemplates = false, ShowMarkerBar = false, FontSize = 15, TabSize = 2, InsertSpaces = false, WordWrap = true, ShowColumnRuler = true, ColumnRulerPosition = 100, TrimTrailingWhitespace = true, AutoSave = true };
             var store = new SettingsStore(directory);
             await store.SaveAsync(new StudioSettings { Editor = preferences.ToSettings(), ShowQuickInfo = false });
             var loaded = await store.LoadAsync();

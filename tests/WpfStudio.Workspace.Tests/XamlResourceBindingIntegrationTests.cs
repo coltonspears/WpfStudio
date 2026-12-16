@@ -204,7 +204,7 @@ public sealed class XamlResourceBindingIntegrationTests
 
     private static string View(string member, string? source = "Data.xaml", string key = "Current") => $$"""
         <UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:m="clr-namespace:Fixture">
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
             {{(source is null ? "" : $"<UserControl.Resources><ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source=\"{source}\" /></ResourceDictionary.MergedDictionaries></ResourceDictionary></UserControl.Resources>")}}
             <TextBlock Text="{Binding Source={StaticResource {{key}}}, Path={{member}}}" />
         </UserControl>

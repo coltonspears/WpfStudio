@@ -26,6 +26,8 @@ public interface IClipboardService
 {
     /// <summary>False when the clipboard could not be written, usually because another application holds it open.</summary>
     bool TrySetText(string text);
+    /// <summary>The text on the clipboard, or null when there is none or it could not be read.</summary>
+    string? TryGetText();
 }
 
 public enum SaveDecision { Save, Discard, Cancel }

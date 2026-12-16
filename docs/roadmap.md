@@ -30,6 +30,8 @@ Status for each item on the wants list, ordered roughly by how much it gives for
 | Global/scoped tools and tasks (like VS Code) | ✅ Done | View > Tasks; `Core/Tasks`, `Features/Tasks` |
 | Debug symbols / extra DLLs / source files | ✅ Done (partial) | Settings > Debugging, Debugger > Modules; Settings > Symbol directories for assemblies the designer cannot find; PDB symbol paths need another adapter |
 | Runtime downloader | ✅ Done | Banner on workspace load; `Workspace/Runtimes`, `Features/Runtimes` |
+| Moving through code: structure, recent files, problems, marker bar, extend selection, postfix templates | ✅ Done | [README](../README.md), "Type and move around code" |
+| Errors across the solution while typing | ✅ Done | Problems; `WorkspaceEngine.ProjectErrors.cs`, `Features/Workbench/ProjectErrorsViewModel.cs` |
 | Split designer view | 🟡 Next | — |
 | Template wizards (models from DB/REST/CSV, SQL from model) | 🔵 Later | — |
 | Extended testing (integration, end-to-end, UI) | 🔵 Later | — |

@@ -38,6 +38,10 @@ public sealed record EditorSettings
     public bool ControlClickNavigation { get; init; } = true;
     /// <summary>The completion list opens as a name is typed, not only on Ctrl+Space or after a dot.</summary>
     public bool CompleteWhileTyping { get; init; } = true;
+    /// <summary>After a dot, the completion list also offers to wrap the expression before it: <c>items.foreach</c>, <c>ready.if</c>.</summary>
+    public bool PostfixTemplates { get; init; } = true;
+    /// <summary>A strip beside the scroll bar marks the whole file's problems, Git changes and occurrences of the selected word.</summary>
+    public bool ShowMarkerBar { get; init; } = true;
     /// <summary>A change to project files on disk refreshes the project model without asking.</summary>
     public bool AutoRefreshProject { get; init; } = true;
 }
