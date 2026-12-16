@@ -24,6 +24,7 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
 #pragma warning restore VSTHRD100
     {
+        var started = SinceProcessStart();
         base.OnStartup(e);
         // Started by Help > Check for updates from a staged package: install it over the closing WpfStudio instead of running the IDE.
         if (WpfStudio.Core.Updates.UpdateCommandLine.TryParseApply(e.Args, out var update)) { Shutdown(await UpdateInstallation.RunAsync(update)); return; }
@@ -49,12 +50,18 @@ public partial class App : Application
             // Watching starts before the shell and the window exist, so what building them costs the UI thread is measured too.
             var perf = _host.Services.GetRequiredService<PerfMonitor>();
             var performance = _host.Services.GetRequiredService<PerfLog>();
+            // Where a start is in its stages, as the time since the process started: a stage took what its line shows over the line before.
+            void Reached(string stage) => perf.Record(PerfAreas.Startup, stage + ", since the process started", SinceProcessStart());
+            perf.Record(PerfAreas.Startup, "application started, since the process started", started);
+            Reached("services built");
             uiThread = new UiThreadMonitor(Dispatcher, perf);
             threadPool = ResponsivenessProbe.ForThreadPool(perf);
             try { uiThread.Start(); threadPool.Start(); }
             catch (Exception ex) { _host.Services.GetService<ILogger<App>>()?.LogWarning(ex, "Performance monitoring could not start"); }
             var shell = _host.Services.GetRequiredService<ShellViewModel>();
+            Reached("shell built");
             var window = _host.Services.GetRequiredService<MainWindow>();
+            Reached("window built");
             window.DataContext = shell; MainWindow = window;
             performance.Noticed += notice => { _ = Dispatcher.BeginInvoke(() => shell.AppendOutput(notice)); };
 #pragma warning disable VSTHRD101 // A WPF event handler; the awaits below are guarded.
@@ -68,11 +75,14 @@ public partial class App : Application
                 finally { Shutdown(); }
             };
 #pragma warning restore VSTHRD101
+            window.ContentRendered += (_, _) => Reached("window rendered");
             window.Show();
-            perf.Record(PerfAreas.Startup, "window shown, since the process started", SinceProcessStart());
+            Reached("window shown");
+            // The first moment the UI thread has nothing left to do: from here a click or a key is answered at once.
+            _ = Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle, () => Reached("first idle"));
             try { await shell.InitializeAsync(e.Args); }
             catch (Exception ex) { shell.Status = ex.Message; shell.AppendOutput(ex.ToString()); }
-            perf.Record(PerfAreas.Startup, "shell initialized, since the process started", SinceProcessStart());
+            Reached("shell initialized");
         }
         catch (Exception ex)
         {

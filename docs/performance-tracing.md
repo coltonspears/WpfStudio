@@ -32,7 +32,7 @@ The log holds names of methods and input events, durations and counts. It holds 
 | `wait` | A request that found another in its way: an edit waiting for the worker connection, or a render waiting for a superseded one to finish. Only waits that were not immediate are counted | 250 ms |
 | `assist` | One Code Assist model run, on the pool thread that ran it | 100 ms |
 | `pool wait` | How long the thread pool took to start work it was just given, in the IDE and in the worker | 150 ms |
-| `startup` | Time from the start of the process to the window being shown and to the shell being initialized | always |
+| `startup` | Time from the start of the process to each stage of a start, in the order they are reached: `application started`, `services built`, `shell built`, `window built`, `window shown`, `window rendered`, `shell initialized` and `first idle` | always |
 
 Every measurement is counted, fast or slow. The limits only decide what gets a line of its own in the log.
 
