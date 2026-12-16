@@ -149,12 +149,18 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     [RelayCommand] private Task AttachAsync() => GuardAsync(async () =>
     {
         if (IsAdapterMissing) { Error = "Install the debugger first: choose Install debugger above."; return; }
+        await AttachToAsync(AttachProcessId);
+    });
+    /// <summary>Attaches to a running .NET process with the breakpoints set here. A failure is the caller's to report.</summary>
+    public async Task AttachToAsync(int processId, CancellationToken cancellationToken = default)
+    {
         Status = "Attaching…";
         store.ResetForSession(); ClearModules();
         var ends = sessionEnds;
-        await session.AttachAsync(AttachProcessId, store.ToModels(), BreakOnThrown);
+        try { await session.AttachAsync(processId, store.ToModels(), BreakOnThrown, cancellationToken); }
+        catch { Status = "Not attached"; IsActive = false; throw; }
         await EnterRunningAsync(ends);
-    });
+    }
     /// <summary>The adapter accepted the start, but a program that exits at once may already have ended the session, and nothing here may reopen it.</summary>
     private async Task EnterRunningAsync(int ends)
     {

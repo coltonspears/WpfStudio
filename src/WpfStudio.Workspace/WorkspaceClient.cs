@@ -398,6 +398,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     public Task<EditorDecorationsResult> GetEditorDecorationsAsync(DocumentRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.GetEditorDecorationsAsync(request, cancellationToken));
     public Task<CodeLensResult> GetCodeLensAsync(DocumentRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.GetCodeLensAsync(request, cancellationToken));
     public Task<ProjectErrorsResult> GetProjectErrorsAsync(CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.GetProjectErrorsAsync(cancellationToken));
+    public Task<IReadOnlyList<TestMethodEntry>> GetTestsAsync(CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.GetTestsAsync(cancellationToken));
     public Task<CodeActionsResult> GetCodeActionsAsync(CodeActionsRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.GetCodeActionsAsync(request, cancellationToken));
     public Task<WorkspaceEditResult> ApplyCodeActionAsync(ApplyCodeActionRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.ApplyCodeActionAsync(request, cancellationToken));
 

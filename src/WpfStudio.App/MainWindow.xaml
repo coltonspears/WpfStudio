@@ -30,6 +30,7 @@
     <KeyBinding Key="S" Modifiers="Control+Shift" Command="{Binding SaveAllCommand}" />
     <KeyBinding Key="W" Modifiers="Control" Command="{Binding CloseActiveCommand}" />
     <KeyBinding Key="B" Modifiers="Control+Shift" Command="{Binding BuildCommand}" />
+    <KeyBinding Key="T" Modifiers="Control+Shift" Command="{Binding RunTestAtCaretCommand}" />
     <KeyBinding Key="F5" Command="{Binding DebugCommand}" />
     <KeyBinding Key="F5" Modifiers="Control" Command="{Binding RunCommand}" />
     <KeyBinding Key="F5" Modifiers="Shift" Command="{Binding Debugger.StopCommand}" />
@@ -114,6 +115,9 @@
             </layout:LayoutAnchorable>
             <layout:LayoutAnchorable Title="Tasks" ContentId="Tasks" CanClose="False" CanHide="True">
               <shell:TasksPane />
+            </layout:LayoutAnchorable>
+            <layout:LayoutAnchorable Title="Tests" ContentId="Tests" CanClose="False" CanHide="True">
+              <shell:TestsPane />
             </layout:LayoutAnchorable>
             <layout:LayoutAnchorable Title="Search" ContentId="Search" CanClose="False" CanHide="True">
               <shell:SearchPane x:Name="WorkspaceSearch" />

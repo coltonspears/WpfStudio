@@ -1,0 +1,135 @@
+<UserControl x:Class="WpfStudio.App.Views.Shell.TestsPane"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:b="clr-namespace:WpfStudio.App.Behaviors"
+             xmlns:testing="clr-namespace:WpfStudio.App.Features.Testing"
+             xmlns:run="clr-namespace:WpfStudio.Workspace.Testing;assembly=WpfStudio.Workspace">
+  <UserControl.Resources>
+    <Style x:Key="OutcomeGlyph" TargetType="c:Glyph">
+      <Setter Property="Width" Value="14" />
+      <Setter Property="Height" Value="14" />
+      <Setter Property="Margin" Value="0,0,7,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Kind" Value="Flask" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleBrush}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Outcome}" Value="{x:Static run:TestOutcome.Running}">
+          <Setter Property="Kind" Value="Clock" /><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Outcome}" Value="{x:Static run:TestOutcome.Passed}">
+          <Setter Property="Kind" Value="Check" /><Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Outcome}" Value="{x:Static run:TestOutcome.Failed}">
+          <Setter Property="Kind" Value="Error" /><Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Outcome}" Value="{x:Static run:TestOutcome.Skipped}">
+          <Setter Property="Kind" Value="Minus" /><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <!-- A call in a library has no file to open, so it does not look like a link. -->
+    <Style x:Key="FrameLink" TargetType="Hyperlink">
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="TextDecorations" Value="{x:Null}" />
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="TextDecorations" Value="Underline" /></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource SubtleBrush}" /></Trigger>
+      </Style.Triggers>
+    </Style>
+  </UserControl.Resources>
+  <Grid Background="{DynamicResource SurfaceBrush}">
+    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+
+    <!-- Toolbar -->
+    <DockPanel Margin="10,3,8,3">
+      <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Refresh" Command="{Binding Tests.RefreshCommand}" Width="26" Height="26" ToolTip="Look for tests again" AutomationProperties.Name="Look for tests again" />
+      <ToggleButton DockPanel.Dock="Right" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Error" Content="Failed" IsChecked="{Binding Tests.FailedOnly}" ToolTip="List only the tests that failed" AutomationProperties.Name="List only failed tests" />
+      <Button DockPanel.Dock="Left" Style="{StaticResource QuietButton}" c:Ui.Icon="Flask" Content="Run all" Command="{Binding Tests.RunAllCommand}" ToolTip="Build the solution and run every test" Margin="0,0,4,0" />
+      <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" c:Ui.Icon="Play" Command="{Binding Tests.RunCommand}" Width="26" Height="26" ToolTip="Run the selected tests" AutomationProperties.Name="Run the selected tests" />
+      <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" c:Ui.Icon="Bug" Command="{Binding Tests.DebugCommand}" Width="26" Height="26" ToolTip="Debug the selected tests" AutomationProperties.Name="Debug the selected tests" />
+      <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" c:Ui.Icon="Error" Command="{Binding Tests.RunFailedCommand}" Width="26" Height="26" ToolTip="Run the tests that failed" AutomationProperties.Name="Run the tests that failed" />
+      <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" c:Ui.Icon="Restart" Command="{Binding Tests.RunAgainCommand}" Width="26" Height="26" ToolTip="Run the same tests again" AutomationProperties.Name="Run the same tests again" />
+      <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" c:Ui.Icon="Stop" Command="{Binding CancelOperationCommand}" Width="26" Height="26" ToolTip="Stop the run" AutomationProperties.Name="Stop the run"
+              Visibility="{Binding Tests.IsRunning, Converter={StaticResource BooleanToVisibility}}" />
+      <TextBox DockPanel.Dock="Left" Width="200" Margin="6,0,0,0" Text="{Binding Tests.Filter, UpdateSourceTrigger=PropertyChanged, Delay=150}" c:Ui.Placeholder="Filter tests" ToolTip="Match the test, class or project name; terms are combined" AutomationProperties.Name="Filter tests">
+        <TextBox.InputBindings><KeyBinding Key="Escape" Command="{Binding Tests.ClearFilterCommand}" /></TextBox.InputBindings>
+      </TextBox>
+      <c:Glyph DockPanel.Dock="Left" DataContext="{Binding Tests}" Style="{StaticResource OutcomeGlyph}" Margin="10,0,0,0" />
+      <TextBlock Text="{Binding Tests.Status}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="6,0,8,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Tests.Status}" AutomationProperties.LiveSetting="Polite" />
+    </DockPanel>
+
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="3*" MinWidth="160" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="2*" MinWidth="160" /></Grid.ColumnDefinitions>
+
+      <!-- The tests -->
+      <TreeView ItemsSource="{Binding Tests.Projects}" b:Interaction.SelectOnRightClick="True" b:Interaction.ActivateCommand="{Binding Tests.OpenCommand}"
+                b:Interaction.TrackSelection="True" b:Interaction.SelectionSource="{Binding Tests.SelectedRow, Mode=TwoWay}"
+                VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Tests">
+        <TreeView.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="Run" c:Ui.Icon="Play" Command="{Binding Tests.RunCommand}" CommandParameter="{Binding Tests.Selected}" />
+            <MenuItem Header="Debug" c:Ui.Icon="Bug" Command="{Binding Tests.DebugCommand}" CommandParameter="{Binding Tests.Selected}" />
+            <MenuItem Header="Go to test" c:Ui.Icon="Target" Command="{Binding Tests.OpenCommand}" CommandParameter="{Binding Tests.Selected}" />
+            <Separator />
+            <MenuItem Header="Copy name" c:Ui.Icon="Copy" Command="{x:Static b:Interaction.CopyCommand}" CommandParameter="{Binding Tests.Selected.ToolTip}" />
+            <MenuItem Header="Copy result" Command="{x:Static b:Interaction.CopyCommand}" CommandParameter="{Binding Tests.Details.Text}" ToolTip="The message, stack trace and output, for a bug report" />
+          </ContextMenu>
+        </TreeView.ContextMenu>
+        <TreeView.ItemContainerStyle>
+          <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay, FallbackValue=False}" />
+            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay, FallbackValue=False}" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name, FallbackValue=''}" />
+          </Style>
+        </TreeView.ItemContainerStyle>
+        <TreeView.Resources>
+          <HierarchicalDataTemplate DataType="{x:Type testing:TestNode}" ItemsSource="{Binding Children}">
+            <StackPanel Orientation="Horizontal" ToolTip="{Binding ToolTip}" Margin="0,1">
+              <c:Glyph Style="{StaticResource OutcomeGlyph}" />
+              <TextBlock x:Name="Label" Text="{Binding Name}" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" Margin="7,0,0,0" VerticalAlignment="Center" Visibility="{Binding Detail, Converter={StaticResource Presence}}" />
+              <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="10,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+            <HierarchicalDataTemplate.Triggers>
+              <DataTrigger Binding="{Binding Kind}" Value="{x:Static testing:TestNodeKind.Project}"><Setter TargetName="Label" Property="FontWeight" Value="SemiBold" /></DataTrigger>
+            </HierarchicalDataTemplate.Triggers>
+          </HierarchicalDataTemplate>
+        </TreeView.Resources>
+      </TreeView>
+      <TextBlock Text="{Binding Tests.Status}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" MaxWidth="420" IsHitTestVisible="False"
+                 Visibility="{Binding Tests.Projects.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+
+      <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch" ResizeBehavior="PreviousAndNext" Background="Transparent" />
+      <Border Grid.Column="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
+        <Grid>
+          <TextBlock Text="Select a test to see what it did" Foreground="{DynamicResource SubtleBrush}" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16"
+                     Visibility="{Binding Tests.Details, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+          <!-- What the selected test did -->
+          <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding Tests.Details, Converter={StaticResource Presence}}">
+            <StackPanel Margin="12,6,12,12" DataContext="{Binding Tests.Details}">
+              <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0" />
+              <TextBox Text="{Binding Message, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0" Margin="0,8,0,0" TextWrapping="Wrap" FontFamily="{StaticResource CodeFont}"
+                       AutomationProperties.Name="Failure message" Visibility="{Binding Message, Converter={StaticResource Presence}}" />
+              <ItemsControl ItemsSource="{Binding Frames}" Focusable="False" Margin="0,8,0,0" Visibility="{Binding Frames.Count, Converter={StaticResource Presence}}" AutomationProperties.Name="Stack trace">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type testing:TestFrame}">
+                    <TextBlock Margin="0,1" TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource SubtleBrush}">
+                      <Hyperlink Style="{StaticResource FrameLink}" Command="{Binding DataContext.Tests.OpenFrameCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" IsEnabled="{Binding HasPlace}"><Run Text="{Binding Call, Mode=OneWay}" /></Hyperlink>
+                      <Run Text="{Binding Place, Mode=OneWay}" />
+                    </TextBlock>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel Margin="0,10,0,0" Visibility="{Binding Output, Converter={StaticResource Presence}}">
+                <TextBlock Text="OUTPUT" Style="{StaticResource SectionLabel}" Margin="0,0,0,4" />
+                <TextBox Text="{Binding Output, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0" TextWrapping="Wrap" FontFamily="{StaticResource CodeFont}" FontSize="11.5" AutomationProperties.Name="Test output" />
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

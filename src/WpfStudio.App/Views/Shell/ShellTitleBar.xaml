@@ -148,6 +148,7 @@
           <MenuItem Header="Problems" c:Ui.Icon="Warning" Command="{Binding ShowToolCommand}" CommandParameter="Problems" />
           <MenuItem Header="Task List" c:Ui.Icon="Check" Command="{Binding ShowToolCommand}" CommandParameter="TaskList" />
           <MenuItem Header="Tasks" c:Ui.Icon="Play" Command="{Binding ShowToolCommand}" CommandParameter="Tasks" />
+          <MenuItem Header="Tests" c:Ui.Icon="Flask" Command="{Binding ShowToolCommand}" CommandParameter="Tests" />
           <MenuItem Header="Search results" Command="{Binding ShowToolCommand}" CommandParameter="Search" />
           <MenuItem Header="Terminal" c:Ui.Icon="Terminal" Command="{Binding ShowToolCommand}" CommandParameter="Terminal" InputGestureText="Ctrl+`" />
           <MenuItem Header="Debugger" c:Ui.Icon="Bug" Command="{Binding ShowToolCommand}" CommandParameter="Debugger" />
@@ -216,7 +217,10 @@
           <MenuItem Header="Clean" Command="{Binding CleanCommand}" />
           <MenuItem Header="Restore packages" Command="{Binding RestoreCommand}" />
           <Separator />
-          <MenuItem Header="Run tests" c:Ui.Icon="Flask" Command="{Binding TestCommand}" />
+          <MenuItem Header="Run all tests" c:Ui.Icon="Flask" Command="{Binding TestCommand}" />
+          <MenuItem Header="Run test at caret" Command="{Binding RunTestAtCaretCommand}" InputGestureText="Ctrl+Shift+T" />
+          <MenuItem Header="Debug test at caret" c:Ui.Icon="Bug" Command="{Binding DebugTestAtCaretCommand}" />
+          <MenuItem Header="Run failed tests" Command="{Binding Tests.RunFailedCommand}" />
           <Separator />
           <MenuItem Header="Run build task" Command="{Binding Tasks.RunBuildTaskCommand}" ToolTip="The default task of the build group in tasks.json" />
           <MenuItem Header="Run test task" Command="{Binding Tasks.RunTestTaskCommand}" ToolTip="The default task of the test group in tasks.json" />

@@ -58,7 +58,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         PerformanceProfiler.AttachHost(this); tools.Agents.Host.Attach(this);
         TaskList = new(this, tools.Tasks, messenger); FileGroups = new(this, tools.FileGroups, messenger); Problems = new(this, Diagnostics); ProjectErrors = new(_workspace, dispatcher, RefreshEditorDiagnostics, _lifetime.Token); ExternalChanges = new(this, store, dispatcher, tools.WatchOpenDocuments);
         Palette = new(this); ChangeReview = new(this, dispatcher); _verifiedEdits = new(this, store, _edits);
-        Tasks = new(this, Terminal, dispatcher, messenger); Runtimes = new(this, tools.Runtimes);
+        Tasks = new(this, Terminal, dispatcher, messenger); Tests = new(this, _workspace, _build, dispatcher, messenger); Runtimes = new(this, tools.Runtimes);
         XamlAnalysis = new(this, store, _workspace, dispatcher, logger, _lifetime.Token, tools.WatchSources);
         _performance = tools.Performance;
         Network = tools.Network; Symbols = tools.Symbols;
@@ -112,9 +112,10 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty] public partial string Status { get; set; } = "Ready";
     [ObservableProperty] public partial string Output { get; set; } = "";
     /// <summary>True while a build, run, launch, load or reload holds the gate. A reload holds it too, so this alone answers "may another one start".</summary>
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CancelOperationCommand), nameof(BuildCommand), nameof(RestoreCommand), nameof(RebuildCommand), nameof(CleanCommand), nameof(RunCommand), nameof(TestCommand),
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CancelOperationCommand), nameof(BuildCommand), nameof(RestoreCommand), nameof(RebuildCommand), nameof(CleanCommand), nameof(RunCommand), nameof(TestCommand), nameof(RunTestAtCaretCommand), nameof(DebugTestAtCaretCommand),
         nameof(BuildSelectedCommand), nameof(RebuildSelectedCommand), nameof(CleanSelectedCommand), nameof(RestoreSelectedCommand), nameof(DebugCommand), nameof(RunWithInspectionCommand), nameof(DebugWithInspectionCommand), nameof(ReloadWorkspaceCommand))]
     public partial bool IsBusy { get; private set; }
+    partial void OnIsBusyChanged(bool value) => Tests.IsHostBusy = value;
     private bool CanRunWorkspaceOperation() => !IsBusy;
     [ObservableProperty] public partial string Configuration { get; set; } = "Debug";
     [ObservableProperty] public partial string? TargetFramework { get; set; }
@@ -280,7 +281,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRunWorkspaceOperation))] private Task RebuildAsync(CancellationToken cancel) => BuildAndLaunch.RunBuildAsync(BuildOperation.Rebuild, cancel);
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRunWorkspaceOperation))] private Task CleanAsync(CancellationToken cancel) => BuildAndLaunch.RunBuildAsync(BuildOperation.Clean, cancel);
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRunWorkspaceOperation))] private Task RunAsync(CancellationToken cancel) => BuildAndLaunch.RunBuildAsync(BuildOperation.Run, cancel);
-    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRunWorkspaceOperation))] private Task TestAsync(CancellationToken cancel) => BuildAndLaunch.RunBuildAsync(BuildOperation.Test, cancel);
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRunWorkspaceOperation))] private Task TestAsync(CancellationToken cancel) => Tests.RunEverythingAsync(cancel);
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRunWorkspaceOperation))] private Task BuildSelectedAsync(CancellationToken cancel) => BuildAndLaunch.RunSelectedBuildAsync(BuildOperation.Build, cancel);
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRunWorkspaceOperation))] private Task RebuildSelectedAsync(CancellationToken cancel) => BuildAndLaunch.RunSelectedBuildAsync(BuildOperation.Rebuild, cancel);
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRunWorkspaceOperation))] private Task CleanSelectedAsync(CancellationToken cancel) => BuildAndLaunch.RunSelectedBuildAsync(BuildOperation.Clean, cancel);

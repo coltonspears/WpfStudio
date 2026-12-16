@@ -113,6 +113,7 @@ public sealed partial class WorkspaceEngine
     {
         if (!document.TryGetText(out var text)) return [];
         var entries = new List<CodeLensEntry>();
+        bool hasTests = TestMethods.HasFramework(document.Project);
         foreach (var (symbol, identifier) in declarations.Take(CodeLensDeclarations))
         {
             if (!counts.TryGetValue(CountKey(symbol), out var count)) continue;
@@ -120,7 +121,7 @@ public sealed partial class WorkspaceEngine
             var declaration = identifier.Parent?.AncestorsAndSelf().FirstOrDefault(node => node is MemberDeclarationSyntax) ?? identifier.Parent;
             var span = declaration?.Span ?? identifier.Span;
             entries.Add(new(text.Lines.GetLinePosition(identifier.SpanStart).Line + 1, identifier.SpanStart, symbol.Name, count.References, count.XamlReferences, count.XamlName,
-                text.Lines.GetLinePosition(span.Start).Line + 1, text.Lines.GetLinePosition(span.End).Line + 1));
+                text.Lines.GetLinePosition(span.Start).Line + 1, text.Lines.GetLinePosition(span.End).Line + 1, hasTests ? TestMethods.LensOf(symbol) : null));
         }
         return entries;
     }
