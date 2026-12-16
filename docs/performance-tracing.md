@@ -80,6 +80,29 @@ shell  worker call      906 ms  GetCompletionsAsync
 
 Median and percentile are estimated from counters, a quarter of an octave wide, so a report costs the same after a day as after a minute.
 
+## Timing a start
+
+Every start writes its `startup` lines to the log, slow or not: one for each stage it reaches, each the time since the process started. A stage took what its line shows over the line before it.
+
+```
+shell  startup          156 ms  application started, since the process started
+shell  startup          202 ms  services built, since the process started
+shell  startup          418 ms  shell built, since the process started
+shell  startup          756 ms  window built, since the process started
+shell  startup          2.41 s  window shown, since the process started
+```
+
+`application started` is the runtime, WPF and the application's resources; `services built` the container; `shell built` the shell view model and everything it is given; `window built` the main window's XAML; `window shown` the first layout, the docking layout and the window's `Loaded` handlers, all inside `Show`. `window rendered` follows when the first frame is on screen, and `first idle` when the UI thread has nothing left to do.
+
+One start says little: the same package differs by a few hundred milliseconds from one start to the next. `tools/Measure-Startup.ps1` starts a published package several times, each with a new and empty data folder, and prints the median and the range of every stage. Given two packages it starts them in turn, which is how a change is compared with what it replaces:
+
+```powershell
+./tools/Publish.ps1 -SkipTests
+./tools/Measure-Startup.ps1 -Package 'Before=C:\packages\before', 'After=artifacts\WpfStudio'
+```
+
+The stages say when, not why. For what a stage spends its time on, record the start: the [performance profiler](performance-profiler.md) starts a program and records it from its first instruction, and `dotnet-trace` can do the same. The `WPFSTUDIO_DATA_DIRECTORY` environment variable points a start at another data folder, and an empty one has no workspace to reopen.
+
 ## Recording a trace
 
 The measurements are also events of an `EventSource` named `WpfStudio`, for a tool that records the process from outside. On one timeline with CPU samples they say what the code was doing during a slow operation, which durations alone cannot.

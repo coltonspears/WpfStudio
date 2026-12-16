@@ -112,9 +112,11 @@
       </ListBox>
     </Border>
 
+    <!-- Each page falls back to collapsed: this view is built during a layout pass, when Settings is first opened, and its
+         bindings attach after that pass. Without the fallback the pass would build and measure every page, not the chosen one. -->
     <Grid>
       <!-- ================================================== Appearance -->
-      <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Appearance}">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Appearance, FallbackValue=Collapsed}">
         <StackPanel Margin="28,22,28,24">
           <TextBlock Text="Appearance" Style="{StaticResource PageTitle}" />
           <TextBlock Text="The colour theme for the whole window, editors and tool panes." Style="{StaticResource PageIntro}" />
@@ -174,7 +176,7 @@
       </ScrollViewer>
 
       <!-- ================================================== Text editor -->
-      <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Editor}">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Editor, FallbackValue=Collapsed}">
         <StackPanel Margin="28,22,28,24">
           <DockPanel>
             <Button DockPanel.Dock="Right" Content="Reset to defaults" Command="{Binding Editor.ResetCommand}" VerticalAlignment="Top" ToolTip="Restore every text editor setting on this page" />
@@ -331,7 +333,7 @@
       </ScrollViewer>
 
       <!-- ================================================== Code intelligence -->
-      <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Intelligence}">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Intelligence, FallbackValue=Collapsed}">
         <StackPanel Margin="28,22,28,24">
           <TextBlock Text="Code intelligence" Style="{StaticResource PageTitle}" />
           <TextBlock Text="What the language service adds to the code you write. Diagnostics and quick fixes are always available." Style="{StaticResource PageIntro}" />
@@ -376,7 +378,7 @@
       </ScrollViewer>
 
       <!-- ================================================== Files and saving -->
-      <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Files}">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Files, FallbackValue=Collapsed}">
         <StackPanel Margin="28,22,28,24">
           <TextBlock Text="Files and saving" Style="{StaticResource PageTitle}" />
           <TextBlock Text="When files are saved, what saving tidies, and what happens when another program changes an open file." Style="{StaticResource PageIntro}" />
@@ -427,7 +429,7 @@
       </ScrollViewer>
 
       <!-- ================================================== Debugging -->
-      <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Debugging}">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Debugging, FallbackValue=Collapsed}">
         <StackPanel Margin="28,22,28,24">
           <TextBlock Text="Debugging" Style="{StaticResource PageTitle}" />
           <TextBlock Text="How the debugger treats programs that WpfStudio starts with F5. Attaching to a running process always uses the debugger's defaults: Just My Code and step filtering on." Style="{StaticResource PageIntro}" />
@@ -452,7 +454,7 @@
       </ScrollViewer>
 
       <!-- ================================================== Network -->
-      <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Network}">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Network, FallbackValue=Collapsed}">
         <StackPanel Margin="28,22,28,24" DataContext="{Binding Network}">
           <TextBlock Text="Network" Style="{StaticResource PageTitle}" />
           <TextBlock Text="Where WpfStudio's own HTTP requests go: the API client, the DevOps workbench, ColtonGPT and .NET runtime downloads. NuGet restores and Git keep their own proxy settings, in NuGet.Config and git config." Style="{StaticResource PageIntro}" TextWrapping="Wrap" />
@@ -521,7 +523,7 @@
       </ScrollViewer>
 
       <!-- ================================================== ColtonGPT -->
-      <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Assistant}">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Assistant, FallbackValue=Collapsed}">
         <StackPanel Margin="28,22,28,24">
           <TextBlock Text="ColtonGPT" Style="{StaticResource PageTitle}" />
           <TextBlock Text="The model and connection the assistant uses." Style="{StaticResource PageIntro}" />
@@ -530,7 +532,7 @@
       </ScrollViewer>
 
       <!-- ================================================== Agents (MCP) -->
-      <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Agents}">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Agents, FallbackValue=Collapsed}">
         <StackPanel Margin="28,22,28,24" DataContext="{Binding Agents}">
           <TextBlock Text="Agents (MCP)" Style="{StaticResource PageTitle}" />
           <TextBlock Text="Let a coding agent use WpfStudio's tools through the Model Context Protocol: record and read performance traces, snapshot the managed heap, and find its way around the open solution. The server runs inside WpfStudio, listens on this computer only, and answers only requests that carry the token below." Style="{StaticResource PageIntro}" TextWrapping="Wrap" />
@@ -748,7 +750,7 @@
       </ContentControl>
 
       <!-- ================================================== Keyboard shortcuts -->
-      <DockPanel Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Shortcuts}" Margin="28,22,28,0">
+      <DockPanel Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Shortcuts, FallbackValue=Collapsed}" Margin="28,22,28,0">
         <StackPanel DockPanel.Dock="Top">
           <TextBlock Text="Keyboard shortcuts" Style="{StaticResource PageTitle}" />
           <TextBlock Text="Every command with a shortcut. Search by name, menu or keys." Style="{StaticResource PageIntro}" Margin="0,0,0,12" />

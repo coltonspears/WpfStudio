@@ -139,7 +139,12 @@
 
     <debugging:BreakpointSettingsOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding Breakpoints.Settings}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}" />
 
-    <shell:ChangeReviewOverlay Grid.RowSpan="4" Panel.ZIndex="40" Visibility="{Binding IsPreviewOpen, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}" />
+    <!-- A template, because a collapsed control is never measured: the overlay and the three editors of its diff view are built when a change is first reviewed. -->
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="40" Content="{Binding}" Focusable="False" IsTabStop="False" Visibility="{Binding IsPreviewOpen, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}">
+      <ContentControl.ContentTemplate>
+        <DataTemplate><shell:ChangeReviewOverlay /></DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
 
     <shell:AboutOverlay Grid.RowSpan="4" Panel.ZIndex="55" Visibility="{Binding IsAboutOpen, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}" />
 
@@ -149,7 +154,12 @@
         <KeyBinding Key="Escape" Command="{Binding CloseSettingsCommand}" />
       </Grid.InputBindings>
       <Border Style="{StaticResource OverlayCard}" Width="1000" Height="740" MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}" MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Grid}}" Margin="24" VerticalAlignment="Center" Padding="0">
-        <views:SettingsView />
+        <!-- A template, for the same reason: the pages and their bindings are built when Settings is first opened. -->
+        <ContentControl Content="{Binding}" Focusable="False" IsTabStop="False">
+          <ContentControl.ContentTemplate>
+            <DataTemplate><views:SettingsView /></DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
       </Border>
     </Grid>
   </Grid>
