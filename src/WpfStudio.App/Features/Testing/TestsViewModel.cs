@@ -327,7 +327,7 @@ public sealed partial class TestsViewModel : ObservableObject
     private async Task<string> RunPlanAsync(IReadOnlyList<TestTarget> plan, string configuration, bool debug, CancellationToken token)
     {
         var chosen = plan.SelectMany(target => target.Tests).ToArray();
-        var silent = new List<string>();
+        var silent = new List<string>(); var broken = new List<string>();
         var ran = default(TestCounts);
         bool cancelled = false;
         IsRunning = true;
@@ -342,6 +342,8 @@ public sealed partial class TestsViewModel : ObservableObject
                 foreach (var one in result.Results) ran += TestCounts.Of(one);
                 if (result.Cancelled) { cancelled = true; break; }
                 if (!result.HasResults) silent.Add(Path.GetFileNameWithoutExtension(target.Path));
+                // Failed tests are a reason to end with an error. Without any, something else went wrong, such as a test that ended the whole process.
+                else if (result.ExitCode != 0 && result.Results.All(one => one.Outcome != TestOutcome.Failed)) broken.Add(Path.GetFileNameWithoutExtension(target.Path));
             }
         }
         finally
@@ -354,10 +356,11 @@ public sealed partial class TestsViewModel : ObservableObject
         }
         if (cancelled) return "Test run cancelled";
         if (silent.Count > 0) return $"{string.Join(", ", silent)} ended without results. Output says why.";
+        if (broken.Count > 0) return $"{string.Join(", ", broken)} ended with an error, so results can be missing. Output says why.";
         return ran.Total == 0 ? "No test ran"
             : ran.Total == 1 ? "The test " + (ran.Failed > 0 ? "failed" : ran.Skipped > 0 ? "was skipped" : "passed")
             : ran.Failed > 0 ? $"{ran.Failed:N0} of {ran.Total:N0} tests failed"
-            : $"{ran.Passed:N0} tests passed" + (ran.Skipped > 0 ? $", {ran.Skipped:N0} skipped" : "");
+            : (ran.Passed == 1 ? "1 test passed" : $"{ran.Passed:N0} tests passed") + (ran.Skipped > 0 ? $", {ran.Skipped:N0} skipped" : "");
     }
 
     private async Task<TestRunResult> RunTargetAsync(TestTarget target, string configuration, bool debug, CancellationToken token)
@@ -366,6 +369,7 @@ public sealed partial class TestsViewModel : ObservableObject
         var finished = new ConcurrentQueue<FinishedTest>();
         var heard = new HashSet<TestNode>();
         int posted = 0;
+        bool hasEnded = false;
         Exception? notAttached = null;
         void ShowFinished()
         {
@@ -378,13 +382,15 @@ public sealed partial class TestsViewModel : ObservableObject
         async Task ShowSoonAsync() { await Task.Delay(100, CancellationToken.None).ConfigureAwait(false); _dispatcher.Post(ShowFinished); }
         async Task AttachAsync(WaitingTestHost waiting)
         {
+            // This was posted, and the run can have ended since.
+            if (hasEnded) return;
             try
             {
                 if (waiting.IsNetFramework) throw new NotSupportedException("The bundled debugger supports .NET 5 and later only, and these tests run on .NET Framework. Run them without debugging.");
                 await _host.AttachDebuggerAsync(waiting.ProcessId, run.Token);
             }
             // The host would wait for ever.
-            catch (Exception exception) { if (!run.IsCancellationRequested) { notAttached = exception; await run.CancelAsync(); } }
+            catch (Exception exception) { if (!hasEnded && !run.IsCancellationRequested) { notAttached = exception; await run.CancelAsync(); } }
         }
         TestRunResult result;
         using (var output = new BufferedBuildProgress(_dispatcher, batch => _host.AppendOutput(string.Join(Environment.NewLine, batch.Select(line => line.Text)))))
@@ -398,6 +404,7 @@ public sealed partial class TestsViewModel : ObservableObject
                 }
                 if (step.Waiting is { } waiting) _dispatcher.Post(() => AttachAsync(waiting).Forget());
             }, run.Token);
+        hasEnded = true;
         ShowFinished();
         if (notAttached is not null) throw new InvalidOperationException("The test was not debugged. " + notAttached.Message, notAttached);
         Record(target, result);

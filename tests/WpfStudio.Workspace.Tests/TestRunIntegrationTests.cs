@@ -90,4 +90,39 @@ public sealed class TestRunIntegrationTests
         }
         finally { Directory.Delete(directory, recursive: true); }
     }
+
+    [Fact]
+    public async Task TestsOfEveryFrameworkAndOfEveryPartOfAClassAreFoundOnce()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "WpfStudio-TestRun-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var project = Path.Combine(directory, "Shop.Tests.csproj");
+            await File.WriteAllTextAsync(project, Project.Replace("<TargetFramework>net10.0</TargetFramework>", "<TargetFrameworks>net10.0;net10.0-windows</TargetFrameworks>", StringComparison.Ordinal));
+            await File.WriteAllTextAsync(Path.Combine(directory, "A.cs"), "namespace Shop;\npublic partial class Cart { public int Count { get; set; } }\n");
+            await File.WriteAllTextAsync(Path.Combine(directory, "B.cs"), """
+                using Xunit;
+                namespace Shop;
+                public abstract class Base { [Fact] public void Inherited() { } }
+                public partial class Cart : Base { }
+                public partial class Cart { [Fact] public void Adds() { } }
+                public class Desktop
+                {
+                #if WINDOWS
+                    [Fact] public void OnlyOnWindows() { }
+                #else
+                    [Fact] public void Elsewhere() { }
+                #endif
+                }
+                """);
+            var restored = await new BuildService().RunAsync(new(project, BuildOperation.Restore));
+            Assert.True(restored.ExitCode == 0, string.Join('\n', restored.Diagnostics.Select(diagnostic => diagnostic.Message)));
+            await using var client = new WorkspaceClient();
+            await client.LoadAsync(new(project));
+            Assert.Equal(["Cart.Adds", "Cart.Inherited", "Desktop.Elsewhere", "Desktop.OnlyOnWindows"],
+                (await client.GetTestsAsync()).Select(test => test.ClassName["Shop.".Length..] + "." + test.Method).Order(StringComparer.Ordinal));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
 }

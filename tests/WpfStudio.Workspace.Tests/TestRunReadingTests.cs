@@ -74,7 +74,8 @@ public sealed class TestRunReadingTests
     public void AFilterNamesEachTestAndEscapesWhatTheFilterLanguageUses()
     {
         Assert.Null(TestFilter.ForMethods([]));
-        Assert.Equal(@"FullyQualifiedName=Shop.Cart.Adds|FullyQualifiedName~Shop.Cart.Adds\(", TestFilter.ForMethods([new("Shop.Cart", "Adds"), new("Shop.Cart", "Adds")]));
+        Assert.Equal(@"FullyQualifiedName=Shop.Cart.Adds|FullyQualifiedName~Shop.Cart.Adds\(|(FullyQualifiedName~Shop.Cart\(&(FullyQualifiedName~\).Adds))", TestFilter.ForMethods([new("Shop.Cart", "Adds"), new("Shop.Cart", "Adds")]));
+        Assert.EndsWith(@"|(FullyQualifiedName~Shop.Cart\(&(FullyQualifiedName~\).Adds|FullyQualifiedName~\).Removes))", TestFilter.ForMethods([new("Shop.Cart", "Adds"), new("Shop.Cart", "Removes")]), StringComparison.Ordinal);
         Assert.StartsWith(@"FullyQualifiedName=Shop.Cart.A\|B|", TestFilter.ForMethods([new("Shop.Cart", "A|B")]), StringComparison.Ordinal);
     }
 
@@ -82,7 +83,7 @@ public sealed class TestRunReadingTests
     public void AFilterTooLongForACommandLineNamesClassesAndThenNothing()
     {
         var oneClass = Enumerable.Range(0, 2000).Select(i => new TestName("Shop.Cart", "Test" + i));
-        Assert.Equal("FullyQualifiedName~Shop.Cart.", TestFilter.ForMethods(oneClass));
+        Assert.Equal(@"FullyQualifiedName~Shop.Cart.|FullyQualifiedName~Shop.Cart\(", TestFilter.ForMethods(oneClass));
         var manyClasses = Enumerable.Range(0, 2000).Select(i => new TestName("Shop.Cart" + i, "Test"));
         Assert.Null(TestFilter.ForMethods(manyClasses));
     }

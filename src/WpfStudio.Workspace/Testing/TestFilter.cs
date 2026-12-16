@@ -15,7 +15,8 @@ public static class TestFilter
     public static string? ForMethods(IEnumerable<TestName> tests)
     {
         var names = tests.Distinct().ToArray();
-        return Join(names.Select(Method)) ?? Join(names.Select(name => name.ClassName).Distinct(StringComparer.Ordinal).Select(Class));
+        return Join(names.Select(Method).Concat(names.GroupBy(name => name.ClassName, StringComparer.Ordinal).Select(FixtureWithArguments)))
+            ?? Join(names.Select(name => name.ClassName).Distinct(StringComparer.Ordinal).Select(Class));
     }
 
     /// <summary>One method. NUnit puts the arguments of a test case into its full name, so a name that goes on with a bracket counts too.</summary>
@@ -25,7 +26,11 @@ public static class TestFilter
         return $"FullyQualifiedName={name}|FullyQualifiedName~{name}\\(";
     }
 
-    private static string Class(string className) => $"FullyQualifiedName~{Escape(className)}.";
+    /// <summary>The same methods in an NUnit fixture that takes arguments, which stand between the class and the method: Cart("a").Adds.</summary>
+    private static string FixtureWithArguments(IGrouping<string, TestName> tests) =>
+        $"(FullyQualifiedName~{Escape(tests.Key)}\\(&({string.Join('|', tests.Select(test => $"FullyQualifiedName~\\).{Escape(test.Method)}"))}))";
+
+    private static string Class(string className) => $"FullyQualifiedName~{Escape(className)}.|FullyQualifiedName~{Escape(className)}\\(";
 
     private static string? Join(IEnumerable<string> terms)
     {

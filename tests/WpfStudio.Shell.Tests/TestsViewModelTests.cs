@@ -159,6 +159,24 @@ public sealed class TestsViewModelTests
     });
 
     [Fact]
+    public Task ATestThatEndsTheWholeProcessIsNotASuccess() => ShellTestContext.OnUiThreadAsync(async test =>
+    {
+        var shell = test.Shell;
+        var (_, cart) = await OpenAsync(test);
+        await shell.OpenDocumentAsync(cart);
+        // What passed by then is reported after a moment, and only that is known at the end.
+        shell.ActiveDocument!.State.Content = """
+            using Xunit;
+            namespace Shop;
+            public class CartTests { [Fact] public void Adds() { } }
+            public class LastTests { [Fact] public void Ends() { System.Threading.Thread.Sleep(5_000); System.Environment.Exit(3); } }
+            """;
+        await shell.TestCommand.ExecuteAsync(null);
+        Assert.Equal("Shop.Tests ended with an error, so results can be missing. Output says why.", shell.Status);
+        Assert.Equal("1 passed · 1 skipped · 1 not run", shell.Tests.Status);
+    });
+
+    [Fact]
     public Task ATestHostTheDebuggerCannotAttachToIsNotLeftWaiting()
     {
         // Not a program, so starting it fails once the test host waits.
