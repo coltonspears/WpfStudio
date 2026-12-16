@@ -2,6 +2,31 @@
 
 Validation was performed on this Windows 11 x64 workstation on 2026-09-26–28. The machine has a Ryzen 9 5900X, approximately 96 GiB of RAM, .NET SDKs 9 and 10, Desktop runtimes 8–10, WebView2, and SQL Server LocalDB. An isolated SDK 8.0.425 installation was also used for compatibility verification without changing the system toolchain. Full Visual Studio is installed on this workstation; this is not a clean-machine certification.
 
+## Symbol directories for the designer (2026-12-16)
+
+**Settings > Symbol directories** is a new settings page with a list of folders, saved in `settings.json`. The XAML designer's preview searches them for assemblies that the build output, the staged packages and references, and the HintPath folders do not have. They are searched last and in the order listed, a render names each library it took from one, and a change to the list or to a DLL in a listed folder replaces the preview process. The command palette opens the page as **Symbol directories settings**. See [Symbol directories](docs/xaml-preview-dependencies.md#symbol-directories).
+
+"Symbols" here are assemblies and the types in them, not PDB files. The debugger's adapter takes no symbol search path, and Live XAML reads the PDB beside each assembly WpfStudio built, so neither uses the list. Completion and diagnostics in the editor still come from the project's references.
+
+**Where this was checked.** Only in the Linux container it was written in, with .NET SDK 10.0.405. WPF does not run there, so the page has never been drawn and no preview has loaded a library from a listed folder: the preview host, and every test project that uses WPF, needs Windows. CI runs on `windows-latest` for pull requests and for pushes to `main`, and this branch has had neither.
+
+| Check | Result in the container |
+| --- | --- |
+| `dotnet build WpfStudio.sln -p:EnableWindowsTargeting=true` | 0 warnings, 0 errors. This compiles the page's XAML, the preview host for .NET 10 and for .NET Framework 4.8, and every test project, including the tests listed below that could not be run |
+| `WpfStudio.Core.Tests` | 665 of 685 passed. The 11 new cases (`SymbolDirectoryTests`: which paths are accepted and why the others are refused, order, repeats, the limit of 32, and the settings file with and without the new entry) pass. The 20 failures are the same 20 an unchanged checkout of `main` has in the container, from file locking and Windows paths |
+| The two new cases in `PreviewDependencyCatalogTests` | Passed in a scratch project that compiles `src/Shared/PreviewDependencyCatalog.cs` and that test file for Linux: which listed folders are searched and in what order, that their DLLs are watched and not staged, and that the fingerprint follows a rebuilt DLL, an added one, the order of the list and a folder that appears. Their own project, `WpfStudio.Runtime.Tests`, needs Windows |
+| `WpfStudio.Api.Tests`, `WpfStudio.Mcp.Tests` | 121 of 121 and 15 of 15, unchanged |
+| `WpfStudio.Workspace.Tests`, `WpfStudio.CodeAssist.Tests` | Workspace 439 of 750 and CodeAssist 45 of 63 passed, with the same failures, test for test, as the unchanged checkout: these suites need Windows for most of what they do, and nothing in them is about this change |
+| The page's XAML | A script matched every `StaticResource` key, converter parameter and icon name the page uses against the view and the theme. That is all: its layout has not been seen |
+
+Written and compiled, and not run anywhere yet:
+
+- `WpfStudio.Shell.Tests`: `SymbolDirectorySettingsTests` (10 cases: adding through the folder picker, the refusals and their messages, moving and removing, folders that are gone, the settings file, the shell restoring and saving the list, the page looking for the folders when it is shown, and the command palette) and five designer cases (a render carries the list in order, a paused preview is marked stale, a live one renders again, a closed designer does not, and the shell's designer uses the list from Settings).
+- `WpfStudio.Preview.Tests`: two cases against the real preview host. A control whose library is missing from the build output fails with a diagnostic that names Settings > Symbol directories, renders once the folder is listed, in a new process, and says on that render and the next which library came from the folder. A copy in the build output wins over one in a listed folder.
+- `WpfStudio.App.Tests`: the shell smoke test now shows the page with one folder listed, which is the first time its row template is laid out and its bindings are checked.
+
+Not validated: everything a person would see or do on the page; a preview on .NET Framework, where the listed folders are also appended to the process search path for native DLLs and no test covers them; a library found through `[XmlnsDefinition]` in a listed folder, and a native DLL loaded from one, on either runtime; a folder with thousands of DLLs, whose files are read on every render; and a folder on a drive that stops answering.
+
 ## Application and hosts compiled ahead of time (2026-12-16)
 
 `tools/Publish.ps1` now publishes the application, the preview host and the profiling host as ReadyToRun, as it already did the language worker: their code is compiled when the package is built, and no longer each time they start. The application asks for it through a property of its own, `AppReadyToRun`, because `PublishReadyToRun` on the command line reaches every project the application references, and the SDK then gives the .NET Framework preview hosts a runtime identifier they cannot be built for (`NETSDK1032`, `NETSDK1047`; seen in the container, and the rule in the SDK's targets does not depend on the operating system). Roslyn stays as IL in the application's folder: it runs in the language worker, which has its own compiled copy, and compiled a second time it would be 36 of the 60 MB that compiling adds to that folder. The x86 profiling host, which only reads 32-bit dumps, is unchanged.
