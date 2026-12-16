@@ -63,130 +63,19 @@ jobs:
         shell: pwsh
         run: ./tools/Get-Debugger.ps1
 
-      # TEMPORARY, removed before this branch is merged: what compiling ahead of time does to the published package.
-      - name: Publish as main does and as this branch does
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          function Publish-As([string]$name) {
-              $watch = [Diagnostics.Stopwatch]::StartNew()
-              ./tools/Publish.ps1 -SkipTests -Zip
-              Move-Item -LiteralPath artifacts/WpfStudio -Destination "artifacts/$name"
-              Move-Item -LiteralPath artifacts/WpfStudio-win-x64.zip -Destination "artifacts/$name.zip"
-              Write-Host "MEASURE published '$name' in $([int]$watch.Elapsed.TotalSeconds) s"
-          }
-          function Megabytes($files) { [math]::Round((($files | Measure-Object Length -Sum).Sum) / 1MB, 1) }
-          # True for a managed file that holds compiled code, false for one that holds only IL, nothing for any other file.
-          function Test-Precompiled([string]$path) {
-              $stream = [IO.File]::OpenRead($path)
-              try {
-                  $reader = [System.Reflection.PortableExecutable.PEReader]::new($stream)
-                  $cor = $reader.PEHeaders.CorHeader
-                  if ($null -eq $cor) { return $null }
-                  return $cor.ManagedNativeHeaderDirectory.Size -ne 0
-              } catch { return $null } finally { $stream.Dispose() }
-          }
-          $changed = @('tools/Publish.ps1', 'src/WpfStudio.App/WpfStudio.App.csproj')
-          git fetch --depth=1 origin main
-          if ($LASTEXITCODE -ne 0) { throw 'Could not fetch main.' }
-          git checkout FETCH_HEAD -- @changed
-          if ($LASTEXITCODE -ne 0) { throw 'Could not take the publish files from main.' }
-          Publish-As 'Before'
-          git checkout HEAD -- @changed
-          if ($LASTEXITCODE -ne 0) { throw 'Could not restore the publish files.' }
-          git status --short
-          Publish-As 'After'
-          foreach ($name in 'Before', 'After') {
-              $root = (Resolve-Path "artifacts/$name").Path
-              $profiling = Get-ChildItem -LiteralPath (Join-Path $root 'ProfilingHost') -Recurse -File
-              $parts = [ordered]@{
-                  'whole package' = Get-ChildItem -LiteralPath $root -Recurse -File
-                  'application, files in the top folder' = Get-ChildItem -LiteralPath $root -File
-                  'WorkspaceHost' = Get-ChildItem -LiteralPath (Join-Path $root 'WorkspaceHost') -Recurse -File
-                  'PreviewHost' = Get-ChildItem -LiteralPath (Join-Path $root 'PreviewHost') -Recurse -File
-                  'ProfilingHost without x86' = $profiling | Where-Object { $_.FullName -notlike '*\ProfilingHost\x86\*' }
-                  'ProfilingHost x86' = $profiling | Where-Object { $_.FullName -like '*\ProfilingHost\x86\*' }
-              }
-              Write-Host "MEASURE ${name}: zip $([math]::Round((Get-Item "artifacts/$name.zip").Length / 1MB, 1)) MB"
-              foreach ($part in $parts.GetEnumerator()) { Write-Host ("MEASURE {0}: {1}: {2} MB in {3} files" -f $name, $part.Key, (Megabytes $part.Value), @($part.Value).Count) }
-              foreach ($folder in '.', 'WorkspaceHost', 'PreviewHost', 'ProfilingHost') {
-                  $managed = Get-ChildItem -LiteralPath (Join-Path $root $folder) -File | Where-Object { $_.Extension -in '.dll', '.exe' } |
-                      ForEach-Object { [pscustomobject]@{ Name = $_.Name; Compiled = Test-Precompiled $_.FullName } } | Where-Object { $null -ne $_.Compiled }
-                  $il = @($managed | Where-Object { -not $_.Compiled } | ForEach-Object Name)
-                  Write-Host ("MEASURE {0}: {1}: {2} managed files, {3} compiled; IL only: {4}" -f $name, $folder, @($managed).Count, (@($managed).Count - $il.Count), $(if ($il.Count -le 14) { $il -join ', ' } else { "$($il.Count) files" }))
-              }
-          }
+      - name: Build
+        run: dotnet build WpfStudio.sln --configuration Release --no-restore
 
-      - name: Start each package nine times
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          function Start-Once([string]$name, [int]$round) {
-              $data = Join-Path $env:RUNNER_TEMP "wpfstudio-$name-$round"
-              $env:WPFSTUDIO_DATA_DIRECTORY = $data
-              $log = Join-Path $data 'Logs/performance.log'
-              $process = Start-Process -FilePath (Resolve-Path "artifacts/$name/WpfStudio.exe").Path -PassThru
-              $found = @{}
-              $deadline = [DateTime]::UtcNow.AddSeconds(120)
-              while ([DateTime]::UtcNow -lt $deadline -and -not $process.HasExited -and $found.Count -lt 2) {
-                  Start-Sleep -Milliseconds 250
-                  if (-not (Test-Path -LiteralPath $log)) { continue }
-                  try { $text = Get-Content -LiteralPath $log -ErrorAction Stop } catch { continue }
-                  foreach ($line in $text) {
-                      if ($line -match 'startup\s+([\d.]+) (ms|s|min)\s+(window shown|shell initialized)') {
-                          $found[$Matches[3]] = [double]$Matches[1] * $(switch ($Matches[2]) { 'ms' { 1 } 's' { 1000 } default { 60000 } })
-                      }
-                  }
-              }
-              # Long enough for what the shell starts after it is initialized to settle, so the next start does not share the machine with it.
-              Start-Sleep -Seconds 4
-              $end = 'had exited'
-              if (-not $process.HasExited) {
-                  $process.Refresh()
-                  if ($process.CloseMainWindow() -and $process.WaitForExit(30000)) { $end = 'closed' } else { Stop-Process -Id $process.Id -Force; $end = 'killed' }
-              }
-              Get-Process -Name 'WpfStudio*' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-              Start-Sleep -Seconds 1
-              [pscustomobject]@{ Name = $name; Round = $round; Shown = $found['window shown']; Initialized = $found['shell initialized']; End = $end; Data = $data }
-          }
-          function Median($values) {
-              $sorted = @($values | Sort-Object)
-              if ($sorted.Count -eq 0) { return $null }
-              if ($sorted.Count % 2) { return $sorted[[int](($sorted.Count - 1) / 2)] }
-              return ($sorted[[int]($sorted.Count / 2) - 1] + $sorted[[int]($sorted.Count / 2)]) / 2
-          }
-          $results = @()
-          foreach ($round in 1..9) {
-              $order = if ($round % 2) { 'Before', 'After' } else { 'After', 'Before' }
-              foreach ($name in $order) {
-                  $result = Start-Once $name $round
-                  $results += $result
-                  Write-Host ("MEASURE start {0} round {1}: window shown {2} ms, shell initialized {3} ms ({4})" -f $name, $round, $result.Shown, $result.Initialized, $result.End)
-                  if ($round -eq 1) {
-                      foreach ($file in 'startup-error.log', 'Logs/performance.log') {
-                          $path = Join-Path $result.Data $file
-                          if (Test-Path -LiteralPath $path) { Write-Host "---- $name $file"; Get-Content -LiteralPath $path -TotalCount 80 | Write-Host }
-                      }
-                      if ($null -eq $result.Shown) { Get-ChildItem -LiteralPath $result.Data -Recurse -ErrorAction SilentlyContinue | ForEach-Object FullName | Write-Host; throw "$name did not report its start." }
-                  }
-              }
-          }
-          foreach ($name in 'Before', 'After') {
-              $warm = @($results | Where-Object { $_.Name -eq $name -and $_.Round -gt 1 -and $null -ne $_.Shown })
-              Write-Host ("MEASURE summary {0}: {1} warm starts; window shown median {2} ms (least {3}, most {4}); shell initialized median {5} ms (least {6}, most {7})" -f $name, $warm.Count,
-                  (Median $warm.Shown), ($warm.Shown | Measure-Object -Minimum).Minimum, ($warm.Shown | Measure-Object -Maximum).Maximum,
-                  (Median $warm.Initialized), ($warm.Initialized | Measure-Object -Minimum).Minimum, ($warm.Initialized | Measure-Object -Maximum).Maximum)
-          }
+      # One test assembly at a time (-m:1). Together, the twelve suites start preview hosts, language workers, LocalDB and
+      # inspected applications all at once, which a four-core runner cannot serve within the suites' time budgets.
+      - name: Test
+        run: dotnet test WpfStudio.sln --configuration Release --no-build -m:1 --logger trx --results-directory TestResults
 
-      - name: Run the preview suite and the profiler client tests against the published hosts
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          dotnet build WpfStudio.sln --configuration Release
-          if ($LASTEXITCODE -ne 0) { throw 'The solution did not build.' }
-          $env:WPFSTUDIO_PREVIEW_HOST_UNDER_TEST = (Resolve-Path artifacts/After/PreviewHost/WpfStudio.PreviewHost.exe).Path
-          dotnet test tests/WpfStudio.Preview.Tests/WpfStudio.Preview.Tests.csproj --configuration Release --no-build
-          if ($LASTEXITCODE -ne 0) { throw 'The preview suite failed against the published host.' }
-          $env:WPFSTUDIO_TEST_PROFILING_HOST = (Resolve-Path artifacts/After/ProfilingHost/WpfStudio.ProfilingHost.dll).Path
-          dotnet test tests/WpfStudio.Profiling.Tests/WpfStudio.Profiling.Tests.csproj --configuration Release --no-build --filter "FullyQualifiedName~TraceProfilerClientTests"
-          if ($LASTEXITCODE -ne 0) { throw 'The profiler client tests failed against the published worker.' }
+      - name: Keep the test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: TestResults
+          if-no-files-found: ignore
+          retention-days: 14
