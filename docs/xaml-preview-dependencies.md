@@ -59,7 +59,7 @@ Other subfolders are not searched. Up to 32 folders are used, network shares are
 
 A library taken from a symbol directory is one the project would not find when it runs. Every render that uses one says so in its diagnostics, for example `Loaded Vendor.Core.dll from symbol directory C:\Libraries\Vendor`, and a render that fails for a missing assembly names the folders that were searched.
 
-Changing the list, or rebuilding or adding a DLL in a listed folder, replaces the preview process on the next render. An open live preview renders again by itself; a paused one waits for **Refresh**.
+Changing the list, or rebuilding, adding or removing a DLL in a listed folder or a satellite in one of its culture subfolders, replaces the preview process on the next render. An open live preview renders again by itself; a paused one waits for **Refresh**.
 
 The list is for the designer's preview. Completion and diagnostics in the editor still come from the project's references, so a type only a symbol directory provides can preview without being offered by completion; reference its library from the project to get both. The debugger does not use the list: it reads each PDB file from beside its assembly.
 
