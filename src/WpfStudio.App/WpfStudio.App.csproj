@@ -41,6 +41,19 @@
     <ApplicationIcon>Resources\WpfStudio.ico</ApplicationIcon>
   </PropertyGroup>
 
+  <!-- tools/Publish.ps1 asks for compiled code by this name. PublishReadyToRun given on its command line would reach every
+       project referenced above, and the SDK then gives the .NET Framework preview hosts a runtime identifier they cannot be built for. -->
+  <PropertyGroup Condition="'$(AppReadyToRun)' == 'true'">
+    <PublishReadyToRun>true</PublishReadyToRun>
+  </PropertyGroup>
+
+  <!-- Roslyn runs in the language worker, which has a compiled copy of its own in WorkspaceHost. Compiled here as well, these
+       eight files would be 36 of the 60 MB that compiling adds to this folder. A file missing from the list costs size and nothing else. -->
+  <ItemGroup>
+    <PublishReadyToRunExclude Include="Microsoft.CodeAnalysis.dll;Microsoft.CodeAnalysis.CSharp.dll;Microsoft.CodeAnalysis.CSharp.Features.dll;Microsoft.CodeAnalysis.CSharp.Workspaces.dll" />
+    <PublishReadyToRunExclude Include="Microsoft.CodeAnalysis.Elfie.dll;Microsoft.CodeAnalysis.Features.dll;Microsoft.CodeAnalysis.Scripting.dll;Microsoft.CodeAnalysis.Workspaces.dll" />
+  </ItemGroup>
+
   <ItemGroup>
     <Resource Include="Resources\WpfStudio.ico" />
   </ItemGroup>

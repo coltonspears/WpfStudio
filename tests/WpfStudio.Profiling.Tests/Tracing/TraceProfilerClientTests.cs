@@ -131,5 +131,7 @@ public sealed class TraceProfilerClientTests : IDisposable
         Assert.Contains("profiling worker is missing", (await Assert.ThrowsAsync<FileNotFoundException>(() => client.GetRecordingsAsync())).Message);
     }
 
-    private static string WorkerPath => Path.Combine(TraceWorkloadProcess.Root, "src", "WpfStudio.ProfilingHost", "bin", TraceWorkloadProcess.Configuration, "net10.0", "WpfStudio.ProfilingHost.dll");
+    // WPFSTUDIO_TEST_PROFILING_HOST names a published worker to run these against, as WPFSTUDIO_TEST_WORKSPACE_HOST does for the language worker.
+    private static string WorkerPath => Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_PROFILING_HOST") is { Length: > 0 } published ? published
+        : Path.Combine(TraceWorkloadProcess.Root, "src", "WpfStudio.ProfilingHost", "bin", TraceWorkloadProcess.Configuration, "net10.0", "WpfStudio.ProfilingHost.dll");
 }
