@@ -2,6 +2,38 @@
 
 Validation was performed on this Windows 11 x64 workstation on 2026-09-26–28. The machine has a Ryzen 9 5900X, approximately 96 GiB of RAM, .NET SDKs 9 and 10, Desktop runtimes 8–10, WebView2, and SQL Server LocalDB. An isolated SDK 8.0.425 installation was also used for compatibility verification without changing the system toolchain. Full Visual Studio is installed on this workstation; this is not a clean-machine certification.
 
+## Application and hosts compiled ahead of time (2026-12-16)
+
+`tools/Publish.ps1` now publishes the application, the preview host and the profiling host as ReadyToRun, as it already did the language worker: their code is compiled when the package is built, and no longer each time they start. The application asks for it through a property of its own, `AppReadyToRun`, because `PublishReadyToRun` on the command line reaches every project the application references, and the SDK then gives the .NET Framework preview hosts a runtime identifier they cannot be built for (`NETSDK1032`, `NETSDK1047`; seen in the container, and the rule in the SDK's targets does not depend on the operating system). Roslyn stays as IL in the application's folder: it runs in the language worker, which has its own compiled copy, and compiled a second time it would be 36 of the 60 MB that compiling adds to that folder. The x86 profiling host, which only reads 32-bit dumps, is unchanged.
+
+**Where this was checked.** The packages were built and started on CI's `windows-latest` (run 49698719429 on `0b3105b`, a commit that replaced the build and test steps with the measurement and was reverted afterwards): an AMD EPYC 9V45 with 4 logical processors, .NET 10.0.16, Windows 10.0.26100. The script ran twice in one job, once with `tools/Publish.ps1` and the application's project file as they are on `main` and once as they are here, each with `-SkipTests -Zip`. Before that, both forms of the script (`-SkipTests`, and `-SkipTests -SelfContained`) ran to the end in the Linux container without a warning, with `EnableWindowsTargeting` set.
+
+| | As on `main` | With this change |
+|---|---|---|
+| Whole package | 369.1 MB | 414.6 MB |
+| The zip that is downloaded | 171.4 MB | 192.5 MB |
+| Application (files in the top folder) | 62.5 MB, none of 68 managed files compiled | 86.6 MB, 57 of 68 compiled |
+| `PreviewHost` | 5.6 MB, none of 15 | 11.6 MB, 15 of 15 |
+| `ProfilingHost` without `x86` | 20.1 MB, none of 37 | 35.5 MB, 34 of 37 |
+| `WorkspaceHost` | 90.0 MB, 43 of 44 | 90.0 MB, 43 of 44 |
+| `ProfilingHost/x86` | 95.8 MB | 95.8 MB |
+
+The application's files left as IL are the eight Roslyn libraries and three the compiler passes over (`Dia2Lib.dll`, `Microsoft.Bcl.Cryptography.dll`, `TraceReloggerLib.dll`).
+
+**Start time.** Each package was started nine times, the two taking turns and swapping which went first, each start with a new data folder and no workspace. The times are the application's own `startup` lines in `Logs/performance.log`, measured from the start of the process. The first start of each is left out (3.17 s and 2.36 s): the package that went first may also have paid for reading the .NET runtime from disk, so those two cannot be compared.
+
+| Eight starts each | As on `main` | With this change |
+|---|---|---|
+| Window shown, median | 2.77 s | 2.45 s |
+| Window shown, least and most | 2.61 s to 2.89 s | 2.34 s to 2.54 s |
+| Shell initialized, median | 2.80 s | 2.47 s |
+
+That is 0.3 s, about a tenth, and the two ranges do not overlap. Most of the start is something else: in the compiled package's first start the UI thread was busy for 2.11 s in one stretch before the window showed, building the shell and the window, with the collector pausing for 167 ms of it. Compiling ahead does not shorten that, and nothing here looked into it.
+
+**The hosts work compiled.** In the same run the whole preview suite passed against the published preview host (`WPFSTUDIO_PREVIEW_HOST_UNDER_TEST`, **329 of 329**), and the profiler client tests passed against the published profiling worker (`WPFSTUDIO_TEST_PROFILING_HOST`, new with this change, **4 of 4**): they record a .NET process through the worker and read the recording back.
+
+Not validated: a start on a desktop machine, where the times and perhaps the share will differ; the first start after the machine restarts, where larger files take longer to read and compiled code could cost as well as save; how long the preview host and the profiling worker take to start, which was not timed; opening a solution; the self-contained package on Windows, which was built in the container only and never started; the release workflow itself; and an update from a package built before this change to one built after it.
+
 ## Performance profiler for .NET Framework (2026-12-15)
 
 The performance profiler now records processes on .NET Framework 4 and later. The desktop runtime has no diagnostics connection, so Windows records it: one event tracing (ETW) session takes the kernel's processor samples and context switches with their stacks, and the runtime's own events for the one process. When recording stops the runtime is asked to list its methods, and the parts are merged into one `.etl` file. The reader turns that file into the model the EventPipe recordings use, so the workbench, the findings and the agent's `trace_*` tools serve both. Recording needs WpfStudio to run as administrator, which the process list says and a refused recording explains. See [.NET Framework in the profiler's guide](docs/performance-profiler.md#net-framework).

@@ -116,15 +116,17 @@ try {
     if (-not $SkipTests) { Invoke-DotNet @('test', (Join-Path $repository 'WpfStudio.sln'), '-c', $Configuration, '--verbosity', 'minimal') }
     New-Item -ItemType Directory -Path $staging -Force | Out-Null
     $selfContainedValue = if ($SelfContained) { 'true' } else { 'false' }
-    Invoke-DotNet @('publish', 'src/WpfStudio.App/WpfStudio.App.csproj', '-c', $Configuration, '-r', 'win-x64', '--self-contained', $selfContainedValue, '-p:PublishSingleFile=false', '-o', $staging)
+    # The application and its .NET hosts are compiled ahead of time (ReadyToRun), so a start does not compile them again.
+    # The application project takes the request by a name of its own and says why; it leaves Roslyn as it is.
+    Invoke-DotNet @('publish', 'src/WpfStudio.App/WpfStudio.App.csproj', '-c', $Configuration, '-r', 'win-x64', '--self-contained', $selfContainedValue, '-p:PublishSingleFile=false', '-p:AppReadyToRun=true', '-o', $staging)
     # Preserve the entire worker publication, including Roslyn BuildHost-netcore and its dependency files.
     # ReadyToRun about doubles its size. Roslyn's packages are IL only, so without it every worker start compiles them again.
     Invoke-DotNet @('publish', 'src/WpfStudio.WorkspaceHost/WpfStudio.WorkspaceHost.csproj', '-c', $Configuration, '-r', 'win-x64', '--self-contained', $selfContainedValue, '-p:PublishSingleFile=false', '-p:PublishReadyToRun=true', '-o', (Join-Path $staging 'WorkspaceHost'))
-    Invoke-DotNet @('publish', 'src/WpfStudio.PreviewHost/WpfStudio.PreviewHost.csproj', '-c', $Configuration, '-f', 'net10.0-windows', '-r', 'win-x64', '--self-contained', $selfContainedValue, '-p:PublishSingleFile=false', '-o', (Join-Path $staging 'PreviewHost'))
+    Invoke-DotNet @('publish', 'src/WpfStudio.PreviewHost/WpfStudio.PreviewHost.csproj', '-c', $Configuration, '-f', 'net10.0-windows', '-r', 'win-x64', '--self-contained', $selfContainedValue, '-p:PublishSingleFile=false', '-p:PublishReadyToRun=true', '-o', (Join-Path $staging 'PreviewHost'))
     # .NET Framework projects preview on the runtime Windows includes, in the bitness they run in. Both executables share their AnyCPU libraries.
     Invoke-DotNet @('publish', 'src/WpfStudio.PreviewHost.Framework/WpfStudio.PreviewHost.Framework.csproj', '-c', $Configuration, '-o', (Join-Path $staging 'PreviewHost.Framework'))
     Invoke-DotNet @('publish', 'src/WpfStudio.PreviewHost.Framework32/WpfStudio.PreviewHost.Framework32.csproj', '-c', $Configuration, '-o', (Join-Path $staging 'PreviewHost.Framework'))
-    Invoke-DotNet @('publish', 'src/WpfStudio.ProfilingHost/WpfStudio.ProfilingHost.csproj', '-c', $Configuration, '-r', 'win-x64', '--self-contained', $selfContainedValue, '-p:PublishSingleFile=false', '-o', (Join-Path $staging 'ProfilingHost'))
+    Invoke-DotNet @('publish', 'src/WpfStudio.ProfilingHost/WpfStudio.ProfilingHost.csproj', '-c', $Configuration, '-r', 'win-x64', '--self-contained', $selfContainedValue, '-p:PublishSingleFile=false', '-p:PublishReadyToRun=true', '-o', (Join-Path $staging 'ProfilingHost'))
     # A self-contained x86 worker supports legacy 32-bit Framework dumps even when
     # the machine has only the x64 .NET runtime installed.
     Invoke-DotNet @('publish', 'src/WpfStudio.ProfilingHost/WpfStudio.ProfilingHost.csproj', '-c', $Configuration, '-r', 'win-x86', '--self-contained', 'true', '-p:PublishSingleFile=false', '-o', (Join-Path $staging 'ProfilingHost/x86'))
