@@ -2,6 +2,126 @@
 
 Validation was performed on this Windows 11 x64 workstation on 2026-09-26–28. The machine has a Ryzen 9 5900X, approximately 96 GiB of RAM, .NET SDKs 9 and 10, Desktop runtimes 8–10, WebView2, and SQL Server LocalDB. An isolated SDK 8.0.425 installation was also used for compatibility verification without changing the system toolchain. Full Visual Studio is installed on this workstation; this is not a clean-machine certification.
 
+## Time from start to the window (2026-12-16)
+
+A start spent most of its time on things the window does not show. Four changes stop that. A published package now shows its window after 1.2 to 1.4 s on the machines where it took 3.5 to 4.0 s (medians of eight starts each, [below](#before-and-after)). What a start shows is the same.
+
+- **Closed overlays and banners are not laid out.** The window's bindings are made before the window has its data context, and such a binding attaches only after the first layout pass. Until then the bound property has its default, and the default of `Visibility` is `Visible`. So the first pass built and measured the seven overlays and the two banners as if all were open; the bindings then filled and collapsed them; and WPF measured again every element whose content had changed, hidden or not. About with every release note and Settings with its nine pages were among them. Their `Visibility` bindings now fall back to `Collapsed`, as Settings > Experimental already did for this reason, and an element that was never measured is not measured for a change either.
+- **A retained pane's view is built when the pane is first placed**: by its command, or by a saved layout that contains it. All eight were built while the window loaded, as an entry below notes of them. A view is still built once and kept, so closing and reopening a pane, and a layout round trip, move the same view with its state.
+- **The MCP tools are built to be listed when Settings > Agents is first shown**, and again after a change to what agents may do. The page's view model had built every provider's tools, schemas included, in the shell's constructor, for a list on a page that was not open.
+- **Settings and the change review are built when first opened.** Both are templates now, and the nine settings pages fall back to collapsed for the reason above. The change review brings a diff view with three editors.
+
+One fault came with the first change and was fixed with it. The About overlay's activity bar starts its animation on `Loaded`, which throws for a bar that is collapsed before its template is built; laying out the hidden overlay at every start had been hiding that. The bar is now created only while a check or a download runs, as the designer's and the profilers' bars already were.
+
+Every start now writes its stages to `Logs/performance.log`, and `tools/Measure-Startup.ps1` starts a package several times and prints the median and the range of each stage: see [Timing a start](docs/performance-tracing.md#timing-a-start).
+
+**Where this was checked.** The work was done in a Linux container with no Windows machine. Every time below is from GitHub's `windows-latest` runners: 4 logical processors, 16 GB, Windows Server 2025 (10.0.26100), Hyper-V video, .NET 10.0.16. A workflow that existed only on this branch published the package from each commit with `tools/Publish.ps1 -SkipTests` and started the packages with `tools/Measure-Startup.ps1`. It also recorded one start of a package with the performance profiler's own recorder, through a small console program: EventPipe, started with the process, a sample every 2 ms, none lost. The recording was printed into the job log, the only thing this session could read back. The workflow and the program are removed again. Behaviour was checked by the test suite on CI and, with keys and screenshots, on the .NET 10.0.16 Windows desktop runtime under Wine 9.0. Nobody has started the changed application on a Windows desktop by hand.
+
+### What the time was spent on
+
+From two recordings of [timing run 3](https://github.com/coltonspears/WpfStudio/actions/runs/49713832559) on a Xeon Platinum 8573C: one of the commit that only adds the stage marks (d30b3d5, "before") and one with the four changes (4a58ff3). The figures are the UI thread's samples outside waiting, from the start of the process until the thread was first idle, grouped by what was on the stack. A recorded start is slower than an unrecorded one: these two showed their windows at 4.51 s and 1.65 s, where the medians without recording were 3.98 s and 1.44 s in the same run.
+
+| What the UI thread did | Before, ms | After, ms |
+| --- | ---: | ---: |
+| Before `OnStartup`: the runtime, WPF and the application's resources, as far as sampling sees them | 325 | 270 |
+| The container: host built and started, and what `OnStartup` does around the rows below | 89 | 84 |
+| The shell view model and the services it is given | 438 | 208 |
+| – of that, every MCP tool built for the list on Settings > Agents | 220 | 0 |
+| The window's XAML (`MainWindow` constructor) | 592 | 456 |
+| – of that, the change review overlay (86) and the settings (39) | 125 | 0 |
+| `Show`, first layout pass: measure and arrange | 206 | 99 |
+| `Show`, first layout pass: the bindings attach | 178 | 135 |
+| `Show`, first layout pass: layout again for what the bindings changed | 1,560 | 4 |
+| – of that, measuring and drawing text | 1,411 | 2 |
+| `Show`, `Loaded`: the views of the eight retained panes built | 385 | 0 |
+| `Show`, `Loaded`: the default docking layout serialized, the docking theme, other handlers | 120 | 106 |
+| `Show`, second layout pass: the docking area | 117 | 112 |
+| `Show`, second layout pass: the bindings of the pane views just built | 222 | 4 |
+| `Show`: the window handle, the chrome and the rest | 141 | 104 |
+| `shell.InitializeAsync` | 43 | 48 |
+| The first frame rendered | 33 | 27 |
+| Other work until the UI thread was idle | 245 | 116 |
+| **All** | **4,694** | **1,774** |
+
+The rows are rounded, so a column can miss its total by a millisecond. Before, `Show` was 2,929 ms of the 4,694, and 2,167 ms of `Show` was for what the window did not show: 1,560 laying out the closed overlays again, 385 building the retained panes and 222 attaching their bindings. The retained panes were a real part, as suspected; the closed overlays were a larger one. Nearly all of that layout is text being formatted into lines (1,173 ms under `FormatLine`), and its stacks have the shape of the What's new list: a panel of notes, each a list of wrapped lines, inside a scroll viewer.
+
+The first recording, of [run 1](https://github.com/coltonspears/WpfStudio/actions/runs/49703281245) on an EPYC 9V45 before any change, has the same proportions on a faster machine: 2,931 ms in all, of which 931 for the second layout of the closed overlays (856 of it text), 210 for the retained panes and 144 for their bindings, 139 for the MCP tools and 385 for the window's XAML.
+
+What the after column leaves is spread thin. The window's own XAML is about 200 ms with no large part: the docking manager, the first use of a text box, the icon and the window chrome are each 20 to 40 ms. The title bar with its menus is 110 ms, and no other view more than 32. Applying the theme is 50 ms of the shell's 208, 30 of them loading three syntax highlighting definitions to recolour them. Serializing the default docking layout is 44 ms. These were left alone: building the menus when they open would change how menus work, not only when they are built; the default layout has to be taken before a saved one is restored over it; and the rest is small.
+
+### Before and after
+
+`tools/Measure-Startup.ps1` started each package nine times: a new, empty data folder for every start, no workspace, a 1920×1080 desktop, the packages taking turns and the order of the turns alternating. The first start of each package is left out. The figures are the median of the other eight with the least and the most, in milliseconds since the process started, read from the `startup` and `ui wait` lines of the application's own log. `main` is fd2069e. No package was compiled ahead of time.
+
+| Run and processor | Package | `window shown` | Longest wait of the UI thread |
+| --- | --- | --- | --- |
+| [3](https://github.com/coltonspears/WpfStudio/actions/runs/49713832559), Xeon Platinum 8573C | `main` | 3,960 (3,930–4,170) | 3,675 (3,650–3,890) |
+| | the stage marks only, d30b3d5 | 3,975 (3,920–4,060) | 3,685 (3,640–3,710) |
+| | the first three changes, fa23326 | 1,565 (1,550–1,590) | 1,220 (1,210–1,250) |
+| | all four, 4a58ff3 | **1,440 (1,430–1,450)** | 1,090 (1,090–1,100) |
+| [4](https://github.com/coltonspears/WpfStudio/actions/runs/49717816234), EPYC 9V74 | `main` | 3,520 (3,460–3,740) | 3,280 (3,220–3,480) |
+| | all four, 1b373d8 | **1,230 (1,170–1,340)** | 917 (873–1,010) |
+| [2](https://github.com/coltonspears/WpfStudio/actions/runs/49710659367), Xeon Platinum 8573C | `main` | 3,845 (3,820–4,480) | 3,575 (3,550–4,110) |
+| | the first three changes | 1,490 (1,470–1,630) | 1,160 (1,140–1,280) |
+| [1](https://github.com/coltonspears/WpfStudio/actions/runs/49703281245), EPYC 9V45 | `main` | 2,510 (2,260–3,060) | 2,275 (2,040–2,810) |
+
+`main` has no stage lines, so the stages are compared with the commit that only adds them, which the table shows to start as `main` does:
+
+| Stage | Before, run 3 | After, run 3 | After, run 4 |
+| --- | --- | --- | --- |
+| `application started` | 236 (235–272) | 238 (236–243) | 198 (188–224) |
+| `services built` | 312 (309–372) | 313 (311–318) | 260 (248–294) |
+| `shell built` | 668 (661–789) | 466 (462–470) | 396 (374–429) |
+| `window built` | 1,220 (1,200–1,340) | 898 (891–903) | 757 (714–851) |
+| `window shown` | 3,975 (3,920–4,060) | 1,440 (1,430–1,450) | 1,230 (1,170–1,340) |
+| `shell initialized` | 4,015 (3,970–4,100) | 1,485 (1,470–1,490) | 1,275 (1,210–1,390) |
+| `window rendered` | 4,150 (4,090–4,240) | 1,570 (1,540–1,600) | 1,350 (1,270–1,450) |
+| `first idle` | 4,265 (4,200–4,320) | 1,605 (1,570–1,630) | 1,375 (1,300–1,480) |
+
+The stretch this started from, the host built to the window shown, went from 3,663 to 1,127 ms in run 3. The same commit took 2.5, 3.5 and 3.9 s on the three processors the runs happened to get, so a time from one run says nothing beside a time from another, and every comparison here is within one run. The 2.45 s with ReadyToRun and 2.77 s without that this work started from were measured in other runs again.
+
+### Tests on Windows: CI run 46
+
+[Run 46](https://github.com/coltonspears/WpfStudio/actions/runs/49719518845) on commit 54b9fde, `dotnet test WpfStudio.sln` in Release on `windows-2025-vs2026` with an EPYC 7763 and 4 logical processors: **3,618 passed, 0 failed, 1 skipped** (`PinnedSdk8Tests`, gated on an SDK 8 setup). The commit that adds this entry changes this document only. [Run 44](https://github.com/coltonspears/WpfStudio/actions/runs/49710688208) with the first three changes and [run 45](https://github.com/coltonspears/WpfStudio/actions/runs/49713830449) with all four gave the same totals.
+
+| Suite | Result on Windows |
+| --- | --- |
+| `WpfStudio.Shell.Tests` | 1,063 of 1,063, one more than before |
+| `WpfStudio.App.Tests`, the shell smoke test | Passed, with one more step |
+| The eleven other suites | Core 674, Workspace 749 (1 skipped), Runtime 125, Database 52, NativeView 68, Preview 329, Inspection 224, Profiling 134, CodeAssist 63, Api 121, Mcp 15: all passed |
+
+The two additions:
+
+- `McpServerControllerTests.TheSettingsPageBuildsTheToolsOnlyToListThem` in `WpfStudio.Shell.Tests`: no provider builds a tool when the page's view model is made and initialized; reading the list builds them once; a change to the permissions announces the list and the next reading has fewer tools.
+- A step of the shell smoke test, straight after the real `MainWindow` has loaded: the window's root has seven collapsed children, no text block exists under a collapsed overlay or banner, the designer's pane has not been built, and no MCP tool has been built.
+
+The smoke test's existing steps then make the first openings: every retained pane is shown, closed, reopened and taken through a layout round trip with the same view each time; Settings is opened on its Experimental page and its controls are found and used; a change is reviewed in the diff view; the command palette and the new item overlay are opened. A fault in a retained pane's XAML used to stop the application at start. It now shows when that pane is first opened, which the smoke test still does for every one of them.
+
+### Under Wine
+
+| Check | Result |
+| --- | --- |
+| The visual tree after `Show`, counted by a diagnostic that was not committed, before any change | 3,811 visuals, 2,638 of them under the seven collapsed overlays and the two banners: 488 under About with 170 text blocks measured, 1,519 under Settings |
+| The same with the first three changes | 1,184 visuals, one for each overlay; no MCP tool built; of the pane views only the 13 the layout declares |
+| The start, the command palette, What's new, Settings, Settings > Agents and About, after the same keys as in the unchanged build | The 11 screenshots are the same but for the caret and one line of timing text in the Output pane. Done with the first three changes and again with all four |
+| Settings > Agents, first shown | The three providers list their 4, 18 and 6 tools |
+| Performance profiler, Designer and Git opened by command, the layout saved, the application closed and started again | The saved layout comes back with the three panes, and only their views are built |
+| Help > Check for updates | "Checking for updates…" with the activity bar, then "Could not check for updates" with its reason, the bar gone; no unhandled error |
+| A C# file opened, then Breakpoint settings from the command palette, in both builds | The overlay opens for the caret's line with the condition focused; the two screenshots differ by the caret, 14 pixels |
+| First openings, by the `ui wait` lines the log writes from 150 ms | None for What's new or Settings; one of 313 ms for Settings > Agents, which now builds the tools then. Second openings: none |
+| `window shown` under Wine, which is no measure of Windows | 5.8 to 8.1 s in five starts unchanged, 2.2 to 2.9 s in seven changed |
+
+### Not validated
+
+- **A Windows desktop, by hand**, and a real graphics adapter: the runners draw on Hyper-V video.
+- **Any start but the empty one.** Every timed start had a new data folder: no workspace, default settings, default layout. A start that reopens a workspace, restores a saved layout or applies another theme does so after the window is shown, in `shell.InitializeAsync`, and none of that was timed. The panes a saved layout contains are built at that point, so such a start gives back part of what the second change saves; how much was not measured. Under Wine, the start that restored three workbenches showed its window at 2.3 and 2.6 s and then kept the UI thread for about 0.9 s more, 0.46 to 0.49 s of it in the one operation that restores the layout; the unchanged build was not started that way.
+- **First openings on Windows.** Settings, the change review, the list of tools and each workbench are now built when first opened. What that costs was not timed on Windows. Under Wine the first opening of What's new and of Settings logged no wait and that of Settings > Agents the 313 ms above; the workbenches' and the change review's were not timed there either.
+- **The fastest of the three processors after the change.** `main` was timed on an EPYC 9V45, an EPYC 9V74 and a Xeon Platinum 8573C; the changed package only on the last two. No physical machine was used.
+- **ReadyToRun together with these changes.** The pull request that compiles the package ahead of time is not merged and not in this branch.
+- **The file-group picker.** Like About and the breakpoint settings, it was laid out at every start and is not any more, and the smoke test opens none of the three. About, What's new and the breakpoint settings were opened under Wine. The picker needs a workspace, none was loaded under Wine, and so it was opened nowhere; the fault found in About was of exactly this kind.
+- **The change review under Wine.** Its first opening was only made by the smoke test on CI.
+- **A recording of the final code.** The after recording is of 4a58ff3; the commits after it change the guide, the measuring script and the release notes.
+
 ## Performance profiler for .NET Framework (2026-12-15)
 
 The performance profiler now records processes on .NET Framework 4 and later. The desktop runtime has no diagnostics connection, so Windows records it: one event tracing (ETW) session takes the kernel's processor samples and context switches with their stacks, and the runtime's own events for the one process. When recording stops the runtime is asked to list its methods, and the parts are merged into one `.etl` file. The reader turns that file into the model the EventPipe recordings use, so the workbench, the findings and the agent's `trace_*` tools serve both. Recording needs WpfStudio to run as administrator, which the process list says and a refused recording explains. See [.NET Framework in the profiler's guide](docs/performance-profiler.md#net-framework).
