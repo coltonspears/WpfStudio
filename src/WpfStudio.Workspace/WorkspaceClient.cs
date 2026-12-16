@@ -391,6 +391,8 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     public Task<WorkspaceEditResult> FormatXamlAsync(XamlFormattingRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.FormatXamlAsync(request, cancellationToken));
     public Task<WorkspaceEditResult> RenameAsync(RenameRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.RenameAsync(request, cancellationToken));
     public Task<WorkspaceEditResult> RefactorAsync(RefactorRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.RefactorAsync(request, cancellationToken));
+    public Task<IReadOnlyList<SourceRange>> GetSelectionRangesAsync(SyntaxRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.GetSelectionRangesAsync(request, cancellationToken));
+    public Task<IReadOnlyList<OutlineEntry>> GetOutlineAsync(SyntaxRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.GetOutlineAsync(request, cancellationToken));
     public Task<EditorDecorationsResult> GetEditorDecorationsAsync(DocumentRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.GetEditorDecorationsAsync(request, cancellationToken));
     public Task<CodeLensResult> GetCodeLensAsync(DocumentRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.GetCodeLensAsync(request, cancellationToken));
     public Task<CodeActionsResult> GetCodeActionsAsync(CodeActionsRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.GetCodeActionsAsync(request, cancellationToken));

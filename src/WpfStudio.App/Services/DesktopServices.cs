@@ -57,6 +57,11 @@ public sealed class ClipboardService : IClipboardService
         try { Clipboard.SetText(text); return true; }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException or InvalidOperationException) { return false; }
     }
+    public string? TryGetText()
+    {
+        try { return Clipboard.ContainsText() ? Clipboard.GetText() : null; }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException or InvalidOperationException) { return null; }
+    }
 }
 
 /// <summary>

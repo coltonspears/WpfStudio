@@ -26,6 +26,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\WpfStudio.Core\WpfStudio.Core.csproj" />
     <ProjectReference Include="..\..\src\WpfStudio.Workspace\WpfStudio.Workspace.csproj" />
     <ProjectReference Include="..\..\src\WpfStudio.WorkspaceHost\WpfStudio.WorkspaceHost.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>

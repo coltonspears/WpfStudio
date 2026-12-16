@@ -19,16 +19,7 @@
               </c:Glyph.Style>
             </c:Glyph>
             <Border DockPanel.Dock="Right" Style="{StaticResource Badge}">
-              <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}">
-                <TextBlock.Style>
-                  <Style TargetType="TextBlock">
-                    <Setter Property="Text" Value="Files" />
-                    <Style.Triggers>
-                      <DataTrigger Binding="{Binding Palette.IsCommandMode}" Value="True"><Setter Property="Text" Value="Commands" /></DataTrigger>
-                    </Style.Triggers>
-                  </Style>
-                </TextBlock.Style>
-              </TextBlock>
+              <TextBlock Text="{Binding Palette.ModeLabel}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
             </Border>
             <TextBox x:Name="PaletteBox" Text="{Binding Palette.Query, UpdateSourceTrigger=PropertyChanged}" FontSize="15" BorderThickness="0" Background="Transparent" MinHeight="40" Padding="4,0"
                      c:Ui.Placeholder="{Binding Palette.Placeholder}" b:Interaction.FocusCaretEnd="True" AutomationProperties.Name="Quick open and command palette">
@@ -53,7 +44,11 @@
               <ItemsControl Style="{StaticResource KeyCaps}" ItemsSource="{Binding Source='Enter', Converter={StaticResource ToKeyCaps}}" />
               <TextBlock Text="open" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="2,0,14,0" />
               <ItemsControl Style="{StaticResource KeyCaps}" ItemsSource="{Binding Source='&gt;', Converter={StaticResource ToKeyCaps}}" />
-              <TextBlock Text="commands" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="2,0,0,0" />
+              <TextBlock Text="commands" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="2,0,14,0" />
+              <ItemsControl Style="{StaticResource KeyCaps}" ItemsSource="{Binding Source='#', Converter={StaticResource ToKeyCaps}}" />
+              <TextBlock Text="symbols" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="2,0,14,0" />
+              <ItemsControl Style="{StaticResource KeyCaps}" ItemsSource="{Binding Source='@', Converter={StaticResource ToKeyCaps}}" />
+              <TextBlock Text="this file" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="2,0,0,0" />
             </StackPanel>
           </DockPanel>
         </Border>

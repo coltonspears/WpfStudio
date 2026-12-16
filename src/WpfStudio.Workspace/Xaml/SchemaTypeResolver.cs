@@ -147,6 +147,19 @@ internal sealed class SchemaTypeResolver
         uri.StartsWith("clr-namespace:", StringComparison.Ordinal) && !uri.Split(';').Skip(1).Any(part => part.TrimStart().StartsWith("assembly=", StringComparison.Ordinal))
             ? uri + ";assembly=" + assembly : uri;
 
+    /// <summary>
+    /// The XAML namespace to declare for a type: the one its library maps its CLR namespace to, as authors are meant to write it,
+    /// or else <c>clr-namespace:</c>.
+    /// </summary>
+    public string NamespaceFor(INamedTypeSymbol type)
+    {
+        var ns = type.ContainingNamespace is { IsGlobalNamespace: false } containing ? containing.ToDisplayString() : "";
+        // An assembly's mapping of its own types is compiled into it, so its own markup cannot use it.
+        if (SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, _compilation.Assembly)) return "clr-namespace:" + ns;
+        return _mappings.Where(mapping => mapping.Namespace == ns && SymbolEqualityComparer.Default.Equals(mapping.Assembly, type.ContainingAssembly))
+            .Select(mapping => mapping.Uri).FirstOrDefault() ?? $"clr-namespace:{ns};assembly={type.ContainingAssembly.Identity.Name}";
+    }
+
     public bool IsKnownNamespace(string uri) => uri == Language || Mappings(uri).Any();
 
     public IEnumerable<INamedTypeSymbol> Types(string uri)

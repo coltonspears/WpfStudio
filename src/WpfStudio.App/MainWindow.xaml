@@ -44,6 +44,13 @@
     <KeyBinding Key="T" Modifiers="Control" Command="{Binding GoToSymbolCommand}" />
     <KeyBinding Key="OemMinus" Modifiers="Control" Command="{Binding NavigateBackCommand}" />
     <KeyBinding Key="OemMinus" Modifiers="Control+Shift" Command="{Binding NavigateForwardCommand}" />
+    <KeyBinding Key="E" Modifiers="Control" Command="{Binding ShowRecentFilesCommand}" />
+    <KeyBinding Key="Oem5" Modifiers="Alt" Command="{Binding ShowFileStructureCommand}" />
+    <KeyBinding Key="Back" Modifiers="Control+Shift" Command="{Binding LastEditCommand}" />
+    <KeyBinding Key="PageDown" Modifiers="Alt" Command="{Binding NextIssueCommand}" />
+    <KeyBinding Key="PageUp" Modifiers="Alt" Command="{Binding PreviousIssueCommand}" />
+    <KeyBinding Key="OemPlus" Modifiers="Alt+Shift" Command="{Binding ExtendSelectionCommand}" />
+    <KeyBinding Key="OemMinus" Modifiers="Alt+Shift" Command="{Binding ShrinkSelectionCommand}" />
     <KeyBinding Key="F2" Command="{Binding RenameSymbolCommand}" />
     <KeyBinding Key="F" Modifiers="Control+Shift" Command="{Binding FormatCommand}" />
     <KeyBinding Key="N" Modifiers="Control+Shift" Command="{Binding NewWpfItemCommand}" />

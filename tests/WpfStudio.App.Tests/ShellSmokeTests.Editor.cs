@@ -57,6 +57,7 @@ public sealed partial class ShellSmokeTests
         editor.CaretOffset = document.State.Content.IndexOf("Increment()", StringComparison.Ordinal) + "Increment(".Length;
         await Idle();
         Screenshot(editor, Path.Combine(root, "artifacts/screenshots/editor-brackets.png"));
+        await VerifyNavigationAidsAsync(root, window, shell, editor, document);
 
         // --- From XAML, a binding to a command the Toolkit generates goes to the method that was written, not to generated code.
         var xamlPath = Path.Combine(sample, "MainWindow.xaml");

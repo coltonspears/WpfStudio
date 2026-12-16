@@ -486,6 +486,7 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         if (list is null) return new CompletionResult(request.Version, request.Position, 0, []);
         var prefix = text.ToString(TextSpan.FromBounds(list.Span.Start, Math.Clamp(request.Position, list.Span.Start, list.Span.End)));
         var origins = await CompletionOrigins.FindAsync(document, list.Span.Start, cancellationToken).ConfigureAwait(false);
+        var postfix = await PostfixExpressions.FindAsync(document, list.Span.Start, request.Position, cancellationToken).ConfigureAwait(false);
         var items = new List<CompletionEntry>();
         var (matching, incomplete) = CompletionMatching.Select(list.ItemsList, prefix, CompletionEntries);
         lock (_gate)
@@ -503,7 +504,7 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             }
             OpenCompletions = open;
         }
-        return new CompletionResult(request.Version, list.Span.Start, list.Span.Length, items, incomplete);
+        return new CompletionResult(request.Version, list.Span.Start, list.Span.Length, items, incomplete, postfix);
     }
 
     // The popup filters what it was given as more is typed, so this bounds one reply, not what can be found.

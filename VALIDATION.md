@@ -2,6 +2,16 @@
 
 Validation was performed on this Windows 11 x64 workstation on 2026-09-26–28. The machine has a Ryzen 9 5900X, approximately 96 GiB of RAM, .NET SDKs 9 and 10, Desktop runtimes 8–10, WebView2, and SQL Server LocalDB. An isolated SDK 8.0.425 installation was also used for compatibility verification without changing the system toolchain. Full Visual Studio is installed on this workstation; this is not a clean-machine certification.
 
+## Editor navigation, postfix templates and XAML Grid edits (2026-12-16)
+
+Chosen by comparing what Rider 2024.3 offers with what WpfStudio had. Only Rider's menus and messages were read, to learn what its features do; its code was not decompiled, and everything here was written for this project.
+
+- Unit tests cover the postfix templates, the steps of extend selection in C#, XAML and plain text, file structure, edit history, stack trace parsing, and the Grid, alias and import edits.
+- `WPFSTUDIO_TEST_EDITOR_ONLY=1` with `WpfStudio.App.Tests` goes through them in a real window with a real worker and writes `completion-postfix.png`, `editor-marker-bar.png` and `file-structure.png` to `artifacts/screenshots`.
+- The XAML checks ran over the 91 XAML files in this repository and reported two unused aliases, both real, and nothing else.
+
+Roslyn already offered a few of the same templates after a dot (`for`, `forr`). Where both exist only WpfStudio's is listed, because its names can be tabbed through. Turning postfix templates off brings Roslyn's back.
+
 ## Application and hosts compiled ahead of time (2026-12-16)
 
 `tools/Publish.ps1` now publishes the application, the preview host and the profiling host as ReadyToRun, as it already did the language worker: their code is compiled when the package is built, and no longer each time they start. The application asks for it through a property of its own, `AppReadyToRun`, because `PublishReadyToRun` on the command line reaches every project the application references, and the SDK then gives the .NET Framework preview hosts a runtime identifier they cannot be built for (`NETSDK1032`, `NETSDK1047`; seen in the container, and the rule in the SDK's targets does not depend on the operating system). Roslyn stays as IL in the application's folder: it runs in the language worker, which has its own compiled copy, and compiled a second time it would be 36 of the 60 MB that compiling adds to that folder. The x86 profiling host, which only reads 32-bit dumps, is unchanged.

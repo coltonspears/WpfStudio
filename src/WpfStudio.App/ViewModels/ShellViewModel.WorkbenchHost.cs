@@ -89,6 +89,9 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     string ICommandPaletteHost.WorkspaceRoot => WorkspaceRoot;
     bool ICommandPaletteHost.IsSymbolSearchAvailable => _workspace.IsConnected;
     Task<IReadOnlyList<SymbolSearchResult>> ICommandPaletteHost.SearchSymbolsAsync(string query, CancellationToken token) => _workspace.SearchSymbolsAsync(new(query, 80), token);
+    IReadOnlyList<string> ICommandPaletteHost.RecentFiles => RecentFiles();
+    async Task<DocumentOutline?> ICommandPaletteHost.GetOutlineAsync(CancellationToken token) =>
+        ActiveDocument is { } document && await document.OutlineAsync(token) is { } entries ? new(document.State.Path, document.State.CaretOffset, entries) : null;
     void ICommandPaletteHost.PaletteOpenChanged() => UpdateDesignerOverlay();
 
     // ------------------------------------------------------------------ IChangeReviewHost

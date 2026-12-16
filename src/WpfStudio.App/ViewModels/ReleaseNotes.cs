@@ -8,6 +8,16 @@ public static class ReleaseNoteCatalog
 {
     public static IReadOnlyList<ReleaseNote> All { get; } =
     [
+        new("Unreleased", "Faster ways through code",
+        [
+            "Postfix templates: after a dot in C#, the list also offers to wrap what is before it. orders.foreach becomes a loop, ready.if a condition and GetOrders().var a variable, with the names ready to change.",
+            "Shift+Alt+= extends the selection to the next larger piece of code or markup, and Shift+Alt+- goes back.",
+            "A bar beside the scroll bar marks the whole file's problems, the lines changed since the last commit and the selected word. Alt+PgDn and Alt+PgUp go from one problem to the next.",
+            "Alt+\\ lists the types and members of the file, Ctrl+E the files you were in, and Ctrl+Shift+Backspace returns to your last edit.",
+            "Code > Open copied stack trace finds the lines of your solution in a stack trace from a log or bug report.",
+            "In a XAML Grid, Ctrl+. inserts or removes rows and columns and renumbers the cells. Cells outside their Grid and unused namespace aliases are pointed out, and a missing xmlns can be added from the type that needs it.",
+            "The marker bar and the postfix templates can be turned off in Settings > Text editor.",
+        ]),
         new("Unreleased", "A quicker start",
         [
             "WpfStudio, the designer's preview host and the profiling worker are now compiled ahead of time, as the language worker already was, so they no longer compile their own code each time they start. A published package shows its window about a tenth sooner.",

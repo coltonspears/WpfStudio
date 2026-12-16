@@ -41,7 +41,19 @@ public sealed record WorkspaceDiagnosticEvent(string Path, long Version, IReadOn
 /// <summary><paramref name="Origin"/> says where the entry comes from: its namespace, or the type a member belongs to.</summary>
 public sealed record CompletionEntry(string Id, string DisplayText, string InsertText, string? Description, IReadOnlyList<string> Tags, bool Recommended = false, string? Origin = null);
 /// <summary><paramref name="Incomplete"/> means more entries matched than were sent, so the list must be asked for again as more is typed.</summary>
-public sealed record CompletionResult(long Version, int Start, int Length, IReadOnlyList<CompletionEntry> Items, bool Incomplete = false);
+public sealed record CompletionResult(long Version, int Start, int Length, IReadOnlyList<CompletionEntry> Items, bool Incomplete = false, PostfixTemplates? Postfix = null);
+/// <summary>A question about the syntax of C# text as it is in the editor. It needs no synchronized buffer, nor a file that belongs to a project.</summary>
+public sealed record SyntaxRequest(string Path, string Text, int Start = 0, int Length = 0);
+public sealed record SourceRange(int Start, int Length);
+/// <summary>
+/// A declaration in one file: <paramref name="Name"/> with its parameters, <paramref name="Type"/> what it returns or holds. <paramref name="Start"/>
+/// and <paramref name="End"/> are the whole declaration; line and column are those of its name.
+/// </summary>
+public sealed record OutlineEntry(string Name, string Kind, string? Type, string? Container, int Start, int End, int Line, int Column);
+/// <summary>What can be made of the expression before the dot. Accepting one replaces everything from <paramref name="Start"/>, where that expression begins, up to the caret.</summary>
+public sealed record PostfixTemplates(int Start, IReadOnlyList<PostfixTemplate> Items);
+/// <summary><paramref name="Body"/> is a snippet body with the expression already in it; <paramref name="Example"/> says what it makes.</summary>
+public sealed record PostfixTemplate(string Name, string Example, string Body);
 public sealed record CompletionEditRequest(string Path, long Version, string ItemId);
 public sealed record TextEdit(int Start, int Length, string NewText);
 /// <summary>Edits to one file. <paramref name="Create"/> marks a new file whose edits insert its whole text.</summary>
@@ -136,6 +148,10 @@ public interface IWorkspaceRpc
     Task<WorkspaceEditResult> RefactorAsync(RefactorRequest request, CancellationToken cancellationToken);
     /// <summary>Semantic colouring and inline parameter-name and type hints for a synchronized C# document.</summary>
     Task<EditorDecorationsResult> GetEditorDecorationsAsync(DocumentRequest request, CancellationToken cancellationToken);
+    /// <summary>The pieces of syntax around a selection, smallest first; what "extend selection" grows to.</summary>
+    Task<IReadOnlyList<SourceRange>> GetSelectionRangesAsync(SyntaxRequest request, CancellationToken cancellationToken);
+    /// <summary>The types and members a C# text declares, in order.</summary>
+    Task<IReadOnlyList<OutlineEntry>> GetOutlineAsync(SyntaxRequest request, CancellationToken cancellationToken);
     /// <summary>C# and XAML reference counts for the declarations in a synchronized C# document.</summary>
     Task<CodeLensResult> GetCodeLensAsync(DocumentRequest request, CancellationToken cancellationToken);
     /// <summary>Roslyn's C# code fixes for diagnostics at the span and refactorings available there.</summary>

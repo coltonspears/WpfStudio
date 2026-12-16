@@ -47,6 +47,8 @@ public sealed partial class EditorPreferences(FontCatalog fonts) : ObservableObj
     [ObservableProperty] public partial bool HighlightOccurrences { get; set; } = true;
     [ObservableProperty] public partial bool ControlClickNavigation { get; set; } = true;
     [ObservableProperty] public partial bool CompleteWhileTyping { get; set; } = true;
+    [ObservableProperty] public partial bool PostfixTemplates { get; set; } = true;
+    [ObservableProperty] public partial bool ShowMarkerBar { get; set; } = true;
     [ObservableProperty] public partial bool AutoRefreshProject { get; set; } = true;
 
     // Values typed into the settings page are kept inside ranges the editor can draw.
@@ -75,7 +77,8 @@ public sealed partial class EditorPreferences(FontCatalog fonts) : ObservableObj
         AutoCloseBrackets = settings.AutoCloseBrackets; SmartBackspace = settings.SmartBackspace; IndentPastedLines = settings.IndentPastedLines;
         HighlightMatchingBrackets = settings.HighlightMatchingBrackets; ShowIndentationGuides = settings.ShowIndentationGuides;
         HighlightOccurrences = settings.HighlightOccurrences; ControlClickNavigation = settings.ControlClickNavigation;
-        CompleteWhileTyping = settings.CompleteWhileTyping; AutoRefreshProject = settings.AutoRefreshProject;
+        CompleteWhileTyping = settings.CompleteWhileTyping; PostfixTemplates = settings.PostfixTemplates; ShowMarkerBar = settings.ShowMarkerBar;
+        AutoRefreshProject = settings.AutoRefreshProject;
     }
 
     public EditorSettings ToSettings() => new()
@@ -87,7 +90,8 @@ public sealed partial class EditorPreferences(FontCatalog fonts) : ObservableObj
         TrimTrailingWhitespace = TrimTrailingWhitespace, EnsureFinalNewline = EnsureFinalNewline, AutoSave = AutoSave, AutoSaveDelaySeconds = AutoSaveDelaySeconds,
         AutoCloseBrackets = AutoCloseBrackets, SmartBackspace = SmartBackspace, IndentPastedLines = IndentPastedLines,
         HighlightMatchingBrackets = HighlightMatchingBrackets, ShowIndentationGuides = ShowIndentationGuides, HighlightOccurrences = HighlightOccurrences,
-        ControlClickNavigation = ControlClickNavigation, CompleteWhileTyping = CompleteWhileTyping, AutoRefreshProject = AutoRefreshProject
+        ControlClickNavigation = ControlClickNavigation, CompleteWhileTyping = CompleteWhileTyping,
+        PostfixTemplates = PostfixTemplates, ShowMarkerBar = ShowMarkerBar, AutoRefreshProject = AutoRefreshProject
     };
 
     [RelayCommand] private void Reset() => Load(new EditorSettings());

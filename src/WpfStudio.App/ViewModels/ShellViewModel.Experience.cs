@@ -125,6 +125,14 @@ public sealed partial class ShellViewModel
         yield return Command("Code", "Go to implementation", GoToImplementationCommand, shortcut: "Ctrl+F12", icon: "Target", detail: "Implementations, overrides or derived types");
         yield return Command("Code", "Find references", FindReferencesCommand, shortcut: "Shift+F12", icon: "Search");
         yield return Command("Code", "Go to symbol…", GoToSymbolCommand, shortcut: "Ctrl+T", icon: "Braces", detail: "Search types and members across the solution");
+        yield return Command("Code", "File structure…", ShowFileStructureCommand, shortcut: "Alt+\\", icon: "Braces", detail: "Types and members of this file, or the named elements and resources of XAML");
+        yield return Command("Code", "Recent files…", ShowRecentFilesCommand, shortcut: "Ctrl+E", icon: "Clock", detail: "The files you were in, the latest first");
+        yield return Command("Code", "Go to last edit", LastEditCommand, shortcut: "Ctrl+Shift+Backspace", icon: "ArrowLeft", detail: "Again for the edit before it");
+        yield return Command("Code", "Next problem in file", NextIssueCommand, shortcut: "Alt+PgDn", icon: "Warning");
+        yield return Command("Code", "Previous problem in file", PreviousIssueCommand, shortcut: "Alt+PgUp", icon: "Warning");
+        yield return Command("Code", "Open copied stack trace", OpenStackTraceCommand, icon: "Bug", detail: "Finds the source lines of a stack trace on the clipboard");
+        yield return Command("Edit", "Extend selection", ExtendSelectionCommand, shortcut: "Shift+Alt+=", detail: "Name, expression, statement, block and on");
+        yield return Command("Edit", "Shrink selection", ShrinkSelectionCommand, shortcut: "Shift+Alt+-");
         yield return Command("Code", "Navigate back", NavigateBackCommand, shortcut: "Ctrl+-", icon: "ArrowLeft");
         yield return Command("Code", "Navigate forward", NavigateForwardCommand, shortcut: "Ctrl+Shift+-", icon: "ArrowRight");
         yield return Command("Code", "Rename symbol…", RenameSymbolCommand, shortcut: "F2");

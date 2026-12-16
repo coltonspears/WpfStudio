@@ -126,10 +126,16 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
 
     private void Fill(CompletionList list, EditorViewModel vm, CompletionResult result, long contextRevision)
     {
-        foreach (var item in result.Items) list.CompletionData.Add(new StudioCompletion(this, item, result.Version, contextRevision));
+        var templates = vm.Preferences?.PostfixTemplates != false ? result.Postfix?.Items ?? [] : [];
+        var named = templates.Select(template => template.Name).ToHashSet(StringComparer.Ordinal);
+        foreach (var item in result.Items)
+            // Roslyn offers a few of the same templates itself, but as plain text whose names cannot be tabbed through and changed.
+            if (!(named.Contains(item.DisplayText) && item.Tags.Contains("Snippet"))) list.CompletionData.Add(new StudioCompletion(this, item, result.Version, contextRevision));
         // C# snippets join the list outside member access, as in Visual Studio; Tab or Enter expands them.
         if (vm.IsCSharp && (result.Start == 0 || owner.Document.GetCharAt(result.Start - 1) != '.'))
             foreach (var snippet in SnippetCatalog.For(".cs")) list.CompletionData.Add(new SnippetCompletion(owner, snippet));
+        // After a dot, what the expression before it can be wrapped in follows its members.
+        foreach (var template in templates) list.CompletionData.Add(new PostfixCompletion(owner, template, result.Postfix!.Start));
     }
 
     /// <summary>Replaces the entries of an open list whose first reply was cut short, now that more of the name is typed.</summary>
@@ -285,6 +291,18 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
         {
             if (insertionRequestEventArgs is TextCompositionEventArgs typed) typed.Handled = true;
             owner.InsertSnippet(snippet, completionSegment.Offset, completionSegment.Length);
+        }
+    }
+    private sealed class PostfixCompletion(EditorSurface owner, PostfixTemplate template, int start) : CompletionRow(owner, template.Name, template.Example, [], "snippet")
+    {
+        public override object Description => "Becomes " + template.Example + " (Tab)";
+        // A member with the same name is what was meant more often.
+        public override double Priority => -1;
+        public override void Complete(TextArea textArea, ISegment completionSegment, EventArgs insertionRequestEventArgs)
+        {
+            // Only Tab, Enter or a click rewrites the expression. A character that ends a name, as in "x.not(", is just typed.
+            if (insertionRequestEventArgs is TextCompositionEventArgs) return;
+            owner.InsertSnippet(new CodeSnippet(template.Name, template.Example, ".cs", template.Body), start, completionSegment.EndOffset - start);
         }
     }
 }

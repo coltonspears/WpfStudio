@@ -106,7 +106,7 @@ internal sealed class HintElement(UIElement element) : InlineObjectElement(0, el
 internal sealed class DiagnosticRenderer(EditorSurface owner) : IBackgroundRenderer
 {
     private static readonly Brush ExecutionLine = (Brush)new SolidColorBrush(Color.FromArgb(46, 227, 180, 88)).GetAsFrozen();
-    private Pen? _errorPen, _warningPen;
+    private Pen? _errorPen, _warningPen, _infoPen;
     public KnownLayer Layer => KnownLayer.Selection;
     public void Draw(TextView textView, DrawingContext context)
     {
@@ -120,9 +120,13 @@ internal sealed class DiagnosticRenderer(EditorSurface owner) : IBackgroundRende
         foreach (var diagnostic in vm.Diagnostics.Where(d => d.Start >= 0 && d.Start < owner.Document.TextLength))
         {
             var segment = new TextSegment { StartOffset = diagnostic.Start, Length = Math.Min(Math.Max(1, diagnostic.Length), owner.Document.TextLength - diagnostic.Start) };
-            var pen = diagnostic.Severity == "Error"
-                ? EditorSurface.ThemedPen(owner.TryFindResource("DangerBrush") as Brush ?? Brushes.IndianRed, 1.5, ref _errorPen)
-                : EditorSurface.ThemedPen(owner.TryFindResource("WarningBrush") as Brush ?? Brushes.IndianRed, 1.5, ref _warningPen);
+            var pen = diagnostic.Severity switch
+            {
+                "Error" => EditorSurface.ThemedPen(owner.TryFindResource("DangerBrush") as Brush ?? Brushes.IndianRed, 1.5, ref _errorPen),
+                "Warning" => EditorSurface.ThemedPen(owner.TryFindResource("WarningBrush") as Brush ?? Brushes.IndianRed, 1.5, ref _warningPen),
+                // A suggestion is not something wrong, so it is not underlined as if it were.
+                _ => EditorSurface.ThemedPen(owner.TryFindResource("SubtleBrush") as Brush ?? Brushes.Gray, 1, ref _infoPen)
+            };
             foreach (var rect in BackgroundGeometryBuilder.GetRectsForSegment(textView, segment))
                 context.DrawLine(pen, new Point(rect.Left, rect.Bottom), new Point(rect.Right, rect.Bottom));
         }

@@ -274,7 +274,7 @@ public sealed partial class WorkspaceEngine
                     var names = _xamlNames.AnalyzeDetailed(path, read.Text, version ?? 0, compilation, 2001, cancellationToken);
                     var diagnostics = _xamlSchema.AnalyzeBounded(path, read.Text, version ?? 0, compilation, 2001, cancellationToken)
                         .Concat(_xamlLanguage.AnalyzeBounded(path, read.Text, version ?? 0, compilation, 2001, cancellationToken, resources.Context(project, path)))
-                        .Concat(events.Diagnostics).Concat(names.Diagnostics).Distinct().Take(2001)
+                        .Concat(events.Diagnostics).Concat(names.Diagnostics).Concat(Xaml.XamlInspections.Analyze(path, read.Text, 2001, cancellationToken)).Distinct().Take(2001)
                         .Select(diagnostic => diagnostic with { ProjectPath = project.FilePath, ProjectName = project.Name,
                             Message = diagnostic.Message.Length <= 2048 ? diagnostic.Message : diagnostic.Message[..2048] + "…" }).ToArray();
                     Xaml.XamlPageProjectionPage? page;
