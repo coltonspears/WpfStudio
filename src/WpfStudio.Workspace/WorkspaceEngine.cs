@@ -39,6 +39,7 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
                 // Ownership is populated after the Roslyn solution is loaded. Publish
                 // that completed inventory together with a new semantic generation.
                 SemanticRevision++;
+                CheckDueProjects();
             }
         }
     }
@@ -86,7 +87,7 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         }
         finally
         {
-            lock (_gate) { _lifetime.EndLoad(); SemanticRevision++; }
+            lock (_gate) { _lifetime.EndLoad(); SemanticRevision++; CheckDueProjects(); }
             SemanticStateChanged?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -171,8 +172,10 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
     private async Task<WorkspaceSnapshot> PublishAsync(LoadWorkspaceRequest request, Acquired acquired, CancellationToken cancellationToken)
     {
         Microsoft.CodeAnalysis.Workspace? previous;
+        Dictionary<(string? Path, string Name), WorkspaceDiagnostic[]> checkedProjects;
         lock (_gate)
         {
+            checkedProjects = _projectDiagnostics.Checked(CurrentSolution);
             CurrentSolution = null;
             _pages.Reset();
             SemanticRevision++;
@@ -189,7 +192,8 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         if (!ReferenceEquals(previous, acquired.Workspace)) previous?.Dispose();
         lock (_gate)
         {
-            if (acquired.Solution is { } loaded) { SetAuthoredSolution(loaded); SemanticRevision++; }
+            _lifetime.IsModelOutOfDate = acquired.OutOfDate;
+            if (acquired.Solution is { } loaded) { SetAuthoredSolution(loaded); _projectDiagnostics.Restore(loaded, checkedProjects); SemanticRevision++; }
             else CurrentSolution = null;
             _documents.Clear(); _completions.Clear(); OpenCompletions = null; _codeLensCounts.Clear(); _codeActions.Clear(); _ownership.Owners.Clear();
         }
@@ -307,6 +311,7 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         // never an authored replay buffer and must not mutate the input model.
         if (IsGenerated(path)) return new(false, request.Version, []);
         var sameDeclarations = await SolutionWithSameDeclarationsAsync(path, request, cancellationToken).ConfigureAwait(false);
+        var privately = sameDeclarations is null ? await SolutionWithPrivateChangesAsync(path, request, cancellationToken).ConfigureAwait(false) : null;
         bool declarationsChanged = false;
         lock (_gate)
         {
@@ -321,6 +326,7 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             else
             {
                 var text = SourceText.From(request.Text);
+                bool seenByOthers = !ReferenceEquals(solution, privately);
                 // The texts the comparison below the lock was made with, each derived from its document's previous text, so that the
                 // compiler parses again only around the edit. They belong to the solution they were derived from.
                 var derived = ReferenceEquals(solution, sameDeclarations?.Solution) ? sameDeclarations!.Value.Texts : null;
@@ -338,8 +344,8 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
                     foreach (var id in ids) projected = projected.WithDocumentText(id, TextFor(id), PreservationMode.PreserveIdentity);
                     _pages.Authored = solution;
                     CurrentSolution = projected;
-                    _projectDiagnostics.CancelRunning();
                 }
+                ProjectsChanged(solution, ids.Select(id => id.ProjectId), declarationsChanged && seenByOthers);
                 SemanticsChanged(projected is null ? null : sameDeclarations!.Value.ChangedNames);
                 _disk.Settled(path);
                 _documents.Set(path, request.Version, request.Text);
@@ -457,7 +463,11 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
                     else _disk.Unavailable.Remove(path);
                     _disk.Pending.Remove(path);
                 }
-                if (!unchanged) SetAuthoredSolution(solution);
+                if (!unchanged)
+                {
+                    SetAuthoredSolution(solution);
+                    ProjectsChanged(solution, solution.GetDocumentIdsWithFilePath(path).Select(id => id.ProjectId), declarations: true);
+                }
                 SemanticRevision++;
                 _batchCache.Clear();
             }

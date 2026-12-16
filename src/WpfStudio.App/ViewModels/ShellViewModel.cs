@@ -56,7 +56,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         Designer.AttachSourceHost(this);
         _agents = tools.Agents; Agents = tools.Agents.Settings;
         PerformanceProfiler.AttachHost(this); tools.Agents.Host.Attach(this);
-        TaskList = new(this, tools.Tasks, messenger); FileGroups = new(this, tools.FileGroups, messenger); Problems = new(this, Diagnostics); ExternalChanges = new(this, store, dispatcher, tools.WatchOpenDocuments);
+        TaskList = new(this, tools.Tasks, messenger); FileGroups = new(this, tools.FileGroups, messenger); Problems = new(this, Diagnostics); ProjectErrors = new(_workspace, dispatcher, RefreshEditorDiagnostics, _lifetime.Token); ExternalChanges = new(this, store, dispatcher, tools.WatchOpenDocuments);
         Palette = new(this); ChangeReview = new(this, dispatcher); _verifiedEdits = new(this, store, _edits);
         Tasks = new(this, Terminal, dispatcher, messenger); Runtimes = new(this, tools.Runtimes);
         XamlAnalysis = new(this, store, _workspace, dispatcher, logger, _lifetime.Token, tools.WatchSources);
@@ -291,10 +291,17 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanDebug))] private Task DebugAsync(CancellationToken cancel) => BuildAndLaunch.DebugAsync(cancel);
     private void RefreshEditorDiagnostics()
     {
-        Diagnostics.ReplaceAll(CurrentEditorDiagnostics().Concat(XamlAnalysis.CurrentProjectDiagnostics()).Concat(CurrentWpfIndexDiagnostics()).Concat(BuildAndLaunch.BuildDiagnostics).Concat(Tasks.Diagnostics).Distinct());
+        var live = CurrentEditorDiagnostics().ToList();
+        live.AddRange(ProjectErrors.Beyond(Documents, live));
+        // A build or task prints what is listed here already, but without its offsets or project.
+        var known = live.Select(PlaceOf).ToHashSet();
+        Diagnostics.ReplaceAll(live.Concat(XamlAnalysis.CurrentProjectDiagnostics()).Concat(CurrentWpfIndexDiagnostics())
+            .Concat(BuildAndLaunch.BuildDiagnostics.Concat(Tasks.Diagnostics).Where(diagnostic => !known.Contains(PlaceOf(diagnostic)))).Distinct());
         Problems.Refresh();
         RefreshWpfIssues();
     }
+    private static (string Id, string? Path, int Line, int Column) PlaceOf(WorkspaceDiagnostic diagnostic) =>
+        (diagnostic.Id, diagnostic.Path?.ToUpperInvariant(), diagnostic.Line, diagnostic.Column);
     private IEnumerable<WorkspaceDiagnostic> CurrentEditorDiagnostics(bool xamlOnly = false) => Documents
         .Where(editor => (!xamlOnly || editor.IsXaml) && (XamlAnalysis.XamlContextsAvailable || !editor.IsXaml))
         .Where(editor => !editor.IsXaml || !XamlAnalysis.CoversEditor(editor))
@@ -595,7 +602,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         if (_disposed) return;
         _disposed = true;
         Messenger.UnregisterAll(this); _workspace.WorkerExited -= WorkerExited;
-        XamlAnalysis.Dispose(); ExternalChanges.Dispose(); AutoSave.Dispose(); DisposeSettings(); DisposeProjectRefresh(); TaskList.Dispose(); Tasks.Dispose(); Palette.Dispose();
+        XamlAnalysis.Dispose(); ProjectErrors.Dispose(); ExternalChanges.Dispose(); AutoSave.Dispose(); DisposeSettings(); DisposeProjectRefresh(); TaskList.Dispose(); Tasks.Dispose(); Palette.Dispose();
         FileGroups.Picker.PropertyChanged -= OverlayFormChanged; Breakpoints.Settings.PropertyChanged -= OverlayFormChanged;
         Breakpoints.Dispose();
         Features.Dispose();

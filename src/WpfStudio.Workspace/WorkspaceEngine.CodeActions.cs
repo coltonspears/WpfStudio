@@ -19,7 +19,7 @@ public sealed partial class WorkspaceEngine
         var text = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
         ValidatePosition(request.Start, text.Length);
         var span = new TextSpan(request.Start, Math.Clamp(request.Length, 0, text.Length - request.Start));
-        var candidates = await CodeActionCatalog.GetAsync(document, span, cancellationToken).ConfigureAwait(false);
+        var candidates = await AheadOfChecksAsync(() => CodeActionCatalog.GetAsync(document, span, cancellationToken)).ConfigureAwait(false);
         var entries = new List<CodeActionEntry>(candidates.Count);
         lock (_gate)
         {

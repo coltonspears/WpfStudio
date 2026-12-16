@@ -11,7 +11,6 @@ public sealed partial class WorkspaceEngine
         _pages.Authored = solution;
         CurrentSolution = solution;
         _pages.Invalidate();
-        _projectDiagnostics.CancelRunning();
     }
 
     private (ProjectId Project, string Path)[] PageProjectionInventory() => _ownership.Resources
@@ -103,6 +102,7 @@ public sealed partial class WorkspaceEngine
                         string? status = JoinResourceStatus(page.Status, _pages.ReadStatuses.GetValueOrDefault(page.Input.Path));
                         if (status is not null) _pages.NameStatuses[page.Input.Path] = status;
                     }
+                    PagesPublished(result);
                     SemanticsChanged();
                     return;
                 }

@@ -37,6 +37,11 @@ public sealed record DocumentPositionRequest(string Path, int Position, long Ver
 public sealed record DocumentRequest(string Path, long Version);
 public sealed record WorkspaceDiagnostic(string Id, string Message, string Severity, string? Path, int Line, int Column, int Start, int Length,
     string? ProjectPath = null, string? ProjectName = null);
+/// <summary>
+/// The compiler errors of every project an edit can have broken, whether or not the files they are in are open. <paramref name="Total"/>
+/// is how many there are when <paramref name="Errors"/> was cut short, and <paramref name="PendingProjects"/> how many projects are still to be checked.
+/// </summary>
+public sealed record ProjectErrorsResult(IReadOnlyList<WorkspaceDiagnostic> Errors, int Total, int PendingProjects);
 public sealed record WorkspaceDiagnosticEvent(string Path, long Version, IReadOnlyList<WorkspaceDiagnostic> Diagnostics);
 /// <summary><paramref name="Origin"/> says where the entry comes from: its namespace, or the type a member belongs to.</summary>
 public sealed record CompletionEntry(string Id, string DisplayText, string InsertText, string? Description, IReadOnlyList<string> Tags, bool Recommended = false, string? Origin = null);
@@ -113,6 +118,8 @@ public interface IWorkspaceRpc
     event EventHandler? SemanticStateChanged;
     /// <summary>A whole-project compilation contradicted an analysis reply. Nothing semantic changed: only diagnostics need requesting again.</summary>
     event EventHandler? ProjectDiagnosticsChanged;
+    /// <summary>What <see cref="GetProjectErrorsAsync"/> answers has changed.</summary>
+    event EventHandler? ProjectErrorsChanged;
     Task<WorkspaceSnapshot> LoadAsync(LoadWorkspaceRequest request, CancellationToken cancellationToken);
     /// <summary>Loads with MSBuild while the current solution keeps serving requests. Fails without changing anything.</summary>
     Task<bool> PrepareRefreshAsync(LoadWorkspaceRequest request, CancellationToken cancellationToken);
@@ -154,6 +161,8 @@ public interface IWorkspaceRpc
     Task<IReadOnlyList<OutlineEntry>> GetOutlineAsync(SyntaxRequest request, CancellationToken cancellationToken);
     /// <summary>C# and XAML reference counts for the declarations in a synchronized C# document.</summary>
     Task<CodeLensResult> GetCodeLensAsync(DocumentRequest request, CancellationToken cancellationToken);
+    /// <summary>Errors in the projects edits have reached, including in files that are not open.</summary>
+    Task<ProjectErrorsResult> GetProjectErrorsAsync(CancellationToken cancellationToken);
     /// <summary>Roslyn's C# code fixes for diagnostics at the span and refactorings available there.</summary>
     Task<CodeActionsResult> GetCodeActionsAsync(CodeActionsRequest request, CancellationToken cancellationToken);
     /// <summary>Computes, but does not apply, the edits of an action returned by <see cref="GetCodeActionsAsync"/>.</summary>

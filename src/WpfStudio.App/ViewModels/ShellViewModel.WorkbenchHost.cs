@@ -23,6 +23,7 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     public TaskListViewModel TaskList { get; }
     public FileGroupsViewModel FileGroups { get; }
     public ProblemsViewModel Problems { get; }
+    public ProjectErrorsViewModel ProjectErrors { get; }
     public ExternalChangesViewModel ExternalChanges { get; }
     public CommandPaletteViewModel Palette { get; }
     public ChangeReviewViewModel ChangeReview { get; }

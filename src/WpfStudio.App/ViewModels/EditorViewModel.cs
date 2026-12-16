@@ -87,6 +87,8 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
     public string ContentId => State.Path;
     public bool IsReadOnly => State.Path.Contains(System.IO.Path.Combine("WpfStudio", "GeneratedSources"), StringComparison.OrdinalIgnoreCase);
     public BulkObservableCollection<WorkspaceDiagnostic> Diagnostics { get; } = [];
+    /// <summary>False until the first analysis has answered, when <see cref="Diagnostics"/> is empty because nothing is known yet.</summary>
+    public bool HasAnalyzed { get; private set; }
     public ObservableCollection<XamlQuickFix> QuickFixes { get; } = [];
     /// <summary>The shell computes a XAML quick fix's edits and opens the change review.</summary>
     public Func<EditorViewModel, XamlCodeAction, Task>? XamlCodeActionApplier { get; init; }
@@ -371,6 +373,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
             await _dispatcher.InvokeAsync(() =>
             {
                 if (!IsCurrentAnalysis(version, semanticRevision, resources.Generation, token) || !_workspace.IsConnected) return;
+                HasAnalyzed = true;
                 // One notification: the shell rebuilds the whole Problems list on each change to this collection.
                 Diagnostics.ReplaceAll(diagnostics);
                 LanguageStatus = status ?? ""; // Counts are shown by the status bar's error and warning summary.

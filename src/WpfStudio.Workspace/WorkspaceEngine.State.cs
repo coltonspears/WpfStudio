@@ -5,6 +5,7 @@ using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.Completion;
 using WpfStudio.Contracts;
 using WpfStudio.Workspace.Xaml;
+using WorkspaceDiagnostic = WpfStudio.Contracts.WorkspaceDiagnostic;
 
 namespace WpfStudio.Workspace;
 
@@ -100,6 +101,8 @@ public sealed partial class WorkspaceEngine
         private bool _inventoryReady;
 
         public bool IsLoading { get { Held(); return _loadsInProgress != 0; } }
+        /// <summary>The published solution is a saved one, and project files changed after it was saved.</summary>
+        public bool IsModelOutOfDate { get { Held(); return field; } set { Held(); field = value; } }
         public bool IsInventoryMissing { get { Held(); return _loadsInProgress != 0 || _loadAttempted && !_inventoryReady; } }
         public void BeginLoad() { Held(); _loadAttempted = true; BeginRefresh(); }
         public void BeginRefresh() { Held(); _inventoryReady = false; _loadsInProgress++; }
@@ -234,26 +237,94 @@ public sealed partial class WorkspaceEngine
     {
         public Dictionary<ProjectId, ProjectDiagnosticsPass> Passes { get { Held(); return field; } } = [];
         public Dictionary<string, ReportedDiagnostics> Reported { get { Held(); return field; } } = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>The errors of every project compiled so far, from the last pass that finished.</summary>
+        public Dictionary<ProjectId, WorkspaceDiagnostic[]> Errors { get { Held(); return field; } } = [];
+        /// <summary>Projects whose errors may have changed since, and which change that was, so that a check knows when another came after it.</summary>
+        public Dictionary<ProjectId, long> Due { get { Held(); return field; } } = [];
+        /// <summary>What each page last declared to C#. Null until the first projection, which is what the projects were loaded with.</summary>
+        public Dictionary<(ProjectId Project, string Path), string>? PageDeclarations { get { Held(); return field; } set { Held(); field = value; } }
+        /// <summary>Requests somebody is waiting for that need the processors more than a check does.</summary>
+        public int Urgent { get { Held(); return field; } set { Held(); field = value; } }
+        public bool IsChecking { get { Held(); return field; } set { Held(); field = value; } }
+        public CancellationTokenSource Checks { get { Held(); return field; } private set { Held(); field = value; } } = new();
+        private long _mark;
+        private long _lastChange;
+        private long _roundStarted;
+        private long _roundEnded;
+        private TimeSpan _rest;
 
-        // A pass that finished stays valid for its compilation; one still running would only be discarded.
-        public void CancelRunning()
+        public void RoundStarted() { Held(); if (_roundStarted == 0) _roundStarted = Stopwatch.GetTimestamp(); }
+        public void RoundEnded()
         {
-            List<ProjectId>? cancelled = null;
-            foreach (var (projectId, pass) in Passes)
+            Held();
+            if (_roundStarted == 0) return;
+            _rest = Stopwatch.GetElapsedTime(_roundStarted);
+            _roundEnded = Stopwatch.GetTimestamp();
+            _roundStarted = 0;
+        }
+
+        /// <summary>
+        /// How long to wait before checking: until the edits have paused, and after a round for as long as that round took, within a
+        /// limit. An edit after a quiet spell is checked at once, and one after another never keep the machine busy more than half the time.
+        /// </summary>
+        public TimeSpan Wait(TimeSpan pause, TimeSpan longestRest)
+        {
+            Held();
+            var settling = pause - Stopwatch.GetElapsedTime(_lastChange);
+            var resting = (_rest < longestRest ? _rest : longestRest) - Stopwatch.GetElapsedTime(_roundEnded);
+            return settling > resting ? settling : resting;
+        }
+
+        // A pass that finished stays valid for its compilation; one still running on what these projects were would only be discarded.
+        public void MarkDue(IEnumerable<ProjectId> projects)
+        {
+            Held();
+            _lastChange = Stopwatch.GetTimestamp();
+            // An edit in the middle of a round ends it. What is left of it is part of the next one.
+            RoundEnded();
+            foreach (var project in projects)
             {
-                if (pass.Diagnostics is not null) continue;
+                Due[project] = ++_mark;
+                if (!Passes.TryGetValue(project, out var pass) || pass.Diagnostics is not null) continue;
                 try { pass.Cancellation.Cancel(); }
                 catch (ObjectDisposedException) { }
                 pass.Cancellation.Dispose();
-                (cancelled ??= []).Add(projectId);
+                Passes.Remove(project);
             }
-            if (cancelled is not null)
-                foreach (var projectId in cancelled)
-                    Passes.Remove(projectId);
+        }
+
+        // Another load gives every project another identity; its file and name, which includes the framework, stay.
+        private static (string? Path, string Name) Key(Project project) => (project.FilePath?.ToUpperInvariant(), project.Name);
+
+        /// <summary>What is known about the projects of a solution that is about to be replaced.</summary>
+        public Dictionary<(string? Path, string Name), WorkspaceDiagnostic[]> Checked(Solution? solution)
+        {
+            Held();
+            var known = new Dictionary<(string? Path, string Name), WorkspaceDiagnostic[]>();
+            foreach (var project in solution?.Projects ?? [])
+                if (Errors.TryGetValue(project.Id, out var errors) || Due.ContainsKey(project.Id)) known[Key(project)] = errors ?? [];
+            return known;
+        }
+
+        /// <summary>Takes that over for the solution that replaced it, where it stays listed until each of those projects is checked again.</summary>
+        public void Restore(Solution solution, Dictionary<(string? Path, string Name), WorkspaceDiagnostic[]> known)
+        {
+            Held();
+            var due = new List<ProjectId>();
+            foreach (var project in solution.Projects)
+                if (known.TryGetValue(Key(project), out var errors)) { Errors[project.Id] = errors; due.Add(project.Id); }
+            MarkDue(due);
         }
 
         public void Reset()
         {
+            Checks.Cancel();
+            Checks = new();
+            IsChecking = false;
+            Errors.Clear();
+            Due.Clear();
+            PageDeclarations = null;
+            _roundStarted = 0;
             foreach (var pass in Passes.Values)
             {
                 if (pass.Diagnostics is null)

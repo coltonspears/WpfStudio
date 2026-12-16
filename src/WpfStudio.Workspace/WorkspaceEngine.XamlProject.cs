@@ -81,6 +81,7 @@ public sealed partial class WorkspaceEngine
 
             var reads = new Dictionary<string, DiskText>(StringComparer.OrdinalIgnoreCase);
             var updated = solution;
+            var rewritten = new HashSet<ProjectId>();
             int total = 0;
             foreach (var path in selected)
             {
@@ -103,14 +104,20 @@ public sealed partial class WorkspaceEngine
                     foreach (var id in documents[path])
                         if (updated.GetDocument(id) is { } document
                             && !(await document.GetTextAsync(cancellationToken).ConfigureAwait(false)).ContentEquals(replacement))
+                        {
                             updated = updated.WithDocumentText(id, replacement, PreservationMode.PreserveIdentity);
+                            rewritten.Add(id.ProjectId);
+                        }
                 }
                 else if (read.State == "Missing")
                 {
                     foreach (var id in documents[path])
                         if (updated.GetDocument(id) is { } document
                             && (await document.GetTextAsync(cancellationToken).ConfigureAwait(false)).Length != 0)
+                        {
                             updated = updated.WithDocumentText(id, SourceText.From(""), PreservationMode.PreserveIdentity);
+                            rewritten.Add(id.ProjectId);
+                        }
                 }
             }
 
@@ -139,6 +146,7 @@ public sealed partial class WorkspaceEngine
                 if (changed)
                 {
                     SetAuthoredSolution(updated);
+                    ProjectsChanged(updated, rewritten, declarations: true);
                     SemanticsChanged();
                 }
                 // A verification interrupted by a targeted refresh is not that refresh's work, and a later verification continues it.

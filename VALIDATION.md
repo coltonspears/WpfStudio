@@ -2,6 +2,34 @@
 
 Validation was performed on this Windows 11 x64 workstation on 2026-09-26–28. The machine has a Ryzen 9 5900X, approximately 96 GiB of RAM, .NET SDKs 9 and 10, Desktop runtimes 8–10, WebView2, and SQL Server LocalDB. An isolated SDK 8.0.425 installation was also used for compatibility verification without changing the system toolchain. Full Visual Studio is installed on this workstation; this is not a clean-machine certification.
 
+## Errors in files that are not open (2026-12-16)
+
+Problems now lists the C# compiler errors an edit causes in closed files, in the edited project and in the projects that depend on it. The worker compiles a project again when its text changes, and the projects that depend on it when they can see the change; `DeclarationVisibility` decides that.
+
+- Worker tests load three real projects through MSBuild: renaming a method reports its caller in a closed file and the one in the dependent project, and closing the file without saving takes both back; an edit inside a method, or of a private member, leaves the dependent project alone; renaming an element in XAML reports the code-behind that used it, and a page that is being typed does not; a file changed on disk is checked; a refreshed project model keeps what was known and checks it again.
+- Shell tests check that an error is listed once while its file is closed, built, opened from Problems and closed again, and that closing the solution forgets it.
+- In the real application, on two small projects, the two callers of a renamed method were listed 3.1 s and 3.7 s after the edit and gone 3.7 s after it was undone. Read through UI Automation; the window could not be captured that day, so the new status text in Problems has not been looked at.
+
+**Cost**, on the Ryzen 9 5900X (24 logical processors). Each time a public method of a shared project is renamed by hand, which is the most expensive kind of edit:
+
+| | This solution | Generated solution |
+|---|---|---|
+| Projects checked | 27 of 47 | 151 of 151 (about 446,000 lines) |
+| All checked, after a quiet spell | 6.4 s | 8.4 s to 10.5 s |
+| All checked, straight after another such edit | not measured with the final pauses | 13.6 s to 15.7 s |
+| Processor time in the worker | 21 s to 36 s | 107 s to 140 s |
+| An edit of a comment or a method body | 1 project, 0.6 s | 1 project, 0.5 s |
+
+The times include the pause of 1.5 s after the last edit. After a round the worker rests for as long as the round took, 10 s at most, so continued edits to a shared project keep it busy no more than about half the time.
+
+- Completion in this solution while projects are checked: median 25 ms to 27 ms, 95% within 40 ms to 55 ms, worst 243 ms. Without a check: median 24 ms to 26 ms, 95% within 32 ms to 34 ms, worst 55 ms.
+- **Ctrl+.** on a caller the edit broke, asked for just after the check of 27 projects began: 1.5 s to 1.6 s, and 3.5 s to 3.7 s the first time, against 1.1 s to 1.4 s and 3.1 s without a check. Before the check held back its next project for such a request it was 1.8 s to 2.0 s and 4.4 s to 4.5 s. The same three actions were found each time.
+- The worker's private memory in this solution grew from 711 MB to 1,564 MB over the first seven such edits and stayed there for the next five, because the compilations of the dependent projects stay loaded.
+
+The new worker tests made `CodeActionCatalogTests` fail in 3 of 13 runs of the suite: they start `dotnet restore` and workers while those tests first load Roslyn's providers, which then took longer than the 8 seconds an editor waits. These tests ask which actions there are, not how fast they come, so all but the one about that limit now allow two minutes.
+
+Not validated: a machine with few processors; a solution whose compilations do not all fit in memory; multi-targeted projects, whose errors are listed once by construction only; warnings and analyzer rules in closed files, which are not reported at all.
+
 ## Editor navigation, postfix templates and XAML Grid edits (2026-12-16)
 
 Chosen by comparing what Rider 2024.3 offers with what WpfStudio had. Only Rider's menus and messages were read, to learn what its features do; its code was not decompiled, and everything here was written for this project.

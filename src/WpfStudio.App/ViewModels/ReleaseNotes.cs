@@ -8,6 +8,11 @@ public static class ReleaseNoteCatalog
 {
     public static IReadOnlyList<ReleaseNote> All { get; } =
     [
+        new("Unreleased", "Errors in files you don't have open",
+        [
+            "Problems now lists the C# errors an edit causes in closed files, in the same project and in every project that depends on it, without a build. Undo the edit and they go.",
+            "Dependent projects are checked when you pause, and only after a change they can see. Problems says how many are still to be checked.",
+        ]),
         new("Unreleased", "Faster ways through code",
         [
             "Postfix templates: after a dot in C#, the list also offers to wrap what is before it. orders.foreach becomes a loop, ready.if a condition and GetOrders().var a variable, with the names ready to change.",
