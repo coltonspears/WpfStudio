@@ -136,7 +136,7 @@ Write-Host "Starts 2 to $Rounds of each package, milliseconds since the process 
 $summary | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
 if ($OutputPath) {
     $report = [ordered]@{
-        machine = [ordered]@{ processors = [Environment]::ProcessorCount; os = [Environment]::OSVersion.VersionString; runtime = [Runtime.InteropServices.RuntimeInformation]::FrameworkDescription }
+        machine = [ordered]@{ processors = [Environment]::ProcessorCount; os = [Environment]::OSVersion.VersionString }
         rounds = $Rounds
         starts = @($results | ForEach-Object { [ordered]@{ package = $_.Name; round = $_.Round; stages = $_.Stages; longestUiWaitMs = $_.UiWait; end = $_.End } })
         summary = @($summary)

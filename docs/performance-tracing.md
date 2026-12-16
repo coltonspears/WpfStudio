@@ -32,7 +32,7 @@ The log holds names of methods and input events, durations and counts. It holds 
 | `wait` | A request that found another in its way: an edit waiting for the worker connection, or a render waiting for a superseded one to finish. Only waits that were not immediate are counted | 250 ms |
 | `assist` | One Code Assist model run, on the pool thread that ran it | 100 ms |
 | `pool wait` | How long the thread pool took to start work it was just given, in the IDE and in the worker | 150 ms |
-| `startup` | Time from the start of the process to each stage of a start, in the order they are reached: `application started`, `services built`, `shell built`, `window built`, `window shown`, `window rendered`, `shell initialized` and `first idle` | always |
+| `startup` | Time from the start of the process to each stage of a start: `application started`, `services built`, `shell built`, `window built` and `window shown` in that order, then `shell initialized`, `window rendered` and `first idle` as each is reached | always |
 
 Every measurement is counted, fast or slow. The limits only decide what gets a line of its own in the log.
 
@@ -85,16 +85,16 @@ Median and percentile are estimated from counters, a quarter of an octave wide, 
 Every start writes its `startup` lines to the log, slow or not: one for each stage it reaches, each the time since the process started. A stage took what its line shows over the line before it.
 
 ```
-shell  startup          156 ms  application started, since the process started
-shell  startup          202 ms  services built, since the process started
-shell  startup          418 ms  shell built, since the process started
-shell  startup          756 ms  window built, since the process started
-shell  startup          2.41 s  window shown, since the process started
+shell  startup          253 ms  application started, since the process started
+shell  startup          330 ms  services built, since the process started
+shell  startup          485 ms  shell built, since the process started
+shell  startup          920 ms  window built, since the process started
+shell  startup          1.46 s  window shown, since the process started
 ```
 
-`application started` is the runtime, WPF and the application's resources; `services built` the container; `shell built` the shell view model and everything it is given; `window built` the main window's XAML; `window shown` the first layout, the docking layout and the window's `Loaded` handlers, all inside `Show`. `window rendered` follows when the first frame is on screen, and `first idle` when the UI thread has nothing left to do.
+`application started` is the runtime, WPF and the application's resources; `services built` the container; `shell built` the shell view model and everything it is given; `window built` the main window's XAML; `window shown` the first layout, the docking layout and the window's `Loaded` handlers, all inside `Show`. After that, `shell initialized` is written when the settings, the last session's workspace and the saved layout are loaded, `window rendered` when the first frame is on screen, and `first idle` when the UI thread first has nothing left to do.
 
-One start says little: the same package differs by a few hundred milliseconds from one start to the next. `tools/Measure-Startup.ps1` starts a published package several times, each with a new and empty data folder, and prints the median and the range of every stage. Given two packages it starts them in turn, which is how a change is compared with what it replaces:
+One start says little: the same package can differ by a few hundred milliseconds from one start to the next. `tools/Measure-Startup.ps1` starts a published package several times, each with a new and empty data folder, and prints the median and the range of every stage. Given two packages it starts them in turn, which is how a change is compared with what it replaces:
 
 ```powershell
 ./tools/Publish.ps1 -SkipTests
