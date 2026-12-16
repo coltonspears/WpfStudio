@@ -79,6 +79,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         services.AddSingleton(_ => new WpfStudio.Hosting.Profiling.TraceProfilerClient(profilingHost));
         services.AddSingleton<WpfStudio.Runtime.Design.IPreviewClient>(_ => new WpfStudio.Runtime.Design.PreviewClient(
             Environment.GetEnvironmentVariable("WPFSTUDIO_PREVIEW_HOST_UNDER_TEST")));
+        var toolBuilds = new ToolBuilds(); toolBuilds.Watch(services);
         await using var provider = services.BuildServiceProvider();
         var messages = new MessageProbe(provider.GetRequiredService<IMessenger>());
         var shell = provider.GetRequiredService<ShellViewModel>();
@@ -101,6 +102,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
                 $"The shell is laid out at {window.Width}x{window.Height}, but a {SystemParameters.PrimaryScreenWidth}x{SystemParameters.PrimaryScreenHeight} desktop capped it at {window.ActualWidth}x{window.ActualHeight}. CI sets a larger one with tools/Set-DesktopSize.ps1.");
             Assert.Equal(12, manager.Layout.Descendents().OfType<LayoutAnchorable>().Count());
             Assert.Contains(manager.Layout.Descendents().OfType<LayoutDocument>(), d => d.ContentId == "Welcome");
+            VerifyStartBuildsOnlyWhatItShows(window, shell, toolBuilds);
             Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/welcome.png"));
             Application.Current.MainWindow = window;
             if (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_CODELENS_ONLY") == "1")

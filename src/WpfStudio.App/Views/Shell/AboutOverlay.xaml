@@ -39,7 +39,16 @@
             <TextBlock Text="UPDATES" Style="{StaticResource SectionLabel}" />
             <TextBlock Text="{Binding Message}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
             <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Detail, Converter={StaticResource Presence}}" />
-            <ProgressBar Style="{StaticResource ActivityBar}" Margin="0,12,0,0" Visibility="{Binding ShowActivity, Converter={StaticResource BooleanToVisibility}}" />
+            <!-- The bar is created only while a check or a download runs: ActivityBar starts its animation
+                 on Loaded, which fails for a bar that is collapsed before its template is built. -->
+            <ContentControl Margin="0,12,0,0" Content="" Focusable="False" IsTabStop="False" IsHitTestVisible="False">
+              <ContentControl.Style><Style TargetType="ContentControl"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
+                <DataTrigger Binding="{Binding ShowActivity}" Value="True">
+                  <Setter Property="Visibility" Value="Visible"/>
+                  <Setter Property="ContentTemplate"><Setter.Value><DataTemplate><ProgressBar Style="{StaticResource ActivityBar}"/></DataTemplate></Setter.Value></Setter>
+                </DataTrigger>
+              </Style.Triggers></Style></ContentControl.Style>
+            </ContentControl>
             <ProgressBar Height="4" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}" Margin="0,12,0,0" Visibility="{Binding ShowProgress, Converter={StaticResource BooleanToVisibility}}">
               <ProgressBar.Template>
                 <ControlTemplate TargetType="ProgressBar">

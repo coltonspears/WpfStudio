@@ -628,20 +628,27 @@
           <TextBlock Text="TOOLS" Style="{StaticResource GroupLabel}" />
           <Border Style="{StaticResource Group}" Padding="16,10">
             <StackPanel>
-              <ItemsControl ItemsSource="{Binding Providers}" Focusable="False">
-                <ItemsControl.ItemTemplate>
+              <!-- A template, because a collapsed control is never measured: the list is bound, and the tools are built to be named, when this page is first shown. -->
+              <ContentControl Content="{Binding}" Focusable="False" IsTabStop="False">
+                <ContentControl.ContentTemplate>
                   <DataTemplate>
-                    <StackPanel Margin="0,6">
-                      <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Caption}" FontSize="11.5"><Run Text="{Binding ToolCount, Mode=OneWay}" /><Run Text=" tools" /></TextBlock>
-                        <TextBlock Text="{Binding Title}" Style="{StaticResource RowName}" />
-                      </DockPanel>
-                      <TextBlock Text="{Binding Summary}" Style="{StaticResource RowNote}" />
-                      <TextBlock Text="{Binding Tools}" FontFamily="{DynamicResource CodeFont}" FontSize="11" Foreground="{DynamicResource SubtleBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
-                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Providers}" Focusable="False">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <StackPanel Margin="0,6">
+                            <DockPanel>
+                              <TextBlock DockPanel.Dock="Right" Style="{StaticResource Caption}" FontSize="11.5"><Run Text="{Binding ToolCount, Mode=OneWay}" /><Run Text=" tools" /></TextBlock>
+                              <TextBlock Text="{Binding Title}" Style="{StaticResource RowName}" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding Summary}" Style="{StaticResource RowNote}" />
+                            <TextBlock Text="{Binding Tools}" FontFamily="{DynamicResource CodeFont}" FontSize="11" Foreground="{DynamicResource SubtleBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                   </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+                </ContentControl.ContentTemplate>
+              </ContentControl>
               <Border Style="{StaticResource Divider}" Margin="0,6,0,8" />
               <DockPanel>
                 <Button DockPanel.Dock="Right" Content="Open trace folder" c:Ui.Icon="FolderOpen" Command="{Binding OpenTraceFolderCommand}" Style="{StaticResource QuietButton}" />

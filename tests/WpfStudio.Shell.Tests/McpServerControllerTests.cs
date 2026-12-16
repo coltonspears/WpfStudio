@@ -196,6 +196,40 @@ public sealed class McpServerControllerTests : IDisposable
         Assert.Equal("Off", page.StatusText);
     }
 
+    [Fact]
+    public async Task TheSettingsPageBuildsTheToolsOnlyToListThem()
+    {
+        var provider = new CountingProvider(new TracingToolProvider(_profiler));
+        await using var controller = new McpServerController(new McpSettingsStore(_data), [provider], new McpActivityLog(), NullLoggerFactory.Instance, Options.Create(new StudioPaths { DataDirectory = _data }));
+        var desktop = new FakeDesktop();
+        using var page = new McpSettingsViewModel(controller, desktop, new Dialogs(), desktop, new InlineDispatcher());
+        await controller.InitializeAsync();
+        // Every start makes the page and loads its settings. Neither builds a tool: that waits for the list to be read.
+        Assert.Equal(0, provider.Built);
+        var listed = page.Providers;
+        Assert.Equal(1, provider.Built);
+        Assert.Same(listed, page.Providers);
+        Assert.Equal(1, provider.Built);
+        Assert.True(Assert.Single(listed).ToolCount > 0);
+
+        // Other permissions make a different list: the page announces it, and the next read builds it.
+        var changed = new List<string?>();
+        page.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+        page.AllowControl = false;
+        await WaitAsync(() => changed.Contains(nameof(McpSettingsViewModel.Providers)));
+        Assert.True(Assert.Single(page.Providers).ToolCount < Assert.Single(listed).ToolCount);
+    }
+
+    private sealed class CountingProvider(IMcpToolProvider inner) : IMcpToolProvider
+    {
+        public int Built { get; private set; }
+        public string Id => inner.Id;
+        public string Title => inner.Title;
+        public string Summary => inner.Summary;
+        public string? Instructions => inner.Instructions;
+        public IReadOnlyList<StudioMcpTool> CreateTools(StudioMcpOptions options) { Built++; return inner.CreateTools(options); }
+    }
+
     private static async Task WaitAsync(Func<bool> condition)
     {
         var deadline = DateTime.UtcNow.AddSeconds(30);

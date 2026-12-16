@@ -64,8 +64,11 @@
     <shell:RunToolbar Grid.Row="1" />
 
     <DockPanel Grid.Row="2">
-    <shell:ExternalChangesBanner DockPanel.Dock="Top" Visibility="{Binding ExternalChanges.HasChanges, Converter={StaticResource BooleanToVisibility}}" />
-    <shell:RuntimeBanner DockPanel.Dock="Top" Visibility="{Binding Runtimes.IsVisible, Converter={StaticResource BooleanToVisibility}}" />
+    <!-- The banners and the overlays below start collapsed. A binding made before the window has its data context attaches only
+         after the first layout pass, and until then the property has its default: Visible. Without the fallback that pass builds
+         and measures every one of them, the release notes and the settings pages included, before the window is shown. -->
+    <shell:ExternalChangesBanner DockPanel.Dock="Top" Visibility="{Binding ExternalChanges.HasChanges, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}" />
+    <shell:RuntimeBanner DockPanel.Dock="Top" Visibility="{Binding Runtimes.IsVisible, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}" />
     <dock:DockingManager x:Name="DockManager" Margin="6,0,6,0" DocumentsSource="{Binding Documents}" LayoutItemContainerStyleSelector="{StaticResource DocumentStyles}" b:DockingBehavior.Shell="{Binding}"
                          Background="{DynamicResource WindowBrush}" Foreground="{DynamicResource TextBrush}" GridSplitterWidth="5" GridSplitterHeight="5"
                          DocumentPaneControlStyle="{DynamicResource StudioDocumentPaneStyle}" AnchorablePaneControlStyle="{DynamicResource StudioAnchorablePaneStyle}"
@@ -128,20 +131,20 @@
 
     <shell:ShellStatusBar Grid.Row="3" />
 
-    <shell:CommandPaletteOverlay Grid.RowSpan="4" Panel.ZIndex="20" Visibility="{Binding Palette.IsOpen, Converter={StaticResource BooleanToVisibility}}" />
+    <shell:CommandPaletteOverlay Grid.RowSpan="4" Panel.ZIndex="20" Visibility="{Binding Palette.IsOpen, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}" />
 
-    <shell:NewItemOverlay Grid.RowSpan="4" Panel.ZIndex="30" Visibility="{Binding IsScaffoldOpen, Converter={StaticResource BooleanToVisibility}}" />
+    <shell:NewItemOverlay Grid.RowSpan="4" Panel.ZIndex="30" Visibility="{Binding IsScaffoldOpen, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}" />
 
-    <shell:FileGroupPickerOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding FileGroups.Picker}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
+    <shell:FileGroupPickerOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding FileGroups.Picker}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}" />
 
-    <debugging:BreakpointSettingsOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding Breakpoints.Settings}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
+    <debugging:BreakpointSettingsOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding Breakpoints.Settings}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}" />
 
-    <shell:ChangeReviewOverlay Grid.RowSpan="4" Panel.ZIndex="40" Visibility="{Binding IsPreviewOpen, Converter={StaticResource BooleanToVisibility}}" />
+    <shell:ChangeReviewOverlay Grid.RowSpan="4" Panel.ZIndex="40" Visibility="{Binding IsPreviewOpen, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}" />
 
-    <shell:AboutOverlay Grid.RowSpan="4" Panel.ZIndex="55" Visibility="{Binding IsAboutOpen, Converter={StaticResource BooleanToVisibility}}" />
+    <shell:AboutOverlay Grid.RowSpan="4" Panel.ZIndex="55" Visibility="{Binding IsAboutOpen, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}" />
 
     <!-- ============================================================ Settings -->
-    <Grid Grid.RowSpan="4" Panel.ZIndex="60" Background="{DynamicResource OverlayBrush}" Visibility="{Binding IsSettingsOpen, Converter={StaticResource BooleanToVisibility}}">
+    <Grid Grid.RowSpan="4" Panel.ZIndex="60" Background="{DynamicResource OverlayBrush}" Visibility="{Binding IsSettingsOpen, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}">
       <Grid.InputBindings>
         <KeyBinding Key="Escape" Command="{Binding CloseSettingsCommand}" />
       </Grid.InputBindings>

@@ -52,7 +52,12 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
     public bool HasError => Error.Length > 0;
     [ObservableProperty] public partial string Notice { get; set; } = "";
     [ObservableProperty] public partial string Endpoint { get; set; } = "";
-    [ObservableProperty] public partial IReadOnlyList<McpProviderItem> Providers { get; set; } = [];
+    private IReadOnlyList<McpProviderItem>? _providers;
+    /// <summary>
+    /// What each provider offers under the permissions in force. Naming a provider's tools means building them, schemas
+    /// included, so the list is made when the page asks for it, and again after a change, rather than at every start.
+    /// </summary>
+    public IReadOnlyList<McpProviderItem> Providers => _providers ??= [.. _controller.Providers.Select(provider => ProviderItem(provider, _controller.Configuration))];
     [ObservableProperty] public partial string Message { get; set; } = "";
     public bool HasActivity => Activity.Count > 0;
     public string RevealLabel => ShowToken ? "Hide" : "Reveal";
@@ -147,7 +152,7 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
         Notice = _controller.TokenWasReplaced ? "The saved token could not be unlocked by this Windows account, so a new one was made. Give it to each client." : "";
         StatusText = IsRunning ? "Running" : IsEnabled ? "Not running" : "Off";
         StatusDetail = IsRunning ? $"Listening on this computer only · {_controller.ToolNames.Count} tools" : IsEnabled ? "The server could not start." : "Nothing is listening. No agent can reach WpfStudio.";
-        Providers = [.. _controller.Providers.Select(provider => ProviderItem(provider, _controller.Configuration))];
+        _providers = null; OnPropertyChanged(nameof(Providers));
         if (Activity.Count == 0) foreach (var entry in _controller.Activity.Recent.Reverse().Take(ShownActivity)) Activity.Add(Item(entry));
         OnPropertyChanged(nameof(HasActivity)); OnPropertyChanged(nameof(TokenText)); OnPropertyChanged(nameof(Setup)); OnPropertyChanged(nameof(SetupPreview));
     }

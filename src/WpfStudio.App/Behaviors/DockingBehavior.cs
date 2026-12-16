@@ -35,6 +35,7 @@ public static class DockingBehavior
         private readonly ShellViewModel shell;
         private readonly Dictionary<string, object> staticContent = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> staticTitles = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, RetainedPane> retainedPanes = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<EditorViewModel> closing = [];
         private byte[]? defaultLayout;
         private object? welcomeContent;
@@ -60,14 +61,14 @@ public static class DockingBehavior
         private void Capture()
         {
             if (defaultLayout is not null) return;
-            // Package and Git workbenches need document-sized space. Retain their
-            // views here so closing/reopening tabs preserves feature state. As content,
-            // a view model would get a new view whenever the layout rebuilds its items.
+            // Package and Git workbenches need document-sized space. Their views are retained
+            // so closing/reopening tabs preserves feature state. As content, a view model
+            // would get a new view whenever the layout rebuilds its items. ContentFor builds a
+            // view when its pane is first placed: building all eight here, while the window
+            // loads, made every start wait for views it might never show.
             foreach (var pane in shell.RetainedPanes)
             {
-                var view = (FrameworkElement)((DataTemplate)manager.FindResource(new DataTemplateKey(pane.Model.GetType()))).LoadContent();
-                view.DataContext = pane.Model;
-                staticContent[pane.ContentId] = view;
+                retainedPanes[pane.ContentId] = pane;
                 staticTitles[pane.ContentId] = pane.Title;
             }
             foreach (var content in manager.Layout.Descendents().OfType<LayoutContent>().Where(x => x.Content is not EditorViewModel && !string.IsNullOrEmpty(x.ContentId)))
@@ -80,6 +81,19 @@ public static class DockingBehavior
             using var stream = new MemoryStream(); new XmlLayoutSerializer(manager).Serialize(stream); defaultLayout = stream.ToArray();
             ApplyTheme(shell.Theme.Palette);
             SynchronizeDocuments();
+        }
+        /// <summary>
+        /// What a pane id shows: a view the layout declares, or a retained pane's view. That one is built the first time
+        /// the id is asked for and is the same object from then on, whether the pane is shown, closed, restored or reset.
+        /// </summary>
+        private bool ContentFor(string id, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out object? content)
+        {
+            if (staticContent.TryGetValue(id, out content)) return true;
+            if (!retainedPanes.TryGetValue(id, out var pane)) return false;
+            var view = (FrameworkElement)((DataTemplate)manager.FindResource(new DataTemplateKey(pane.Model.GetType()))).LoadContent();
+            view.DataContext = pane.Model;
+            staticContent[pane.ContentId] = content = view;
+            return true;
         }
         private void ApplyTheme(Palette palette)
         {
@@ -170,7 +184,7 @@ public static class DockingBehavior
             {
                 Capture();
                 var document = manager.Layout.Descendents().OfType<LayoutDocument>().FirstOrDefault(d => d.ContentId == id);
-                if (document == null && manager.Layout.Descendents().OfType<LayoutDocumentPane>().FirstOrDefault() is { } pane && staticContent.TryGetValue(id, out var workbench))
+                if (document == null && manager.Layout.Descendents().OfType<LayoutDocumentPane>().FirstOrDefault() is { } pane && ContentFor(id, out var workbench))
                 {
                     document = new LayoutDocument { ContentId = id, Title = staticTitles[id], Content = workbench, CanClose = true };
                     pane.Children.Add(document);
@@ -179,7 +193,7 @@ public static class DockingBehavior
                 return;
             }
             var tool = manager.Layout.Descendents().OfType<LayoutAnchorable>().Concat(manager.Layout.Hidden).FirstOrDefault(x => x.ContentId == id);
-            if (tool is null && staticContent.TryGetValue(id, out var content))
+            if (tool is null && ContentFor(id, out var content))
             {
                 tool = new LayoutAnchorable { ContentId = id, Content = content, Title = staticTitles[id], CanClose = false };
                 if (id is Workbenches.Designer or Workbenches.LiveInspection && manager.Layout.Descendents().OfType<LayoutAnchorable>()
@@ -238,7 +252,7 @@ public static class DockingBehavior
                     if (id == Workbenches.Welcome && shell.Documents.Count > 0) { args.Cancel = true; return; }
                     var editor = shell.Documents.FirstOrDefault(x => string.Equals(x.ContentId, id, StringComparison.OrdinalIgnoreCase));
                     if (editor is not null) args.Content = editor;
-                    else if (id is not null && staticContent.TryGetValue(id, out var content)) args.Content = content;
+                    else if (id is not null && ContentFor(id, out var content)) args.Content = content;
                     else { args.Content = null!; args.Cancel = true; }
                 };
                 serializer.Deserialize(stream);
