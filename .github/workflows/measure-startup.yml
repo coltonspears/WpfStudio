@@ -1,21 +1,21 @@
 name: Measure startup (temporary)
 
-# TEMPORARY, removed before this branch is merged. Publishes the package twice, from a base commit and from this branch,
-# starts each several times with tools/Measure-Startup.ps1, and records one start with the application's own trace
+# TEMPORARY, removed before this branch is merged. Publishes the package from this branch and from the commits it is
+# compared with, starts each several times with tools/Measure-Startup.ps1, and records one start with the application's own trace
 # profiler. The recording is written into the job log as text, because that is the only thing a session without access
 # to the artifact store can read back.
 on:
   workflow_dispatch:
     inputs:
       base:
-        description: The commit "Before" is published from, or none to publish this branch only.
-        default: origin/main
+        description: Packages to compare this branch with, as Name=commit separated by commas, or none.
+        default: Main=origin/main,Marks=d30b3d5
       rounds:
         description: Starts of each package.
         default: '9'
       record:
-        description: Packages to record a start of, separated by commas (After, Before), or none.
-        default: After
+        description: Packages to record a start of, separated by commas (After or a name from base), or none.
+        default: Marks,After
   push:
     branches: ['claude/awesome-ritchie-6u0owo']
     paths: ['.github/workflows/measure-startup.yml']
@@ -30,9 +30,9 @@ concurrency:
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
-  BASE: ${{ github.event_name == 'workflow_dispatch' && inputs.base || 'origin/main' }}
+  BASE: ${{ github.event_name == 'workflow_dispatch' && inputs.base || 'Main=origin/main,Marks=d30b3d5' }}
   ROUNDS: ${{ inputs.rounds || '9' }}
-  RECORD: ${{ inputs.record || 'After' }}
+  RECORD: ${{ inputs.record || 'Marks,After' }}
 
 jobs:
   measure:
@@ -64,20 +64,21 @@ jobs:
         shell: pwsh
         run: ./tools/Set-DesktopSize.ps1 -Width 1920 -Height 1080
 
-      - name: Publish Before and After
+      - name: Publish each package
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Path artifacts -Force | Out-Null
-          if ($env:BASE -ne 'none') {
+          foreach ($base in ($env:BASE -split ',' | ForEach-Object Trim | Where-Object { $_ -and $_ -ne 'none' })) {
+              $name, $commit = $base -split '=', 2
               $watch = [Diagnostics.Stopwatch]::StartNew()
-              $worktree = Join-Path $env:RUNNER_TEMP 'base'
-              git worktree add --detach $worktree $env:BASE
-              if ($LASTEXITCODE -ne 0) { throw "Could not check out $env:BASE." }
-              "Before is $(git -C $worktree rev-parse HEAD): $(git -C $worktree log -1 --format=%s)"
+              $worktree = Join-Path $env:RUNNER_TEMP "base-$name"
+              git worktree add --detach $worktree $commit
+              if ($LASTEXITCODE -ne 0) { throw "Could not check out $commit." }
+              "$name is $(git -C $worktree rev-parse HEAD): $(git -C $worktree log -1 --format=%s)"
               & (Join-Path $worktree 'tools/Publish.ps1') -SkipTests
-              Move-Item -LiteralPath (Join-Path $worktree 'artifacts/WpfStudio') -Destination artifacts/Before
-              "published Before in $([int]$watch.Elapsed.TotalSeconds) s"
+              Move-Item -LiteralPath (Join-Path $worktree 'artifacts/WpfStudio') -Destination "artifacts/$name"
+              "published $name in $([int]$watch.Elapsed.TotalSeconds) s"
           }
           $watch = [Diagnostics.Stopwatch]::StartNew()
           "After is $(git rev-parse HEAD): $(git log -1 --format=%s)"
@@ -89,7 +90,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $packages = @(if ($env:BASE -ne 'none') { 'Before=artifacts/Before' }) + 'After=artifacts/After'
+          $packages = @($env:BASE -split ',' | ForEach-Object Trim | Where-Object { $_ -and $_ -ne 'none' } | ForEach-Object { $name = ($_ -split '=', 2)[0]; "$name=artifacts/$name" }) + 'After=artifacts/After'
           ./tools/Measure-Startup.ps1 -Package $packages -Rounds ([int]$env:ROUNDS) -OutputPath artifacts/startup.json
           Get-Content artifacts/startup.json -Raw
 
