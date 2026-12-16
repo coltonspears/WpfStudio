@@ -110,6 +110,38 @@ public sealed class PreviewDependencyCatalogTests : IDisposable
         Assert.DoesNotContain(nested, catalog.Inputs);
         Assert.Equal([library], PreviewDependencyCatalog.Libraries(vendor));
         Assert.Empty(PreviewDependencyCatalog.Libraries(Path.Combine(_root, "absent")));
+        Assert.Empty(PreviewDependencyCatalog.Satellites(Path.Combine(_root, "absent")));
+    }
+
+    [Fact]
+    public void ARebuiltSatelliteInASymbolDirectorysCultureFolderChangesTheFingerprint()
+    {
+        string vendor = Directory.CreateDirectory(Path.Combine(_root, "vendor")).FullName;
+        File.WriteAllText(Path.Combine(vendor, "Vendor.dll"), "built");
+        // The host takes Vendor.resources.dll from fr and pt-BR with Vendor.dll. A folder that is no culture's is none of its business.
+        string french = Path.Combine(Directory.CreateDirectory(Path.Combine(vendor, "fr")).FullName, "Vendor.resources.dll");
+        string brazilian = Path.Combine(Directory.CreateDirectory(Path.Combine(vendor, "pt-BR")).FullName, "Vendor.resources.dll");
+        string samples = Path.Combine(Directory.CreateDirectory(Path.Combine(vendor, "samples")).FullName, "Sample.resources.dll");
+        string code = Path.Combine(vendor, "fr", "NotASatellite.dll");
+        foreach (string file in new[] { french, brazilian, samples, code }) File.WriteAllText(file, "built");
+        var request = Fixture() with { SymbolDirectories = [vendor] };
+
+        var catalog = PreviewDependencyCatalog.Read(request);
+        Assert.Contains(french, catalog.Inputs);
+        Assert.Contains(brazilian, catalog.Inputs);
+        Assert.DoesNotContain(samples, catalog.Inputs);
+        Assert.DoesNotContain(code, catalog.Inputs);
+        Assert.Equal(new[] { french, brazilian }.Order(), PreviewDependencyCatalog.Satellites(vendor).Order());
+
+        string fingerprint = catalog.Fingerprint();
+        File.WriteAllText(french, "built again, and longer");
+        string rebuilt = PreviewDependencyCatalog.Read(request).Fingerprint();
+        Assert.NotEqual(fingerprint, rebuilt);
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(vendor, "de")).FullName, "Vendor.resources.dll"), "added");
+        string added = PreviewDependencyCatalog.Read(request).Fingerprint();
+        Assert.NotEqual(rebuilt, added);
+        File.Delete(brazilian);
+        Assert.NotEqual(added, PreviewDependencyCatalog.Read(request).Fingerprint());
     }
 
     [Fact]

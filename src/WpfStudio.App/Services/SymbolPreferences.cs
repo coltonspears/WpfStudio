@@ -96,10 +96,14 @@ public sealed partial class SymbolPreferences(IFileDialogService files) : Observ
     /// </summary>
     public async Task RefreshAsync()
     {
+        int look = Interlocked.Increment(ref _looks);
         var entries = Directories.ToArray();
         var missing = await Task.Run(() => entries.Select(entry => !Directory.Exists(entry.Path)).ToArray());
+        // An earlier look that took longer, on a drive that was slow to answer, must not undo what a later one found.
+        if (look != Volatile.Read(ref _looks)) return;
         for (int index = 0; index < entries.Length; index++) entries[index].IsMissing = missing[index];
     }
+    private int _looks;
 
     private void ListChanged()
     {

@@ -60,6 +60,9 @@ internal sealed partial class PreviewAssemblyResolver
         return null;
     }
 
+    // A native library goes through ResolveNative below, which stages it like a managed one and records where it came from.
+    private static IReadOnlyList<KeyValuePair<string, string>> NativeLoadsFromSymbolDirectories() => [];
+
     private IntPtr ResolveNative(Assembly assembly, string name)
     {
         if (!IsShadowPath(assembly.Location)) return IntPtr.Zero;

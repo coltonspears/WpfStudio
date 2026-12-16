@@ -55,7 +55,7 @@ internal sealed record PreviewDependencyCatalog(IReadOnlyList<PreviewDependencyA
         // So must one in a symbol directory, which the host may have loaded from, or will find there now.
         var symbols = SymbolDirectories(request);
         foreach (string directory in symbols)
-            foreach (string file in Libraries(directory)) inputs.Add(file);
+            foreach (string file in Libraries(directory).Concat(Satellites(directory))) inputs.Add(file);
         return new(selected.Values.Select(item => item.Asset).ToArray(), inputs.ToArray(), symbols);
     }
 
@@ -86,6 +86,27 @@ internal sealed record PreviewDependencyCatalog(IReadOnlyList<PreviewDependencyA
     {
         try { return Directory.EnumerateFiles(directory, "*.dll").Take(2_000).ToArray(); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return []; }
+    }
+
+    /// <summary>
+    /// The satellite resource assemblies in a folder's culture subfolders, which the host takes from there along with
+    /// the library they belong to. Only subfolders named like a culture are read, so a folder of installed products is not walked.
+    /// </summary>
+    public static IReadOnlyList<string> Satellites(string directory)
+    {
+        try
+        {
+            return Directory.EnumerateDirectories(directory).Where(folder => IsCultureName(Path.GetFileName(folder))).Take(256)
+                .SelectMany(folder => Directory.EnumerateFiles(folder, "*.resources.dll").Take(2_000)).Take(4_000).ToArray();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return []; }
+    }
+
+    // "fr", "pt-BR", "zh-Hans", "sr-Cyrl-RS", "es-419": a language of two or three letters, then subtags.
+    private static bool IsCultureName(string name)
+    {
+        int language = name.IndexOf('-') is var dash and >= 0 ? dash : name.Length;
+        return language is 2 or 3 && name.Length <= 24 && name.Take(language).All(char.IsLetter) && name.All(character => char.IsLetterOrDigit(character) || character == '-');
     }
 
     // The settings file can be edited by hand, and .NET Framework throws for characters .NET accepts in a path.

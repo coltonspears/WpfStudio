@@ -41,6 +41,32 @@ internal sealed partial class PreviewAssemblyResolver
         Environment.SetEnvironmentVariable("PATH", path);
     }
 
+    /// <summary>
+    /// The native libraries Windows loaded from a symbol directory, each with its folder. Its loader finds them on the
+    /// search path without asking this resolver, so they can only be read back from the modules the process holds.
+    /// </summary>
+    private IReadOnlyList<KeyValuePair<string, string>> NativeLoadsFromSymbolDirectories()
+    {
+        var loads = new List<KeyValuePair<string, string>>();
+        if (_symbolDirectories.Count == 0) return loads;
+        try
+        {
+            using var process = System.Diagnostics.Process.GetCurrentProcess();
+            foreach (System.Diagnostics.ProcessModule module in process.Modules)
+            {
+                string directory = Path.GetDirectoryName(module.FileName);
+                if (directory is not null && _symbolDirectories.Contains(directory, StringComparer.OrdinalIgnoreCase))
+                    loads.Add(new KeyValuePair<string, string>(Path.GetFileName(module.FileName), directory));
+            }
+            return loads;
+        }
+        // Other threads load and unload modules while the list is read, and it can fail part-way. The next render reads it again.
+        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException or ArgumentException)
+        {
+            return loads;
+        }
+    }
+
     private Assembly? Resolve(object? sender, ResolveEventArgs arguments)
     {
         var name = new AssemblyName(arguments.Name);
