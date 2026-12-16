@@ -21,6 +21,8 @@ public sealed record StudioSettings
     public DebuggingSettings Debugging { get; init; } = new();
     /// <summary>The proxy for outgoing HTTP requests: the API client, the DevOps workbench, ColtonGPT and .NET runtime downloads.</summary>
     public Net.NetworkSettings Network { get; init; } = new();
+    /// <summary>Folders searched for assemblies a project's own output and references do not provide, such as by the XAML designer.</summary>
+    public SymbolSettings Symbols { get; init; } = new();
 }
 
 /// <summary>How the debugger treats programs WpfStudio launches. The defaults are the adapter's own.</summary>

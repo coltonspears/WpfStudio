@@ -14,7 +14,10 @@ namespace WpfStudio.PreviewDependencies;
 // Compiled into both sides of the preview transport: discovery and restart
 // invalidation must use the same built runtime graph, not compiler references.
 internal sealed record PreviewDependencyAsset(string Source, string RelativePath, bool Native);
-internal sealed record PreviewDependencyCatalog(IReadOnlyList<PreviewDependencyAsset> Assets, IReadOnlyList<string> Inputs)
+/// <param name="Assets">The libraries to stage beside the build output.</param>
+/// <param name="Inputs">The files whose size and time decide whether the preview process is still current.</param>
+/// <param name="SymbolPath">The symbol directories as searched. Their order decides which copy of a library loads, so a change to it replaces the process too.</param>
+internal sealed record PreviewDependencyCatalog(IReadOnlyList<PreviewDependencyAsset> Assets, IReadOnlyList<string> Inputs, IReadOnlyList<string>? SymbolPath = null)
 {
     public static PreviewDependencyCatalog Read(PreviewRequest request)
     {
@@ -49,13 +52,74 @@ internal sealed record PreviewDependencyCatalog(IReadOnlyList<PreviewDependencyA
         // A rebuilt or newly added assembly in a HintPath folder must restart the preview like an output change.
         foreach (string directory in SearchDirectories(request))
             foreach (string file in Directory.EnumerateFiles(directory, "*.dll").Take(2_000)) inputs.Add(file);
-        return new(selected.Values.Select(item => item.Asset).ToArray(), inputs.ToArray());
+        // So must one in a symbol directory, which the host may have loaded from, or will find there now.
+        var symbols = SymbolDirectories(request);
+        foreach (string directory in symbols)
+            foreach (string file in Libraries(directory).Concat(Satellites(directory))) inputs.Add(file);
+        return new(selected.Values.Select(item => item.Asset).ToArray(), inputs.ToArray(), symbols);
     }
 
     /// <summary>Existing local folders MSBuild resolved HintPath references from; the host searches them for late loads.</summary>
     public static IReadOnlyList<string> SearchDirectories(PreviewRequest request) =>
         (request.References?.SearchDirectories ?? []).Where(IsLocalAbsolute).Select(Path.GetFullPath).Where(Directory.Exists)
             .Distinct(StringComparer.OrdinalIgnoreCase).Take(64).ToArray();
+
+    /// <summary>
+    /// Existing local folders from Settings › Symbol directories, in the user's order, without those a HintPath already
+    /// names. The host searches them last, for an assembly nothing of the project's own provides.
+    /// </summary>
+    public static IReadOnlyList<string> SymbolDirectories(PreviewRequest request)
+    {
+        if (request.SymbolDirectories is not { Count: > 0 } listed) return [];
+        var seen = new HashSet<string>(SearchDirectories(request), StringComparer.OrdinalIgnoreCase);
+        var directories = new List<string>();
+        foreach (string? entry in listed)
+        {
+            if (directories.Count == 32) break;
+            if (TryLocalDirectory(entry, out string directory) && seen.Add(directory) && Directory.Exists(directory)) directories.Add(directory);
+        }
+        return directories;
+    }
+
+    /// <summary>The DLLs directly in a folder, as far as they are counted. None for a folder that cannot be read: a setting must not stop every preview.</summary>
+    public static IReadOnlyList<string> Libraries(string directory)
+    {
+        try { return Directory.EnumerateFiles(directory, "*.dll").Take(2_000).ToArray(); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return []; }
+    }
+
+    /// <summary>
+    /// The satellite resource assemblies in a folder's culture subfolders, which the host takes from there along with
+    /// the library they belong to. Only subfolders named like a culture are read, so a folder of installed products is not walked.
+    /// </summary>
+    public static IReadOnlyList<string> Satellites(string directory)
+    {
+        try
+        {
+            return Directory.EnumerateDirectories(directory).Where(folder => IsCultureName(Path.GetFileName(folder))).Take(256)
+                .SelectMany(folder => Directory.EnumerateFiles(folder, "*.resources.dll").Take(2_000)).Take(4_000).ToArray();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return []; }
+    }
+
+    // "fr", "pt-BR", "zh-Hans", "sr-Cyrl-RS", "es-419": a language of two or three letters, then subtags.
+    private static bool IsCultureName(string name)
+    {
+        int language = name.IndexOf('-') is var dash and >= 0 ? dash : name.Length;
+        return language is 2 or 3 && name.Length <= 24 && name.Take(language).All(char.IsLetter) && name.All(character => char.IsLetterOrDigit(character) || character == '-');
+    }
+
+    // The settings file can be edited by hand, and .NET Framework throws for characters .NET accepts in a path.
+    private static bool TryLocalDirectory(string? path, out string directory)
+    {
+        directory = "";
+        if (string.IsNullOrWhiteSpace(path) || !IsLocalAbsolute(path!)) return false;
+        try { directory = Path.GetFullPath(path!); }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
+        // Without the separator a drive's root would name the drive's current folder instead.
+        if (directory.Length > Path.GetPathRoot(directory)!.Length) directory = directory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return true;
+    }
 
     // Network shares are refused like the preview assembly itself; copy such libraries into a local folder.
     private static bool IsLocalAbsolute(string path) => Path.IsPathFullyQualified(path) && !path.StartsWith(@"\\", StringComparison.Ordinal) && !path.StartsWith("//", StringComparison.Ordinal);
@@ -161,6 +225,8 @@ internal sealed record PreviewDependencyCatalog(IReadOnlyList<PreviewDependencyA
             var file = new FileInfo(path);
             hash.AppendData(Encoding.UTF8.GetBytes(path + "\0" + (file.Exists ? $"{file.Length}:{file.LastWriteTimeUtc.Ticks}" : "missing") + "\n"));
         }
+        // In their own order, unlike the inputs: moving a folder up changes which copy of a library is found first.
+        foreach (string directory in SymbolPath ?? []) hash.AppendData(Encoding.UTF8.GetBytes("symbols\0" + directory + "\n"));
         return Convert.ToHexString(hash.GetHashAndReset());
     }
 

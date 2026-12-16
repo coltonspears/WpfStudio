@@ -23,6 +23,12 @@ public static class ReleaseNoteCatalog
             "In a XAML Grid, Ctrl+. inserts or removes rows and columns and renumbers the cells. Cells outside their Grid and unused namespace aliases are pointed out, and a missing xmlns can be added from the type that needs it.",
             "The marker bar and the postfix templates can be turned off in Settings > Text editor.",
         ]),
+        new("Unreleased", "Symbol directories for the designer",
+        [
+            "Settings > Symbol directories lists folders the XAML designer searches for assemblies that a project's build output and references do not provide, such as a vendor library installed outside the solution.",
+            "The folders are searched last and in the order listed, so nothing in them replaces a library the build provides. A preview's diagnostics name every library it took from one.",
+            "An open preview follows a change to the list. The debugger does not use these folders: it reads PDB files from beside each assembly.",
+        ]),
         new("Unreleased", "A quicker start",
         [
             "WpfStudio, the designer's preview host and the profiling worker are now compiled ahead of time, as the language worker already was, so they no longer compile their own code each time they start. A published package shows its window about a tenth sooner.",

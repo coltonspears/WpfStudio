@@ -38,11 +38,30 @@ Ordinary relative dictionary sources still resolve beside the authored XAML. The
 
 After rebuilding a dependency, choose **Refresh**. The next render checks output files, runtime manifests, restore metadata and the selected package files, and replaces the preview process when those inputs change. This also happens during the next live source render. Ordinary XAML edits reuse a healthy process. Loaded libraries come from the temporary copy so project outputs and package files remain available to rebuild or restore.
 
-If a runtime package is absent from both the output and the recorded package folders, its diagnostic names the missing dependency and expected location. Restore and rebuild the selected project, then refresh. The designer does not search arbitrary solution outputs or silently substitute another package version. The same diagnostic is shown when a library is missing from the output, the HintPath folders and the package cache.
+If a runtime package is absent from both the output and the recorded package folders, its diagnostic names the missing dependency and expected location. Restore and rebuild the selected project, then refresh. The designer does not search arbitrary solution outputs or silently substitute another package version. The same diagnostic is shown when a library is missing from the output, the HintPath folders and the package cache. A folder listed under [Symbol directories](#symbol-directories) is searched before that diagnostic is shown.
 
 Ordinary source previews also load the built `App.xaml` resource dictionary by default, including merged theme dictionaries. The current view remains source-loaded, while application resources come from the last build; rebuild after editing those resources. **App resources** in preview settings changes or clears that path. A library without a compiled application resource can still render its own resources. Source Windows retain their real Window ancestry for attached behaviors and relative bindings.
 
 This covers builds with local outputs inside the selected project directory. Application startup and dependency-injection setup are not executed. For a view whose DataContext normally comes from startup, supply [preview scenario data](xaml-preview-scenarios.md).
+
+## Symbol directories
+
+Some libraries are in no project file at all: a vendor suite installed outside the solution, a plugin a control loads by name, or the output of a project that this one's build does not copy. **Settings > Symbol directories** lists folders the designer searches for such assemblies. The list is saved with WpfStudio's settings and applies to every solution.
+
+The folders are searched last, from the top of the list, and only for an assembly that the build output, the staged packages and references, and the HintPath folders do not have. A library the build provides is therefore never replaced by a copy from one of them. From a listed folder the preview loads:
+
+- An assembly that project code, XAML or another library asks for by name, and its satellite resource assembly from a culture subfolder.
+- A library that declares a URL namespace with `[XmlnsDefinition]` when no referenced library declares that namespace.
+- A native DLL that a library in the preview imports.
+- A dependency the build recorded that is missing from where it belongs.
+
+Other subfolders are not searched. Up to 32 folders are used, network shares are refused as they are for HintPath folders, and a folder that does not exist is skipped until it does.
+
+A library taken from a symbol directory is one the project would not find when it runs. Every render that uses one says so in its diagnostics, for example `Loaded Vendor.Core.dll from symbol directory C:\Libraries\Vendor`, and a render that fails for a missing assembly names the folders that were searched.
+
+Changing the list, or rebuilding, adding or removing a DLL in a listed folder or a satellite in one of its culture subfolders, replaces the preview process on the next render. An open live preview renders again by itself; a paused one waits for **Refresh**.
+
+The list is for the designer's preview. Completion and diagnostics in the editor still come from the project's references, so a type only a symbol directory provides can preview without being offered by completion; reference its library from the project to get both. The debugger does not use the list: it reads each PDB file from beside its assembly.
 
 ## .NET Framework projects
 
@@ -62,7 +81,7 @@ The preview's own libraries stay out of the project's way, so a project can use 
 Known limits:
 
 - A class library built for AnyCPU previews in a 64-bit process even when the application using it runs in 32 bits. If it needs 32-bit native libraries, preview from the application's project.
-- Assemblies the build did not copy must be in the GAC. A project built against a DevExpress version that is no longer installed, with only its themes left in the GAC at the time, reports the missing theme assembly until it is rebuilt or that version is reinstalled.
+- Assemblies the build did not copy must be in the GAC, a HintPath folder or a [symbol directory](#symbol-directories). A project built against a DevExpress version that is no longer installed, with only its themes left in the GAC at the time, reports the missing theme assembly until it is rebuilt or that version is reinstalled.
 - WPF on .NET Framework has no `BindingDiagnostics.BindingFailed` event, so the **Bindings** panel has the binding's status and path and the WPF trace, but not the per-failure evidence .NET provides.
 - This is process isolation, not a security sandbox: constructors and converters of the project still run on your machine.
 
