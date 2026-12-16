@@ -86,7 +86,7 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
         try
         {
             var result = await vm.CompleteAsync(caret, token);
-            if (token.IsCancellationRequested || vm != owner.ViewModel || version != vm.State.Version || caret != owner.CaretOffset || result.Items.Count == 0 || !owner.IsKeyboardFocusWithin
+            if (token.IsCancellationRequested || vm != owner.ViewModel || version != vm.State.Version || caret != owner.CaretOffset || !HasEntries(vm, result, caret) || !owner.IsKeyboardFocusWithin
                 || vm.IsXaml && contextRevision != vm.XamlContextRevision) return;
             _window?.Close();
             var end = vm.State.Extension == ".xaml" ? Math.Clamp(result.Start + result.Length, caret, owner.Document.TextLength) : caret;
@@ -124,9 +124,19 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
         catch (Exception ex) { if (vm == owner.ViewModel) vm.LanguageStatus = ex.Message; }
     }
 
+    private static IReadOnlyList<PostfixTemplate> Templates(EditorViewModel vm, CompletionResult result) => vm.Preferences?.PostfixTemplates != false ? result.Postfix?.Items ?? [] : [];
+
+    /// <summary>Whether a list would show anything. Once <c>orders.foreach</c> is typed out no member matches any more, but the template does.</summary>
+    private bool HasEntries(EditorViewModel vm, CompletionResult result, int caret)
+    {
+        if (result.Items.Count > 0) return true;
+        var typed = result.Start < caret ? owner.Document.GetText(result.Start, caret - result.Start) : "";
+        return Templates(vm, result).Any(template => template.Name.Contains(typed, StringComparison.OrdinalIgnoreCase));
+    }
+
     private void Fill(CompletionList list, EditorViewModel vm, CompletionResult result, long contextRevision)
     {
-        var templates = vm.Preferences?.PostfixTemplates != false ? result.Postfix?.Items ?? [] : [];
+        var templates = Templates(vm, result);
         var named = templates.Select(template => template.Name).ToHashSet(StringComparer.Ordinal);
         foreach (var item in result.Items)
             // Roslyn offers a few of the same templates itself, but as plain text whose names cannot be tabbed through and changed.

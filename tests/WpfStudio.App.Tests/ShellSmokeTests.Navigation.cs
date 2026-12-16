@@ -54,6 +54,19 @@ public sealed partial class ShellSmokeTests
             // The template's name field is active; Escape leaves it as the person would.
             foreach (var open in Application.Current.Windows.OfType<CompletionWindow>().ToArray()) open.Close();
 
+            // --- A template typed out in full matches no member any more, and is still offered.
+            document.State.Content = original;
+            await Idle();
+            editor.Document.Insert(line, "Count.cas\r\n        ");
+            editor.CaretOffset = line + "Count.cas".Length;
+            await SettleAsync(document);
+            Assert.Empty((await document.CompleteAsync(editor.CaretOffset)).Items);
+            Keyboard.Focus(editor.TextArea);
+            editor.TextArea.PerformTextInput("t");
+            popup = await PopupAsync();
+            Assert.Equal("cast", ((ICompletionData)popup.CompletionList.SelectedItem).Text);
+            popup.Close();
+
             // --- A problem and the changed lines show on the bar, and the next problem is one command away.
             document.State.Content = original.Replace("Count++; // Set", "Count++; missing(); // Set", StringComparison.Ordinal).Replace("await Task.Delay(200", "await Task.Delay(300", StringComparison.Ordinal);
             await UntilAsync(() => document.Diagnostics.Any(diagnostic => diagnostic.Severity == "Error" && diagnostic.Message.Contains("'missing'", StringComparison.Ordinal)), "the error to be found");

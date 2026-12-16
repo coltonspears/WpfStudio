@@ -118,11 +118,6 @@ public sealed partial class WorkspaceEngine
                 try { await CheckProjectAsync(project, token).ConfigureAwait(false); }
                 // The project changed again meanwhile, and is still due.
                 catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
-                catch (Exception exception) when (exception is not OperationCanceledException)
-                {
-                    Console.Error.WriteLine("Project errors: " + exception.Message);
-                    lock (_gate) if (!token.IsCancellationRequested) _projectDiagnostics.Due.Remove(project);
-                }
             }
             // The last project's result was announced while it still counted as under way.
             ProjectErrorsChanged?.Invoke(this, EventArgs.Empty);
@@ -193,6 +188,18 @@ public sealed partial class WorkspaceEngine
             if (CurrentSolution?.GetProject(id) is not { } current || !_projectDiagnostics.Due.TryGetValue(id, out mark)) return;
             project = current;
         }
+        try { await CheckProjectAsync(project, mark, token).ConfigureAwait(false); }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Console.Error.WriteLine("Project errors: " + exception.Message);
+            // Trying the same again would fail the same way. An edit that came meanwhile is something else, and stays due.
+            lock (_gate) if (!token.IsCancellationRequested && _projectDiagnostics.Due.TryGetValue(id, out var latest) && latest == mark) _projectDiagnostics.Due.Remove(id);
+        }
+    }
+
+    private async Task CheckProjectAsync(Project project, long mark, CancellationToken token)
+    {
+        var id = project.Id;
         var compilation = await project.GetCompilationAsync(token).ConfigureAwait(false);
         Task finished;
         lock (_gate)
