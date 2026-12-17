@@ -104,6 +104,45 @@ public sealed class CodingAgentTests
         finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
     }
 
+    [Fact]
+    public async Task ASettingsFileThatCouldNotBeReadIsCopiedBesideItBeforeItIsReplaced()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "wpfstudio-agents-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var path = Path.Combine(directory, AgentSettingsStore.FileName);
+            // A hand edit with one trailing comma, which JSON does not allow.
+            const string Damaged = "{ \"Agents\": [ { \"Id\": \"mine\", \"Name\": \"Mine\", \"Command\": \"mine.exe\" }, ] }";
+            await File.WriteAllTextAsync(path, Damaged);
+            var store = new AgentSettingsStore(directory);
+            var (settings, problem) = await store.ReadAsync();
+            Assert.Empty(settings.Agents);
+            Assert.False(string.IsNullOrEmpty(problem));
+
+            await store.SaveAsync(settings with { ConnectToTools = false });
+
+            Assert.Equal(path + ".bak", store.Copy);
+            Assert.Equal(Damaged, await File.ReadAllTextAsync(path + ".bak"));
+            Assert.Null((await store.ReadAsync()).Problem);
+            Assert.False((await store.LoadAsync()).ConnectToTools);
+            // The copy is made once: later saves replace only the settings file.
+            await store.SaveAsync(settings);
+            Assert.Equal(Damaged, await File.ReadAllTextAsync(path + ".bak"));
+            Assert.Equal(2, Directory.GetFiles(directory).Length);
+
+            // A copy kept from an earlier time is not overwritten by a new one.
+            await File.WriteAllTextAsync(path, "{ also damaged");
+            var again = new AgentSettingsStore(directory);
+            Assert.NotNull((await again.ReadAsync()).Problem);
+            await again.SaveAsync(new());
+            Assert.Equal(Path.Combine(directory, "agents.json.2.bak"), again.Copy);
+            Assert.Equal(Damaged, await File.ReadAllTextAsync(path + ".bak"));
+            Assert.Equal("{ also damaged", await File.ReadAllTextAsync(Path.Combine(directory, "agents.json.2.bak")));
+        }
+        finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+    }
+
     // ---- detection ----
 
     [Fact]
@@ -179,7 +218,8 @@ public sealed class CodingAgentTests
         Assert.Equal($"--mcp-config \"{file}\"", launch.Arguments);
         Assert.Equal(Workspace, launch.WorkingDirectory);
         Assert.True(launch.NeedsConfigFile);
-        Assert.Equal((Url, Token), (launch.Environment[AgentCatalog.UrlVariable], launch.Environment[AgentCatalog.TokenVariable]));
+        // Claude Code reads the server from the file, so neither its process nor what it starts gets the token in its environment.
+        Assert.Empty(launch.Environment);
         Assert.Equal($"claude --mcp-config \"{file}\"", launch.DisplayCommand);
     }
 
@@ -203,6 +243,34 @@ public sealed class CodingAgentTests
     }
 
     [Fact]
+    public void OnlyAnAgentThatReadsTheVariablesGetsThem()
+    {
+        string Program(CodingAgent agent) => Path.Combine(Root, "bin", agent.Command + ".exe");
+        IReadOnlyDictionary<string, string> Variables(CodingAgent agent) => AgentCommandLine.Create(agent, Program(agent), Workspace, Connection(), CommandProcessor, Home).Environment;
+
+        // Codex names the token's variable in its arguments; an agent of the user's own has no other way to the server.
+        Assert.Equal(["codex"], AgentCatalog.BuiltIn.Where(agent => Variables(agent).Count > 0).Select(agent => agent.Id));
+        var mine = new CodingAgent { Id = "mine", Name = "Mine", Command = "mine", IsCustom = true };
+        Assert.Equal((Url, Token), (Variables(mine)[AgentCatalog.UrlVariable], Variables(mine)[AgentCatalog.TokenVariable]));
+        // A built-in agent whose arguments were changed to use one gets both, whatever the letter case.
+        var gemini = Agent("gemini") with { Arguments = "--header \"Authorization: Bearer %wpfstudio_mcp_token%\"" };
+        Assert.Equal(2, Variables(gemini).Count);
+        Assert.Equal(2, Variables(Agent("claude") with { Command = "run-with-env WPFSTUDIO_MCP_URL claude" }).Count);
+        // Not connected: nobody gets them.
+        Assert.Empty(AgentCommandLine.Create(mine, Program(mine), Workspace, null, CommandProcessor, Home).Environment);
+    }
+
+    [Fact]
+    public void EachProcessHasItsOwnConnectionFileAndOnlyLeftoversAreDeleted()
+    {
+        Assert.Equal("agent-mcp-4242.json", AgentConnectionFileName.For(4242));
+        string[] names = ["agent-mcp.json", "agent-mcp-10.json", "agent-mcp-11.json", "AGENT-MCP-12.JSON", "agent-mcp-x.json", "agent-mcp-13.json.tmp", "agents.json", "agent-mcp--1.json"];
+        // 10 is this process, 11 still runs (another window), 12 has ended.
+        var leftovers = AgentConnectionFileName.Leftovers(names, 10, id => id == 11);
+        Assert.Equal(["agent-mcp.json", "agent-mcp-10.json", "AGENT-MCP-12.JSON"], leftovers);
+    }
+
+    [Fact]
     public void TheTokenNeverReachesACommandLine()
     {
         foreach (var agent in AgentCatalog.BuiltIn)
@@ -211,7 +279,7 @@ public sealed class CodingAgentTests
                 var launch = AgentCommandLine.Create(agent, program, Workspace, Connection(), CommandProcessor, Home);
                 Assert.DoesNotContain(Token, launch.Arguments, StringComparison.Ordinal);
                 Assert.DoesNotContain(Token, launch.DisplayCommand, StringComparison.Ordinal);
-                Assert.Equal(Token, launch.Environment[AgentCatalog.TokenVariable]);
+                Assert.Equal(agent.Id == AgentCatalog.Codex ? Token : null, launch.Environment.GetValueOrDefault(AgentCatalog.TokenVariable));
             }
         Assert.DoesNotContain(AgentCommandLine.Placeholders, name => name.Contains("token", StringComparison.OrdinalIgnoreCase));
     }

@@ -103,7 +103,7 @@ public static class AgentCommandLine
         };
         var arguments = Expand(template, values, batch).Trim();
         var environment = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        if (connection is not null)
+        if (connection is not null && ReadsVariables(agent))
         {
             environment[AgentCatalog.UrlVariable] = connection.Url;
             environment[AgentCatalog.TokenVariable] = connection.Token;
@@ -115,6 +115,18 @@ public static class AgentCommandLine
             ? new(commandProcessor, "/d /s /c \"" + (Quote(program, always: true) + " " + arguments).Trim() + "\"", workingDirectory, environment, display, needsFile)
             : new(program, arguments, workingDirectory, environment, display, needsFile);
     }
+
+    /// <summary>
+    /// Whether a connected session of <paramref name="agent"/> is given <see cref="AgentCatalog.UrlVariable"/> and
+    /// <see cref="AgentCatalog.TokenVariable"/>. Every program the agent starts inherits them, build scripts and package
+    /// installs included, so only an agent that reads them gets them: Codex, whose arguments name the token's variable;
+    /// an agent of the user's own, whose program may read them without saying so; and any agent whose program or arguments
+    /// name either one. Claude Code reads its file and Cursor its own configuration, so they do not get them.
+    /// </summary>
+    public static bool ReadsVariables(CodingAgent agent) =>
+        agent.IsCustom || agent.Wiring == AgentToolWiring.Arguments
+        || ((string[])[agent.Command, agent.Arguments, agent.ToolArguments]).Any(text =>
+            text.Contains(AgentCatalog.TokenVariable, StringComparison.OrdinalIgnoreCase) || text.Contains(AgentCatalog.UrlVariable, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>A .cmd or .bat file, which CreateProcess does not start in a pseudoconsole on its own.</summary>
     public static bool IsBatchFile(string program) => Path.GetExtension(program).ToLowerInvariant() is ".cmd" or ".bat";
@@ -157,5 +169,33 @@ public static class AgentCommandLine
         // Backslashes before the closing quote are doubled, or the last one would turn that quote into a literal one.
         var trailing = value.Length - value.AsSpan().TrimEnd('\\').Length;
         return "\"" + value + new string('\\', trailing) + "\"";
+    }
+}
+
+/// <summary>
+/// Names of the connection files Claude Code reads, one per WpfStudio process, so that two windows never rewrite or
+/// delete the file the other's agent is about to read.
+/// </summary>
+public static class AgentConnectionFileName
+{
+    /// <summary>The one shared name used before there was a file per process. Deleted at start.</summary>
+    public const string Shared = "agent-mcp.json";
+    private const string Prefix = "agent-mcp-", Suffix = ".json";
+
+    public static string For(int processId) => Prefix + processId.ToString(System.Globalization.CultureInfo.InvariantCulture) + Suffix;
+
+    /// <summary>
+    /// The files among <paramref name="fileNames"/> to delete when a process starts: the shared one, this process's own
+    /// (its number was used by a WpfStudio that crashed), and those of processes that no longer run. A running process's file is kept.
+    /// </summary>
+    public static IEnumerable<string> Leftovers(IEnumerable<string> fileNames, int currentProcessId, Func<int, bool> isRunning)
+    {
+        foreach (var name in fileNames)
+        {
+            if (string.Equals(name, Shared, StringComparison.OrdinalIgnoreCase)) { yield return name; continue; }
+            if (!name.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase) || !name.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!int.TryParse(name.AsSpan(Prefix.Length, name.Length - Prefix.Length - Suffix.Length), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id)) continue;
+            if (id == currentProcessId || !isRunning(id)) yield return name;
+        }
     }
 }

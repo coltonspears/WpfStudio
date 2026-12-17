@@ -125,6 +125,7 @@ internal sealed class WorkspaceLifecycleCoordinator
         path = Path.GetFullPath(path);
         if (IsBusy) { _host.Status = "Wait for the current workspace operation to finish"; return; }
         if (_host.IsPreviewOpen) { _host.Status = "Finish or cancel the change preview before switching workspaces"; return; }
+        if (!await _host.Features.CodingAgents.ConfirmEndSessionsAsync(Path.GetDirectoryName(path))) return;
         if (!await _host.CloseAllDocumentsForWorkspaceAsync()) return;
         if (_host.Debugger.IsActive) await _host.Debugger.StopCommand.ExecuteAsync(null);
         if (_host.IsGitToolOpened) await _host.Features.Git.SetWorkspaceAsync(null);
@@ -190,6 +191,7 @@ internal sealed class WorkspaceLifecycleCoordinator
         if (onlyLooseFiles && _host.Documents.Count == 0) { _host.Status = "No solution is open"; return true; }
         if (IsBusy) { _host.Status = "Wait for the current workspace operation to finish"; return false; }
         if (_host.IsPreviewOpen) { _host.Status = "Finish or cancel the change preview before closing the solution"; return false; }
+        if (!await _host.Features.CodingAgents.ConfirmEndSessionsAsync(null)) return false;
         if (!await _host.CloseAllDocumentsForWorkspaceAsync()) return false;
         if (_host.Debugger.IsActive) await _host.Debugger.StopCommand.ExecuteAsync(null);
         if (_host.IsGitToolOpened) await _host.Features.Git.SetWorkspaceAsync(null);

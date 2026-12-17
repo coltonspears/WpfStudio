@@ -575,6 +575,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         if (IsPreviewOpen) { Status = "Apply or cancel the open change preview before closing"; return false; }
         using var holdAutoSave = await AutoSave.SuspendAsync();
         if (!await Database.ConfirmCloseAllAsync()) return false;
+        if (!await CodingAgents.ConfirmEndSessionsAsync(null, exiting: true)) return false;
         foreach (var doc in Documents.Where(d => d.State.IsDirty).ToArray())
         {
             var decision = await _dialogs.AskSaveAsync(doc.State.Name);

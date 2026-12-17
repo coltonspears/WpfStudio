@@ -637,7 +637,7 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </Border>
-            <TextBlock Style="{StaticResource RowNote}" Margin="2,0,0,18" TextWrapping="Wrap"><Run Text="Arguments may use " /><Run Text="{Binding PlaceholderText, Mode=OneWay}" FontFamily="{DynamicResource CodeFont}" /><Run Text=". Every connected session also gets WPFSTUDIO_MCP_URL and WPFSTUDIO_MCP_TOKEN in its environment; there is no placeholder for the token, so it never appears on a command line." /></TextBlock>
+            <TextBlock Style="{StaticResource RowNote}" Margin="2,0,0,18" TextWrapping="Wrap"><Run Text="Arguments may use " /><Run Text="{Binding PlaceholderText, Mode=OneWay}" FontFamily="{DynamicResource CodeFont}" /><Run Text=". A connected session of Codex, of an agent of your own, or of an agent whose program or arguments name WPFSTUDIO_MCP_URL or WPFSTUDIO_MCP_TOKEN gets both in its environment; there is no placeholder for the token, so it never appears on a command line." /></TextBlock>
 
             <TextBlock Text="ADD YOUR OWN AGENT" Style="{StaticResource GroupLabel}" />
             <Border Style="{StaticResource Group}" Padding="16,12">
