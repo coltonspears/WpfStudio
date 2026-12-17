@@ -20,6 +20,7 @@
       <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding CommitEditCommand}"/><KeyBinding Key="Escape" Command="{Binding CancelEditCommand}"/></TextBox.InputBindings>
      </TextBox>
     </Grid>
+    <Button Content="View" Command="{Binding DataContext.VisualiseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Visibility="{Binding CanVisualise, Converter={StaticResource DebuggerShownWhenTrue}}" Style="{DynamicResource QuietButton}" Padding="6,0" MinHeight="0" MinWidth="0" Margin="8,0,0,0" FontSize="11" Focusable="False" VerticalAlignment="Center" ToolTip="{Binding VisualiserToolTip}" AutomationProperties.Name="View value"/>
     <TextBlock Text="{Binding Type}" Foreground="{DynamicResource SubtleBrush}" Margin="10,0,0,0"/><TextBlock Text="{Binding EditError}" Foreground="{DynamicResource DangerBrush}" Margin="10,0,0,0"/></StackPanel>
   </HierarchicalDataTemplate>
   <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}"><Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/></Style>
