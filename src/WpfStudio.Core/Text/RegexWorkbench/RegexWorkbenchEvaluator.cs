@@ -63,6 +63,8 @@ public static class RegexWorkbenchEvaluator
     public const int MaxShownValue = 200;
     /// <summary>The split is listed up to this many pieces.</summary>
     public const int MaxSplitPieces = 1000;
+    /// <summary>A replacement whose substituted text passes this (1 MB of characters) is stopped and not shown.</summary>
+    public const int MaxReplaceLength = 1024 * 1024;
     private const int MaxCapturesPerGroup = 100;
 
     /// <summary>"2 s", "0.5 s".</summary>
@@ -113,7 +115,13 @@ public static class RegexWorkbenchEvaluator
         try
         {
             token.ThrowIfCancellationRequested();
-            if (request.Replacement is { } replacement) replaced = regex.Replace(request.Sample, replacement);
+            if (request.Replacement is { } replacement)
+            {
+                replaced = Replace(regex, request.Sample, replacement, token);
+                if (replaced is null)
+                    return new(null, $"The replacement result would be longer than {MaxReplaceLength.ToString("N0", CultureInfo.InvariantCulture)} characters, so it is not shown. A substitution such as $_ repeats the whole sample for every match.",
+                        matches, more, elapsed, "", null, false);
+            }
             token.ThrowIfCancellationRequested();
             if (request.Split) pieces = regex.Split(request.Sample).Take(MaxSplitPieces + 1).ToArray();
         }
@@ -121,6 +129,31 @@ public static class RegexWorkbenchEvaluator
         catch (ArgumentException exception) { return new(null, exception.Message, matches, more, elapsed, null, null, false); }
         return new(null, null, matches, more, elapsed, replaced, pieces, false);
     }
+
+    /// <summary>
+    /// Regex.Replace, stopped once the substituted text passes <see cref="MaxReplaceLength"/> (null then) and when the token is
+    /// cancelled. The text between matches is at most the sample, so the result is bounded by the sample plus the limit.
+    /// </summary>
+    public static string? Replace(Regex regex, string sample, string replacement, CancellationToken token)
+    {
+        // Regex.Replace reads the replacement before searching, so a bad $ reference is reported even without a match.
+        _ = regex.Replace("", replacement);
+        long substituted = 0;
+        try
+        {
+            return regex.Replace(sample, match =>
+            {
+                token.ThrowIfCancellationRequested();
+                var text = match.Result(replacement);
+                substituted += text.Length;
+                if (substituted > MaxReplaceLength) throw new ReplacementTooLongException();
+                return text;
+            });
+        }
+        catch (ReplacementTooLongException) { return null; }
+    }
+
+    private sealed class ReplacementTooLongException : Exception;
 
     private static RegexWorkbenchEvaluation TimedOut(RegexWorkbenchRequest request, List<RegexWorkbenchMatch> matches, bool more, TimeSpan elapsed) =>
         new(null, $"Timed out after {Describe(request.Timeout)}: catastrophic backtracking is likely. Make the repeated parts unable to match the same text in more than one way, or try NonBacktracking.",

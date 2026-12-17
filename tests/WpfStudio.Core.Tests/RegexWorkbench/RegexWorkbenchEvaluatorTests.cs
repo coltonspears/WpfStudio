@@ -114,4 +114,37 @@ public sealed class RegexWorkbenchEvaluatorTests
         var result = RegexWorkbenchEvaluator.Evaluate(new(@"\d", RegexOptions.RightToLeft, "1a2", Generous), CancellationToken.None);
         Assert.Equal(["2", "1"], result.Matches.Select(match => match.Value));
     }
+
+    [Fact]
+    public void AReplacementThatWouldGrowWithoutBoundIsStoppedAndSaysSo()
+    {
+        // $_ repeats the whole sample for every match: 2,000 matches of 2,000 characters is 4 million characters.
+        var sample = new string('a', 2000);
+        var result = RegexWorkbenchEvaluator.Evaluate(new("a", RegexOptions.None, sample, Generous, "$_"), CancellationToken.None);
+        Assert.Equal("", result.ReplaceResult);
+        Assert.NotNull(result.Problem);
+        Assert.Contains("longer than 1,048,576 characters", result.Problem, StringComparison.Ordinal);
+        Assert.Equal(1000, result.Matches.Count);
+        Assert.True(result.MoreMatches);
+    }
+
+    [Theory]
+    [InlineData(RegexOptions.None)]
+    [InlineData(RegexOptions.RightToLeft)]
+    public void AReplacementUnderTheLimitIsWhatRegexReplaceGives(RegexOptions options)
+    {
+        var regex = new Regex(@"(\w)(\d*)", options);
+        var sample = "a1 b22 c 333";
+        var result = RegexWorkbenchEvaluator.Evaluate(new(regex.ToString(), options, sample, Generous, "<$2$1|$`>"), CancellationToken.None);
+        Assert.Null(result.Problem);
+        Assert.Equal(regex.Replace(sample, "<$2$1|$`>"), result.ReplaceResult);
+    }
+
+    [Fact]
+    public void ACancelledReplacementStopsBetweenMatches()
+    {
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+        Assert.ThrowsAny<OperationCanceledException>(() => RegexWorkbenchEvaluator.Replace(new Regex("a"), "aaa", "b", source.Token));
+    }
 }
