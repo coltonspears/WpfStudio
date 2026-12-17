@@ -101,6 +101,31 @@ Before that, in the Linux container it was written in, where WPF does not run: t
 
 Not validated: everything a person would see or do on the page; a preview on .NET Framework with a folder listed, for managed libraries, for native DLLs found on the process search path and for the report of them; a library found through `[XmlnsDefinition]` in a listed folder, and a native DLL loaded from one, on either runtime; a folder with thousands of DLLs, whose files are read on every render; and a folder on a drive that stops answering.
 
+## Go to line, replace in files, bookmarks and callers (2026-12-17)
+
+Written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting` set. WPF does not run there, so no WPF code ran: nothing a person would see or click was looked at.
+
+- `WpfStudio.App` built with 0 warnings and 0 errors. `WpfStudio.App.Tests`, `WpfStudio.Shell.Tests`, `WpfStudio.Core.Tests` and `WpfStudio.Workspace.Tests` built with 0 warnings and 0 errors.
+- Only the tests this change adds were run, in the suites that run on Linux. All passed:
+
+| Suite | Cases run | What they cover |
+| --- | --- | --- |
+| `WpfStudio.Core.Tests` | 98 of 98 | `LineTargetTests` (43): line, `line:column`, `+n` and `-n`, out-of-range and malformed input, file paths with a line. `WorkspaceSearchTests` (24): include and exclude patterns, every match on a line, results in path order, the line limit, binary, large and unsaved files, a cancelled search, the literal prefilter. `ReplaceInFilesTests` (24): `$1`, `${name}` and `$$`, plain text, preserving case, only the chosen lines, a file changed since the search, CRLF line ends, generated files, a UTF-16 file with a byte order mark written back intact, and a buffer edited after review refusing the edit. `BookmarkAnchorTests` (7): a bookmark's line through inserts, deletes and edits above, below and on it |
+| `WpfStudio.Workspace.Tests` | 7 of 7 | `CallHierarchyTests` (6) against an in-memory solution: callers of an implementation through its interface and base member, callers of an interface member straight to its implementations, a property's callers from its getter and setter, calls from a member including inside a lambda, a member found again by its id, and a field refused. One case in `LanguageFeatureWorkerTests` asks the real worker process over its connection and follows a caller by id |
+
+- Compiled and not run: `CommandPaletteLineTests` (4) and `BookmarksViewModelTests` (4) in `WpfStudio.Shell.Tests`, and the updated Search pane assertions in the `WpfStudio.App.Tests` smoke test.
+- Checked by reading: every binding path in the changed Search pane, Task List, editor menu, title bar menus and key bindings exists on its view model; every `StaticResource` key and converter used is defined app-wide (`IconButton`, `QuietButton`, `AccentButton`, `Presence`, `BooleanToVisibility`); the XAML files are well-formed.
+
+**Search speed.** A scratch program outside the repository compared the old one-file-at-a-time search with the new one over 5,000 generated `.cs` files of 120 lines, with the files in the disk cache, on 4 cores that other builds kept busy (load average 25 to 33), so the ranges are wide.
+
+| Query | Old search | New search |
+| --- | --- | --- |
+| A rare text, every file read | 179–319 ms | first results 4–31 ms, finished 91–132 ms |
+| A common word, stopped at 2,000 lines | 33–82 ms | first results 3–40 ms, finished 58–104 ms |
+| The same word, no limit (15,020 lines) | not measured | 284–438 ms |
+
+Not validated: anything on screen, including the palette's line mode, the Replace row, the bookmark margin and marker bar colours, the Bookmarks tab and the call trail; the change review with hundreds of files; Replace in a file open in a tab with unsaved edits, outside the unit cases; bookmarks after a file is changed on disk while closed, which they do not follow; callers in XAML (event handlers and bound commands), which are not looked for; callers in a large solution, and how long they take; the search on a slow or network drive.
+
 ## Application and hosts compiled ahead of time (2026-12-16)
 
 `tools/Publish.ps1` now publishes the application, the preview host and the profiling host as ReadyToRun, as it already did the language worker: their code is compiled when the package is built, and no longer each time they start. The application asks for it through a property of its own, `AppReadyToRun`, because `PublishReadyToRun` on the command line reaches every project the application references, and the SDK then gives the .NET Framework preview hosts a runtime identifier they cannot be built for (`NETSDK1032`, `NETSDK1047`; seen in the container, and the rule in the SDK's targets does not depend on the operating system). Roslyn stays as IL in the application's folder: it runs in the language worker, which has its own compiled copy, and compiled a second time it would be 36 of the 60 MB that compiling adds to that folder. The x86 profiling host, which only reads 32-bit dumps, is unchanged.
