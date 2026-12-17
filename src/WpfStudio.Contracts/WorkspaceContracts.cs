@@ -137,6 +137,9 @@ public interface IWorkspaceRpc
         => Task.FromResult(new XamlNameProjectionResult(false, "This language worker does not support live XAML name projection."));
     Task<XamlAnalysisResult> AnalyzeXamlAsync(XamlDocumentRequest request, CancellationToken cancellationToken);
     Task<XamlProjectAnalysisResult> AnalyzeXamlProjectAsync(XamlProjectAnalysisRequest request, CancellationToken cancellationToken);
+    /// <summary>Finds unused resources, names and aliases, and StaticResource uses that fail at run time, across the solution.</summary>
+    Task<XamlCleanupResult> AnalyzeXamlCleanupAsync(XamlCleanupRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new XamlCleanupResult(request.Generation, false, [], 0, 0, 0, Status: "This language worker does not support XAML cleanup analysis."));
     Task<RefreshDiskDocumentsResult> RefreshDiskDocumentsAsync(RefreshDiskDocumentsRequest request, CancellationToken cancellationToken);
     Task<XamlCompletionResult> GetXamlCompletionsAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
     Task<IReadOnlyList<SourceLocation>> GetXamlDefinitionAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
