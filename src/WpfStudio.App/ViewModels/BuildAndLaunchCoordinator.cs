@@ -126,7 +126,7 @@ internal sealed class BuildAndLaunchCoordinator(
             if (operation == BuildOperation.Run) request = ProjectBuilds.ForRun(request, host.BuildBeforeRun);
             // Say what is left out, so that a build of part of the solution is never taken for a build of all of it.
             var scope = path.Equals(host.Workspace.Path, StringComparison.OrdinalIgnoreCase) && LoadedProjects.Unloaded(host.Workspace) is { Count: > 0 } left
-                ? $" · {LoadedProjects.InSolution(host.Workspace).Count} of {host.Workspace.SolutionProjects!.Count} projects: the {left.Count} not loaded are left alone"
+                ? $" · {LoadedProjects.InSolution(host.Workspace).Count} of {host.Workspace.SolutionProjects!.Count} projects: the {left.Count} not loaded are left alone, and so is every project in another language that no loaded project references"
                 : request.NoBuild ? " · the last build, without building"
                 : request.NoDependencies ? " · the projects it references are left alone" : "";
             host.Status = label + scope + "…";
@@ -232,7 +232,12 @@ internal sealed class BuildAndLaunchCoordinator(
                 return;
             }
             await host.Debugger.LaunchAsync(new DebugLaunchConfiguration(launch.Program, launch.WorkingDirectory, launch.Arguments, launch.Environment), lease.Token);
-            host.Status = "Debugging " + project.Name;
+            host.Status = "Debugging " + project.Name + host.BuildBeforeRun switch
+            {
+                BuildBeforeRun.StartupProjectOnly => ", built without the projects it references, which run as they were last built",
+                BuildBeforeRun.Nothing => " as it was last built: nothing was built before it started",
+                _ => "",
+            };
         }
         finally { lifecycle.EndOperation(lease); }
     });
