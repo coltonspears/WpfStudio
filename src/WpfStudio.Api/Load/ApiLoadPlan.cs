@@ -88,7 +88,7 @@ public static class ApiLoadText
     public static string Milliseconds(double milliseconds) => milliseconds switch
     {
         < 10 => milliseconds.ToString("0.0", CultureInfo.InvariantCulture) + " ms",
-        < 1000 => Math.Round(milliseconds).ToString("0", CultureInfo.InvariantCulture) + " ms",
+        < 1000 => Math.Round(milliseconds, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture) + " ms",
         < 60_000 => (milliseconds / 1000).ToString("0.00", CultureInfo.InvariantCulture) + " s",
         _ => (milliseconds / 1000).ToString("0", CultureInfo.InvariantCulture) + " s",
     };

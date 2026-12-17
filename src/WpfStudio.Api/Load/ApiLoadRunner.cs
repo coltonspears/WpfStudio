@@ -253,7 +253,7 @@ public sealed class ApiLoadRunner
         _recorder.Record(index, _time.GetElapsedTime(Interlocked.Read(ref _start)), status, failure, milliseconds, bytes);
 
     /// <summary>Reads the body to its end and throws it away, keeping the start of it only when a test or capture needs it.</summary>
-    private static async Task<(long Bytes, byte[]? Body)> DrainAsync(HttpContent content, bool keep, CancellationToken cancellationToken)
+    internal static async Task<(long Bytes, byte[]? Body)> DrainAsync(HttpContent content, bool keep, CancellationToken cancellationToken)
     {
         var stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         await using (stream.ConfigureAwait(false))
