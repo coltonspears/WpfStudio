@@ -15,6 +15,7 @@ public sealed record ResxClassOptions(string Namespace, string ClassName, string
     public string GeneratorVersion { get; init; } = DefaultGeneratorVersion;
     /// <summary>The line break of the file; Visual Studio writes CRLF.</summary>
     public string NewLine { get; init; } = "\r\n";
+    public string FullName => Namespace.Length == 0 ? ClassName : $"{Namespace}.{ClassName}";
 }
 
 /// <summary>A resource the class has no property for, and why.</summary>

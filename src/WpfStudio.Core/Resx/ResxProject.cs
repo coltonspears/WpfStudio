@@ -59,6 +59,20 @@ public sealed record ResxProject(string ProjectPath, string RootNamespace, strin
     }
 
     /// <summary>
+    /// The class Visual Studio would generate for <paramref name="resxPath"/> in this project: in the item's custom tool
+    /// namespace or the root namespace and folders, named after the file, read from the manifest resource MSBuild embeds.
+    /// </summary>
+    public ResxClassOptions DefaultClassOptions(string resxPath, bool isPublic)
+    {
+        var folderNamespace = ResxClassGenerator.NamespaceFor(RootNamespace, Directory, resxPath);
+        var baseName = Path.GetFileNameWithoutExtension(resxPath);
+        var ns = Item?.CustomToolNamespace is { Length: > 0 } custom ? custom : folderNamespace;
+        var className = ResxClassGenerator.PropertyName(baseName) ?? "Resources";
+        var resource = folderNamespace.Length == 0 ? baseName : $"{folderNamespace}.{baseName}";
+        return new ResxClassOptions(ns, className, resource, isPublic);
+    }
+
+    /// <summary>
     /// The project text with the items Visual Studio adds when it gives a .resx a generated class: the class's Compile item
     /// nested under the .resx, and the .resx's generator. Null when the project already names a generator for it, or it is
     /// not an SDK-style project, whose file lists are not edited here.
@@ -117,5 +131,30 @@ public sealed record ResxProject(string ProjectPath, string RootNamespace, strin
         var chars = name.Select(c => char.IsLetterOrDigit(c) || c is '_' or '.' ? c : '_').ToArray();
         var result = new string(chars);
         return result.Length > 0 && char.IsDigit(result[0]) ? "_" + result : result;
+    }
+}
+
+/// <summary>
+/// Whether a neutral .resx has a strongly typed class and what it is: read from its existing generated <c>Designer.cs</c>,
+/// else from a project item that names Visual Studio's generator, else none.
+/// </summary>
+public sealed record ResxClassInfo(string ResxPath, ResxClassOptions? Options, ResxProject? Project, bool DesignerExists, bool DesignerIsGenerated)
+{
+    public bool HasClass => Options is not null;
+    public string DesignerPath => Path.Combine(Path.GetDirectoryName(ResxPath) ?? "", Path.GetFileNameWithoutExtension(ResxPath) + ".Designer.cs");
+    public string DesignerName => Path.GetFileName(DesignerPath);
+    /// <summary>The info line of the table: which file holds the class, or that there is none.</summary>
+    public string Summary => HasClass
+        ? $"Strongly typed class: {DesignerName} ({(Options!.IsPublic ? "public" : "internal")} {Options.FullName}), updated on save"
+        : DesignerExists ? $"Strongly typed class: none ({DesignerName} exists but was not generated from this file)" : "Strongly typed class: none";
+
+    public static ResxClassInfo Describe(string resxPath, string? designerText, string? projectPath, string? projectText)
+    {
+        var project = projectPath is not null && projectText is not null ? ResxProject.Read(projectPath, projectText, resxPath) : null;
+        if (designerText is not null && ResxClassGenerator.ReadOptions(designerText) is { } existing)
+            return new(resxPath, existing, project, true, true);
+        if (designerText is null && project?.Item is { GeneratesClass: true } item)
+            return new(resxPath, project.DefaultClassOptions(resxPath, item.IsPublic), project, false, false);
+        return new(resxPath, null, project, designerText is not null, false);
     }
 }

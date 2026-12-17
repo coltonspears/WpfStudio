@@ -221,4 +221,25 @@ public sealed class ResxProjectTests
         var read = ResxProject.Read(ProjectPath, edited!, resx);
         Assert.Equal("ResXFileCodeGenerator", read.Item!.Generator);
     }
+
+    [Fact]
+    public void DescribesTheClassFromTheDesignerFileOrTheProjectItem()
+    {
+        var resx = Path.Combine(Directory, "Localization", "Strings.resx");
+        var project = "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup><RootNamespace>My.App</RootNamespace></PropertyGroup>\n  <ItemGroup>\n    <EmbeddedResource Update=\"Localization\\Strings.resx\" Generator=\"PublicResXFileCodeGenerator\" />\n  </ItemGroup>\n</Project>";
+        var fromItem = ResxClassInfo.Describe(resx, null, ProjectPath, project);
+        Assert.True(fromItem.HasClass);
+        Assert.Equal(new ResxClassOptions("My.App.Localization", "Strings", "My.App.Localization.Strings", true), fromItem.Options);
+        Assert.Equal("Strongly typed class: Strings.Designer.cs (public My.App.Localization.Strings), updated on save", fromItem.Summary);
+
+        var designer = ResxClassGenerator.Generate([], new("Elsewhere", "Strings", "Elsewhere.Strings", false));
+        var fromDesigner = ResxClassInfo.Describe(resx, designer, ProjectPath, project);
+        Assert.Equal("Elsewhere", fromDesigner.Options!.Namespace);
+        Assert.False(fromDesigner.Options.IsPublic);
+
+        var handWritten = ResxClassInfo.Describe(resx, "namespace X; class Strings { }", ProjectPath, project);
+        Assert.False(handWritten.HasClass);
+        Assert.Equal("Strongly typed class: none (Strings.Designer.cs exists but was not generated from this file)", handWritten.Summary);
+        Assert.Equal("Strongly typed class: none", ResxClassInfo.Describe(resx, null, null, null).Summary);
+    }
 }
