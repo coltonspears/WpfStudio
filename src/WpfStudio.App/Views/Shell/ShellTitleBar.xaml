@@ -133,6 +133,7 @@
           <MenuItem Header="Undo last workspace edit" Command="{Binding UndoWorkspaceEditCommand}" />
           <Separator />
           <MenuItem Header="Go to line…" c:Ui.Icon="ArrowRight" Command="{Binding GoToLineCommand}" InputGestureText="Ctrl+G" />
+          <MenuItem Header="Replace in files…" c:Ui.Icon="Swap" Command="{Binding ReplaceInFilesCommand}" InputGestureText="Ctrl+Shift+H" />
         </MenuItem>
         <MenuItem Header="_View">
           <MenuItem Header="Command palette…" c:Ui.Icon="Command" Command="{Binding CommandPaletteCommand}" InputGestureText="Ctrl+Shift+P" />

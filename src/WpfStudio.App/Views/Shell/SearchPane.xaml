@@ -13,6 +13,19 @@
   </UserControl.Resources>
   <DockPanel Background="{DynamicResource SurfaceBrush}">
     <DockPanel DockPanel.Dock="Top" Margin="10,4,8,6">
+      <!-- Shows the Replace row, as Ctrl+Shift+H does. -->
+      <ToggleButton DockPanel.Dock="Left" Width="20" Height="26" Margin="-6,0,2,0" IsChecked="{Binding IsReplaceShown}" ToolTip="Replace in files (Ctrl+Shift+H)" AutomationProperties.Name="Show replace">
+        <ToggleButton.Style>
+          <Style TargetType="ToggleButton" BasedOn="{StaticResource IconButton}">
+            <Setter Property="c:Ui.Icon" Value="ChevronRight" />
+            <Style.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter Property="c:Ui.Icon" Value="ChevronDown" />
+              </Trigger>
+            </Style.Triggers>
+          </Style>
+        </ToggleButton.Style>
+      </ToggleButton>
       <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Cancel" Command="{Binding SearchCancelCommand}" />
       <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" c:Ui.Icon="Search" Content="Search" Command="{Binding SearchCommand}" />
       <!-- The scope and the include and exclude boxes, in a second row shown on demand. -->
@@ -39,6 +52,22 @@
         <TextBlock Text="Find text in workspace files" Margin="9,0,28,0" VerticalAlignment="Center" Foreground="{DynamicResource SubtleBrush}" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"
                    Visibility="{Binding SearchQuery, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
       </Grid>
+    </DockPanel>
+    <!-- Replace: every change is shown in the change review before anything is written. -->
+    <DockPanel DockPanel.Dock="Top" Margin="24,0,8,6" Visibility="{Binding IsReplaceShown, Converter={StaticResource BooleanToVisibility}}">
+      <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" c:Ui.Icon="Swap" Content="Replace all…" Command="{Binding ReplaceAllCommand}"
+              ToolTip="Review every replacement in the listed matches, then apply them (Ctrl+Alt+Enter)" />
+      <ToggleButton DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="26" Height="26" Margin="0,0,6,0" IsChecked="{Binding ReplacePreserveCase}"
+                    ToolTip="Preserve case: a match in capitals, lower case or with a capital first letter gets the new text in the same case" AutomationProperties.Name="Preserve case">
+        <TextBlock Text="AB" FontSize="11" FontWeight="SemiBold" />
+      </ToggleButton>
+      <TextBox Text="{Binding ReplaceText, UpdateSourceTrigger=PropertyChanged}" b:Interaction.FocusWhenTrue="{Binding IsReplaceFocusRequested}"
+               c:Ui.Placeholder="Replace with ($1 or ${name} for a group, with a regular expression)" AutomationProperties.Name="Replace with"
+               ToolTip="The text that replaces each match. With a regular expression, $1 or ${name} put in a group of the match, and $$ a dollar sign.">
+        <TextBox.InputBindings>
+          <KeyBinding Key="Enter" Modifiers="Control+Alt" Command="{Binding ReplaceAllCommand}" />
+        </TextBox.InputBindings>
+      </TextBox>
     </DockPanel>
     <Grid DockPanel.Dock="Top" Margin="10,0,8,6" Visibility="{Binding IsSearchFiltersShown, Converter={StaticResource BooleanToVisibility}}">
       <Grid.ColumnDefinitions>
@@ -81,6 +110,12 @@
     <ListBox ItemsSource="{Binding Source={StaticResource ResultsByFile}}" SelectedItem="{Binding SelectedSearchResult}" b:Interaction.ActivateCommand="{Binding NavigateSearchCommand}"
              HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Search results">
+      <ListBox.ContextMenu>
+        <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+          <MenuItem Header="Replace on this line" c:Ui.Icon="Swap" Command="{Binding ReplaceLineCommand}" CommandParameter="{Binding SelectedSearchResult}" />
+          <MenuItem Header="Replace in this file" Command="{Binding ReplaceInFileCommand}" CommandParameter="{Binding SelectedSearchResult}" />
+        </ContextMenu>
+      </ListBox.ContextMenu>
       <ListBox.GroupStyle>
         <GroupStyle>
           <GroupStyle.HeaderTemplate>
@@ -105,11 +140,25 @@
               <ColumnDefinition Width="46" />
               <ColumnDefinition Width="*" />
               <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock Text="{Binding Line}" HorizontalAlignment="Right" Margin="0,0,12,0" VerticalAlignment="Center" FontFamily="{StaticResource CodeFont}" FontSize="11.5" Foreground="{DynamicResource SubtleBrush}" />
             <c:MatchTextBlock Grid.Column="1" Line="{Binding Text}" MatchStart="{Binding MatchStart}" MatchLength="{Binding MatchLength}" ToolTip="{Binding Text}" TextTrimming="CharacterEllipsis" FontFamily="{StaticResource CodeFont}" VerticalAlignment="Center" />
             <TextBlock Grid.Column="2" Text="{Binding ProjectName}" Margin="12,0,2,0" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource SubtleBrush}" />
+            <!-- With the Replace row open, a pointed-at row offers to replace its line. -->
+            <Button x:Name="ReplaceLine" Grid.Column="3" Style="{StaticResource IconButton}" c:Ui.Icon="Swap" Width="22" Height="20" Margin="4,0,2,0" Visibility="Collapsed"
+                    Command="{Binding DataContext.ReplaceLineCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"
+                    ToolTip="Replace on this line" AutomationProperties.Name="Replace on this line" />
           </Grid>
+          <DataTemplate.Triggers>
+            <MultiDataTrigger>
+              <MultiDataTrigger.Conditions>
+                <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                <Condition Binding="{Binding DataContext.IsReplaceShown, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True" />
+              </MultiDataTrigger.Conditions>
+              <Setter TargetName="ReplaceLine" Property="Visibility" Value="Visible" />
+            </MultiDataTrigger>
+          </DataTemplate.Triggers>
         </DataTemplate>
       </ListBox.ItemTemplate>
     </ListBox>

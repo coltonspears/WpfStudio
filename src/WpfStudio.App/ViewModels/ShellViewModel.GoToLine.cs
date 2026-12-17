@@ -63,5 +63,6 @@ public sealed partial class ShellViewModel
     private IEnumerable<PaletteEntry> EditorEssentialCommands()
     {
         yield return Command("Edit", "Go to line…", GoToLineCommand, shortcut: "Ctrl+G", icon: "ArrowRight", detail: "A line, line:column, or +n and -n lines from the caret");
+        yield return Command("Edit", "Replace in files…", ReplaceInFilesCommand, shortcut: "Ctrl+Shift+H", icon: "Swap", detail: "Find in workspace with a Replace row; every change is reviewed first");
     }
 }
