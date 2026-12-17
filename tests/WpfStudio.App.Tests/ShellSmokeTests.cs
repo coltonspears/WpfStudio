@@ -344,6 +344,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             await VerifyEditorPopupsAsync(root);
             await VerifyLargeDiffsAsync();
             await VerifyDiffModeAsync();
+            await VerifyChangeSignatureOverlayAsync(root, window, shell);
             var performanceFixture = Path.Combine(root, "artifacts/performance/fixture/Performance.slnx");
             if (File.Exists(performanceFixture))
             {
