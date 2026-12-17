@@ -160,6 +160,8 @@ public sealed class XamlSplitHost : Grid
     {
         if (Split is not { } split || _splitter?.Tag is not ValueTuple<int, int, bool> tracks) return;
         var (markupIndex, previewIndex, stacked) = tracks;
+        // The last drag step may not be laid out yet; the sizes read below must be the ones the user let go at.
+        UpdateLayout();
         double Size(int index) => stacked ? RowDefinitions.Count > index ? RowDefinitions[index].ActualHeight : 0
             : ColumnDefinitions.Count > index ? ColumnDefinitions[index].ActualWidth : 0;
         split.SetRatio(split.Layout.RatioFromSizes(Size(markupIndex), Size(previewIndex)));

@@ -351,6 +351,20 @@ Several settings were typed into one-line prompts or plain text boxes whose synt
 
 Not validated, and to be checked on Windows before this is relied on: every new view as drawn (the settings form, the group picker, the environment rows, the debugger's process list and breakpoint columns), the number box (typing, spin buttons, arrow keys, the wheel, commit on Enter and on leaving it, clamping), focus moving into each form when it opens and Enter and Esc there, the insert buttons placing text at the caret, both themes, and the Shell and Runtime suites.
 
+## XAML and its preview in one tab (2026-12-17)
+
+A XAML file of a project in the workspace can show its live preview beside its markup in the same tab (**Split** on the editor's toolbar, **View > Split XAML and preview** or Shift+F7). The editor stays the same element while the preview is added and removed; which files are split, and how, is kept per workspace in the profile.
+
+This was built in a Linux container with .NET SDK 10.0.405 and `-p:EnableWindowsTargeting=true`; no WPF code ran.
+
+- `SplitViewBookTests` (Core) checks how splits are remembered: the last layout used for new splits, ratios kept between 0.15 and 0.85, files trimmed to 300, a split folded side not carried to the next file, and "split every XAML file". 18 of 18 cases passed.
+- `SplitDesignerTests` (Shell) toggles a split, reopens a workspace and finds it split again, checks that only the split on screen renders, that interacting in one view leaves the other alone, and that the designer pane taking another file releases the split. They compile here; they were not run.
+- `ShellSmokeTests` opens MainWindow.xaml of CounterApp split side by side and stacked, writes `split-designer-side-by-side.png` and `split-designer-stacked.png` to `artifacts/screenshots`, and checks that the editor keeps its text and fills the tab when the split is closed. It compiles here; it was not run.
+- The XAML was checked by reading: every resource key it uses exists in the theme.
+- The App, Core, Shell and App test projects built with 0 warnings and 0 errors.
+
+Not validated: nothing was seen on screen. The splitter, folded sides, the toolbar's menu, interaction inside the split and the zoom and pan of its canvas have not been tried by hand, and the Shell and window tests have not run.
+
 ## DevOps workbench for Azure DevOps and GitHub (2026-11-17)
 
 **Tools > DevOps** works with the pull requests, work items and pipelines of the Git pane's repository on Azure DevOps (Services and Server) and GitHub (and Enterprise Server), where it is Issues and Actions. It signs in with what Git Credential Manager already keeps for the remote, or with a personal access token saved encrypted for the Windows account, and builds on the Git pane for checkout, publishing and branches. See [DevOps workbench](docs/devops.md).

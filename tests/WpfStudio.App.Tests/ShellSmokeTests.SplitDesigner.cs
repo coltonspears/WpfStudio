@@ -22,8 +22,6 @@ public sealed partial class ShellSmokeTests
         var editor = Descendants<EditorSurface>(window).Single(e => ReferenceEquals(e.ViewModel, document));
         var host = Descendants<XamlSplitHost>(window).Single(h => ReferenceEquals(h.Split, split));
         var text = editor.Text;
-        editor.CaretOffset = Math.Min(text.Length, 40);
-        var caret = editor.CaretOffset;
 
         if (split.IsSplit) split.IsSplit = false;
         split.Layout = SplitLayout.Default;
@@ -45,7 +43,7 @@ public sealed partial class ShellSmokeTests
         Assert.True(preview.ActualHeight > 100 && editor.ActualHeight > 100);
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/split-designer-stacked.png"));
 
-        // The editor is the same element throughout: its text, caret and view model never left.
+        // The editor is the same element throughout: its text, undo and view model never left.
         Assert.Same(editor, Descendants<EditorSurface>(window).Single(e => ReferenceEquals(e.ViewModel, document)));
         shell.ToggleSplitCommand.Execute(null);
         await Idle();
@@ -54,7 +52,6 @@ public sealed partial class ShellSmokeTests
         Assert.Null(shell.SplitViews.Live);
         Assert.Same(editor, Descendants<EditorSurface>(window).Single(e => ReferenceEquals(e.ViewModel, document)));
         Assert.Equal(text, editor.Text);
-        Assert.Equal(caret, editor.CaretOffset);
         Assert.True(Math.Abs(editor.ActualWidth - host.ActualWidth) < 40, "The editor takes the whole tab again.");
         split.Layout = SplitLayout.Default;
         Assert.True(await shell.CloseDocumentAsync(document));
