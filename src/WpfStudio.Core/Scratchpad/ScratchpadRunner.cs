@@ -21,7 +21,8 @@ public sealed record ScratchpadRunResult(int? ExitCode, bool Cancelled, bool Bui
 /// <summary>Receives a run's output as it arrives. Calls come from a background thread, one at a time and in order.</summary>
 public interface IScratchpadRunListener
 {
-    void PhaseChanged(ScratchpadPhase phase, TimeSpan elapsed);
+    /// <summary><paramref name="buildTime"/> is how long the build took, when the SDK's output said where it ended.</summary>
+    void PhaseChanged(ScratchpadPhase phase, TimeSpan? buildTime);
     void Line(string text, bool isError);
 }
 
@@ -101,7 +102,10 @@ public sealed class ScratchpadRunner : IScratchpadRunner
         using (cancellationToken.Register(() => ScratchpadProcess.Kill(process)))
         {
             await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
-            await Task.WhenAll(output, error).ConfigureAwait(false);
+            var readers = Task.WhenAll(output, error);
+            // A program can leave a process behind that holds the output open after dotnet has exited; Stop still ends the run.
+            try { await readers.WaitAsync(cancellationToken).ConfigureAwait(false); }
+            catch (OperationCanceledException) { await Task.WhenAny(readers, Task.Delay(TimeSpan.FromSeconds(2), CancellationToken.None)).ConfigureAwait(false); }
         }
         return state.Finish(cancellationToken.IsCancellationRequested ? null : process.ExitCode, cancellationToken.IsCancellationRequested);
     }
@@ -142,13 +146,14 @@ public sealed class ScratchpadRunner : IScratchpadRunner
         public void Begin()
         {
             _clock.Start();
-            lock (_gate) listener.PhaseChanged(ScratchpadPhase.Building, TimeSpan.Zero);
+            lock (_gate) listener.PhaseChanged(ScratchpadPhase.Building, null);
         }
 
         public void Add(string line, bool isError)
         {
             lock (_gate)
             {
+                if (_phase == ScratchpadPhase.Finished) return;
                 if (_phase == ScratchpadPhase.Building)
                 {
                     if (ScratchpadOutput.IsBuildEnd(line, file))
@@ -176,7 +181,7 @@ public sealed class ScratchpadRunner : IScratchpadRunner
         private void Enter(ScratchpadPhase phase)
         {
             _phase = phase;
-            listener.PhaseChanged(phase, _clock.Elapsed);
+            listener.PhaseChanged(phase, _buildTime);
         }
 
         public ScratchpadRunResult Finish(int? exitCode, bool cancelled)

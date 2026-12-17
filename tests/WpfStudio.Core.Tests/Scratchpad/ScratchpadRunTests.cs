@@ -220,7 +220,7 @@ public sealed class ScratchpadRunTests(ITestOutputHelper output) : IDisposable
         private readonly List<ScratchpadPhase> _phases = [];
         public IReadOnlyList<(string Text, bool IsError)> Lines { get { lock (_gate) return _lines.ToArray(); } }
         public IReadOnlyList<ScratchpadPhase> Phases { get { lock (_gate) return _phases.ToArray(); } }
-        public void PhaseChanged(ScratchpadPhase phase, TimeSpan elapsed) { lock (_gate) _phases.Add(phase); }
+        public void PhaseChanged(ScratchpadPhase phase, TimeSpan? buildTime) { lock (_gate) _phases.Add(phase); }
         public void Line(string text, bool isError) { lock (_gate) _lines.Add((text, isError)); }
 
         public async Task<string> WaitForAsync(Func<string, bool> match, TimeSpan deadline)

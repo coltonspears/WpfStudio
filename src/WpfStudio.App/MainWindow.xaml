@@ -51,6 +51,7 @@
     <KeyBinding Key="F11" Modifiers="Shift" Command="{Binding Debugger.StepOutCommand}" />
     <KeyBinding Key="F10" Modifiers="Control" Command="{Binding RunToCursorCommand}" />
     <KeyBinding Key="F5" Modifiers="Control+Shift" Command="{Binding RestartDebuggingCommand}" />
+    <KeyBinding Key="F5" Modifiers="Control+Alt" Command="{Binding Scratchpad.RunCommand}" />
     <KeyBinding Key="F9" Modifiers="Control+Shift" Command="{Binding Breakpoints.DeleteAllCommand}" />
     <KeyBinding Key="F12" Command="{Binding GoToDefinitionCommand}" />
     <KeyBinding Key="F12" Modifiers="Shift" Command="{Binding FindReferencesCommand}" />
@@ -219,6 +220,9 @@
       <ContentControl.ContentTemplate><DataTemplate><a11y:XamlAccessibilityOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
 
+    <ContentControl xmlns:scratchpad="clr-namespace:WpfStudio.App.Features.Scratchpad" Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding Scratchpad}" Content="{Binding}" Visibility="{Binding IsOverlayOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><scratchpad:ScratchpadOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="40" Focusable="False" IsTabStop="False" Content="{Binding}" Visibility="{Binding IsPreviewOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><shell:ChangeReviewOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
