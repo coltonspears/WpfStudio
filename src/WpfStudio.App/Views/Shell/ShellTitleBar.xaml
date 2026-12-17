@@ -215,6 +215,9 @@
           <Separator />
           <MenuItem Header="Rename symbol…" Command="{Binding RenameSymbolCommand}" InputGestureText="F2" />
           <MenuItem Header="Organize usings…" Command="{Binding RefactorCommand}" CommandParameter="OrganizeUsings" />
+          <MenuItem Header="Move type to its own file" Command="{Binding MoveTypeToFileCommand}" ToolTip="Move the type at the caret to a file named after it" />
+          <MenuItem Header="Rename file to match type" Command="{Binding RenameFileToTypeCommand}" ToolTip="Name the file after the one type it declares" />
+          <MenuItem Header="Sync namespaces with folders…" Command="{Binding SyncNamespacesCommand}" ToolTip="Make each namespace the project's root namespace plus the folder path, and follow every use" />
           <MenuItem Header="Use var…" Command="{Binding RefactorCommand}" CommandParameter="UseVar" />
           <MenuItem Header="Use explicit type…" Command="{Binding RefactorCommand}" CommandParameter="UseExplicitType" />
           <MenuItem Header="Move string to resource…" Command="{Binding MoveToResourceCommand}" ToolTip="Move the string at the caret to a .resx and use the generated property" />

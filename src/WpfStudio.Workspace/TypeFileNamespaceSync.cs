@@ -68,6 +68,9 @@ public static class TypeFileNamespaceSync
     {
         var scopePath = request.Path is null ? null : Path.GetFullPath(request.Path);
         var folder = scopePath is null ? null : Path.GetDirectoryName(scopePath);
+        // Without a project named, the current project is the one the current file belongs to.
+        var projectPath = request.ProjectPath ?? (scopePath is null ? null
+            : solution.GetDocumentIdsWithFilePath(scopePath).Select(id => solution.GetProject(id.ProjectId)?.FilePath).FirstOrDefault(path => path is not null));
         var xamlPaths = xaml.Select(file => Path.GetFullPath(file.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var contexts = solution.Projects.Where(project => project.Language == LanguageNames.CSharp)
             .SelectMany(project => project.Documents.Where(document => document.FilePath is not null))
@@ -82,7 +85,7 @@ public static class TypeFileNamespaceSync
             {
                 TypeFileScope.CurrentFile => string.Equals(path, scopePath, StringComparison.OrdinalIgnoreCase),
                 TypeFileScope.CurrentFolder => folder is not null && IsUnder(path, folder),
-                TypeFileScope.CurrentProject => group.Any(document => string.Equals(document.Project.FilePath, request.ProjectPath, StringComparison.OrdinalIgnoreCase)),
+                TypeFileScope.CurrentProject => group.Any(document => string.Equals(document.Project.FilePath, projectPath, StringComparison.OrdinalIgnoreCase)),
                 _ => true
             };
             if (!inScope) continue;

@@ -395,6 +395,8 @@ public sealed class TypeFileNamespaceSyncTests
         Assert.Equal(2, await Moved(TypeFileScope.CurrentFolder));
         Assert.Equal(3, await Moved(TypeFileScope.CurrentProject));
         Assert.Equal(4, await Moved(TypeFileScope.Solution));
+        // Without a project named, the current project is the current file's.
+        Assert.Equal(3, (await SyncAsync(fixture, TypeFileScope.CurrentProject, fixture.PathOf(app, "Models/A.cs"))).Plan.Moved);
     }
 
     [Fact]

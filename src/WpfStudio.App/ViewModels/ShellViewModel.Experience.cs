@@ -142,6 +142,9 @@ public sealed partial class ShellViewModel
         yield return Command("Code", "Navigate forward", NavigateForwardCommand, shortcut: "Ctrl+Shift+-", icon: "ArrowRight");
         yield return Command("Code", "Rename symbol…", RenameSymbolCommand, shortcut: "F2");
         yield return Command("Code", "Format document", FormatCommand, icon: "Braces");
+        yield return Command("Code", "Move type to its own file", MoveTypeToFileCommand, detail: "The type at the caret goes to a file named after it, through the change review");
+        yield return Command("Code", "Rename file to match type", RenameFileToTypeCommand, detail: "Names the file after the one type it declares, through the change review");
+        yield return Command("Code", "Sync namespaces with folders…", SyncNamespacesCommand, icon: "Folder", detail: "Root namespace of the project + folder path, with every use in C# and XAML");
         yield return Command("Code", "Code cleanup", CleanupActiveDocumentCommand, shortcut: "Ctrl+K, Ctrl+E", icon: "Braces", detail: "The cleanup profile from Settings, on this document");
         yield return Command("Code", "Code cleanup of this project…", CleanupProjectCommand, icon: "Braces", detail: "Every C# file of the active document's project, through the change review");
         yield return Command("Code", "Code cleanup of the whole solution…", CleanupSolutionCommand, icon: "Braces", detail: "Every C# file of the solution, through the change review");
