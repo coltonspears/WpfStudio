@@ -49,6 +49,8 @@ public sealed class SplitViewBook
     /// <summary>The layout a file without its own takes: the last one chosen in any file.</summary>
     public SplitLayout LastLayout { get; private set; } = SplitLayout.Default;
     public int Count => _files.Count;
+    /// <summary>Whether the file has a split or layout of its own.</summary>
+    public bool Contains(string path) => _files.ContainsKey(path);
 
     /// <summary>Replaces the book with saved entries; the first entry is the most recent, as <see cref="Snapshot"/> writes them.</summary>
     public void Load(IEnumerable<SplitDocumentState> entries)

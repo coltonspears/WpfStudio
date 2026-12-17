@@ -127,6 +127,8 @@ public sealed class SplitDesignerCoordinator : ISplitDesignerHost
 
     void ISplitDesignerHost.SplitChanged(XamlSplitViewModel split)
     {
+        // A file split for the first time takes the layout chosen last, which may be newer than the one it opened with.
+        if (split.IsSplit && !_loading && !_book.Contains(split.Path)) split.Apply(new(split.Path, true, _book.LastLayout));
         if (_loading) _changedWhileLoading.Add(split);
         else if (_book.SetSplit(split.Path, split.IsSplit)) Save();
         if (!split.IsSplit) split.Note = "";
@@ -137,6 +139,7 @@ public sealed class SplitDesignerCoordinator : ISplitDesignerHost
     {
         if (_loading) _changedWhileLoading.Add(split);
         else if (_book.SetLayout(split.Path, split.IsSplit, split.Layout)) Save();
+        UpdateLive();
     }
 
     void ISplitDesignerHost.ShownChanged(XamlSplitViewModel split) => UpdateLive();

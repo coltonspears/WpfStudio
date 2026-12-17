@@ -13,8 +13,10 @@ public sealed class SplitViewBookTests
         var book = new SplitViewBook();
         Assert.False(book.IsSplit(View, splitEveryFile: false));
         Assert.True(book.IsSplit(View, splitEveryFile: true));
+        Assert.False(book.Contains(View));
         Assert.True(book.SetSplit(View, true));
         Assert.False(book.SetSplit(View, true));
+        Assert.True(book.Contains(View.ToUpperInvariant()));
         Assert.True(book.IsSplit(View.ToLowerInvariant(), splitEveryFile: false));
         // A file the user turned back off stays off even when every other file opens split.
         Assert.True(book.SetSplit(View, false));
