@@ -27,7 +27,7 @@ public sealed partial class ShellViewModel : IProjectDependenciesHost
         .Where(document => document.Path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase))
         .Select(document => new XamlDocumentOverlay(document.Path, document.Content, document.Version))];
     Task<ProjectDependencyUseResult> IProjectDependenciesHost.GetProjectDependencyUseAsync(ProjectDependencyUseRequest request, CancellationToken cancellationToken)
-        => _workspace.GetProjectDependencyUseAsync(request, cancellationToken);
+        => _workspace.GetProjectDependencyUseAsync(request with { Configuration = Configuration }, cancellationToken);
     Task<string> IProjectDependenciesHost.ReadProjectFileAsync(string projectPath) => ((ISolutionExplorerFileHost)this).ReadProjectFileAsync(projectPath);
     Task<bool> IProjectDependenciesHost.ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string notes)
         => ((ISolutionExplorerFileHost)this).ReviewAndApplyAsync(title, changes, notes, save: true);

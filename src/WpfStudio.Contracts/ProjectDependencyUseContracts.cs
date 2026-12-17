@@ -2,9 +2,10 @@ namespace WpfStudio.Contracts;
 
 /// <summary>
 /// Asks which of a project's references its code and XAML use. <paramref name="Overlays"/> are open XAML documents, whose
-/// unsaved text stands in for their files.
+/// unsaved text stands in for their files. <paramref name="Configuration"/> is the one the workspace was loaded with (Debug when
+/// null); a project with several target frameworks is evaluated with it, per framework, to list each framework's XAML.
 /// </summary>
-public sealed record ProjectDependencyUseRequest(string ProjectPath, IReadOnlyList<XamlDocumentOverlay>? Overlays = null);
+public sealed record ProjectDependencyUseRequest(string ProjectPath, IReadOnlyList<XamlDocumentOverlay>? Overlays = null, string? Configuration = null);
 
 /// <summary>
 /// One answer per compilation of the project: a project with several target frameworks is compiled once for each. With no

@@ -56,4 +56,38 @@ public sealed class ProjectDependenciesWorkerTests
         }
         finally { try { Directory.Delete(directory, true); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
     }
+
+    [Fact]
+    public async Task XamlThatOnlyOneTargetFrameworkIncludesIsReadForThatFramework()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "WpfStudio-Dependencies-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            // The project is loaded without a chosen framework, so the files listed at load are the outer build's, which has
+            // no TargetFramework and so not this Page item. Only the net8.0 build names Newtonsoft.Json, and only in XAML.
+            var projectPath = Path.Combine(directory, "Fixture.csproj");
+            await File.WriteAllTextAsync(projectPath, "<Project Sdk='Microsoft.NET.Sdk'><PropertyGroup><TargetFrameworks>net10.0;net8.0</TargetFrameworks><Nullable>enable</Nullable></PropertyGroup>"
+                + "<ItemGroup><PackageReference Include='Newtonsoft.Json' Version='13.0.4'/><None Remove='Only8.xaml'/></ItemGroup>"
+                + "<ItemGroup Condition=\"'$(TargetFramework)' == 'net8.0'\"><Page Include='Only8.xaml'/></ItemGroup></Project>");
+            await File.WriteAllTextAsync(Path.Combine(directory, "Model.cs"), "namespace Fixture;\npublic class Model { }\n");
+            await File.WriteAllTextAsync(Path.Combine(directory, "Only8.xaml"),
+                "<ResourceDictionary xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:json=\"clr-namespace:Newtonsoft.Json;assembly=Newtonsoft.Json\" />");
+            Assert.Equal(0, (await new BuildService().RunAsync(new(projectPath, BuildOperation.Restore))).ExitCode);
+
+            await using var client = new WorkspaceClient();
+            var project = (await client.LoadAsync(new(projectPath))).Projects.First();
+            var report = ProjectDependencyAnalysis.Read(project);
+            var use = await client.GetProjectDependencyUseAsync(new(project.ProjectPath));
+            Assert.Equal(["net10.0", "net8.0"], use.Compilations.Select(compilation => compilation.TargetFramework).Order(StringComparer.Ordinal));
+            Assert.All(use.Compilations, compilation => Assert.Null(compilation.XamlProblem));
+            bool InXaml(string framework) => use.Compilations.Single(compilation => compilation.TargetFramework == framework)
+                .References.Single(reference => reference.AssemblyName == "Newtonsoft.Json").InXaml;
+            Assert.True(InXaml("net8.0"));
+            Assert.False(InXaml("net10.0"));
+            var json = ProjectDependencyAnalysis.Check(report, use).References.Single(reference => reference.Name == "Newtonsoft.Json");
+            Assert.NotEqual(DependencyVerdict.AppearsUnused, json.Verdict);
+        }
+        finally { try { Directory.Delete(directory, true); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+    }
 }
