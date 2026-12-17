@@ -240,6 +240,11 @@ public static class CSharpBodyRefactorings
                     SyntaxKind.GreaterThanOrEqualExpression when Ordered(binary, model, token) => SyntaxKind.LessThanToken,
                     _ => SyntaxKind.None
                 };
+                // A user-defined == or != need not be the other's negation, so those are negated as a whole.
+                // Tuple equality compares element by element with each element's own operators, which may be user-defined too.
+                if (flipped != SyntaxKind.None && (model.GetSymbolInfo(binary, token).Symbol is IMethodSymbol { MethodKind: MethodKind.UserDefinedOperator }
+                    || model.GetOperation(binary, token) is Microsoft.CodeAnalysis.Operations.ITupleBinaryOperation))
+                    flipped = SyntaxKind.None;
                 if (flipped != SyntaxKind.None)
                     return SyntaxFactory.BinaryExpression(SyntaxFacts.GetBinaryExpression(flipped), binary.Left, SyntaxFactory.Token(flipped).WithTriviaFrom(binary.OperatorToken), binary.Right);
                 if (binary.IsKind(SyntaxKind.LogicalAndExpression) || binary.IsKind(SyntaxKind.LogicalOrExpression))
@@ -252,9 +257,13 @@ public static class CSharpBodyRefactorings
                 }
                 break;
             case IsPatternExpressionSyntax pattern when !pattern.Pattern.DescendantNodesAndSelf().OfType<VariableDesignationSyntax>().Any(designation => designation is not DiscardDesignationSyntax):
-                return pattern.Pattern is UnaryPatternSyntax { OperatorToken.RawKind: (int)SyntaxKind.NotKeyword } not
-                    ? pattern.WithPattern(not.Pattern)
-                    : pattern.WithPattern(SyntaxFactory.UnaryPattern(SyntaxFactory.Token(SyntaxKind.NotKeyword).WithTrailingTrivia(SyntaxFactory.Space), pattern.Pattern));
+            {
+                // not binds tighter than and and or: not 1 or 2 is (not 1) or 2, so a combined pattern is parenthesized first.
+                if (pattern.Pattern is UnaryPatternSyntax { OperatorToken.RawKind: (int)SyntaxKind.NotKeyword } not)
+                    return pattern.WithPattern(not.Pattern is ParenthesizedPatternSyntax { Pattern: var unwrapped } ? unwrapped : not.Pattern);
+                var negand = pattern.Pattern is BinaryPatternSyntax ? SyntaxFactory.ParenthesizedPattern(pattern.Pattern.WithoutTrivia()) : pattern.Pattern;
+                return pattern.WithPattern(SyntaxFactory.UnaryPattern(SyntaxFactory.Token(SyntaxKind.NotKeyword).WithTrailingTrivia(SyntaxFactory.Space), negand));
+            }
         }
         if (expression is BinaryExpressionSyntax { RawKind: (int)SyntaxKind.IsExpression } isType && ((CSharpParseOptions)expression.SyntaxTree.Options).LanguageVersion >= LanguageVersion.CSharp9)
             return SyntaxFactory.IsPatternExpression(isType.Left, SyntaxFactory.UnaryPattern(SyntaxFactory.Token(SyntaxKind.NotKeyword).WithTrailingTrivia(SyntaxFactory.Space),
@@ -352,11 +361,38 @@ public static class CSharpBodyRefactorings
         }
         if (readsThis && owner.MethodKind == MethodKind.Constructor)
             throw new InvalidOperationException("The selection reads this object's members, which a constructor's callers do not have yet.");
+        // A parameter the body changes no longer holds what the call passed by the time the selection reads it.
+        foreach (var body in bodies.OfType<SyntaxNode>().Where(body => body is not ConstructorInitializerSyntax))
+        {
+            var flow = body switch
+            {
+                BlockSyntax block => model.AnalyzeDataFlow(block),
+                ArrowExpressionClauseSyntax arrow => model.AnalyzeDataFlow(arrow.Expression),
+                _ => null
+            };
+            if (flow is not { Succeeded: true }) throw new InvalidOperationException($"The C# compiler could not tell what {owner.Name} changes.");
+            if (parameters.FirstOrDefault(used => flow.WrittenInside.Contains(used.Parameter, SymbolEqualityComparer.Default)) is { Parameter: { } written })
+                throw new InvalidOperationException($"{owner.Name} changes '{written.Name}' itself, so the value a call passes is not what the selection reads.");
+        }
+        // Names the selection uses besides the parameters, with what they mean here; each call must see the same.
+        var parameterNames = parameters.Select(used => used.Name).ToHashSet();
+        var freeNames = expression.DescendantNodesAndSelf().OfType<SimpleNameSyntax>()
+            .Where(simple => simple is not IdentifierNameSyntax identifier || !parameterNames.Contains(identifier))
+            .Where(simple => !IsQualified(simple) && simple.Parent is not NameColonSyntax)
+            .Select(simple => (Name: simple, Symbol: model.GetSymbolInfo(simple, token).Symbol ?? model.GetTypeInfo(simple, token).Type as ISymbol))
+            .Where(pair => pair.Symbol is not null).ToArray();
+        var constant = model.GetConstantValue(expression, token).HasValue;
+        var warnings = new List<string>();
+        // Parameters the body never changes and constants read the same anywhere; fields, properties and calls may not.
+        var readsState = freeNames.Any(pair => pair.Symbol is IFieldSymbol { IsConst: false } or IPropertySymbol or IMethodSymbol or IEventSymbol) || readsThis;
+        if (!constant && (ChangeSignature.HasSideEffects(expression) || readsState && MovesOutOfItsPlace(expression, declaration)))
+            warnings.Add($"The selected expression now runs once at each call, before {owner.Name} starts, instead of where it was written. Check that nothing it calls or reads depends on that.");
 
         var target = await ChangeSignature.ResolveAsync(document, ChangeSignature.ParameterListOf(declaration)!.SpanStart, token).ConfigureAwait(false);
         var family = await ChangeSignature.FamilyAsync(target, document.Project.Solution, token).ConfigureAwait(false);
         if (family.Length > 1) throw new InvalidOperationException($"{owner.Name} overrides, implements or is overridden by other members; introduce the parameter with Change signature instead.");
 
+        var suggested = name is null;
         name ??= SuggestName(expression, type);
         var taken = owner.Parameters.Select(parameter => parameter.Name).Concat(declaration.DescendantNodes().Select(node => node switch
         {
@@ -367,7 +403,12 @@ public static class CSharpBodyRefactorings
             CatchDeclarationSyntax caught => caught.Identifier.ValueText,
             _ => null
         }).OfType<string>()).ToHashSet(StringComparer.Ordinal);
-        if (taken.Contains(name)) throw new InvalidOperationException($"'{name}' is already used in {owner.Name}. Choose another name.");
+        // Also a name the body reads, such as a field: the new parameter would hide it.
+        taken.UnionWith(ChangeSignature.UnqualifiedNames(declaration).Select(identifier => identifier.Identifier.ValueText));
+        if (suggested)
+            for (var (stem, number) = (name, 2); taken.Contains(name); number++) name = stem + number;
+        if (taken.Contains(name.TrimStart('@')))
+            throw new InvalidOperationException($"'{name}' is already used in {owner.Name}. Choose another name.");
 
         var list = ChangeSignature.ParameterListOf(declaration)!.Parameters;
         var insertAt = list.IndexOf(parameter => parameter.Default is not null || parameter.Modifiers.Any(SyntaxKind.ParamsKeyword));
@@ -378,14 +419,28 @@ public static class CSharpBodyRefactorings
         string Value(ChangeSignature.SiteArguments site, SemanticModel siteModel)
         {
             if (readsThis) RequireSameObject(site, siteModel, owner);
+            var position = site.Call.Node.SpanStart;
+            // The new argument is evaluated after, or between, the call's own arguments: any of them that does something could change what it reads.
+            if (!constant && site.Arguments.FirstOrDefault(ChangeSignature.HasSideEffects) is { } busy)
+                throw new InvalidOperationException($"A call passes '{busy.WithoutTrivia()}', which does something before the new argument would be computed. Introduce the parameter by hand there");
+            foreach (var (name, symbol) in freeNames) RequireSameMeaning(name, symbol!, siteModel, position);
             var replacements = new Dictionary<SyntaxNode, SyntaxNode>();
             foreach (var (identifier, parameter) in parameters)
             {
                 ExpressionSyntax value;
                 if (site.ByParameter.TryGetValue(parameter.Ordinal, out var given) && given is [var index] && site.Arguments[index] is ArgumentSyntax argument)
+                {
                     value = argument.Expression.WithoutTrivia();
-                else if (list[parameter.Ordinal].Default is { } defaultValue)
+                    // The argument is computed again for the new one: that must give the same value and do nothing.
+                    if (!ReadsOnly(argument.Expression, siteModel, token))
+                        throw new InvalidOperationException($"A call passes '{value}' as '{parameter.Name}', and the new argument would compute it a second time. Introduce the parameter by hand there");
+                }
+                else if (parameter.HasExplicitDefaultValue && list[parameter.Ordinal].Default is { } defaultValue)
+                {
                     value = defaultValue.Value.WithoutTrivia();
+                    foreach (var simple in defaultValue.Value.DescendantNodesAndSelf().OfType<SimpleNameSyntax>().Where(simple => !IsQualified(simple)))
+                        if (model.GetSymbolInfo(simple, token).Symbol is { } meant) RequireSameMeaning(simple, meant, siteModel, position);
+                }
                 else throw new InvalidOperationException($"A call does not pass '{parameter.Name}' as a single value.");
                 replacements[identifier] = Simple(value) ? value : SyntaxFactory.ParenthesizedExpression(value);
             }
@@ -393,7 +448,54 @@ public static class CSharpBodyRefactorings
         }
         var extension = new SignatureExtension(Value, expression, SyntaxFactory.IdentifierName(name));
         var outcome = await ChangeSignature.ApplyAsync(document, ChangeSignature.ParameterListOf(declaration)!.SpanStart, edits, extension, token).ConfigureAwait(false);
-        return outcome;
+        return warnings.Count == 0 ? outcome : outcome with { Warnings = [.. warnings, .. outcome.Warnings] };
+    }
+
+    /// <summary>A name of the selection must mean the same at a call, where the new argument is written, as in the method.</summary>
+    private static void RequireSameMeaning(SimpleNameSyntax name, ISymbol meant, SemanticModel siteModel, int position)
+    {
+        var probe = SyntaxFactory.ParseExpression(name.WithoutTrivia().ToString());
+        var there = siteModel.GetSpeculativeSymbolInfo(position, probe, SpeculativeBindingOption.BindAsExpression);
+        if (there.Symbol is null && there.CandidateSymbols.IsEmpty && probe is TypeSyntax type)
+            there = siteModel.GetSpeculativeSymbolInfo(position, type, SpeculativeBindingOption.BindAsTypeOrNamespace);
+        bool Same(ISymbol? candidate) => candidate is not null && (SymbolEqualityComparer.Default.Equals(candidate, meant)
+            || SymbolEqualityComparer.Default.Equals(candidate.OriginalDefinition, meant.OriginalDefinition));
+        if (!Same(there.Symbol) && !there.CandidateSymbols.Any(Same))
+        {
+            var line = siteModel.SyntaxTree.GetLineSpan(new Microsoft.CodeAnalysis.Text.TextSpan(position, 0));
+            throw new InvalidOperationException($"'{name.Identifier.ValueText}' means something else, or nothing, at the call in {Path.GetFileName(line.Path)} line {line.StartLinePosition.Line + 1}. Introduce the parameter by hand there");
+        }
+    }
+
+    /// <summary>
+    /// A call's argument that can be written a second time without changing anything: a constant, a local, a parameter, <c>this</c>,
+    /// or fields and properties of those.
+    /// </summary>
+    private static bool ReadsOnly(ExpressionSyntax value, SemanticModel model, CancellationToken token)
+    {
+        if (model.GetConstantValue(value, token).HasValue) return true;
+        return value switch
+        {
+            ParenthesizedExpressionSyntax parenthesized => ReadsOnly(parenthesized.Expression, model, token),
+            ThisExpressionSyntax or BaseExpressionSyntax => true,
+            IdentifierNameSyntax name => model.GetSymbolInfo(name, token).Symbol is ILocalSymbol or IParameterSymbol or IFieldSymbol or IPropertySymbol { Parameters.IsEmpty: true },
+            MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } access =>
+                model.GetSymbolInfo(access, token).Symbol is IFieldSymbol or IPropertySymbol { Parameters.IsEmpty: true }
+                && (access.Expression is TypeSyntax && model.GetSymbolInfo(access.Expression, token).Symbol is INamedTypeSymbol || ReadsOnly(access.Expression, model, token)),
+            _ => false
+        };
+    }
+
+    /// <summary>The selection stands where it may run several times or not at all (a loop, a lambda, a branch), or after the body has begun.</summary>
+    private static bool MovesOutOfItsPlace(ExpressionSyntax expression, SyntaxNode declaration)
+    {
+        if (expression.Ancestors().TakeWhile(node => node != declaration).Any(node =>
+                node is StatementSyntax and not BlockSyntax and not ReturnStatementSyntax and not ExpressionStatementSyntax and not LocalDeclarationStatementSyntax
+                || node is AnonymousFunctionExpressionSyntax or ConditionalExpressionSyntax or SwitchExpressionSyntax or ConditionalAccessExpressionSyntax
+                || node is BinaryExpressionSyntax { RawKind: (int)SyntaxKind.LogicalAndExpression or (int)SyntaxKind.LogicalOrExpression or (int)SyntaxKind.CoalesceExpression }))
+            return true;
+        return expression.Ancestors().OfType<StatementSyntax>().LastOrDefault(statement => statement.Parent is BlockSyntax { Parent: var owner } && owner == declaration) is { Parent: BlockSyntax body } top
+            && body.Statements.IndexOf(top) > 0;
     }
 
     private static void RequireSameObject(ChangeSignature.SiteArguments site, SemanticModel model, IMethodSymbol owner)

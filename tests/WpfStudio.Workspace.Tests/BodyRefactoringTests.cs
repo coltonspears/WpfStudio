@@ -55,9 +55,21 @@ public sealed class BodyRefactoringTests
     [InlineData("if (s is not null) { A(); } else { B(); }", "if (s is null)", "B();", "A();")]
     [InlineData("if (d < 1.0) { A(); } else { B(); }", "if (!(d < 1.0))", "B();", "A();")]
     [InlineData("if (b || a > 2) { A(); } else { B(); }", "if (!b && a <= 2)", "B();", "A();")]
+    [InlineData("if (a is 1 or 2) { A(); } else { B(); }", "if (a is not (1 or 2))", "B();", "A();")]
+    [InlineData("if (a is > 0 and < 5) { A(); } else { B(); }", "if (a is not (> 0 and < 5))", "B();", "A();")]
+    [InlineData("if (a is not 1 or 2) { A(); } else { B(); }", "if (a is not (not 1 or 2))", "B();", "A();")]
+    [InlineData("if (a is not (1 or 2)) { A(); } else { B(); }", "if (a is 1 or 2)", "B();", "A();")]
+    [InlineData("if (s is string) { A(); } else { B(); }", "if (s is not string)", "B();", "A();")]
+    [InlineData("if (b ? a > 1 : a < 0) { A(); } else { B(); }", "if (!(b ? a > 1 : a < 0))", "B();", "A();")]
+    [InlineData("if (b = a > 1) { A(); } else { B(); }", "if (!(b = a > 1))", "B();", "A();")]
+    [InlineData("if (!(b && a > 1)) { A(); } else { B(); }", "if (b && a > 1)", "B();", "A();")]
+    [InlineData("if (b && (a is 1 or 2)) { A(); } else { B(); }", "if (!b || a is not (1 or 2))", "B();", "A();")]
+    [InlineData("if (v == w) { A(); } else { B(); }", "if (!(v == w))", "B();", "A();")]
+    [InlineData("if ((v, a) == (w, 1)) { A(); } else { B(); }", "if (!((v, a) == (w, 1)))", "B();", "A();")]
     public async Task InvertIfSwapsTheBranchesAndNegatesTheCondition(string statement, string condition, string first, string second)
     {
-        var text = await ApplyAsync("class C { void A() { } void B() { } void M(int a, bool b, string s, double d) { $$" + statement + " } }", BodyRefactoringKinds.InvertIf);
+        var text = await ApplyAsync("class C { void A() { } void B() { } void M(int a, bool b, string s, double d, V v, V w) { $$" + statement + " } }\n"
+            + "class V { public static bool operator ==(V? x, V? y) => true; public static bool operator !=(V? x, V? y) => true; public override bool Equals(object? o) => true; public override int GetHashCode() => 0; }", BodyRefactoringKinds.InvertIf);
         Assert.True(text.Contains(condition, StringComparison.Ordinal), text);
         var body = text[text.IndexOf(condition, StringComparison.Ordinal)..];
         Assert.True(body.IndexOf(first, StringComparison.Ordinal) < body.IndexOf(second, StringComparison.Ordinal), text);
@@ -120,6 +132,72 @@ public sealed class BodyRefactoringTests
         var outcome = await CSharpBodyRefactorings.ApplyAsync(fixture.Document, BodyRefactoringKinds.IntroduceParameter, source.IndexOf("Settings.Timeout *", StringComparison.Ordinal), "Settings.Timeout".Length, null);
         var text = (await outcome.Solution.GetDocument(fixture.Document.Id)!.GetTextAsync()).ToString();
         Assert.True(text.Contains("int M(int timeout) => timeout * 2;", StringComparison.Ordinal) && text.Contains("M(Settings.Timeout)", StringComparison.Ordinal), text);
+    }
+
+    [Fact]
+    public async Task IntroduceParameterDoesNotEvaluateACallsArgumentTwice()
+    {
+        const string source = "class C { int n; int Next() => ++n; int M(int a) => a * 2; int Use() => M(Next()); }";
+        using var fixture = RoslynFixture.Create(source);
+        var problem = await Assert.ThrowsAsync<InvalidOperationException>(() => CSharpBodyRefactorings.ApplyAsync(fixture.Document, BodyRefactoringKinds.IntroduceParameter, source.IndexOf("a * 2", StringComparison.Ordinal), "a * 2".Length, "twice"));
+        Assert.Contains("Next()", problem.Message);
+        const string indexed = "class C { int[] items = [1]; int M(int a) => a * 2; int Use() => M(items[0]); }";
+        using var element = RoslynFixture.Create(indexed);
+        var again = await Assert.ThrowsAsync<InvalidOperationException>(() => CSharpBodyRefactorings.ApplyAsync(element.Document, BodyRefactoringKinds.IntroduceParameter, indexed.IndexOf("a * 2", StringComparison.Ordinal), "a * 2".Length, "twice"));
+        Assert.Contains("second time", again.Message);
+    }
+
+    [Fact]
+    public async Task IntroduceParameterWarnsWhenStateIsNowReadBeforeTheBodyRuns()
+    {
+        const string source = "class C { int f; int M(int a) { if (a > 0) return f * 2; return 0; } int Use() => M(1); }";
+        using var fixture = RoslynFixture.Create(source);
+        var outcome = await CSharpBodyRefactorings.ApplyAsync(fixture.Document, BodyRefactoringKinds.IntroduceParameter, source.IndexOf("f * 2", StringComparison.Ordinal), "f * 2".Length, "doubled");
+        Assert.Contains(outcome.Warnings, warning => warning.Contains("now runs once at each call", StringComparison.Ordinal));
+        var text = (await outcome.Solution.GetDocument(fixture.Document.Id)!.GetTextAsync()).ToString();
+        Assert.True(text.Contains("M(1, f * 2)", StringComparison.Ordinal), text);
+    }
+
+    [Fact]
+    public async Task IntroduceParameterKeepsSimpleArgumentsAndRefusesMovedReads()
+    {
+        const string source = "class C { const int K = 3; int f; int M(int a, int b) => a * b + K; int Use(int x) { var y = 2; return M(x, y) + M(this.f, K) + M(x, y = 4); } }";
+        using var fixture = RoslynFixture.Create(source);
+        // M(x, y = 4) would read y after the assignment the call makes.
+        var problem = await Assert.ThrowsAsync<InvalidOperationException>(() => CSharpBodyRefactorings.ApplyAsync(fixture.Document, BodyRefactoringKinds.IntroduceParameter, source.IndexOf("a * b", StringComparison.Ordinal), "a * b".Length, "product"));
+        Assert.Contains("y = 4", problem.Message);
+        const string simple = "class C { const int K = 3; int f; int M(int a, int b) => a * b + K; int Use(int x) { var y = 2; return M(x, y) + M(this.f, K); } }";
+        using var ok = RoslynFixture.Create(simple);
+        var outcome = await CSharpBodyRefactorings.ApplyAsync(ok.Document, BodyRefactoringKinds.IntroduceParameter, simple.IndexOf("a * b", StringComparison.Ordinal), "a * b".Length, "product");
+        var text = (await outcome.Solution.GetDocument(ok.Document.Id)!.GetTextAsync()).ToString();
+        Assert.True(text.Contains("M(x, y, x * y) + M(this.f, K, this.f * K)", StringComparison.Ordinal), text);
+    }
+
+    [Fact]
+    public async Task IntroduceParameterRefusesNamesThatMeanSomethingElseAtTheCall()
+    {
+        const string source = "class C { public const int Limit = 10; public static int M(int a) => a * Limit; }\nclass D { const int Limit = 99; int Use() => C.M(2); }";
+        using var fixture = RoslynFixture.Create(source);
+        var problem = await Assert.ThrowsAsync<InvalidOperationException>(() => CSharpBodyRefactorings.ApplyAsync(fixture.Document, BodyRefactoringKinds.IntroduceParameter, source.IndexOf("a * Limit", StringComparison.Ordinal), "a * Limit".Length, "scaled"));
+        Assert.Contains("Limit", problem.Message);
+    }
+
+    [Fact]
+    public async Task IntroduceParameterRefusesAParameterTheBodyChangesFirst()
+    {
+        const string source = "class C { int M(int a) { a = a + 1; return a * 2; } int Use() => M(1); }";
+        using var fixture = RoslynFixture.Create(source);
+        var problem = await Assert.ThrowsAsync<InvalidOperationException>(() => CSharpBodyRefactorings.ApplyAsync(fixture.Document, BodyRefactoringKinds.IntroduceParameter, source.IndexOf("a * 2", StringComparison.Ordinal), "a * 2".Length, "twice"));
+        Assert.Contains("'a'", problem.Message);
+    }
+
+    [Fact]
+    public async Task IntroduceParameterRefusesANameTheBodyAlreadyReads()
+    {
+        const string source = "class C { int scaled; int M(int a) => a * 2 + scaled; int Use() => M(1); }";
+        using var fixture = RoslynFixture.Create(source);
+        var problem = await Assert.ThrowsAsync<InvalidOperationException>(() => CSharpBodyRefactorings.ApplyAsync(fixture.Document, BodyRefactoringKinds.IntroduceParameter, source.IndexOf("a * 2", StringComparison.Ordinal), "a * 2".Length, "scaled"));
+        Assert.Contains("'scaled'", problem.Message);
     }
 
     private static async Task<string> ApplyAsync(string source, string kind)
