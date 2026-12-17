@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace WpfStudio.Core.History;
 
 /// <summary>Why a version of a file was kept. Stored by name, so values can be added but not renamed.</summary>
@@ -27,10 +29,11 @@ public enum LocalHistoryReason
 /// <summary>
 /// One kept version of one file. <paramref name="Path"/> is relative to the workspace folder, with forward slashes.
 /// <paramref name="Added"/> and <paramref name="Removed"/> count lines against the version kept before it, and are
-/// null for a file's first version.
+/// null for a file's first version. <paramref name="Encoding"/> is the encoding and byte order mark the file had, so a
+/// file written again from this version gets the same bytes; null for UTF-8 without a mark, and for versions kept before it was recorded.
 /// </summary>
 public sealed record LocalHistoryEntry(string Id, string Path, DateTimeOffset Time, LocalHistoryReason Reason, long Size, string Hash,
-    string? Label = null, int? Added = null, int? Removed = null);
+    string? Label = null, int? Added = null, int? Removed = null, Encoding? Encoding = null);
 
 /// <summary>A name the user gave to a moment, across the whole workspace: "before trying the new layout".</summary>
 public sealed record LocalHistoryLabel(string Name, DateTimeOffset Time);
@@ -40,6 +43,12 @@ public sealed record LocalHistorySnapshot(IReadOnlyList<LocalHistoryEntry> Entri
 
 /// <summary>What a pruning pass removed, and how many bytes of versions remain on disk.</summary>
 public sealed record LocalHistoryPruneResult(int EntriesRemoved, int ObjectsRemoved, long BytesKept);
+
+/// <summary>
+/// What a prune would remove: <paramref name="Versions"/> versions of <paramref name="Files"/> files, of which
+/// <paramref name="DeletedFiles"/> are gone from disk and would have no version left.
+/// </summary>
+public sealed record LocalHistoryPruneForecast(int Versions, int Files, int DeletedFiles);
 
 /// <summary>How much history is kept. Every limit is applied when pruning; the size limit of one file also when a version is offered.</summary>
 public sealed record LocalHistoryLimits

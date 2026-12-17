@@ -17,7 +17,10 @@ namespace WpfStudio.Core.History;
 /// </summary>
 public sealed class LocalHistoryStore
 {
-    /// <summary>Saves of one file this close together keep only the last, so automatic saving does not fill the list.</summary>
+    /// <summary>
+    /// Saves of one file within this time of the first save of their burst keep only the last, so automatic saving does
+    /// not fill the list. The window does not slide: saving without pause keeps a version at least this often.
+    /// </summary>
     public static readonly TimeSpan CoalesceWindow = TimeSpan.FromSeconds(10);
     private const string IndexFile = "index.jsonl", LockFile = "index.lock", SettingsFile = "settings.json", WorkspaceFile = "workspace.txt", ObjectsFolder = "objects";
     private static readonly JsonSerializerOptions Json = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, Converters = { new JsonStringEnumConverter() } };
@@ -74,10 +77,14 @@ public sealed class LocalHistoryStore
     /// <summary>
     /// Keeps <paramref name="text"/> as the newest version of <paramref name="fullPath"/>. Returns the new entry, or null when
     /// nothing was added: the file is outside the workspace, excluded, too large or binary, or the text equals its newest
-    /// version. With <paramref name="coalesce"/>, a save that follows a save of the same file within <see cref="CoalesceWindow"/> replaces it.
+    /// version. With <paramref name="coalesce"/>, a save that follows a save of the same file replaces it while both are within
+    /// <see cref="CoalesceWindow"/> of the first save of that burst. A version kept before a restore, refactoring, discard or outside
+    /// change is listed even when it is the text just saved: the save that follows must not replace that save.
     /// </summary>
-    public async Task<LocalHistoryEntry?> AddAsync(string fullPath, string text, LocalHistoryReason reason, string? label = null, bool coalesce = false, CancellationToken cancellationToken = default)
+    public async Task<LocalHistoryEntry?> AddAsync(string fullPath, string text, LocalHistoryReason reason, string? label = null, bool coalesce = false, CancellationToken cancellationToken = default,
+        Encoding? encoding = null)
     {
+        var (codePage, bom) = StoredEncoding(encoding);
         var relative = RelativePath(fullPath);
         if (relative is null || LocalHistoryRules.IsExcluded(relative) || LocalHistoryRules.IsBinary(text)) return null;
         var bytes = Encoding.UTF8.GetBytes(text);
@@ -91,13 +98,19 @@ public sealed class LocalHistoryStore
             await RefreshCoreAsync(cancellationToken).ConfigureAwait(false);
             var history = LiveEntries().Where(line => line.Path!.Equals(relative, PathComparison)).ToList();
             var previous = history.LastOrDefault();
-            // The same text again says nothing new, except a deletion, which the workspace view lists.
-            if (previous is not null && previous.Hash == hash && !(reason == LocalHistoryReason.Deleted && previous.Reason != LocalHistoryReason.Deleted)) return null;
+            // The same text again says nothing new, except a deletion, which the workspace view lists, and a snapshot taken
+            // before the text is replaced: listed after a save, it keeps the next save from replacing that save.
+            if (previous is not null && previous.Hash == hash && previous.CodePage == codePage && previous.Bom == bom && !(reason == LocalHistoryReason.Deleted && previous.Reason != LocalHistoryReason.Deleted)
+                && !(IsBeforeReplacing(reason) && previous.Reason == LocalHistoryReason.Saved)) return null;
             var now = _time.GetUtcNow();
             string? supersedes = null;
-            if (coalesce && reason == LocalHistoryReason.Saved && previous is { Reason: LocalHistoryReason.Saved, Label: null } && now - previous.Time < CoalesceWindow)
+            DateTimeOffset? burstStart = null;
+            // The burst is timed from its first save, so a save every few seconds cannot chain one version along for an hour.
+            if (coalesce && reason == LocalHistoryReason.Saved && previous is { Reason: LocalHistoryReason.Saved, Label: null }
+                && now - (previous.BurstStart ?? previous.Time) < CoalesceWindow)
             {
                 supersedes = previous.Id;
+                burstStart = previous.BurstStart ?? previous.Time;
                 previous = history.Count > 1 ? history[^2] : null;
             }
             int? added = null, removed = null;
@@ -110,7 +123,8 @@ public sealed class LocalHistoryStore
             var line = new IndexLine
             {
                 Kind = IndexLine.EntryKind, Id = Guid.NewGuid().ToString("N")[..16], Path = relative, Time = now, Reason = reason,
-                Size = bytes.Length, Hash = hash, Label = label, Added = added, Removed = removed, Supersedes = supersedes,
+                Size = bytes.Length, Hash = hash, Label = label, Added = added, Removed = removed, Supersedes = supersedes, BurstStart = burstStart,
+                CodePage = codePage, Bom = bom,
             };
             await AppendCoreAsync(line, cancellationToken).ConfigureAwait(false);
             return line.ToEntry();
@@ -144,7 +158,7 @@ public sealed class LocalHistoryStore
         {
             await RefreshCoreAsync(cancellationToken).ConfigureAwait(false);
             var entries = LiveEntries().Select(line => line.ToEntry()).Reverse().ToArray();
-            var labels = _lines.Where(line => line.Kind == IndexLine.LabelKind && line.Label is not null).Select(line => new LocalHistoryLabel(line.Label!, line.Time)).Reverse().ToArray();
+            var labels = _lines.Where(line => line.Kind == IndexLine.LabelKind && !line.IsForeign && line.Label is not null).Select(line => new LocalHistoryLabel(line.Label!, line.Time)).Reverse().ToArray();
             return new(entries, labels);
         }
         finally { _gate.Release(); }
@@ -179,11 +193,69 @@ public sealed class LocalHistoryStore
         finally { _gate.Release(); }
     }
 
+    /// <summary>
+    /// What a prune under <paramref name="limits"/> would remove now, without removing anything: asked before the user
+    /// shortens the retention period. A file counts as deleted when it is no longer on disk and none of its versions would stay.
+    /// </summary>
+    public async Task<LocalHistoryPruneForecast> ForecastPruneAsync(LocalHistoryLimits limits, CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await RefreshCoreAsync(cancellationToken).ConfigureAwait(false);
+            var live = LiveEntries().ToList();
+            var (keep, _, _) = Plan(limits, live);
+            var keptFiles = live.Where(keep.Contains).Select(line => line.Path!).ToHashSet(PathComparer);
+            var removed = live.Where(line => !keep.Contains(line)).ToList();
+            var files = removed.Select(line => line.Path!).Distinct(PathComparer).ToList();
+            var deleted = await Task.Run(() => files.Count(file => !keptFiles.Contains(file) && (FullPath(file) is not { } full || !File.Exists(full))), cancellationToken).ConfigureAwait(false);
+            return new(removed.Count, files.Count, deleted);
+        }
+        finally { _gate.Release(); }
+    }
+
     private async Task<LocalHistoryPruneResult> PruneCoreAsync(CancellationToken cancellationToken)
     {
         var limits = Limits;
         var cutoff = _time.GetUtcNow() - TimeSpan.FromDays(limits.RetentionDays);
         var live = LiveEntries().ToList();
+        var (keep, references, sizeOf) = Plan(limits, live);
+        var labels = _lines.Where(line => line.Kind == IndexLine.LabelKind && !line.IsForeign && line.Time >= cutoff).ToList();
+        var removedEntries = live.Count - keep.Count;
+        // A line this build cannot read, written by a newer one, is kept as it is, and so is the text it names.
+        foreach (var line in _lines.Where(line => line.IsForeign && line.Hash is not null)) references[line.Hash!] = references.GetValueOrDefault(line.Hash!) + 1;
+        // Superseded lines, lines of entries removed here and expired labels all go; the rewrite is skipped when nothing would change.
+        var rewritten = _lines.Where(line => line.IsForeign || (line.Kind == IndexLine.EntryKind ? keep.Contains(line) : labels.Contains(line))).ToList();
+        if (rewritten.Count != _lines.Count)
+        {
+            var generation = NewGeneration();
+            var builder = new StringBuilder(JsonSerializer.Serialize(generation, Json)).Append('\n');
+            // Every line as it was read, so properties a newer build added stay.
+            foreach (var line in rewritten) builder.Append(line.Raw ?? JsonSerializer.Serialize(line, Json)).Append('\n');
+            var bytes = Encoding.UTF8.GetBytes(builder.ToString());
+            await AtomicFile.WriteAsync(Path.Combine(Folder, IndexFile), bytes, cancellationToken, writeThrough: true).ConfigureAwait(false);
+            _lines.Clear(); _lines.AddRange(rewritten); _indexLength = bytes.Length; _generation = generation.Id;
+        }
+        var removedObjects = 0;
+        var objects = Path.Combine(Folder, ObjectsFolder);
+        if (Directory.Exists(objects))
+            foreach (var file in Directory.EnumerateFiles(objects, "*", SearchOption.AllDirectories).ToArray())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var name = Path.GetFileName(file);
+                if (references.ContainsKey(name)) continue;
+                // A temporary file of a write still under way in another window is not ours to remove yet.
+                if (name.StartsWith('.') && _time.GetUtcNow() - File.GetLastWriteTimeUtc(file) < TimeSpan.FromHours(1)) continue;
+                try { File.Delete(file); removedObjects++; }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+        return new(removedEntries, removedObjects, references.Keys.Sum(sizeOf));
+    }
+
+    // Called with _gate held: the live versions a prune under these limits keeps, how many of them use each text, and the stored size of a text.
+    private (HashSet<IndexLine> Keep, Dictionary<string, int> References, Func<string, long> SizeOf) Plan(LocalHistoryLimits limits, List<IndexLine> live)
+    {
+        var cutoff = _time.GetUtcNow() - TimeSpan.FromDays(limits.RetentionDays);
         var keep = new HashSet<IndexLine>(ReferenceEqualityComparer.Instance);
         foreach (var file in live.Where(line => line.Time >= cutoff).GroupBy(line => line.Path!, PathComparer))
             foreach (var line in file.TakeLast(Math.Max(1, limits.MaxEntriesPerFile))) keep.Add(line);
@@ -205,33 +277,7 @@ public sealed class LocalHistoryStore
             keep.Remove(line);
             if (--references[line.Hash!] == 0) { references.Remove(line.Hash!); total -= SizeOf(line.Hash!); }
         }
-        var labels = _lines.Where(line => line.Kind == IndexLine.LabelKind && line.Time >= cutoff).ToList();
-        var removedEntries = live.Count - keep.Count;
-        // Superseded lines, lines of entries removed here and expired labels all go; the rewrite is skipped when nothing would change.
-        var rewritten = _lines.Where(line => line.Kind == IndexLine.EntryKind ? keep.Contains(line) : labels.Contains(line)).ToList();
-        if (rewritten.Count != _lines.Count)
-        {
-            var generation = NewGeneration();
-            var builder = new StringBuilder(JsonSerializer.Serialize(generation, Json)).Append('\n');
-            foreach (var line in rewritten) builder.Append(JsonSerializer.Serialize(line, Json)).Append('\n');
-            var bytes = Encoding.UTF8.GetBytes(builder.ToString());
-            await AtomicFile.WriteAsync(Path.Combine(Folder, IndexFile), bytes, cancellationToken, writeThrough: true).ConfigureAwait(false);
-            _lines.Clear(); _lines.AddRange(rewritten); _indexLength = bytes.Length; _generation = generation.Id;
-        }
-        var removedObjects = 0;
-        var objects = Path.Combine(Folder, ObjectsFolder);
-        if (Directory.Exists(objects))
-            foreach (var file in Directory.EnumerateFiles(objects, "*", SearchOption.AllDirectories).ToArray())
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var name = Path.GetFileName(file);
-                if (references.ContainsKey(name)) continue;
-                // A temporary file of a write still under way in another window is not ours to remove yet.
-                if (name.StartsWith('.') && _time.GetUtcNow() - File.GetLastWriteTimeUtc(file) < TimeSpan.FromHours(1)) continue;
-                try { File.Delete(file); removedObjects++; }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-            }
-        return new(removedEntries, removedObjects, references.Keys.Sum(SizeOf));
+        return (keep, references, SizeOf);
     }
 
     /// <summary>Deletes every kept version and label of this workspace; the retention setting stays.</summary>
@@ -275,10 +321,41 @@ public sealed class LocalHistoryStore
         if (!File.Exists(marker)) await File.WriteAllTextAsync(marker, WorkspacePath, cancellationToken).ConfigureAwait(false);
     }
 
+    // UTF-8 without a byte order mark, the common case, is stored as nothing.
+    private static (int? CodePage, bool? Bom) StoredEncoding(Encoding? encoding)
+    {
+        if (encoding is null) return (null, null);
+        var bom = encoding.GetPreamble().Length > 0;
+        return encoding.CodePage == 65001 && !bom ? (null, null) : (encoding.CodePage, bom ? true : null);
+    }
+
+    private static Encoding? EncodingOf(int? codePage, bool? bom)
+    {
+        var mark = bom == true;
+        try
+        {
+            return codePage switch
+            {
+                null or 65001 => mark ? new UTF8Encoding(true) : null,
+                1200 => new UnicodeEncoding(bigEndian: false, byteOrderMark: mark),
+                1201 => new UnicodeEncoding(bigEndian: true, byteOrderMark: mark),
+                12000 => new UTF32Encoding(bigEndian: false, byteOrderMark: mark),
+                12001 => new UTF32Encoding(bigEndian: true, byteOrderMark: mark),
+                { } page => CodePagesEncodingProvider.Instance.GetEncoding(page) ?? Encoding.GetEncoding(page),
+            };
+        }
+        // A code page this computer does not have: the text is still readable, and is written back as UTF-8.
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException) { return null; }
+    }
+
+    /// <summary>A version kept because the text is about to be replaced by something other than the user's typing.</summary>
+    private static bool IsBeforeReplacing(LocalHistoryReason reason) => reason is LocalHistoryReason.BeforeRestore or LocalHistoryReason.BeforeRefactor
+        or LocalHistoryReason.BeforeDiscard or LocalHistoryReason.BeforeExternalChange;
+
     private IEnumerable<IndexLine> LiveEntries()
     {
         var superseded = _lines.Where(line => line.Supersedes is not null).Select(line => line.Supersedes!).ToHashSet(StringComparer.Ordinal);
-        return _lines.Where(line => line.Kind == IndexLine.EntryKind && !superseded.Contains(line.Id!));
+        return _lines.Where(line => line.Kind == IndexLine.EntryKind && !line.IsForeign && !superseded.Contains(line.Id!));
     }
 
     // Called with _gate held. Parses only what was appended since the last read, unless another window replaced the file.
@@ -321,15 +398,32 @@ public sealed class LocalHistoryStore
         return await stream.ReadAsync(one, cancellationToken).ConfigureAwait(false) == 1 && one[0] == (byte)'\n';
     }
 
+    /// <summary>
+    /// A line of the index, kept with its text. A JSON object this build cannot read as a version or label, such as a reason or
+    /// kind a newer build added, is kept as foreign: never listed, never pruned, and written back unchanged. Anything else is damage and is skipped.
+    /// </summary>
     private static IndexLine? Parse(string raw)
     {
         if (raw.Length == 0) return null;
+        IndexLine? line;
+        try { line = JsonSerializer.Deserialize<IndexLine>(raw, Json); }
+        catch (JsonException) { line = null; }
+        if (line is not null)
+        {
+            line.Raw = raw;
+            if (line.Kind == IndexLine.GenerationKind) return null;
+            if (line.Kind == IndexLine.LabelKind && line.Label is not null) return line;
+            if (line.Kind == IndexLine.EntryKind && line.Id is not null && line.Path is not null && line.Hash is { Length: 64 } && Enum.IsDefined(line.Reason)) return line;
+        }
         try
         {
-            var line = JsonSerializer.Deserialize<IndexLine>(raw, Json);
-            if (line is null) return null;
-            if (line.Kind == IndexLine.LabelKind) return line.Label is null ? null : line;
-            return line.Kind == IndexLine.EntryKind && line.Id is not null && line.Path is not null && line.Hash is { Length: 64 } && Enum.IsDefined(line.Reason) ? line : null;
+            using var document = JsonDocument.Parse(raw);
+            if (document.RootElement.ValueKind != JsonValueKind.Object) return null;
+            var kind = document.RootElement.TryGetProperty(nameof(IndexLine.Kind), out var k) && k.ValueKind == JsonValueKind.String ? k.GetString() : null;
+            if (kind == IndexLine.GenerationKind) return null;
+            var hash = document.RootElement.TryGetProperty(nameof(IndexLine.Hash), out var h) && h.ValueKind == JsonValueKind.String && h.GetString() is { Length: 64 } value
+                && value.All(char.IsAsciiHexDigit) ? value : null;
+            return new IndexLine { Kind = kind ?? "", Hash = hash, Raw = raw, IsForeign = true };
         }
         catch (JsonException) { return null; }
     }
@@ -363,7 +457,9 @@ public sealed class LocalHistoryStore
         using var compressed = new MemoryStream();
         await using (var gzip = new GZipStream(compressed, CompressionLevel.Fastest, leaveOpen: true))
             await gzip.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
-        await AtomicFile.WriteAsync(path, compressed.ToArray(), cancellationToken).ConfigureAwait(false);
+        // On disk before the index line that names it is appended: after a power cut the index may lack its newest line, but
+        // never names a text that is empty or missing.
+        await AtomicFile.WriteAsync(path, compressed.ToArray(), cancellationToken, writeThrough: true).ConfigureAwait(false);
     }
 
     private async Task<string?> ReadObjectAsync(string hash, CancellationToken cancellationToken)
@@ -411,6 +507,16 @@ public sealed class LocalHistoryStore
         public int? Removed { get; set; }
         /// <summary>The save this one replaced, as several automatic saves in a row become one version.</summary>
         public string? Supersedes { get; set; }
-        public LocalHistoryEntry ToEntry() => new(Id!, Path!, Time, Reason, Size, Hash!, Label, Added, Removed);
+        /// <summary>When the first save of the burst this save replaced was made; null for a save that replaced none.</summary>
+        public DateTimeOffset? BurstStart { get; set; }
+        /// <summary>The code page the file was in; null for UTF-8.</summary>
+        public int? CodePage { get; set; }
+        /// <summary>True when the file started with a byte order mark.</summary>
+        public bool? Bom { get; set; }
+        /// <summary>The line as it was read from the index; null for a line this window wrote.</summary>
+        [JsonIgnore] public string? Raw { get; set; }
+        /// <summary>A line this build cannot read, from a newer build: kept and written back as it is.</summary>
+        [JsonIgnore] public bool IsForeign { get; set; }
+        public LocalHistoryEntry ToEntry() => new(Id!, Path!, Time, Reason, Size, Hash!, Label, Added, Removed, EncodingOf(CodePage, Bom));
     }
 }

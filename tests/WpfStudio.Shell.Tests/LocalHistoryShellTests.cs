@@ -86,6 +86,26 @@ public sealed class LocalHistoryShellTests
     }
 
     [Fact]
+    public async Task ADeletedFileComesBackWithItsByteOrderMark()
+    {
+        await using var test = new ShellTestContext();
+        test.Shell.Workspace = new WorkspaceSnapshot(Path.Combine(test.Root, "App.sln"), "test", [], []);
+        var path = Path.Combine(test.Root, "Marked.cs");
+        var original = new byte[] { 0xEF, 0xBB, 0xBF }.Concat(System.Text.Encoding.UTF8.GetBytes("class Marked { }\r\n")).ToArray();
+        await File.WriteAllBytesAsync(path, original);
+        await test.Shell.OpenDocumentAsync(path);
+        Assert.True(await test.Shell.CloseDocumentAsync(test.Shell.ActiveDocument!));
+        File.Delete(path);
+
+        await test.Shell.History.ShowWorkspaceAsync();
+        test.Shell.History.OnlyDeleted = true;
+        Assert.Equal("Restore file", test.Shell.History.RestoreLabel);
+        await test.Shell.History.RestoreCommand.ExecuteAsync(null);
+
+        Assert.Equal(original, await File.ReadAllBytesAsync(path));
+    }
+
+    [Fact]
     public async Task EditsDiscardedOnExitAreWrittenBeforeTheShellHasClosed()
     {
         await using var test = new ShellTestContext();
@@ -123,6 +143,26 @@ public sealed class LocalHistoryShellTests
     }
 
     [Fact]
+    public async Task OverwritingOutsideChangesKeepsThemFirst()
+    {
+        await using var test = new ShellTestContext();
+        var path = await OpenWorkspaceFileAsync(test, "Shared.cs", "mine\n");
+        var state = test.Shell.ActiveDocument!.State;
+        // Another program writes, and the user overwrites it before the change banner has read the file.
+        await File.WriteAllTextAsync(path, "written by another program\n");
+        state.Content = "mine, edited\n";
+        await test.Store.SaveAsync(state, overwriteExternal: true);
+        await test.Shell.History.ShowFileAsync(path);
+
+        var store = new LocalHistoryStore(Path.Combine(test.Root, "state", "history"), test.Shell.Workspace!.Path);
+        // The change banner may also have kept it, if the file watcher was quicker than the save.
+        var outside = (await store.EntriesForAsync(path)).Where(entry => entry.Reason == LocalHistoryReason.ChangedOnDisk).ToArray();
+        Assert.NotEmpty(outside);
+        foreach (var entry in outside) Assert.Equal("written by another program\n", await store.ReadTextAsync(entry));
+        Assert.Equal("mine, edited\n", await File.ReadAllTextAsync(path));
+    }
+
+    [Fact]
     public async Task DiscardingAFileThatWasNeverSavedKeepsItsText()
     {
         await using var test = new ShellTestContext();
@@ -142,6 +182,50 @@ public sealed class LocalHistoryShellTests
         Assert.Equal(LocalHistoryReason.BeforeDiscard, discarded.Entry.Reason);
         Assert.Equal("Draft.cs", discarded.Entry.Path);
         Assert.True(discarded.IsMissing);
+    }
+
+    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    [Fact]
+    public async Task AShorterRetentionAsksBeforeItRemovesVersions()
+    {
+        await using var test = new ShellTestContext();
+        await OpenWorkspaceFileAsync(test, "A.cs", "a\n");
+        var history = test.Shell.History;
+        await history.ShowWorkspaceAsync();
+        // The last text of a file deleted twenty days ago, kept by an earlier session.
+        var earlier = new LocalHistoryStore(Path.GetDirectoryName(history.Folder)!, test.Shell.Workspace!.Path, new FixedTime(DateTimeOffset.UtcNow.AddDays(-20)));
+        await earlier.AddAsync(Path.Combine(test.Root, "Gone.cs"), "class Gone { }\n", LocalHistoryReason.Deleted);
+        await history.ShowWorkspaceAsync();
+        Assert.Equal(30, history.RetentionDays);
+        var questions = new List<string>();
+        test.Dialogs.WhileConfirming = title => { questions.Add(title); return Task.CompletedTask; };
+
+        // Declined: the period and every version stay.
+        history.RetentionDays = 7;
+        await history.RetentionChange;
+        Assert.Equal(["Keep history for less time"], questions);
+        Assert.Equal(30, history.RetentionDays);
+        var store = new LocalHistoryStore(Path.Combine(test.Root, "state", "history"), test.Shell.Workspace.Path);
+        await store.LoadSettingsAsync();
+        Assert.Equal(30, store.Limits.RetentionDays);
+        Assert.Equal(2, (await store.ReadAsync()).Entries.Count);
+
+        // Accepted: the deleted file's version goes.
+        test.Dialogs.Confirmations.Enqueue(true);
+        history.RetentionDays = 7;
+        await history.RetentionChange;
+        await history.ShowWorkspaceAsync();
+        Assert.Equal(7, history.RetentionDays);
+        Assert.Equal(["A.cs"], (await store.ReadAsync()).Entries.Select(entry => entry.Path));
+
+        // A longer period removes nothing, and nothing is asked.
+        history.RetentionDays = 30;
+        await history.RetentionChange;
+        Assert.Equal(2, questions.Count);
     }
 
     [Fact]

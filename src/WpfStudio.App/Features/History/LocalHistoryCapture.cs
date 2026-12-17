@@ -45,6 +45,7 @@ public sealed class LocalHistoryCapture : IDisposable
         _historyRoot = historyRoot; _reportFailure = reportFailure; _lifetime = lifetime;
         _documents.CollectionChanged += DocumentsChanged;
         _store.Reloading += Reloading;
+        _store.Overwriting += Overwriting;
         _edits.Applying += Applying;
         _externalChanges.Changes.CollectionChanged += ExternalChangesChanged;
         messenger.Register<LocalHistoryCapture, DocumentSavedMessage>(this, static (capture, message) => capture.Saved(message.Document));
@@ -86,7 +87,7 @@ public sealed class LocalHistoryCapture : IDisposable
         try
         {
             foreach (var document in _documents.Where(document => !document.IsReadOnly && IsDiscardable(document.State)).ToArray())
-                recorder.Record(document.State.Path, document.State.Content, LocalHistoryReason.BeforeDiscard);
+                recorder.Record(document.State.Path, document.State.Content, LocalHistoryReason.BeforeDiscard, encoding: document.State.Encoding);
         }
         catch (Exception) { /* Keeping discarded edits is a courtesy; closing must go on. */ }
         Stop(recorder, TimeSpan.FromSeconds(5));
@@ -115,14 +116,14 @@ public sealed class LocalHistoryCapture : IDisposable
         if (Recorder is not { } recorder) return;
         // The text the save wrote, taken now: the editor may already hold newer edits, and the file may be written again
         // before the queue would get to read it.
-        recorder.Record(document.Path, document.SavedText, LocalHistoryReason.Saved, coalesce: true);
+        recorder.Record(document.Path, document.SavedText, LocalHistoryReason.Saved, coalesce: true, encoding: document.Encoding);
     }
 
     private void Opened(EditorViewModel document)
     {
         if (Recorder is not { } recorder || document.IsReadOnly) return;
         // A recovered document opens with unsaved text; the baseline is the file on disk.
-        if (!document.State.IsDirty) recorder.Record(document.State.Path, document.State.Content, LocalHistoryReason.Opened);
+        if (!document.State.IsDirty) recorder.Record(document.State.Path, document.State.Content, LocalHistoryReason.Opened, encoding: document.State.Encoding);
         else if (document.State.DiskHash is not null) recorder.RecordFromDisk(document.State.Path, LocalHistoryReason.Opened);
     }
 
@@ -136,8 +137,8 @@ public sealed class LocalHistoryCapture : IDisposable
             var state = document.State;
             // Closed with unsaved edits: the user chose to discard them, or the file was deleted on disk and the tab closed.
             // A file never saved, or gone from disk, counts too: its editor text may be the only copy.
-            if (IsDiscardable(state)) recorder.Record(state.Path, state.Content, LocalHistoryReason.BeforeDiscard);
-            if (state.DiskHash is not null) recorder.RecordDeleted(state.Path, state.Content);
+            if (IsDiscardable(state)) recorder.Record(state.Path, state.Content, LocalHistoryReason.BeforeDiscard, encoding: state.Encoding);
+            if (state.DiskHash is not null) recorder.RecordDeleted(state.Path, state.Content, state.Encoding);
         }
     }
 
@@ -147,14 +148,21 @@ public sealed class LocalHistoryCapture : IDisposable
     private void Reloading(DocumentState document, string diskText)
     {
         if (Recorder is not { } recorder || document.Content == diskText) return;
-        recorder.Record(document.Path, document.Content, LocalHistoryReason.BeforeExternalChange);
-        recorder.Record(document.Path, diskText, LocalHistoryReason.Reloaded);
+        recorder.Record(document.Path, document.Content, LocalHistoryReason.BeforeExternalChange, encoding: document.Encoding);
+        recorder.Record(document.Path, diskText, LocalHistoryReason.Reloaded, encoding: document.Encoding);
     }
+
+    /// <summary>
+    /// The user chose to overwrite outside changes. The disk text is kept as read by the save itself, so it is kept even when
+    /// the change banner has not seen that version yet; the same text seen by the banner too is kept once.
+    /// </summary>
+    private void Overwriting(DocumentState document, string diskText, System.Text.Encoding encoding) =>
+        Recorder?.Record(document.Path, diskText, LocalHistoryReason.ChangedOnDisk, encoding: encoding);
 
     private void Applying(IReadOnlyList<FileChange> changes)
     {
         if (Recorder is not { } recorder) return;
-        foreach (var change in changes) recorder.Record(change.Path, change.Before, LocalHistoryReason.BeforeRefactor);
+        foreach (var change in changes) recorder.Record(change.Path, change.Before, LocalHistoryReason.BeforeRefactor, encoding: _store.Find(change.Path)?.Encoding);
     }
 
     private void ExternalChangesChanged(object? sender, NotifyCollectionChangedEventArgs args)
@@ -178,9 +186,10 @@ public sealed class LocalHistoryCapture : IDisposable
         var version = change.DiskHash ?? "deleted";
         if (!_keptDiskVersions.TryGetValue(change, out var kept) || kept == version) return;
         _keptDiskVersions[change] = version;
-        if (change.IsDeleted) { recorder.RecordDeleted(change.Path, change.EditorText); return; }
-        recorder.Record(change.Path, change.EditorText, LocalHistoryReason.BeforeExternalChange);
-        if (change.DiskText is { } disk) recorder.Record(change.Path, disk, LocalHistoryReason.ChangedOnDisk);
+        var encoding = change.Document.State.Encoding;
+        if (change.IsDeleted) { recorder.RecordDeleted(change.Path, change.EditorText, encoding); return; }
+        recorder.Record(change.Path, change.EditorText, LocalHistoryReason.BeforeExternalChange, encoding: encoding);
+        if (change.DiskText is { } disk) recorder.Record(change.Path, disk, LocalHistoryReason.ChangedOnDisk, encoding: encoding);
     }
 
     public void Dispose()
@@ -189,6 +198,7 @@ public sealed class LocalHistoryCapture : IDisposable
         _disposed = true;
         _documents.CollectionChanged -= DocumentsChanged;
         _store.Reloading -= Reloading;
+        _store.Overwriting -= Overwriting;
         _edits.Applying -= Applying;
         _externalChanges.Changes.CollectionChanged -= ExternalChangesChanged;
         foreach (var change in _keptDiskVersions.Keys) change.PropertyChanged -= ExternalChangeUpdated;

@@ -74,7 +74,7 @@ public sealed class LocalHistoryStoreTests
     }
 
     [Fact]
-    public async Task SavesInQuickSuccessionBecomeOneVersion()
+    public async Task SavesWithinTenSecondsOfTheFirstSaveOfABurstBecomeOneVersion()
     {
         var setup = Create();
         var store = setup.Store();
@@ -93,9 +93,10 @@ public sealed class LocalHistoryStoreTests
         Assert.Equal(3, last.Added);
         Assert.Equal("one\ntwo\nthree\nfour\n", await store.ReadTextAsync(entries[0]));
 
-        setup.Time.Advance(TimeSpan.FromSeconds(11));
-        await store.AddAsync(path, "five\n", LocalHistoryReason.Saved, coalesce: true);
-        Assert.Equal(3, (await store.EntriesForAsync(path)).Count);
+        // Only 4 s after the previous save, but 12 s after the first of the burst: a version of its own.
+        setup.Time.Advance(TimeSpan.FromSeconds(4));
+        var next = await store.AddAsync(path, "five\n", LocalHistoryReason.Saved, coalesce: true);
+        Assert.Equal([next!.Id, last.Id, opened.Id], (await store.EntriesForAsync(path)).Select(e => e.Id));
         // Without coalescing every save stays.
         await store.AddAsync(path, "six\n", LocalHistoryReason.Saved);
         Assert.Equal(4, (await store.EntriesForAsync(path)).Count);
@@ -104,6 +105,56 @@ public sealed class LocalHistoryStoreTests
         await store.PruneAsync();
         Assert.Equal(4, (await setup.Store().EntriesForAsync(path)).Count);
         Assert.Equal(4, ObjectCount(store));
+    }
+
+    [Fact]
+    public async Task AnHourOfSavingEveryFiveSecondsKeepsAVersionEveryTenSeconds()
+    {
+        var setup = Create();
+        var store = setup.Store();
+        var path = setup.File("A.cs");
+        await store.AddAsync(path, "v0", LocalHistoryReason.Opened);
+        for (var i = 1; i <= 720; i++)
+        {
+            setup.Time.Advance(TimeSpan.FromSeconds(5));
+            await store.AddAsync(path, "v" + i, LocalHistoryReason.Saved, coalesce: true);
+        }
+
+        var saves = (await store.EntriesForAsync(path)).Where(e => e.Reason == LocalHistoryReason.Saved).ToArray();
+        Assert.Equal(360, saves.Length);
+        // No stretch of the hour is lost: kept saves are never more than one window apart.
+        Assert.All(saves.Zip(saves.Skip(1)), pair => Assert.True(pair.First.Time - pair.Second.Time <= LocalHistoryStore.CoalesceWindow));
+        Assert.Equal("v720", await store.ReadTextAsync(saves[0]));
+        Assert.Equal("v360", await store.ReadTextAsync(saves[180]));
+    }
+
+    [Theory]
+    [InlineData(LocalHistoryReason.BeforeRestore)]
+    [InlineData(LocalHistoryReason.BeforeRefactor)]
+    [InlineData(LocalHistoryReason.BeforeDiscard)]
+    [InlineData(LocalHistoryReason.BeforeExternalChange)]
+    public async Task ASnapshotOfTheSavedTextSurvivesTheSaveThatFollows(LocalHistoryReason reason)
+    {
+        var setup = Create();
+        var store = setup.Store();
+        var path = setup.File("A.cs");
+        await store.AddAsync(path, "old\n", LocalHistoryReason.Opened);
+        setup.Time.Advance(TimeSpan.FromMinutes(5));
+        var saved = await store.AddAsync(path, "newer work\n", LocalHistoryReason.Saved, coalesce: true);
+        // Restored or refactored seconds later: the text it replaces is the text just saved.
+        setup.Time.Advance(TimeSpan.FromSeconds(2));
+        var snapshot = await store.AddAsync(path, "newer work\n", reason);
+        Assert.NotNull(snapshot);
+        // Autosave writes the result inside the window of the earlier save.
+        setup.Time.Advance(TimeSpan.FromSeconds(2));
+        await store.AddAsync(path, "old\n", LocalHistoryReason.Saved, coalesce: true);
+
+        var entries = await setup.Store().EntriesForAsync(path);
+        Assert.Equal([LocalHistoryReason.Saved, reason, LocalHistoryReason.Saved, LocalHistoryReason.Opened], entries.Select(e => e.Reason));
+        Assert.Contains(saved!.Id, entries.Select(e => e.Id));
+        Assert.Equal("newer work\n", await store.ReadTextAsync(entries[1]));
+        // The two versions of one text share one stored copy.
+        Assert.Equal(2, ObjectCount(store));
     }
 
     [Fact]
@@ -125,6 +176,114 @@ public sealed class LocalHistoryStoreTests
         Assert.Equal(["New.cs"], snapshot.Entries.Select(e => e.Path));
         Assert.Empty(snapshot.Labels);
         Assert.Equal(1, ObjectCount(store));
+    }
+
+    [Fact]
+    public async Task AShorterRetentionSaysWhatItWouldRemoveBeforeRemovingIt()
+    {
+        var setup = Create();
+        var store = setup.Store();
+        var kept = setup.File("Kept.cs");
+        await File.WriteAllTextAsync(kept, "now");
+        await store.AddAsync(kept, "twenty days ago", LocalHistoryReason.Saved);
+        await store.AddAsync(setup.File("Gone.cs"), "the last text of a deleted file", LocalHistoryReason.Deleted);
+        await store.AddAsync(setup.File("Old.cs"), "a file on disk with only old versions", LocalHistoryReason.Saved);
+        await File.WriteAllTextAsync(setup.File("Old.cs"), "on disk");
+        setup.Time.Advance(TimeSpan.FromDays(10));
+        await store.AddAsync(setup.File("Recent.cs"), "ten days ago, deleted since", LocalHistoryReason.Saved);
+        setup.Time.Advance(TimeSpan.FromDays(10));
+        await store.AddAsync(kept, "now", LocalHistoryReason.Saved);
+
+        var forecast = await store.ForecastPruneAsync(store.Limits with { RetentionDays = 7 });
+
+        Assert.Equal(new LocalHistoryPruneForecast(4, 4, 2), forecast);
+        Assert.Equal("Keeping history for 7 days removes 4 versions of 4 files now, including the only kept copies of 2 deleted files. This cannot be undone.",
+            LocalHistoryText.ShorterRetentionQuestion(7, forecast));
+        // Asking removes nothing; the current period removes nothing either.
+        Assert.Equal(5, (await setup.Store().ReadAsync()).Entries.Count);
+        Assert.Null(LocalHistoryText.ShorterRetentionQuestion(30, await store.ForecastPruneAsync(store.Limits)));
+        Assert.Equal("Keeping history for 14 days removes 3 versions of 3 files now, including the only kept copy of 1 deleted file. This cannot be undone.",
+            LocalHistoryText.ShorterRetentionQuestion(14, await store.ForecastPruneAsync(store.Limits with { RetentionDays = 14 })));
+
+        await store.SetRetentionDaysAsync(7);
+        Assert.Equal(4, (await store.PruneAsync()).EntriesRemoved);
+        Assert.Equal(["Kept.cs"], (await store.ReadAsync()).Entries.Select(e => e.Path));
+    }
+
+    public static TheoryData<int, bool> Encodings => new() { { 65001, true }, { 65001, false }, { 1200, true }, { 1201, true }, { 12000, true }, { 1252, false } };
+
+    [Theory]
+    [MemberData(nameof(Encodings))]
+    public async Task AVersionKeepsTheEncodingAndByteOrderMarkOfItsFile(int codePage, bool bom)
+    {
+        var setup = Create();
+        var encoding = codePage switch
+        {
+            65001 => new UTF8Encoding(bom),
+            1200 => new UnicodeEncoding(false, bom),
+            1201 => new UnicodeEncoding(true, bom),
+            12000 => new UTF32Encoding(false, bom),
+            _ => CodePagesEncodingProvider.Instance.GetEncoding(codePage)!,
+        };
+        const string Text = "// Café, naïve\nclass A { }\n";
+        var original = WpfStudio.Core.Text.TextEncoding.Encode(Text, encoding).Bytes;
+        var path = setup.File("A.cs");
+        await File.WriteAllBytesAsync(path, original);
+        var recorder = new LocalHistoryRecorder(setup.Store(), _ => { });
+        recorder.RecordFromDisk(path, LocalHistoryReason.Opened);
+        await recorder.FlushAsync();
+        await recorder.DisposeAsync();
+
+        // Read by the next session, then written back as Restore file does.
+        var entry = Assert.Single(await setup.Store().EntriesForAsync(path));
+        var text = await setup.Store().ReadTextAsync(entry);
+        Assert.Equal(Text, text);
+        Assert.Equal(original, WpfStudio.Core.Text.TextEncoding.Encode(text!, entry.Encoding ?? new UTF8Encoding(false)).Bytes);
+        Assert.Equal(codePage == 65001 && !bom, entry.Encoding is null);
+    }
+
+    [Fact]
+    public async Task TheSameTextInAnotherEncodingIsANewVersion()
+    {
+        var setup = Create();
+        var store = setup.Store();
+        var path = setup.File("A.cs");
+        Assert.NotNull(await store.AddAsync(path, "text", LocalHistoryReason.Opened));
+        Assert.Null(await store.AddAsync(path, "text", LocalHistoryReason.Saved, encoding: new UTF8Encoding(false)));
+        var marked = await store.AddAsync(path, "text", LocalHistoryReason.Saved, encoding: new UTF8Encoding(true));
+        Assert.Equal(new UTF8Encoding(true).GetPreamble(), marked!.Encoding!.GetPreamble());
+        Assert.Null(await store.AddAsync(path, "text", LocalHistoryReason.Saved, encoding: Encoding.UTF8));
+    }
+
+    [Fact]
+    public async Task LinesFromANewerBuildSurviveAPruneByThisOne()
+    {
+        var setup = Create();
+        var store = setup.Store(new() { RetentionDays = 7 });
+        var old = await store.AddAsync(setup.File("Old.cs"), "old", LocalHistoryReason.Saved);
+        var time = System.Text.Json.JsonSerializer.Serialize(setup.Time.Now);
+        // A reason this build does not know, naming the same text; a kind it does not know; a version with a property it does not know.
+        string[] newer =
+        [
+            $$"""{"Kind":"entry","Id":"f1","Path":"Old.cs","Time":{{time}},"Reason":"Renamed","Size":3,"Hash":"{{old!.Hash}}","From":"Older.cs"}""",
+            """{"Kind":"note","Text":"from a newer build"}""",
+        ];
+        await File.AppendAllLinesAsync(Path.Combine(store.Folder, "index.jsonl"), newer);
+        setup.Time.Advance(TimeSpan.FromDays(6));
+        var kept = await store.AddAsync(setup.File("Kept.cs"), "kept", LocalHistoryReason.Saved);
+        var known = $$"""{"Kind":"entry","Id":"k2","Path":"Kept.cs","Time":{{System.Text.Json.JsonSerializer.Serialize(setup.Time.Now)}},"Reason":"Saved","Size":4,"Future":{"a":1},"Hash":"{{kept!.Hash}}"}""";
+        await File.AppendAllLinesAsync(Path.Combine(store.Folder, "index.jsonl"), [known]);
+        setup.Time.Advance(TimeSpan.FromDays(2));
+
+        var result = await store.PruneAsync();
+
+        // Only the expired version this build knows goes; its text stays, as the newer line names it.
+        Assert.Equal(1, result.EntriesRemoved);
+        Assert.Equal(0, result.ObjectsRemoved);
+        var index = await File.ReadAllLinesAsync(Path.Combine(store.Folder, "index.jsonl"));
+        Assert.Equal([.. newer, known], index.Skip(1).Where(line => !line.Contains("\"Kind\":\"entry\",\"Id\":\"" + kept.Id, StringComparison.Ordinal)));
+        Assert.Equal(["Kept.cs", "Kept.cs"], (await setup.Store().ReadAsync()).Entries.Select(e => e.Path));
+        Assert.Equal(2, ObjectCount(store));
     }
 
     [Fact]
@@ -356,6 +515,31 @@ public sealed class LocalHistoryStoreTests
         }
         Assert.Single(failures);
     }
+    [Fact]
+    public async Task AStopGivesUpAPruneSoTheVersionsQueuedBehindItAreWritten()
+    {
+        var setup = Create();
+        var store = setup.Store(new() { RetentionDays = 7 });
+        await store.AddAsync(setup.File("Old.cs"), "old", LocalHistoryReason.Saved);
+        setup.Time.Advance(TimeSpan.FromDays(8));
+        var recorder = new LocalHistoryRecorder(store, _ => { });
+        Task stopped;
+        // The prune waits for another window's lock; WpfStudio closes with discarded edits queued behind it.
+        await using (new FileStream(Path.Combine(store.Folder, "index.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            recorder.PruneSoon();
+            await Task.Delay(100);
+            recorder.Record(setup.File("Draft.cs"), "discarded", LocalHistoryReason.BeforeDiscard);
+            stopped = recorder.StopAsync(TimeSpan.FromSeconds(20));
+            await Task.Delay(300);
+        }
+        await stopped.WaitAsync(TimeSpan.FromSeconds(30));
+        await recorder.DisposeAsync();
+
+        // The discarded edits are kept; the prune was given up and the next session's prune does it.
+        Assert.Equal(["Draft.cs", "Old.cs"], (await setup.Store().ReadAsync()).Entries.Select(e => e.Path));
+    }
+
     [Fact]
     public async Task WorkLeftInTheQueueWhenAStopTimesOutDoesNotWaitForever()
     {

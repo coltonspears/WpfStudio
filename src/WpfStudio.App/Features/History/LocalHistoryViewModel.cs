@@ -21,8 +21,8 @@ public interface ILocalHistoryHost
     void ReportStatus(string status);
     /// <summary>The editor text of an open document; null when the file is not open.</summary>
     string? EditorText(string path);
-    /// <summary>The documents with unsaved edits, as path and editor text.</summary>
-    IReadOnlyList<(string Path, string Text)> UnsavedDocuments();
+    /// <summary>The documents with unsaved edits, as path, editor text and the encoding the file is saved in.</summary>
+    IReadOnlyList<(string Path, string Text, Encoding Encoding)> UnsavedDocuments();
     Task OpenDocumentAsync(string path);
     /// <summary>
     /// Opens the file and replaces its editor text with <paramref name="text"/> as one undoable edit, without saving,
@@ -135,16 +135,33 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
 
     public IReadOnlyList<LocalHistoryChoice<int>> RetentionChoices { get; } = [.. LocalHistoryLimits.RetentionChoices.Select(days => new LocalHistoryChoice<int>(days, $"Keep history for {days} days"))];
     [ObservableProperty] public partial int RetentionDays { get; set; } = LocalHistoryLimits.DefaultRetentionDays;
-    partial void OnRetentionDaysChanged(int value)
+    partial void OnRetentionDaysChanged(int oldValue, int newValue)
     {
         if (_loadingSettings || Recorder is not { } recorder) return;
-        _host.GuardAsync(async () =>
+        RetentionChange = _host.GuardAsync(async () =>
         {
-            await recorder.RunAsync(async (store, token) => { await store.SetRetentionDaysAsync(value, token); return true; });
+            // A shorter period removes kept versions at once: the user is told how many, of how many files, and may keep them.
+            if (newValue < oldValue)
+            {
+                var forecast = await recorder.RunAsync((store, token) => store.ForecastPruneAsync(store.Limits with { RetentionDays = newValue }, token));
+                if (LocalHistoryText.ShorterRetentionQuestion(newValue, forecast) is { } question && !await _host.Dialogs.ConfirmAsync("Keep history for less time", question))
+                {
+                    _loadingSettings = true;
+                    try { RetentionDays = oldValue; }
+                    finally { _loadingSettings = false; }
+                    _host.ReportStatus($"Local history still keeps versions for {oldValue} days");
+                    return;
+                }
+            }
+            await recorder.RunAsync(async (store, token) => { await store.SetRetentionDaysAsync(newValue, token); return true; });
             recorder.PruneSoon();
-            _host.ReportStatus($"Local history keeps versions for {value} days");
-        }).Forget();
+            _host.ReportStatus($"Local history keeps versions for {newValue} days");
+        });
+        RetentionChange.Forget();
     }
+
+    /// <summary>The latest change of the retention period, for tests to wait on.</summary>
+    internal Task RetentionChange { get; private set; } = Task.CompletedTask;
 
     /// <summary>Where this workspace's history is kept, shown in the footer.</summary>
     public string Folder => Recorder?.Store.Folder ?? "";
@@ -316,8 +333,8 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
         var name = item.FileName;
         if (_host.EditorText(item.FullPath) is null && !File.Exists(item.FullPath))
         {
-            // Nothing on disk or in an editor can be overwritten: write the file again, as UTF-8.
-            await AtomicFile.WriteAsync(item.FullPath, Encoding.UTF8.GetBytes(text));
+            // Nothing on disk or in an editor can be overwritten: write the file again, in the encoding and with the byte order mark it had.
+            await AtomicFile.WriteAsync(item.FullPath, WpfStudio.Core.Text.TextEncoding.Encode(text, item.Entry.Encoding ?? new UTF8Encoding(false)).Bytes);
             Close();
             await _host.OpenDocumentAsync(item.FullPath);
             _host.ReportStatus($"Restored {name} from its version of {item.Time}");
@@ -325,7 +342,7 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
         }
         if (!await _host.ReplaceEditorTextAsync(item.FullPath, text)) return;
         Close();
-        _host.ReportStatus($"Restored {name} to its version of {item.Time}. Ctrl+Z undoes it; save to keep it.");
+        _host.ReportStatus($"Restored {name} to its version of {item.Time}. Ctrl+Z undoes it; the text it replaced is kept in the local history.");
     });
 
     [RelayCommand(CanExecute = nameof(CanUseSelection))]
@@ -351,7 +368,7 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
         var name = await _host.Dialogs.PromptAsync("Put a label", "Name this moment in the local history of the workspace, for example “before trying the new layout”. Later, the workspace history can show only what changed since.");
         if (string.IsNullOrWhiteSpace(name)) return;
         name = name.Trim();
-        foreach (var (path, text) in _host.UnsavedDocuments()) recorder.Record(path, text, LocalHistoryReason.Label, label: name);
+        foreach (var (path, text, encoding) in _host.UnsavedDocuments()) recorder.Record(path, text, LocalHistoryReason.Label, label: name, encoding: encoding);
         await recorder.AddLabelAsync(name);
         _host.ReportStatus($"Put the label “{name}” on the local history");
         if (IsOpen && ReferenceEquals(recorder, Recorder)) await LoadAsync(recorder);

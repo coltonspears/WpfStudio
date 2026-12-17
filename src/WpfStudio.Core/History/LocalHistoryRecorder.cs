@@ -1,3 +1,4 @@
+using System.Text;
 using System.Threading.Channels;
 using WpfStudio.Core.Text;
 
@@ -14,6 +15,8 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
     public const int PruneEvery = 100;
     private readonly Channel<Func<CancellationToken, Task>> _queue = Channel.CreateUnbounded<Func<CancellationToken, Task>>(new() { SingleReader = true });
     private readonly CancellationTokenSource _stop = new();
+    // Cancelled when the queue is told to stop: a prune can wait for the next session, the versions queued behind it cannot.
+    private readonly CancellationTokenSource _stopPruning = new();
     private readonly Action<Exception> _reportFailure;
     private readonly Task _worker;
     private int _sincePrune;
@@ -28,11 +31,11 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
 
     public LocalHistoryStore Store { get; }
 
-    /// <summary>Queues <paramref name="text"/> as the newest version of <paramref name="path"/>.</summary>
-    public void Record(string path, string text, LocalHistoryReason reason, string? label = null, bool coalesce = false)
+    /// <summary>Queues <paramref name="text"/> as the newest version of <paramref name="path"/>, a file in <paramref name="encoding"/> (null: UTF-8 without a byte order mark).</summary>
+    public void Record(string path, string text, LocalHistoryReason reason, string? label = null, bool coalesce = false, Encoding? encoding = null)
     {
         if (Store.RelativePath(path) is not { } relative || LocalHistoryRules.IsExcluded(relative)) return;
-        Enqueue(async token => { await Store.AddAsync(path, text, reason, label, coalesce, token).ConfigureAwait(false); AfterWrite(); });
+        Enqueue(async token => { await Store.AddAsync(path, text, reason, label, coalesce, token, encoding).ConfigureAwait(false); AfterWrite(); });
     }
 
     /// <summary>Queues the file's text as it is on disk when the queue reaches it; nothing when it is missing or too large.</summary>
@@ -50,19 +53,20 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
                 bytes = new byte[stream.Length];
                 await stream.ReadExactlyAsync(bytes, token).ConfigureAwait(false);
             }
-            await Store.AddAsync(path, TextEncoding.Decode(bytes).Text, reason, coalesce: coalesce, cancellationToken: token).ConfigureAwait(false);
+            var (text, encoding) = TextEncoding.Decode(bytes);
+            await Store.AddAsync(path, text, reason, coalesce: coalesce, cancellationToken: token, encoding: encoding).ConfigureAwait(false);
             AfterWrite();
         });
     }
 
     /// <summary>Queues the last text of a file that is gone; nothing when the file still exists once the queue reaches it.</summary>
-    public void RecordDeleted(string path, string text)
+    public void RecordDeleted(string path, string text, Encoding? encoding = null)
     {
         if (Store.RelativePath(path) is not { } relative || LocalHistoryRules.IsExcluded(relative)) return;
         Enqueue(async token =>
         {
             if (File.Exists(path)) return;
-            await Store.AddAsync(path, text, LocalHistoryReason.Deleted, cancellationToken: token).ConfigureAwait(false);
+            await Store.AddAsync(path, text, LocalHistoryReason.Deleted, cancellationToken: token, encoding: encoding).ConfigureAwait(false);
         });
     }
 
@@ -86,8 +90,16 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
     /// <summary>Queues a label for the whole workspace.</summary>
     public Task<LocalHistoryLabel> AddLabelAsync(string name) => RunAsync((store, token) => store.AddLabelAsync(name, token));
 
-    /// <summary>Queues a pruning pass.</summary>
-    public void PruneSoon() => Enqueue(async token => { _sincePrune = 0; await Store.PruneAsync(token).ConfigureAwait(false); });
+    /// <summary>Queues a pruning pass. Once the queue is told to stop, a pass not yet done is given up, so what is queued behind it is written in time.</summary>
+    public void PruneSoon() => Enqueue(async token =>
+    {
+        _sincePrune = 0;
+        if (_stopPruning.IsCancellationRequested) return;
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, _stopPruning.Token);
+        // Given up between steps, a prune leaves texts behind for the next one, never a version without its text.
+        try { await Store.PruneAsync(linked.Token).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (_stopPruning.IsCancellationRequested && !token.IsCancellationRequested) { }
+    });
 
     /// <summary>Completes when everything queued before the call has been written, or the queue was stopped without writing it.</summary>
     public Task FlushAsync()
@@ -135,6 +147,7 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
     public async Task StopAsync(TimeSpan timeout)
     {
         _queue.Writer.TryComplete();
+        await _stopPruning.CancelAsync().ConfigureAwait(false);
         try { await _worker.WaitAsync(timeout).ConfigureAwait(false); }
         catch (TimeoutException) { await _stop.CancelAsync().ConfigureAwait(false); }
     }
@@ -145,5 +158,6 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
         await _stop.CancelAsync().ConfigureAwait(false);
         try { await _worker.ConfigureAwait(false); } catch (OperationCanceledException) { }
         _stop.Dispose();
+        _stopPruning.Dispose();
     }
 }
