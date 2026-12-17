@@ -379,7 +379,7 @@ public sealed class SnippetTests
     }
 
     [Fact]
-    public void CurlForBash() => Assert.Equal("""
+    public void CurlForBash() => Same("""
         curl -X POST 'https://api.example.com/pets?tag=a%20b&x=1' \
           -H 'Accept: application/json' \
           -H 'X-Note: it'\''s "quoted"' \
@@ -387,10 +387,10 @@ public sealed class SnippetTests
           -H 'Content-Type: application/json' \
           --data-raw '{"name":"Rex","age":3}' \
           --location
-        """, Generate(SnippetTarget.CurlBash));
+        """, SnippetTarget.CurlBash);
 
     [Fact]
-    public void CurlForCmd() => Assert.Equal("""
+    public void CurlForCmd() => Same("""
         curl -X POST ^"https://api.example.com/pets?tag=a^%20b^&x=1^" ^
           -H ^"Accept: application/json^" ^
           -H ^"X-Note: it's \^"quoted\^"^" ^
@@ -398,10 +398,10 @@ public sealed class SnippetTests
           -H ^"Content-Type: application/json^" ^
           --data-raw ^"{\^"name\^":\^"Rex\^",\^"age\^":3}^" ^
           --location
-        """, Generate(SnippetTarget.CurlCmd));
+        """, SnippetTarget.CurlCmd);
 
     [Fact]
-    public void PowerShell() => Assert.Equal("""
+    public void PowerShell() => Same("""
         $request = @{
             Uri         = 'https://api.example.com/pets?tag=a%20b&x=1'
             Method      = 'Post'
@@ -414,10 +414,10 @@ public sealed class SnippetTests
             Body        = [Text.Encoding]::UTF8.GetBytes('{"name":"Rex","age":3}')
         }
         Invoke-RestMethod @request
-        """, Generate(SnippetTarget.PowerShell));
+        """, SnippetTarget.PowerShell);
 
     [Fact]
-    public void CSharp() => Assert.Equal(""""
+    public void CSharp() => Same(""""
         using System.Text;
 
         static async Task<string> SendAsync(HttpClient client, CancellationToken cancellationToken = default)
@@ -431,10 +431,10 @@ public sealed class SnippetTests
             response.EnsureSuccessStatusCode();
             return await response.Content.ReadAsStringAsync(cancellationToken);
         }
-        """", Generate(SnippetTarget.CSharp));
+        """", SnippetTarget.CSharp);
 
     [Fact]
-    public void JavaScript() => Assert.Equal("""
+    public void JavaScript() => Same("""
         const response = await fetch("https://api.example.com/pets?tag=a%20b&x=1", {
           method: "POST",
           headers: {
@@ -450,10 +450,10 @@ public sealed class SnippetTests
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         console.log(await response.text());
-        """, Generate(SnippetTarget.JavaScript));
+        """, SnippetTarget.JavaScript);
 
     [Fact]
-    public void Python() => Assert.Equal("""
+    public void Python() => Same("""
         import requests
 
         response = requests.post(
@@ -471,7 +471,9 @@ public sealed class SnippetTests
         )
         print(response.status_code)
         print(response.text)
-        """, Generate(SnippetTarget.Python));
+        """, SnippetTarget.Python);
 
-    private static string Generate(SnippetTarget target) => RequestSnippets.Generate(target, Request(), Collection, null).ReplaceLineEndings("\n");
+    // The expected text has this file's line endings, which a Windows checkout makes CRLF. Both sides are compared with LF.
+    private static void Same(string expected, SnippetTarget target) =>
+        Assert.Equal(expected.ReplaceLineEndings("\n"), RequestSnippets.Generate(target, Request(), Collection, null).ReplaceLineEndings("\n"));
 }
