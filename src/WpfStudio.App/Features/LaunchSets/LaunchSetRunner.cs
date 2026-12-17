@@ -30,16 +30,27 @@ internal sealed class LaunchSetRunner(IBuildAndLaunchHost host, WorkspaceLifecyc
     /// <summary>True while programs of a set are running.</summary>
     public bool IsRunning => !_run.IsCompleted;
 
+    /// <summary>
+    /// Run without debugging returns when every program of the set has exited, as Run does for one project, so its own Cancel
+    /// ends them. Start debugging returns once everything has started, as Start debugging does for one project: F5 has to be
+    /// free again to continue the program at a breakpoint while the others keep running. From then on <paramref name="cancel"/>
+    /// no longer reaches the set, since the next F5 cancels the previous execution's token; Stop, Cancel running operation and
+    /// Stop debugging end it.
+    /// </summary>
     public async Task RunAsync(LaunchSet set, bool debug, CancellationToken cancel)
     {
         // Restart debugging stops the set and starts it again straight away: the stopped run lets go of the gate first.
         if (!_run.IsCompleted && _stop?.IsCancellationRequested == true) await _run;
-        var run = host.GuardAsync(() => RunCoreAsync(set, debug, cancel));
+        // A set is still running (F5 is free again once a debugged set has started): it stays the one Stop ends.
+        if (!_run.IsCompleted) { host.Status = "Wait for the current workspace operation to finish"; return; }
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var run = host.GuardAsync(() => RunCoreAsync(set, debug, cancel, ready));
         _run = run;
-        await run;
+        if (debug) await Task.WhenAny(run, ready.Task);
+        else await run;
     }
 
-    private async Task RunCoreAsync(LaunchSet set, bool debug, CancellationToken cancel)
+    private async Task RunCoreAsync(LaunchSet set, bool debug, CancellationToken cancel, TaskCompletionSource ready)
     {
         if (host.Workspace is not { } workspace) return;
         var runnable = host.Projects.Where(project => project.IsExecutable).ToArray();
@@ -59,10 +70,12 @@ internal sealed class LaunchSetRunner(IBuildAndLaunchHost host, WorkspaceLifecyc
             if (host.Debugger.IsActive) { host.Status = "Stop the current debugger before starting another program."; return; }
             if (!await builds.EnsureDebuggerAsync()) return;
         }
-        // The install prompt keeps the dispatcher running, so a build may have started behind it.
-        if (lifecycle.TryEnter(cancel) is not { } lease) { host.Status = "Wait for the current workspace operation to finish"; return; }
+        // The install prompt keeps the dispatcher running, so a build may have started behind it. Debugging keeps the command's
+        // token only until everything has started (see RunAsync); the gate's own token, which Stop cancels, is there throughout.
+        if (lifecycle.TryEnter(debug ? CancellationToken.None : cancel) is not { } lease) { host.Status = "Wait for the current workspace operation to finish"; return; }
         var stop = CancellationTokenSource.CreateLinkedTokenSource(lease.Token);
         _stop = stop;
+        var whileStarting = debug ? cancel.Register(stop.Cancel) : default;
         var debuggerStop = host.Debugger.StopCommand;
         var debugEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         bool stoppedByDebugger = false, debugging = false, stopDebuggee = false;
@@ -104,6 +117,8 @@ internal sealed class LaunchSetRunner(IBuildAndLaunchHost host, WorkspaceLifecyc
                 // In order: the next project starts once this one's program is starting, or could not start.
                 await Task.WhenAny(first.Task, exit);
             }
+            whileStarting.Dispose();
+            ready.TrySetResult();
             if (debugging && !host.Debugger.IsActive) { debugging = false; debugEnded.TrySetResult(); }
             if (running.Count > 0) host.Status = "Running " + LaunchSetRules.Join(Names(running, debugging ? debugged : null));
             else if (debugging) host.Status = $"Debugging {debugged!.Name}";
@@ -133,6 +148,7 @@ internal sealed class LaunchSetRunner(IBuildAndLaunchHost host, WorkspaceLifecyc
         }
         finally
         {
+            whileStarting.Dispose();
             stopDebuggee = lease.Token.IsCancellationRequested && !stoppedByDebugger && debugging;
             debuggerStop.PropertyChanged -= StopPressed;
             host.Debugger.PropertyChanged -= DebuggerChanged;

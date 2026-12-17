@@ -212,9 +212,43 @@ public sealed class LaunchSetShellTests
             Assert.Contains("[Client] Started with the debugger", test.Shell.Output);
             Assert.DoesNotContain(plumbing.Requests, request => request.Operation == BuildOperation.Run && request.Path.EndsWith("Client.csproj", StringComparison.Ordinal));
 
-            test.Shell.DebugCancelCommand.Execute(null);
+            // Start debugging hands F5 back once everything has started; Cancel running operation ends the set.
             await running.WaitAsync(Patience);
-            Assert.False(test.Shell.IsBusy);
+            test.Shell.CancelOperationCommand.Execute(null);
+            await UntilAsync(() => !test.Shell.IsBusy);
+            Assert.Contains("[Api] was stopped", test.Shell.Output);
+        }
+        finally { File.Delete(adapter); }
+    }
+
+    [Fact]
+    public async Task StartDebuggingLeavesF5FreeToContinueWhileTheOthersRun()
+    {
+        var adapter = Path.Combine(Path.GetTempPath(), "WpfStudio-adapter-" + Guid.NewGuid().ToString("N") + ".exe");
+        await File.WriteAllTextAsync(adapter, "");
+        try
+        {
+            await using var test = new ShellTestContext(configure: services => services.AddSingleton<IDebugAdapterProvider>(new FakeAdapter(adapter)));
+            Open(test);
+            var plumbing = new FakePlumbing();
+            test.Shell.LaunchSetPlumbing = plumbing;
+            await ChooseAsync(test, new("Debug client", [new("src/Api/Api.csproj", LaunchAction.StartWithoutDebugging), new("src/Client/Client.csproj", LaunchAction.Start)]));
+
+            // Api keeps running, yet the command finishes once both have started, so F5 can continue at a breakpoint.
+            await test.Shell.DebugCommand.ExecuteAsync(null).WaitAsync(Patience);
+            Assert.Equal(["build App(Api,Client)", "run Api", "resolve Client with ", "debug Client"], plumbing.Snapshot());
+            Assert.False(test.Shell.DebugCommand.IsRunning);
+            Assert.True(test.Shell.IsBusy);
+
+            // The next F5 cancels the token of the one before; that must not reach the programs of the set.
+            await test.Shell.DebugCommand.ExecuteAsync(null).WaitAsync(Patience);
+            Assert.True(test.Shell.IsBusy);
+            Assert.Equal("Wait for the current workspace operation to finish", test.Shell.Status);
+            Assert.DoesNotContain("[Api] was stopped", test.Shell.Output);
+
+            plumbing.Exit("Api", 0);
+            await UntilAsync(() => !test.Shell.IsBusy);
+            Assert.Contains("[Api] exited with code 0", test.Shell.Output);
         }
         finally { File.Delete(adapter); }
     }
