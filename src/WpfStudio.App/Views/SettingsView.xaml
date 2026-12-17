@@ -414,6 +414,7 @@
             </StackPanel>
           </Border>
           <fmt:FormattingSettingsView xmlns:fmt="clr-namespace:WpfStudio.App.Features.Formatting" />
+          <session:SessionSettingsView xmlns:session="clr-namespace:WpfStudio.App.Features.Session" />
           <TextBlock Text="CHANGES FROM OTHER PROGRAMS" Style="{StaticResource GroupLabel}" />
           <Border Style="{StaticResource Group}">
             <StackPanel>

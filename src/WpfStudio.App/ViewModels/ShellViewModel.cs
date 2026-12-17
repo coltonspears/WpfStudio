@@ -80,6 +80,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         InitializeWorkbench();
         InitializeSettings();
         InitializeProjectScope();
+        InitializeSession();
         RegisterMessages();
         InitializeExplorerFiles();
         _workspace.WorkerExited += WorkerExited;
