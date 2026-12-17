@@ -180,11 +180,10 @@ internal sealed class XamlColourAdorner
         if (token.IsCancellationRequested || !ReferenceEquals(vm, _owner.AttachedModel) || vm.State.Version != version || _owner.Document.TextLength != text.Length) return;
         bool same = found.Count == _swatches.Count && found.Zip(_swatches).All(pair => pair.First.Start == pair.Second.Start && pair.First.Colour == pair.Second.Colour
             && pair.First.Length == pair.Second.Length && pair.First.Resolution?.Describe() == pair.Second.Resolution?.Describe());
-        // Swatches outside the range were not looked for again; those inside it are now known.
-        var outside = _swatches.Where(swatch => swatch.Start + swatch.Length <= from || swatch.Start >= to);
+        // Only the scanned range keeps swatches, so what an edit moves stays bounded by what is on screen.
         _scannedFrom = from; _scannedTo = to; _scannedIndex = index;
         if (same) return;
-        _swatches = [.. outside.Concat(found).OrderBy(swatch => swatch.Start)];
+        _swatches = found;
         _owner.TextArea.TextView.Redraw(from, Math.Max(0, Math.Min(to, _owner.Document.TextLength) - from));
     }
 
