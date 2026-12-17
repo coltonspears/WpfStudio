@@ -28,6 +28,17 @@
   </MenuItem>
   <Separator/>
   <MenuItem Header="Refactor" c:Ui.Icon="Braces">
+   <MenuItem Header="XAML" ItemsSource="{Binding XamlRefactorings}" IsEnabled="{Binding HasItems, RelativeSource={RelativeSource Self}}" ToolTip="Extract, wrap and convert the XAML at the caret or selection">
+    <MenuItem.ItemTemplate>
+     <DataTemplate><TextBlock Text="{Binding Title}"/></DataTemplate>
+    </MenuItem.ItemTemplate>
+    <MenuItem.ItemContainerStyle>
+     <Style TargetType="MenuItem">
+      <Setter Property="Command" Value="{Binding ApplyCommand}"/>
+      <Setter Property="CommandParameter" Value="{Binding}"/>
+     </Style>
+    </MenuItem.ItemContainerStyle>
+   </MenuItem>
    <MenuItem Header="Rename symbol…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.Rename}" InputGestureText="F2"/>
    <MenuItem Header="Organize usings…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.OrganizeUsings}"/>
    <MenuItem Header="Use var…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.UseVar}"/>

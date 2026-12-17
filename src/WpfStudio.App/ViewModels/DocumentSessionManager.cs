@@ -53,6 +53,7 @@ internal interface IDocumentSessionHost
     Task GuardAsync(Func<Task> action);
     void AppendOutput(string line);
     Task ApplyXamlCodeActionAsync(EditorViewModel editor, XamlCodeAction action);
+    Task ApplyXamlRefactoringAsync(EditorViewModel editor, XamlRefactoringItem item);
     Task ApplyCSharpCodeActionAsync(EditorViewModel editor, CodeActionEntry action);
     void ConfigureXamlContext(EditorViewModel editor);
     Task HandleEditorActionAsync(EditorViewModel editor, EditorAction action);
@@ -95,6 +96,7 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
             DataTipValueEvaluator = (expression, token) => host.Debugger.IsStopped ? host.Debugger.EvaluateDataTipValueAsync(expression, token) : Task.FromResult<DebugVariableViewModel?>(null),
             DataTipWatch = expression => host.GuardAsync(async () => { await host.Debugger.AddWatchAsync(expression); host.Debugger.SelectedTab = 1; }),
             XamlCodeActionApplier = host.ApplyXamlCodeActionAsync,
+            XamlRefactoringApplier = (editor, item) => host.GuardAsync(() => host.ApplyXamlRefactoringAsync(editor, item)),
             CSharpCodeActionApplier = (editor, action) => host.GuardAsync(() => host.ApplyCSharpCodeActionAsync(editor, action)),
             ShowInlayHints = host.ShowInlayHints,
             ShowInlineBlame = host.ShowInlineBlame,

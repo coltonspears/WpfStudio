@@ -45,6 +45,52 @@ public sealed record QuickInfoSection(string Kind, IReadOnlyList<QuickInfoRun> R
 /// <summary>What hovering a C# symbol shows: its signature, documentation and related notes. <paramref name="Tags"/> name its kind and accessibility.</summary>
 public sealed record QuickInfoResult(long Version, int Start, int Length, IReadOnlyList<string> Tags, IReadOnlyList<QuickInfoSection> Sections);
 public sealed record XamlCodeAction(string Title, DocumentEdits Edit, IReadOnlyList<DocumentEdits>? AdditionalEdits = null);
+/// <summary>
+/// Where a XAML refactoring is asked for: the document, the caret in <see cref="XamlCompletionRequest.Position"/>, and the selection.
+/// <paramref name="Kind"/> and <paramref name="Choices"/> are set when the refactoring is computed, from the offer and its form.
+/// </summary>
+public sealed record XamlRefactoringRequest(XamlCompletionRequest Document, int SelectionStart = 0, int SelectionLength = 0, string Kind = "",
+    XamlRefactoringChoices? Choices = null);
+/// <summary>
+/// A XAML refactoring that applies at the caret. <paramref name="Kind"/> names it (see <c>XamlRefactoringKinds</c>); <paramref name="Form"/>
+/// holds what its form needs and is null for one that needs no choices.
+/// </summary>
+public sealed record XamlRefactoringOffer(string Kind, string Title, XamlRefactoringForm? Form = null);
+/// <summary>
+/// What a refactoring's form offers. <paramref name="Targets"/> are the dictionaries a resource or style can go to; <paramref name="Setters"/>
+/// the attributes a style can take; <paramref name="Siblings"/> each same-type sibling's attributes, written <c>Name=Value</c>;
+/// <paramref name="Choices"/> the values a dropdown offers, such as the containers to wrap in; <paramref name="BasedOn"/> the element's own
+/// Style, which a new style is based on; <paramref name="TypeName"/> the view model a d:DataContext names.
+/// </summary>
+public sealed record XamlRefactoringForm(string? SuggestedKey = null, IReadOnlyList<XamlResourceTarget>? Targets = null,
+    IReadOnlyList<XamlStyleSetterChoice>? Setters = null, string? TargetType = null, IReadOnlyList<IReadOnlyList<string>>? Siblings = null,
+    IReadOnlyList<string>? Choices = null, string? Mode = null, string? UpdateSourceTrigger = null, string? FallbackValue = null,
+    string? TypeName = null, string? AssemblyName = null, string? BasedOn = null);
+/// <summary>
+/// A dictionary a resource can be written to. <paramref name="Keys"/> are the keys it already holds (an implicit style as
+/// <c>{x:Type Name}</c>); <paramref name="OtherUses"/> how many other identical values in this file it can replace; when
+/// <paramref name="DynamicOnlyReason"/> is set, a StaticResource would be read before the resource exists.
+/// </summary>
+public sealed record XamlResourceTarget(string Id, string Label, IReadOnlyList<string> Keys, int OtherUses = 0, string? DynamicOnlyReason = null);
+/// <summary>An attribute a style can take as a setter, ticked or not to start with; <paramref name="Reason"/> says why it starts unticked.</summary>
+public sealed record XamlStyleSetterChoice(string Property, string Value, bool Selected, string? Reason = null);
+/// <summary>What the user chose in a refactoring's form. Unused fields stay at their defaults.</summary>
+public sealed record XamlRefactoringChoices(string? Key = null, string? Target = null, bool Dynamic = false, bool ReplaceAll = false,
+    IReadOnlyList<string>? Properties = null, bool ApplyToSiblings = false, string? Container = null, string? Mode = null,
+    string? UpdateSourceTrigger = null, string? FallbackValue = null);
+/// <summary>
+/// The edits of a computed refactoring for the change review, or <paramref name="Error"/> saying why there are none.
+/// <paramref name="Open"/> is where to go afterwards, such as a generated member.
+/// </summary>
+public sealed record XamlRefactoringResult(WorkspaceEditResult? Edit, string? Error = null, SourceLocation? Open = null);
+/// <summary>The names of the XAML refactorings, as <see cref="XamlRefactoringOffer.Kind"/> and <see cref="XamlRefactoringRequest.Kind"/> carry them.</summary>
+public static class XamlRefactoringKinds
+{
+    public const string ExtractResource = "ExtractResource", ExtractStyle = "ExtractStyle", Wrap = "Wrap", RemoveWrapper = "RemoveWrapper",
+        CreateProperty = "CreateProperty", CreateCommand = "CreateCommand", ToPropertyElement = "ToPropertyElement", ToAttribute = "ToAttribute",
+        StackPanelToGrid = "StackPanelToGrid", GridToStackPanel = "GridToStackPanel", ExpandElement = "ExpandElement", CollapseElement = "CollapseElement",
+        AddDesignDataContext = "AddDesignDataContext", BindingOptions = "BindingOptions";
+}
 public sealed record DocumentPositionRequest(string Path, int Position, long Version);
 public sealed record DocumentRequest(string Path, long Version);
 public sealed record WorkspaceDiagnostic(string Id, string Message, string Severity, string? Path, int Line, int Column, int Start, int Length,
@@ -157,6 +203,12 @@ public interface IWorkspaceRpc
     Task<IReadOnlyList<SourceLocation>> GetXamlDefinitionAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
     Task<XamlHoverInfo?> GetXamlHoverAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
     Task<IReadOnlyList<XamlCodeAction>> GetXamlCodeActionsAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
+    /// <summary>The XAML refactorings that apply at the caret or selection: extract to resource or style, wrap, convert and the like.</summary>
+    Task<IReadOnlyList<XamlRefactoringOffer>> GetXamlRefactoringsAsync(XamlRefactoringRequest request, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<XamlRefactoringOffer>>([]);
+    /// <summary>Computes the refactoring named by the request's kind with the user's choices. It changes no file.</summary>
+    Task<XamlRefactoringResult> ApplyXamlRefactoringAsync(XamlRefactoringRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new XamlRefactoringResult(null, "This language worker cannot refactor XAML. Restart the workspace."));
     Task CloseDocumentAsync(string path, CancellationToken cancellationToken);
     Task<CompletionResult> GetCompletionsAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
     Task<TextEdit?> GetCompletionEditAsync(CompletionEditRequest request, CancellationToken cancellationToken);

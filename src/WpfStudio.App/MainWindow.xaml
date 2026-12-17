@@ -163,6 +163,7 @@
     <shell:SolutionExplorerFormOverlay Grid.RowSpan="4" Panel.ZIndex="30" DataContext="{Binding Explorer}" Visibility="{Binding IsFormOpen, Converter={StaticResource BooleanToVisibility}}" />
 
     <shell:FileGroupPickerOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding FileGroups.Picker}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
+    <shell:XamlRefactoringOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding XamlRefactoringForm}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
 
     <shell:ProjectLoadPickerOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding ProjectPicker}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
 

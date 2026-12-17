@@ -663,6 +663,31 @@ Checking found three things. The method of the JSON-RPC library that the worker'
 
 Review of the pull request found a fourth. A reset cleared a counter in place, field by field, so a measurement recorded at that moment could leave its count in the new period and its duration in the old one. A counter's period is now replaced whole. The case for it, three threads recording through 200 resets, failed on the first version with a count of 77 against a total of 75 ms, and passes now. The cost of recording was measured again afterwards, and the first figures, taken from a debug build of the library, were replaced.
 
+## XAML refactorings (2026-12-17)
+
+Ctrl+. in a XAML file listed only the quick fixes, in the editor's context menu. It now opens the list C# uses, with refactorings after the fixes: extract to resource, extract to style, wrap in and remove wrapper, attribute and property element, StackPanel and Grid, self-closing and open tags, binding options, Add d:DataContext, and creating the property or command a binding names. The editor's Refactor menu lists them too. Refactorings that need choices open an overlay form, and every edit goes through the change review.
+
+**This entry was not produced on Windows.** The change was written and checked in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran: not the form, the overlay, the menu, the Ctrl+. list or the change review.
+
+| Check | Result |
+| --- | --- |
+| `WpfStudio.App`, `WpfStudio.Workspace.Tests` and `WpfStudio.Shell.Tests` built one after another with `-m:2` | 0 warnings, 0 errors each |
+| `XamlRefactoringTests`, natively on Linux | 23 of 23 passed. Each pins the text before and after: tabs and spaces, CRLF, comments between elements, attributes on several lines, one-line documents, a resource written after the content, App.xaml and merged dictionaries, entities and quotes in values, and the cases that must not be offered (the root, a brush, an undeclared prefix, markup that is not well formed, literals with no resource spelling) |
+| `XamlBindingMemberTests`, natively on Linux | 4 of 4 passed: a CommunityToolkit view model gets a partial `[ObservableProperty]` after its last one and a `[RelayCommand]` method, a hand-written one the same `OnPropertyChanged` setter, a plain class an auto-property, and nothing is offered for a middle step, a member that exists or an unknown DataContext |
+| `XamlRefactoringFormTests` in the shell suite | Compiles. Its 4 cases did not run: the suite needs the Windows desktop runtime, which the container does not have |
+
+Checked by reading: every `StaticResource` key the overlay and menu use (`OverlayCard`, `IconButton`, `AccentButton`, `SectionLabel`, `Caption`, `BooleanToVisibility`, `Presence`, `Not`), the `DynamicResource` brushes in both themes (`OverlayBrush`, `AccentBrush`, `DangerBrush`), the `Braces`, `Close` and `Check` icons, each binding path against the form view model, and that every two-way binding has a public setter.
+
+Not validated, and to be checked on Windows before this is relied on:
+
+- The overlay's layout, focus and keyboard (Enter applies, Esc cancels), and the Ctrl+. list in a XAML editor.
+- The change review and undo for a refactoring that changes App.xaml or a merged dictionary that is not open, and for a created member in a view model that is not open.
+- Going to a created member after the review is applied.
+- Add d:DataContext from Ctrl+., which reuses the designer's edit and was not exercised from the editor.
+- The XAML language suite as a whole: most of it reads the Windows SDK's WPF reference assemblies, so only the new classes ran.
+
+Extract to UserControl was not built.
+
 ## Design-time data in the designer (2026-11-10)
 
 The designer reported `d:DataContext="{d:DesignInstance …}"`, `d:DesignData`, `CreateList` and every markup extension in a `d:` attribute as unsupported and dropped them, so a view that depends on its view model previewed empty. The preview host now resolves those declarations, generates sample values for a declared type without running its constructor, pairs a view that declares no DataContext with the view model named for it, and repeats a render without design-time values when one fails on them. The designer names the data in use and can write a matched view model into the view; the language service types a `d:DataContext` declared with `x:Static`, `StaticResource` or `Binding`. See [design-time data](docs/xaml-preview-scenarios.md#design-time-data).

@@ -199,6 +199,13 @@ public static class ReleaseNoteCatalog
             "Reference counts and Git history above declarations no longer flicker on every character.",
             "Editing a method body or a comment no longer re-analyzes other open files or the project's XAML, and only searches again for declarations whose names the edit used. On large solutions this is most of the work a keystroke caused.",
         ]),
+        new("Unreleased", "Refactor XAML",
+        [
+            "Ctrl+. in a XAML file, and Refactor > XAML in the editor's menu, list refactorings after the quick fixes, and every change opens the change review first.",
+            "Extract a value to a resource with its key, dictionary, StaticResource or DynamicResource and the same value elsewhere, or attributes to a keyed or implicit style that siblings with the same values can use.",
+            "Wrap elements in a container or remove one, and convert between attributes and property elements, StackPanel and Grid, and self-closing and open tags.",
+            "On a binding to a member the view model lacks, create the property or command in that class's own style and go to it; a view can also declare the view model named for it as its d:DataContext.",
+        ]),
         new("Unreleased", "A more useful completion list",
         [
             "The C# completion list shows a glyph for each entry's kind and its namespace or containing type, never cuts a name off, and describes the selected entry beside the list with its signature and documentation.",
