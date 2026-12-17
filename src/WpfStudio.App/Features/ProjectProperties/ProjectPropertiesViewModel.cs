@@ -488,10 +488,16 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
             else launchAfter = null;
         }
         if (fileChanges.Count == 0) { Status = "Nothing changes in the files: the values are what they already declare."; return; }
-        foreach (var change in fileChanges)
-            if (_host.HasUnsavedEdits(change.Path)) throw new InvalidOperationException($"{Path.GetFileName(change.Path)} is open with unsaved edits. Save or undo them first, then apply again.");
+        void RefuseUnsavedEdits()
+        {
+            foreach (var change in fileChanges)
+                if (_host.HasUnsavedEdits(change.Path)) throw new InvalidOperationException($"{Path.GetFileName(change.Path)} is open with unsaved edits. Save or undo them first, then apply again.");
+        }
+        RefuseUnsavedEdits();
         var warnings = string.Join(Environment.NewLine, Warnings(changes));
         if (!await _host.ReviewProjectChangesAsync($"Apply {project.Name} properties", fileChanges, warnings)) { Status = "Not applied"; return; }
+        // The file may have been edited in its tab while the review was open.
+        RefuseUnsavedEdits();
 
         var written = new List<string>();
         try
@@ -503,18 +509,33 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
             }
             if (launchAfter != null)
             {
-                await VerifiedFileWriter.WriteAsync(LaunchSettingsPath, _launchText, launchAfter, text => LaunchSettingsDocument.Verify(text, edits), _host.Lifetime);
+                try { await VerifiedFileWriter.WriteAsync(LaunchSettingsPath, _launchText, launchAfter, text => LaunchSettingsDocument.Verify(text, edits), _host.Lifetime); }
+                catch (Exception exception) when (projectAfter != null && exception is not OperationCanceledException)
+                {
+                    // Half an apply is not kept: the project file goes back as it was, so the page can keep everything typed and be applied again.
+                    var originalText = document.Text;
+                    try
+                    {
+                        await VerifiedFileWriter.WriteAsync(path, projectAfter, originalText, text => text == originalText ? null : "it does not read back as it was", CancellationToken.None);
+                        written.Clear();
+                    }
+                    catch (Exception rollback) when (rollback is IOException or UnauthorizedAccessException or InvalidOperationException)
+                    {
+                        throw new InvalidOperationException($"{exception.Message} The project file was changed and could not be put back ({rollback.Message}).", exception);
+                    }
+                    throw new InvalidOperationException($"{exception.Message} The project file was put back as it was, so nothing was applied; the changes are still on this page.", exception);
+                }
                 written.Add(LaunchSettingsPath);
             }
         }
         finally
         {
-            // What was written stays written even when the second file fails; the rest of the shell hears about it either way.
-            // When nothing was written the page keeps the user's values, so they can be corrected and applied again.
+            // A project file that could not be put back after the launch file failed stays written; the rest of the shell hears about it.
+            // Unless every file was written the page keeps the user's values, so they can be corrected and applied again.
             if (written.Count > 0)
             {
                 await _host.ProjectFilesWrittenAsync(path, written, written.Contains(LaunchSettingsPath));
-                if (ReferenceEquals(SelectedProject, project)) await LoadAsync();
+                if (written.Count == fileChanges.Count && ReferenceEquals(SelectedProject, project)) await LoadAsync();
             }
         }
         Status = written.Count == 2 ? "Applied to the project file and launchSettings.json" : written.Contains(path) ? "Applied to the project file" : "Launch profiles applied";

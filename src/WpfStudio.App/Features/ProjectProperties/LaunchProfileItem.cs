@@ -24,11 +24,14 @@ public sealed partial class LaunchProfileItem : ObservableObject
         ExecutablePath = profile.ExecutablePath ?? "";
         CommandLineArgs = profile.CommandLineArgs ?? "";
         WorkingDirectory = profile.WorkingDirectory ?? "";
-        foreach (var (name, value) in profile.Environment) AddVariable(name, value);
+        foreach (var (name, value) in profile.Environment) { AddVariable(name, value); _readKeys.Add(name); }
         EnvironmentVariables.CollectionChanged += VariablesChanged;
         // Profiles that IIS, a WSL distribution or another tool runs keep their command, which the list then offers too.
         if (CommandName.Length > 0 && !CommandNames.Contains(CommandName)) CommandNames.Add(CommandName);
     }
+
+    /// <summary>Environment variable names as the file has them, kept exactly while unchanged.</summary>
+    private readonly HashSet<string> _readKeys = new(StringComparer.Ordinal);
 
     public string? OriginalName { get; }
     public string? CopyOf { get; }
@@ -55,8 +58,10 @@ public sealed partial class LaunchProfileItem : ObservableObject
         if (e.PropertyName is not (nameof(Error) or nameof(IsDefault) or nameof(IsExecutable))) Changed?.Invoke();
     }
 
-    public LaunchProfileData ToData() => new(Name.Trim(), Blank(CommandName), Blank(ExecutablePath), Blank(CommandLineArgs), Blank(WorkingDirectory),
-        [.. EnvironmentVariables.Where(row => row.Name.Trim().Length > 0).Select(row => new KeyValuePair<string, string>(row.Name.Trim(), row.Value))]);
+    /// <summary>What the page asks the file to hold. A name left as the file has it stays exactly so, spaces included; typed names are trimmed.</summary>
+    public LaunchProfileData ToData() => new(Name == OriginalName ? Name : Name.Trim(), Blank(CommandName), Blank(ExecutablePath), Blank(CommandLineArgs), Blank(WorkingDirectory),
+        [.. EnvironmentVariables.Where(row => row.Name.Trim().Length > 0)
+            .Select(row => new KeyValuePair<string, string>(_readKeys.Contains(row.Name) ? row.Name : row.Name.Trim(), row.Value))]);
 
     private static string? Blank(string value) => value.Length == 0 ? null : value;
 

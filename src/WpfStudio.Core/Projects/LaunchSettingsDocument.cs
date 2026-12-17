@@ -140,7 +140,8 @@ public sealed class LaunchSettingsDocument
         {
             var key = EditedKeys[i]; var value = string.IsNullOrEmpty(values[i]) ? null : values[i];
             var current = Profile().Member(key);
-            if (current?.Scalar == value && (current == null || current.Kind == NodeKind.String)) continue;
+            // A value that reads as what was asked for is left as written: a number, an escape or an object stays as it is.
+            if (current?.Scalar is var read && (string.IsNullOrEmpty(read) ? null : read) == value) continue;
             if (value == null) document = Parse(document.RemoveMember(Profile(), key));
             else if (current != null) document = Parse(document.ReplaceValue(current, Encode(value)));
             else document = Parse(document.AddMember(Profile(), key, value, raw: false));
@@ -161,16 +162,17 @@ public sealed class LaunchSettingsDocument
             document = Parse(document.AddMember(Profile(), "environmentVariables", "{}", raw: true));
         }
         Node Variables() => Profile().Member("environmentVariables")!;
-        foreach (var name in Variables().Members.Select(member => member.Name).Where(name => !wanted.Any(pair => pair.Key == name)).ToArray())
-            document = Parse(document.RemoveMember(Variables(), name));
+        var removed = Variables().Members.Select(member => member.Name).Where(name => !wanted.Any(pair => pair.Key == name)).ToArray();
+        foreach (var name in removed) document = Parse(document.RemoveMember(Variables(), name));
         foreach (var (name, value) in wanted)
         {
             var current = Variables().Member(name);
             if (current == null) document = Parse(document.AddMember(Variables(), name, value, raw: false));
-            else if (current.Scalar != value || current.Kind != NodeKind.String) document = Parse(document.ReplaceValue(current, Encode(value)));
+            // Compared as ReadProfiles reads it, so a value nobody changed keeps its bytes.
+            else if ((current.Scalar ?? "") != value) document = Parse(document.ReplaceValue(current, Encode(value)));
         }
         // An emptied list goes away rather than staying as {}.
-        if (wanted.Length == 0 && Variables().Members.Count == 0) document = Parse(document.RemoveMember(Profile(), "environmentVariables"));
+        if (removed.Length > 0 && wanted.Length == 0 && Variables().Members.Count == 0) document = Parse(document.RemoveMember(Profile(), "environmentVariables"));
         return document;
     }
 

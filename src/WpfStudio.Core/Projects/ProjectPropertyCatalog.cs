@@ -146,11 +146,21 @@ public static class ProjectPropertyCatalog
             : new Dictionary<string, string?> { ["TargetFrameworks"] = null, ["TargetFramework"] = frameworks.FirstOrDefault() };
     }
 
-    /// <summary>What the target framework row shows: TargetFrameworks when the project declares it, otherwise TargetFramework.</summary>
+    /// <summary>
+    /// What the target framework row shows: TargetFrameworks when the project declares it, otherwise TargetFramework. A
+    /// TargetFrameworks from Directory.Build.props decides the frameworks whatever the project sets, and only the project file
+    /// can override it, so the row is then shown read-only.
+    /// </summary>
     public static ProjectPropertyValue ReadFrameworks(ProjectPropertyDocument document)
     {
         var plural = document.Read("TargetFrameworks");
         var single = document.Read("TargetFramework");
+        if (plural.Source == PropertySource.Inherited)
+            return plural with
+            {
+                Name = FrameworksRow, Source = PropertySource.Conditioned,
+                Note = $"TargetFrameworks is set in {document.Inherited?.Path ?? "Directory.Build.props"}, which decides the frameworks for this project. Change it there, or override it in the project file.",
+            };
         if (plural.Source != PropertySource.NotSet && !(plural.Source == PropertySource.Inherited && single.Source == PropertySource.Project)) return plural with { Name = FrameworksRow };
         return single with { Name = FrameworksRow };
     }
