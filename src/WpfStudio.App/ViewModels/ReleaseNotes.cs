@@ -49,6 +49,14 @@ public static class ReleaseNoteCatalog
             "In a XAML Grid, Ctrl+. inserts or removes rows and columns and renumbers the cells. Cells outside their Grid and unused namespace aliases are pointed out, and a missing xmlns can be added from the type that needs it.",
             "The marker bar and the postfix templates can be turned off in Settings > Text editor.",
         ]),
+        new("Unreleased", "Tests, a runner and OAuth 2.0 in the API client",
+        [
+            "A request's Tests section checks the status, time, headers, body or a JSON value of each response, and captures values into variables for the requests after it. Results show beside each row and on the response.",
+            "Run sends a whole collection or folder, as many times as you like, and saves the results as JSON or JUnit XML.",
+            "OAuth 2.0 sign-in with client credentials, a password or the browser with PKCE; tokens are renewed when they expire and protected like the other credentials.",
+            "curl commands, .http files and the test scripts of Postman collections import; collections export as .http files or Postman collections; Copy as writes curl, PowerShell, C#, JavaScript or Python.",
+            "Header suggestions, GraphQL bodies, a preview of what the address resolves to, and a JSON tree, search and image preview for responses.",
+        ]),
         new("Unreleased", "Symbol directories for the designer",
         [
             "Settings > Symbol directories lists folders the XAML designer searches for assemblies that a project's build output and references do not provide, such as a vendor library installed outside the solution.",

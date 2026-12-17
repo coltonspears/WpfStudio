@@ -15,14 +15,20 @@ public sealed partial class VariableResolver
 {
     private const int MaxDepth = 8;
     private readonly Dictionary<string, string> _values = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _secretNames = new(StringComparer.Ordinal);
     private readonly TimeProvider _time;
+    private List<(string Name, string Value)>? _secretValues;
 
     public VariableResolver(IEnumerable<KeyValue>? collectionVariables = null, IEnumerable<KeyValue>? environmentVariables = null, TimeProvider? time = null)
     {
         _time = time ?? TimeProvider.System;
         foreach (var source in new[] { collectionVariables, environmentVariables })
             foreach (var variable in source ?? [])
-                if (variable.Enabled && variable.Key.Trim().Length > 0) _values[variable.Key.Trim()] = variable.Value;
+                if (variable.Enabled && variable.Key.Trim().Length > 0)
+                {
+                    _values[variable.Key.Trim()] = variable.Value;
+                    if (variable.Secret) _secretNames.Add(variable.Key.Trim());
+                }
     }
 
     public static VariableResolver Empty { get; } = new();
@@ -41,6 +47,37 @@ public sealed partial class VariableResolver
     }
 
     public bool TryGet(string name, out string value) => _values.TryGetValue(name, out value!);
+
+    /// <summary>
+    /// Puts the <c>{{name}}</c> back wherever the value of a secret variable appears, so text built from resolved values,
+    /// such as a test's description or why it failed, can be shown and saved in reports.
+    /// </summary>
+    public string Redact(string? text)
+    {
+        if (string.IsNullOrEmpty(text) || _secretNames.Count == 0) return text ?? "";
+        _secretValues ??= _secretNames.Select(name => (Name: name, Value: Resolve(_values[name])))
+            .Where(secret => secret.Value.Length > 0).OrderByDescending(secret => secret.Value.Length).ToList();
+        foreach (var (name, value) in _secretValues)
+            foreach (var form in new[] { value, value.Trim(), value.Replace("\r", "", StringComparison.Ordinal).Replace('\n', ' ').Trim() }.Distinct(StringComparer.Ordinal))
+                if (form.Length > 0) text = RedactValue(text, form, "{{" + name + "}}");
+        return text;
+    }
+
+    // Replaces the value, and the start of a long one cut short for display: any run of its first 32 characters or more.
+    private static string RedactValue(string text, string value, string placeholder)
+    {
+        const int Telling = 32;
+        var probe = value.Length > Telling ? value[..Telling] : value;
+        var at = text.IndexOf(probe, StringComparison.Ordinal);
+        while (at >= 0)
+        {
+            var length = probe.Length;
+            while (length < value.Length && at + length < text.Length && text[at + length] == value[length]) length++;
+            text = string.Concat(text.AsSpan(0, at), placeholder, text.AsSpan(at + length));
+            at = text.IndexOf(probe, at + placeholder.Length, StringComparison.Ordinal);
+        }
+        return text;
+    }
 
     /// <summary>Replaces every known placeholder; unknown ones stay as typed so the problem is visible in what is sent.</summary>
     public string Resolve(string? text) => Resolve(text, 0);

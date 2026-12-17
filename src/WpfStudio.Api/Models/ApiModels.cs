@@ -4,10 +4,10 @@ using System.Text.Json.Serialization;
 namespace WpfStudio.Api.Models;
 
 /// <summary>What a request sends as its body.</summary>
-public enum BodyMode { None, Json, Text, Xml, FormUrlEncoded, Multipart, File }
+public enum BodyMode { None, Json, Text, Xml, FormUrlEncoded, Multipart, File, GraphQL }
 
 /// <summary>How a request signs in. <see cref="Inherit"/> uses its collection's.</summary>
-public enum AuthKind { Inherit, None, Bearer, Basic, ApiKey }
+public enum AuthKind { Inherit, None, Bearer, Basic, ApiKey, OAuth2 }
 
 public enum ApiKeyLocation { Header, Query }
 
@@ -39,6 +39,8 @@ public sealed class ApiAuth
     public string KeyName { get; set; } = "X-API-Key";
     public string KeyValue { get; set; } = "";
     public ApiKeyLocation KeyLocation { get; set; } = ApiKeyLocation.Header;
+    /// <summary>How an OAuth 2.0 token is obtained, and the token last obtained. Null until OAuth 2.0 is chosen, so older files stay as they were.</summary>
+    public OAuthSettings? OAuth { get; set; }
 }
 
 /// <summary>A proxy chosen for one collection or request instead of the application's.</summary>
@@ -75,7 +77,10 @@ public sealed class ApiRequest
     public List<KeyValue> PathParameters { get; set; } = [];
     public List<KeyValue> Headers { get; set; } = [];
     public BodyMode BodyMode { get; set; } = BodyMode.None;
+    /// <summary>The text of a JSON, text or XML body; the query of a GraphQL one.</summary>
     public string Body { get; set; } = "";
+    /// <summary>The variables of a GraphQL body, as a JSON object; empty for none.</summary>
+    public string GraphQLVariables { get; set; } = "";
     public List<KeyValue> Form { get; set; } = [];
     public string BodyFilePath { get; set; } = "";
     public ApiAuth Auth { get; set; } = new();
@@ -85,6 +90,10 @@ public sealed class ApiRequest
     /// <summary>For requests imported from OpenAPI: the schema names of the request body and the success response, for model generation.</summary>
     public string? RequestSchema { get; set; }
     public string? ResponseSchema { get; set; }
+    /// <summary>Checks made on the response each time the request is sent.</summary>
+    public List<ResponseTest> Tests { get; set; } = [];
+    /// <summary>Values taken from the response into variables, so a later request can use them.</summary>
+    public List<ResponseCapture> Captures { get; set; } = [];
 
     public static string NewId() => Guid.NewGuid().ToString("N");
 }

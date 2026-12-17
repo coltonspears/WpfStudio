@@ -194,8 +194,24 @@ public sealed class ApiStore(string directory, ISecretProtector protector)
     private void ConcealRequest(ApiRequest request) { ConcealAuth(request.Auth); request.Proxy.Password = Protect(request.Proxy.Password); }
     private void RevealRequest(ApiRequest request) { RevealAuth(request.Auth); request.Proxy.Password = Unprotect(request.Proxy.Password); }
 
-    private void ConcealAuth(ApiAuth auth) { auth.Token = Protect(auth.Token); auth.Password = Protect(auth.Password); auth.KeyValue = Protect(auth.KeyValue); }
-    private void RevealAuth(ApiAuth auth) { auth.Token = Unprotect(auth.Token); auth.Password = Unprotect(auth.Password); auth.KeyValue = Unprotect(auth.KeyValue); }
+    private void ConcealAuth(ApiAuth auth)
+    {
+        auth.Token = Protect(auth.Token); auth.Password = Protect(auth.Password); auth.KeyValue = Protect(auth.KeyValue);
+        if (auth.OAuth is not { } oauth) return;
+        oauth.ClientSecret = Protect(oauth.ClientSecret); oauth.Password = Protect(oauth.Password);
+        if (oauth.Token is { } token) { token.AccessToken = Protect(token.AccessToken); token.RefreshToken = Protect(token.RefreshToken); }
+    }
+
+    private void RevealAuth(ApiAuth auth)
+    {
+        auth.Token = Unprotect(auth.Token); auth.Password = Unprotect(auth.Password); auth.KeyValue = Unprotect(auth.KeyValue);
+        if (auth.OAuth is not { } oauth) return;
+        oauth.ClientSecret = Unprotect(oauth.ClientSecret); oauth.Password = Unprotect(oauth.Password);
+        if (oauth.Token is not { } token) return;
+        token.AccessToken = Unprotect(token.AccessToken); token.RefreshToken = Unprotect(token.RefreshToken);
+        // A token that could not be read back is no token: the next send asks for a new one.
+        if (token.AccessToken.Length == 0) oauth.Token = null;
+    }
 
     private void ConcealVariables(List<KeyValue> variables) { foreach (var variable in variables.Where(variable => variable.Secret)) variable.Value = Protect(variable.Value); }
     private void RevealVariables(List<KeyValue> variables) { foreach (var variable in variables.Where(variable => variable.Secret)) variable.Value = Unprotect(variable.Value); }
