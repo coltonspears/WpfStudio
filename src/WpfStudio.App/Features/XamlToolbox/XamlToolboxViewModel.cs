@@ -163,7 +163,7 @@ public sealed partial class XamlToolboxViewModel(IXamlToolboxHost host) : Observ
         }
     }
 
-    private string Render(XamlToolboxControl control, string? prefix) => XamlToolboxCatalog.Render(control, _bindings, _context?.Parent?[(_context.Parent.IndexOf(':') + 1)..].Split('.')[0], prefix);
+    private string Render(XamlToolboxControl control, string? prefix) => XamlToolboxCatalog.Render(control, _bindings, _context?.Parent?.Split('.')[0], prefix);
 
     /// <summary>The prefix a project control is written with in the editor's text, and the declaration it needs; null for built-in entries.</summary>
     private XamlToolboxNamespaceEdit? Prefix(XamlToolboxControl control, string? text = null) =>

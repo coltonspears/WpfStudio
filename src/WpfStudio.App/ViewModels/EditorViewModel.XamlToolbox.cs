@@ -22,7 +22,10 @@ public sealed partial class EditorViewModel
     {
         if (!IsXaml || _disposed || !_workspace.IsConnected || _xamlContextUnavailable is not null) return XamlToolboxBindings.None;
         var text = State.Content;
-        var resources = CaptureResources();
+        // The worker refuses a text for this file that differs from the open-buffer snapshot of it, so the copy with the
+        // probe goes without this file's own snapshot.
+        var path = System.IO.Path.GetFullPath(State.Path);
+        var overlays = CaptureResources().Overlays.Where(overlay => !System.IO.Path.GetFullPath(overlay.Path).Equals(path, StringComparison.OrdinalIgnoreCase)).ToArray();
         var (probe, position) = XamlToolboxBindingProbe.Members(text, caret);
         var members = await AskMembersAsync(probe, position);
         if (members.Members.Count == 0) return XamlToolboxBindings.None;
@@ -34,7 +37,7 @@ public sealed partial class EditorViewModel
 
         async Task<(IReadOnlyList<XamlToolboxMember> Members, string? Owner)> AskMembersAsync(string document, int offset)
         {
-            var result = await _workspace.GetXamlCompletionsAsync(new(State.Path, document, offset, State.Version, XamlProjectPath, resources.Overlays), token);
+            var result = await _workspace.GetXamlCompletionsAsync(new(State.Path, document, offset, State.Version, XamlProjectPath, overlays), token);
             if (result is not { Available: true, Completion: { } completion }) return ([], null);
             var entries = completion.Items.Where(item => item.Tags.Contains("Property")).ToArray();
             // The type that declares most of them is the DataContext's; inherited members name their base class.
