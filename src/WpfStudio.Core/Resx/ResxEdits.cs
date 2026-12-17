@@ -91,7 +91,11 @@ public static class ResxEdits
         return text;
     }
 
-    /// <summary>Escapes element text: <c>&amp;</c>, <c>&lt;</c>, <c>&gt;</c>; line breaks become the file's own.</summary>
+    /// <summary>
+    /// Escapes element text: <c>&amp;</c>, <c>&lt;</c>, <c>&gt;</c>. A <c>\n</c> becomes the file's own line break; a carriage
+    /// return becomes <c>&amp;#xD;</c>, because a parser reads a written one, or a written CRLF, as <c>\n</c>, and the value
+    /// would no longer be the same string. Callers that take typed text pass it through <see cref="NormalizeNewLines"/> first.
+    /// </summary>
     public static string EncodeText(string value, string newLine)
     {
         var builder = new StringBuilder(value.Length + 8);
@@ -103,7 +107,7 @@ public static class ResxEdits
                 case '&': builder.Append("&amp;"); break;
                 case '<': builder.Append("&lt;"); break;
                 case '>': builder.Append("&gt;"); break;
-                case '\r': builder.Append(newLine); if (i + 1 < value.Length && value[i + 1] == '\n') i++; break;
+                case '\r': builder.Append("&#xD;"); break;
                 case '\n': builder.Append(newLine); break;
                 default: builder.Append(c); break;
             }
@@ -173,6 +177,14 @@ public static class ResxEdits
         }
         // No entries: before </root>, on a line of its own.
         int rootEnd = file.RootContentEnd;
+        // <root /> has no inside to put the entry in: it becomes <root> and </root> around it.
+        if (file.RootContentStart == rootEnd && rootEnd >= 2 && text[rootEnd - 1] == '>' && text[rootEnd - 2] == '/')
+        {
+            int slash = rootEnd - 2;
+            while (slash > 0 && text[slash - 1] is ' ' or '\t' or '\r' or '\n') slash--;
+            var rootIndent = IndentOf(text, text.LastIndexOf("<root", slash, StringComparison.Ordinal));
+            return Replace(text, new(slash, rootEnd - slash), ">" + nl + element + nl + rootIndent + "</root>");
+        }
         int lineStart = rootEnd;
         while (lineStart > 0 && text[lineStart - 1] is ' ' or '\t') lineStart--;
         if (lineStart > 0 && text[lineStart - 1] == '\n') return Replace(text, new(lineStart, 0), element + nl);

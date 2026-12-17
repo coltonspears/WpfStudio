@@ -40,13 +40,14 @@ public sealed partial class MoveToResourceViewModel : ObservableObject
     [ObservableProperty] public partial IReadOnlyList<ResxMoveTarget> Targets { get; private set; } = [];
     [ObservableProperty] public partial ResxMoveTarget? Target { get; set; }
     [ObservableProperty] public partial string Key { get; set; } = "";
+    /// <summary>The text as the literal holds it, carriage returns included, so the generated property returns the same string.</summary>
     [ObservableProperty] public partial string Value { get; set; } = "";
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(AcceptCommand))] public partial string Error { get; private set; } = "";
     /// <summary>A name that already holds the same text in the target; empty when none does.</summary>
     [ObservableProperty] public partial string ExistingKey { get; private set; } = "";
     public string ExistingNote => ExistingKey.Length == 0 ? "" : $"{ExistingKey} already holds this text.";
     public string AcceptLabel => IsExisting ? $"Use {Key}" : "Move";
-    private bool IsExisting => Target?.Neutral.Find(Key) is { IsString: true } entry && entry.Value == ResxEdits.NormalizeNewLines(Value);
+    private bool IsExisting => Target?.Neutral.Find(Key) is { IsString: true } entry && entry.Value == Value;
 
     partial void OnTargetChanged(ResxMoveTarget? value) { if (!_keyEdited) Suggest(); Validate(); }
     partial void OnKeyChanged(string value) { if (!_suggesting) _keyEdited = true; Validate(); }
@@ -78,7 +79,7 @@ public sealed partial class MoveToResourceViewModel : ObservableObject
     private void Validate()
     {
         var target = Target;
-        var value = ResxEdits.NormalizeNewLines(Value);
+        var value = Value;
         ExistingKey = target?.Neutral.Entries.FirstOrDefault(entry => entry.IsString && entry.Value == value && entry.Name != Key)?.Name ?? "";
         Error = target is null ? "Choose the .resx the string goes to."
             : target.Unavailable is { } reason ? reason
@@ -106,7 +107,7 @@ public sealed partial class MoveToResourceViewModel : ObservableObject
     {
         Validate();
         if (Error.Length != 0 || Target is null) return;
-        var choice = new MoveToResourceChoice(Target, Key, ResxEdits.NormalizeNewLines(Value), IsExisting);
+        var choice = new MoveToResourceChoice(Target, Key, Value, IsExisting);
         IsOpen = false;
         _completion?.TrySetResult(choice);
     }

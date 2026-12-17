@@ -85,6 +85,16 @@ public sealed class StringLiteralLocatorTests
     private static int At(string text, string marker) => text.IndexOf(marker, StringComparison.Ordinal) + 1;
 
     [Fact]
+    public void ALiteralWithCarriageReturnsMovesToAResourceWithTheSameValue()
+    {
+        var text = "class A { string s = \"HELO\\r\\nQUIT\\r\"; }";
+        var found = StringLiteralLocator.FindCSharp(text, At(text, "HELO"))!;
+        Assert.Equal("HELO\r\nQUIT\r", found.Value);
+        var resx = ResxEdits.Add(ResxFile.Parse(ResxFileTests.Sample()), "Handshake", found.Value);
+        Assert.Equal(found.Value, ResxFile.Parse(resx).Find("Handshake")!.Value);
+    }
+
+    [Fact]
     public void FindsTheStringUnderTheCaret()
     {
         var text = "class A { string s = \"Hello \\\"you\\\"\\n\"; }";

@@ -114,20 +114,54 @@ public sealed class ResxFileTests
         {
             var file = ResxFile.Parse(Sample(newLine));
             var edited = ResxFile.Parse(ResxEdits.SetValue(file, "Script", value));
-            Assert.Equal(ResxEdits.NormalizeNewLines(value), edited.Find("Script")!.Value);
+            Assert.Equal(value, edited.Find("Script")!.Value);
             var added = ResxFile.Parse(ResxEdits.Add(file, "New", value, "note"));
-            Assert.Equal(ResxEdits.NormalizeNewLines(value), added.Find("New")!.Value);
+            Assert.Equal(value, added.Find("New")!.Value);
         }
     }
 
     [Fact]
     public void MultiLineValuesUseTheFileLineBreaks()
     {
-        var lf = ResxEdits.SetValue(ResxFile.Parse(Sample("\n")), "Greeting", "one\r\ntwo");
+        var lf = ResxEdits.SetValue(ResxFile.Parse(Sample("\n")), "Greeting", "one\ntwo");
         Assert.Contains("<value>one\ntwo</value>", lf);
         Assert.DoesNotContain("\r", lf);
         var crlf = ResxEdits.SetValue(ResxFile.Parse(Sample()), "Greeting", "one\ntwo");
         Assert.Contains("<value>one\r\ntwo</value>", crlf);
+    }
+
+    [Theory]
+    [InlineData("one\r\ntwo", "one&#xD;\r\ntwo")]
+    [InlineData("one\rtwo", "one&#xD;two")]
+    [InlineData("one\ntwo\r", "one\r\ntwo&#xD;")]
+    public void CarriageReturnsAreWrittenAsReferencesSoAParserReadsTheSameString(string value, string written)
+    {
+        var text = ResxEdits.Add(ResxFile.Parse(Sample()), "Protocol", value);
+        Assert.Contains($"<value>{written}</value>", text);
+        Assert.Equal(value, ResxFile.Parse(text).Find("Protocol")!.Value);
+        // A standard XML parser, as the build's reader uses, gives back the same string.
+        var document = System.Xml.Linq.XDocument.Parse(text);
+        Assert.Equal(value, document.Root!.Elements("data").Single(data => (string?)data.Attribute("name") == "Protocol").Element("value")!.Value);
+    }
+
+    [Fact]
+    public void AValueWithCarriageReturnsSurvivesEditsOfOtherEntries()
+    {
+        var text = ResxEdits.Add(ResxFile.Parse(Sample()), "Protocol", "HELO\r\nQUIT\r\n");
+        var entry = ResxFile.Parse(text).Find("Protocol")!;
+        var element = text.Substring(entry.Element.Start, entry.Element.Length);
+        foreach (var edited in new[]
+        {
+            ResxEdits.SetValue(ResxFile.Parse(text), "Greeting", "Hi"),
+            ResxEdits.SetComment(ResxFile.Parse(text), "Greeting", "Shown first"),
+            ResxEdits.Add(ResxFile.Parse(text), "Later", "x"),
+            ResxEdits.Rename(ResxFile.Parse(text), "Greeting", "Welcome"),
+        })
+        {
+            var after = ResxFile.Parse(edited).Find("Protocol")!;
+            Assert.Equal("HELO\r\nQUIT\r\n", after.Value);
+            Assert.Equal(element, edited.Substring(after.Element.Start, after.Element.Length));
+        }
     }
 
     [Fact]
@@ -162,6 +196,24 @@ public sealed class ResxFileTests
         var text = "<root>\n\t<resheader name=\"version\">\n\t\t<value>2.0</value>\n\t</resheader>\n</root>";
         var edited = ResxEdits.Add(ResxFile.Parse(text), "A", "a");
         Assert.Equal("<root>\n\t<resheader name=\"version\">\n\t\t<value>2.0</value>\n\t</resheader>\n\t<data name=\"A\" xml:space=\"preserve\">\n\t\t<value>a</value>\n\t</data>\n</root>", edited);
+    }
+
+    [Theory]
+    [InlineData("<root />", "<root>\r\n  <data name=\"A\" xml:space=\"preserve\">\r\n    <value>a</value>\r\n  </data>\r\n</root>")]
+    [InlineData("<?xml version=\"1.0\"?>\n<root/>\n", "<?xml version=\"1.0\"?>\n<root>\n  <data name=\"A\" xml:space=\"preserve\">\n    <value>a</value>\n  </data>\n</root>\n")]
+    public void AddingToASelfClosingRootOpensIt(string text, string expected)
+    {
+        var edited = ResxEdits.Add(ResxFile.Parse(text), "A", "a");
+        Assert.Equal(expected, edited);
+        Assert.Equal("a", ResxFile.Parse(edited).Find("A")!.Value);
+        System.Xml.Linq.XDocument.Parse(edited);
+    }
+
+    [Fact]
+    public void AnEmptyRootThatIsNotSelfClosingIsNotMistakenForOne()
+    {
+        Assert.Equal("<root><x/>\n  <data name=\"A\" xml:space=\"preserve\">\n    <value>a</value>\n  </data>\n</root>",
+            ResxEdits.Add(ResxFile.Parse("<root><x/></root>"), "A", "a").Replace("\r\n", "\n"));
     }
 
     [Fact]

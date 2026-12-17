@@ -244,18 +244,23 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
     /// </summary>
     public Task<bool> SetValueAsync(string name, string culture, string value)
     {
-        value = ResxEdits.NormalizeNewLines(value);
         if (culture.Length == 0)
-            return EditAsync($"Changed {name}", [(Family.NeutralPath, file => file.Find(name) is { } entry && entry.Value == value && entry.IsString ? file.Text : ResxEdits.SetValue(file, name, value))]);
+            return EditAsync($"Changed {name}", [(Family.NeutralPath, file => file.Find(name) is { IsString: true } entry && SameText(entry.Value, value) ? file.Text : ResxEdits.SetValue(file, name, ResxEdits.NormalizeNewLines(value)))]);
         var path = Family.PathFor(culture);
         return EditAsync($"Changed {name} ({culture})", [(path, file => value.Length == 0
             ? file.Find(name) is null ? file.Text : ResxEdits.Remove(file, name)
-            : file.Find(name) is { } entry && entry.Value == value ? file.Text : ResxEdits.SetValue(file, name, value))]);
+            : file.Find(name) is { } entry && SameText(entry.Value, value) ? file.Text : ResxEdits.SetValue(file, name, ResxEdits.NormalizeNewLines(value)))]);
     }
+
+    /// <summary>
+    /// True when typed text is the value already in the file, line breaks compared alike: a text box gives Enter as CRLF, and a
+    /// value whose carriage returns are written as <c>&amp;#xD;</c> must not lose them because it was shown and not changed.
+    /// </summary>
+    private static bool SameText(string current, string typed) => ResxEdits.NormalizeNewLines(current) == ResxEdits.NormalizeNewLines(typed);
 
     /// <summary>Sets the comment, which belongs to the neutral file as in Visual Studio's editor.</summary>
     public Task<bool> SetCommentAsync(string name, string comment) =>
-        EditAsync($"Changed the comment of {name}", [(Family.NeutralPath, file => file.Find(name) is { } entry && entry.Comment != ResxEdits.NormalizeNewLines(comment) ? ResxEdits.SetComment(file, name, ResxEdits.NormalizeNewLines(comment)) : file.Text)]);
+        EditAsync($"Changed the comment of {name}", [(Family.NeutralPath, file => file.Find(name) is { } entry && !SameText(entry.Comment, comment) ? ResxEdits.SetComment(file, name, ResxEdits.NormalizeNewLines(comment)) : file.Text)]);
 
     /// <summary>
     /// Changes the files' texts as one step the table can undo: opens each first, then reads and edits them all without
@@ -479,9 +484,9 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
             {
                 // A name only cultures have stays out of the neutral file until it is given a value there.
                 if (file.Find(name) is null && value.Length == 0 && comment.Length == 0) return file.Text;
-                var text = file.Find(name) is { } entry && entry.Value == value ? file.Text : ResxEdits.SetValue(file, name, value);
+                var text = file.Find(name) is { } entry && SameText(entry.Value, value) ? file.Text : ResxEdits.SetValue(file, name, value);
                 var updated = ResxFile.Parse(text);
-                return updated.Find(name)!.Comment == comment ? text : ResxEdits.SetComment(updated, name, comment);
+                return SameText(updated.Find(name)!.Comment, comment) ? text : ResxEdits.SetComment(updated, name, comment);
             })
         };
         foreach (var draft in ExpandedDrafts.Where(draft => ResxEdits.NormalizeNewLines(draft.Text) != ResxEdits.NormalizeNewLines(draft.Original)))
