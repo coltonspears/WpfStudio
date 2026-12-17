@@ -252,6 +252,15 @@ public interface IWorkspaceRpc
     Task<WorkspaceEditResult> CleanupScopeAsync(CodeCleanupScopeRequest request, CancellationToken cancellationToken)
         => Task.FromResult(new WorkspaceEditResult([], ["This language worker does not support code cleanup. Restart WpfStudio."]));
     Task<WorkspaceEditResult> RenameAsync(RenameRequest request, CancellationToken cancellationToken);
+    /// <summary>The parameters of the member at the position, and how far a change to them reaches.</summary>
+    Task<ChangeSignatureInfo> GetChangeSignatureAsync(ChangeSignatureRequest request, CancellationToken cancellationToken)
+        => Task.FromException<ChangeSignatureInfo>(new NotSupportedException("This language worker cannot change signatures. Restart WpfStudio."));
+    /// <summary>Computes, but does not apply, the solution-wide edit that gives the member a new parameter list.</summary>
+    Task<WorkspaceEditResult> ChangeSignatureAsync(ChangeSignatureApplyRequest request, CancellationToken cancellationToken)
+        => Task.FromException<WorkspaceEditResult>(new NotSupportedException("This language worker cannot change signatures. Restart WpfStudio."));
+    /// <summary>Computes, but does not apply, a <see cref="MemberRefactoringKinds"/> refactoring.</summary>
+    Task<WorkspaceEditResult> RefactorMemberAsync(MemberRefactoringRequest request, CancellationToken cancellationToken)
+        => Task.FromException<WorkspaceEditResult>(new NotSupportedException("This language worker cannot do this refactoring. Restart WpfStudio."));
     Task<WorkspaceEditResult> RefactorAsync(RefactorRequest request, CancellationToken cancellationToken);
     /// <summary>Semantic colouring and inline parameter-name and type hints for a synchronized C# document.</summary>
     Task<EditorDecorationsResult> GetEditorDecorationsAsync(DocumentRequest request, CancellationToken cancellationToken);
