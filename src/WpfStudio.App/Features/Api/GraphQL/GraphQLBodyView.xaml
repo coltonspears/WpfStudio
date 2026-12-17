@@ -1,0 +1,133 @@
+<UserControl x:Class="WpfStudio.App.Features.Api.GraphQLBodyView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:api="clr-namespace:WpfStudio.App.Features.Api"
+             xmlns:editor="http://icsharpcode.net/sharpdevelop/avalonedit">
+  <!-- A GraphQL body: the query with completion and squiggles, its variables, and the schema explorer beside them. DataContext is ApiRequestTabViewModel; the GraphQL parts are its GraphQL. -->
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="../ApiStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+
+      <!-- The schema: a tree of the root types' fields whose ticks build the query, or search results, and the details of what is selected. -->
+      <DataTemplate x:Key="GraphQLExplorer" DataType="{x:Type api:GraphQLExplorerViewModel}">
+        <DockPanel>
+          <TextBox DockPanel.Dock="Top" Margin="6,0,6,6" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="Search types and fields" AutomationProperties.Name="Search the schema" />
+          <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" MaxHeight="170">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8,6">
+              <StackPanel>
+                <TextBlock Text="{Binding DetailsTitle}" FontFamily="{StaticResource CodeFont}" FontWeight="SemiBold" TextWrapping="Wrap" Visibility="{Binding DetailsTitle, Converter={StaticResource Presence}}" />
+                <TextBox Text="{Binding Details, Mode=OneWay}" Style="{StaticResource SelectableText}" TextWrapping="Wrap" Margin="0,2,0,0" AutomationProperties.Name="About the selected field" />
+              </StackPanel>
+            </ScrollViewer>
+          </Border>
+          <Grid>
+            <TreeView ItemsSource="{Binding Roots}" BorderThickness="0" Background="Transparent" Margin="2,0,2,4" AutomationProperties.Name="Schema fields"
+                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" SelectedItemChanged="ExplorerSelectionChanged"
+                      Visibility="{Binding IsSearching, Converter={StaticResource Hidden}}">
+              <TreeView.ItemContainerStyle>
+                <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                  <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                </Style>
+              </TreeView.ItemContainerStyle>
+              <TreeView.ItemTemplate>
+                <HierarchicalDataTemplate DataType="{x:Type api:GraphQLExplorerNode}" ItemsSource="{Binding Children}">
+                  <StackPanel Orientation="Horizontal" Margin="0,1">
+                    <CheckBox IsChecked="{Binding IsChecked}" Focusable="False" Margin="0,0,5,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Label}"
+                              Visibility="{Binding IsField, Converter={StaticResource BooleanToVisibility}}" ToolTip="Tick to add this field to the query; untick to remove it" />
+                    <TextBlock Text="{Binding Label}" FontFamily="{StaticResource CodeFont}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" Margin="6,0,0,0" VerticalAlignment="Center" MaxWidth="260" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </HierarchicalDataTemplate>
+              </TreeView.ItemTemplate>
+            </TreeView>
+            <DockPanel Visibility="{Binding IsSearching, Converter={StaticResource BooleanToVisibility}}">
+              <TextBlock DockPanel.Dock="Bottom" Text="{Binding ResultNote}" Style="{StaticResource Caption}" Margin="8,2,8,4" TextWrapping="Wrap" Visibility="{Binding ResultNote, Converter={StaticResource Presence}}" />
+              <ListBox ItemsSource="{Binding Results}" SelectedItem="{Binding Selected}" BorderThickness="0" Background="Transparent" Margin="2,0" AutomationProperties.Name="Search results"
+                       VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                <ListBox.ItemTemplate>
+                  <DataTemplate DataType="{x:Type api:GraphQLExplorerResult}">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Text="{Binding Label}" FontFamily="{StaticResource CodeFont}" />
+                      <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </DockPanel>
+          </Grid>
+        </DockPanel>
+      </DataTemplate>
+    </ResourceDictionary>
+  </UserControl.Resources>
+
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" MinWidth="240" />
+      <ColumnDefinition Width="6" />
+      <ColumnDefinition Width="320" MinWidth="200" />
+    </Grid.ColumnDefinitions>
+
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="2*" MinHeight="60" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" MinHeight="40" />
+      </Grid.RowDefinitions>
+      <DockPanel Margin="0,0,0,3">
+        <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Prettify" c:Ui.Icon="Braces" Command="{Binding GraphQL.PrettifyCommand}" ToolTip="Lay the query out one field per line, keeping comments" />
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,8,0" Visibility="{Binding GraphQL.HasOperationChoice, Converter={StaticResource BooleanToVisibility}}">
+          <TextBlock Text="Send" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,6,0" />
+          <ComboBox ItemsSource="{Binding GraphQL.Operations}" SelectedItem="{Binding GraphQL.SelectedOperation}" MinWidth="150" AutomationProperties.Name="Operation to send"
+                    ToolTip="The document has several operations: this one is sent, as operationName" />
+        </StackPanel>
+        <TextBlock Text="Query" Style="{StaticResource Caption}" Margin="2,0,0,0" VerticalAlignment="Bottom" />
+      </DockPanel>
+      <Border Grid.Row="1" Style="{StaticResource EditorFrame}">
+        <editor:TextEditor x:Name="QueryEditor" api:ApiEditor.Text="{Binding Body}" Style="{StaticResource CodeEditor}" AutomationProperties.Name="GraphQL query" />
+      </Border>
+      <StackPanel Grid.Row="2" Margin="2,4,0,0">
+        <TextBlock Text="{Binding GraphQL.ProblemSummary}" Foreground="{DynamicResource DangerBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding GraphQL.ProblemSummary}"
+                   Visibility="{Binding GraphQL.ProblemSummary, Converter={StaticResource Presence}}" />
+        <TextBlock Text="{Binding GraphQL.SubscriptionNote}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,2,0,0"
+                   Visibility="{Binding GraphQL.SubscriptionNote, Converter={StaticResource Presence}}" />
+      </StackPanel>
+      <TextBlock Grid.Row="3" Text="Variables (JSON)" Style="{StaticResource Caption}" Margin="2,8,0,3" />
+      <Border Grid.Row="4" Style="{StaticResource EditorFrame}">
+        <editor:TextEditor api:ApiEditor.Text="{Binding GraphQLVariables}" api:ApiEditor.Language="json" Style="{StaticResource CodeEditor}" AutomationProperties.Name="GraphQL variables" />
+      </Border>
+    </Grid>
+
+    <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent" />
+
+    <Border Grid.Column="2" Style="{StaticResource EditorFrame}" Background="{DynamicResource SurfaceBrush}">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="8,6,6,2">
+          <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="FolderOpen" Command="{Binding GraphQL.LoadSchemaFileCommand}"
+                  ToolTip="Load the schema from a file: SDL (.graphql) or an introspection result (.json), for servers that do not allow introspection" />
+          <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Cancel" c:Ui.Icon="Stop" Command="{Binding GraphQL.FetchSchemaCancelCommand}"
+                  Visibility="{Binding GraphQL.FetchSchemaCommand.IsRunning, Converter={StaticResource BooleanToVisibility}}" />
+          <Button DockPanel.Dock="Right" c:Ui.Icon="Refresh" Command="{Binding GraphQL.FetchSchemaCommand}"
+                  ToolTip="Ask the server for its schema with the standard introspection query, sent with this request's address, headers, auth and environment"
+                  Visibility="{Binding GraphQL.FetchSchemaCommand.IsRunning, Converter={StaticResource Hidden}}">
+            <Button.Style>
+              <Style TargetType="Button" BasedOn="{StaticResource ToolbarButton}">
+                <Setter Property="Content" Value="Fetch schema" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding GraphQL.HasSchema}" Value="True"><Setter Property="Content" Value="Refresh" /></DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Button.Style>
+          </Button>
+          <TextBlock Text="SCHEMA" Style="{StaticResource SectionLabel}" Margin="0" VerticalAlignment="Center" />
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding GraphQL.SchemaStatus}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="8,0,8,6" />
+        <ContentControl Content="{Binding GraphQL.Explorer}" ContentTemplate="{StaticResource GraphQLExplorer}" Focusable="False" />
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>
