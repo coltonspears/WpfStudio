@@ -232,34 +232,44 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
         tab.History.ClearVerdict();
         if (tab.IsWebSocket) { await ConnectWebSocketAsync(tab, request, collection, sent, environment, requestToken, collectionToken, cancellationToken); return; }
         Status = $"Sending {request.Method} {request.Url}…";
+        var (response, whole) = await SendAndShowAsync(tab, request, collection, sent, environment, cancellationToken);
+        if (whole && response is not null) await RecordResponseAsync(tab, request, response, sent, environment);
+        if (_lifetime.IsCancellationRequested) return;
+        await KeepRenewedTokensAsync(tab, request, requestToken, collection, sent, collectionToken);
+        History.Insert(0, new HistoryEntry { Request = request, CollectionId = collection?.Id, StatusCode = response?.StatusCode, ElapsedMilliseconds = response?.ElapsedMilliseconds ?? 0 });
+        while (History.Count > ApiStore.HistoryLimit) History.RemoveAt(History.Count - 1);
+        await SaveQuietlyAsync(() => _store.SaveHistoryAsync(History, _lifetime.Token), "History");
+    }
+
+    /// <summary>
+    /// Sends the request and shows what came back. An event stream is shown as it arrives and ends here; a whole
+    /// response gets its tests and captures. Returns the response, if one arrived, and whether it is a whole one
+    /// whose tests and captures ran, which is what the response history keeps.
+    /// </summary>
+    private async Task<(ApiResponse? Response, bool Whole)> SendAndShowAsync(ApiRequestTabViewModel tab, ApiRequest request, ApiCollection? collection, ApiCollection? sent,
+        ApiEnvironment? environment, CancellationToken cancellationToken)
+    {
         ApiResponse? response = null;
+        var whole = false;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         try
         {
             var started = new Progress<ApiResponse>(head => EventStreamStarted(tab, head));
             response = await Sender.SendAsync(request, sent, environment, (head, stream, token) => tab.Stream.ReadEventsAsync(started, head, stream, token), linked.Token);
             // An event stream was shown as it arrived; tests, captures and the response history are for whole responses.
-            var whole = WpfStudio.Api.Streams.SseReader.IsEventStream(response.MediaType) ? null : response;
-            if (whole is null) EventStreamEnded(tab, cancellationToken.IsCancellationRequested);
-            var checks = whole is null || request.Tests.Count == 0 && request.Captures.Count == 0 ? ChecksOutcome.Empty
-                : await Task.Run(() => ResponseChecks.Evaluate(request, whole, new VariableResolver(sent?.Variables, environment?.Variables)), linked.Token);
+            if (WpfStudio.Api.Streams.SseReader.IsEventStream(response.MediaType)) { EventStreamEnded(tab, cancellationToken.IsCancellationRequested); return (response, false); }
+            var checks = request.Tests.Count == 0 && request.Captures.Count == 0 ? ChecksOutcome.Empty
+                : await Task.Run(() => ResponseChecks.Evaluate(request, response, new VariableResolver(sent?.Variables, environment?.Variables)), linked.Token);
             checks = await StoreCapturesAsync(checks, collection, environment);
-            if (whole is not null)
-            {
-                tab.ShowResponse(ApiResponseViewModel.From(whole), checks);
-                Status = $"{whole.StatusCode} {whole.ReasonPhrase} in {whole.ElapsedMilliseconds:N0} ms · {ApiResponseViewModel.FormatSize(whole.Body.LongLength)}"
-                    + (checks.Tests.Count > 0 ? " · " + checks.Summary : "");
-                await RecordResponseAsync(tab, request, whole, sent, environment);
-            }
+            whole = true;
+            tab.ShowResponse(ApiResponseViewModel.From(response), checks);
+            Status = $"{response.StatusCode} {response.ReasonPhrase} in {response.ElapsedMilliseconds:N0} ms · {ApiResponseViewModel.FormatSize(response.Body.LongLength)}"
+                + (checks.Tests.Count > 0 ? " · " + checks.Summary : "");
         }
         catch (ApiRequestException exception) { tab.Response = ApiResponseViewModel.Failed(exception.Message); Status = "The request failed: " + exception.Message; }
         catch (OperationCanceledException) when (!_lifetime.IsCancellationRequested) { tab.Response = ApiResponseViewModel.Failed("Cancelled before a response arrived."); Status = "Request cancelled"; }
         catch (Exception exception) when (exception is IOException or InvalidOperationException or UnauthorizedAccessException) { tab.Response = ApiResponseViewModel.Failed(exception.Message); Status = "The request failed: " + exception.Message; }
-        if (_lifetime.IsCancellationRequested) return;
-        await KeepRenewedTokensAsync(tab, request, requestToken, collection, sent, collectionToken);
-        History.Insert(0, new HistoryEntry { Request = request, CollectionId = collection?.Id, StatusCode = response?.StatusCode, ElapsedMilliseconds = response?.ElapsedMilliseconds ?? 0 });
-        while (History.Count > ApiStore.HistoryLimit) History.RemoveAt(History.Count - 1);
-        await SaveQuietlyAsync(() => _store.SaveHistoryAsync(History, _lifetime.Token), "History");
+        return (response, whole);
     }
 
     /// <summary>
