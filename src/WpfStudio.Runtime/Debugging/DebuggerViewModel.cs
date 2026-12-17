@@ -31,6 +31,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         output = new OutputBuffer(dispatcher, text => Output = text);
         if (adapters.Locate() is { } adapter) session.AdapterPath = adapter;
         session.EventReceived += OnDebugEvent;
+        session.Configuring = ConfigureSessionAsync;
         session.Output += output.Append;
         session.Error += OnError;
     }
@@ -67,7 +68,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     [ObservableProperty] public partial string Status { get; set; } = "Ready · .NET 8–10 managed debugging";
     [ObservableProperty] public partial string Error { get; set; } = "";
     [ObservableProperty] public partial string Output { get; set; } = "";
-    [ObservableProperty] public partial string ExceptionDetails { get; set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ExceptionText))] public partial string ExceptionDetails { get; set; } = "";
     [ObservableProperty] public partial int AttachProcessId { get; set; }
     [ObservableProperty] public partial string WatchExpression { get; set; } = "";
     [ObservableProperty] public partial bool BreakOnThrown { get; set; }
@@ -95,7 +96,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     [ObservableProperty] public partial int SelectedTab { get; set; }
     partial void OnSelectedThreadChanged(DebugThread? value) { if (value is not null && IsStopped) { threadId = value.Id; _ = GuardAsync(RefreshFramesAsync); } }
     partial void OnSelectedFrameChanged(DebugFrame? value) { if (value is not null && IsStopped) _ = GuardAsync(() => RefreshFrameAsync(value)); }
-    partial void OnBreakOnThrownChanged(bool value) { if (IsActive) _ = GuardAsync(() => session.SetExceptionsAsync(value)); }
+    partial void OnBreakOnThrownChanged(bool value) => ExceptionSettingsChanged();
 
     public async Task SetWorkspaceAsync(string workspacePath)
     {
@@ -106,12 +107,13 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
             foreach (var expression in store.WatchExpressions) Watches.Add(new DebugVariableViewModel(expression, "Run to evaluate", null, 0));
         }
         catch (Exception ex) when (ex is IOException or JsonException) { Error = "Could not load debug settings: " + ex.Message; }
+        LoadExceptionSettings(store.ExceptionSettings);
     }
 
     public async Task LaunchAsync(DebugLaunchConfiguration configuration, CancellationToken cancellationToken = default)
     {
         Error = ""; ExceptionDetails = ""; Status = "Starting debugger…";
-        store.ResetForSession(); ClearModules(); StartCapabilities();
+        store.ResetForSession(); ClearModules(); PrepareSessionStart();
         var ends = sessionEnds;
         try
         {
@@ -155,7 +157,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     public async Task AttachToAsync(int processId, CancellationToken cancellationToken = default)
     {
         Status = "Attaching…";
-        store.ResetForSession(); ClearModules(); StartCapabilities();
+        store.ResetForSession(); ClearModules(); PrepareSessionStart();
         var ends = sessionEnds;
         try { await session.AttachAsync(processId, StartingBreakpoints(), BreakOnThrown, cancellationToken); }
         catch { Status = "Not attached"; IsActive = false; throw; }
@@ -303,17 +305,14 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         IsActive = true; IsStopped = true; threadId = stopped.ThreadId; stopVersion++;
         Status = "Paused · " + (stopped.Reason ?? "breakpoint");
         EndRunToCursor(stopped);
+        if (stopped.Reason != "exception") ExceptionReport = null;
         _ = GuardAsync(async () =>
         {
             var threads = await client.GetThreadsAsync();
             SelectedThread = null;
             Threads.Clear(); foreach (var thread in threads) Threads.Add(thread);
             SelectedThread = Threads.FirstOrDefault(x => x.Id == threadId) ?? Threads.FirstOrDefault();
-            if (stopped.Reason == "exception")
-            {
-                var info = await client.GetExceptionInfoAsync(threadId);
-                ExceptionDetails = info.ExceptionId + "\n" + info.Description + (info.Details is { } details ? "\n" + details : "");
-            }
+            if (stopped.Reason == "exception") await ShowExceptionAsync(threadId);
         });
     }
 
@@ -426,5 +425,5 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     // every later launch with "Stop the active debugging session first", and could leave the program frozen at a breakpoint.
     private void OnError(string value) => dispatcher.Post(() => { Error = value; EndSession(); session.DisposeAsync().AsTask().Forget(); });
     private async Task GuardAsync(Func<Task> action) { try { Error = ""; await action(); } catch (Exception ex) { Error = ex.Message; } }
-    public async ValueTask DisposeAsync() { output.Close(); session.EventReceived -= OnDebugEvent; session.Output -= output.Append; session.Error -= OnError; await session.DisposeAsync(); }
+    public async ValueTask DisposeAsync() { output.Close(); session.EventReceived -= OnDebugEvent; session.Configuring = null; session.Output -= output.Append; session.Error -= OnError; await session.DisposeAsync(); }
 }

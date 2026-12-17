@@ -33,6 +33,12 @@ public sealed class DebugSession : IAsyncDisposable
     public JsonElement Capabilities { get; private set; }
     public event Action<DebugEvent>? EventReceived;
     public event Action<string>? Output;
+    /// <summary>
+    /// When set, runs while the session starts, after the source breakpoints and in place of the plain exception request,
+    /// before <c>configurationDone</c> lets the program run: what it sends applies from the program's first line. It runs
+    /// on a pool thread, with <see cref="Capabilities"/> already read.
+    /// </summary>
+    public Func<CancellationToken, Task>? Configuring { get; set; }
     public event Action<string>? Error;
     private static TaskCompletionSource NewCompletion() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -116,7 +122,8 @@ public sealed class DebugSession : IAsyncDisposable
     {
         await initialized.Task.WaitAsync(TimeSpan.FromSeconds(20), cancellationToken).ConfigureAwait(false);
         foreach (var group in breakpoints.GroupBy(x => x.Path, StringComparer.OrdinalIgnoreCase)) await SetBreakpointsAsync(group.Key, group, cancellationToken).ConfigureAwait(false);
-        await SetExceptionsAsync(thrown, cancellationToken).ConfigureAwait(false);
+        if (Configuring is { } configure) await configure(cancellationToken).ConfigureAwait(false);
+        else await SetExceptionsAsync(thrown, cancellationToken).ConfigureAwait(false);
         await RequestAsync("configurationDone", cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
