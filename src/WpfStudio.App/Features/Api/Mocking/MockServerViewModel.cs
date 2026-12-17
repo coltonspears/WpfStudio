@@ -405,13 +405,17 @@ public sealed partial class MockServerViewModel : ObservableObject
     private void Received(MockLogEntry entry)
     {
         if (_ui is { } ui) ui.Post(static state => { var (model, received) = ((MockServerViewModel, MockLogEntry))state!; model.AddToLog(received); }, (this, entry));
-        else lock (Log) AddToLog(entry);
+        else AddToLog(entry);
     }
 
+    // Locked as well, for a context that posts to the thread pool, as test runners do.
     private void AddToLog(MockLogEntry entry)
     {
-        Log.Insert(0, new MockLogEntryViewModel(entry));
-        while (Log.Count > LogLimit) Log.RemoveAt(Log.Count - 1);
+        lock (Log)
+        {
+            Log.Insert(0, new MockLogEntryViewModel(entry));
+            while (Log.Count > LogLimit) Log.RemoveAt(Log.Count - 1);
+        }
     }
 
     private void Say(string status)

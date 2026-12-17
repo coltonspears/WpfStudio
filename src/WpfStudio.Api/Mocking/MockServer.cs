@@ -37,12 +37,9 @@ public sealed class MockServerOptions
 public sealed class MockServer(MockServerOptions? options = null) : IAsyncDisposable
 {
     private readonly MockServerOptions _options = options ?? new MockServerOptions();
-    private readonly ConcurrentDictionary<int, (TcpClient Client, Task Task)> _connections = new();
     private readonly ConcurrentDictionary<string, int> _turns = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
-    private TcpListener? _listener;
-    private CancellationTokenSource? _stop;
-    private Task _accepting = Task.CompletedTask;
+    private Run? _run;
     private volatile Settings _settings = new(new MockRouter([]), false);
     private int _nextConnection;
     private int _active;
@@ -50,7 +47,7 @@ public sealed class MockServer(MockServerOptions? options = null) : IAsyncDispos
     /// <summary>Raised on a pool thread for each request answered, including refused and malformed ones.</summary>
     public event Action<MockLogEntry>? RequestHandled;
 
-    public bool IsRunning => _listener is not null;
+    public bool IsRunning => _run is not null;
     public int Port { get; private set; }
     /// <summary>The address to send requests to, such as http://127.0.0.1:5123, while running.</summary>
     public string? BaseAddress => IsRunning ? "http://127.0.0.1:" + Port.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
@@ -71,44 +68,38 @@ public sealed class MockServer(MockServerOptions? options = null) : IAsyncDispos
         ArgumentOutOfRangeException.ThrowIfGreaterThan(port, IPEndPoint.MaxPort);
         lock (_gate)
         {
-            if (_listener is not null) throw new InvalidOperationException("The mock server is already running.");
+            if (_run is not null) throw new InvalidOperationException("The mock server is already running.");
             var listener = new TcpListener(IPAddress.Loopback, port);
             // On Windows no other program may then bind the same port and take requests meant for the mock.
             if (OperatingSystem.IsWindows()) listener.ExclusiveAddressUse = true;
             listener.Start(128);
             _turns.Clear();
-            _stop = new CancellationTokenSource();
-            _listener = listener;
+            var run = _run = new Run(listener, new CancellationTokenSource());
             Port = ((IPEndPoint)listener.LocalEndpoint).Port;
-            _accepting = AcceptAsync(listener, _stop.Token);
+            run.Accepting = AcceptAsync(run);
         }
     }
 
     /// <summary>Stops listening, ends every open connection and waits for them; the port is free when it returns.</summary>
     public async Task StopAsync()
     {
-        TcpListener? listener;
-        CancellationTokenSource? stop;
-        Task accepting;
-        lock (_gate)
-        {
-            listener = _listener; stop = _stop; accepting = _accepting;
-            _listener = null; _stop = null;
-        }
-        if (listener is null) return;
+        Run? run;
+        lock (_gate) { run = _run; _run = null; }
+        if (run is null) return;
         // Synchronously, so a stop requested as the IDE exits releases the port before anything else runs.
-        stop!.Cancel();
-        listener.Stop();
-        try { await accepting.ConfigureAwait(false); } catch (OperationCanceledException) { }
-        foreach (var (_, connection) in _connections) connection.Client.Dispose();
-        foreach (var (_, connection) in _connections) { try { await connection.Task.ConfigureAwait(false); } catch (Exception exception) when (exception is IOException or SocketException or OperationCanceledException or ObjectDisposedException) { } }
-        stop.Dispose();
+        run.Stop.Cancel();
+        run.Listener.Stop();
+        try { await run.Accepting.ConfigureAwait(false); } catch (OperationCanceledException) { }
+        foreach (var (_, connection) in run.Connections) connection.Client.Dispose();
+        foreach (var (_, connection) in run.Connections) { try { await connection.Task.ConfigureAwait(false); } catch (Exception exception) when (exception is IOException or SocketException or OperationCanceledException or ObjectDisposedException) { } }
+        run.Stop.Dispose();
     }
 
     public async ValueTask DisposeAsync() => await StopAsync().ConfigureAwait(false);
 
-    private async Task AcceptAsync(TcpListener listener, CancellationToken stop)
+    private async Task AcceptAsync(Run run)
     {
+        var (listener, stop) = (run.Listener, run.Stop.Token);
         while (!stop.IsCancellationRequested)
         {
             TcpClient client;
@@ -124,9 +115,9 @@ public sealed class MockServer(MockServerOptions? options = null) : IAsyncDispos
             {
                 await started.Task.ConfigureAwait(false);
                 try { await ServeAsync(client, stop).ConfigureAwait(false); }
-                finally { client.Dispose(); _connections.TryRemove(id, out _); }
+                finally { client.Dispose(); run.Connections.TryRemove(id, out _); }
             }, CancellationToken.None);
-            _connections[id] = (client, task);
+            run.Connections[id] = (client, task);
             started.SetResult();
         }
     }
@@ -270,4 +261,13 @@ public sealed class MockServer(MockServerOptions? options = null) : IAsyncDispos
     private static string Error(string message) => new JsonObject { ["error"] = message }.ToJsonString(ApiJson.Readable);
 
     private sealed record Settings(MockRouter Router, bool Cors);
+
+    /// <summary>One start to stop: its listener, its stop signal and the connections it accepted.</summary>
+    private sealed class Run(TcpListener listener, CancellationTokenSource stop)
+    {
+        public TcpListener Listener { get; } = listener;
+        public CancellationTokenSource Stop { get; } = stop;
+        public Task Accepting { get; set; } = Task.CompletedTask;
+        public ConcurrentDictionary<int, (TcpClient Client, Task Task)> Connections { get; } = new();
+    }
 }
