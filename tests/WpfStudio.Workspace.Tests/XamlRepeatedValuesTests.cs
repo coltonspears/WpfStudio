@@ -401,6 +401,107 @@ public sealed class XamlRepeatedValuesTests
         Assert.Equal("Margin82", group.SuggestedKey);
     }
 
+    private static int[] Shadowed(XamlRepeatedValueTarget target, string key) => [.. target.ShadowedBy(key).Select(exclusion => exclusion.Occurrence).Distinct().Order()];
+
+    [Fact]
+    public void ResourcesOfAStyleATemplateAndTheFileRootAreSearchedBeforeTheApplication()
+    {
+        var resources = "<Thickness x:Key=\"RootGap\">2</Thickness><Style x:Key=\"Framed\" TargetType=\"Border\"><Style.Resources><Thickness x:Key=\"StyleGap\">2</Thickness></Style.Resources>"
+            + "<Setter Property=\"Margin\" Value=\"8\"/></Style>";
+        var template = "<ItemsControl><ItemsControl.ItemTemplate><DataTemplate><DataTemplate.Resources><Thickness x:Key=\"TemplateGap\">2</Thickness></DataTemplate.Resources>"
+            + "<Border Margin=\"8\"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>";
+        var window = Window(template + "\n" + Repeat("<Border Margin=\"8\"/>", 2), resources: resources);
+        var files = new[] { Application(""), window };
+        var group = Assert.Single(Find(files));
+        Assert.Equal(["Setter", "Border", "Border", "Border"], group.Occurrences.Select(occurrence => occurrence.Element));
+        var app = Assert.Single(group.Targets, target => target.Id.StartsWith("app:", StringComparison.Ordinal));
+        Assert.Equal([0], Shadowed(app, "StyleGap"));
+        Assert.Equal([1], Shadowed(app, "TemplateGap"));
+        Assert.Equal([0, 1, 2, 3], Shadowed(app, "RootGap"));
+        Assert.Empty(Shadowed(app, "Elsewhere"));
+        Assert.Contains("the DataTemplate resources in MainWindow.xaml", Assert.Single(app.ShadowedBy("TemplateGap")).Reason);
+        // The file root's own resources are the "own" target itself: a key there is taken, not shadowed.
+        var own = Assert.Single(group.Targets, target => target.Id == "own");
+        Assert.Contains("RootGap", own.Keys);
+        Assert.Empty(Shadowed(own, "RootGap"));
+        Assert.Equal([1], Shadowed(own, "TemplateGap"));
+        var after = After(Edit(group, app.Id, "TemplateGap", files), window);
+        Assert.Contains("<DataTemplate.Resources><Thickness x:Key=\"TemplateGap\">2</Thickness></DataTemplate.Resources><Border Margin=\"8\"/>", after);
+        Assert.Equal(2, CountOf(after, "<Border Margin=\"{StaticResource TemplateGap}\"/>"));
+        Assert.Contains("<Setter Property=\"Margin\" Value=\"{StaticResource TemplateGap}\"/>", after);
+        Assert.DoesNotContain("Gap", group.SuggestedKey);
+    }
+
+    [Fact]
+    public void AMergedDictionaryIsShadowedByItsOwnersEntriesAndByThoseMergedAfterIt()
+    {
+        var app = Application("<ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source=\"Themes/Early.xaml\"/>"
+            + "<ResourceDictionary Source=\"Themes/Sizes.xaml\"/><ResourceDictionary Source=\"Themes/Late.xaml\"/></ResourceDictionary.MergedDictionaries>"
+            + "<Thickness x:Key=\"AppGap\">2</Thickness></ResourceDictionary>");
+        var window = Window(Repeat("<Border Margin=\"8\"/>", 4), resources: "<ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source=\"Themes/Local.xaml\"/>"
+            + "</ResourceDictionary.MergedDictionaries><Thickness x:Key=\"RootGap\">2</Thickness></ResourceDictionary>");
+        var files = new[]
+        {
+            app, window, Dictionary("App", "Themes/Early.xaml", "<Thickness x:Key=\"EarlyGap\">2</Thickness>"), Dictionary("App", "Themes/Sizes.xaml", "<Thickness x:Key=\"SizesGap\">3</Thickness>"),
+            Dictionary("App", "Themes/Late.xaml", "<Thickness x:Key=\"LateGap\">2</Thickness>"), Dictionary("App", "Themes/Local.xaml", "<Thickness x:Key=\"LocalGap\">2</Thickness>"),
+        };
+        var group = Assert.Single(Find(files));
+        int[] all = [0, 1, 2, 3];
+        var sizes = Assert.Single(group.Targets, target => target.Id.EndsWith("Sizes.xaml", StringComparison.Ordinal));
+        Assert.Contains("SizesGap", sizes.Keys);
+        Assert.Equal(all, Shadowed(sizes, "AppGap"));
+        Assert.Equal(all, Shadowed(sizes, "LateGap"));
+        Assert.Equal(all, Shadowed(sizes, "RootGap"));
+        Assert.Equal(all, Shadowed(sizes, "LocalGap"));
+        Assert.Empty(Shadowed(sizes, "EarlyGap"));
+        var application = Assert.Single(group.Targets, target => target.Id.StartsWith("app:", StringComparison.Ordinal));
+        Assert.Empty(Shadowed(application, "LateGap"));
+        Assert.Empty(Shadowed(application, "EarlyGap"));
+        Assert.Equal(all, Shadowed(application, "LocalGap"));
+        var local = Assert.Single(group.Targets, target => target.Id.EndsWith("Local.xaml", StringComparison.Ordinal));
+        Assert.Equal(all, Shadowed(local, "RootGap"));
+        Assert.Empty(Shadowed(local, "AppGap"));
+        Assert.Contains("Choose another key", Edit(group, sizes.Id, "LateGap", files).Error);
+    }
+
+    [Fact]
+    public void ANewStyleKeyIsShadowedLikeAValueButAnImplicitStyleIsNot()
+    {
+        var button = "<Button Background=\"Red\" Foreground=\"White\" Padding=\"8\"/>";
+        var window = Window($"<StackPanel><StackPanel.Resources><SolidColorBrush x:Key=\"ActionButton\" Color=\"Red\"/></StackPanel.Resources>\n{Repeat(button, 2)}\n</StackPanel>\n"
+            + $"<StackPanel><StackPanel.Resources><Style TargetType=\"Button\"/></StackPanel.Resources>\n{button}\n</StackPanel>\n{Repeat(button, 2)}");
+        var files = new[] { Application(""), window };
+        var style = Assert.Single(Find([Exe()], files, minimum: 10), group => group.Kind == Kinds.Style);
+        Assert.Equal(5, style.Occurrences.Count);
+        var app = Assert.Single(style.Targets, target => target.Id.StartsWith("app:", StringComparison.Ordinal));
+        Assert.Equal([0, 1], Shadowed(app, "ActionButton"));
+        // The implicit style's dictionary has no key a new style could take; the element it styles is left out for that reason alone.
+        Assert.DoesNotContain(app.Shadows!, shadow => shadow.Occurrences.Contains(2));
+        Assert.Contains("implicit Button style", style.Occurrences[2].Excluded);
+        Assert.NotEqual("ActionButton", style.SuggestedKey);
+        var result = Edit(style, app.Id, "ActionButton", files);
+        var after = After(result, window);
+        Assert.Equal(2, CountOf(after, "<Button Style=\"{StaticResource ActionButton}\"/>"));
+        Assert.Equal(3, CountOf(after, button));
+        Assert.Contains(result.Edit!.Warnings, warning => warning.Contains("already means", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void OnlyTheResourceAStaticResourceFindsFirstHoldsAValue()
+    {
+        var app = Application("<ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source=\"Red.xaml\"/><ResourceDictionary Source=\"Blue.xaml\"/>"
+            + "</ResourceDictionary.MergedDictionaries></ResourceDictionary>");
+        var files = new[]
+        {
+            app, Dictionary("App", "Red.xaml", "<SolidColorBrush x:Key=\"Accent\" Color=\"Red\"/>"), Dictionary("App", "Blue.xaml", "<SolidColorBrush x:Key=\"Accent\" Color=\"Blue\"/>"),
+            Window(Repeat("<Border Background=\"Red\"/>", 2) + "\n" + Repeat("<Border Background=\"Blue\"/>", 2)),
+        };
+        var group = Assert.Single(Find(files));
+        Assert.Equal(("#FF0000FF", "Accent"), (group.Value, group.ResourceKey));
+        Assert.EndsWith("Blue.xaml", group.ResourcePath);
+        Assert.Single(group.Targets, target => target.ExistingKey == "Accent");
+    }
+
     // ------------------------------------------------------------------ Style candidates
 
     [Fact]
@@ -475,6 +576,27 @@ public sealed class XamlRepeatedValuesTests
         Assert.Empty(XamlRefactorings.UseResourceOffers(At("Background=\"Red\"")));
         Assert.NotNull(XamlRefactorings.ApplyUseResource(At("Background=\"Red\""), XamlRepeatedValueKinds.UseResourcePrefix + "Accent").Error);
         Assert.Equal("Accent", Assert.Single(XamlRefactorings.UseResourceOffers(At("BorderBrush=\"Blue\""))).Key);
+    }
+
+    [Fact]
+    public void InOneDictionaryItsOwnEntriesComeFirstThenItsMergedOnesFromTheLast()
+    {
+        var blue = "<ResourceDictionary " + Ns + "><SolidColorBrush x:Key=\"Accent\" Color=\"Blue\"/></ResourceDictionary>";
+        var app = Application("<ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source=\"Blue.xaml\"/>"
+            + "<ResourceDictionary><SolidColorBrush x:Key=\"Accent\" Color=\"Red\"/></ResourceDictionary></ResourceDictionary.MergedDictionaries></ResourceDictionary>");
+        var resources = "<Window.Resources><ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary><SolidColorBrush x:Key=\"Ink\" Color=\"Green\"/>"
+            + "</ResourceDictionary></ResourceDictionary.MergedDictionaries><SolidColorBrush x:Key=\"Ink\" Color=\"Black\"/></ResourceDictionary></Window.Resources>";
+        var text = $"<Window {Ns}>{resources}<StackPanel><Border Background=\"Red\" BorderBrush=\"Blue\" Tag=\"x\"/><TextBlock Foreground=\"Green\" Background=\"Black\"/></StackPanel></Window>";
+        IReadOnlyList<XamlResourceFile> files =
+        [
+            new("/work/App/App.xaml", app.Text!, 0, "App.xaml", true),
+            new("/work/App/Blue.xaml", blue, 0, "Blue.xaml (merged into the application)", false, SourceAt: app.Text!.IndexOf("<ResourceDictionary Source", StringComparison.Ordinal)),
+        ];
+        XamlRefactoringInput At(string marker) => new("/work/App/MainWindow.xaml", text, 1, text.IndexOf(marker, StringComparison.Ordinal) + marker.Length - 1, Files: files);
+        Assert.Equal("Accent", Assert.Single(XamlRefactorings.UseResourceOffers(At("Background=\"Red\""))).Key);
+        Assert.Empty(XamlRefactorings.UseResourceOffers(At("BorderBrush=\"Blue\"")));
+        Assert.Equal("Ink", Assert.Single(XamlRefactorings.UseResourceOffers(At("Background=\"Black\""))).Key);
+        Assert.Empty(XamlRefactorings.UseResourceOffers(At("Foreground=\"Green\"")));
     }
 
     [Fact]

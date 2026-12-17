@@ -99,6 +99,7 @@
                 <TextBlock Text="KEY" Style="{StaticResource SectionLabel}" Margin="0,8,0,0" />
                 <TextBox Text="{Binding Key, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Resource key" />
                 <TextBlock Text="{Binding KeyProblem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding KeyProblem, Converter={StaticResource Presence}}" />
+                <TextBlock Text="{Binding KeyNote}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding KeyNote, Converter={StaticResource Presence}}" />
               </StackPanel>
               <CheckBox IsChecked="{Binding IsDynamic}" Content="Refer to it with DynamicResource" Margin="0,8,0,0"
                         ToolTip="DynamicResource follows the resource when it is replaced at run time, such as by a theme" />

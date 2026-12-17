@@ -83,14 +83,47 @@ public sealed partial class XamlRepeatedValueGroupItem : ObservableObject
         if (args.PropertyName is nameof(XamlRepeatedValueOccurrenceItem.IsChecked) or nameof(XamlRepeatedValueOccurrenceItem.Reason)) OnPropertyChanged(nameof(Chosen));
     }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsNewResource), nameof(KeyProblem), nameof(Chosen))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsNewResource), nameof(KeyProblem), nameof(KeyNote), nameof(Chosen))]
     public partial XamlRepeatedValueTarget? Target { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(KeyProblem))] public partial string Key { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(KeyProblem), nameof(KeyNote))] public partial string Key { get; set; }
     [ObservableProperty] public partial bool IsDynamic { get; set; }
     public bool IsNewResource => Target is { ExistingKey: null };
 
-    /// <summary>Why the key cannot name a new resource in the chosen dictionary, checked as it is typed; null when it can.</summary>
-    public string? KeyProblem => Target is not { ExistingKey: null } target ? null : XamlResourceKeys.Problem(Key, target.Label, target.Keys);
+    /// <summary>
+    /// Why the key cannot name a new resource in the chosen dictionary, checked as it is typed; null when it can. A key that a dictionary
+    /// searched first already holds at every place the target serves is refused too: no place would find the new resource.
+    /// </summary>
+    public string? KeyProblem
+    {
+        get
+        {
+            if (Target is not { ExistingKey: null } target) return null;
+            if (XamlResourceKeys.Problem(Key, target.Label, target.Keys) is { } problem) return problem;
+            var (shadowed, served) = Shadowing(target);
+            return shadowed > 0 && shadowed == served ? $"'{Key.Trim()}' already means another resource at every place this target serves. Choose another key." : null;
+        }
+    }
+
+    /// <summary>"'Gap' already means another resource at 2 places…": those places are unticked and say why.</summary>
+    public string? KeyNote
+    {
+        get
+        {
+            if (Target is not { ExistingKey: null } target || XamlResourceKeys.Problem(Key, target.Label, target.Keys) is not null) return null;
+            var (shadowed, served) = Shadowing(target);
+            return shadowed > 0 && shadowed < served
+                ? $"'{Key.Trim()}' already means another resource at {(shadowed == 1 ? "1 place, which stays" : $"{shadowed} places, which stay")} as written. Choose another key to change {(shadowed == 1 ? "it" : "them")} too."
+                : null;
+        }
+    }
+
+    /// <summary>How many of the places the target can serve already find another resource of the key, and how many it can serve.</summary>
+    private (int Shadowed, int Served) Shadowing(XamlRepeatedValueTarget target)
+    {
+        var excluded = target.Excluded.Select(exclusion => exclusion.Occurrence).ToHashSet();
+        var served = Enumerable.Range(0, Count).Where(index => !excluded.Contains(index) && Group.Occurrences[index].Excluded is null).ToHashSet();
+        return (target.ShadowedBy(Key).Select(exclusion => exclusion.Occurrence).Where(served.Contains).Distinct().Count(), served.Count);
+    }
 
     /// <summary>"12 of 17 places", counting the ticked places the target can serve.</summary>
     public string Chosen => $"{ChosenIndexes().Count} of {Count} places";
@@ -104,11 +137,17 @@ public sealed partial class XamlRepeatedValueGroupItem : ObservableObject
         ApplyExclusions();
     }
 
-    /// <summary>Shows, and unticks, the places the chosen target cannot serve; ticks again those it can.</summary>
+    partial void OnKeyChanged(string value) => ApplyExclusions();
+
+    /// <summary>
+    /// Shows, and unticks, the places the chosen target cannot serve, and those where a nearer dictionary already has the key; ticks again
+    /// those it can.
+    /// </summary>
     private void ApplyExclusions()
     {
         if (_occurrences is null) return;
-        var reasons = (Target?.Excluded ?? []).GroupBy(exclusion => exclusion.Occurrence).ToDictionary(group => group.Key, group => group.First().Reason);
+        var reasons = (Target?.Excluded ?? []).Concat(Target?.ShadowedBy(Key) ?? [])
+            .GroupBy(exclusion => exclusion.Occurrence).ToDictionary(group => group.Key, group => group.First().Reason);
         foreach (var item in _occurrences)
         {
             var reason = item.Occurrence.Excluded ?? reasons.GetValueOrDefault(item.Index);

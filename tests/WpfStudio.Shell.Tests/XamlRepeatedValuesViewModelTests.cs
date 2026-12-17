@@ -122,6 +122,31 @@ public sealed class XamlRepeatedValuesViewModelTests
     }
 
     [Fact]
+    public void AKeyANearerDictionaryHoldsUnticksThosePlacesAndSaysSo()
+    {
+        XamlRepeatedValueTarget app = new(@"app:C:\Shop\App\App.xaml", "App.xaml (App, the whole application)", @"C:\Shop\App\App.xaml", [], [],
+            Shadows: [new("the StackPanel resources in MainWindow.xaml", ["Gap"], [0, 1]), new("MainWindow.xaml's resources", ["Edge"], [0, 1, 2])]);
+        var group = new XamlRepeatedValueGroupItem(Group() with { Targets = [app] }, Folder);
+        Assert.Equal([true, true, true], group.Occurrences.Select(item => item.IsChecked));
+
+        group.Key = "Gap";
+        Assert.Null(group.KeyProblem);
+        Assert.Contains("2 places, which stay as written", group.KeyNote);
+        Assert.Equal([false, false, true], group.Occurrences.Select(item => item.IsChecked));
+        Assert.Contains("the StackPanel resources in MainWindow.xaml", group.Occurrences[0].Reason);
+        Assert.Equal("1 of 3 places", group.Chosen);
+
+        group.Key = "Edge";
+        Assert.Contains("every place", group.KeyProblem);
+        Assert.Null(group.KeyNote);
+
+        group.Key = "Fresh";
+        Assert.Null(group.KeyProblem);
+        Assert.Null(group.KeyNote);
+        Assert.Equal([true, true, true], group.Occurrences.Select(item => item.IsChecked));
+    }
+
+    [Fact]
     public async Task ReviewSendsTheChoicesAndMarksTheResultOutOfDate()
     {
         var (repeated, host) = await SearchedAsync();
