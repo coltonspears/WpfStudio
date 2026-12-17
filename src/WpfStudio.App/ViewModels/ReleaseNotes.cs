@@ -416,6 +416,12 @@ public static class ReleaseNoteCatalog
             "The editor and formatting follow .editorconfig indentation and max_line_length, and saving follows its trailing whitespace, final newline and charset without ever changing text inside string literals; the status bar shows and converts a file's indentation.",
             "Code > Add .editorconfig writes one from the code you already have.",
         ]),
+        new("Unreleased", "Pick up where you left off",
+        [
+            "Opening a solution reopens the tabs it had last time, in their order, with the caret where it was: the tab you were in comes first and the others follow in the background. Files that no longer exist are skipped and counted in the status bar.",
+            "Tabs are remembered per Git branch. After you switch branches, from the Git pane or a terminal, WpfStudio offers the tabs you had on that branch; choose Reopen this branch's tabs or Keep current tabs in the command palette. Tabs with unsaved changes never close.",
+            "Window > Reopen last session's tabs brings them back on request, and Settings > Files and saving > Tabs turns either behaviour off.",
+        ]),
         new("Unreleased", "Know where you are",
         [
             "A bar above C# editors names the type and member the caret is in, with filterable lists that include members other partial parts and base types declare (Alt+M opens the member list); above XAML editors it shows the element path, and it keeps working on broken markup.",

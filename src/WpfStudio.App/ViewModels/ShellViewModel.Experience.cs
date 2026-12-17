@@ -128,6 +128,7 @@ public sealed partial class ShellViewModel
         yield return Command("File", "Local history for the workspace", LocalHistoryForWorkspaceCommand, icon: "Clock", detail: "Recent versions of every file, deleted files included");
         yield return Command("File", "Put label on local history…", PutLocalHistoryLabelCommand, icon: "Tag", detail: "Name this moment, to see what changed since");
         yield return Command("File", "Close document", CloseActiveCommand, shortcut: "Ctrl+W");
+        foreach (var entry in SessionCommands()) yield return entry;
         yield return Command("Edit", "Find in workspace…", FindInWorkspaceCommand, icon: "Search");
         foreach (var entry in EditorEssentialCommands()) yield return entry;
         yield return Command("Edit", "Undo last workspace edit", UndoWorkspaceEditCommand);
