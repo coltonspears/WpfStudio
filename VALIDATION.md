@@ -1366,8 +1366,8 @@ The API client's import reads a HAR file (HAR 1.2, from a browser's network tab)
 - With the credential replacement switched off in the code, 19 of those tests failed (every credential header, query parameter and JSON property case, the warning, and the Insomnia header case); with it restored, all 175 passed.
 - A HAR of 2,000 entries is read in full: the test checks the counts, not a time. The 100 MB refusal is checked with a stream that only reports its length, and nothing is read from it. A truncated file and malformed JSON give a `FormatException` that says what to do.
 - The existing importers' samples (OpenAPI 3.1 YAML, Swagger 2.0, a Postman collection and environment, a WpfStudio export, a curl command) still import under their own format names.
-- Built with 0 warnings and 0 errors: `WpfStudio.Api`, `WpfStudio.Api.Tests` and `WpfStudio.App`. No App code changed.
-- Checked by reading: the import command's file filter (`ApiClientViewModel.Collections.cs`) lists `*.json` but not `*.har`, so a HAR is found under **All files**; the command reads the file as text, so the shared reader's 64 MB limit applies there before the HAR reader's own 100 MB one.
+- Built with 0 warnings and 0 errors: `WpfStudio.Api`, `WpfStudio.Api.Tests` and `WpfStudio.App`. The only App change is the import command's file filter, which now lists `*.har`, and its dialog title.
+- Checked by reading: the import command reads the file as text, so the shared reader's 64 MB limit applies there before the HAR reader's own 100 MB one.
 
 Not validated: importing a HAR saved by Chrome, Edge or Firefox, or an export written by a current Insomnia, on Windows; whether a browser records URL-encoded form fields encoded or decoded (they are decoded here); sending an imported request; the status line that lists the import's warnings in the window.
 
