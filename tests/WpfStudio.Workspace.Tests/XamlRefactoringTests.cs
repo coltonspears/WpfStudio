@@ -390,6 +390,17 @@ public sealed class XamlRefactoringTests
     }
 
     [Fact]
+    public void RemovedBindingOptionsTakeOneSeparatorEachAndAddedOnesFollowWhatRemains()
+    {
+        Assert.Equal($"<Window {Ns}><TextBox Text=\"{{Binding}}\" /></Window>",
+            Apply($"<Window {Ns}><TextBox Text=\"{{Binding Mode=TwoWay|, UpdateSourceTrigger=PropertyChanged}}\" /></Window>", Kinds.BindingOptions, new(Mode: "Default", UpdateSourceTrigger: "Default")));
+        Assert.Equal($"<Window {Ns}><TextBox Text=\"{{Binding UpdateSourceTrigger=PropertyChanged}}\" /></Window>",
+            Apply($"<Window {Ns}><TextBox Text=\"{{Binding Mode=TwoWay|}}\" /></Window>", Kinds.BindingOptions, new(Mode: "Default", UpdateSourceTrigger: "PropertyChanged")));
+        Assert.Equal($"<Window {Ns}><TextBox Text=\"{{Binding Name,Converter={{StaticResource Upper}}}}\" /></Window>",
+            Apply($"<Window {Ns}><TextBox Text=\"{{Binding Name|,Mode=TwoWay,Converter={{StaticResource Upper}},FallbackValue=x}}\" /></Window>", Kinds.BindingOptions, new(Mode: "Default")));
+    }
+
+    [Fact]
     public void NothingIsOfferedInMarkupThatIsNotWellFormed() =>
         Assert.Empty(Offers($"<Window {Ns}><Button Background=\"Red|\" </Window>"));
 
