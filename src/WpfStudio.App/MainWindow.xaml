@@ -215,6 +215,9 @@
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding Breakpoints.Settings}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><debugging:BreakpointSettingsOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
+    <ContentControl xmlns:wl="clr-namespace:WpfStudio.App.Features.WindowLayouts" Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding WindowLayouts.Dialog}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><wl:WindowLayoutDialog /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding Accessibility}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><a11y:XamlAccessibilityOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>

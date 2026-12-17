@@ -192,6 +192,9 @@
           </MenuItem>
           <MenuItem Header="Layout">
             <MenuItem Header="Save current layout" Command="{Binding SaveLayoutCommand}" />
+            <MenuItem Header="Save layout as…" Command="{Binding WindowLayouts.SaveAsCommand}" />
+            <wl:WindowLayoutMenu xmlns:wl="clr-namespace:WpfStudio.App.Features.WindowLayouts" Layouts="{Binding WindowLayouts}" />
+            <MenuItem Header="Manage layouts…" Command="{Binding WindowLayouts.ManageCommand}" />
             <MenuItem Header="Reset to default layout" Command="{Binding ResetLayoutCommand}" />
           </MenuItem>
         </MenuItem>

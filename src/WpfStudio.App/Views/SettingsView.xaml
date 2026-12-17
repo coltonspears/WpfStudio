@@ -160,6 +160,7 @@
               </StackPanel>
             </RadioButton>
           </UniformGrid>
+          <wl:WindowLayoutSettingsView xmlns:wl="clr-namespace:WpfStudio.App.Features.WindowLayouts" DataContext="{Binding WindowLayouts}" />
           <Border Style="{StaticResource Card}" Background="{DynamicResource AccentSoftBrush}" BorderThickness="0">
             <DockPanel>
               <c:Glyph DockPanel.Dock="Left" Kind="Text" Width="16" Height="16" Margin="0,1,10,0" VerticalAlignment="Top" Foreground="{DynamicResource AccentBrush}" />

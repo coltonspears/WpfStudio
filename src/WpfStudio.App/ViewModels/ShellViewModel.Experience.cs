@@ -234,6 +234,7 @@ public sealed partial class ShellViewModel
         yield return Command("View", "Dark theme", SetThemeCommand, "Dark", icon: "Moon");
         yield return Command("View", "Light theme", SetThemeCommand, "Light", icon: "Sun");
         yield return Command("View", "Save window layout", SaveLayoutCommand, icon: "Sidebar");
+        foreach (var entry in WindowLayoutCommands()) yield return entry;
         yield return Command("View", "Reset window layout", ResetLayoutCommand, icon: "Sidebar");
         yield return Command("Tools", "NuGet packages", OpenPackagesCommand, icon: "Package", detail: "Search, install, update, remove");
         if (Features.Git is { HasRemote: true } git)
