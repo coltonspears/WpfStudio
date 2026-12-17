@@ -119,6 +119,11 @@ public sealed partial class ShellViewModel
         yield return Command("File", "Save", SaveCommand, shortcut: "Ctrl+S", icon: "Save");
         yield return Command("File", "Save all", SaveAllCommand, shortcut: "Ctrl+Shift+S");
         yield return Command("File", "Reload document from disk", ReloadDocumentCommand);
+        yield return Command("File", "Compare with file…", CompareWithFileCommand, icon: "Diff", detail: "The active file against an open tab or any file on disk");
+        yield return Command("File", "Compare with clipboard", CompareWithClipboardCommand, icon: "Diff", detail: "The clipboard's text against the active file");
+        yield return Command("File", "Compare with saved version", CompareWithSavedVersionCommand, icon: "Diff", detail: "Your unsaved edits against the file on disk");
+        yield return Command("File", "Compare two files…", CompareTwoFilesCommand, icon: "Diff");
+        foreach (var entry in CompareCommands()) yield return entry;
         yield return Command("File", "Local history for this file", LocalHistoryForFileCommand, shortcut: "Alt+Shift+H", icon: "Clock", detail: "Every version kept of the active file: compare and restore");
         yield return Command("File", "Local history for the workspace", LocalHistoryForWorkspaceCommand, icon: "Clock", detail: "Recent versions of every file, deleted files included");
         yield return Command("File", "Put label on local history…", PutLocalHistoryLabelCommand, icon: "Tag", detail: "Name this moment, to see what changed since");

@@ -1513,6 +1513,24 @@ The final Release solution build passed with zero warnings and errors. Verificat
 
 Local build/test evidence is under `artifacts/TestResults/preview-dependencies/`, including the failing reproductions, `fix-build4.log`, full-suite TRX files, `dependencies-final.trx`, `terminal-retry.trx`, `packaged-preview.trx`, and `designer-ui.trx`. The multi-project fixtures establish these regressions; the user's specific failing solution has not yet been supplied. Native package selection is covered at the manifest level, not by a new native-DLL integration fixture. These checks do not expand runtime/architecture or physical-input acceptance.
 
+## Compare any two files (2026-12-17)
+
+**File > Compare with** (and the command palette) compares the active file with an open tab or any file, with the clipboard, or with its saved version while it has unsaved edits, and **Two files…** compares any pair. Comparisons use the existing `DiffView` and `TextDiff` unchanged, in an owned window per comparison (`Features/Compare/`). Reading, binary detection, the large-file question, encoding and line-ending labels and the "only line endings differ" verdict are in `src/WpfStudio.Core/Text/Compare/`.
+
+Written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`; no WPF code ran.
+
+* `WpfStudio.Core.Tests` `CompareInputTests`: 19 passed on Linux (line-ending detection, drawn line endings, reading UTF-8 with and without a byte order mark and UTF-16, binary refusal, the 2 MB question and missing files, culture-independent sizes, the verdicts for line endings, final line break and encoding, labels). The two verdict tests were seen to fail with line-ending normalisation removed. Test files are written as explicit bytes.
+* `WpfStudio.Shell.Tests` `CompareShellTests` (7 tests) only compile here; Windows CI is their first run. They cover each command's sides, labels and text, the saved-version command's enablement (notified once, not per keystroke), a refresh after buffer edits once typing pauses, a closed tab falling back to its file, a picked file starting in the active file's folder, open tabs offered before the picker, swapping sides, and a binary file refused with a message.
+* `WpfStudio.App`, `WpfStudio.Core.Tests` and `WpfStudio.Shell.Tests` build with 0 warnings and 0 errors.
+* Checked by reading: every `StaticResource` and `DynamicResource` key in `CompareView.xaml` and the menu, the glyph names, and each binding path against `CompareSessionViewModel`.
+
+Not validated (needs a Windows machine):
+
+* The comparison window opening, its theme and title bar colours, Escape closing it, and that it closes with the main window.
+* Each side's menu (built in code when its button is clicked) and the palette's "Compare with:" list ordering the open tabs before browsing.
+* Refresh from a file changed on disk by another program (the open-document watcher is reused, not retested).
+* The large-file question and the diff view's background comparison for files between 2 and 16 MB.
+
 ## Change review, diff view and Git workbench (2026-09-29)
 
 The before/after review showed two plain text boxes in a fixed-width dialog, without syntax colouring or change markers, and its horizontal scroll bar sat directly under the text. It now fills the window with a list of changed files and their line counts, and a shared diff view:
