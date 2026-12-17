@@ -178,10 +178,11 @@ public sealed class MockServerTests
         // The time limit is for a client that is slow to send or to read. A route's own delay may be longer, up to the cap on delays.
         var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var delays = 0;
         var options = new MockServerOptions
         {
             RequestTimeout = TimeSpan.FromSeconds(2),
-            Delay = async (_, cancellationToken) => { asked.TrySetResult(); await release.Task.WaitAsync(cancellationToken); },
+            Delay = async (_, cancellationToken) => { Interlocked.Increment(ref delays); asked.TrySetResult(); await release.Task.WaitAsync(cancellationToken); },
         };
         var slow = Route("GET", "/slow", "slow");
         slow.Responses[0].DelayMilliseconds = 60_000;
@@ -196,6 +197,9 @@ public sealed class MockServerTests
         Assert.Equal("slow", await answer.WaitAsync(Deadline));
         var entry = Assert.Single(await mock.LoggedAsync(1));
         Assert.Equal(200, entry.StatusCode);
+        // HttpClient asks again when a connection closes before any answer, which would hide a first connection cut off by the
+        // time limit: the answer would come from a second request. One delay means the first connection was the one answered.
+        Assert.Equal(1, Volatile.Read(ref delays));
     }
 
     [Fact]
