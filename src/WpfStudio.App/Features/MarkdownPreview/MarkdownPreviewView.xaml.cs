@@ -56,7 +56,8 @@ public partial class MarkdownPreviewView : UserControl
         if (ReferenceEquals(model, _model)) return;
         if (_model is not null) _model.PropertyChanged -= OnModelChanged;
         _model = model;
-        if (_model is not null) _model.PropertyChanged += OnModelChanged;
+        // Only a loaded view listens, so a tab's model does not keep views that are gone alive.
+        if (_model is not null && IsLoaded) _model.PropertyChanged += OnModelChanged;
         ApplyMode();
         Rebuild();
     }
@@ -77,6 +78,7 @@ public partial class MarkdownPreviewView : UserControl
 
     private void OnLoaded(object sender, RoutedEventArgs args)
     {
+        if (_model is not null) { _model.PropertyChanged -= OnModelChanged; _model.PropertyChanged += OnModelChanged; }
         _surface = FindEditor();
         if (_surface is not null) _surface.TextArea.TextView.ScrollOffsetChanged += OnEditorScrolled;
         ApplyMode();
@@ -85,6 +87,7 @@ public partial class MarkdownPreviewView : UserControl
 
     private void OnUnloaded(object sender, RoutedEventArgs args)
     {
+        if (_model is not null) _model.PropertyChanged -= OnModelChanged;
         if (_surface is null) return;
         _surface.TextArea.TextView.ScrollOffsetChanged -= OnEditorScrolled;
         _surface.Margin = new Thickness(0);
