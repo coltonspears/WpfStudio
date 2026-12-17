@@ -13,12 +13,12 @@ namespace WpfStudio.App.ViewModels;
 public sealed partial class ShellViewModel
 {
     public const string AppearancePage = "Appearance", EditorPage = "Editor", IntelligencePage = "Intelligence",
-        FilesPage = "Files", DebuggingPage = "Debugging", SymbolsPage = "Symbols", NetworkPage = "Network", AssistantPage = "Assistant", AgentsPage = "Agents", ExperimentalPage = "Experimental", ShortcutsPage = "Shortcuts";
+        FilesPage = "Files", DebuggingPage = "Debugging", SymbolsPage = "Symbols", NetworkPage = "Network", AgentsPage = "Agents", ExperimentalPage = "Experimental", ShortcutsPage = "Shortcuts";
     private SerialDebouncedWork? _settingsSave;
 
     public EditorPreferences Editor { get; }
     public CodeAssistPreferences CodeAssist { get; }
-    /// <summary>The proxy for the API client, the DevOps workbench, ColtonGPT and runtime downloads.</summary>
+    /// <summary>The proxy for the API client, the DevOps workbench and runtime downloads.</summary>
     public NetworkPreferences Network { get; }
     /// <summary>The folders searched for assemblies a project's own output and references do not provide; the XAML designer searches them.</summary>
     public SymbolPreferences Symbols { get; }

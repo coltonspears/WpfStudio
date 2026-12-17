@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using WpfStudio.App.Features.Agents;
-using WpfStudio.App.Features.ColtonGpt;
 using WpfStudio.App.Features.Designer;
 using WpfStudio.App.Features.Performance;
 using WpfStudio.App.Features.Profiling;
@@ -70,9 +69,8 @@ public sealed class CompositionTests
             await provider.GetRequiredService<SettingsStore>().SaveAsync(new());
             await provider.GetRequiredService<IConnectionProfileStore>().SaveAsync([]);
             await provider.GetRequiredService<IQueryRecoveryStore>().SaveAsync([new(Guid.NewGuid(), "Query", "SELECT 1;", "", null)]);
-            await provider.GetRequiredService<AssistantSettingsStore>().SaveAsync(new());
             await provider.GetRequiredService<McpSettingsStore>().SaveAsync(new());
-            foreach (var file in new[] { "settings.json", "sql-connections.json", "sql-recovery.json", "coltongpt.json", "mcp.json" }) Assert.True(File.Exists(Path.Combine(data, file)), file);
+            foreach (var file in new[] { "settings.json", "sql-connections.json", "sql-recovery.json", "mcp.json" }) Assert.True(File.Exists(Path.Combine(data, file)), file);
             await provider.GetRequiredService<WorkspaceStateStore<UserTaskItem>>().SaveAsync(Path.Combine(data, "App.sln"), [new("Item")]);
             await provider.GetRequiredService<WorkspaceStateStore<FileGroup>>().SaveAsync(Path.Combine(data, "App.sln"), [new("Group", [])]);
             foreach (var folder in new[] { "tasks", "file-groups" }) Assert.NotEmpty(Directory.GetFiles(Path.Combine(data, folder)));
@@ -103,29 +101,6 @@ public sealed class CompositionTests
         var file = await context.CreateFileAsync("Watched.cs", "class C { }");
         await context.Shell.OpenDocumentAsync(file);
         Assert.Contains(file, watcher.Paths);
-    }
-
-    [Fact]
-    public async Task ToolsReachTheShellThroughTheirHostUntilItIsDisposed()
-    {
-        await using var context = new ShellTestContext();
-        var shell = context.Shell;
-        var assistant = shell.Features.Assistant;
-
-        assistant.OpenSettingsCommand.Execute(null);
-        if (shell.OpenSettingsCommand.ExecutionTask is { } opening) await opening;
-        Assert.True(shell.IsSettingsOpen);
-        Assert.Equal(ShellViewModel.AssistantPage, shell.SettingsPage);
-
-        var notified = new List<string?>();
-        shell.PropertyChanged += (_, args) => notified.Add(args.PropertyName);
-        await assistant.Settings.ClearKeyCommand.ExecuteAsync(null);
-        Assert.Contains(nameof(ShellViewModel.IsColtonGptReady), notified);
-
-        await shell.DisposeAsync();
-        notified.Clear();
-        await assistant.Settings.ClearKeyCommand.ExecuteAsync(null);
-        Assert.DoesNotContain(nameof(ShellViewModel.IsColtonGptReady), notified);
     }
 
     private sealed class FakeSourceWatcher : IKnownSourceWatcher

@@ -19,7 +19,7 @@ public sealed partial class ShellViewModel : ITaskHost
     TaskVariableContext ITaskHost.VariableContext()
     {
         // A tool pane takes the focus from the editor, so the editor last used still counts as the active file.
-        var editor = ActiveDocument ?? (Documents.Contains(_assistantContextDocument!) ? _assistantContextDocument : null);
+        var editor = CurrentEditor;
         var path = editor?.State.Path;
         var owner = path is null ? null : Projects.FirstOrDefault(project => project.Files.Any(file => file.Path.Equals(path, StringComparison.OrdinalIgnoreCase)));
         var project = owner ?? StartupProject;

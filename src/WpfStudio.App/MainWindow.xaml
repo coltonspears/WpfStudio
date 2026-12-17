@@ -4,7 +4,6 @@
         xmlns:dock="clr-namespace:AvalonDock;assembly=AvalonDock"
         xmlns:layout="clr-namespace:AvalonDock.Layout;assembly=AvalonDock"
         xmlns:views="clr-namespace:WpfStudio.App.Views"
-        xmlns:ai="clr-namespace:WpfStudio.App.Features.ColtonGpt"
         xmlns:b="clr-namespace:WpfStudio.App.Behaviors"
         xmlns:term="clr-namespace:WpfStudio.Runtime.Terminal;assembly=WpfStudio.Runtime"
         xmlns:debug="clr-namespace:WpfStudio.Runtime.Debugging;assembly=WpfStudio.Runtime"
@@ -97,9 +96,6 @@
             <layout:LayoutAnchorablePane DockWidth="340" DockMinWidth="260">
               <layout:LayoutAnchorable Title="WPF Explorer" ContentId="WpfTools" CanClose="False" CanHide="True" CanAutoHide="True">
                 <views:WpfExplorerPane />
-              </layout:LayoutAnchorable>
-              <layout:LayoutAnchorable Title="ColtonGPT" ContentId="ColtonGPT" CanClose="False" CanHide="True" CanAutoHide="True">
-                <ai:AssistantPane DataContext="{Binding Features.Assistant}" />
               </layout:LayoutAnchorable>
             </layout:LayoutAnchorablePane>
           </layout:LayoutPanel>

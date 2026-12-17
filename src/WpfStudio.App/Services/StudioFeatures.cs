@@ -1,6 +1,5 @@
 using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.App.Features.Api;
-using WpfStudio.App.Features.ColtonGpt;
 using WpfStudio.App.Features.DevOps;
 using WpfStudio.App.Features.Git;
 using WpfStudio.App.Features.Packages;
@@ -30,8 +29,6 @@ public interface IStudioToolsHost : IWorkspaceMutationHost
     void GitWorkspaceFilesChanged();
     /// <summary>Brings the DevOps workbench forward, loading the Git repository it follows if that has not happened yet.</summary>
     void ShowDevOps();
-    void OpenAssistantSettings();
-    void RefreshAssistantContext();
 }
 
 /// <summary>Composition and workspace coordination for optional tools.</summary>
@@ -40,11 +37,10 @@ public sealed class StudioFeatures : IDisposable
     private readonly IMessenger _messenger;
     private IStudioToolsHost? _host;
     private bool _disposed;
-    public StudioFeatures(INuGetPackageService packages, GitService git, AssistantViewModel assistant, ApiClientViewModel apiClient, IUserDialogService dialogs, IDesktopService desktop, IMessenger messenger,
+    public StudioFeatures(INuGetPackageService packages, GitService git, ApiClientViewModel apiClient, IUserDialogService dialogs, IDesktopService desktop, IMessenger messenger,
         IDevOpsCredentials devOpsCredentials, DevOpsProviderFactory devOpsProviders, IClipboardService clipboard)
     {
         _messenger = messenger;
-        Assistant = assistant;
         ApiClient = apiClient;
         GitService = git;
         Packages = new(packages, dialogs, () => Git?.IsBusy == true ? Task.FromException<bool>(new InvalidOperationException("Wait for the Git operation to finish.")) : Host.SaveBeforeMutationAsync(), () => Host.WorkspaceChangedAsync());
@@ -54,8 +50,6 @@ public sealed class StudioFeatures : IDisposable
         Git.WorkspaceFilesChanged += () => _host?.GitWorkspaceFilesChanged();
         DevOps = new(Git, git, devOpsCredentials, devOpsProviders, desktop, dialogs, clipboard);
         DevOps.ShowRequested += () => _host?.ShowDevOps();
-        assistant.SettingsRequested += () => _host?.OpenAssistantSettings();
-        assistant.RefreshContextRequested += () => _host?.RefreshAssistantContext();
         apiClient.Attach(path => _host?.OpenFile(path));
         messenger.Register<StudioFeatures, WorkspaceChangedMessage>(this, static (features, message) =>
         {
@@ -72,7 +66,6 @@ public sealed class StudioFeatures : IDisposable
     public DevOpsViewModel DevOps { get; }
     /// <summary>The Git CLI boundary shared by the Git pane and editors (change margin and blame).</summary>
     public GitService GitService { get; }
-    public AssistantViewModel Assistant { get; }
     /// <summary>The API client and model generator. The container disposes it, saving its open tabs.</summary>
     public ApiClientViewModel ApiClient { get; }
     public void Dispose()
@@ -81,6 +74,6 @@ public sealed class StudioFeatures : IDisposable
         _disposed = true;
         _messenger.UnregisterAll(this);
         _host = null;
-        DevOps.Dispose(); Packages.Dispose(); Git.Dispose(); Assistant.Dispose();
+        DevOps.Dispose(); Packages.Dispose(); Git.Dispose();
     }
 }

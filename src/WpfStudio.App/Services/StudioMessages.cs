@@ -15,5 +15,3 @@ public sealed record ShowToolMessage(string ToolId);
 public sealed record DocumentSavedMessage(DocumentState Document);
 /// <summary>Brushes and window frames now use this palette.</summary>
 public sealed record ThemeChangedMessage(Palette Palette);
-/// <summary>The assistant's settings were loaded or saved, so whether it has an API key may have changed.</summary>
-public sealed record AssistantSettingsSavedMessage;

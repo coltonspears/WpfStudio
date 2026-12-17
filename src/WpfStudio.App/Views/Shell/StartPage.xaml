@@ -157,19 +157,6 @@
                 <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,0">Open any .xaml view and press <Run Text="F7" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" /> — WpfStudio follows naming conventions and declared DataContexts.</TextBlock>
               </StackPanel>
             </DockPanel>
-            <DockPanel>
-              <Border Style="{StaticResource Step}" Tag="{Binding IsColtonGptReady}">
-                <Grid>
-                  <TextBlock Text="3" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsColtonGptReady, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
-                  <c:Glyph Kind="Check" Width="14" Height="14" Foreground="White" StrokeWeight="2" Visibility="{Binding IsColtonGptReady, Converter={StaticResource BooleanToVisibility}}" />
-                </Grid>
-              </Border>
-              <StackPanel>
-                <TextBlock Text="Connect ColtonGPT (optional)" FontWeight="SemiBold" />
-                <TextBlock Text="Add an OpenRouter key to ask questions about your code with explicit, previewed context." Style="{StaticResource Caption}" Margin="0,2,0,0" />
-                <Button Style="{StaticResource QuietButton}" Content="Open settings" Command="{Binding OpenSettingsCommand}" HorizontalAlignment="Left" Foreground="{DynamicResource AccentBrush}" Padding="0,2" Margin="0,2,0,0" MinHeight="0" />
-              </StackPanel>
-            </DockPanel>
           </StackPanel>
         </StackPanel>
       </Grid>

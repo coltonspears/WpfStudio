@@ -4,7 +4,6 @@
              xmlns:c="clr-namespace:WpfStudio.App.Controls"
              xmlns:svc="clr-namespace:WpfStudio.App.Services"
              xmlns:vm="clr-namespace:WpfStudio.App.ViewModels"
-             xmlns:ai="clr-namespace:WpfStudio.App.Features.ColtonGpt"
              xmlns:api="clr-namespace:WpfStudio.App.Features.Api">
   <!-- Settings: a page list on the left, one scrolling page on the right. DataContext is the shell. -->
   <UserControl.Resources>
@@ -106,7 +105,6 @@
         <ListBoxItem Tag="{x:Static vm:ShellViewModel.DebuggingPage}" c:Ui.Icon="Bug" Content="Debugging" ContentTemplate="{StaticResource NavEntry}" />
         <ListBoxItem Tag="{x:Static vm:ShellViewModel.SymbolsPage}" c:Ui.Icon="FolderOpen" Content="Symbol directories" ContentTemplate="{StaticResource NavEntry}" />
         <ListBoxItem Tag="{x:Static vm:ShellViewModel.NetworkPage}" c:Ui.Icon="Globe" Content="Network" ContentTemplate="{StaticResource NavEntry}" />
-        <ListBoxItem Tag="{x:Static vm:ShellViewModel.AssistantPage}" c:Ui.Icon="Chat" Content="ColtonGPT" ContentTemplate="{StaticResource NavEntry}" />
         <ListBoxItem Tag="{x:Static vm:ShellViewModel.AgentsPage}" c:Ui.Icon="Plug" Content="Agents (MCP)" ContentTemplate="{StaticResource NavEntry}" />
         <ListBoxItem Tag="{x:Static vm:ShellViewModel.ExperimentalPage}" c:Ui.Icon="Flask" Content="Experimental" ContentTemplate="{StaticResource NavEntry}" />
         <ListBoxItem Tag="{x:Static vm:ShellViewModel.ShortcutsPage}" c:Ui.Icon="Keyboard" Content="Keyboard shortcuts" ContentTemplate="{StaticResource NavEntry}" />
@@ -503,7 +501,7 @@
       <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Network}">
         <StackPanel Margin="28,22,28,24" DataContext="{Binding Network}">
           <TextBlock Text="Network" Style="{StaticResource PageTitle}" />
-          <TextBlock Text="Where WpfStudio's own HTTP requests go: the API client, the DevOps workbench, ColtonGPT and .NET runtime downloads. NuGet restores and Git keep their own proxy settings, in NuGet.Config and git config." Style="{StaticResource PageIntro}" TextWrapping="Wrap" />
+          <TextBlock Text="Where WpfStudio's own HTTP requests go: the API client, the DevOps workbench and .NET runtime downloads. NuGet restores and Git keep their own proxy settings, in NuGet.Config and git config." Style="{StaticResource PageIntro}" TextWrapping="Wrap" />
           <TextBlock Text="PROXY" Style="{StaticResource GroupLabel}" />
           <Border Style="{StaticResource Group}" Padding="16,14">
             <StackPanel>
@@ -565,15 +563,6 @@
               <TextBlock TextWrapping="Wrap" Text="In the API client, a collection or a single request can choose another proxy, or none, in its Proxy section. Everything else follows this page." />
             </DockPanel>
           </Border>
-        </StackPanel>
-      </ScrollViewer>
-
-      <!-- ================================================== ColtonGPT -->
-      <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Assistant}">
-        <StackPanel Margin="28,22,28,24">
-          <TextBlock Text="ColtonGPT" Style="{StaticResource PageTitle}" />
-          <TextBlock Text="The model and connection the assistant uses." Style="{StaticResource PageIntro}" />
-          <ai:AssistantSettingsView DataContext="{Binding Features.Assistant.Settings}" MaxWidth="10000" />
         </StackPanel>
       </ScrollViewer>
 

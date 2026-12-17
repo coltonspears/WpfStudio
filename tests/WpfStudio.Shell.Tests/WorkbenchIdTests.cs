@@ -34,7 +34,6 @@ public sealed class WorkbenchIdTests
     [InlineData(Workbenches.Explorer, "Explorer")]
     [InlineData(Workbenches.FileGroups, "FileGroups")]
     [InlineData(Workbenches.WpfTools, "WpfTools")]
-    [InlineData(Workbenches.Assistant, "ColtonGPT")]
     [InlineData(Workbenches.Output, "Output")]
     [InlineData(Workbenches.Problems, "Problems")]
     [InlineData(Workbenches.TaskList, "TaskList")]
@@ -70,7 +69,6 @@ public sealed class WorkbenchIdTests
     public void TheGlyphConverterSharesTheIds()
     {
         Assert.Equal("Bug", ContentGlyphConverter.KindFor(Workbenches.Debugger));
-        Assert.Equal("Chat", ContentGlyphConverter.KindFor(Workbenches.Assistant));
         Assert.Equal("PullRequest", ContentGlyphConverter.KindFor(Workbenches.DevOps));
         Assert.Equal("Request", ContentGlyphConverter.KindFor(Workbenches.ApiClient));
         Assert.Equal("Gauge", ContentGlyphConverter.KindFor(Workbenches.Performance));

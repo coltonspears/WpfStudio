@@ -163,9 +163,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     public async Task InitializeAsync(string[] arguments)
     {
         var updated = Updates.Start(arguments);
-        var assistant = Features.Assistant.InitializeAsync();
         var settings = await _settings.LoadAsync();
-        await assistant;
         ThemeName = settings.Theme;
         ShowInlayHints = settings.ShowInlayHints;
         ShowInlineBlame = settings.ShowInlineBlame;
@@ -553,7 +551,6 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         else if (name == Workbenches.Git) OpenGitCommand.ExecuteAsync(null).Forget(ReportBackgroundFault);
         else if (name == Workbenches.DevOps) OpenDevOpsCommand.ExecuteAsync(null).Forget(ReportBackgroundFault);
         else if (name == Workbenches.ApiClient) OpenApiClientCommand.ExecuteAsync(null).Forget(ReportBackgroundFault);
-        else if (name == Workbenches.Assistant) OpenAssistantCommand.ExecuteAsync(null).Forget(ReportBackgroundFault);
         else if (name == Workbenches.Designer) OpenDesignerCommand.ExecuteAsync(null).Forget(ReportBackgroundFault);
         else if (name != null) ToolRequested?.Invoke(name);
     }

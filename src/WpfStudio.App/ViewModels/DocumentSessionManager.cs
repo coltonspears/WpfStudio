@@ -59,7 +59,6 @@ internal interface IDocumentSessionHost
     /// <summary>What the test a lens is above did when it last ran.</summary>
     TestOutcome OutcomeOfTest(CodeLensEntry entry);
     Task RunTestOfLensAsync(CodeLensEntry entry, bool debug);
-    void UpdateAssistantContext();
     void RefreshEditorDiagnostics();
     void RefreshRelated(EditorViewModel editor);
     void NotifyWelcomeVisibleChanged();
@@ -118,7 +117,6 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         {
             if (ReferenceEquals(vm, host.ActiveDocument))
             {
-                host.UpdateAssistantContext();
                 if (!host.IsNavigatingBindingSource && !host.IsRevealingDesignerSelection) host.Designer.SelectSource(vm.State.Path, vm.State.CaretOffset);
             }
         };
@@ -148,7 +146,7 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         document.Dispose(); host.Documents.Remove(document); host.Store.Close(document.State);
         // Update ActiveDocument immediately before awaiting worker close / WPF refresh so no disposed document remains active.
         if (ReferenceEquals(host.ActiveDocument, document)) host.ActiveDocument = host.Documents.LastOrDefault();
-        host.UpdateAssistantContext(); host.NotifyWelcomeVisibleChanged();
+        host.NotifyWelcomeVisibleChanged();
         // Reconcile saved/discarded text before exposing closed-file index issues again. The watcher may not have reported the save yet.
         bool indexIsBehind = document.State.Extension == ".xaml" && host.WpfExplorer.Index?.Texts.TryGetValue(document.State.Path, out var indexedText) == true && indexedText != document.State.Content;
         if (indexIsBehind) host.XamlAnalysis.MarkIndexStale(document.State.Path);
