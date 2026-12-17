@@ -869,6 +869,18 @@ Through the shipped C#, 129 requests on 8 KB of context, one thread: 4.0.0 takes
 
 The settings page now lists every installed version with its training date, size, scores, what it learned from and its network, read from the manifests. That list is checked in the real window with the feature off, and reading it selects nothing.
 
+## Quick look for pictures and binary files, and the Markdown preview (2026-12-17)
+
+Checked in a Linux container with the .NET 10.0.405 SDK and `EnableWindowsTargeting`. No WPF code ran: nothing here was seen on screen.
+
+- `WpfStudio.Core`, `WpfStudio.App` and `WpfStudio.Shell.Tests` build with 0 warnings and 0 errors.
+- `MarkdownPreviewParserTests` and `QuickLookTests` in `WpfStudio.Core.Tests`: 42 passed. They cover headings and their anchors, emphasis, links, pictures, reference links, code, quotes, nested and task lists, pipe tables with alignment, raw HTML kept as text, CRLF, a 300 KB file parsed in under a second, pathological emphasis, file-type detection by content, reading a real .NET assembly, hex rows, natural sorting, moving between pictures, zoom steps and sizes. Breaking the table test and the natural sort made 3 of them fail, as they should.
+- `QuickLookShellTests` and `MarkdownPreviewShellTests` only compile here. They need Windows to run.
+
+Checked by reading only: every binding, command, resource key and glyph in `QuickLookOverlay.xaml`, `MarkdownPreviewView.xaml` and the new lines of `ShellDocuments.xaml` and `MainWindow.xaml`; decoding off the UI thread with every picture frozen; the overlay and the preview being created only when first shown; the editor margin in the split view and the scroll following.
+
+Not validated: anything on screen or by keyboard and mouse, zoom about the pointer, panning, the colour under the pointer, the clipboard, Show in folder, opening a PDF or font in its default app, theme brushes in the preview in both themes, how the preview follows scrolling in a long file, and pictures with unusual DPI or colour formats.
+
 ## Format on save, code cleanup and .editorconfig (2026-12-17)
 
 Checked in a Linux container with .NET SDK 10.0.405, building with `-p:EnableWindowsTargeting=true`. WPF cannot run there, so no window was opened.
