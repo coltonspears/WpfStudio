@@ -86,6 +86,14 @@ public sealed class XamlPropertyGridShellTests
         Assert.All(grid.Items.OfType<XamlPropertyGridRowViewModel>(), row => Assert.Contains("align", row.Name, StringComparison.OrdinalIgnoreCase));
         Assert.NotEmpty(grid.Items.OfType<XamlPropertyGridRowViewModel>());
 
+        // Another overlay opened and closed over it (window shortcuts still work) leaves the native preview hidden.
+        test.Shell.Palette.OpenCommands();
+        test.Shell.Palette.CloseCommand.Execute(null);
+        Assert.True(test.Shell.Designer.IsOverlayOpen);
+        test.Shell.IsSettingsOpen = true;
+        test.Shell.IsSettingsOpen = false;
+        Assert.True(test.Shell.Designer.IsOverlayOpen);
+
         grid.CloseCommand.Execute(null);
         Assert.False(grid.IsOpen);
         Assert.False(test.Shell.Designer.IsOverlayOpen);
