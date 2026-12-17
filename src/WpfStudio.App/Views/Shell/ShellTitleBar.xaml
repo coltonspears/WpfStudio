@@ -267,6 +267,7 @@
           <Separator />
           <MenuItem Header="Cancel running operation" c:Ui.Icon="Stop" Command="{Binding CancelOperationCommand}" />
           <Separator />
+          <MenuItem Header="Manage user secrets…" Command="{Binding ManageUserSecretsCommand}" ToolTip="Secrets of the current project, kept in your profile outside the repository" />
           <MenuItem Header="Project properties…" c:Ui.Icon="Settings" Command="{Binding OpenProjectPropertiesCommand}" ToolTip="Settings and launch profiles of the active document's project, or the startup project" />
         </MenuItem>
         <MenuItem Header="_Debug">
