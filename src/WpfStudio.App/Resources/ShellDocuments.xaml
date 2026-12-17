@@ -63,6 +63,7 @@
           </StackPanel>
         </DockPanel>
       </Border>
+      <controls:EditorNavigationBar DockPanel.Dock="Top" Editor="{Binding ElementName=Surface}" />
       <controls:EditorMarkerBar DockPanel.Dock="Right" Editor="{Binding ElementName=Surface}" AutomationProperties.Name="Problems, changes and occurrences in this file" />
       <controls:EditorSurface x:Name="Surface" ContextMenu="{StaticResource EditorContextMenu}" ViewModel="{Binding}" Background="{DynamicResource EditorBrush}" Foreground="{DynamicResource TextBrush}" LineNumbersForeground="{DynamicResource GutterTextBrush}" FontFamily="Cascadia Code, Cascadia Mono, Consolas" FontSize="13" />
     </DockPanel>

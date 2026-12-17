@@ -49,6 +49,7 @@ public sealed partial class EditorPreferences(FontCatalog fonts) : ObservableObj
     [ObservableProperty] public partial bool CompleteWhileTyping { get; set; } = true;
     [ObservableProperty] public partial bool PostfixTemplates { get; set; } = true;
     [ObservableProperty] public partial bool ShowMarkerBar { get; set; } = true;
+    [ObservableProperty] public partial bool ShowNavigationBar { get; set; } = true;
     [ObservableProperty] public partial bool AutoRefreshProject { get; set; } = true;
 
     // Values typed into the settings page are kept inside ranges the editor can draw.
@@ -78,6 +79,7 @@ public sealed partial class EditorPreferences(FontCatalog fonts) : ObservableObj
         HighlightMatchingBrackets = settings.HighlightMatchingBrackets; ShowIndentationGuides = settings.ShowIndentationGuides;
         HighlightOccurrences = settings.HighlightOccurrences; ControlClickNavigation = settings.ControlClickNavigation;
         CompleteWhileTyping = settings.CompleteWhileTyping; PostfixTemplates = settings.PostfixTemplates; ShowMarkerBar = settings.ShowMarkerBar;
+        ShowNavigationBar = settings.ShowNavigationBar;
         AutoRefreshProject = settings.AutoRefreshProject;
     }
 
@@ -91,6 +93,7 @@ public sealed partial class EditorPreferences(FontCatalog fonts) : ObservableObj
         AutoCloseBrackets = AutoCloseBrackets, SmartBackspace = SmartBackspace, IndentPastedLines = IndentPastedLines,
         HighlightMatchingBrackets = HighlightMatchingBrackets, ShowIndentationGuides = ShowIndentationGuides, HighlightOccurrences = HighlightOccurrences,
         ControlClickNavigation = ControlClickNavigation, CompleteWhileTyping = CompleteWhileTyping,
+        ShowNavigationBar = ShowNavigationBar,
         PostfixTemplates = PostfixTemplates, ShowMarkerBar = ShowMarkerBar, AutoRefreshProject = AutoRefreshProject
     };
 

@@ -42,6 +42,8 @@ public sealed record EditorSettings
     public bool PostfixTemplates { get; init; } = true;
     /// <summary>A strip beside the scroll bar marks the whole file's problems, Git changes and occurrences of the selected word.</summary>
     public bool ShowMarkerBar { get; init; } = true;
+    /// <summary>A bar above C# and XAML editors lists the file's types and members, or the caret's element path.</summary>
+    public bool ShowNavigationBar { get; init; } = true;
     /// <summary>A change to project files on disk refreshes the project model without asking.</summary>
     public bool AutoRefreshProject { get; init; } = true;
 }

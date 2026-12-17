@@ -292,6 +292,7 @@
               <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.ShowMarkerBar}">
                 <StackPanel><TextBlock Text="Marker bar beside the scroll bar" Style="{StaticResource RowName}" /><TextBlock Text="The whole file at a glance: its problems, the lines changed since the last commit and the selected word. Click a mark to go there." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>
+              <Border Style="{StaticResource Divider}" /><CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.ShowNavigationBar}"><StackPanel><TextBlock Text="Navigation bar above the editor" Style="{StaticResource RowName}" /><TextBlock Text="In C#, the file's types and the members of the one the caret is in, each a list to filter and jump from (Alt+M opens the members). In XAML, the elements around the caret; click one to select its tag." Style="{StaticResource RowNote}" /></StackPanel></CheckBox>
             </StackPanel>
           </Border>
 
