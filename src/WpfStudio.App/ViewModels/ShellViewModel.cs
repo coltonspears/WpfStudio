@@ -74,6 +74,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         BuildAndLaunch = new(this, WorkspaceLifecycle, DocumentSessions);
         features.Attach(this);
         InitializeExperience();
+        InitializeResources();
         InitializeWorkbench();
         InitializeSettings();
         RegisterMessages();
