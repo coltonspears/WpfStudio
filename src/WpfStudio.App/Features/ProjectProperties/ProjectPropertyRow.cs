@@ -22,6 +22,8 @@ public sealed partial class ProjectPropertyRow : ObservableObject
     private readonly Func<ProjectPropertyRow, Task>? _browse;
     private readonly bool _required;
     private bool _syncingFrameworks;
+    /// <summary>What a toggle reads as with no declaration in the project: the value Directory.Build.props sets, else the default.</summary>
+    private readonly bool _toggleFallback;
 
     /// <param name="required">The project cannot build without a value, so clearing it is an error rather than a return to a default.</param>
     public ProjectPropertyRow(ProjectPropertyDescriptor descriptor, ProjectPropertyValue value, Func<ProjectPropertyRow, Task>? browse = null, bool required = false)
@@ -29,6 +31,7 @@ public sealed partial class ProjectPropertyRow : ObservableObject
         Descriptor = descriptor; _browse = browse; _required = required;
         Source = value.Source;
         OriginalValue = value.Value ?? "";
+        _toggleFallback = bool.TryParse(value.InheritedValue?.Trim(), out var inherited) ? inherited : descriptor.ToggleDefault;
         IsReadOnly = !value.IsEditable || descriptor.DisabledReason != null;
         Note = descriptor.DisabledReason ?? value.Note ?? "";
         if (descriptor.Editor == PropertyEditor.Choice)
@@ -91,17 +94,18 @@ public sealed partial class ProjectPropertyRow : ObservableObject
     }
 
     /// <summary>
-    /// A toggle shows its declared value, or the inherited or default one when there is none. Turning it back to the default
-    /// removes the declaration, unless the project declared that value itself or inherits another, which an override must beat.
+    /// A toggle shows its declared value, or the inherited or default one when there is none. Turning it to what it would be
+    /// without a declaration removes the declaration, unless the project declared that value itself; any other value is written,
+    /// so an explicit false still beats a true from Directory.Build.props.
     /// </summary>
     public bool IsOn
     {
-        get => bool.TryParse(Value.Trim(), out var on) ? on : Descriptor.ToggleDefault;
+        get => bool.TryParse(Value.Trim(), out var on) ? on : _toggleFallback;
         set
         {
             if (value == IsOn) return;
             var text = value ? "true" : "false";
-            Value = value == Descriptor.ToggleDefault && Source != PropertySource.Inherited && !string.Equals(OriginalValue, text, StringComparison.OrdinalIgnoreCase) ? "" : text;
+            Value = value == _toggleFallback && Source != PropertySource.Inherited && !string.Equals(OriginalValue, text, StringComparison.OrdinalIgnoreCase) ? "" : text;
         }
     }
 

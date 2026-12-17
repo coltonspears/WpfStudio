@@ -224,6 +224,8 @@ public sealed class ProjectPropertyDocumentTests
         var overridden = ProjectPropertyDocument.Parse(document.Set("Nullable", "disable"), inherited);
         Assert.Equal(PropertySource.Project, overridden.Read("Nullable").Source);
         Assert.Equal("disable", overridden.Read("Nullable").Value);
+        Assert.Equal("enable", overridden.Read("Nullable").InheritedValue);
+        Assert.Null(overridden.Read("OutputType").InheritedValue);
         // Taking the override away shows the inherited value again.
         Assert.Equal(PropertySource.Inherited, ProjectPropertyDocument.Parse(overridden.Set("Nullable", null), inherited).Read("Nullable").Source);
     }

@@ -132,6 +132,22 @@ public sealed class ProjectPropertiesViewModelTests : IDisposable
         Assert.DoesNotContain("UseWPF", File.ReadAllText(_projectPath));
     }
 
+    [Fact]
+    public async Task TurningOffAToggleThatDirectoryBuildPropsTurnsOnWritesFalse()
+    {
+        File.WriteAllText(Path.Combine(_folder, "Directory.Build.props"), "<Project>\r\n  <PropertyGroup>\r\n    <UseWPF>true</UseWPF>\r\n  </PropertyGroup>\r\n</Project>\r\n");
+        await _properties.OpenAsync(_projectPath);
+        _properties.SelectedPage = ProjectPropertyCatalog.ApplicationPage;
+        var wpf = _properties.PageRows.First(row => row.Name == "UseWPF");
+
+        wpf.IsOn = false;
+
+        // Removing the project's true would leave the inherited true in force.
+        Assert.Equal("false", wpf.Value);
+        await _properties.ApplyCommand.ExecuteAsync(null);
+        Assert.Contains("<UseWPF>false</UseWPF>", File.ReadAllText(_projectPath));
+    }
+
     private sealed class Host(IReadOnlyList<WorkspaceProject> projects) : IProjectPropertiesHost
     {
         public bool Accept { get; set; } = true;

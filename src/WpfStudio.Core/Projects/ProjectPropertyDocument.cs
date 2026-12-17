@@ -23,6 +23,8 @@ public enum PropertySource
 public sealed record ProjectPropertyValue(string Name, string? Value, PropertySource Source, string? Note)
 {
     public bool IsEditable => Source is PropertySource.NotSet or PropertySource.Project or PropertySource.Inherited;
+    /// <summary>For a value the project declares, what Directory.Build.props sets underneath it: what removing the declaration leaves.</summary>
+    public string? InheritedValue { get; init; }
 }
 
 /// <summary>Properties that Directory.Build.props, found by walking up from the project, declares without a condition.</summary>
@@ -109,7 +111,7 @@ public sealed class ProjectPropertyDocument
         if (unconditioned != null)
             return HasMarkup(unconditioned)
                 ? new(name, unconditioned.Value.Trim(), PropertySource.Complex, "Holds comments or markup: edit the project file to change it.")
-                : new(name, unconditioned.Value.Trim(), PropertySource.Project, null);
+                : new(name, unconditioned.Value.Trim(), PropertySource.Project, null) { InheritedValue = Inherited?.Values.GetValueOrDefault(name) };
         if (Inherited?.Values.TryGetValue(name, out var inherited) == true)
             return new(name, inherited, PropertySource.Inherited, "Set in Directory.Build.props. A change here overrides it for this project only.");
         return new(name, null, PropertySource.NotSet, null);
