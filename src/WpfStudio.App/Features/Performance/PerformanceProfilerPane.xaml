@@ -246,7 +246,7 @@
       <c:Glyph Kind="Plug" Width="18" Height="18" Foreground="{DynamicResource AccentBrush}" Margin="0,0,10,0" VerticalAlignment="Top" DockPanel.Dock="Left"/>
       <StackPanel>
        <TextBlock Text="Agents can do this too" Style="{StaticResource SectionTitle}"/>
-       <TextBlock Style="{StaticResource Note}" FontSize="12" Margin="0,4,0,0" Text="Turn on the MCP server under Settings, Agents (MCP), and a coding agent can record a process, read the findings, the hot spots and the call tree, and show you what it found here. A recording an agent makes appears in this workbench, and a trace open here is one it can read."/>
+       <TextBlock Style="{StaticResource Note}" FontSize="12" Margin="0,4,0,0" Text="Turn on the MCP server under Settings, Agents, and a coding agent can record a process, read the findings, the hot spots and the call tree, and show you what it found here. A recording an agent makes appears in this workbench, and a trace open here is one it can read."/>
       </StackPanel>
      </DockPanel>
     </Border>
