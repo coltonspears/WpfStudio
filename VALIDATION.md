@@ -73,6 +73,19 @@ Chosen by comparing what Rider 2024.3 offers with what WpfStudio had. Only Rider
 
 Roslyn already offered a few of the same templates after a dot (`for`, `forr`). Where both exist only WpfStudio's is listed, because its names can be tabbed through. Turning postfix templates off brings Roslyn's back.
 
+## Files and projects in Solution Explorer (2026-12-17)
+
+Solution Explorer adds, renames, deletes, cuts, copies, pastes, duplicates and drags files and folders, edits project references, and adds projects to the solution or removes them.
+
+**Where this was checked.** A Linux container with .NET SDK 10.0.405, building with `EnableWindowsTargeting=true`. No WPF code ran: nothing here was seen on screen.
+
+- `WpfStudio.App` built with 0 warnings and 0 errors.
+- `WpfStudio.Core.Tests` built with 0 warnings and 0 errors, and the cases for this change ran: `FileTransferTests`, `ProjectCommandTests`, `FileMoveTests`, `ItemNameTests` and `ProjectItemEditTests`, 122 passed, none failed. They cover file names and type names, the containment check of every write, renames with companion files, refusing to overwrite and the "keep both" names, folder copies that skip `bin` and `obj`, undoing completed steps when one fails, case-only renames, the questions a delete asks, project file item edits, `dotnet new list` parsing, the `dotnet` command lines, and project reference circles.
+- `WpfStudio.Shell.Tests` built with 0 warnings and 0 errors. Its 8 new cases in `SolutionExplorerFileOperationsTests` were compiled, not run.
+- The XAML of the context menu, the key bindings and the form overlay was checked by reading: resource keys, binding paths, converters and icons.
+
+Not validated: moving to the Recycle Bin, drag and drop, the form overlay, a type rename through the language worker, `dotnet new` and `dotnet sln` against a real solution, the `x:Class` offer, and open tabs following a moved file.
+
 ## Symbol directories for the designer (2026-12-16)
 
 **Settings > Symbol directories** is a new settings page with a list of folders, saved in `settings.json`. The XAML designer's preview searches them for assemblies that the build output, the staged packages and references, and the HintPath folders do not have. They are searched last and in the order listed, a render names each library it took from one, and a change to the list, to a DLL in a listed folder or to a satellite in one of its culture subfolders replaces the preview process. The command palette opens the page as **Symbol directories settings**. See [Symbol directories](docs/xaml-preview-dependencies.md#symbol-directories).
