@@ -27,9 +27,11 @@ internal sealed partial class MarkdownParser
     private readonly Dictionary<string, (string Target, string Title)> _references = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _anchors = new(StringComparer.Ordinal);
     private readonly MarkdownInlineParser _inlines;
+    /// <summary>The document's lines as they are in the file, tabs and all.</summary>
+    private readonly string[] _source;
     private readonly CancellationToken _cancel;
 
-    private MarkdownParser(CancellationToken cancel) { _cancel = cancel; _inlines = new(_references, cancel); }
+    private MarkdownParser(string[] source, CancellationToken cancel) { _source = source; _cancel = cancel; _inlines = new(_references, cancel); }
 
     public static MarkdownDocument Parse(string text, CancellationToken cancel)
     {
@@ -37,7 +39,7 @@ internal sealed partial class MarkdownParser
         var source = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
         var lines = new List<Line>(source.Length);
         for (var index = 0; index < source.Length; index++) lines.Add(new(ExpandTabs(source[index]), index + 1));
-        var parser = new MarkdownParser(cancel);
+        var parser = new MarkdownParser(source, cancel);
         var found = new List<Func<MarkdownBlock?>>();
         var start = parser.FrontMatter(lines, found);
         parser.Blocks(lines, start, found, 0);
@@ -54,13 +56,28 @@ internal sealed partial class MarkdownParser
     }
 
     /// <summary>Tabs stop every four columns. Expanded once, up front, indentation is a count of spaces everywhere else.</summary>
-    private static string ExpandTabs(string line)
+    internal static string ExpandTabs(string line)
     {
         if (!line.Contains('\t', StringComparison.Ordinal)) return line;
         var expanded = new StringBuilder(line.Length + 8);
         foreach (var character in line)
             if (character == '\t') expanded.Append(' ', 4 - expanded.Length % 4); else expanded.Append(character);
         return expanded.ToString();
+    }
+
+    /// <summary>
+    /// A line of code from a column on, with the tabs it has in the file: a makefile copied off the page is of no use without
+    /// them. However deep it is nested, a line is the end of an expanded one, so its length says where in the file it starts.
+    /// </summary>
+    private string CodeLine(Line line, int from)
+    {
+        var text = line.Text.Length > from ? line.Text[from..] : "";
+        var source = _source[line.Number - 1];
+        if (!source.Contains('\t', StringComparison.Ordinal)) return text;
+        int start = ExpandTabs(source).Length - text.Length, index = 0, column = 0;
+        while (column < start) column += source[index++] == '\t' ? 4 - column % 4 : 1;
+        // Of a tab that the indentation ends in the middle of, the rest is spaces.
+        return string.Concat(new string(' ', column - start), source.AsSpan(index));
     }
 
     /// <summary>Settings some tools keep between "---" lines at the top of a file. Read as Markdown they would be a rule and a heading.</summary>
@@ -70,7 +87,7 @@ internal sealed partial class MarkdownParser
         for (var end = 2; end < lines.Count; end++)
             if (lines[end].Text.TrimEnd() is "---" or "...")
             {
-                var text = string.Join('\n', lines.Skip(1).Take(end - 1).Select(line => line.Text));
+                var text = string.Join('\n', lines.Skip(1).Take(end - 1).Select(line => CodeLine(line, 0)));
                 found.Add(() => new MarkdownCode(text, "yaml", 1));
                 return end + 1;
             }
@@ -97,11 +114,11 @@ internal sealed partial class MarkdownParser
         }
     }
 
-    private static int IndentedCode(List<Line> lines, int index, List<Func<MarkdownBlock?>> found)
+    private int IndentedCode(List<Line> lines, int index, List<Func<MarkdownBlock?>> found)
     {
         int start = index, end = index;
         for (; index < lines.Count && (lines[index].IsBlank || lines[index].Indent >= 4); index++) if (!lines[index].IsBlank) end = index;
-        var text = string.Join('\n', lines.Skip(start).Take(end - start + 1).Select(line => line.Text.Length > 4 ? line.Text[4..] : ""));
+        var text = string.Join('\n', lines.Skip(start).Take(end - start + 1).Select(line => CodeLine(line, 4)));
         found.Add(() => new MarkdownCode(text, "", lines[start].Number));
         return end + 1;
     }
@@ -123,12 +140,12 @@ internal sealed partial class MarkdownParser
     private static bool Closes(Line line, char character, int length) =>
         line.Indent <= 3 && line.Text.AsSpan(line.Indent).TrimEnd() is { Length: > 0 } text && text.Length >= length && text.IndexOfAnyExcept(character) < 0;
 
-    private static int FencedCode(List<Line> lines, int index, (char Character, int Length, string Language) fence, List<Func<MarkdownBlock?>> found)
+    private int FencedCode(List<Line> lines, int index, (char Character, int Length, string Language) fence, List<Func<MarkdownBlock?>> found)
     {
         var first = lines[index++];
         var code = new List<string>();
         // The fence's own indentation is not part of the code.
-        for (; index < lines.Count && !Closes(lines[index], fence.Character, fence.Length); index++) code.Add(lines[index].Text[Math.Min(first.Indent, lines[index].Indent)..]);
+        for (; index < lines.Count && !Closes(lines[index], fence.Character, fence.Length); index++) code.Add(CodeLine(lines[index], Math.Min(first.Indent, lines[index].Indent)));
         found.Add(() => new MarkdownCode(string.Join('\n', code), fence.Language, first.Number));
         return index + 1;
     }

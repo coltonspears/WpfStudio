@@ -6,8 +6,13 @@ public abstract record MarkdownBlock(int Line);
 /// <param name="Anchor">What a link to this heading names after "#", unique in the document.</param>
 public sealed record MarkdownHeading(int Level, IReadOnlyList<MarkdownInline> Content, string Anchor, int Line) : MarkdownBlock(Line);
 public sealed record MarkdownParagraph(IReadOnlyList<MarkdownInline> Content, int Line) : MarkdownBlock(Line);
+/// <param name="Text">The code as it is in the file, which is what to copy.</param>
 /// <param name="Language">The first word after the opening fence, or empty.</param>
-public sealed record MarkdownCode(string Text, string Language, int Line) : MarkdownBlock(Line);
+public sealed record MarkdownCode(string Text, string Language, int Line) : MarkdownBlock(Line)
+{
+    /// <summary>The code with spaces for its tabs, which is what to show: text on a page has tab stops of its own, and they do not line up.</summary>
+    public string Display => Text.Contains('\t', StringComparison.Ordinal) ? string.Join('\n', Text.Split('\n').Select(MarkdownParser.ExpandTabs)) : Text;
+}
 /// <param name="Alert">GitHub's kind of highlighted quote ("note", "tip", "important", "warning", "caution"), or empty for a plain one.</param>
 public sealed record MarkdownQuote(string Alert, IReadOnlyList<MarkdownBlock> Children, int Line) : MarkdownBlock(Line);
 /// <param name="IsLoose">The items were written with blank lines between them, so they are set apart.</param>

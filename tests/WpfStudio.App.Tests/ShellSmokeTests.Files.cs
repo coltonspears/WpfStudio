@@ -24,7 +24,7 @@ public sealed partial class ShellSmokeTests
         string page = Path.Combine(folder, "README.md"), table = Path.Combine(folder, "people.csv"), picture = Path.Combine(folder, "logo.png"), solution = Path.Combine(folder, "Shop.sln");
         Directory.CreateDirectory(folder);
         var sections = string.Join("\n\n", Enumerable.Range(1, 40).Select(index => $"## Section {index}\n\nSome text about number {index}, long enough to be a paragraph."));
-        await File.WriteAllTextAsync(page, $"# Shop\n\n[Down](#section-30) ![Logo](logo.png)\n\n```csharp\nvar total = 1;\n```\n\n| Name | Price |\n|---|--:|\n| Tea | 3 |\n\n{sections}\n");
+        await File.WriteAllTextAsync(page, $"# Shop\n\n[Down](#section-30) ![Logo](logo.png)\n\n```csharp\nvar total = 1;\t// Cents\n```\n\n| Name | Price |\n|---|--:|\n| Tea | 3 |\n\n{sections}\n");
         await File.WriteAllTextAsync(table, "Id,Name\n" + string.Concat(Enumerable.Range(1, 500).Select(index => $"{index},Person {index}\n")));
         await File.WriteAllTextAsync(solution, "Microsoft Visual Studio Solution File, Format Version 12.00\nGlobal\n\tGlobalSection(SolutionProperties) = preSolution\n\t\tHideSolutionNode = FALSE\n\tEndGlobalSection\nEndGlobal\n");
         WritePicture(picture, 64, 48);
@@ -47,6 +47,18 @@ public sealed partial class ShellSmokeTests
         await UntilAsync(() => Title() == "Shop and more", "the edited heading");
         Assert.NotSame(before[0], Page().Blocks.FirstBlock);
         Assert.Equal(before.Skip(1), Page().Blocks.Skip(1));
+        Assert.Contains(Descendants<TextBlock>(Views<MarkdownView>()[0]), text => new TextRange(text.ContentStart, text.ContentEnd).Text == "var total = 1;  // Cents");
+
+        // A picture that could not be read is tried again with its paragraph, although its file has the same time as before.
+        var locked = Path.Combine(folder, "locked.png");
+        WritePicture(locked, 32, 32);
+        using (File.Open(locked, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            editor.Document.Insert(editor.Document.GetLineByNumber(3).EndOffset, " ![Locked](locked.png)");
+            await UntilAsync(() => TextOf(1).Contains("[Locked]", StringComparison.Ordinal), "the name of the locked picture");
+        }
+        editor.Document.Insert(editor.Document.GetLineByNumber(3).EndOffset, " again");
+        await UntilAsync(() => TextOf(1).Contains("again", StringComparison.Ordinal) && Descendants<Image>(Views<MarkdownView>()[0]).Count(image => image.Source is not null) == 2, "the picture that was locked");
 
         // The page goes where the editor goes, and the editor where the page is double-clicked.
         // Step by step it never leaps ahead: the end used to come all at once.
@@ -117,7 +129,8 @@ public sealed partial class ShellSmokeTests
 
         T[] Views<T>() where T : FrameworkElement => [.. Descendants<T>(window).Where(view => view.IsVisible)];
         FlowDocument Page() => Descendants<FlowDocumentScrollViewer>(Views<MarkdownView>().Single()).First().Document;
-        string Title() => new TextRange(Page().Blocks.FirstBlock.ContentStart, Page().Blocks.FirstBlock.ContentEnd).Text.Trim();
+        string Title() => TextOf(0);
+        string TextOf(int index) { var block = Page().Blocks.ElementAt(index); return new TextRange(block.ContentStart, block.ContentEnd).Text.Trim(); }
         ScrollViewer Scroller() => Descendants<ScrollViewer>(Views<MarkdownView>().Single()).First();
         DataGrid Grid() => Descendants<DataGrid>(Views<TableView>().Single()).Single();
         BitmapSource? Shown() => Descendants<Image>(Views<ImageDocumentView>().Single()).Select(image => image.Source).OfType<BitmapSource>().FirstOrDefault();

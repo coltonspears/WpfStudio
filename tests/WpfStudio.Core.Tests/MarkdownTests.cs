@@ -205,6 +205,33 @@ public sealed class MarkdownTests
         Assert.Throws<OperationCanceledException>(() => MarkdownDocument.Parse("text", cancel.Token));
     }
 
+    /// <summary>A makefile copied off the page is of no use with spaces for its tabs. On the page they line up as they do in the parser.</summary>
+    [Theory]
+    [InlineData("```make\nall:\n\techo hi\n```", "all:\n\techo hi", "all:\n    echo hi")]
+    [InlineData("```\na\tb\n\t\n```", "a\tb\n\t", "a   b\n    ")]
+    [InlineData("\ta\n\t\tb\tc", "a\n\tb\tc", "a\n    b   c")]
+    [InlineData("- ```\n  \ta\n  ```", "\ta", "    a")]
+    [InlineData("> ```\n> \ta\tb\n> ```", "\ta\tb", "    a   b")]
+    [InlineData("> - ```\n>   \ta\n>   ```", "\ta", "    a")]
+    [InlineData("---\nkey:\tvalue\n---", "key:\tvalue", "key:    value")]
+    // The indentation ends in the middle of a tab, and the rest of it is spaces.
+    [InlineData("  ```\n\ta\tb\n  ```", "  a\tb", "  a b")]
+    [InlineData("- ```\n\ta\n  ```", "  a", "  a")]
+    [InlineData(">\t\ta", "  a", "  a")]
+    [InlineData("-\t\ta", "  a", "  a")]
+    public void CodeKeepsItsTabs(string text, string code, string display)
+    {
+        var block = Code(MarkdownDocument.Parse(text).Blocks);
+        Assert.Equal((code, display), (block.Text, block.Display));
+
+        static MarkdownCode Code(IReadOnlyList<MarkdownBlock> blocks) => Assert.Single(blocks) switch
+        {
+            MarkdownQuote quote => Code(quote.Children),
+            MarkdownList list => Code(Assert.Single(list.Items).Children),
+            var block => Assert.IsType<MarkdownCode>(block)
+        };
+    }
+
     private static int Depth(IEnumerable<MarkdownBlock> blocks) => blocks.Select(block => 1 + block switch
     {
         MarkdownQuote quote => Depth(quote.Children),

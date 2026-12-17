@@ -242,8 +242,9 @@ internal sealed class MarkdownRenderer(DocumentPreviewViewModel preview, Framewo
 
     private static void Color(InlineCollection inlines, MarkdownCode code)
     {
-        if (code.Text.Length > MaximumColoredCode || Definition(code.Language) is not { } definition) { inlines.Add(new Run(code.Text)); return; }
-        var document = new TextDocument(code.Text);
+        var text = code.Display;
+        if (text.Length > MaximumColoredCode || Definition(code.Language) is not { } definition) { inlines.Add(new Run(text)); return; }
+        var document = new TextDocument(text);
         using var highlighter = new DocumentHighlighter(document, definition);
         for (var line = 1; line <= document.LineCount; line++)
         {
@@ -317,8 +318,7 @@ internal sealed class MarkdownRenderer(DocumentPreviewViewModel preview, Framewo
     private async Task ShowAsync(Image picture, Span place, string path, string name, double? width)
     {
         Picture loaded;
-        // The time is part of the key, so a picture that was saved again is read again the next time its text is drawn.
-        try { loaded = await _pictures.GetOrAdd((path, await Task.Run(() => File.GetLastWriteTimeUtc(path))), key => Task.Run(() => LoadAsync(key.Path))); }
+        try { loaded = await PictureAsync(path); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             place.Inlines.Clear();
@@ -328,6 +328,17 @@ internal sealed class MarkdownRenderer(DocumentPreviewViewModel preview, Framewo
         picture.Source = loaded.Source;
         picture.Width = width ?? loaded.Width;
         picture.SetBinding(FrameworkElement.MaxWidthProperty, new System.Windows.Data.Binding(nameof(MarkdownView.PageWidth)) { Source = view });
+    }
+
+    /// <summary>A picture that was already read for this page, or else its file's.</summary>
+    private async Task<Picture> PictureAsync(string path)
+    {
+        // The time is part of the key, so a picture that was saved again is read again the next time its text is drawn.
+        var key = (path, await Task.Run(() => File.GetLastWriteTimeUtc(path)));
+        var loading = _pictures.GetOrAdd(key, _ => Task.Run(() => LoadAsync(path)));
+        try { return await loading; }
+        // Kept, a failure would outlast its cause: a file that another program had locked has the same time afterwards.
+        catch { _pictures.TryRemove(new(key, loading)); throw; }
     }
 
     private static async Task<Picture> LoadAsync(string path)
