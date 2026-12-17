@@ -375,11 +375,11 @@ public sealed class SolutionExplorerFileOperationsTests : IDisposable
         public string? SdkVersion => "10.0.100";
         public bool IsDocumentModified(string path) => Modified.Contains(path);
         public Task<string> ReadProjectFileAsync(string projectPath) => ProjectFileProblem is { } problem ? throw new InvalidOperationException(problem) : File.ReadAllTextAsync(projectPath);
-        public async Task<bool> ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string notes, bool save, Func<bool>? beforeApply = null)
+        public async Task<bool> ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string notes, bool save, Func<Task<bool>>? beforeApply = null)
         {
             Reviewed.AddRange(changes);
             if (!Accept) return false;
-            if (beforeApply is not null && !beforeApply()) return false;
+            if (beforeApply is not null && !await beforeApply()) return false;
             if (ApplyProblem is { } problem) throw new IOException(problem);
             if (save) { Saved = true; foreach (var change in changes) await File.WriteAllTextAsync(change.Path, change.After); }
             return true;

@@ -53,24 +53,60 @@ public sealed partial class ShellViewModel : ISolutionExplorerFileHost
         return text;
     }
 
-    async Task<bool> ISolutionExplorerFileHost.ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string notes, bool save, Func<bool>? beforeApply)
+    async Task<bool> ISolutionExplorerFileHost.ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string notes, bool save, Func<Task<bool>>? beforeApply)
     {
         var applied = false;
         await _verifiedEdits.ReleasingOpenedTargetsAsync(changes.Select(change => change.Path), async () =>
         {
             if (!await PreviewAsync(title, changes, notes)) return;
-            if (beforeApply is not null && !beforeApply()) return;
+            if (beforeApply is not null && !await beforeApply()) return;
             if (!save) { await ApplyChangesAsync(changes); applied = true; return; }
             // A project file is written at once and gets no tab of its own: the model reads it from disk.
             await _edits.ApplyAsync(changes, _lifetime.Token);
-            foreach (var change in changes)
+            var saved = new List<FileChange>();
+            try
             {
-                if (Documents.FirstOrDefault(document => document.State.Path.Equals(change.Path, StringComparison.OrdinalIgnoreCase)) is { } open) { if (!await SaveDocumentAsync(open)) return; }
-                else if (_store.Find(change.Path) is { } hidden) await _store.SaveAsync(hidden, cancellationToken: _lifetime.Token);
+                foreach (var change in changes)
+                {
+                    await SaveChangedFileAsync(change.Path);
+                    saved.Add(change);
+                }
+            }
+            catch (Exception failure) when (failure is not OperationCanceledException)
+            {
+                // A buffer left holding a change that is not on disk would be refused by every later read, and a hidden one has no tab to fix it in.
+                throw new IOException(failure.Message + " " + await RestoreUnsavedChangesAsync(changes, saved), failure);
             }
             applied = true;
         });
         return applied;
+    }
+
+    private async Task SaveChangedFileAsync(string path)
+    {
+        if (Documents.FirstOrDefault(document => document.State.Path.Equals(path, StringComparison.OrdinalIgnoreCase)) is { } open)
+        {
+            if (!await SaveDocumentAsync(open)) throw new IOException($"{open.State.Name} was not saved.");
+        }
+        else if (_store.Find(path) is { } hidden) await _store.SaveAsync(hidden, cancellationToken: _lifetime.Token);
+    }
+
+    /// <summary>Puts the buffers of a reviewed change back as they were, and writes back the files already saved. Says in words what state they are in.</summary>
+    private async Task<string> RestoreUnsavedChangesAsync(IReadOnlyList<FileChange> changes, IReadOnlyList<FileChange> saved)
+    {
+        var names = string.Join(", ", changes.Select(change => Path.GetFileName(change.Path)));
+        if (changes.All(change => change.Before == change.After)) return $"{names} did not change.";
+        try
+        {
+            await _edits.UndoAsync(_lifetime.Token);
+            foreach (var change in saved) await SaveChangedFileAsync(change.Path);
+            return $"The change to {names} was undone.";
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            AppendOutput($"Restoring {names}: {exception}");
+            return $"The change to {names} could not be undone ({exception.Message}). Open {names} and check it.";
+        }
     }
 
     async Task<bool> ISolutionExplorerFileHost.RenameTypeAsync(string path, string typeName, string newName)

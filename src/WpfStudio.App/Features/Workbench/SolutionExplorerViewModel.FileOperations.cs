@@ -247,18 +247,26 @@ public sealed partial class SolutionExplorerViewModel
         var projectChange = project is null ? null : RemoveFromProject(project, await FileHost.ReadProjectFileAsync(project.ProjectPath), plan.Paths);
         bool attempted = false, recycled = false; string? error = null;
         bool Recycle() { attempted = true; return recycled = host.RecycleBin.TryRecycle(plan.Paths, out error); }
-        var projectUpdated = true;
+        var projectNote = "";
         if (projectChange is { } change)
         {
-            projectUpdated = await host.ReviewAndApplyAsync($"Update {Path.GetFileName(project!.ProjectPath)}", [change.Change], change.Notes, save: true, Recycle);
-            if (!attempted) { _host.ReportStatus("Nothing was deleted: the project file change was declined."); return; }
+            try
+            {
+                await host.ReviewAndApplyAsync($"Update {Path.GetFileName(project!.ProjectPath)}", [change.Change], change.Notes, save: true, () => Task.FromResult(Recycle()));
+                if (!attempted) { _host.ReportStatus("Nothing was deleted: the project file change was declined."); return; }
+            }
+            catch (Exception failure) when (recycled && failure is not OperationCanceledException)
+            {
+                // What is in the Recycle Bin stays there; the project file was put back, so it still lists it.
+                projectNote = $". {failure.Message} {Path.GetFileName(project!.ProjectPath)} still lists what was deleted: remove it there";
+            }
         }
         else Recycle();
         if (!recycled) throw new IOException(error ?? "The items could not be moved to the Recycle Bin.");
         await host.CloseDocumentsAsync(plan.Paths);
         foreach (var path in plan.Paths) Patch.Removed(path);
         host.ProjectFilesChanged((plan.Paths.Count == 1 ? $"Moved {Path.GetFileName(plan.Paths[0])} to the Recycle Bin" : $"Moved {plan.Paths.Count} items ({plan.FileCount} files) to the Recycle Bin")
-            + (projectUpdated ? "" : ", but the project file was not saved. Check the project file."));
+            + projectNote);
     });
 
     /// <summary>Takes a linked file out of the project, after review. The file itself stays where it is, for the projects that share it.</summary>
