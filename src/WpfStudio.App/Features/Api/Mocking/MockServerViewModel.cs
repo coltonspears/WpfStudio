@@ -57,7 +57,8 @@ public sealed partial class MockServerViewModel : ObservableObject
     public ObservableCollection<MockRouteViewModel> Routes { get; } = [];
     public ObservableCollection<MockLogEntryViewModel> Log { get; } = [];
     public ObservableCollection<ApiEnvironment> Environments => _owner.Environments;
-    public IReadOnlyList<ApiCollection> Collections => _owner.Collections;
+    /// <summary>The collections to mock, as they were when the mock server was opened.</summary>
+    [ObservableProperty] public partial IReadOnlyList<ApiCollection> Collections { get; private set; } = [];
 
     [ObservableProperty] public partial bool IsOpen { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(BaseAddress), nameof(ButtonLabel), nameof(StateText)), NotifyCanExecuteChangedFor(nameof(CopyAddressCommand), nameof(UseInEnvironmentCommand))]
@@ -89,7 +90,7 @@ public sealed partial class MockServerViewModel : ObservableObject
     public async Task OpenAsync()
     {
         IsOpen = true;
-        OnPropertyChanged(nameof(Collections));
+        Collections = _owner.Collections.ToList();
         SourceCollection = _owner.SelectedNode?.Collection ?? (SourceCollection is { } current && Collections.Contains(current) ? current : Collections.FirstOrDefault());
         await LoadAsync();
     }
@@ -338,17 +339,17 @@ public sealed partial class MockServerViewModel : ObservableObject
     partial void OnEnvironmentChanged(ApiEnvironment? value) => RoutesChanged(immediately: true);
     partial void OnBaseUrlVariableChanged(string value) => SettingsChanged();
 
-    private void SettingsChanged() { if (!_applying) ScheduleSave(TimeSpan.FromMilliseconds(600)); }
+    private void SettingsChanged() { if (!_applying) ScheduleSave(TimeSpan.FromMilliseconds(400), apply: false); }
 
     /// <summary>
-    /// Edits reach the running server at once and are saved shortly after; typing in a body is saved once it pauses.
-    /// Adding or removing a route saves straight away.
+    /// Adding, removing or switching reaches the running server and the file at once. Typing, in a body or a path,
+    /// reaches both once it pauses, so a keystroke never copies every route.
     /// </summary>
     private void RoutesChanged(bool immediately)
     {
         if (_applying) return;
-        if (IsRunning) Apply();
-        ScheduleSave(immediately ? TimeSpan.Zero : TimeSpan.FromMilliseconds(600));
+        if (immediately && IsRunning) Apply();
+        ScheduleSave(immediately ? TimeSpan.Zero : TimeSpan.FromMilliseconds(400), apply: !immediately);
     }
 
     private void Apply() => _server.Configure(ToDefinition(), Environment?.Variables);
@@ -364,32 +365,35 @@ public sealed partial class MockServerViewModel : ObservableObject
         return definition;
     }
 
-    private void ScheduleSave(TimeSpan delay)
+    private void ScheduleSave(TimeSpan delay, bool apply)
     {
         if (_loading is not { IsCompleted: true } || _lifetime.IsCancellationRequested) return;
         _pendingSave?.Cancel();
         _pendingSave?.Dispose();
         var pending = _pendingSave = CancellationTokenSource.CreateLinkedTokenSource(_lifetime);
-        SaveLaterAsync(delay, pending.Token).Forget(fault => Say("The mock routes could not be saved: " + fault.Message));
+        SaveLaterAsync(delay, apply, pending.Token).Forget(fault => Say("The mock routes could not be saved: " + fault.Message));
     }
 
-    private async Task SaveLaterAsync(TimeSpan delay, CancellationToken cancellationToken)
+    private async Task SaveLaterAsync(TimeSpan delay, bool apply, CancellationToken cancellationToken)
     {
         try { if (delay > TimeSpan.Zero) await Task.Delay(delay, cancellationToken); }
         catch (OperationCanceledException) { return; }
-        await SaveAsync(cancellationToken);
+        var definition = ToDefinition();
+        if (apply && IsRunning) _server.Configure(definition, Environment?.Variables);
+        await SaveAsync(definition, cancellationToken);
     }
 
     internal async Task SaveNowAsync()
     {
         if (_loading is not { IsCompleted: true } || _lifetime.IsCancellationRequested) return;
         _pendingSave?.Cancel();
-        await SaveAsync(_lifetime);
+        var definition = ToDefinition();
+        if (IsRunning) _server.Configure(definition, Environment?.Variables);
+        await SaveAsync(definition, _lifetime);
     }
 
-    private async Task SaveAsync(CancellationToken cancellationToken)
+    private async Task SaveAsync(MockDefinition definition, CancellationToken cancellationToken)
     {
-        var definition = ToDefinition();
         try
         {
             await _store.WriteSettingsAsync(MockDefinition.FileName, definition, cancellationToken);

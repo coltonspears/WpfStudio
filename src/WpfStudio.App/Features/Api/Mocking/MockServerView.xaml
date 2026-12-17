@@ -174,7 +174,7 @@
               <!-- The selected route: its responses, and the conditions a request must meet. -->
               <DockPanel Grid.Column="2" DataContext="{Binding SelectedRoute}" Visibility="{Binding Converter={StaticResource Presence}}">
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
-                  <RadioButton Style="{StaticResource SectionTab}" Content="Responses" Tag="{Binding ResponsesLabel}"
+                  <RadioButton Style="{StaticResource SectionTab}" Content="Responses" Tag="{Binding Responses.Count}"
                                IsChecked="{Binding DataContext.EditorSection, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Choice}, ConverterParameter=Responses}" />
                   <RadioButton Style="{StaticResource SectionTab}" Content="Conditions" Tag="{Binding ConditionsLabel}"
                                IsChecked="{Binding DataContext.EditorSection, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Choice}, ConverterParameter=Conditions}" />
