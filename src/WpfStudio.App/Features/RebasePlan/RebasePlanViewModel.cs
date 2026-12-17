@@ -15,6 +15,8 @@ public interface IRebasePlanHost
     string? RebasePlanWorkspacePath { get; }
     /// <summary>Saves open documents before Git rewrites files; false when the user cancelled.</summary>
     Task<bool> SaveBeforeRebaseAsync();
+    /// <summary>Why no rebase may start now, such as a Git or package operation still running; null when it may.</summary>
+    string? RebaseBlockedReason { get; }
     /// <summary>Git changed the branch and working files: refresh the Git pane, the editors' change margins and the project.</summary>
     void RebasePlanChangedRepository();
     /// <summary>Shows the conflicted files in the Git pane, where the conflict resolver is.</summary>
@@ -34,6 +36,8 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
     private CancellationTokenSource? _load;
     private CancellationTokenSource? _operation;
     private int _loadVersion;
+    /// <summary>A read for a new starting point is running: the rows on screen belong to the old one, so Start stays off.</summary>
+    private bool _loadingRange;
     private bool _quiet;
     /// <summary>The branch the last rebase finished on here, which Undo puts back; cleared when the form opens on another branch.</summary>
     private string? _finishedBranch;
@@ -147,6 +151,9 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
         Repository = null;
         Stop = null;
         _range = null;
+        // A read still running is for the repository that is gone.
+        _loadVersion++;
+        _loadingRange = false;
         Rows.Clear();
         OntoChoices.Clear();
         Recompute();
@@ -162,10 +169,15 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
         var load = _load = new CancellationTokenSource();
         var version = ++_loadVersion;
         Error = "";
+        // Until this read is back the plan on screen is for the previous choice: nothing may start from it.
+        _range = null;
+        _loadingRange = true;
+        Recompute();
         try
         {
             var range = await runner.ReadRangeAsync(repository.Root, onto, LastCount, load.Token);
             if (version != _loadVersion) return;
+            _loadingRange = false;
             _range = range;
             SelectedRow = null;
             Rows.Clear();
@@ -173,10 +185,15 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
                 Rows.Add(new(commit, commit.IsOnTarget ? RebasePlanAction.Drop : RebasePlanAction.Pick, Recompute));
             if (range.IsTruncated) Error = $"Only the newest {RebasePlanRules.MaxCommits} commits are listed. Rebase a range this long from the command line.";
         }
-        catch (OperationCanceledException) { return; }
+        catch (OperationCanceledException)
+        {
+            if (version == _loadVersion) { _loadingRange = false; Recompute(); }
+            return;
+        }
         catch (Exception ex) when (IsGitFailure(ex))
         {
             if (version != _loadVersion) return;
+            _loadingRange = false;
             _range = null;
             Rows.Clear();
             Error = Explain(ex);
@@ -220,7 +237,7 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
         foreach (var commit in preview?.Commits ?? []) Result.Add(commit);
         foreach (var warning in preview?.Warnings ?? []) Warnings.Add(warning);
         Summary = preview?.Summary ?? "";
-        Problem = preview?.Problem;
+        Problem = _loadingRange ? "Reading the commits for this starting point…" : preview?.Problem;
         MoveUpCommand.NotifyCanExecuteChanged();
         MoveDownCommand.NotifyCanExecuteChanged();
         ResetPlanCommand.NotifyCanExecuteChanged();
@@ -294,8 +311,17 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
     private async Task StartAsync()
     {
         if (Repository is not { Branch: { } branch } repository || _range is not { } range || Preview is not { CanStart: true } preview) return;
-        if (!await SaveAsync()) { Status = "Nothing was rebased: the open files were not saved."; return; }
+        if (host.RebaseBlockedReason is { } blocked) { Problem = blocked; return; }
+        // The plan is taken as it is when Start is pressed; saving can wait on the user, and the form can change meanwhile.
         var request = new RebasePlanRequest(repository.Root, branch, range, Steps(), Autostash && IsDirty);
+        var version = _loadVersion;
+        if (!await SaveAsync()) { Status = "Nothing was rebased: the open files were not saved."; return; }
+        if (version != _loadVersion || !ReferenceEquals(range, _range) || !ReferenceEquals(repository, Repository))
+        {
+            Status = "Nothing was rebased: the starting point changed while the files were being saved. Check the plan and start again.";
+            return;
+        }
+        if (host.RebaseBlockedReason is { } nowBlocked) { Problem = nowBlocked; return; }
         _running = preview;
         await OperateAsync("Rebasing…", token => runner.StartAsync(request, token), branch);
     }

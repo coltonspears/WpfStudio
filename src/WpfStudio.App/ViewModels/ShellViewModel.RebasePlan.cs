@@ -41,6 +41,14 @@ public sealed partial class ShellViewModel : IRebasePlanHost
 
     Task<bool> IRebasePlanHost.SaveBeforeRebaseAsync() => ((IWorkspaceMutationHost)this).SaveBeforeMutationAsync();
 
+    /// <summary>
+    /// A rebase rewrites the working tree and the branch, so it waits for the Git pane and the package manager, as they wait for
+    /// each other. The other way round, a running rebase makes <see cref="IWorkspaceMutationHost.SaveBeforeMutationAsync"/> refuse,
+    /// which every Git or package action that changes files asks first.
+    /// </summary>
+    string? IRebasePlanHost.RebaseBlockedReason =>
+        Features.Git.IsBusy ? "Wait for the Git operation to finish." : Features.Packages.IsBusy ? "Wait for the package operation to finish." : null;
+
     void IRebasePlanHost.RebasePlanChangedRepository()
     {
         var git = Features.Git;

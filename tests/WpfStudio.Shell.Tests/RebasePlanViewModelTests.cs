@@ -18,7 +18,9 @@ public sealed class RebasePlanViewModelTests
         public string? RebasePlanWorkspacePath { get; set; } = @"C:\Repo\App.sln";
         public int Changes, ConflictsShown;
         public string Reported = "";
-        public Task<bool> SaveBeforeRebaseAsync() => Task.FromResult(true);
+        public Func<Task<bool>>? Save;
+        public string? RebaseBlockedReason { get; set; }
+        public Task<bool> SaveBeforeRebaseAsync() => Save?.Invoke() ?? Task.FromResult(true);
         public void RebasePlanChangedRepository() => Changes++;
         public void ShowRebaseConflicts() => ConflictsShown++;
         public void ReportRebaseStatus(string text) => Reported = text;
@@ -34,13 +36,15 @@ public sealed class RebasePlanViewModelTests
         public int LastCount;
         public readonly Queue<RebasePlanRunResult> Results = new();
         public readonly List<string> Calls = [];
+        /// <summary>When set, answers the range reads instead of <see cref="Range"/>, so a test can hold one back.</summary>
+        public Func<RebasePlanOnto, int, Task<RebasePlanRange>>? ReadRange;
 
         public Task<RebasePlanRepository> ReadRepositoryAsync(string path, CancellationToken cancellationToken = default) => Task.FromResult(Repository with { InProgress = CurrentStop });
         public Task<RebasePlanRange> ReadRangeAsync(string root, RebasePlanOnto onto, int lastCount, CancellationToken cancellationToken = default)
         {
             LastOnto = onto;
             LastCount = lastCount;
-            return Task.FromResult(Range);
+            return ReadRange?.Invoke(onto, lastCount) ?? Task.FromResult(Range);
         }
         public Task<RebasePlanRunResult> StartAsync(RebasePlanRequest request, CancellationToken cancellationToken = default) { Started = request; return Next(); }
         public Task<RebasePlanRunResult> ContinueAsync(string root, CancellationToken cancellationToken = default) { Calls.Add("continue"); return Next(); }
@@ -329,6 +333,99 @@ public sealed class RebasePlanViewModelTests
         Assert.Equal("The branch has changed since the plan was made.", refused.Error);
         Assert.True(refused.CanPlan);
         Assert.False(refused.CanUndo);
+    }
+
+    private static readonly RebasePlanRange MainRange = new("HEAD", "MAIN", true, [Two, Four], false);
+
+    [Fact]
+    public async Task StartIsOffFromAChangeOfStartingPointUntilItsCommitsAreRead()
+    {
+        var (form, runner, _) = await OpenAsync();
+        form.Rows[3].Action = A.Drop;
+        Assert.True(form.StartCommand.CanExecute(null));
+
+        var read = new TaskCompletionSource<RebasePlanRange>();
+        runner.ReadRange = (_, _) => read.Task;
+        form.Onto = form.OntoChoices[1];
+        Assert.False(form.StartCommand.CanExecute(null));
+        Assert.Equal("Reading the commits for this starting point…", form.Problem);
+        // Pressed anyway (a key binding, or a click that raced the button turning off): the old plan does not run.
+        await form.StartCommand.ExecuteAsync(null);
+        Assert.Null(runner.Started);
+
+        read.SetResult(MainRange);
+        Assert.Equal([Two, Four], form.Rows.Select(row => row.Commit));
+        Assert.Equal("The plan does not change anything yet. Choose an action or move a commit.", form.Problem);
+
+        // The same for the number of commits.
+        form.Onto = form.OntoChoices[^1];
+        form.Rows[1].Action = A.Drop;
+        Assert.True(form.StartCommand.CanExecute(null));
+        var last = new TaskCompletionSource<RebasePlanRange>();
+        runner.ReadRange = (_, _) => last.Task;
+        form.LastCount = 3;
+        Assert.False(form.StartCommand.CanExecute(null));
+        await form.StartCommand.ExecuteAsync(null);
+        Assert.Null(runner.Started);
+    }
+
+    [Fact]
+    public async Task AReadThatFinishesAfterANewerChoiceIsDropped()
+    {
+        var (form, runner, _) = await OpenAsync();
+        var first = new TaskCompletionSource<RebasePlanRange>();
+        var second = new TaskCompletionSource<RebasePlanRange>();
+        var reads = new Queue<TaskCompletionSource<RebasePlanRange>>([first, second]);
+        runner.ReadRange = (_, _) => reads.Dequeue().Task;
+        form.Onto = form.OntoChoices[1];
+        form.Onto = form.OntoChoices[2];
+
+        second.SetResult(MainRange);
+        first.SetResult(new("HEAD", "BASE", true, [One, Two, Three, Four], false));
+        Assert.Equal([Two, Four], form.Rows.Select(row => row.Commit));
+        form.Rows[1].Action = A.Drop;
+        await form.StartCommand.ExecuteAsync(null);
+        Assert.Same(MainRange, runner.Started!.Range);
+    }
+
+    [Fact]
+    public async Task AStartingPointChangedWhileSavingCancelsTheStart()
+    {
+        var (form, runner, host) = await OpenAsync();
+        form.Rows[3].Action = A.Drop;
+        host.Save = () =>
+        {
+            runner.ReadRange = (_, _) => Task.FromResult(MainRange);
+            form.Onto = form.OntoChoices[1];
+            return Task.FromResult(true);
+        };
+        await form.StartCommand.ExecuteAsync(null);
+        Assert.Null(runner.Started);
+        Assert.Equal("Nothing was rebased: the starting point changed while the files were being saved. Check the plan and start again.", form.Status);
+        Assert.Equal([Two, Four], form.Rows.Select(row => row.Commit));
+    }
+
+    [Fact]
+    public async Task ARebaseWaitsForAGitOrPackageOperation()
+    {
+        var (form, runner, host) = await OpenAsync();
+        form.Rows[3].Action = A.Drop;
+        host.RebaseBlockedReason = "Wait for the package operation to finish.";
+        await form.StartCommand.ExecuteAsync(null);
+        Assert.Null(runner.Started);
+        Assert.Equal("Wait for the package operation to finish.", form.Problem);
+
+        // One that starts while the files are being saved is caught too.
+        host.RebaseBlockedReason = null;
+        host.Save = () => { host.RebaseBlockedReason = "Wait for the Git operation to finish."; return Task.FromResult(true); };
+        await form.StartCommand.ExecuteAsync(null);
+        Assert.Null(runner.Started);
+        Assert.Equal("Wait for the Git operation to finish.", form.Problem);
+
+        host.RebaseBlockedReason = null;
+        host.Save = null;
+        await form.StartCommand.ExecuteAsync(null);
+        Assert.NotNull(runner.Started);
     }
 
     private sealed class RefusingRunner(FakeRunner inner) : IRebasePlanRunner

@@ -156,6 +156,7 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     async Task<bool> IWorkspaceMutationHost.SaveBeforeMutationAsync()
     {
         if (IsBusy || IsPreviewOpen || Debugger.IsActive) throw new InvalidOperationException("Finish the current build, debug session, or change preview before modifying the workspace.");
+        if (_rebasePlan?.IsBusy == true) throw new InvalidOperationException("Wait for the rebase to finish.");
         return await SaveAllDocumentsAsync();
     }
     Task IWorkspaceMutationHost.WorkspaceChangedAsync() => WorkspaceMutatedAsync();
