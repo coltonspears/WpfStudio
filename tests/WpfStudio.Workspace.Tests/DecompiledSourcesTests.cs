@@ -148,6 +148,30 @@ public sealed class DecompiledSourcesTests : IDisposable
     }
 
     [Fact]
+    public void APackagesWindowsRuntimeAssetIsPreferredToItsGenericLibrary()
+    {
+        const string reference = "[assembly: System.Runtime.CompilerServices.ReferenceAssembly]\nnamespace Lib; public class Thing { }";
+        const string generic = "namespace Lib; public class Thing { public int Value() => throw new System.PlatformNotSupportedException(); }";
+        const string windows = "namespace Lib; public class Thing { public int Value() => 42; }";
+        // The compile asset is the generic library itself, with a Windows asset that replaces it at run time.
+        var (libOnly, _) = Compile("packages/one/1.0.0/lib/net10.0/Lib.dll", generic, "Lib");
+        Compile("packages/one/1.0.0/runtimes/unix/lib/net10.0/Lib.dll", generic, "Lib");
+        var (oneWindows, _) = Compile("packages/one/1.0.0/runtimes/win/lib/net10.0/Lib.dll", windows, "Lib");
+        Assert.Equal(oneWindows, ImplementationAssemblies.Resolve(libOnly));
+        // A reference assembly with a generic library and a Windows asset for another framework.
+        var (refOnly, _) = Compile("packages/two/1.0.0/ref/net10.0/Lib.dll", reference, "Lib");
+        Compile("packages/two/1.0.0/lib/net10.0/Lib.dll", generic, "Lib");
+        Compile("packages/two/1.0.0/runtimes/win-arm64/lib/net8.0/Lib.dll", windows, "Lib");
+        var (twoWindows, _) = Compile("packages/two/1.0.0/runtimes/win/lib/net8.0/Lib.dll", windows, "Lib");
+        Compile("packages/two/1.0.0/runtimes/win/lib/netstandard2.0/Lib.dll", generic, "Lib");
+        Assert.Equal(twoWindows, ImplementationAssemblies.Resolve(refOnly));
+        // Only other operating systems' assets: the generic library stays.
+        var (three, _) = Compile("packages/three/1.0.0/lib/net10.0/Lib.dll", generic, "Lib");
+        Compile("packages/three/1.0.0/runtimes/linux/lib/net10.0/Lib.dll", windows, "Lib");
+        Assert.Equal(three, ImplementationAssemblies.Resolve(three));
+    }
+
+    [Fact]
     public async Task ASecondRequestUsesTheCachedFile()
     {
         var (path, _) = Compile("bin/Sample.dll", WidgetSource);

@@ -14,13 +14,19 @@ internal static class ImplementationAssemblies
 {
     private static readonly ConcurrentDictionary<string, string?> Found = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The implementation of a reference assembly, or the assembly itself when it is not one; null when none was found.</summary>
+    /// <summary>
+    /// The assembly the application runs for a compile-time reference: the implementation of a reference assembly, a package's Windows
+    /// runtime asset in place of its generic library, or else the assembly itself. Null for a reference assembly with no implementation found.
+    /// </summary>
     public static string? Resolve(string path)
     {
         path = Path.GetFullPath(path);
-        if (!IsReferenceAssembly(path)) return path;
-        return Found.GetOrAdd(path, static reference => Candidates(reference).FirstOrDefault(candidate => File.Exists(candidate)
-            && SameName(reference, candidate) && !IsReferenceAssembly(candidate)));
+        return Found.GetOrAdd(path, static compiled =>
+        {
+            bool reference = IsReferenceAssembly(compiled);
+            return Candidates(compiled).FirstOrDefault(candidate => File.Exists(candidate) && SameName(compiled, candidate) && !IsReferenceAssembly(candidate))
+                ?? (reference ? null : compiled);
+        });
     }
 
     /// <summary>Whether the assembly carries <c>ReferenceAssemblyAttribute</c>, which compilers put on assemblies built without bodies.</summary>
@@ -63,16 +69,20 @@ internal static class ImplementationAssemblies
             if (Path.GetDirectoryName(folder) is { } beside) yield return Path.Combine(beside, file);
             yield break;
         }
-        // packs/Name.Ref/1.2.3/ref/tfm/A.dll, or the same pack restored as a package: name.ref/1.2.3/ref/tfm/A.dll.
+        // packs/Name.Ref/1.2.3/ref/tfm/A.dll, or the same pack restored as a package: name.ref/1.2.3/ref/tfm/A.dll. A package's
+        // compile asset can also be its lib/tfm/A.dll, which a runtimes/<rid>/lib asset replaces when the application runs.
         var tfm = Path.GetFileName(folder);
-        var refFolder = Path.GetDirectoryName(folder);
-        if (refFolder is null || !Path.GetFileName(refFolder).Equals("ref", StringComparison.OrdinalIgnoreCase)) yield break;
-        var versionFolder = Path.GetDirectoryName(refFolder);
+        var assetFolder = Path.GetDirectoryName(folder);
+        if (assetFolder is null) yield break;
+        var kind = Path.GetFileName(assetFolder);
+        bool isReference = kind.Equals("ref", StringComparison.OrdinalIgnoreCase);
+        if (!isReference && !kind.Equals("lib", StringComparison.OrdinalIgnoreCase)) yield break;
+        var versionFolder = Path.GetDirectoryName(assetFolder);
         var idFolder = versionFolder is null ? null : Path.GetDirectoryName(versionFolder);
         if (versionFolder is null || idFolder is null) yield break;
         var id = Path.GetFileName(idFolder);
         var version = Path.GetFileName(versionFolder);
-        if (id.EndsWith(".Ref", StringComparison.OrdinalIgnoreCase))
+        if (isReference && id.EndsWith(".Ref", StringComparison.OrdinalIgnoreCase))
         {
             var runtime = id[..^4];
             var roots = new List<string>();
@@ -82,19 +92,54 @@ internal static class ImplementationAssemblies
             foreach (var candidate in SharedRuntimeCandidates(root, runtime, version, file)) yield return candidate;
             yield break;
         }
-        // A package: lib/tfm, then the runtime-specific assets, then any other framework's lib folder, newest first.
+        // A package: its Windows runtime asset first, because a WPF application runs on Windows and NuGet copies that asset over the
+        // generic one; then, for a reference assembly, lib/tfm and any other framework's lib folder, newest first. The project's own
+        // RuntimeIdentifier is not consulted: any win RID's asset is preferred, "win" itself, then win-x64, then the others by name.
+        foreach (var candidate in WindowsRuntimeAssets(versionFolder, tfm, file)) yield return candidate;
+        if (!isReference) yield break;
         yield return Path.Combine(versionFolder, "lib", tfm, file);
-        var runtimes = Path.Combine(versionFolder, "runtimes");
-        if (Directory.Exists(runtimes))
-        {
-            var preferred = OperatingSystem.IsWindows() ? "win" : "unix";
-            foreach (var rid in Directory.EnumerateDirectories(runtimes).OrderBy(rid => Path.GetFileName(rid).StartsWith(preferred, StringComparison.OrdinalIgnoreCase) ? 0 : 1))
-                yield return Path.Combine(rid, "lib", tfm, file);
-        }
         var lib = Path.Combine(versionFolder, "lib");
         if (Directory.Exists(lib))
-            foreach (var other in Directory.EnumerateDirectories(lib).OrderByDescending(Path.GetFileName, StringComparer.OrdinalIgnoreCase))
+            foreach (var other in Directory.EnumerateDirectories(lib).OrderByDescending(FrameworkRank))
                 yield return Path.Combine(other, file);
+    }
+
+    /// <summary>
+    /// <c>runtimes/win*/lib/&lt;tfm&gt;/A.dll</c> of a package, for the compile asset's framework first and then the others, newest first
+    /// (.NET before .NET Standard). Assets of other operating systems are never chosen.
+    /// </summary>
+    private static IEnumerable<string> WindowsRuntimeAssets(string versionFolder, string tfm, string file)
+    {
+        var runtimes = Path.Combine(versionFolder, "runtimes");
+        if (!Directory.Exists(runtimes)) yield break;
+        var windows = Directory.EnumerateDirectories(runtimes)
+            .Where(rid => Path.GetFileName(rid) is var name && (name.Equals("win", StringComparison.OrdinalIgnoreCase) || name.StartsWith("win-", StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith("win7", StringComparison.OrdinalIgnoreCase) || name.StartsWith("win8", StringComparison.OrdinalIgnoreCase) || name.StartsWith("win10", StringComparison.OrdinalIgnoreCase)))
+            .OrderBy(rid => Path.GetFileName(rid) switch
+            {
+                var name when name.Equals("win", StringComparison.OrdinalIgnoreCase) => 0,
+                var name when name.Equals("win-x64", StringComparison.OrdinalIgnoreCase) => 1,
+                _ => 2
+            }).ThenBy(rid => Path.GetFileName(rid), StringComparer.OrdinalIgnoreCase).ToArray();
+        foreach (var rid in windows) yield return Path.Combine(rid, "lib", tfm, file);
+        foreach (var rid in windows)
+        {
+            var lib = Path.Combine(rid, "lib");
+            if (!Directory.Exists(lib)) continue;
+            foreach (var other in Directory.EnumerateDirectories(lib).Where(other => !Path.GetFileName(other).Equals(tfm, StringComparison.OrdinalIgnoreCase)).OrderByDescending(FrameworkRank))
+                yield return Path.Combine(other, file);
+        }
+    }
+
+    /// <summary>Orders framework folders newest first: net5.0 and later and netcoreapp above netstandard, above anything else.</summary>
+    private static (int Family, System.Version Version) FrameworkRank(string folder)
+    {
+        var name = Path.GetFileName(folder).ToLowerInvariant();
+        static System.Version Parse(string text) => System.Version.TryParse(text.Contains('.') ? text : text + ".0", out var parsed) ? parsed : new System.Version();
+        if (name.StartsWith("netstandard", StringComparison.Ordinal)) return (1, Parse(name["netstandard".Length..]));
+        if (name.StartsWith("netcoreapp", StringComparison.Ordinal)) return (2, Parse(name["netcoreapp".Length..]));
+        if (name.StartsWith("net", StringComparison.Ordinal) && name.Length > 3 && char.IsDigit(name[3]) && name.Contains('.')) return (2, Parse(name[3..].Split('-')[0]));
+        return (0, new System.Version());
     }
 
     private static IEnumerable<string> SharedRuntimeCandidates(string root, string runtime, string version, string file)
