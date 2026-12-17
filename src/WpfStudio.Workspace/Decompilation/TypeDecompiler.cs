@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using ICSharpCode.Decompiler;
@@ -39,12 +40,26 @@ internal static class TypeDecompiler
     /// </summary>
     public static DecompilationSource? Locate(string referencePath, string typeName, IEnumerable<string> searchDirectories)
     {
+        // Every Go to definition into an assembly asks this before anything else, so the answer is kept while the reference is unchanged.
+        var key = (Path.GetFullPath(referencePath), File.GetLastWriteTimeUtc(referencePath), typeName);
+        if (Located.TryGetValue(key, out var known) && (known is null || File.GetLastWriteTimeUtc(known.Source.AssemblyPath) == known.Written)) return known?.Source;
+        var source = Find(referencePath, typeName, searchDirectories);
+        if (Located.Count > 4096) Located.Clear();
+        Located[key] = source is null ? null : new(source, File.GetLastWriteTimeUtc(source.AssemblyPath));
+        return source;
+    }
+
+    private sealed record LocatedSource(DecompilationSource Source, DateTime Written);
+    private static readonly ConcurrentDictionary<(string Path, DateTime Written, string Type), LocatedSource?> Located = new();
+
+    private static DecompilationSource? Find(string referencePath, string typeName, IEnumerable<string> searchDirectories)
+    {
         var implementation = ImplementationAssemblies.Resolve(referencePath);
         var path = implementation ?? Path.GetFullPath(referencePath);
         var name = new FullTypeName(typeName);
         for (int forwards = 0; forwards < MaximumForwards; forwards++)
         {
-            using var file = Open(path);
+            using var file = Open(path, PEStreamOptions.PrefetchMetadata);
             if (!file.GetTypeDefinition(name.TopLevelTypeName).IsNil)
             {
                 var reader = file.Metadata;
@@ -86,7 +101,7 @@ internal static class TypeDecompiler
     }
 
     // Read whole and closed at once: a referenced assembly in a project's output folder must stay free for the next build.
-    private static PEFile Open(string path) => new(path, PEStreamOptions.PrefetchEntireImage, MetadataReaderOptions.None);
+    private static PEFile Open(string path, PEStreamOptions options = PEStreamOptions.PrefetchEntireImage) => new(path, options, MetadataReaderOptions.None);
 
     private static UniversalAssemblyResolver Resolver(string path, MetadataFile file, IEnumerable<string> searchDirectories)
     {
