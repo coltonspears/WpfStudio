@@ -140,6 +140,7 @@ public sealed partial class BuildService
 
     private static async Task<BuildResult> RunProcessAsync(ProcessStartInfo start, BuildOutput output, CancellationToken cancellationToken)
     {
+        if (PrepareProcess(start, cancellationToken) is { } substitute) return await RunSubstituteAsync(substitute, start, output, cancellationToken).ConfigureAwait(false);
         using var process = new Process { StartInfo = start, EnableRaisingEvents = true };
         cancellationToken.ThrowIfCancellationRequested();
         if (!process.Start()) throw new InvalidOperationException($"Could not start {Path.GetFileName(start.FileName)}.");
