@@ -3,6 +3,7 @@ using System.Text;
 using WpfStudio.App.Features.WpfExplorer;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Documents;
+using WpfStudio.Workspace.Xaml;
 
 namespace WpfStudio.Shell.Tests;
 
@@ -43,11 +44,22 @@ public sealed class XamlCleanupViewModelTests
         public (string Path, int Line)? Navigated;
         public Task NavigateAsync(string path, int line, int column) { Navigated = (path, line); return Task.CompletedTask; }
         public string Current = Text;
-        public Task<string> ReadCurrentTextAsync(string path, CancellationToken token) => Task.FromResult(Current);
+        public Task<string> ReadCurrentTextAsync(string path, CancellationToken token) { ReadOutsideRelease |= !_releasing; return Task.FromResult(Current); }
+        /// <summary>Paths each Remove asked to release, and whether the reads and the review all ran inside that call.</summary>
+        public List<IReadOnlyList<string>> Released = [];
+        private bool _releasing;
+        public bool ReadOutsideRelease;
+        public async Task ReleasingOpenedFilesAsync(IReadOnlyList<string> paths, Func<Task> body)
+        {
+            Released.Add(paths);
+            _releasing = true;
+            try { await body(); }
+            finally { _releasing = false; }
+        }
         public IReadOnlyList<FileChange>? Reviewed;
         public string? Warnings;
         public bool Accept = true;
-        public Task<bool> ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string warnings) { Reviewed = changes; Warnings = warnings; return Task.FromResult(Accept); }
+        public Task<bool> ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string warnings) { ReadOutsideRelease |= !_releasing; Reviewed = changes; Warnings = warnings; return Task.FromResult(Accept); }
         public string? Copied;
         public bool CopyText(string text) { Copied = text; return true; }
         public Task<string?> PickExportPathAsync(string suggestedFileName) => Task.FromResult<string?>(null);
@@ -123,6 +135,9 @@ public sealed class XamlCleanupViewModelTests
         Assert.Equal(Text, change.Before);
         Assert.Equal("<ResourceDictionary>\n</ResourceDictionary>", change.After);
         Assert.Contains("Likely", host.Warnings);
+        Assert.Contains(XamlCleanupReport.Blind, host.Warnings);
+        Assert.Equal([Styles], Assert.Single(host.Released));
+        Assert.False(host.ReadOutsideRelease);
         Assert.Empty(cleanup.Items);
         Assert.True(cleanup.IsStale);
     }
@@ -135,6 +150,9 @@ public sealed class XamlCleanupViewModelTests
         await cleanup.RemoveCommand.ExecuteAsync(cleanup.Items.ToList());
         Assert.Null(host.Reviewed);
         Assert.Contains("changed since the analysis", host.Status);
+        // The file read for the check is released even though nothing was reviewed.
+        Assert.Equal([Styles], Assert.Single(host.Released));
+        Assert.False(host.ReadOutsideRelease);
         Assert.Equal(2, cleanup.Items.Count);
 
         host.Current = Text;
@@ -153,6 +171,11 @@ public sealed class XamlCleanupViewModelTests
         Assert.Equal("<ResourceDictionary>\n    <SolidColorBrush x:Key=\"Old\" Color=\"Red\"/>\n</ResourceDictionary>", Assert.Single(host.Reviewed!).After);
         Assert.Equal(2, cleanup.Items.Count);
         Assert.False(cleanup.IsStale);
+        Assert.Single(host.Released);
+        Assert.False(host.ReadOutsideRelease);
+        // A Certain removal still says what the analysis cannot see.
+        await cleanup.RemoveCommand.ExecuteAsync(new List<object> { cleanup.Items[0] });
+        Assert.Contains(XamlCleanupReport.Blind, host.Warnings);
     }
 
     [Fact]

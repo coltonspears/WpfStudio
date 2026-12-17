@@ -35,8 +35,9 @@ internal sealed class XamlCleanupSources
         return result;
     }
 
-    /// <summary>A resource key C# could look up or add: a whole literal, or a word in one.</summary>
-    public bool MentionsKey(string key) => _literals.Contains(key) || _words.Contains(key);
+    /// <summary>A resource key C# could look up or add: a whole literal, a word in one, or an identifier, since <c>nameof(Accent)</c>
+    /// and a constant of that name reach the key without spelling it in a string.</summary>
+    public bool MentionsKey(string key) => _literals.Contains(key) || _words.Contains(key) || _identifiers.Contains(key);
     /// <summary>A name C# could use: the generated field by identifier, or the element by a string.</summary>
     public bool MentionsName(string name) => _identifiers.Contains(name) || _words.Contains(name);
     /// <summary>A file name, such as "Dark.xaml", in any literal path, compared without case as URIs are.</summary>

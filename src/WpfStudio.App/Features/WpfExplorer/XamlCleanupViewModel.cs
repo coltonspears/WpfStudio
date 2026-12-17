@@ -27,6 +27,8 @@ public interface IXamlCleanupHost
     Task NavigateAsync(string path, int line, int column);
     /// <summary>The text the change review will compare against: the open buffer, or the file.</summary>
     Task<string> ReadCurrentTextAsync(string path, CancellationToken token);
+    /// <summary>Runs <paramref name="body"/>, then closes the files among <paramref name="paths"/> it opened that no editor kept.</summary>
+    Task ReleasingOpenedFilesAsync(IReadOnlyList<string> paths, Func<Task> body);
     /// <summary>Shows the change review and applies the changes when the user accepts them.</summary>
     Task<bool> ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string warnings);
     bool CopyText(string text);
@@ -191,19 +193,28 @@ public sealed partial class XamlCleanupViewModel : ObservableObject
         if (items.Count == 0) { host.ReportStatus("Select findings that can be removed: unused resources, identical duplicates, unused names and unused aliases."); return; }
         CheckStale();
         if (IsStale) { host.ReportStatus("XAML or C# changed since the analysis. Analyze again before removing anything."); return; }
-        var changes = new List<FileChange>();
-        foreach (var file in items.GroupBy(item => item.Finding.Path, StringComparer.OrdinalIgnoreCase))
+        bool applied = false;
+        // Reading a closed file opens it; whether the review is accepted, declined or refused, a file nobody kept open is closed
+        // again, so no hidden buffer outlives this command and later analyses read the file from disk.
+        await host.ReleasingOpenedFilesAsync([.. items.Select(item => item.Finding.Path).Distinct(StringComparer.OrdinalIgnoreCase)], async () =>
         {
-            var text = await host.ReadCurrentTextAsync(file.Key, host.Lifetime);
-            if (DocumentStore.Hash(Encoding.UTF8.GetBytes(text)) != file.First().Finding.TextHash)
-            { host.ReportStatus($"{Path.GetFileName(file.Key)} changed since the analysis. Analyze again before removing anything."); return; }
-            var after = XamlCleanupEdits.Apply(text, file.Select(item => (item.Finding.RemoveStart, item.Finding.RemoveLength)));
-            changes.Add(new(file.Key, text, after, Describe(file.ToList())));
-        }
-        int likely = items.Count(item => !item.IsCertain);
-        var warnings = likely == 0 ? "Each change removes markup nothing in the solution uses."
-            : $"{Count(likely, "removal")} {(likely == 1 ? "is" : "are")} only Likely to be unused: read each reason before applying. Resources and names can also be used from outside the solution, by keys built at run time, or by reflection.";
-        if (!await host.ReviewAndApplyAsync(items.Count == 1 ? $"Remove {items[0].Subject}" : $"Remove {items.Count} unused XAML items", changes, warnings)) return;
+            var changes = new List<FileChange>();
+            foreach (var file in items.GroupBy(item => item.Finding.Path, StringComparer.OrdinalIgnoreCase))
+            {
+                var text = await host.ReadCurrentTextAsync(file.Key, host.Lifetime);
+                if (DocumentStore.Hash(Encoding.UTF8.GetBytes(text)) != file.First().Finding.TextHash)
+                { host.ReportStatus($"{Path.GetFileName(file.Key)} changed since the analysis. Analyze again before removing anything."); return; }
+                var after = XamlCleanupEdits.Apply(text, file.Select(item => (item.Finding.RemoveStart, item.Finding.RemoveLength)));
+                changes.Add(new(file.Key, text, after, Describe(file.ToList())));
+            }
+            int likely = items.Count(item => !item.IsCertain);
+            // Even a Certain finding rests only on what the solution shows; the review always says what no analysis here can see.
+            var warnings = (likely == 0 ? "Nothing in the solution's XAML or C# uses what these changes remove."
+                : $"{Count(likely, "removal")} {(likely == 1 ? "is" : "are")} only Likely to be unused: read each reason before applying.")
+                + " " + XamlCleanupReport.Blind;
+            applied = await host.ReviewAndApplyAsync(items.Count == 1 ? $"Remove {items[0].Subject}" : $"Remove {items.Count} unused XAML items", changes, warnings);
+        });
+        if (!applied) return;
         foreach (var item in items) _all.Remove(item);
         IsStale = true;
         RefreshItems();

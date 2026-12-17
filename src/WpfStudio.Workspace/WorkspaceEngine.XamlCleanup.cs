@@ -61,6 +61,12 @@ public sealed partial class WorkspaceEngine
             }
         }
 
+        // XAML in a project folder that no item includes (loaded by XamlReader from an embedded resource or a path) is never read,
+        // so whatever it uses is not seen and nothing may be called certainly unused.
+        int loose = LooseXaml(projects.Select(item => Path.GetDirectoryName(item.Project.FilePath!)!), owners.Keys, cancellationToken);
+        if (loose > 0) limits.Add(loose == 1 ? "1 XAML file in a project folder belongs to no project item, so what it uses is not seen"
+            : $"{loose} XAML files in project folders belong to no project item, so what they use is not seen");
+
         var overlays = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var overlay in request.Overlays ?? []) overlays[Path.GetFullPath(overlay.Path)] = overlay.Text;
         var texts = new ConcurrentDictionary<string, DiskText>(StringComparer.OrdinalIgnoreCase);
@@ -93,6 +99,26 @@ public sealed partial class WorkspaceEngine
         var unread = files.Count(file => file.Text is null);
         if (unread > 0) limits.Insert(0, unread == 1 ? "1 XAML file could not be read" : $"{unread} XAML files could not be read");
         return new(request.Generation, true, findings, files.Length, models.Length, clock.ElapsedMilliseconds, truncated, limits);
+
+        static int LooseXaml(IEnumerable<string> folders, ICollection<string> owned, CancellationToken token)
+        {
+            var loose = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint };
+            foreach (var folder in folders.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (!Directory.Exists(folder)) continue;
+                foreach (var path in Directory.EnumerateFiles(folder, "*.xaml", options))
+                {
+                    token.ThrowIfCancellationRequested();
+                    var parts = Path.GetRelativePath(folder, path).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                    // Build output holds copies and generated files, not sources.
+                    if (parts.Any(part => part.Equals("bin", StringComparison.OrdinalIgnoreCase) || part.Equals("obj", StringComparison.OrdinalIgnoreCase) || part.StartsWith('.'))) continue;
+                    var full = Path.GetFullPath(path);
+                    if (!owned.Contains(full)) loose.Add(full);
+                }
+            }
+            return loose.Count;
+        }
 
         static string DisplayName(Project project)
         {

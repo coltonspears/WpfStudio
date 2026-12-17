@@ -213,6 +213,67 @@ public sealed class XamlCleanupAnalyzerTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void AKeyCodeReachesByIdentifierIsNotReported()
+    {
+        var app = Application("<SolidColorBrush x:Key=\"AccentBrush\" Color=\"Red\"/>");
+        Assert.Empty(Unused(Analyze([Exe()], [app], "static class Keys { public const string AccentBrush = nameof(AccentBrush); }",
+            "class A { object F() => FindResource(Keys.AccentBrush); }")));
+    }
+
+    private const string BrushesThenTheme = "<ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source=\"Brushes.xaml\"/><ResourceDictionary Source=\"Theme.xaml\"/>"
+        + "</ResourceDictionary.MergedDictionaries></ResourceDictionary>";
+
+    private static XamlCleanupFinding HiddenAccent(IEnumerable<XamlCleanupFile> extra, string[] limits, params string[] code) =>
+        Assert.Single(Of(XamlCleanupAnalyzer.Analyze(new([Exe()],
+        [
+            Application(BrushesThenTheme),
+            Dictionary("App", "Brushes.xaml", "<SolidColorBrush x:Key=\"Accent\" Color=\"Red\"/>"),
+            Dictionary("App", "Theme.xaml", "<SolidColorBrush x:Key=\"Accent\" Color=\"Red\"/>"),
+            Window("", "<Button Background=\"{StaticResource Accent}\"/>"),
+            .. extra,
+        ], XamlCleanupSources.Read(code, default), limits), default).Findings, XamlCleanupKinds.DuplicateKey));
+
+    [Fact]
+    public void AHiddenCopyIsOnlyRemovableWhenTheAnalysisSawEveryUse()
+    {
+        var seen = HiddenAccent([], []);
+        Assert.Equal(("Certain", true), (seen.Confidence, seen.RemoveStart >= 0));
+        Assert.EndsWith("Brushes.xaml", seen.Path);
+
+        var blind = new[]
+        {
+            HiddenAccent([], ["Popup could not be evaluated, so its XAML is not included"]),
+            HiddenAccent([Xaml("App", "Popup.xaml", "<Window><Window.Resources><ResourceDictionary Source=\"Brushes.xaml\"/></Window.Resources>")], []),
+            HiddenAccent([], [], "class Themes { Uri Brushes = new(\"Brushes.xaml\", UriKind.Relative); }"),
+            HiddenAccent([], [], "class A { object F() => FindResource(\"Accent\"); }"),
+        };
+        Assert.All(blind, finding =>
+        {
+            Assert.Equal("Likely", finding.Confidence);
+            Assert.Equal(-1, finding.RemoveStart);
+            Assert.Contains("Not certain:", finding.Reason);
+        });
+    }
+
+    [Fact]
+    public void NothingTheAnalysisCannotFullySeeIsOfferedForRemoval()
+    {
+        // An unused resource that is only Likely, because of what the analysis could not see, has no removal.
+        var library = Assert.Single(Of(Analyze([Exe(), Library("Controls")], [Application(""), Dictionary("Controls", "Colors.xaml", "<SolidColorBrush x:Key=\"Spare\" Color=\"Red\"/>"),
+            Window("<ResourceDictionary Source=\"pack://application:,,,/Controls;component/Colors.xaml\"/>", "")]), XamlCleanupKinds.UnusedResource));
+        Assert.Equal(("Likely", -1), (library.Confidence, library.RemoveStart));
+        var unread = Assert.Single(Of(Analyze(Application("<SolidColorBrush x:Key=\"Spare\" Color=\"Red\"/>"), Xaml("App", "Locked.xaml", null)), XamlCleanupKinds.UnusedResource));
+        Assert.Equal(-1, unread.RemoveStart);
+
+        // A name is removable only when every file was read, and a template part is left to the control that looks it up.
+        var window = Window("", "<StackPanel x:Name=\"Spare\"><ContentControl><ContentControl.Template><ControlTemplate><Border x:Name=\"Thumb\"/></ControlTemplate></ContentControl.Template></ContentControl></StackPanel>");
+        var name = Assert.Single(Of(Analyze(window), XamlCleanupKinds.UnusedName));
+        Assert.Equal("Spare", name.Subject);
+        Assert.True(name.RemoveStart >= 0);
+        Assert.Equal(-1, Assert.Single(Of(Analyze(window, Xaml("App", "Locked.xaml", null)), XamlCleanupKinds.UnusedName)).RemoveStart);
+    }
+
+    [Fact]
     public void ReportsNamesNothingRefersTo()
     {
         var findings = Analyze([Exe()],

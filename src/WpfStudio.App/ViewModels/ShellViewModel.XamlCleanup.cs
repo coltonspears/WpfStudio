@@ -47,6 +47,7 @@ public sealed partial class ShellViewModel : IXamlCleanupHost
     Task<XamlCleanupResult> IXamlCleanupHost.AnalyzeXamlCleanupAsync(XamlCleanupRequest request, CancellationToken token) => _workspace.AnalyzeXamlCleanupAsync(request, token);
     Task IXamlCleanupHost.NavigateAsync(string path, int line, int column) => NavigateAsync(path, line, column);
     async Task<string> IXamlCleanupHost.ReadCurrentTextAsync(string path, CancellationToken token) => (_store.Find(path) ?? await _store.OpenAsync(path, token)).Content;
+    Task IXamlCleanupHost.ReleasingOpenedFilesAsync(IReadOnlyList<string> paths, Func<Task> body) => _verifiedEdits.ReleasingOpenedTargetsAsync(paths, body);
     async Task<bool> IXamlCleanupHost.ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string warnings)
     {
         if (!await PreviewAsync(title, changes, warnings)) return false;
