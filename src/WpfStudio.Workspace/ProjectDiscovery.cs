@@ -9,19 +9,14 @@ public static partial class ProjectDiscovery
 {
     private static readonly string[] FileItemTypes = ["Compile", "Page", "ApplicationDefinition", "Resource", "Content", "None"];
 
+    /// <summary>
+    /// The C# projects a workspace file names: the project itself, the ones its solution lists, or the ones a solution filter
+    /// picks out of its solution. <see cref="ReadLayout"/> also gives the projects a filter leaves out.
+    /// </summary>
     public static IReadOnlyList<string> GetProjectPaths(string workspacePath)
     {
-        workspacePath = System.IO.Path.GetFullPath(workspacePath);
-        var directory = System.IO.Path.GetDirectoryName(workspacePath)!;
-        if (workspacePath.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)) return [workspacePath];
-        if (workspacePath.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase))
-            return XDocument.Load(workspacePath).Descendants().Where(e => e.Name.LocalName == "Project")
-                .Select(e => (string?)e.Attribute("Path")).OfType<string>()
-                .Where(p => p.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
-                .Select(p => System.IO.Path.GetFullPath(p.Replace('\\', System.IO.Path.DirectorySeparatorChar), directory)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        if (workspacePath.EndsWith(".sln", StringComparison.OrdinalIgnoreCase))
-            return SolutionProjectRegex().Matches(File.ReadAllText(workspacePath)).Select(m => System.IO.Path.GetFullPath(m.Groups[1].Value.Replace('\\', System.IO.Path.DirectorySeparatorChar), directory)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        throw new ArgumentException("Open a .sln, .slnx, or .csproj file.", nameof(workspacePath));
+        var layout = ReadLayout(workspacePath);
+        return layout.Chosen ?? layout.Projects.Select(project => project.Path).ToArray();
     }
 
     /// <summary>
@@ -142,6 +137,8 @@ public static partial class ProjectDiscovery
     {
         try
         {
+            // A solution filter has the configurations of the solution it points at.
+            if (IsSolutionFilter(workspacePath)) workspacePath = ReadSolutionFilter(System.IO.Path.GetFullPath(workspacePath)).SolutionPath;
             if (workspacePath.EndsWith(".sln", StringComparison.OrdinalIgnoreCase))
             {
                 var match = Regex.Match(File.ReadAllText(workspacePath), @"GlobalSection\(SolutionConfigurationPlatforms\)[^\r\n]*\r?\n(?<entries>.*?)EndGlobalSection", RegexOptions.Singleline);
@@ -153,7 +150,7 @@ public static partial class ProjectDiscovery
                 return xml.Descendants().Where(element => element.Name.LocalName == "BuildType").Select(element => (string?)element.Attribute("Name")).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             return xml.Descendants().Where(element => element.Name.LocalName == "Configurations").SelectMany(element => element.Value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Where(name => !name.Contains("$(", StringComparison.Ordinal)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         }
-        catch (Exception exception) when (exception is IOException or System.Xml.XmlException) { return []; }
+        catch (Exception exception) when (exception is IOException or System.Xml.XmlException or InvalidDataException) { return []; }
     }
 
     internal sealed record EvaluatedXamlResource(string Path, string? ResourcePath, string Kind, string? Status);

@@ -1,8 +1,20 @@
 namespace WpfStudio.Contracts;
 
-/// <summary><paramref name="UseCache"/> starts from the project model saved by the last full load; call RefreshAsync afterwards.</summary>
-public sealed record LoadWorkspaceRequest(string Path, string Configuration = "Debug", string? TargetFramework = null, bool UseCache = false);
-public sealed record WorkspaceSnapshot(string Path, string SdkVersion, IReadOnlyList<WorkspaceProject> Projects, IReadOnlyList<WorkspaceIssue> Issues, IReadOnlyList<string>? Configurations = null, bool Cached = false);
+/// <summary>
+/// <paramref name="UseCache"/> starts from the project model saved by the last full load; call RefreshAsync afterwards.
+/// <paramref name="Projects"/> are the project files of a solution to load, each with the projects it references; the rest of the
+/// solution is neither evaluated nor opened. Null loads everything <paramref name="Path"/> names, which for a solution filter
+/// (.slnf) is what the filter lists.
+/// </summary>
+public sealed record LoadWorkspaceRequest(string Path, string Configuration = "Debug", string? TargetFramework = null, bool UseCache = false,
+    IReadOnlyList<string>? Projects = null);
+/// <summary>
+/// <paramref name="SolutionPath"/> is the solution file behind <paramref name="Path"/>: that file itself, or the solution a solution
+/// filter points at; null for a project opened on its own. <paramref name="SolutionProjects"/> are all the project files that solution
+/// lists, loaded or not, so that the ones left out can still be shown and loaded.
+/// </summary>
+public sealed record WorkspaceSnapshot(string Path, string SdkVersion, IReadOnlyList<WorkspaceProject> Projects, IReadOnlyList<WorkspaceIssue> Issues, IReadOnlyList<string>? Configurations = null, bool Cached = false,
+    string? SolutionPath = null, IReadOnlyList<string>? SolutionProjects = null);
 /// <summary>
 /// <paramref name="IsSdkStyle"/> is false for a legacy project file, which only Visual Studio's MSBuild builds completely.
 /// <paramref name="TargetFrameworkMoniker"/> is the evaluated framework identity, such as <c>.NETFramework,Version=v4.8</c>;
@@ -179,9 +191,14 @@ public interface IWorkspaceRpc
 }
 
 public enum BuildOperation { Restore, Build, Rebuild, Clean, Run, Test }
-/// <summary><paramref name="SolutionPath"/> is the solution a project is built from; Visual Studio's MSBuild receives its folder as SolutionDir, as Visual Studio passes it.</summary>
+/// <summary>
+/// <paramref name="SolutionPath"/> is the solution a project is built from; Visual Studio's MSBuild receives its folder as SolutionDir, as Visual Studio passes it.
+/// <paramref name="NoDependencies"/> leaves the projects a project references alone: they are not built, cleaned or restored with it.
+/// <paramref name="Projects"/> are the project files of the solution at <paramref name="Path"/> to work on, for a solution only part of which is loaded; null is all of them.
+/// <paramref name="NoBuild"/> makes Run start what the last build produced.
+/// </summary>
 public sealed record BuildRequest(string Path, BuildOperation Operation = BuildOperation.Build, string Configuration = "Debug", string? TargetFramework = null, string? LaunchProfile = null, string? Arguments = null, bool XamlDebuggingInformation = false,
-    string? SolutionPath = null);
+    string? SolutionPath = null, bool NoDependencies = false, IReadOnlyList<string>? Projects = null, bool NoBuild = false);
 public sealed record BuildOutputEvent(string Text, bool IsError = false, WorkspaceDiagnostic? Diagnostic = null);
 public sealed record BuildResult(int ExitCode, bool Cancelled, IReadOnlyList<WorkspaceDiagnostic> Diagnostics);
 public sealed record LaunchProfile(string Name, string? CommandName, string? CommandLineArgs, string? WorkingDirectory, IReadOnlyDictionary<string, string> EnvironmentVariables, string? ExecutablePath = null);
