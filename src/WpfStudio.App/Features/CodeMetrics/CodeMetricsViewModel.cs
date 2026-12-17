@@ -433,8 +433,9 @@ public sealed partial class CodeMetricsViewModel(ICodeMetricHost host) : Observa
             CopyAsTextCommand.NotifyCanExecuteChanged(); SaveCsvCommand.NotifyCanExecuteChanged();
             return;
         }
-        if (_rankedFor == (period, _generation, level)) return;
+        // A read for another period still under way is stopped first, so its answer can never fill the table under this period.
         _history?.Cancel();
+        if (_rankedFor == (period, _generation, level)) return;
         using var cancel = _history = CancellationTokenSource.CreateLinkedTokenSource(host.Lifetime);
         long generation = _generation;
         try
@@ -444,6 +445,8 @@ public sealed partial class CodeMetricsViewModel(ICodeMetricHost host) : Observa
                 IsReadingHistory = true;
                 HotspotsMessage = null;
                 Hotspots.ReplaceAll([]);
+                // The table is empty now: whatever comes next ranks again, from a read kept for its period when there is one.
+                _rankedFor = null;
                 var read = await host.ReadChangeHistoryAsync(workspace, CodeMetricGitLog.Since(period, host.Now), cancel.Token);
                 if (cancel.IsCancellationRequested) return;
                 _read = read; _readFor = (period, workspace);

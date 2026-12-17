@@ -60,7 +60,14 @@ public sealed class CodeMetricsViewModelTests
         }
         public CodeMetricHistoryRead History = new(null, null, "This folder is not in a Git repository, so there is no change history to rank by.");
         public List<DateTimeOffset?> HistoryReads = [];
-        public Task<CodeMetricHistoryRead> ReadChangeHistoryAsync(string workspacePath, DateTimeOffset? since, CancellationToken token) { HistoryReads.Add(since); return Task.FromResult(History); }
+        /// <summary>When set, the next history read waits for it and, as a slow Git might, ignores being cancelled.</summary>
+        public TaskCompletionSource<CodeMetricHistoryRead>? HeldHistory;
+        public Task<CodeMetricHistoryRead> ReadChangeHistoryAsync(string workspacePath, DateTimeOffset? since, CancellationToken token)
+        {
+            HistoryReads.Add(since);
+            if (HeldHistory is { } held) { HeldHistory = null; return held.Task; }
+            return Task.FromResult(History);
+        }
         public (string Path, int Line, int Column)? Navigated;
         public Task NavigateAsync(string path, int line, int column) { Navigated = (path, line, column); return Task.CompletedTask; }
         public string? Copied;
@@ -272,6 +279,41 @@ public sealed class CodeMetricsViewModelTests
         Assert.StartsWith("Name\tKind\tComplexity\tChanges\tLast changed\tScore", host.Copied, StringComparison.Ordinal);
         await metrics.OpenRowCommand.ExecuteAsync(metrics.Hotspots[0]);
         Assert.Equal((OrderFile, 3, 14), host.Navigated);
+    }
+
+    [Fact]
+    public async Task GoingBackToAPeriodWhileAnotherIsStillReadShowsThatPeriodsRanking()
+    {
+        var twelveMonths = CodeMetricGitLog.Parse("\u001ea\u001f1765000000\0\nShop/Order.cs\0Shop/Cart.cs\0\u001eb\u001f1765100000\0\nShop/Order.cs\0");
+        var allTime = CodeMetricGitLog.Parse("\u001ec\u001f1600000000\0\nShop/Cart.cs\0\u001ed\u001f1600100000\0\nShop/Cart.cs\0\u001ee\u001f1600200000\0\nShop/Cart.cs\0");
+        var host = new Host { History = new(Folder, twelveMonths) };
+        var (metrics, _) = await CalculatedAsync(host);
+        var a = metrics.Period;
+        metrics.IsHotspotsTab = true;
+        (string, long)[] rankingOfA = [("Order.Save()", 40L), ("Cart.Add(Order)", 3L), ("Order.Total", 2L)];
+        Assert.Equal(rankingOfA, metrics.Hotspots.Select(row => (row.Name, row.Score)));
+
+        // B's read is held, A is chosen again before it answers, and then B's answer arrives.
+        var held = host.HeldHistory = new TaskCompletionSource<CodeMetricHistoryRead>();
+        metrics.Period = metrics.Periods.Single(period => period.Period == CodeMetricPeriod.AllTime);
+        Assert.Empty(metrics.Hotspots);
+        Assert.True(metrics.IsReadingHistory);
+        metrics.Period = a;
+        Assert.Equal(rankingOfA, metrics.Hotspots.Select(row => (row.Name, row.Score)));
+        Assert.False(metrics.IsReadingHistory);
+        held.SetResult(new(Folder, allTime));
+        await Task.Yield();
+
+        Assert.Same(a, metrics.Period);
+        Assert.Equal(rankingOfA, metrics.Hotspots.Select(row => (row.Name, row.Score)));
+        Assert.Null(metrics.HotspotsMessage);
+        Assert.False(metrics.IsReadingHistory);
+        // A's read was kept, so only B was read again.
+        Assert.Equal([host.Now.AddMonths(-12), null], host.HistoryReads);
+        // Choosing B once more reads it afresh and shows its own ranking.
+        host.History = new(Folder, allTime);
+        metrics.Period = metrics.Periods.Single(period => period.Period == CodeMetricPeriod.AllTime);
+        Assert.Equal([("Cart.Add(Order)", 9L)], metrics.Hotspots.Select(row => (row.Name, row.Score)));
     }
 
     [Fact]
