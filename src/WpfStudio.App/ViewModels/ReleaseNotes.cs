@@ -46,7 +46,8 @@ public static class ReleaseNoteCatalog
             "Rename (F2), Delete (Del), Cut, Copy and Paste (Ctrl+X, Ctrl+C, Ctrl+V), Duplicate and drag and drop work on files and folders. A view's code-behind goes with it, renaming Customer.cs can rename the class Customer and its uses after review, open tabs follow with their unsaved text, and a delete goes to the Recycle Bin after a question that says what goes.",
             "A name that is taken is never overwritten: you can keep both or stop. Moving a C# file to another folder offers to change its namespace to match.",
             "Add project reference shows the solution's other projects as a checklist and turns off any that would make the projects depend on each other. On the solution, Add creates a project from the installed dotnet templates or adds an existing one, and Remove from solution takes a project out without deleting its files.",
-            "Legacy project files, which list every file, are edited for each change after you review the edit.",
+            "Legacy project files, which list every file, are edited for each change after you review the edit. The review comes before anything moves, and a change that cannot be saved puts everything back.",
+            "A file a project links from outside its own folder is never deleted, renamed or moved from that project: Remove from project takes it out of the project file only.",
         ]),
         new("Unreleased", "Performance profiler for .NET Framework",
         [
