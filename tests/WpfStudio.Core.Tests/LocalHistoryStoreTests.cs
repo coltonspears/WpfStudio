@@ -516,6 +516,31 @@ public sealed class LocalHistoryStoreTests
         Assert.Single(failures);
     }
     [Fact]
+    public async Task AStopGivesUpAPruneSoTheVersionsQueuedBehindItAreWritten()
+    {
+        var setup = Create();
+        var store = setup.Store(new() { RetentionDays = 7 });
+        await store.AddAsync(setup.File("Old.cs"), "old", LocalHistoryReason.Saved);
+        setup.Time.Advance(TimeSpan.FromDays(8));
+        var recorder = new LocalHistoryRecorder(store, _ => { });
+        Task stopped;
+        // The prune waits for another window's lock; WpfStudio closes with discarded edits queued behind it.
+        await using (new FileStream(Path.Combine(store.Folder, "index.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            recorder.PruneSoon();
+            await Task.Delay(100);
+            recorder.Record(setup.File("Draft.cs"), "discarded", LocalHistoryReason.BeforeDiscard);
+            stopped = recorder.StopAsync(TimeSpan.FromSeconds(20));
+            await Task.Delay(300);
+        }
+        await stopped.WaitAsync(TimeSpan.FromSeconds(30));
+        await recorder.DisposeAsync();
+
+        // The discarded edits are kept; the prune was given up and the next session's prune does it.
+        Assert.Equal(["Draft.cs", "Old.cs"], (await setup.Store().ReadAsync()).Entries.Select(e => e.Path));
+    }
+
+    [Fact]
     public async Task WorkLeftInTheQueueWhenAStopTimesOutDoesNotWaitForever()
     {
         var setup = Create();

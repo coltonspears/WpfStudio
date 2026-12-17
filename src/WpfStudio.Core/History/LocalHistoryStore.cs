@@ -457,7 +457,9 @@ public sealed class LocalHistoryStore
         using var compressed = new MemoryStream();
         await using (var gzip = new GZipStream(compressed, CompressionLevel.Fastest, leaveOpen: true))
             await gzip.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
-        await AtomicFile.WriteAsync(path, compressed.ToArray(), cancellationToken).ConfigureAwait(false);
+        // On disk before the index line that names it is appended: after a power cut the index may lack its newest line, but
+        // never names a text that is empty or missing.
+        await AtomicFile.WriteAsync(path, compressed.ToArray(), cancellationToken, writeThrough: true).ConfigureAwait(false);
     }
 
     private async Task<string?> ReadObjectAsync(string hash, CancellationToken cancellationToken)

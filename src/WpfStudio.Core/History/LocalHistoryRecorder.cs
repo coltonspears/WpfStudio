@@ -15,6 +15,8 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
     public const int PruneEvery = 100;
     private readonly Channel<Func<CancellationToken, Task>> _queue = Channel.CreateUnbounded<Func<CancellationToken, Task>>(new() { SingleReader = true });
     private readonly CancellationTokenSource _stop = new();
+    // Cancelled when the queue is told to stop: a prune can wait for the next session, the versions queued behind it cannot.
+    private readonly CancellationTokenSource _stopPruning = new();
     private readonly Action<Exception> _reportFailure;
     private readonly Task _worker;
     private int _sincePrune;
@@ -88,8 +90,16 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
     /// <summary>Queues a label for the whole workspace.</summary>
     public Task<LocalHistoryLabel> AddLabelAsync(string name) => RunAsync((store, token) => store.AddLabelAsync(name, token));
 
-    /// <summary>Queues a pruning pass.</summary>
-    public void PruneSoon() => Enqueue(async token => { _sincePrune = 0; await Store.PruneAsync(token).ConfigureAwait(false); });
+    /// <summary>Queues a pruning pass. Once the queue is told to stop, a pass not yet done is given up, so what is queued behind it is written in time.</summary>
+    public void PruneSoon() => Enqueue(async token =>
+    {
+        _sincePrune = 0;
+        if (_stopPruning.IsCancellationRequested) return;
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, _stopPruning.Token);
+        // Given up between steps, a prune leaves texts behind for the next one, never a version without its text.
+        try { await Store.PruneAsync(linked.Token).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (_stopPruning.IsCancellationRequested && !token.IsCancellationRequested) { }
+    });
 
     /// <summary>Completes when everything queued before the call has been written, or the queue was stopped without writing it.</summary>
     public Task FlushAsync()
@@ -137,6 +147,7 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
     public async Task StopAsync(TimeSpan timeout)
     {
         _queue.Writer.TryComplete();
+        await _stopPruning.CancelAsync().ConfigureAwait(false);
         try { await _worker.WaitAsync(timeout).ConfigureAwait(false); }
         catch (TimeoutException) { await _stop.CancelAsync().ConfigureAwait(false); }
     }
@@ -147,5 +158,6 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
         await _stop.CancelAsync().ConfigureAwait(false);
         try { await _worker.ConfigureAwait(false); } catch (OperationCanceledException) { }
         _stop.Dispose();
+        _stopPruning.Dispose();
     }
 }
