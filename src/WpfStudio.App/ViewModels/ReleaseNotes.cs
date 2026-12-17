@@ -155,6 +155,12 @@ public static class ReleaseNoteCatalog
             "Generate C# for System.Text.Json or Newtonsoft.Json from OpenAPI schemas, a response or any JSON sample, or a JSON Schema, with quicktype's options and a live preview. Save one file or one per type into your project.",
             "Settings > Network chooses the proxy for the API client, ColtonGPT and runtime downloads, with hosts that skip it and sign-in. A collection or a single request can use its own proxy, or none.",
         ]),
+        new("Unreleased", "Several startup projects",
+        [
+            "Choose Several projects… at the end of the startup project dropdown, or Build > Choose startup projects…, to start an API or worker beside your WPF client. Set each project to None, Start or Start without debugging, pick its launch profile, put them in order and save the set under a name; the dropdown then shows the set's name.",
+            "Run without debugging (Ctrl+F5) builds what the set needs once, then starts each project in order as its own program, with its Output lines prefixed by the project's name. Start debugging (F5) puts the debugger on the project set to Start and runs the others without it; only one project can start with the debugger.",
+            "Stop, Stop debugging (Shift+F5) and Cancel running operation end every program of the set. When one exits on its own the others keep running, and the status bar says which are still running.",
+        ]),
         new("Unreleased", "Project properties and launch profiles",
         [
             "Right-click a project and choose Properties (Alt+Enter), or Build > Project properties…, to change its application, build, package, publish and signing settings on pages instead of in the project file. Each setting says what it does and whether it is set in the project, inherited from Directory.Build.props or set under a condition; conditioned and inherited declarations are never changed in place.",
