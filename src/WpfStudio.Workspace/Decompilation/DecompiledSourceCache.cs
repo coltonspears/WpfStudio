@@ -17,9 +17,17 @@ internal sealed record DecompiledFile(string Path, string Text, DecompiledFileIn
 {
     /// <summary>The offset of a declaration's name: the member's, else its type's, else the top of the code.</summary>
     public int OffsetOf(string? memberId) =>
-        memberId is not null && Index.Declarations.TryGetValue(memberId, out var member) ? member
+        memberId is not null && (Index.Declarations.TryGetValue(memberId, out var member) || Index.Declarations.TryGetValue(WithoutReturnType(memberId), out member)) ? member
         : Index.Declarations.TryGetValue("T:" + Index.TypeName.Replace('+', '.'), out var type) ? type
         : 0;
+
+    /// <summary>
+    /// Roslyn may end a method's id with its return type after a tilde, which the decompiler writes only for conversion operators,
+    /// whose overloads differ by it alone.
+    /// </summary>
+    internal static string WithoutReturnType(string id) =>
+        id.StartsWith("M:", StringComparison.Ordinal) && id.LastIndexOf('~') is var tilde and > 0 && !id.Contains(".op_Implicit", StringComparison.Ordinal)
+            && !id.Contains(".op_Explicit", StringComparison.Ordinal) ? id[..tilde] : id;
 }
 
 /// <summary>
