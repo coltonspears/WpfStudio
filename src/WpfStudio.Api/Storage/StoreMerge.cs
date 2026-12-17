@@ -69,5 +69,11 @@ public static class StoreMerge
 
     /// <summary>The token an editor saves: its own when the user got or cleared one in it, otherwise the one there is now.</summary>
     public static OAuthToken? KeepNewerToken(OAuthToken? opened, OAuthToken? current, OAuthToken? edited) =>
-        edited?.AccessToken == opened?.AccessToken && current?.AccessToken != opened?.AccessToken ? current : edited;
+        SameToken(edited, opened) && !SameToken(current, opened) ? current : edited;
+
+    // A renewal can return the access token it already had, with a new refresh token or a later expiry.
+    private static bool SameToken(OAuthToken? one, OAuthToken? other) =>
+        one is null || other is null ? one is null && other is null
+        : one.AccessToken == other.AccessToken && one.RefreshToken == other.RefreshToken && one.TokenType == other.TokenType
+            && one.Scope == other.Scope && one.ExpiresAt == other.ExpiresAt && one.ObtainedAt == other.ObtainedAt;
 }

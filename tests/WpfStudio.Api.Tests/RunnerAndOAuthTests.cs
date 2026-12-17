@@ -251,6 +251,34 @@ public sealed class OAuthTests
     }
 
     [Fact]
+    public async Task ARenewalThatReturnsTheSameAccessTokenIsStillReturnedToKeep()
+    {
+        var (same, rotated) = (TestSecrets.Make("same"), TestSecrets.Make("rotated"));
+        await using var server = new TestServer((request, _) => request.Target == "/token" ? Token(same, refresh: rotated) : TestServer.Response(200, "OK", "{}"));
+        using var sender = new ApiSender(() => ProxyConfiguration.Direct);
+        OAuthSettings Expired() => new()
+        {
+            Grant = OAuthGrant.AuthorizationCode, TokenUrl = server.Address + "/token", ClientId = "app",
+            Token = new OAuthToken { AccessToken = same, RefreshToken = "used-once", ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-1) },
+        };
+        var collection = new ApiCollection
+        {
+            Name = "Same access token", Auth = new ApiAuth { Kind = AuthKind.OAuth2, OAuth = Expired() },
+            Requests = [new ApiRequest { Name = "Own", Url = server.Address + "/own", Auth = new ApiAuth { Kind = AuthKind.OAuth2, OAuth = Expired() } }, new ApiRequest { Name = "Inherits", Url = server.Address + "/inherits" }],
+        };
+
+        var report = await new CollectionRunner(sender).RunAsync(collection, null, null, new RunOptions(), null, CancellationToken.None);
+
+        Assert.True(report.Succeeded);
+        // The server has spent both old refresh tokens: without the new ones the next renewal would be refused.
+        Assert.Equal((same, rotated), (report.CollectionToken?.AccessToken, report.CollectionToken?.RefreshToken));
+        Assert.True(report.CollectionToken!.ExpiresAt > DateTimeOffset.UtcNow);
+        var (id, token) = Assert.Single(report.RequestTokens);
+        Assert.Equal(collection.Requests[0].Id, id);
+        Assert.Equal((same, rotated), (token.AccessToken, token.RefreshToken));
+    }
+
+    [Fact]
     public async Task ARefusedTokenRequestSaysWhyAndTheAuthorizationCodeGrantNeedsAPerson()
     {
         await using var server = new TestServer((_, _) => TestServer.Response(401, "Unauthorized", """{"error":"invalid_client","error_description":"Unknown client"}""", "Content-Type: application/json"));

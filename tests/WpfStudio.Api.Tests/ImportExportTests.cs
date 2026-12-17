@@ -473,6 +473,56 @@ public sealed class SnippetTests
         print(response.text)
         """, SnippetTarget.Python);
 
+    [Theory]
+    [InlineData("{\"id\":9223372036854775807}")]
+    [InlineData("{\"price\":0.12345678901234567890}")]
+    [InlineData("[1e400]")]
+    [InlineData("{\"a\":1,\"a\":2}")]
+    [InlineData("{\"list\":[{\"__proto__\":{\"admin\":true}}]}")]
+    public void JavaScriptCarriesABodyItWouldChangeAsItsText(string body)
+    {
+        var snippet = WithBody(SnippetTarget.JavaScript, body);
+
+        Assert.Contains("  body: " + Quoted(body) + ",\n", snippet, StringComparison.Ordinal);
+        Assert.DoesNotContain("JSON.stringify", snippet, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{\"price\":0.12345678901234567890}")]
+    [InlineData("[1e400]")]
+    [InlineData("{\"a\":1,\"a\":2}")]
+    public void PythonCarriesABodyItWouldChangeAsItsText(string body)
+    {
+        var snippet = WithBody(SnippetTarget.Python, body);
+
+        // json=None is no body at all to requests, and json= would also have set the content type.
+        Assert.Contains("    data=" + Quoted(body) + ".encode(\"utf-8\"),\n", snippet, StringComparison.Ordinal);
+        Assert.Contains("\"Content-Type\": \"application/json\",", snippet, StringComparison.Ordinal);
+        Assert.DoesNotContain("json=", snippet, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ABodyThatReadsBackTheSameStaysAnObject()
+    {
+        // Each of these is the same number once a double has held it: only how it is written differs.
+        const string body = "{\"whole\":9007199254740991,\"price\":1.50,\"small\":1e-7,\"large\":2.5E+20,\"zero\":-0.0,\"none\":null}";
+
+        Assert.Contains("body: JSON.stringify({", WithBody(SnippetTarget.JavaScript, body), StringComparison.Ordinal);
+        Assert.Contains("json={", WithBody(SnippetTarget.Python, body), StringComparison.Ordinal);
+        // Python keeps a whole number of any size.
+        Assert.Contains("\"id\": 9223372036854775807000,", WithBody(SnippetTarget.Python, "{\"id\":9223372036854775807000}"), StringComparison.Ordinal);
+    }
+
+    private static string WithBody(SnippetTarget target, string body)
+    {
+        var request = Request();
+        request.Body = body;
+        return RequestSnippets.Generate(target, request, Collection, null).ReplaceLineEndings("\n");
+    }
+
+    private static string Quoted(string text) => "\"" + text.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal) + "\"";
+
     // The expected text has this file's line endings, which a Windows checkout makes CRLF. Both sides are compared with LF.
     private static void Same(string expected, SnippetTarget target) =>
         Assert.Equal(expected.ReplaceLineEndings("\n"), RequestSnippets.Generate(target, Request(), Collection, null).ReplaceLineEndings("\n"));

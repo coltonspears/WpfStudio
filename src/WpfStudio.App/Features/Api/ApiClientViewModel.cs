@@ -221,8 +221,9 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
         var environment = CurrentEnvironment;
         // The sender renews OAuth tokens on what it is given, off this thread: it gets copies, and new tokens are copied back.
         var sent = collection is null ? null : ApiJson.Clone(collection);
-        var requestToken = request.Auth.OAuth?.Token?.AccessToken;
-        var collectionToken = sent?.Auth.OAuth?.Token?.AccessToken;
+        // The token objects, not their text: a renewal can return the same access token with a new refresh token or expiry.
+        var requestToken = request.Auth.OAuth?.Token;
+        var collectionToken = sent?.Auth.OAuth?.Token;
         Status = $"Sending {request.Method} {request.Url}…";
         ApiResponse? response = null;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
@@ -273,16 +274,16 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
     }
 
     /// <summary>Keeps OAuth tokens the sender got or renewed: on the tab and its saved request, or on the collection.</summary>
-    private async Task KeepRenewedTokensAsync(ApiRequestTabViewModel tab, ApiRequest request, string? requestToken, ApiCollection? collection, ApiCollection? sent, string? collectionToken)
+    private async Task KeepRenewedTokensAsync(ApiRequestTabViewModel tab, ApiRequest request, OAuthToken? requestToken, ApiCollection? collection, ApiCollection? sent, OAuthToken? collectionToken)
     {
-        if (request.Auth.OAuth?.Token is { } token && token.AccessToken != requestToken)
+        if (request.Auth.OAuth?.Token is { } token && !ReferenceEquals(token, requestToken))
         {
             tab.Auth.TokenRenewed(ApiJson.Clone(token));
             if (collection is not null && tab.SavedRequestId is { } id && StoreMerge.SetRequestToken(collection, id, token))
                 await UpdateCollectionAsync(collection, saved => StoreMerge.SetRequestToken(saved, id, token));
             ScheduleSessionSave();
         }
-        if (collection is not null && sent?.Auth.OAuth?.Token is { } renewed && renewed.AccessToken != collectionToken && StoreMerge.SetCollectionToken(collection, renewed))
+        if (collection is not null && sent?.Auth.OAuth?.Token is { } renewed && !ReferenceEquals(renewed, collectionToken) && StoreMerge.SetCollectionToken(collection, renewed))
             await UpdateCollectionAsync(collection, saved => StoreMerge.SetCollectionToken(saved, renewed));
     }
 

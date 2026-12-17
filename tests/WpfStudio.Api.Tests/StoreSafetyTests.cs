@@ -165,6 +165,9 @@ public sealed class StoreSafetyTests : IDisposable
         var signedInInEditor = new OAuthToken { AccessToken = "mine" };
         Assert.Same(signedInInEditor, StoreMerge.KeepNewerToken(before, renewed, signedInInEditor));
         Assert.Null(StoreMerge.KeepNewerToken(before, before, null));
+        // A renewal can return the access token it already had: its new refresh token and expiry are still the ones to keep.
+        var sameAccess = new OAuthToken { AccessToken = "old", RefreshToken = "rotated", ExpiresAt = DateTimeOffset.UtcNow.AddHours(1) };
+        Assert.Same(sameAccess, StoreMerge.KeepNewerToken(before, sameAccess, ApiJson.Clone(before)));
     }
 
     public void Dispose()

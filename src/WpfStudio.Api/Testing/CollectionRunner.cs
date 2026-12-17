@@ -154,8 +154,10 @@ public sealed class CollectionRunner(ApiSender sender, TimeProvider? time = null
         var started = _time.GetTimestamp();
         var target = environment?.Variables ?? collection.Variables;
         var captured = new HashSet<string>(StringComparer.Ordinal);
-        var tokenBefore = collection.Auth.OAuth?.Token?.AccessToken;
-        var requestTokensBefore = plan.Select(entry => entry.Request).DistinctBy(request => request.Id).ToDictionary(request => request.Id, request => request.Auth.OAuth?.Token?.AccessToken, StringComparer.Ordinal);
+        // The token objects, not their text: the sender stores a new object for every token it gets, and a renewal can
+        // return the same access token with a new refresh token or a later expiry.
+        var tokenBefore = collection.Auth.OAuth?.Token;
+        var requestTokensBefore = plan.Select(entry => entry.Request).DistinctBy(request => request.Id).ToDictionary(request => request.Id, request => request.Auth.OAuth?.Token, StringComparer.Ordinal);
         var first = true;
         try
         {
@@ -177,9 +179,9 @@ public sealed class CollectionRunner(ApiSender sender, TimeProvider? time = null
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { report.Cancelled = true; }
         report.DurationMilliseconds = (long)_time.GetElapsedTime(started).TotalMilliseconds;
         report.CapturedVariables.AddRange(target.Where(variable => captured.Contains(variable.Key.Trim())).Select(ApiJson.Clone));
-        if (collection.Auth.OAuth?.Token is { } token && token.AccessToken != tokenBefore) report.CollectionToken = token;
+        if (collection.Auth.OAuth?.Token is { } token && !ReferenceEquals(token, tokenBefore)) report.CollectionToken = token;
         foreach (var (request, _) in plan)
-            if (request.Auth is { Kind: AuthKind.OAuth2, OAuth.Token: { } renewed } && renewed.AccessToken != requestTokensBefore[request.Id]) report.RequestTokens[request.Id] = renewed;
+            if (request.Auth is { Kind: AuthKind.OAuth2, OAuth.Token: { } renewed } && !ReferenceEquals(renewed, requestTokensBefore[request.Id])) report.RequestTokens[request.Id] = renewed;
         return report;
     }
 

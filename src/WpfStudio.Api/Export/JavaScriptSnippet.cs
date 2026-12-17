@@ -30,6 +30,7 @@ internal static class JavaScriptSnippet
         }
         switch (request.BodyMode)
         {
+            // As an object where that reads back as the same data, and as the body's own text where it would not.
             case BodyMode.Json or BodyMode.GraphQL when TryIndent(request.Text) is { } json:
                 options.Add("body: JSON.stringify(" + json.Replace("\n", "\n  ", StringComparison.Ordinal) + ")");
                 break;
@@ -68,11 +69,16 @@ internal static class JavaScriptSnippet
     /// <summary>A JSON string is a JavaScript string: the same quotes and the same escapes.</summary>
     internal static string Literal(string value) => JsonSerializer.Serialize(value, Relaxed);
 
+    /// <summary>
+    /// The JSON as an object literal, or null when JavaScript would send something else: a number a double cannot
+    /// hold, a name written twice, or <c>__proto__</c>, which a literal takes as the prototype and not as a property.
+    /// </summary>
     private static string? TryIndent(string text)
     {
         try
         {
             using var document = JsonDocument.Parse(text);
+            if (!JsonAsCode.Survives(document.RootElement, integersAreExact: false, specialName: "__proto__")) return null;
             return JsonSerializer.Serialize(document.RootElement, Indented).ReplaceLineEndings("\n");
         }
         catch (JsonException) { return null; }

@@ -93,12 +93,17 @@ internal static class PythonSnippet
         return builder.Append('"').ToString();
     }
 
-    /// <summary>JSON as the Python value that serializes back to it: True, False and None for true, false and null.</summary>
+    /// <summary>
+    /// JSON as the Python value that serializes back to it: True, False and None for true, false and null. Null when
+    /// requests would send something else: a decimal a float cannot hold, a name written twice, or a body that is
+    /// only <c>null</c>, because <c>json=None</c> means no body at all.
+    /// </summary>
     private static string? TryPythonValue(string json)
     {
         try
         {
             using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind == JsonValueKind.Null || !JsonAsCode.Survives(document.RootElement, integersAreExact: true)) return null;
             var builder = new StringBuilder();
             Write(document.RootElement, builder, 1);
             return builder.ToString();
