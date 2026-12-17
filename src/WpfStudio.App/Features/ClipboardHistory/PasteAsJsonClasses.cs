@@ -15,6 +15,7 @@ internal static class PasteAsJsonClasses
 {
     /// <summary>The name of the outermost type.</summary>
     public const string RootName = "Root";
+    private const string NoObjects = "The JSON on the clipboard has no objects to generate classes for. Copy a JSON object or an array of objects.";
 
     public static (string? Code, IReadOnlyList<string> Usings, string? Refusal) Generate(string json)
     {
@@ -22,7 +23,7 @@ internal static class PasteAsJsonClasses
         JsonNode? sample;
         try { sample = JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }); }
         catch (JsonException exception) { return (null, [], "The clipboard does not hold JSON: " + exception.Message); }
-        if (sample is not (JsonObject or JsonArray)) return (null, [], "The clipboard holds a single JSON value. Copy an object or an array of objects to generate classes for.");
+        if (sample is not (JsonObject or JsonArray)) return (null, [], NoObjects);
         var options = new CSharpGeneratorOptions { Namespace = "", Features = OutputFeatures.AttributesOnly, TopLevelName = RootName };
         GeneratedCode generated;
         try { generated = CSharpCodeGenerator.Generate(JsonSampleInferrer.Infer([sample], options), options); }
@@ -30,7 +31,7 @@ internal static class PasteAsJsonClasses
         { return (null, [], "The JSON on the clipboard could not be read: " + exception.Message); }
         var (code, usings) = PasteAsGeneratedCode.SplitHeader(generated.Preview);
         if (code.Length == 0 || generated.Warnings.Any(warning => warning.StartsWith("There are no objects", StringComparison.Ordinal)))
-            return (null, [], "The JSON on the clipboard has no objects to generate classes for.");
+            return (null, [], NoObjects);
         return (code, usings, null);
     }
 }
