@@ -153,9 +153,11 @@ public sealed partial class ShellViewModel
         yield return Command("WPF", "Refresh WPF index", RefreshWpfCommand, icon: "Refresh");
         yield return Command("WPF", "Import asset…", ImportAssetCommand, icon: "Image");
         yield return Command("WPF", "Show pack URI", ShowPackUriCommand, icon: "Link");
-        yield return Command("Build", "Build solution", BuildCommand, shortcut: "Ctrl+Shift+B", icon: "Build", detail: IsPartiallyLoaded ? "The loaded projects only" : "");
-        yield return Command("Build", "Rebuild solution", RebuildCommand);
-        yield return Command("Build", "Clean solution", CleanCommand, icon: "Trash");
+        // The solution's commands keep their short names, which rank first for "build"; the detail says what they cover.
+        var solutionScope = IsPartiallyLoaded ? "The loaded projects of the solution" : "The whole solution";
+        yield return Command("Build", "Build", BuildCommand, shortcut: "Ctrl+Shift+B", icon: "Build", detail: solutionScope);
+        yield return Command("Build", "Rebuild", RebuildCommand, detail: solutionScope);
+        yield return Command("Build", "Clean", CleanCommand, icon: "Trash", detail: solutionScope);
         yield return Command("Build", "Build project", BuildCurrentProjectCommand, shortcut: "Ctrl+B", icon: "Build", detail: CurrentProject is { } current ? current.Name + " and the projects it references" : "The project of the file you are editing");
         yield return Command("Build", "Rebuild project", RebuildCurrentProjectCommand, detail: CurrentProject?.Name ?? "");
         yield return Command("Build", "Clean project", CleanCurrentProjectCommand, icon: "Trash", detail: CurrentProject?.Name ?? "");

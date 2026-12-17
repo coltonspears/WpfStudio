@@ -126,9 +126,9 @@ internal sealed class BuildAndLaunchCoordinator(
             if (operation == BuildOperation.Run) request = ProjectBuilds.ForRun(request, host.BuildBeforeRun);
             // Say what is left out, so that a build of part of the solution is never taken for a build of all of it.
             var scope = path.Equals(host.Workspace.Path, StringComparison.OrdinalIgnoreCase) && LoadedProjects.Unloaded(host.Workspace) is { Count: > 0 } left
-                ? $" · {LoadedProjects.InSolution(host.Workspace).Count} of {host.Workspace.SolutionProjects!.Count} projects: the {left.Count} not loaded are not built"
+                ? $" · {LoadedProjects.InSolution(host.Workspace).Count} of {host.Workspace.SolutionProjects!.Count} projects: the {left.Count} not loaded are left alone"
                 : request.NoBuild ? " · the last build, without building"
-                : request.NoDependencies ? " · the projects it references are not built" : "";
+                : request.NoDependencies ? " · the projects it references are left alone" : "";
             host.Status = label + scope + "…";
             if (scope.Length > 0) host.AppendOutput(label + scope);
             using var progress = CreateBuildProgress();
