@@ -328,3 +328,30 @@ public sealed class GraphQLBodyTests
         Assert.Equal("""{"query":"{ pets { name } }","variables":{"first":2}}""", received.Body);
     }
 }
+
+public sealed class EditorHelperTests
+{
+    [Fact]
+    public void HeaderCatalogOffersValuesWhateverTheCase()
+    {
+        Assert.Contains("Content-Type", HeaderCatalog.Names);
+        Assert.Contains("application/json", HeaderCatalog.ValuesFor(" content-type "));
+        Assert.Empty(HeaderCatalog.ValuesFor("X-Unknown"));
+        Assert.Empty(HeaderCatalog.ValuesFor(null));
+    }
+
+    [Fact]
+    public void VariablePreviewMasksSecretsAndListsMissingNames()
+    {
+        var collection = new ApiCollection { Variables = [new KeyValue { Key = "host", Value = "api.example.com" }, new KeyValue { Key = "auth", Value = "Bearer {{token}}" }] };
+        var environment = new ApiEnvironment { Variables = [new KeyValue { Key = "token", Value = "s3cret", Secret = true }] };
+
+        var preview = VariablePreview.For("https://{{host}}/{{version}}/x?id={{$guid}}&a={{auth}}", collection, environment);
+
+        Assert.NotNull(preview);
+        Assert.Equal("https://api.example.com/{{version}}/x?id={{$guid}}&a=Bearer " + VariablePreview.Mask, preview.Text);
+        Assert.Equal(["version"], preview.Missing);
+        Assert.DoesNotContain("s3cret", preview.Text, StringComparison.Ordinal);
+        Assert.Null(VariablePreview.For("https://plain.example.com", collection, environment));
+    }
+}
