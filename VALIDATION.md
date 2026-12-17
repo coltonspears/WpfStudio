@@ -248,6 +248,23 @@ Checking, CI and a review found these, all fixed in this change:
 
 One decision to know about: hosting the server in the IDE makes WpfStudio itself depend on the ASP.NET Core 10 runtime. The .NET 10 SDK, which WpfStudio already requires, installs it, and the self-contained package carries it. The alternative, a separate server process that talks to the IDE over a pipe, was not built.
 
+## Code coverage (2026-12-17)
+
+The Tests pane runs tests with code coverage, shows a summary by assembly, namespace, type and method, and the editor gets a margin of covered, partly covered and uncovered lines. Written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`; no WPF code ran.
+
+- **Ran here, natively:** the 42 new cases of `CoverageTests` in `WpfStudio.Workspace.Tests` (reader, names, path mapping, exclusions, merging, the next uncovered stretch, staleness, changed lines, export, HTML, keeping a result per workspace, collector choice and the run's arguments), all passing, and the 28 existing cases of `TestRunReadingTests`, whose argument building this change extends, all passing.
+- **Real reports:** coverlet.collector 6.0.4 and Microsoft.CodeCoverage 17.14.1 (the Microsoft collector, `--collect "Code Coverage;Format=cobertura"`) both ran here, on Linux, against a small library with a partial class in two files, a nested class, a generic class, an async method, an iterator, a lambda and a local function. Both reports are pinned in the tests with the folder renamed to `C:\src\Shop`, so Windows paths are read on Linux. They differ as expected: coverlet writes paths relative to a source and nests with a slash, the Microsoft collector writes absolute paths, nests with a dot, includes the test assembly, and counts a line twice when a lambda on it has a class of its own (its header says 30 of 32 lines where there are 30 lines; the merge counts each once).
+- **Only compiled:** the App (view models, the coverage margin, `CoveragePane.xaml`, the Tests pane, menu and key bindings) and `WpfStudio.Shell.Tests` with the new `CoverageViewModelTests`, which runs a real xUnit project with coverage through the shell, checks the line states, the editor's coverage and **Next uncovered code**, the kept result and **Clear**. CI is its first run.
+- **Checked by reading:** every `StaticResource` and `DynamicResource` key in `CoveragePane.xaml` and the two lines added to `TestsPane.xaml` (`CoverageBar` and `RowGlyph` are the view's own), every binding path against `CoverageViewModel` and `CoverageNode`, the glyph names (`Gauge`, `Eye`, `Export`, `Trash`, `Diff`, `Filter`, `Close`, `Package`, `Symbol*`), and that read-only sources are bound one way. Alt+Shift+PageDown and Alt+Shift+PageUp were not bound before.
+- A plain run is unchanged: without coverage the request carries none and `CreateTestArguments` yields the same arguments as before (a test compares them). The margin is zero wide and has no handlers on the text until a file has coverage.
+
+Not validated, for a Windows machine:
+
+- A coverage run in the real application, the coverage view and the margin as they look in both themes, the badge over the test details, tooltips, and the margin's position beside the Git change bars.
+- The Microsoft collector on .NET Framework test projects; SDK-style ones get the same `--collect` argument, non-SDK-style ones run without coverage and say so. Microsoft.Testing.Platform projects were not tried.
+- Changed-lines coverage against a real repository: it uses the Git pane's own status and committed text, which were not run here.
+- A report of tens of megabytes in the application; the reader streams, and 200,000 lines were read in a test.
+
 ## CI passes on windows-latest (2026-11-23)
 
 From PR #53 on, every CI run on `windows-latest` failed or was cancelled. Each failing case was traced on the runner, and each fix removes its cause. Where the product was wrong, the product changed. Where a test assumed something the runner does not give it, the test changed. No case was skipped, disabled or quarantined, and no assertion was loosened. Where a test waited a fixed time for something asynchronous, or did not wait at all, it now waits for that thing itself:

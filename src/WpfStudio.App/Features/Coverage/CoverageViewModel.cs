@@ -36,6 +36,7 @@ public sealed partial class CoverageViewModel : ObservableObject
     // Cancelled when the result or the workspace is replaced, so that work for the old one does not land on the new one.
     private CancellationTokenSource _work = new();
     private int _editCheck;
+    private Task _saving = Task.CompletedTask;
 
     public CoverageViewModel(IWorkbenchHost host, TestsViewModel tests, IFileDialogService files, GitService git, IMessenger messenger, string dataDirectory)
     {
@@ -134,11 +135,12 @@ public sealed partial class CoverageViewModel : ObservableObject
         IsBusy = true;
         try { result = await Task.Run(() => CoverageMerger.Merge(reports, new CoveragePathMapper(files), collector, DateTimeOffset.Now, cancellationToken: token), token); }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
-        finally { IsBusy = false; }
+        finally { EndBusy(token); }
         if (token.IsCancellationRequested) return;
         Apply(result, notes);
         IsOpen = true;
-        _store.SaveAsync(workspace, result, notes, _host.Lifetime).Forget(exception => _host.ReportStatus("The coverage could not be kept for next time: " + exception.Message));
+        _saving = _store.SaveAsync(workspace, result, notes, _host.Lifetime);
+        _saving.Forget(exception => _host.ReportStatus("The coverage could not be kept for next time: " + exception.Message));
     });
 
     // ------------------------------------------------------------------ The result
@@ -148,8 +150,12 @@ public sealed partial class CoverageViewModel : ObservableObject
         // Not disposed: work that already holds its token only asks whether it was cancelled.
         _work.Cancel();
         _work = new();
+        IsBusy = false;
         return _work.Token;
     }
+
+    /// <summary>Work that was replaced leaves the busy bar to the work that replaced it.</summary>
+    private void EndBusy(CancellationToken token) { if (token == _work.Token) IsBusy = false; }
 
     private void WorkspaceChanged(string? path)
     {
@@ -173,7 +179,7 @@ public sealed partial class CoverageViewModel : ObservableObject
             Apply(found.Result, found.Notes);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        finally { IsBusy = false; }
+        finally { EndBusy(token); }
     }
 
     private void Apply(CoverageResult result, IReadOnlyList<string> notes)
@@ -200,7 +206,15 @@ public sealed partial class CoverageViewModel : ObservableObject
     {
         Restart();
         Show(null, []);
-        if (_workspacePath is { } path) _store.Delete(path);
+        if (_workspacePath is { } path) DeleteAfterSaveAsync(path, _saving).Forget(exception => _host.ReportStatus("The kept coverage could not be deleted: " + exception.Message));
+    }
+
+    /// <summary>A result still being written would otherwise come back the next time the solution opens.</summary>
+    private async Task DeleteAfterSaveAsync(string path, Task saving)
+    {
+        try { await saving; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or OperationCanceledException) { }
+        _store.Delete(path);
     }
 
     [RelayCommand] private void ShowSummary() => IsOpen = true;

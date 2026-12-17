@@ -71,6 +71,13 @@ public static class ReleaseNoteCatalog
             "Run saved and built-in work item queries, search, open a work item to change its state, assign it, comment or start a branch for it, and create work items or issues.",
             "Follow pipeline runs as they go, open a failed run on its first failed step with the log, then queue, cancel, retry and approve runs. The Git pane shows the current branch's pull request.",
         ]),
+        new("Unreleased", "Code coverage",
+        [
+            "The Tests pane runs the selected tests, or all of them, with coverage. The test at the caret and the failed tests have the same command in the command palette and the Build menu.",
+            "A bar beside each line in the editor says whether it ran: green, amber when some of its branches were never taken, red when no test reached it. Alt+Shift+PageDown and Alt+Shift+PageUp go to the next and previous code that did not run.",
+            "The coverage view shows line and branch coverage by assembly, namespace, type and method, how much of what you changed since the last commit is covered, and which files were edited since the run. Export it as Cobertura XML or an HTML page.",
+            "Projects that reference coverlet.collector are measured with coverlet, the others with the Microsoft collector of Microsoft.NET.Test.Sdk 17.3 or later. The last result comes back when the solution opens again.",
+        ]),
         new("Unreleased", "API client and C# model generation",
         [
             "Tools > API client sends HTTP requests: an address bar kept in step with the Params table, headers, JSON, text, XML, form and file bodies, bearer, basic and API-key sign-in, and a response viewer with timing, headers, cookies and Copy as curl.",
