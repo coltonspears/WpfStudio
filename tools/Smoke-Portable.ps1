@@ -11,7 +11,10 @@ param(
     [string]$ApplicationDirectory = (Join-Path $PSScriptRoot '../artifacts/WpfStudio'),
     [string]$OutputPath = (Join-Path $PSScriptRoot '../artifacts/performance/portable-smoke.json'),
     [ValidateRange(5, 120)][int]$StartupTimeoutSeconds = 30,
-    [ValidateRange(5, 60)][int]$ShutdownTimeoutSeconds = 15
+    [ValidateRange(5, 60)][int]$ShutdownTimeoutSeconds = 15,
+    # Where to keep the report the application writes about its own session as it closes: its start times and what its
+    # UI thread ran, by name. The report is in the isolated profile, which this script removes.
+    [string]$PerformanceLogPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -153,6 +156,13 @@ try {
     }
     if (-not (Test-Path -LiteralPath (Join-Path $profileDirectory 'settings.json'))) {
         throw 'The isolated profile was not saved. Confirm this package supports WPFSTUDIO_DATA_DIRECTORY and completed normal shutdown.'
+    }
+    if ($PerformanceLogPath) {
+        $performanceLog = Get-ChildItem -LiteralPath $profileDirectory -Recurse -File -Filter 'performance.log' | Select-Object -First 1
+        if (-not $performanceLog) { throw 'The application wrote no performance report as it closed.' }
+        $performanceTarget = [IO.Path]::GetFullPath($PerformanceLogPath)
+        New-Item -ItemType Directory -Path ([IO.Path]::GetDirectoryName($performanceTarget)) -Force | Out-Null
+        Copy-Item -LiteralPath $performanceLog.FullName -Destination $performanceTarget -Force
     }
     $report = [ordered]@{
         Label = 'Actual portable executable: process start to first idle main-window HWND; isolated empty profile. OS/.NET caches may be warm; no workspace or optional feature initialized.'
