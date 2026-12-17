@@ -13,6 +13,7 @@ namespace WpfStudio.App.ViewModels;
 public sealed partial class ShellViewModel : ISplitDesignerShell
 {
     private SplitDesignerCoordinator? _splitViews;
+    private bool _previewOpenedForSplit;
 
     /// <summary>The split tabs, remembered per workspace in the profile's <c>split-views</c> folder.</summary>
     public SplitDesignerCoordinator SplitViews => _splitViews ??= new(this, new WorkspaceStateStore<SplitDocumentState>("split-views", _paths.DataDirectory));
@@ -39,6 +40,7 @@ public sealed partial class ShellViewModel : ISplitDesignerShell
     }
 
     Task<string?> ISplitDesignerShell.PreviewInSplitAsync(EditorViewModel editor, Func<bool> isWanted) => OpenDesignerForAsync(editor, showTool: false, isWanted);
+    bool ISplitDesignerShell.SplitOwnsPreview => _previewOpenedForSplit;
     Task ISplitDesignerShell.OpenDesignerAsync(EditorViewModel editor) => GuardAsync(async () =>
     {
         if (await OpenDesignerForAsync(editor, showTool: true, () => true) is { } problem) Status = problem;

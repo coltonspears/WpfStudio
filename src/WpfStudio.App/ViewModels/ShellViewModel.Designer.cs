@@ -104,6 +104,7 @@ public sealed partial class ShellViewModel
         // Keep the evaluated output path even before the first build. Refresh can
         // then discover the new assembly without requiring the designer to reopen.
         DesignerContext.Track(document);
+        _previewOpenedForSplit = !showTool;
         await Designer.OpenAsync(document.State, assembly,
             project == null ? Path.GetDirectoryName(document.State.Path) : Path.GetDirectoryName(project.ProjectPath), project?.AssemblyName, project?.ProjectAssetsPath,
             project is null ? null : token => _build.ResolvePreviewReferencesAsync(project.ProjectPath, Configuration, project.TargetFramework, token));

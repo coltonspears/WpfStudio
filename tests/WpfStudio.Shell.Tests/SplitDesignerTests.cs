@@ -156,6 +156,53 @@ public sealed class SplitDesignerTests
     }, Preview());
 
     [Fact]
+    public Task AHiddenSplitStopsRenderingEditsButThePanesOwnPreviewGoesOn()
+    {
+        var client = new SplitPreview();
+        return ShellTestContext.OnUiThreadAsync(async test =>
+        {
+            var editor = (await OpenViewsAsync(test, "MainWindow.xaml"))[0];
+            var split = editor.Split!;
+            split.IsSplit = true;
+            var view = new object();
+            split.SetShown(view, true);
+            test.Shell.ActiveDocument = editor;
+            await WaitForAsync(() => split.HasLiveDesigner && test.Shell.Designer.IsCurrent, "the split previews its file");
+
+            // Folded away, then behind another tab, the split's preview lets go of the file: edits render nothing.
+            split.CollapsePreviewCommand.Execute(null);
+            Assert.Null(test.Shell.SplitViews.Live);
+            Assert.Null(test.Shell.Designer.SourcePath);
+            var renders = client.Renders;
+            editor.State.Content = View.Replace("Hello", "Hello, folded", StringComparison.Ordinal);
+            await Task.Delay(800);
+            Assert.Equal(renders, client.Renders);
+
+            split.ShowBothCommand.Execute(null);
+            await WaitForAsync(() => split.HasLiveDesigner && test.Shell.Designer.IsCurrent, "the unfolded split previews its file again");
+            Assert.True(client.Renders > renders);
+            split.SetShown(view, false);
+            Assert.Null(test.Shell.Designer.SourcePath);
+            renders = client.Renders;
+            editor.State.Content = View.Replace("Hello", "Hello, hidden", StringComparison.Ordinal);
+            await Task.Delay(800);
+            Assert.Equal(renders, client.Renders);
+
+            // A preview the designer pane opened stays when the split is hidden, and goes on following edits.
+            split.SetShown(view, true);
+            await WaitForAsync(() => split.HasLiveDesigner && test.Shell.Designer.IsCurrent, "the split previews its file once shown");
+            await test.Shell.OpenDesignerCommand.ExecuteAsync(null);
+            Assert.Equal(editor.State.Path, test.Shell.Designer.SourcePath);
+            split.SetShown(view, false);
+            Assert.Null(test.Shell.SplitViews.Live);
+            Assert.Equal(editor.State.Path, test.Shell.Designer.SourcePath);
+            renders = client.Renders;
+            editor.State.Content = View.Replace("Hello", "Hello, pane", StringComparison.Ordinal);
+            await WaitForAsync(() => client.Renders > renders, "the pane's preview renders the edit");
+        }, services => services.AddSingleton<IPreviewClient>(client));
+    }
+
+    [Fact]
     public Task ANonXamlTabHasNoSplitAndALooseXamlFileCannotSplit() => ShellTestContext.OnUiThreadAsync(async test =>
     {
         await OpenViewsAsync(test, "MainWindow.xaml");
@@ -207,6 +254,7 @@ public sealed class SplitDesignerTests
     private sealed class SplitPreview : IPreviewClient
     {
         public List<SplitInteraction> Sessions { get; } = [];
+        public int Renders { get; private set; }
         public event EventHandler<string>? Disconnected { add { } remove { } }
         public IPreviewInteractionSession? CreateInteractionSession(PreviewSurfaceIdentity surface)
         {
@@ -215,8 +263,11 @@ public sealed class SplitDesignerTests
             return session;
         }
         private static PreviewNode Node() => new("1", null, null, "System.Windows.Controls.TextBlock", "Greeting", new(0, 0, 100, 30), null, true);
-        public Task<PreviewSnapshot> RenderAsync(PreviewRequest request, CancellationToken cancellationToken) =>
-            Task.FromResult(new PreviewSnapshot(request.Version, true, [1], 100, 30, [Node()], [], Surface: new("split-session", request.Version, "surface-" + request.Version)));
+        public Task<PreviewSnapshot> RenderAsync(PreviewRequest request, CancellationToken cancellationToken)
+        {
+            Renders++;
+            return Task.FromResult(new PreviewSnapshot(request.Version, true, [1], 100, 30, [Node()], [], Surface: new("split-session", request.Version, "surface-" + request.Version)));
+        }
         public Task<PreviewInspection> InspectAsync(PreviewNodeRequest request, CancellationToken cancellationToken) => Task.FromResult(new PreviewInspection(request.Version, Node(), [], []));
         public Task<PreviewInspection> PickAsync(PreviewPickRequest request, CancellationToken cancellationToken) => Task.FromResult(new PreviewInspection(request.Version, Node(), [], []));
         public Task<PreviewEditResult> SetPropertyAsync(PreviewPropertyEdit request, CancellationToken cancellationToken) => throw new NotSupportedException();

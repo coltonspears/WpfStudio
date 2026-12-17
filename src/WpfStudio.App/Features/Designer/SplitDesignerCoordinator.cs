@@ -18,6 +18,8 @@ public interface ISplitDesignerShell
     /// says the split no longer wants it by the time an earlier close has finished. Returns why it could not, or null.
     /// </summary>
     Task<string?> PreviewInSplitAsync(EditorViewModel editor, Func<bool> isWanted);
+    /// <summary>The designer's file was opened for a split, not by the designer pane or its commands.</summary>
+    bool SplitOwnsPreview { get; }
     /// <summary>Opens the full designer for <paramref name="editor"/>.</summary>
     Task OpenDesignerAsync(EditorViewModel editor);
     void Post(Action action);
@@ -186,7 +188,7 @@ public sealed class SplitDesignerCoordinator : ISplitDesignerHost
             // The native child belongs to the split's view; end the interaction before that view lets go of it.
             if (Designer.IsInteractingInSplit && Designer.ExitInteractionCommand.CanExecute(null)) Designer.ExitInteractionCommand.Execute(null);
         }
-        if (split is null) return;
+        if (split is null) { ReleaseSplitPreview(); return; }
         split.IsLive = true;
         if (!string.Equals(Designer.SourcePath, split.Path, StringComparison.OrdinalIgnoreCase)) Open(split);
     }
@@ -201,7 +203,20 @@ public sealed class SplitDesignerCoordinator : ISplitDesignerHost
         {
             var problem = await _shell.PreviewInSplitAsync(split.Editor, () => generation == _openGeneration && ReferenceEquals(_live, split));
             if (generation == _openGeneration && ReferenceEquals(_live, split)) split.Note = problem ?? "";
+            // The split was hidden while its file opened: that preview has no view left to show it in.
+            else if (_live is null && string.Equals(Designer.SourcePath, split.Path, StringComparison.OrdinalIgnoreCase)) ReleaseSplitPreview();
         }
+    }
+
+    /// <summary>
+    /// With no split live, a preview a split opened would go on rendering every edit with nowhere to show it, so it is
+    /// released. A preview the designer pane opened is its own and stays.
+    /// </summary>
+    private void ReleaseSplitPreview()
+    {
+        if (_live is not null || !_shell.SplitOwnsPreview || Designer.SourcePath is null) return;
+        _openGeneration++;
+        Designer.ReleaseSplitSource();
     }
 
     private void DesignerChanged(object? sender, PropertyChangedEventArgs args)
