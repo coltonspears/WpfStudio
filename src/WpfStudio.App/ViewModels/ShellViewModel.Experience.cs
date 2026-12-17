@@ -211,6 +211,9 @@ public sealed partial class ShellViewModel
             yield return Command("Build", "Load all projects", LoadAllProjectsCommand, icon: "Folder");
             yield return Command("File", "Save as solution filter…", SaveSolutionFilterCommand, icon: "Save", detail: "A .slnf of the loaded projects, for Visual Studio or to open here");
         }
+        yield return Command("Build", "Build with timing report", BuildWithTimingReportCommand, icon: "Gauge", detail: "Build, then see which projects, targets and tasks took the time");
+        yield return Command("Build", "Rebuild with timing report", RebuildWithTimingReportCommand, icon: "Gauge", detail: "Rebuild, then see which projects, targets and tasks took the time");
+        yield return Command("Build", "Show last timing report", ShowTimingReportCommand, icon: "Gauge", detail: "The last timed build of this workspace, and the ones before it");
         yield return Command("Build", "Restore packages", RestoreCommand, icon: "Package");
         yield return Command("Tests", "Run affected tests", Tests.RunAffectedCommand, shortcut: "Ctrl+Alt+T", icon: "Diff", detail: "Only the tests your changes can affect, worked out from what they use");
         yield return Command("Build", "Cancel running operation", CancelOperationCommand, icon: "Stop");

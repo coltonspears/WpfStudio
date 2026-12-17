@@ -21,6 +21,8 @@
   <ItemGroup>
     <!-- Real dotnet list package output and restore assets, captured with SDK 10.0.405 (see VALIDATION.md). -->
     <None Include="Packages\Data\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Real file logs of timed dotnet builds, captured with SDK 10.0.405 (see VALIDATION.md). -->
+    <None Include="Build\Insights\Data\*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
