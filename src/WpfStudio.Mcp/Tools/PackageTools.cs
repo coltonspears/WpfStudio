@@ -13,10 +13,10 @@ public sealed record StudioPackageAdvisory(string Severity, string? Url);
 public sealed record StudioPackage(string Project, string Id, string? Requested, string? Resolved, bool Transitive, IReadOnlyList<string> Frameworks,
     string? Latest, string? Deprecation, IReadOnlyList<StudioPackageAdvisory> Advisories);
 
-/// <param name="UpdatesCheckedAt">When the Packages pane last looked for newer versions; null when it has not in this session.</param>
-/// <param name="VulnerabilitiesCheckedAt">When the Packages pane last checked for known vulnerabilities; null when it has not in this session.</param>
+/// <param name="UpdatesCheckedFor">What the Packages pane's shown check for newer versions covered, such as "the solution" or a project's name; null when it shows none.</param>
+/// <param name="VulnerabilitiesCheckedFor">What the Packages pane's shown check for known vulnerabilities covered; null when it shows none.</param>
 /// <param name="Problems">What went wrong reading the projects, one sentence each.</param>
-public sealed record StudioPackages(IReadOnlyList<StudioPackage> Packages, DateTimeOffset? UpdatesCheckedAt, DateTimeOffset? VulnerabilitiesCheckedAt, IReadOnlyList<string> Problems);
+public sealed record StudioPackages(IReadOnlyList<StudioPackage> Packages, string? UpdatesCheckedFor, string? VulnerabilitiesCheckedFor, IReadOnlyList<string> Problems);
 
 /// <summary>The NuGet packages of the open solution, as the IDE's Packages pane knows them. Every member may be called from any thread.</summary>
 public interface IPackagesHost
@@ -36,8 +36,8 @@ public sealed record PackageVulnerability(string Severity, string? Advisory = nu
 public sealed record PackageRow(string Project, string Package, string? Requested = null, string? Resolved = null, bool? Transitive = null, string? Latest = null, string? Deprecated = null, IReadOnlyList<PackageVulnerability>? Vulnerabilities = null);
 
 /// <param name="Total">Packages that match, of which <paramref name="Packages"/> is one page.</param>
-/// <param name="UpdatesChecked">When the Packages pane last looked for newer versions, or null when it has not: latest is then unknown, not absent.</param>
-/// <param name="VulnerabilitiesChecked">When the Packages pane last checked for vulnerabilities, or null when it has not.</param>
+/// <param name="UpdatesChecked">What the Packages pane's check for newer versions covered ("the solution" or a project), or null when it shows none: latest is then unknown, not absent.</param>
+/// <param name="VulnerabilitiesChecked">What the Packages pane's check for known vulnerabilities covered, or null when it shows none.</param>
 public sealed record PackageList(int Total, IReadOnlyList<PackageRow> Packages, int? NextOffset = null, string? UpdatesChecked = null, string? VulnerabilitiesChecked = null, IReadOnlyList<string>? Problems = null, string? Note = null);
 
 /// <summary>Reading the NuGet packages of the open solution, as the Packages pane shows them.</summary>
@@ -54,7 +54,7 @@ public sealed class PackageToolProvider(IPackagesHost host, IStudioHost studio) 
 internal sealed class PackageTools(IPackagesHost host, IStudioHost studio)
 {
     [McpServerTool(Name = "packages_list", Title = "List the NuGet packages", ReadOnly = true, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Lists the NuGet packages of the open solution, per project: the version the project asks for and the one restore resolved. It reads the projects' restore output, so it makes no network call; a project that was never restored has nothing to list. latest, deprecated and vulnerabilities come from the checks the user last ran in the IDE's Packages pane (Updates and Vulnerabilities tabs, Installed tab for deprecation); updatesChecked and vulnerabilitiesChecked say when, and are absent when the pane has not checked, in which case nothing is known about newer versions or vulnerabilities.")]
+    [Description("Lists the NuGet packages of the open solution, per project: the version the project asks for and the one restore resolved. It reads the projects' restore output, so it makes no network call; a project that was never restored has nothing to list. latest, deprecated and vulnerabilities come from the checks the IDE's Packages pane shows (its Updates and Vulnerabilities tabs, and deprecation on its Installed tab); updatesChecked and vulnerabilitiesChecked say what those checks covered, the solution or one project, and are absent when the pane shows none, in which case nothing is known about newer versions or vulnerabilities.")]
     public async Task<PackageList> List(
         [Description("Only this project: its name, file name or path.")] string? project = null,
         [Description("Only packages whose id contains this text.")] string? package = null,
@@ -79,11 +79,10 @@ internal sealed class PackageTools(IPackagesHost host, IStudioHost studio)
             p.Advisories.Count == 0 ? null : [.. p.Advisories.Take(10).Select(a => new PackageVulnerability(a.Severity, a.Url))])).ToArray();
         string? note = found.Packages.Count == 0 ? "No packages were found. A project that was never restored has none to list; building restores it."
             : matching.Length == 0 ? "No package matches."
-            : (onlyOutdated && found.UpdatesCheckedAt is null) || (onlyFlagged && found.VulnerabilitiesCheckedAt is null)
-                ? "The Packages pane has not checked for updates or vulnerabilities in this session, so nothing is known about them. The user can check in View > Packages."
+            : (onlyOutdated && found.UpdatesCheckedFor is null) || (onlyFlagged && found.VulnerabilitiesCheckedFor is null)
+                ? "The Packages pane has not checked for updates or vulnerabilities, so nothing is known about them. The user can check in the Packages pane (Tools > NuGet packages)."
                 : null;
-        return new(matching.Length, rows, next, found.UpdatesCheckedAt is { } updates ? ToolInput.Time(updates) : null,
-            found.VulnerabilitiesCheckedAt is { } vulnerabilities ? ToolInput.Time(vulnerabilities) : null,
+        return new(matching.Length, rows, next, found.UpdatesCheckedFor, found.VulnerabilitiesCheckedFor,
             found.Problems.Count == 0 ? null : [.. found.Problems.Take(20).Select(p => ToolInput.Clip(p, 500)!)], note);
     }
 

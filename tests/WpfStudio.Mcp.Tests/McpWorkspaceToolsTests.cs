@@ -225,7 +225,7 @@ public sealed class McpWorkspaceToolsTests
         Assert.Equal("High", rows[0].Items("vulnerabilities").Single().Str("severity"));
         Assert.Equal("Legacy", rows[1].Str("deprecated"));
         Assert.False(all.TryGetProperty("vulnerabilitiesChecked", out _));
-        Assert.True(all.TryGetProperty("updatesChecked", out _));
+        Assert.Equal("the solution", all.Str("updatesChecked"));
 
         Assert.Equal(["Newtonsoft.Json"], (await agent.CallAsync("packages_list", new { onlyOutdated = true })).Items("packages").Select(r => r.Str("package")));
         var flagged = await agent.CallAsync("packages_list", new { onlyFlagged = true });
@@ -436,7 +436,7 @@ internal sealed class FakeWorkspaceHosts(FakeIde ide) : ICodeActionsHost, ICover
             new(ide.ShopProject, "Newtonsoft.Json", "13.0.1", "13.0.1", false, ["net10.0"], "13.0.3", null, [new("High", "https://example.test/advisory")]),
             new(ide.ShopProject, "System.Text.Json", null, "8.0.0", true, ["net10.0"], null, null, []),
             new(ide.TestsProject, "xunit", "2.9.0", "2.9.0", false, ["net10.0"], null, null, []),
-        ], DateTimeOffset.Now, null, []));
+        ], "the solution", null, []));
     }
 
     // ------------------------------------------------------------------ Git
