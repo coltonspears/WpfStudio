@@ -41,6 +41,7 @@
    <Separator/>
    <MenuItem Header="Insert snippet…" c:Ui.Icon="Braces" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.InsertSnippet}"/>
   </MenuItem>
+  <MenuItem Header="Run to cursor" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.RunToCursor}" InputGestureText="Ctrl+F10" IsEnabled="{Binding IsCSharp}" ToolTip="Run to this line, starting debugging if needed (Ctrl+F10)" AutomationProperties.Name="Run to cursor"/>
   <MenuItem Header="Breakpoint" c:Ui.Icon="Bug">
    <MenuItem Header="Toggle breakpoint" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.ToggleBreakpoint}" InputGestureText="F9"/>
    <MenuItem Header="Settings…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.BreakpointSettings}" ToolTip="Condition, hit count and tracepoint message in one place"/>

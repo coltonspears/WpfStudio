@@ -115,7 +115,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         var ends = sessionEnds;
         try
         {
-            await session.LaunchAsync(configuration, store.ToModels(), BreakOnThrown, LaunchOptions, cancellationToken);
+            await session.LaunchAsync(configuration, StartingBreakpoints(), BreakOnThrown, LaunchOptions, cancellationToken);
             await EnterRunningAsync(ends);
         }
         catch (Exception ex) { Error = ex.Message; Status = "Debug launch failed"; IsActive = false; throw; }
@@ -157,7 +157,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         Status = "Attaching…";
         store.ResetForSession(); ClearModules();
         var ends = sessionEnds;
-        try { await session.AttachAsync(processId, store.ToModels(), BreakOnThrown, cancellationToken); }
+        try { await session.AttachAsync(processId, StartingBreakpoints(), BreakOnThrown, cancellationToken); }
         catch { Status = "Not attached"; IsActive = false; throw; }
         await EnterRunningAsync(ends);
     }
@@ -166,7 +166,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     {
         if (ends != sessionEnds) return;
         IsActive = true; if (!IsStopped) Status = "Running";
-        try { foreach (var path in store.Files) await ApplyFileBreakpointsAsync(path); }
+        try { foreach (var path in BreakpointFiles()) await ApplyFileBreakpointsAsync(path); }
         catch (Exception) when (ends != sessionEnds) { } // The session ending is why this failed, and the pane already says it ended.
     }
     [RelayCommand] private Task ContinueAsync() => GuardAsync(async () => { await session.ContinueAsync(threadId); IsStopped = false; Status = "Running"; });
@@ -215,11 +215,14 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     private async Task ApplyFileBreakpointsAsync(string path)
     {
         var items = store.EnabledIn(path);
+        // Run to cursor's line goes last, so the user's breakpoints keep the places their answers are read from.
+        var temporary = RunToCursorBreakpointIn(path, items);
         applyingBreakpoints++;
         try
         {
-            var answers = await client.SetBreakpointsAsync(path, items.Select(x => x.ToModel()));
+            var answers = await client.SetBreakpointsAsync(path, temporary is null ? items.Select(x => x.ToModel()) : [.. items.Select(x => x.ToModel()), temporary]);
             foreach (var (item, answer) in items.Zip(answers)) item.Apply(answer);
+            BindRunToCursor(path, items, temporary is null ? null : answers.ElementAtOrDefault(items.Length));
         }
         finally
         {
@@ -298,6 +301,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     {
         IsActive = true; IsStopped = true; threadId = stopped.ThreadId; stopVersion++;
         Status = "Paused · " + (stopped.Reason ?? "breakpoint");
+        EndRunToCursor(stopped);
         _ = GuardAsync(async () =>
         {
             var threads = await client.GetThreadsAsync();
@@ -324,7 +328,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         var path = top?.Path ?? "";
         var line = top?.Line ?? 0;
         var breakpoint = store.FindHit(stopped.HitBreakpointIds, path, line);
-        if (breakpoint is null || !breakpoint.HasClientBehavior) { EnterStopped(stopped); return; }
+        if (breakpoint is null || !breakpoint.HasClientBehavior || runToCursor.IsReached(path, line, stopped.HitBreakpointIds)) { EnterStopped(stopped); return; }
         breakpoint.HitCount++;
         if (!WpfStudio.Contracts.HitCondition.TryParse(breakpoint.HitCondition, out var condition, out _)) condition = WpfStudio.Contracts.HitCondition.Always;
         if (condition.ShouldBreak(breakpoint.HitCount) && breakpoint.IsTracepoint && top is { } logged)
@@ -416,7 +420,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     }
     /// <summary>Empties the rows and supersedes any refresh still awaiting the adapter, whose answers would land on top of the newer rows.</summary>
     private int ResetWatchRows() { Watches.Clear(); return ++watchRefresh; }
-    private void EndSession() { sessionEnds++; changesWhileApplying.Clear(); IsActive = false; IsStopped = false; Status = "Session ended"; store.MarkPending(); stopVersion++; SelectedThread = null; SelectedFrame = null; Threads.Clear(); Frames.Clear(); Locals.Clear(); }
+    private void EndSession() { sessionEnds++; runToCursor.Finish(); changesWhileApplying.Clear(); IsActive = false; IsStopped = false; Status = "Session ended"; store.MarkPending(); stopVersion++; SelectedThread = null; SelectedFrame = null; Threads.Clear(); Frames.Clear(); Locals.Clear(); }
     // The session is torn down as well: left active after its adapter crashed or sent an unreadable frame, it would refuse
     // every later launch with "Stop the active debugging session first", and could leave the program frozen at a breakpoint.
     private void OnError(string value) => dispatcher.Post(() => { Error = value; EndSession(); session.DisposeAsync().AsTask().Forget(); });
