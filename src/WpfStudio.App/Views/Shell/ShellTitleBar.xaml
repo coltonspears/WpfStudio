@@ -215,10 +215,10 @@
           <Separator />
           <MenuItem Header="Rename symbol…" Command="{Binding RenameSymbolCommand}" InputGestureText="F2" />
           <MenuItem Header="Change signature…" Command="{Binding ChangeSignatureCommand}" InputGestureText="Ctrl+F6" ToolTip="Reorder, rename, remove or add the parameters of the member at the caret, and fix every call" />
-          <MenuItem Header="Introduce parameter…" Command="{Binding MemberRefactoringCommand}" CommandParameter="IntroduceParameter" ToolTip="Make the selected expression a parameter that every call passes" />
-          <MenuItem Header="Use expression body" Command="{Binding MemberRefactoringCommand}" CommandParameter="ExpressionBody" />
-          <MenuItem Header="Use block body" Command="{Binding MemberRefactoringCommand}" CommandParameter="BlockBody" />
-          <MenuItem Header="Invert if" Command="{Binding MemberRefactoringCommand}" CommandParameter="InvertIf" />
+          <MenuItem Header="Introduce parameter…" Command="{Binding BodyRefactoringCommand}" CommandParameter="IntroduceParameter" ToolTip="Make the selected expression a parameter that every call passes" />
+          <MenuItem Header="Use expression body" Command="{Binding BodyRefactoringCommand}" CommandParameter="ExpressionBody" />
+          <MenuItem Header="Use block body" Command="{Binding BodyRefactoringCommand}" CommandParameter="BlockBody" />
+          <MenuItem Header="Invert if" Command="{Binding BodyRefactoringCommand}" CommandParameter="InvertIf" />
           <MenuItem Header="Organize usings…" Command="{Binding RefactorCommand}" CommandParameter="OrganizeUsings" />
           <MenuItem Header="Use var…" Command="{Binding RefactorCommand}" CommandParameter="UseVar" />
           <MenuItem Header="Use explicit type…" Command="{Binding RefactorCommand}" CommandParameter="UseExplicitType" />

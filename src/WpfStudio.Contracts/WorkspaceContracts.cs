@@ -258,8 +258,8 @@ public interface IWorkspaceRpc
     /// <summary>Computes, but does not apply, the solution-wide edit that gives the member a new parameter list.</summary>
     Task<WorkspaceEditResult> ChangeSignatureAsync(ChangeSignatureApplyRequest request, CancellationToken cancellationToken)
         => Task.FromException<WorkspaceEditResult>(new NotSupportedException("This language worker cannot change signatures. Restart WpfStudio."));
-    /// <summary>Computes, but does not apply, a <see cref="MemberRefactoringKinds"/> refactoring.</summary>
-    Task<WorkspaceEditResult> RefactorMemberAsync(MemberRefactoringRequest request, CancellationToken cancellationToken)
+    /// <summary>Computes, but does not apply, a <see cref="BodyRefactoringKinds"/> refactoring.</summary>
+    Task<WorkspaceEditResult> RefactorMemberAsync(BodyRefactoringRequest request, CancellationToken cancellationToken)
         => Task.FromException<WorkspaceEditResult>(new NotSupportedException("This language worker cannot do this refactoring. Restart WpfStudio."));
     Task<WorkspaceEditResult> RefactorAsync(RefactorRequest request, CancellationToken cancellationToken);
     /// <summary>Semantic colouring and inline parameter-name and type hints for a synchronized C# document.</summary>

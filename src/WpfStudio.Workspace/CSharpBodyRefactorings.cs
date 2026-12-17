@@ -11,14 +11,14 @@ namespace WpfStudio.Workspace;
 /// parameter (which goes through <see cref="ChangeSignature"/> to give every call the selected expression). Each refuses with a
 /// reason rather than guess, and the caller reviews the result.
 /// </summary>
-public static class CSharpMemberRefactorings
+public static class CSharpBodyRefactorings
 {
     public static Task<SignatureChangeOutcome> ApplyAsync(Document document, string kind, int start, int length, string? name, CancellationToken token = default) => kind switch
     {
-        MemberRefactoringKinds.ExpressionBody => BodyAsync(document, start, toExpression: true, token),
-        MemberRefactoringKinds.BlockBody => BodyAsync(document, start, toExpression: false, token),
-        MemberRefactoringKinds.InvertIf => InvertIfAsync(document, start, token),
-        MemberRefactoringKinds.IntroduceParameter => IntroduceParameterAsync(document, start, length, name, token),
+        BodyRefactoringKinds.ExpressionBody => BodyAsync(document, start, toExpression: true, token),
+        BodyRefactoringKinds.BlockBody => BodyAsync(document, start, toExpression: false, token),
+        BodyRefactoringKinds.InvertIf => InvertIfAsync(document, start, token),
+        BodyRefactoringKinds.IntroduceParameter => IntroduceParameterAsync(document, start, length, name, token),
         _ => throw new ArgumentException("Unknown member refactoring.", nameof(kind))
     };
 

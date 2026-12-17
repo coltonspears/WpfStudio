@@ -24,11 +24,11 @@ public sealed partial class WorkspaceEngine
         return await SolutionEditAsync(document.Project.Solution, outcome, cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<WorkspaceEditResult> RefactorMemberAsync(MemberRefactoringRequest request, CancellationToken cancellationToken)
+    public async Task<WorkspaceEditResult> RefactorMemberAsync(BodyRefactoringRequest request, CancellationToken cancellationToken)
     {
         await EnsurePageProjectionAsync(cancellationToken).ConfigureAwait(false);
         var document = GetDocument(request.Path, request.Version);
-        var outcome = await CSharpMemberRefactorings.ApplyAsync(document, request.Kind, request.Start, request.Length, request.Name, cancellationToken).ConfigureAwait(false);
+        var outcome = await CSharpBodyRefactorings.ApplyAsync(document, request.Kind, request.Start, request.Length, request.Name, cancellationToken).ConfigureAwait(false);
         return await SolutionEditAsync(document.Project.Solution, outcome, cancellationToken).ConfigureAwait(false);
     }
 

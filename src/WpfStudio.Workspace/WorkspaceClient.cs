@@ -411,7 +411,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     public Task<WorkspaceEditResult> RenameAsync(RenameRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.RenameAsync(request, cancellationToken), cancellationToken);
     public Task<ChangeSignatureInfo> GetChangeSignatureAsync(ChangeSignatureRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetChangeSignatureAsync(request, cancellationToken), cancellationToken);
     public Task<WorkspaceEditResult> ChangeSignatureAsync(ChangeSignatureApplyRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.ChangeSignatureAsync(request, cancellationToken), cancellationToken);
-    public Task<WorkspaceEditResult> RefactorMemberAsync(MemberRefactoringRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.RefactorMemberAsync(request, cancellationToken), cancellationToken);
+    public Task<WorkspaceEditResult> RefactorMemberAsync(BodyRefactoringRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.RefactorMemberAsync(request, cancellationToken), cancellationToken);
     public Task<WorkspaceEditResult> RefactorAsync(RefactorRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.RefactorAsync(request, cancellationToken), cancellationToken);
     // These two read only the text they are sent, so they need not wait for a model.
     public Task<IReadOnlyList<SourceRange>> GetSelectionRangesAsync(SyntaxRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.GetSelectionRangesAsync(request, cancellationToken));

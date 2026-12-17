@@ -14,9 +14,9 @@ namespace WpfStudio.App.ViewModels;
 /// </summary>
 public sealed partial class ShellViewModel
 {
-    private const string MemberRefactoringStale = "The document changed while the refactoring was computed. Request it again.";
+    private const string BodyRefactoringStale = "The document changed while the refactoring was computed. Request it again.";
     private ChangeSignatureFormViewModel? _changeSignatureForm;
-    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<EditorViewModel, EditorViewModel> _memberRefactoringEditors = new();
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<EditorViewModel, EditorViewModel> _bodyRefactoringEditors = new();
 
     /// <summary>The change signature overlay's form, made when it is first opened.</summary>
     public ChangeSignatureFormViewModel ChangeSignatureForm => _changeSignatureForm ??= new(SubmitChangeSignatureAsync);
@@ -36,7 +36,7 @@ public sealed partial class ShellViewModel
         Status = progress;
         var request = new ChangeSignatureRequest(state.Path, state.CaretOffset, version);
         var info = await _workspace.GetChangeSignatureAsync(request, _lifetime.Token);
-        if (!MemberSourceCurrent(editor, version, content)) { Status = MemberRefactoringStale; return; }
+        if (!MemberSourceCurrent(editor, version, content)) { Status = BodyRefactoringStale; return; }
         ChangeSignatureForm.Open(editor, request, content, info);
         EndProgressStatus(progress);
     });
@@ -45,7 +45,7 @@ public sealed partial class ShellViewModel
     private async Task<string?> SubmitChangeSignatureAsync(ChangeSignatureFormViewModel form)
     {
         if (form is not { Editor: { } editor, Request: { } request }) return null;
-        if (!MemberSourceCurrent(editor, request.Version, form.Content)) { form.Close(); Status = MemberRefactoringStale; return null; }
+        if (!MemberSourceCurrent(editor, request.Version, form.Content)) { form.Close(); Status = BodyRefactoringStale; return null; }
         WorkspaceEditResult result;
         try { result = await _workspace.ChangeSignatureAsync(new(request.Path, request.Position, request.Version, form.Edits()), _lifetime.Token); }
         catch (OperationCanceledException) { form.Close(); return null; }
@@ -56,20 +56,20 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>
-    /// A refactoring of the Refactor menu, named by its <see cref="MemberRefactoringKinds"/> kind, or <c>ChangeSignature</c> for the form.
+    /// A refactoring of the Refactor menu, named by its <see cref="BodyRefactoringKinds"/> kind, or <c>ChangeSignature</c> for the form.
     /// </summary>
     [RelayCommand]
-    private Task MemberRefactoringAsync(string? kind) => kind == "ChangeSignature" ? ChangeSignatureCommand.ExecuteAsync(null) : GuardAsync(async () =>
+    private Task BodyRefactoringAsync(string? kind) => kind == "ChangeSignature" ? ChangeSignatureCommand.ExecuteAsync(null) : GuardAsync(async () =>
     {
         if (kind is null) return;
         if (ActiveDocument is not { IsReadOnly: false, IsCSharp: true } editor) { Status = "Open a C# file to use this refactoring"; return; }
         await editor.SyncAsync(_lifetime.Token);
         var state = editor.State;
         var version = state.Version; var content = state.Content;
-        var title = MemberRefactoringTitle(kind);
+        var title = BodyRefactoringTitle(kind);
         int start = state.CaretOffset, length = 0;
         string? name = null;
-        if (kind == MemberRefactoringKinds.IntroduceParameter)
+        if (kind == BodyRefactoringKinds.IntroduceParameter)
         {
             start = editor.SelectionStart; length = editor.SelectionLength;
             if (length == 0 || start < 0 || start + length > content.Length) { Status = "Select the expression that should become a parameter"; return; }
@@ -77,7 +77,7 @@ public sealed partial class ShellViewModel
             if (string.IsNullOrWhiteSpace(name)) return;
             name = name.Trim();
             if (SignatureText.NameProblem(name) is { } problem) { Status = problem; return; }
-            if (!MemberSourceCurrent(editor, version, content)) { Status = MemberRefactoringStale; return; }
+            if (!MemberSourceCurrent(editor, version, content)) { Status = BodyRefactoringStale; return; }
         }
         var progress = title + "…";
         Status = progress;
@@ -86,12 +86,12 @@ public sealed partial class ShellViewModel
         await ReviewMemberEditAsync(editor, version, content, title, result);
     });
 
-    private static string MemberRefactoringTitle(string kind) => kind switch
+    private static string BodyRefactoringTitle(string kind) => kind switch
     {
-        MemberRefactoringKinds.ExpressionBody => "Use expression body",
-        MemberRefactoringKinds.BlockBody => "Use block body",
-        MemberRefactoringKinds.InvertIf => "Invert if",
-        MemberRefactoringKinds.IntroduceParameter => "Introduce parameter",
+        BodyRefactoringKinds.ExpressionBody => "Use expression body",
+        BodyRefactoringKinds.BlockBody => "Use block body",
+        BodyRefactoringKinds.InvertIf => "Invert if",
+        BodyRefactoringKinds.IntroduceParameter => "Introduce parameter",
         _ => "Refactor"
     };
 
@@ -106,7 +106,7 @@ public sealed partial class ShellViewModel
     /// <summary>Asks about unloaded projects, then shows the edit in the change review and applies it if accepted and still current.</summary>
     private async Task ReviewMemberEditAsync(EditorViewModel editor, long version, string content, string title, WorkspaceEditResult result)
     {
-        if (!MemberSourceCurrent(editor, version, content)) throw new InvalidOperationException(MemberRefactoringStale);
+        if (!MemberSourceCurrent(editor, version, content)) throw new InvalidOperationException(BodyRefactoringStale);
         if (result.Documents.Count == 0) { Status = title + ": nothing to change" + SymbolWarnings(result.Warnings); return; }
         if (await ConfirmUnloadedProjectsAsync(title, result) is not { } note) return;
         if (note.Length > 0) result = result with { Warnings = [note, .. result.Warnings] };
@@ -124,7 +124,7 @@ public sealed partial class ShellViewModel
             {
                 case VerifiedEditReview.Unchanged: Status = title + ": nothing to change"; return;
                 case VerifiedEditReview.Declined: Status = title + ": cancelled"; return;
-                case VerifiedEditReview.StaleBeforeReview or VerifiedEditReview.StaleAfterReview: throw new InvalidOperationException(MemberRefactoringStale);
+                case VerifiedEditReview.StaleBeforeReview or VerifiedEditReview.StaleAfterReview: throw new InvalidOperationException(BodyRefactoringStale);
             }
             await _verifiedEdits.ApplyAsync(changes, Current, _lifetime.Token);
             applied = true;
@@ -144,14 +144,14 @@ public sealed partial class ShellViewModel
     /// The editor's Refactor menu asks for these through its own command; they run on the editor it was opened on. Moving a tab
     /// reports the editor as added again, so each editor is attached once.
     /// </summary>
-    private void AttachMemberRefactorings(EditorViewModel editor)
+    private void AttachBodyRefactorings(EditorViewModel editor)
     {
-        if (_memberRefactoringEditors.TryGetValue(editor, out _)) return;
-        _memberRefactoringEditors.Add(editor, editor);
-        editor.MemberRefactoringRequested += kind =>
+        if (_bodyRefactoringEditors.TryGetValue(editor, out _)) return;
+        _bodyRefactoringEditors.Add(editor, editor);
+        editor.BodyRefactoringRequested += kind =>
         {
             ActiveDocument = editor;
-            MemberRefactoringCommand.ExecuteAsync(kind).Forget(ReportBackgroundFault);
+            BodyRefactoringCommand.ExecuteAsync(kind).Forget(ReportBackgroundFault);
         };
     }
 }

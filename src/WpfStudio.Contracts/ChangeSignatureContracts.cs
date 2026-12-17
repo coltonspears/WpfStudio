@@ -33,12 +33,12 @@ public sealed record ChangeSignatureApplyRequest(string Path, int Position, long
 
 /// <summary>
 /// A member refactoring at a caret (<paramref name="Length"/> 0) or a selection. <paramref name="Name"/> is the name of the parameter
-/// <see cref="MemberRefactoringKinds.IntroduceParameter"/> adds; null lets the worker choose one.
+/// <see cref="BodyRefactoringKinds.IntroduceParameter"/> adds; null lets the worker choose one.
 /// </summary>
-public sealed record MemberRefactoringRequest(string Path, long Version, string Kind, int Start, int Length = 0, string? Name = null);
+public sealed record BodyRefactoringRequest(string Path, long Version, string Kind, int Start, int Length = 0, string? Name = null);
 
-/// <summary>The names of the member refactorings, as <see cref="MemberRefactoringRequest.Kind"/> carries them.</summary>
-public static class MemberRefactoringKinds
+/// <summary>The names of the member refactorings, as <see cref="BodyRefactoringRequest.Kind"/> carries them.</summary>
+public static class BodyRefactoringKinds
 {
     public const string ExpressionBody = "ExpressionBody";
     public const string BlockBody = "BlockBody";
