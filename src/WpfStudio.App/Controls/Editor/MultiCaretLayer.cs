@@ -96,7 +96,7 @@ internal sealed class MultiCaretLayer : IBackgroundRenderer
         Track(_owner.Document);
         var model = _owner.AttachedModel;
         if (ReferenceEquals(model, _model)) return;
-        Unfollow();
+        if (_model is not null) _model.CaretsRequested -= OnCaretsRequested;
         _model = model;
         if (model is not null) model.CaretsRequested += OnCaretsRequested;
     }
