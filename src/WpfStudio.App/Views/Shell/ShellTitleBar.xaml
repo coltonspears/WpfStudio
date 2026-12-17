@@ -225,6 +225,8 @@
           <Separator />
           <MenuItem Header="Find callers" Command="{Binding FindCallersCommand}" InputGestureText="Ctrl+Alt+H" ToolTip="Calls to the method, property, constructor or event at the caret, listed in Search results" />
           <MenuItem Header="Find calls from here" Command="{Binding FindCallsFromHereCommand}" ToolTip="What the member at the caret calls, listed in Search results" />
+          <MenuItem Header="Type hierarchy" Command="{Binding ShowTypeHierarchyCommand}" InputGestureText="Ctrl+Alt+F12" ToolTip="Base types, interfaces and derived types of the type at the caret, or of a XAML element's type, shown in Search" />
+          <MenuItem Header="Go to base" Command="{Binding GoToBaseCommand}" InputGestureText="Alt+Home" ToolTip="The member the one at the caret overrides or implements, or the type's base type" />
         </MenuItem>
         <MenuItem Header="_WPF">
           <MenuItem Header="New WPF item…" c:Ui.Icon="NewFile" Command="{Binding NewWpfItemCommand}" InputGestureText="Ctrl+Shift+N" />

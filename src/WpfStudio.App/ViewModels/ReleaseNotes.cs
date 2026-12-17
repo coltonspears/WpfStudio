@@ -34,6 +34,12 @@ public static class ReleaseNoteCatalog
             "Problems now lists the C# errors an edit causes in closed files, in the same project and in every project that depends on it, without a build. Undo the edit and they go.",
             "Dependent projects are checked when you pause, and only after a change they can see. Problems says how many are still to be checked.",
         ]),
+        new("Unreleased", "Type hierarchy and go to base",
+        [
+            "Code > Type hierarchy (Ctrl+Alt+F12) shows what the type at the caret derives from and what derives from it, in the Search pane: interfaces and base types above it, the solution's derived types and implementations below it.",
+            "Each row names the members that override or implement something declared there. A filter narrows the tree, Enter opens a row, and Ctrl+Alt+F12 on a row shows that type's hierarchy. In XAML it works on the element at the caret.",
+            "Go to base (Alt+Home) jumps from a member to the member it overrides or implements, and from a type to its base type.",
+        ]),
         new("Unreleased", "Coding agents work through the IDE",
         [
             "An agent connected under Settings > Agents can now read the Problems list, the tests and their results, your open documents with their unsaved edits, and the language service's references, implementations and hover text.",

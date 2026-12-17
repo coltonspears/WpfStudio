@@ -130,6 +130,7 @@ public sealed partial class ShellViewModel
         yield return Command("Code", "Go to implementation", GoToImplementationCommand, shortcut: "Ctrl+F12", icon: "Target", detail: "Implementations, overrides or derived types");
         foreach (var entry in NavigationBarCommands()) yield return entry;
         yield return Command("Code", "Find references", FindReferencesCommand, shortcut: "Shift+F12", icon: "Search");
+        foreach (var entry in TypeHierarchyCommands()) yield return entry;
         yield return Command("Code", "Go to symbol…", GoToSymbolCommand, shortcut: "Ctrl+T", icon: "Braces", detail: "Search types and members across the solution");
         yield return Command("Code", "File structure…", ShowFileStructureCommand, shortcut: "Alt+\\", icon: "Braces", detail: "Types and members of this file, or the named elements and resources of XAML");
         yield return Command("Code", "Recent files…", ShowRecentFilesCommand, shortcut: "Ctrl+E", icon: "Clock", detail: "The files you were in, the latest first");
