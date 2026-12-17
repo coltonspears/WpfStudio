@@ -231,6 +231,23 @@ public sealed class MultiCaretEditorTests
         return Task.CompletedTask;
     });
 
+    [Fact]
+    public Task AddingACaretEndsACompletionStillBeingAccepted() => WithEditorAsync("Accept.cs", "Con|\nConsole", async (editor, model, layer) =>
+    {
+        var response = new TaskCompletionSource<(long, TextEdit)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        long version = model.State.Version;
+        Task commit = editor.CommitCompletionAsync(_ => response.Task, "(");
+        layer.Execute(MultiCaretCommand.AddCaretBelow);
+        // The held punctuation went in at the one caret before the second was added below it.
+        Assert.Equal("Con(\nConsole", Text(editor));
+        Assert.Equal(2, layer.Count);
+        response.SetResult((version, new TextEdit(0, 3, "Console.WriteLine")));
+        await commit;
+        Assert.Equal("Con(\nConsole", Text(editor));
+        Assert.Equal(2, layer.Count);
+        Assert.Equal([4, 9], layer.Carets.Ranges.Select(range => range.Caret));
+    });
+
     private sealed class MultiCaretClipboard : IClipboardService
     {
         public string Text { get; set; } = "";

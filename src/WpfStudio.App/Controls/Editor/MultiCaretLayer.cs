@@ -132,6 +132,7 @@ internal sealed class MultiCaretLayer : IBackgroundRenderer
     internal void Execute(MultiCaretCommand command)
     {
         if (_owner.Document is not { } document) return;
+        if (command != MultiCaretCommand.SingleCaret) Settle();
         var text = new MultiCaretDocumentText(document);
         var set = Current();
         switch (command)
@@ -166,7 +167,18 @@ internal sealed class MultiCaretLayer : IBackgroundRenderer
     internal void Toggle(int offset)
     {
         if (_owner.Document is not { } document) return;
+        Settle();
         Show(Current().ToggleCaret(Math.Clamp(offset, 0, document.TextLength)));
+    }
+
+    /// <summary>
+    /// Before carets are added to the editor's one: a completion still being looked up would open its list afterwards, and one
+    /// being accepted would make its edit at the primary caret alone. Both end here, while there is still one caret, so the
+    /// input held for an accepted entry is typed back where it was before the carets are worked out.
+    /// </summary>
+    private void Settle()
+    {
+        if (!_active) _owner.CancelCompletion();
     }
 
     /// <summary>The caret keys, and with several carets Esc, Tab and the completion keys. True when the key was dealt with.</summary>
