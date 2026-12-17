@@ -76,7 +76,10 @@
     <TextBlock Text="SETTINGS" Style="{StaticResource SectionLabel}" Margin="0,24,0,8"/>
     <TextBlock Text="Branch name for a work item" FontWeight="SemiBold"/>
     <TextBlock Style="{StaticResource Caption}" Text="{}{id}, {title} and {type} are replaced; the title becomes a short lower-case slug."/>
-    <TextBox Text="{Binding BranchTemplate, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0" MaxWidth="420" HorizontalAlignment="Left" MinWidth="320" AutomationProperties.Name="Branch name template"/>
+    <ComboBox IsEditable="True" ItemsSource="{x:Static local:DevOpsAccessViewModel.BranchTemplates}" Text="{Binding BranchTemplate, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0" MaxWidth="420" HorizontalAlignment="Left" MinWidth="320"
+              FontFamily="{StaticResource CodeFont}" AutomationProperties.Name="Branch name template" ToolTip="Choose a template or type one; it must contain {id}"/>
+    <TextBlock Text="{Binding BranchTemplateProblem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" FontSize="11.5" Margin="0,4,0,0" Visibility="{Binding BranchTemplateProblem, Converter={StaticResource Presence}}"/>
+    <TextBlock Text="{Binding BranchTemplateNote}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" FontSize="11.5" Margin="0,4,0,0" Visibility="{Binding BranchTemplateNote, Converter={StaticResource Presence}}"/>
     <TextBlock Style="{StaticResource Meta}" Margin="0,4,0,0"><Run Text="Example: "/><Run Text="{Binding BranchPreview, Mode=OneWay}" FontFamily="{StaticResource CodeFont}"/></TextBlock>
 
     <StackPanel Visibility="{Binding IsAzureDevOps, Converter={StaticResource BooleanToVisibility}}">
