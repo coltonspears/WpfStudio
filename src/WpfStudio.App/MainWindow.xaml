@@ -192,6 +192,9 @@
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="30" Focusable="False" IsTabStop="False" Content="{Binding}" Visibility="{Binding IsScaffoldOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><shell:NewItemOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding DebugVisualiser}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" xmlns:visualiser="clr-namespace:WpfStudio.App.Features.DebugVisualiser">
+      <ContentControl.ContentTemplate><DataTemplate><visualiser:DebugVisualiserOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
 
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="30" Focusable="False" IsTabStop="False" DataContext="{Binding Explorer}" Content="{Binding}" Visibility="{Binding IsFormOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><shell:SolutionExplorerFormOverlay /></DataTemplate></ContentControl.ContentTemplate>
