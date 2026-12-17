@@ -63,6 +63,39 @@ The new worker tests made `CodeActionCatalogTests` fail in 3 of 13 runs of the s
 
 Not validated: a machine with few processors; a solution whose compilations do not all fit in memory; multi-targeted projects, whose errors are listed once by construction only; warnings and analyzer rules in closed files, which are not reported at all.
 
+## Dropdowns and checks wherever the valid values are known (2026-12-17)
+
+A second pass over the editable boxes after the structured inputs of 2026-11-17. Every editable `TextBox`, editable `ComboBox` and text prompt under `src/` outside the areas other changes were working on (the API client, the assistant and agents, MCP, the settings page, Solution Explorer, building and launching) was listed and asked two questions: are the valid values known when the value is typed, and what happens when a wrong one is typed. Where a list exists and a wrong value was possible, the box now offers the list and still takes typing, or says what is wrong beside it while it is typed:
+
+| Input | Before | Now |
+| --- | --- | --- |
+| Property value in the designer and in Live XAML | Text for every type | An editable dropdown for a bool or nullable bool, an enumeration (its names, sent by the preview host or the inspection agent in a new optional field: 128 names and 4,096 characters at most, so `Key` is left to typing), a colour or brush (the named colours, with a swatch), and font weight, style and stretch; other types keep the text box. Validating and applying are unchanged, and **Null** stays separate from empty text |
+| Designer, Compiled mode: view type and application resources | Text | Editable dropdowns of the project's views by `x:Class` and its application XAML by project-relative path, from the WPF index, read again when either list is opened |
+| Designer artboard width and height | Text bound to a number | Number boxes from 32 to 4096, the range the preview host accepts |
+| SQL Server connection: server | Text | Editable dropdown: saved connections' servers, `localhost`, `.\SQLEXPRESS`, `(localdb)\MSSQLLocalDB` and this user's LocalDB instances from `SqlLocalDB info` (run once, off the UI thread, when the list is first opened, 5 s limit, a missing tool gives no instances) |
+| SQL Server connection: database | Text | Editable dropdown that lists the server's databases when it is opened: off the UI thread, once per server and sign-in, cancelled when either changes or the pane closes, given up after 10 s; loading and failures, with their reason, show under the box |
+| Git: new branch name | Text; Git refused a bad name afterwards | Git's `check-ref-format` rules and the existing local branches (a repeat, or a name nested under one) checked as it is typed, the reason under the box, **Create** offered only for a name Git takes |
+| New task: working folder | Text | Editable dropdown: `${workspaceFolder}`, `${projectDir}`, `${fileDirname}` and each project's folder written from `${workspaceFolder}`; tasks.json is written as before |
+| New WPF item: name | Text; refused when previewed | The same rule, said under the box while typed (space, leading digit, other characters, C# keyword), with the name without spaces suggested |
+| Profiler: more providers | Text in `dotnet-trace` syntax | A checklist of eight well-known providers with a level each, over the text box, which stays what is recorded; checking one edits the text and typing a listed one checks it. The runtime, counter and activity providers every recording has are left out, since naming one again is refused |
+| DevOps: pipeline refresh interval | Text, refused on save outside 0 to 3600 | A number box from 0 to 3600, step 5 |
+
+Left as they were, with the reason: the debugger's process ID box (attach by ID is still needed, it is bound to a number and selects the process in the list; the number box lives in the App and the pane in Runtime); DevOps hidden work item states and a pull request's linked work items (the workbench does not hold the project's states or a list of the user's items to offer without new queries); the Packages pane (projects, sources and versions are already lists, and the package ID is checked before `dotnet add` runs); search boxes, filters, names, messages, commit text, SQL, task commands and arguments, the branch template, and the prompts that ask for a new name, which are free text.
+
+**This entry was not produced on the Windows workstation the rest of this record describes.** The change was written and checked in a Linux container with no Windows machine and no Wine. It was compiled there with .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran: not the application, not a changed view, and not the Shell, Database, Preview or Inspection suites.
+
+| Check | Result |
+| --- | --- |
+| `WpfStudio.App`, `WpfStudio.PreviewHost` (net10.0-windows and net48) and `WpfStudio.Inspection.Agent` | 0 warnings, 0 errors |
+| Test projects changed or affected: Core, Shell, Database, Preview, Inspection | Compile with 0 warnings, 0 errors |
+| `StructuredInputTests` in the Core suite, natively on Linux | 58 of 58 passed: Git's branch name rules and their reasons, the editable dropdown dropping the empty text a ComboBox writes while its list is replaced, task working folders, the compiled-mode lists from an index, property values for WPF types and nullable types from .NET and .NET Framework, the server list and `SqlLocalDB info` output, the provider text edited entry by entry with typed keywords and arguments kept and every checklist entry read back the same way, provider levels read as the profiler reads them, and new item names |
+| `ScaffoldingTests` and `ScaffoldingRegressionTests`, natively on Linux, because the name check moved | 6 passed; the 7 others build scaffolded Windows projects with `dotnet` and fail here with NETSDK1100, as in earlier entries |
+| New Shell and Database cases | Compiled, not run: the Tasks form's working folders, the profiler checklist editing and following the text, and the connection form's server list, database list once per server and sign-in, a failure's reason, no attempt without a SQL login, and a list read for another server not shown |
+
+Checked by reading: each new binding names a public member of its DataContext and read-only sources are bound one way; `Presence`, `BooleanToVisibility`, `DesignerBoolVisibility`, `CodeFont`, `DangerBrush`, `StrongBorderBrush` and the new `ColorChoice` template exist; the Database pane uses no App resource it did not use before, since its view test builds it without the App's resources; the editable ComboBox template gained a placeholder trigger for an empty, unfocused editable combo, in the shared template, so both themes get it.
+
+Not validated, and to be checked on Windows: every changed control as drawn and with the keyboard (arrows, type-ahead, Enter, Esc, typing past the list); that the property dropdown keeps the typed text and caret while the inspection refreshes, and that choosing an item applies nothing until **Try value**; the colour swatches; the compiled-mode lists on a real project; the server list with LocalDB installed and without it; the database list against a real server, a wrong password and an unreachable host (the 10 s limit); the Microsoft.Data.SqlClient keyword `0x1` and the logging keyword `0x4` actually producing events; the DevOps number box bound to the setting's text; both themes; and the Shell and Database suites.
+
 ## Editor navigation, postfix templates and XAML Grid edits (2026-12-16)
 
 Chosen by comparing what Rider 2024.3 offers with what WpfStudio had. Only Rider's menus and messages were read, to learn what its features do; its code was not decompiled, and everything here was written for this project.
