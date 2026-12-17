@@ -161,6 +161,7 @@ public sealed partial class ShellViewModel
                 yield return new PaletteEntry("Snippet: " + snippet.Title, snippet.Shortcut + " ⇥" + (snippet.WrapsSelection ? " · wraps the selection" : ""),
                     () => { if (Documents.Contains(editor)) { ActiveDocument = editor; editor.InsertSnippet(snippet); } return Task.CompletedTask; }, "Snippets", Icon: "Braces");
         yield return Command("WPF", "Rename resource key…", RenameResourceCommand, icon: "Tag");
+        yield return Command("WPF", "Find repeated XAML values…", FindRepeatedXamlValuesCommand, icon: "Search");
         yield return Command("WPF", "Refresh WPF index", RefreshWpfCommand, icon: "Refresh");
         yield return Command("WPF", "Import asset…", ImportAssetCommand, icon: "Image");
         yield return Command("WPF", "Show pack URI", ShowPackUriCommand, icon: "Link");

@@ -1,0 +1,113 @@
+<UserControl x:Class="WpfStudio.App.Features.WpfExplorer.XamlRepeatedValuesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:b="clr-namespace:WpfStudio.App.Behaviors"
+             xmlns:local="clr-namespace:WpfStudio.App.Features.WpfExplorer">
+  <!-- The Repeated values section of the Cleanup tab. Its DataContext is WpfExplorer.Cleanup.Repeated (XamlRepeatedValuesViewModel). -->
+  <Expander IsExpanded="{Binding IsExpanded}" Margin="12,2,12,6" AutomationProperties.Name="Repeated values">
+    <Expander.Header>
+      <DockPanel Margin="0,2">
+        <Border DockPanel.Dock="Right" Style="{StaticResource Badge}" Background="{DynamicResource RaisedBrush}" Margin="8,0,0,0"
+                Visibility="{Binding HasResults, Converter={StaticResource BooleanToVisibility}}">
+          <TextBlock Text="{Binding Groups.Count}" FontSize="10.5" Foreground="{DynamicResource MutedBrush}" />
+        </Border>
+        <TextBlock Text="Repeated values" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+      </DockPanel>
+    </Expander.Header>
+    <StackPanel Margin="0,6,0,0">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Cancel" Command="{Binding FindCancelCommand}"
+                Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibility}}" />
+        <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" c:Ui.Icon="Search" Content="Find" Command="{Binding FindCommand}" Margin="6,0,0,0"
+                ToolTip="Look for values the XAML in the chosen scope writes again and again. Resources are looked for in the whole solution." />
+        <TextBlock DockPanel.Dock="Left" Text="Written at least" VerticalAlignment="Center" Margin="0,0,6,0" />
+        <ComboBox DockPanel.Dock="Left" ItemsSource="{Binding Minimums}" SelectedItem="{Binding Minimum}" Width="56" HorizontalAlignment="Left"
+                  ToolTip="How many times a value must be written to be listed. A value an existing resource holds is listed from its second place."
+                  AutomationProperties.Name="Minimum number of places" />
+        <TextBlock Text="times" VerticalAlignment="Center" Margin="6,0,0,0" />
+      </DockPanel>
+      <TextBlock Text="{Binding Summary}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" />
+      <Border Background="{DynamicResource WarningSoftBrush}" CornerRadius="4" Padding="8,4" Margin="0,6,0,0" Visibility="{Binding IsStale, Converter={StaticResource BooleanToVisibility}}">
+        <DockPanel>
+          <c:Glyph DockPanel.Dock="Left" Kind="Warning" Width="14" Height="14" Margin="0,0,6,0" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Top" />
+          <TextBlock Text="XAML changed since this search. Search again before changing anything." TextWrapping="Wrap" FontSize="11" />
+        </DockPanel>
+      </Border>
+      <TextBlock Text="{Binding Limits}" Style="{StaticResource Caption}" Foreground="{DynamicResource SubtleBrush}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Limits, Converter={StaticResource Presence}}" />
+
+      <!-- The groups, most places first. -->
+      <Grid Margin="0,6,0,0">
+        <ListBox ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedGroup}" MaxHeight="220" HorizontalContentAlignment="Stretch"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel"
+                 AutomationProperties.Name="Repeated value groups">
+          <ListBox.ItemTemplate>
+            <DataTemplate DataType="{x:Type local:XamlRepeatedValueGroupItem}">
+              <DockPanel Margin="2,1,2,3">
+                <Border DockPanel.Dock="Right" Style="{StaticResource Badge}" Margin="8,0,0,0" VerticalAlignment="Top" ToolTip="Places it is written">
+                  <TextBlock Text="{Binding Count}" FontSize="10.5" />
+                </Border>
+                <TextBlock DockPanel.Dock="Left" Text="{Binding KindTitle}" Width="92" Margin="0,0,8,0" FontSize="11.5" Foreground="{DynamicResource SubtleBrush}" TextTrimming="CharacterEllipsis" />
+                <StackPanel>
+                  <TextBlock Text="{Binding Display}" FontWeight="SemiBold" FontFamily="{StaticResource CodeFont}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Display}" />
+                  <TextBlock Text="{Binding Resource}" FontSize="11" Foreground="{DynamicResource AccentBrush}" Margin="0,2,0,0" Visibility="{Binding Resource, Converter={StaticResource Presence}}" />
+                </StackPanel>
+              </DockPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Caption}" TextAlignment="Center" TextWrapping="Wrap" Margin="24,16,24,16" VerticalAlignment="Top" IsHitTestVisible="False"
+                   Visibility="{Binding Groups.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+      </Grid>
+
+      <!-- The chosen group: its places, where the resource goes, and its key. -->
+      <ContentControl Content="{Binding SelectedGroup}" Focusable="False" Margin="0,8,0,0" Visibility="{Binding SelectedGroup, Converter={StaticResource Presence}}">
+        <ContentControl.ContentTemplate>
+          <DataTemplate DataType="{x:Type local:XamlRepeatedValueGroupItem}">
+            <StackPanel>
+              <ItemsControl ItemsSource="{Binding Properties}" Focusable="False" Margin="0,0,0,6" Visibility="{Binding IsStyle, Converter={StaticResource BooleanToVisibility}}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding}" FontFamily="{StaticResource CodeFont}" FontSize="11.5" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Chosen}" Style="{StaticResource Caption}" />
+                <TextBlock Text="PLACES" Style="{StaticResource SectionLabel}" />
+              </DockPanel>
+              <ListBox ItemsSource="{Binding Occurrences}" MaxHeight="200" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                       VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel"
+                       b:Interaction.ActivateCommand="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=local:XamlRepeatedValuesView}}"
+                       ToolTip="Double-click a place to go to it" AutomationProperties.Name="Places">
+                <ListBox.ItemTemplate>
+                  <DataTemplate DataType="{x:Type local:XamlRepeatedValueOccurrenceItem}">
+                    <DockPanel Margin="0,1">
+                      <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanCheck}" VerticalAlignment="Top" Margin="0,1,6,0" AutomationProperties.Name="{Binding Location}" />
+                      <StackPanel>
+                        <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Location, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding What, Mode=OneWay}" Foreground="{DynamicResource MutedBrush}" /></TextBlock>
+                        <TextBlock Text="{Binding Reason}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource SubtleBrush}" Visibility="{Binding Reason, Converter={StaticResource Presence}}" />
+                      </StackPanel>
+                    </DockPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <TextBlock Text="PUT IT IN" Style="{StaticResource SectionLabel}" Margin="0,8,0,0" />
+              <ComboBox ItemsSource="{Binding Targets}" SelectedItem="{Binding Target}" DisplayMemberPath="Label" AutomationProperties.Name="Resource dictionary"
+                        ToolTip="Use the existing resource, or the dictionary a new one is written to. Places it cannot serve are unticked with the reason." />
+              <StackPanel Visibility="{Binding IsNewResource, Converter={StaticResource BooleanToVisibility}}">
+                <TextBlock Text="KEY" Style="{StaticResource SectionLabel}" Margin="0,8,0,0" />
+                <TextBox Text="{Binding Key, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Resource key" />
+                <TextBlock Text="{Binding KeyProblem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding KeyProblem, Converter={StaticResource Presence}}" />
+              </StackPanel>
+              <CheckBox IsChecked="{Binding IsDynamic}" Content="Refer to it with DynamicResource" Margin="0,8,0,0"
+                        ToolTip="DynamicResource follows the resource when it is replaced at run time, such as by a theme" />
+            </StackPanel>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+      <Button Style="{StaticResource AccentButton}" Content="Review…" Command="{Binding ReviewCommand}" IsEnabled="{Binding CanReview}" HorizontalAlignment="Left" Margin="0,8,0,0"
+              ToolTip="Show every change in the review before anything is written" Visibility="{Binding SelectedGroup, Converter={StaticResource Presence}}" />
+    </StackPanel>
+  </Expander>
+</UserControl>
