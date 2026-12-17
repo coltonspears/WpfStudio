@@ -45,6 +45,32 @@
             <MenuItem Header="Open" c:Ui.Icon="File" Command="{Binding OpenNodeCommand}" CommandParameter="{Binding Explorer.SelectedNode}" />
             <MenuItem Header="New WPF item…" c:Ui.Icon="NewFile" Command="{Binding NewWpfItemCommand}" InputGestureText="Ctrl+Shift+N" />
             <MenuItem Header="Add to file group…" c:Ui.Icon="Pin" Command="{Binding FileGroups.AddSelectedCommand}" />
+            <Separator Visibility="{Binding Explorer.SelectedNode.HasLocation, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Add" c:Ui.Icon="Plus" Visibility="{Binding Explorer.SelectedNode.IsContainer, Converter={StaticResource Presence}, FallbackValue=Collapsed}">
+              <MenuItem Header="Class…" c:Ui.Icon="SymbolClass" Command="{Binding Explorer.AddItemCommand}" CommandParameter="Class" />
+              <MenuItem Header="Interface…" c:Ui.Icon="SymbolInterface" Command="{Binding Explorer.AddItemCommand}" CommandParameter="Interface" />
+              <MenuItem Header="Record…" Command="{Binding Explorer.AddItemCommand}" CommandParameter="Record" />
+              <MenuItem Header="Enum…" c:Ui.Icon="SymbolEnum" Command="{Binding Explorer.AddItemCommand}" CommandParameter="Enum" />
+              <MenuItem Header="Struct…" c:Ui.Icon="SymbolStruct" Command="{Binding Explorer.AddItemCommand}" CommandParameter="Struct" />
+              <Separator />
+              <MenuItem Header="Folder…" c:Ui.Icon="Folder" Command="{Binding Explorer.AddItemCommand}" CommandParameter="Folder" />
+              <MenuItem Header="File…" c:Ui.Icon="File" Command="{Binding Explorer.AddItemCommand}" CommandParameter="File" />
+              <MenuItem Header="Existing file…" Command="{Binding Explorer.AddExistingFileCommand}" />
+            </MenuItem>
+            <MenuItem Header="Add" c:Ui.Icon="Plus" Visibility="{Binding Explorer.SelectedNode.IsSolutionNode, Converter={StaticResource Presence}, FallbackValue=Collapsed}">
+              <MenuItem Header="New project…" c:Ui.Icon="NewFile" Command="{Binding Explorer.AddNewProjectCommand}" />
+              <MenuItem Header="Existing project…" Command="{Binding Explorer.AddExistingProjectCommand}" />
+            </MenuItem>
+            <MenuItem Header="Add project reference…" c:Ui.Icon="Link" Command="{Binding Explorer.AddProjectReferenceCommand}" Visibility="{Binding Explorer.SelectedNode.CanReferenceProjects, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Remove from solution" Command="{Binding Explorer.RemoveProjectFromSolutionCommand}" Visibility="{Binding Explorer.CanRemoveSelectedProject, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Rename" Command="{Binding Explorer.RenameCommand}" InputGestureText="F2" Visibility="{Binding Explorer.SelectedNode.IsProjectItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Delete" c:Ui.Icon="Trash" Command="{Binding Explorer.DeleteCommand}" InputGestureText="Del" Visibility="{Binding Explorer.SelectedNode.IsProjectItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Cut" Command="{Binding Explorer.CutItemCommand}" InputGestureText="Ctrl+X" Visibility="{Binding Explorer.SelectedNode.IsProjectItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Copy" c:Ui.Icon="Copy" Command="{Binding Explorer.CopyItemCommand}" InputGestureText="Ctrl+C" Visibility="{Binding Explorer.SelectedNode.IsProjectItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Paste" Command="{Binding Explorer.PasteCommand}" InputGestureText="Ctrl+V" IsEnabled="{Binding Explorer.HasFileClipboard}" Visibility="{Binding Explorer.SelectedNode.CanPasteInto, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Duplicate" Command="{Binding Explorer.DuplicateCommand}" Visibility="{Binding Explorer.SelectedNode.IsProjectItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Open in terminal" c:Ui.Icon="Terminal" Command="{Binding Explorer.OpenInTerminalCommand}" Visibility="{Binding Explorer.SelectedNode.HasLocation, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Copy relative path" c:Ui.Icon="Link" Command="{Binding Explorer.CopyRelativePathCommand}" Visibility="{Binding Explorer.SelectedNode.HasLocation, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <Separator />
             <MenuItem Header="Set as startup project" c:Ui.Icon="Target" Command="{Binding Explorer.SetStartupProjectCommand}" />
             <MenuItem Header="Edit project file" Command="{Binding Explorer.EditProjectCommand}" />
@@ -61,6 +87,17 @@
             <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
           </Style>
         </TreeView.ItemContainerStyle>
+        <TreeView.InputBindings>
+          <KeyBinding Key="F2" Command="{Binding Explorer.RenameCommand}" />
+          <KeyBinding Key="Delete" Command="{Binding Explorer.DeleteCommand}" />
+          <KeyBinding Key="X" Modifiers="Control" Command="{Binding Explorer.CutItemCommand}" />
+          <KeyBinding Key="C" Modifiers="Control" Command="{Binding Explorer.CopyItemCommand}" />
+          <KeyBinding Key="V" Modifiers="Control" Command="{Binding Explorer.PasteCommand}" />
+        </TreeView.InputBindings>
+        <!-- Drag files and folders onto a folder or project to move them there; hold Ctrl to copy. -->
+        <b:ExplorerDragDrop.DropCommand>
+          <Binding Path="Explorer.DropCommand" />
+        </b:ExplorerDragDrop.DropCommand>
       </TreeView>
       <StackPanel VerticalAlignment="Center" Margin="22,0,22,40" Visibility="{Binding Explorer.ShowPlaceholder, Converter={StaticResource BooleanToVisibility}}">
         <c:Glyph Kind="FolderOpen" Width="30" Height="30" Foreground="{DynamicResource SubtleBrush}" StrokeWeight="1.1" />

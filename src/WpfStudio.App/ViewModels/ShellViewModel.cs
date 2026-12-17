@@ -77,6 +77,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         InitializeWorkbench();
         InitializeSettings();
         RegisterMessages();
+        InitializeExplorerFiles();
         _workspace.WorkerExited += WorkerExited;
     }
     /// <summary>The application's message bus, for views that reach the rest of the application through the shell.</summary>

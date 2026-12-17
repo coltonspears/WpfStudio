@@ -143,6 +143,8 @@
 
     <shell:NewItemOverlay Grid.RowSpan="4" Panel.ZIndex="30" Visibility="{Binding IsScaffoldOpen, Converter={StaticResource BooleanToVisibility}}" />
 
+    <shell:SolutionExplorerFormOverlay Grid.RowSpan="4" Panel.ZIndex="30" DataContext="{Binding Explorer}" Visibility="{Binding IsFormOpen, Converter={StaticResource BooleanToVisibility}}" />
+
     <shell:FileGroupPickerOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding FileGroups.Picker}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
 
     <debugging:BreakpointSettingsOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding Breakpoints.Settings}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />

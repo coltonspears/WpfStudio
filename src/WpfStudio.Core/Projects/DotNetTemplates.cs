@@ -91,3 +91,20 @@ public static partial class DotNetTemplates
         return arguments;
     }
 }
+
+/// <summary>
+/// The <c>dotnet</c> commands that change which projects a solution holds and which projects a project references.
+/// Paths go as separate arguments, so a space in a folder name needs no quoting.
+/// </summary>
+public static class DotNetCommands
+{
+    public static IReadOnlyList<string> AddToSolution(string solutionPath, string projectPath) => ["sln", solutionPath, "add", projectPath];
+    public static IReadOnlyList<string> RemoveFromSolution(string solutionPath, string projectPath) => ["sln", solutionPath, "remove", projectPath];
+    public static IReadOnlyList<string> AddReference(string projectPath, IEnumerable<string> referencedProjects) => ["add", projectPath, "reference", .. referencedProjects];
+    public static IReadOnlyList<string> RemoveReference(string projectPath, IEnumerable<string> referencedProjects) => ["remove", projectPath, "reference", .. referencedProjects];
+    public static IReadOnlyList<string> NewSolution(string name, string outputDirectory) => ["new", "sln", "--name", name, "--output", outputDirectory];
+
+    /// <summary>True for a workspace the CLI can add projects to: a <c>.sln</c> or <c>.slnx</c>. A project opened on its own has no solution to edit.</summary>
+    public static bool IsSolution(string? workspacePath) =>
+        Path.GetExtension(workspacePath ?? "").ToLowerInvariant() is ".sln" or ".slnx";
+}
