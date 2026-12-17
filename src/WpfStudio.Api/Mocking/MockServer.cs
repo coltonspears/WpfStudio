@@ -96,7 +96,8 @@ public sealed class MockServer(MockServerOptions? options = null) : IAsyncDispos
             _listener = null; _stop = null;
         }
         if (listener is null) return;
-        await stop!.CancelAsync().ConfigureAwait(false);
+        // Synchronously, so a stop requested as the IDE exits releases the port before anything else runs.
+        stop!.Cancel();
         listener.Stop();
         try { await accepting.ConfigureAwait(false); } catch (OperationCanceledException) { }
         foreach (var (_, connection) in _connections) connection.Client.Dispose();
