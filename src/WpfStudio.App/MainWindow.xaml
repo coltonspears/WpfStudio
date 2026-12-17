@@ -61,6 +61,7 @@
     <KeyBinding Key="F" Modifiers="Control+Shift" Command="{Binding FormatCommand}" />
     <KeyBinding Key="N" Modifiers="Control+Shift" Command="{Binding NewWpfItemCommand}" />
     <KeyBinding Key="OemComma" Modifiers="Control" Command="{Binding OpenSettingsCommand}" />
+    <KeyBinding Key="Return" Modifiers="Alt" Command="{Binding OpenSelectedProjectPropertiesCommand}" />
     <KeyBinding Key="Oem3" Modifiers="Control" Command="{Binding ShowToolCommand}" CommandParameter="Terminal" />
     <KeyBinding Key="A" Modifiers="Control+Shift" Command="{Binding SendToAgentCommand}" />
   </Window.InputBindings>
@@ -170,6 +171,16 @@
       </Grid.InputBindings>
       <Border Style="{StaticResource OverlayCard}" Width="1000" Height="740" MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}" MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Grid}}" Margin="24" VerticalAlignment="Center" Padding="0">
         <views:SettingsView />
+      </Border>
+    </Grid>
+
+    <!-- ============================================================ Project properties (under the change review, which shows its edits) -->
+    <Grid Grid.RowSpan="4" Panel.ZIndex="38" Background="{DynamicResource OverlayBrush}" DataContext="{Binding ProjectProperties}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
+      <Grid.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding CloseOverlayCommand}" />
+      </Grid.InputBindings>
+      <Border Style="{StaticResource OverlayCard}" Width="1060" Height="760" MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}" MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Grid}}" Margin="24" VerticalAlignment="Center" Padding="0">
+        <pp:ProjectPropertiesView xmlns:pp="clr-namespace:WpfStudio.App.Features.ProjectProperties" />
       </Border>
     </Grid>
   </Grid>

@@ -172,6 +172,7 @@ public sealed partial class ShellViewModel
         }
         yield return Command("Build", "Restore packages", RestoreCommand, icon: "Package");
         yield return Command("Build", "Cancel running operation", CancelOperationCommand, icon: "Stop");
+        yield return Command("Build", "Project properties…", OpenSelectedProjectPropertiesCommand, shortcut: "Alt+Enter", icon: "Settings", detail: "Target framework, build options, versions, publish options and launch profiles");
         yield return Command("Debug", "Start debugging", DebugCommand, shortcut: "F5", icon: "Play");
         yield return Command("Debug", "Run without debugging", RunCommand, shortcut: "Ctrl+F5", icon: "PlayOutline");
         yield return Command("Debug", "Stop debugging", Debugger.StopCommand, shortcut: "Shift+F5", icon: "Stop");

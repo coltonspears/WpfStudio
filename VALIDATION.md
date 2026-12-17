@@ -442,6 +442,20 @@ Not validated:
 - `DebuggerWatchTests.OverlappingRefreshesOfOneFrame…` still waits a fixed 150 ms before checking the refreshed values. It never failed, but it could fail the way `DebuggerOutputTests` did.
 - `XamlLiveFieldShellTests` and the ConPTY teardown were not run on a workstation. No case was run outside GitHub's runners except the CodeAssist suite and the two WorkspaceClient cases.
 
+## Project properties and launch profiles (2026-12-17)
+
+**Run in a Linux container with the .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran: the properties overlay was not opened, clicked or looked at.**
+
+- `WpfStudio.Core.Tests`: the 70 new cases in `ProjectPropertyDocumentTests`, `LaunchSettingsDocumentTests` and `ProjectPropertyRulesTests` ran natively and passed. They cover editing an SDK-style and a legacy project file as text (a value updated in place, added to the right group with the file's indentation and newline, removed with its line, escaped), leaving conditioned, `Choose`, multi-line and commented declarations alone, a byte order mark and CRLF kept, `Directory.Build.props` values reported as inherited, `TargetFramework` and `TargetFrameworks` swapped as one change, `Verify` catching a change outside the intended properties, and launchSettings.json profiles added, copied, renamed, deleted, reordered and edited with comments and unknown keys kept. They also cover the value rules, the framework and language-version lists, and the publish command line.
+- `VerifiedFileWriter` (refusing a file changed on disk since it was read, writing atomically, reading back and restoring the previous bytes) is covered through the view-model tests only, which were compiled and not run.
+- `WpfStudio.App`, `WpfStudio.Shell.Tests` (6 new view-model cases with a fake host and a temporary project) and `WpfStudio.App.Tests` (the shell smoke test now opens CounterApp's properties, screenshots each page as `project-properties-<page>.png`, closes and checks the project file is unchanged) build with 0 warnings and 0 errors. Neither test project was run.
+- The XAML was checked by reading it: every style, glyph, converter and attached property it uses exists in the app's resources.
+
+Not validated:
+- Any of it on Windows: the overlay's layout, the framework checklist popup, editable combo boxes, Alt+Enter from the editor and Solution Explorer, the change review over the overlay, and the designer preview staying hidden while it is open.
+- Applying a change to a real project and building it afterwards, and the run toolbar picking up changed launch profiles.
+- Publish in the terminal, the SDK and reference-assembly discovery (`dotnet --list-sdks` and the Reference Assemblies folder) and the startup-object search.
+
 ## Versions, releases and Check for updates (2026-11-23)
 
 WpfStudio has a version, `Version.props` (0.1.0 to start), which every project under `src/` takes and **Help > About** shows. Three workflows were added: **CI** builds and tests every pull request on `windows-latest`; **Version** raises the version each time a pull request merges into `main` (patch, or minor or major by label); **Release**, run by hand, publishes both portable packages and their SHA-256 hashes as a GitHub release. **Help > Check for updates** opens a new **Updates** page of the About overlay, which offers the newest release, downloads and verifies it, closes WpfStudio after asking about unsaved work, and lets the downloaded package replace the installed files and start it again; a failure undoes every change. See [Versions, releases and updates](docs/releasing.md).

@@ -137,6 +137,13 @@ public static class ReleaseNoteCatalog
             "Generate C# for System.Text.Json or Newtonsoft.Json from OpenAPI schemas, a response or any JSON sample, or a JSON Schema, with quicktype's options and a live preview. Save one file or one per type into your project.",
             "Settings > Network chooses the proxy for the API client, ColtonGPT and runtime downloads, with hosts that skip it and sign-in. A collection or a single request can use its own proxy, or none.",
         ]),
+        new("Unreleased", "Project properties and launch profiles",
+        [
+            "Right-click a project and choose Properties (Alt+Enter), or Build > Project properties…, to change its application, build, package, publish and signing settings on pages instead of in the project file. Each setting says what it does and whether it is set in the project, inherited from Directory.Build.props or set under a condition; conditioned and inherited declarations are never changed in place.",
+            "Target frameworks are picked from the SDKs and reference assemblies on this machine, the C# language versions from the newest SDK, and the startup object from the Main methods in the project.",
+            "The Debug page edits the profiles in Properties/launchSettings.json: add, copy, rename, delete or make one the default, and set its program, arguments, working directory and environment variables. The run toolbar lists the changed profiles at once.",
+            "Apply shows the change to each file as a diff first. Only the lines that change are rewritten, the file keeps its encoding and line endings, and it is read back afterwards: if it does not hold what was meant, the previous content is restored and you are told.",
+        ]),
         new("Unreleased", "Performance report",
         [
             "Help > Performance report shows where the time went since the last report: how long the UI thread kept input waiting, each input event and dispatcher operation under the name of the code that ran, each language worker request as the IDE and as the worker saw it, preview requests and Code Assist runs.",
