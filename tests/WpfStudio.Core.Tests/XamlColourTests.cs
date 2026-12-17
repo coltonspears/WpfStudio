@@ -285,6 +285,27 @@ public sealed class XamlColourTests
     }
 
     [Fact]
+    public void ResourceReferencesAreWrittenAsValidXamlOrNotAtAll()
+    {
+        Assert.Equal("{StaticResource Accent}", XamlColourScanner.ResourceReferenceText("Accent", "<Grid/>"));
+        Assert.Equal("{StaticResource A&amp;B}", XamlColourScanner.ResourceReferenceText("A&B", "<Grid/>"));
+        Assert.Equal("{StaticResource A&quot;B&apos;&lt;}", XamlColourScanner.ResourceReferenceText("A\"B'<", "<Grid/>"));
+        Assert.Equal("{DynamicResource A&amp;B}", XamlColourScanner.ResourceReferenceText("A&B", "<Grid Background=\"{DynamicResource A&amp;B}\"/>"));
+        foreach (var unwritable in new[] { "A}B", "A,B", "A B", "A=B", "{A", "" })
+            Assert.Null(XamlColourScanner.ResourceReferenceText(unwritable, "<Grid/>"));
+    }
+
+    [Fact]
+    public async Task KeysThatCannotBeWrittenInAMarkupExtensionAreNotOffered()
+    {
+        var index = await IndexAsync(new()
+        {
+            ["App.xaml"] = $"<Application {Namespaces}><Application.Resources><SolidColorBrush x:Key=\"A&amp;B\" Color=\"Red\"/><SolidColorBrush x:Key=\"C,D\" Color=\"Red\"/></Application.Resources></Application>",
+        });
+        Assert.Equal(["A&B"], XamlColourResources.For(index).KeysWith(Argb(0xFFFF0000), colorTyped: false));
+    }
+
+    [Fact]
     public async Task ABrushOpacityAppliesToTheColourItReferences()
     {
         var index = await IndexAsync(new()

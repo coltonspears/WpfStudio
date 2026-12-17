@@ -57,6 +57,24 @@ public static partial class XamlColourScanner
         return match.Success ? (match.Groups[2].Value, match.Groups[2].Index, match.Groups[1].Value == "DynamicResource") : null;
     }
 
+    /// <summary>
+    /// Whether <paramref name="key"/> can be written in <c>{StaticResource key}</c> as is: a key with white space, a brace, a comma or
+    /// an equals sign would need quoting in the markup extension, so such keys are not offered at all.
+    /// </summary>
+    public static bool IsWritableKey(string key) => key.Length > 0 && !key.Any(c => char.IsWhiteSpace(c) || c is '{' or '}' or ',' or '=');
+
+    /// <summary>
+    /// The reference to write into an attribute for <paramref name="key"/> (as the index holds it, decoded): DynamicResource where
+    /// <paramref name="documentText"/> uses that more for the key, and the key escaped for XML in either quote. Null for a key that
+    /// <see cref="IsWritableKey"/> refuses.
+    /// </summary>
+    public static string? ResourceReferenceText(string key, string documentText)
+    {
+        if (!IsWritableKey(key)) return null;
+        string escaped = System.Security.SecurityElement.Escape(key);
+        return (PrefersDynamic(documentText, escaped) ? "{DynamicResource " : "{StaticResource ") + escaped + "}";
+    }
+
     /// <summary>Whether <paramref name="text"/> refers to <paramref name="key"/> with DynamicResource more often than with StaticResource.</summary>
     public static bool PrefersDynamic(string text, string key)
     {

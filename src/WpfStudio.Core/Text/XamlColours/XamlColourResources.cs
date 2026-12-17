@@ -137,7 +137,7 @@ public sealed class XamlColourResources
     /// </summary>
     public IReadOnlyDictionary<XamlColour, IReadOnlyList<string>> KeysByColour(bool colorTyped, string? currentPath = null) =>
         _byKey.Keys.Select(key => Resolve(key, currentPath)!)
-            .Where(resolution => resolution.Definitions[0].IsColor == colorTyped && resolution.Definitions[0].Colour is not null)
+            .Where(resolution => resolution.Definitions[0].IsColor == colorTyped && resolution.Definitions[0].Colour is not null && XamlColourScanner.IsWritableKey(resolution.Key))
             .GroupBy(resolution => resolution.Definitions[0].Colour!.Value)
             .ToDictionary(group => group.Key, group => (IReadOnlyList<string>)[.. group.Select(resolution => resolution.Key)
                 .OrderByDescending(key => UsageCounts.GetValueOrDefault(key)).ThenBy(key => key, StringComparer.Ordinal)]);

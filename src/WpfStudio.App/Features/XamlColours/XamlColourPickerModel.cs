@@ -130,8 +130,8 @@ public sealed partial class XamlColourPickerModel : ObservableObject
     /// </summary>
     public string? Replacement(string documentText)
     {
-        if (UseResource && CanUseResource && SelectedKey is { } key)
-            return (XamlColourScanner.PrefersDynamic(documentText, key) ? "{DynamicResource " : "{StaticResource ") + key + "}";
+        if (UseResource && CanUseResource && SelectedKey is { } key && XamlColourScanner.ResourceReferenceText(key, documentText) is { } reference)
+            return reference;
         return Colour == Original.Colour ? null : XamlColourFormat.Format(Colour, Original);
     }
 }
