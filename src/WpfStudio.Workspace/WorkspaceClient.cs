@@ -417,6 +417,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     public Task<CodeLensResult> GetCodeLensAsync(DocumentRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetCodeLensAsync(request, cancellationToken), cancellationToken);
     public Task<ProjectErrorsResult> GetProjectErrorsAsync(CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetProjectErrorsAsync(cancellationToken), cancellationToken);
     public Task<IReadOnlyList<TestMethodEntry>> GetTestsAsync(CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetTestsAsync(cancellationToken), cancellationToken);
+    public Task<AffectedTestsResult> GetAffectedTestsAsync(AffectedTestsRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetAffectedTestsAsync(request, cancellationToken), cancellationToken);
     public Task<CodeActionsResult> GetCodeActionsAsync(CodeActionsRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetCodeActionsAsync(request, cancellationToken), cancellationToken);
     public Task<WorkspaceEditResult> ApplyCodeActionAsync(ApplyCodeActionRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.ApplyCodeActionAsync(request, cancellationToken), cancellationToken);
 
