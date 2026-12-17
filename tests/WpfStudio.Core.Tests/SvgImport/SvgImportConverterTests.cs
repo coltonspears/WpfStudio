@@ -110,6 +110,14 @@ public sealed class SvgImportConverterTests
     }
 
     [Fact]
+    public void ARootSizedInPercentFallsBackToBrowserSizeWithOneNote()
+    {
+        var result = SvgImportConverter.Convert($"<svg {Ns} width='100%' height='100%'><rect width='10' height='10'/></svg>", new SvgImportSettings());
+        Assert.Contains("ClipGeometry=\"M0,0 L300,0 300,150 0,150 Z\"", result.Xaml, StringComparison.Ordinal);
+        Assert.Equal(["The SVG has no viewBox, width or height, so the picture is 300 by 150, as browsers draw it."], result.Notes);
+    }
+
+    [Fact]
     public void PercentagesAreOfTheViewportAndFontUnitsAreRefused()
     {
         var result = Convert("<rect width='50%' height='25%'/><rect width='2em' height='2em'/>", viewBox: "0 0 200 100");

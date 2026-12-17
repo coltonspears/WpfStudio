@@ -247,6 +247,7 @@ public sealed class SvgImportReader
             },
             _ => null,
         };
+        if (factor is null && unit == "%") return null; // a percentage of nothing, such as the root's width="100%"
         if (factor is null)
         {
             _report.Note(unit is "em" or "ex" or "rem" or "ch"
@@ -613,7 +614,8 @@ public sealed class SvgImportReader
 
     private static SvgImportPicture Analyze(SvgImportPicture picture)
     {
-        var colors = new List<SvgImportColor>();
+        var colors = new HashSet<SvgImportColor>();
+        SvgImportColor? first = null;
         var fillColors = new HashSet<SvgImportColor>();
         bool gradients = false, strokes = false, effects = false, any = false;
         var rules = new HashSet<bool>();
@@ -628,7 +630,7 @@ public sealed class SvgImportReader
             {
                 if (paint is null) continue;
                 if (paint.Gradient is not null) gradients = true;
-                else if (!colors.Contains(paint.Color)) colors.Add(paint.Color);
+                else if (colors.Add(paint.Color)) first ??= paint.Color;
             }
             if (shape.Stroke is not null) strokes = true;
             if (shape.Fill is { Gradient: null } fill) { fillColors.Add(fill.Color); rules.Add(shape.EvenOdd); }
@@ -644,13 +646,13 @@ public sealed class SvgImportReader
         string? foreground = !any ? "the picture draws nothing"
             : gradients ? "it has gradients"
             : colors.Count > 1 ? $"it has {colors.Count} colours"
-            : colors[0].A != 255 ? "its colour is partly transparent"
+            : first!.Value.A != 255 ? "its colour is partly transparent"
             : null;
         return new SvgImportPicture
         {
             MinX = picture.MinX, MinY = picture.MinY, Width = picture.Width, Height = picture.Height, Root = picture.Root, Report = picture.Report,
             PathDataUnavailableReason = pathData, ForegroundUnavailableReason = foreground,
-            SingleColor = foreground is null ? colors[0] : null,
+            SingleColor = foreground is null ? first : null,
         };
     }
 }
