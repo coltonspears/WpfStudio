@@ -243,6 +243,9 @@
       </Border>
     </Grid>
 
+    <ContentControl xmlns:dt="clr-namespace:WpfStudio.App.Features.DebugThreads" Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding DebugThreads}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><dt:DebugThreadsOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
     <!-- ============================================================ Project properties (under the change review, which shows its edits) -->
     <Grid Grid.RowSpan="4" Panel.ZIndex="38" Background="{DynamicResource OverlayBrush}" DataContext="{Binding ProjectProperties}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
       <Grid.InputBindings>
