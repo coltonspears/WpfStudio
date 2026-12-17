@@ -145,12 +145,14 @@ public sealed partial class ApiLoadViewModel : ObservableObject
     {
         var collectionId = SelectedCollection?.Id;
         var environmentId = SelectedEnvironment?.Id;
+        var requestId = SelectedRequest?.Value;
         Collections.Clear();
         foreach (var collection in _client.Collections) Collections.Add(collection);
         OnPropertyChanged(nameof(HasCollections));
         // Rebuilt even when the same collection stays chosen: its requests may have changed since.
         SelectedCollection = null;
         SelectedCollection = Collections.FirstOrDefault(collection => collection.Id == collectionId) ?? Collections.FirstOrDefault();
+        if (SelectedCollection is not null && SelectedCollection.Id == collectionId) SelectedRequest = Requests.FirstOrDefault(choice => choice.Value == requestId) ?? Requests[0];
         SelectedEnvironment = Environments.FirstOrDefault(environment => environmentId is not null && environment.Id == environmentId) ?? _client.ActiveEnvironment;
         if (Collections.Count == 0) Error = null;
     }
