@@ -46,9 +46,9 @@ public sealed class UserSnippetLibrary : IDisposable
 
     /// <summary>
     /// Reads both folders again; call it on the UI thread. Null when the library was disposed or a later read superseded this one.
-    /// A problem already reported by the read before is not reported again.
+    /// A problem already reported by the read before is not reported again, unless <paramref name="reportAll"/> asks for every one.
     /// </summary>
-    public async Task<UserSnippetLoad?> ReloadAsync()
+    public async Task<UserSnippetLoad?> ReloadAsync(bool reportAll = false)
     {
         if (_disposed) return null;
         IsStarted = true;
@@ -72,7 +72,7 @@ public sealed class UserSnippetLibrary : IDisposable
         if (_disposed || generation != _generation) return null;
         SnippetCatalog.User = load.Snippets;
         var reported = load.Problems.ToHashSet(StringComparer.Ordinal);
-        foreach (var problem in load.Problems.Where(problem => !_reported.Contains(problem))) _report(problem);
+        foreach (var problem in load.Problems.Where(problem => reportAll || !_reported.Contains(problem))) _report(problem);
         _reported = reported;
         return load;
     }

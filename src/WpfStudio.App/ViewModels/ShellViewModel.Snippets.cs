@@ -38,7 +38,7 @@ public sealed partial class ShellViewModel
     [RelayCommand]
     private Task ReloadSnippetsAsync() => GuardAsync(async () =>
     {
-        if (await Snippets.ReloadAsync() is not { } load) return;
+        if (await Snippets.ReloadAsync(reportAll: true) is not { } load) return;
         var skipped = load.Problems.Count > 0 ? $"; {load.Problems.Count} skipped, see Output" : "";
         Status = load.Snippets.Count == 0 && load.Problems.Count == 0
             ? $"No snippets of your own yet. Put .snippet or .json files in {Snippets.RepositoryFolder ?? Snippets.PersonalFolder}"
@@ -80,7 +80,12 @@ public sealed partial class ShellViewModel
                 if (containers.Count > 0) _xamlSurround = new(editor, request, containers);
             }
             if (containers.Count == 0 && !SnippetCatalog.SurroundsFor(".xaml").Any())
-            { Status = "Select whole XAML elements to surround them. The root element, property elements and resources cannot be wrapped."; return; }
+            {
+                Status = _workspace.IsConnected
+                    ? "Select whole XAML elements to surround them. The root element, property elements and resources cannot be wrapped."
+                    : "Surround with for XAML needs the language service, which starts when a solution or project is open.";
+                return;
+            }
         }
         Palette.OpenCommands(SurroundQuery);
     });
