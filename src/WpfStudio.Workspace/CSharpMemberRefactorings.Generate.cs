@@ -126,14 +126,14 @@ public static partial class CSharpMemberRefactorings
     private static MemberRefactoringOffer? EqualityOffer(Site site)
     {
         var type = site.Type;
-        // A record has value equality already; one that already overrides either method is left to be edited by hand.
+        // A record has value equality already; one that already overrides either method is left to be edited by hand. So is one with
+        // its own typed Equals: which members that compares is unknown, and a hash of the chosen members could disagree with it.
         if (type.TypeKind is not (TypeKind.Class or TypeKind.Struct) || type.IsRecord || type.IsStatic
-            || DeclaresOverride(type, nameof(Equals), 1) || DeclaresOverride(type, nameof(GetHashCode), 0)) return null;
+            || DeclaresOverride(type, nameof(Equals), 1) || DeclaresOverride(type, nameof(GetHashCode), 0)
+            || DeclaresTypedEquals(type) || ImplementsEquatable(type)) return null;
         var candidates = EqualityCandidates(type).ToArray();
         if (candidates.Length == 0) return null;
-        var options = new List<MemberOption>();
-        if (!ImplementsEquatable(type) && !DeclaresTypedEquals(type))
-            options.Add(new(Options.Equatable, $"Implement IEquatable<{type.Name}>", true, "A typed Equals that avoids boxing and casts; Equals(object) calls it"));
+        List<MemberOption> options = [new(Options.Equatable, $"Implement IEquatable<{type.Name}>", true, "A typed Equals that avoids boxing and casts; Equals(object) calls it")];
         if (!DeclaresEqualityOperator(type))
             options.Add(new(Options.Operators, "Generate operators == and !=", false, "Operators that compare as Equals does"));
         return new(Kinds.Equality, "Generate Equals and GetHashCode…", type.Name,
@@ -141,13 +141,16 @@ public static partial class CSharpMemberRefactorings
             Note: "Fields and auto-properties start ticked; computed properties usually repeat them.");
     }
 
-    /// <summary>Types whose == means what Equals means: numbers, bool, char, string, enums and nullable forms of them.</summary>
+    /// <summary>
+    /// Types whose == means what Equals means: integers, decimal, bool, char, string, enums and nullable forms of them. Not float and
+    /// double: NaN == NaN is false, so an object holding NaN would not equal itself; their Equals says true, as their hash codes agree.
+    /// </summary>
     private static bool ComparesWithOperator(ITypeSymbol type)
     {
         if (type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T && type is INamedTypeSymbol { TypeArguments: [var inner] }) type = inner;
         return type.TypeKind == TypeKind.Enum || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char or SpecialType.System_SByte or SpecialType.System_Byte
             or SpecialType.System_Int16 or SpecialType.System_UInt16 or SpecialType.System_Int32 or SpecialType.System_UInt32 or SpecialType.System_Int64 or SpecialType.System_UInt64
-            or SpecialType.System_Decimal or SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_String or SpecialType.System_IntPtr or SpecialType.System_UIntPtr;
+            or SpecialType.System_Decimal or SpecialType.System_String or SpecialType.System_IntPtr or SpecialType.System_UIntPtr;
     }
 
     private static async Task<MemberRefactoringEdit> GenerateEqualityAsync(Site site, IReadOnlyList<string> ids, bool equatable, bool operators, CancellationToken token)
@@ -155,9 +158,7 @@ public static partial class CSharpMemberRefactorings
         var type = site.Type;
         if (EqualityOffer(site) is not { } offer) throw new InvalidOperationException($"Equals and GetHashCode cannot be generated for {type.Name} here.");
         var chosen = Chosen(EqualityCandidates(type), ids);
-        equatable &= offer.Options.Any(option => option.Id == Options.Equatable);
         operators &= offer.Options.Any(option => option.Id == Options.Operators);
-        var typedEquals = equatable || DeclaresTypedEquals(type);
         var isClass = type.TypeKind == TypeKind.Class;
         var annotate = Annotates(site);
         string self = TypeText(type), nullableSelf = isClass && annotate ? self + "?" : self, objectType = annotate ? "object?" : "object";
@@ -176,15 +177,14 @@ public static partial class CSharpMemberRefactorings
         }));
 
         var generated = new List<MemberDeclarationSyntax>();
-        if (typedEquals)
+        if (equatable)
         {
             generated.Add(ParseMember(isClass
                 ? $"public override bool Equals({objectType} {obj}) => Equals({obj} as {self});"
                 : $"public override bool Equals({objectType} {obj}) => {obj} is {self} {other} && Equals({other});"));
-            if (equatable)
-                generated.Add(ParseMember(isClass
-                    ? $"public bool Equals({nullableSelf} {other}) => {other} is not null{(baseEquals ? $" && base.Equals({other})" : "")} && {Comparisons(other)};"
-                    : $"public bool Equals({self} {other}) => {Comparisons(other)};"));
+            generated.Add(ParseMember(isClass
+                ? $"public bool Equals({nullableSelf} {other}) => {other} is not null{(baseEquals ? $" && base.Equals({other})" : "")} && {Comparisons(other)};"
+                : $"public bool Equals({self} {other}) => {Comparisons(other)};"));
         }
         else generated.Add(ParseMember($"public override bool Equals({objectType} {obj}) => {obj} is {self} {other}{(baseEquals ? $" && base.Equals({obj})" : "")} && {Comparisons(other)};"));
 

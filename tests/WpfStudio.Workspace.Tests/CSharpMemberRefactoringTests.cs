@@ -207,10 +207,49 @@ public sealed class CSharpMemberRefactoringTests
         await AssertCompilesAsync(edit.Solution);
     }
 
+    [Fact]
+    public async Task FloatingPointMembersCompareSoNaNEqualsItself()
+    {
+        using var fixture = RoslynFixture.Create("""
+            namespace Demo;
+            public class $$Reading
+            {
+                public Reading(double value, float ratio, double? limit, float? scale, decimal price, int count) { Value = value; Ratio = ratio; Limit = limit; Scale = scale; Price = price; Count = count; }
+                public double Value { get; }
+                public float Ratio { get; }
+                public double? Limit { get; }
+                public float? Scale { get; }
+                public decimal Price { get; }
+                public int Count { get; }
+            }
+            """);
+        var (text, edit) = await ApplyAsync(fixture, await OfferAsync(fixture, Kinds.Equality), options: [Options.Equatable]);
+        Assert.Contains("Count == other.Count", text, StringComparison.Ordinal);
+        Assert.Contains("Price == other.Price", text, StringComparison.Ordinal);
+
+        var type = (await LoadAsync(edit.Solution)).GetType("Demo.Reading")!;
+        object Create(double value, float ratio, double? limit, float? scale, decimal price = 1.5m) => Activator.CreateInstance(type, value, ratio, limit, scale, price, 2)!;
+        var nan = Create(double.NaN, float.NaN, double.NaN, float.NaN);
+        Assert.True(nan.Equals(nan));
+        Assert.True(nan.Equals(Create(double.NaN, float.NaN, double.NaN, float.NaN)));
+        Assert.Equal(nan.GetHashCode(), Create(double.NaN, float.NaN, double.NaN, float.NaN).GetHashCode());
+        Assert.Contains(Create(double.NaN, float.NaN, double.NaN, float.NaN), new HashSet<object> { nan });
+        Assert.False(nan.Equals(Create(1, float.NaN, double.NaN, float.NaN)));
+        Assert.False(Create(1, 2, null, null).Equals(Create(1, 2, 3, null)));
+        Assert.True(Create(1, 2, null, null).Equals(Create(1, 2, null, null)));
+        Assert.True(Create(1, 2, 3, 4, 1.0m).Equals(Create(1, 2, 3, 4, 1.00m)));
+        Assert.Equal(Create(1, 2, 3, 4, 1.0m).GetHashCode(), Create(1, 2, 3, 4, 1.00m).GetHashCode());
+        Assert.DoesNotContain("Value == other.Value", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Limit == other.Limit", text, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("record $$Money(decimal Amount);")]
     [InlineData("class $$Money { public decimal Amount; public override bool Equals(object? obj) => false; }")]
     [InlineData("class $$Money { public decimal Amount; public override int GetHashCode() => 0; }")]
+    [InlineData("class $$Money { public decimal Amount; public string Currency = \"\"; public bool Equals(Money? other) => other is not null && other.Amount == Amount; }")]
+    [InlineData("struct $$Money : System.IEquatable<Money> { public decimal Amount; public string Currency; public bool Equals(Money other) => other.Amount == Amount; }")]
+    [InlineData("class $$Money : System.IEquatable<Money> { public decimal Amount; bool System.IEquatable<Money>.Equals(Money? other) => other?.Amount == Amount; }")]
     public async Task EqualityIsNotOfferedWhereItAlreadyExists(string source)
     {
         using var fixture = RoslynFixture.Create(source);
@@ -326,6 +365,26 @@ public sealed class CSharpMemberRefactoringTests
         Assert.Contains("internal interface IStore<T> where T : class", text, StringComparison.Ordinal);
         Assert.Contains("private class Store<T> : IStore<T> where T : class", text, StringComparison.Ordinal);
         Assert.True(text.IndexOf("interface IStore", StringComparison.Ordinal) < text.IndexOf("class Outer", StringComparison.Ordinal));
+        Assert.Empty(edit.Solution.GetChanges(fixture.Solution).GetProjectChanges().SelectMany(project => project.GetAddedDocuments()));
+        await AssertCompilesAsync(edit.Solution);
+    }
+
+    [Theory]
+    [InlineData("namespace Demo;\n", false)]
+    [InlineData("namespace Demo\n{\n", false)]
+    [InlineData("", false)]
+    [InlineData("namespace Demo;\n", true)]
+    [InlineData("namespace Demo\n{\n", true)]
+    public async Task ExtractsATopLevelTypesInterfaceIntoTheSameFile(string opening, bool nested)
+    {
+        var closing = opening.Contains('{', StringComparison.Ordinal) ? "\n}" : "";
+        var type = "public class $$Store\n{\n    public int Count => 0;\n    public void Save(string item) { }\n}";
+        using var fixture = RoslynFixture.Create(opening + (nested ? "public class Outer\n{\n" + type + "\n}" : type) + closing);
+        var offer = await OfferAsync(fixture, Kinds.ExtractInterface);
+        var (text, edit) = await ApplyAsync(fixture, offer, options: [], name: "IStore");
+        Assert.Contains("public interface IStore", text, StringComparison.Ordinal);
+        Assert.Contains("public class Store : IStore", text, StringComparison.Ordinal);
+        Assert.True(text.IndexOf("interface IStore", StringComparison.Ordinal) < text.IndexOf("class Store", StringComparison.Ordinal));
         Assert.Empty(edit.Solution.GetChanges(fixture.Solution).GetProjectChanges().SelectMany(project => project.GetAddedDocuments()));
         await AssertCompilesAsync(edit.Solution);
     }

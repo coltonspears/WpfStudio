@@ -95,11 +95,12 @@ public static partial class CSharpMemberRefactorings
         }
         else
         {
-            // Above the outermost type that holds this one, in the same namespace.
+            // Above the outermost type that holds this one, in the same namespace. The interface goes in first: for a top-level type the
+            // outermost type is the declaration itself, and replacing it drops the annotation that tracks it.
             var outermost = site.Declaration.AncestorsAndSelf().OfType<BaseTypeDeclarationSyntax>().Last();
             var root = site.Root.TrackNodes(outermost, site.Declaration);
-            root = root.ReplaceNode(root.GetCurrentNode(site.Declaration)!, implementing);
             root = root.InsertNodesBefore(root.GetCurrentNode(outermost)!, [Generated(declaration).WithTrailingTrivia(SyntaxFactory.EndOfLine(newline), SyntaxFactory.EndOfLine(newline))]);
+            root = root.ReplaceNode(root.GetCurrentNode(site.Declaration)!, implementing);
             solution = (await TidyAsync(site.Document.WithSyntaxRoot(root), token).ConfigureAwait(false)).Project.Solution;
         }
         if (created is null) return new($"Extract interface {name}", solution, []);
