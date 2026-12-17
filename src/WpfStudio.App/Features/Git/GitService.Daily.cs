@@ -305,6 +305,20 @@ public sealed partial class GitService
         return log.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 
+    /// <summary>
+    /// The remote branches, as last fetched, that are the only other place holding commits of <paramref name="branch"/>: no other
+    /// local branch or tag has them. Empty when one does. Such a remote-tracking branch may already be gone on the server.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> GetRemoteOnlyHoldersAsync(string root, string branch, CancellationToken cancellationToken = default)
+    {
+        RequireName(branch);
+        var newest = (await RunAsync(root, ["rev-list", "--max-count=1", "refs/heads/" + branch, "--not", "--exclude=" + branch, "--branches", "--tags", "--"],
+            cancellationToken, readOnly: true)).Output.Trim();
+        if (newest.Length == 0) return [];
+        var holders = await RunAsync(root, ["for-each-ref", "--format=%(refname:short)", "--contains", newest, "refs/remotes"], cancellationToken, readOnly: true);
+        return holders.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    }
+
     /// <summary>Deletes a local branch. The caller has confirmed what <see cref="GetUniqueCommitsAsync"/> said would be lost.</summary>
     public async Task<string> DeleteBranchAsync(string root, string branch, CancellationToken cancellationToken = default)
     {

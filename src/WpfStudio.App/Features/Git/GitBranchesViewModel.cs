@@ -113,7 +113,12 @@ public sealed partial class GitBranchesViewModel(GitService service, IGitOperati
         {
             var root = host.RepositoryRoot!;
             var lost = await service.GetUniqueCommitsAsync(root, branch, token);
-            if (!await host.ConfirmAsync("Delete branch?", $"Delete the local branch \"{branch}\"?" + (lost.Count == 0 ? " Every commit on it is also on another branch, remote branch or tag, so nothing is lost." : "")))
+            // Remote branches are known only as last fetched: one may be gone on the server, and Fetch and prune then drops its commits here.
+            var remoteOnly = lost.Count == 0 ? await service.GetRemoteOnlyHoldersAsync(root, branch, token) : [];
+            var kept = lost.Count > 0 ? ""
+                : remoteOnly.Count > 0 ? $" Some of its commits are on no other local branch or tag, only on {string.Join(", ", remoteOnly)} as last fetched. They stay in this repository while that remote branch does; if it was deleted on the server, Fetch and prune removes them."
+                : " Every commit on it is also on another local branch or tag, so nothing is lost.";
+            if (!await host.ConfirmAsync("Delete branch?", $"Delete the local branch \"{branch}\"?" + kept))
                 throw new OperationCanceledException();
             if (lost.Count > 0 && !await host.ConfirmAsync("Delete unmerged commits?",
                     $"\"{branch}\" has {lost.Count}{(lost.Count >= 50 ? "+" : "")} commit{(lost.Count == 1 ? "" : "s")} that no other branch or tag has. Deleting it loses them:\n\n{GitViewModel.ListOf(lost)}\n\nDelete the branch and these commits?"))

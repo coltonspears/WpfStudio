@@ -395,4 +395,28 @@ public sealed partial class GitDailyWorkTests
         await f.Service.ApplyLinesAsync(f.Root, change, PatchSelection.Of([10], [10]), staged: false, discard: false);
         Assert.Equal(working, await File.ReadAllTextAsync(f.File("w.cs")));
     }
+
+    [Fact]
+    public async Task BranchDeleteSaysWhenItsCommitsAreKeptOnlyByRemoteBranchesAsLastFetched()
+    {
+        using var f = await Fixture.CreateAsync();
+        await f.InitialCommitAsync();
+        var remote = await f.AddRemoteAsync();
+        await f.RunAsync("switch", "-q", "-c", "topic");
+        await f.RunAsync("commit", "-q", "--allow-empty", "-m", "Pushed, then deleted on the server");
+        await f.RunAsync("push", "-q", "origin", "topic");
+        await f.RunAsync("switch", "-q", "main");
+        await f.RunInAsync(remote, "branch", "-D", "topic");   // origin/topic is now stale here
+        var dialogs = new Answers();
+        using var model = new GitViewModel(f.Service, new NoDesktop()) { Dialogs = dialogs };
+        await model.SetWorkspaceAsync(f.Root);
+        var branches = model.BranchManager;
+        branches.SelectedRef = branches.VisibleRefs.Single(r => r.IsLocal && r.Name == "topic");
+        await branches.DeleteCommand.ExecuteAsync(null);
+        var question = dialogs.Messages.Single();
+        Assert.DoesNotContain("nothing is lost", question);
+        Assert.Contains("origin/topic", question);
+        Assert.Contains("as last fetched", question);
+        Assert.Contains(branches.VisibleRefs, r => r.IsLocal && r.Name == "topic");
+    }
 }
