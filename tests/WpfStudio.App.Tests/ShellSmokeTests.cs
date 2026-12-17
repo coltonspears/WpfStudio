@@ -94,7 +94,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             var constructed = clock.Elapsed;
             var manager = (DockingManager)window.FindName("DockManager");
             Assert.True(System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome((Button)window.FindName("MaximizeButton")));
-            window.Show(); var shown = clock.Elapsed; await Idle();
+            await window.ShowWhenBoundAsync(); var shown = clock.Elapsed; await Idle();
             var startup = clock.Elapsed;
             output.WriteLine($"Shell construction to rendered idle: {startup.TotalMilliseconds:N0} ms (constructed at {constructed.TotalMilliseconds:N0} ms, shown at {shown.TotalMilliseconds:N0} ms)");
             // Five seconds, unless the workflow sets another limit for CI's runners.
@@ -456,7 +456,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         Assert.NotEmpty(shell.Features.Packages.Installed);
         shell.Features.Packages.SelectedInstalled = shell.Features.Packages.Installed.First();
         await Idle();
-        var packagePane = (FrameworkElement)packages.Content;
+        // The names belong to the view, which the pane's content builds inside itself when first shown.
+        var packagePane = Descendants<UserControl>((DependencyObject)packages.Content).First();
         foreach (var name in new[] { "InstallPackageButton", "RemovePackageButton" })
         {
             var action = Assert.IsAssignableFrom<FrameworkElement>(packagePane.FindName(name));

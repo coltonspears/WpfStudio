@@ -32,7 +32,7 @@ public sealed partial class ShellSmokeTests
             // Showing the workbench for the first time starts the worker and lists what can be recorded.
             shell.ShowToolCommand.Execute("Performance"); await Idle();
             var tab = manager.Layout.Descendents().OfType<LayoutDocument>().Single(d => d.ContentId == "Performance");
-            var pane = Assert.IsType<PerformanceProfilerPane>(tab.Content);
+            var pane = Descendants<PerformanceProfilerPane>((System.Windows.DependencyObject)tab.Content).Single();
             Assert.Same(model, pane.DataContext); Assert.Equal("Performance", shell.ActiveWorkbench);
             // The focused run gives the docked workbench a desktop-sized document area for review screenshots.
             if (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_PERFORMANCE_ONLY") == "1") { window.Width = 1880; window.Height = 1120; await Idle(); }
@@ -89,7 +89,7 @@ public sealed partial class ShellSmokeTests
             Assert.False(model.HasTrace); Assert.Empty(model.Traces);
             // Closing and reopening the docked workbench keeps its view and its view model.
             tab.Close(); await Idle(); shell.ShowToolCommand.Execute("Performance"); await Idle();
-            Assert.Same(pane, manager.Layout.Descendents().OfType<LayoutDocument>().Single(d => d.ContentId == "Performance").Content);
+            Assert.Same(pane, Descendants<PerformanceProfilerPane>((System.Windows.DependencyObject)manager.Layout.Descendents().OfType<LayoutDocument>().Single(d => d.ContentId == "Performance").Content).Single());
         }
         finally { if (!fixture.HasExited) fixture.Kill(); }
 
