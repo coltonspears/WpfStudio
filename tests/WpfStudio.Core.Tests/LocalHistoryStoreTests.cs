@@ -356,4 +356,25 @@ public sealed class LocalHistoryStoreTests
         }
         Assert.Single(failures);
     }
+    [Fact]
+    public async Task WorkLeftInTheQueueWhenAStopTimesOutDoesNotWaitForever()
+    {
+        var setup = Create();
+        var store = setup.Store();
+        Directory.CreateDirectory(store.Folder);
+        var recorder = new LocalHistoryRecorder(store, _ => { });
+        Task flushed, behind;
+        // Another window holds the index, so the version waits for it until the stop gives up and cancels the queue.
+        await using (new FileStream(Path.Combine(store.Folder, "index.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            recorder.Record(setup.File("A.cs"), "text", LocalHistoryReason.Saved);
+            flushed = recorder.FlushAsync();
+            behind = recorder.RunAsync((_, _) => Task.FromResult(true));
+            await recorder.StopAsync(TimeSpan.FromMilliseconds(200)).WaitAsync(TimeSpan.FromSeconds(30));
+        }
+
+        await flushed.WaitAsync(TimeSpan.FromSeconds(30));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => behind.WaitAsync(TimeSpan.FromSeconds(30)));
+        await recorder.DisposeAsync();
+    }
 }

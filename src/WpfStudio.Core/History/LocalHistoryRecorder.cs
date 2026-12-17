@@ -76,7 +76,7 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
         // A queue that has stopped never runs it.
         if (!Enqueue(async token =>
         {
-            try { done.TrySetResult(await work(Store, token).ConfigureAwait(false)); }
+            try { token.ThrowIfCancellationRequested(); done.TrySetResult(await work(Store, token).ConfigureAwait(false)); }
             catch (OperationCanceledException) { done.TrySetCanceled(token); }
             catch (Exception ex) { done.TrySetException(ex); }
         })) done.TrySetCanceled();
@@ -89,7 +89,7 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
     /// <summary>Queues a pruning pass.</summary>
     public void PruneSoon() => Enqueue(async token => { _sincePrune = 0; await Store.PruneAsync(token).ConfigureAwait(false); });
 
-    /// <summary>Completes when everything queued before the call has been written.</summary>
+    /// <summary>Completes when everything queued before the call has been written, or the queue was stopped without writing it.</summary>
     public Task FlushAsync()
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -112,7 +112,7 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
             await foreach (var work in _queue.Reader.ReadAllAsync(token).ConfigureAwait(false))
             {
                 try { await work(token).ConfigureAwait(false); _failing = false; }
-                catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
                 catch (Exception ex)
                 {
                     if (_failing) continue;
@@ -122,6 +122,13 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
             }
         }
         catch (OperationCanceledException) { }
+        // Stopped before the queue was empty: what is left runs with the cancelled token, so each item ends at once and
+        // whoever waits on a flush or a queued operation hears back instead of waiting forever.
+        while (_queue.Reader.TryRead(out var left))
+        {
+            try { await left(token).ConfigureAwait(false); }
+            catch (Exception) { /* Cancelled on purpose; nothing is written. */ }
+        }
     }
 
     /// <summary>Writes what is queued, waiting at most <paramref name="timeout"/>, then stops.</summary>
