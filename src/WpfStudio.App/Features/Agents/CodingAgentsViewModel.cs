@@ -60,7 +60,8 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
     private ICodingAgentHost? _host;
     private Task? _initialization;
     private bool _loading, _disposed;
-    // A change not written yet. Only settings that were read from agents.json are ever written back, so a failed read never replaces the file with defaults.
+    // A change not written yet. Nothing is written before agents.json was read; a file that could not be read is reported in
+    // Status and is replaced only by a change the user makes, after the store has kept a copy of it beside it.
     private volatile bool _unsaved;
     private int _detection;
 
@@ -116,11 +117,13 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
 
     private async Task InitializeCoreAsync()
     {
-        var settings = await _store.LoadAsync(_lifetime.Token);
-        // A connection file left behind by a crash still holds a token.
-        await Task.Run(() => { AgentConnectionFile.Delete(AgentConnectionFile.PathIn(_dataDirectory)); AgentSettingsStore.DeleteRetiredFiles(_dataDirectory); }, _lifetime.Token);
+        var (settings, problem) = await _store.ReadAsync(_lifetime.Token);
+        // A connection file left behind by a crash still holds a token; another window's is in use and stays.
+        await Task.Run(() => { AgentConnectionFile.DeleteLeftovers(_dataDirectory); AgentSettingsStore.DeleteRetiredFiles(_dataDirectory); }, _lifetime.Token);
         if (_disposed) return;
         Load(settings);
+        if (problem is not null)
+            Status = $"{AgentSettingsStore.FileName} could not be read ({problem}), so WpfStudio's own agents and settings are shown. Your next change here replaces the file; a copy of it is kept beside it first.";
         RefreshCursorInBackground();
         await DetectAsync(refresh: false);
     }
@@ -241,7 +244,13 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
         if (_loading || _disposed || _initialization is not { IsCompletedSuccessfully: true }) return;
         _unsaved = true;
         var settings = Snapshot();
-        _save.RunAsync(SaveDelay, async token => { await _store.SaveAsync(settings, token); _unsaved = false; })
+        _save.RunAsync(SaveDelay, async token =>
+            {
+                var copy = _store.Copy;
+                await _store.SaveAsync(settings, token);
+                _unsaved = false;
+                if (_store.Copy is { } kept && kept != copy) _dispatcher.Post(() => Status = $"The {AgentSettingsStore.FileName} that could not be read was kept as {Path.GetFileName(kept)} before your change was saved.");
+            })
             .Forget(ex => ReportFault(new IOException("Agent settings could not be saved: " + ex.Message, ex)));
     }
 
@@ -507,6 +516,21 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
             session.StopRequested = true;
             session.Process?.Terminate();
         }
+    }
+
+    /// <summary>
+    /// Asks before closing a solution, or WpfStudio when <paramref name="exiting"/>, would end agent sessions, as the
+    /// shell asks about unsaved documents. <paramref name="nextFolder"/> is the folder of the solution about to open;
+    /// sessions that work there, and those started with nothing open, go on. True when nothing would end or the user agreed.
+    /// </summary>
+    public async Task<bool> ConfirmEndSessionsAsync(string? nextFolder, bool exiting = false)
+    {
+        var ending = Sessions.Count(session => session.State != AgentSessionState.Exited && (exiting || session.WorkspaceFolder is not null && !SameFolder(session.WorkspaceFolder, nextFolder)));
+        if (ending == 0) return true;
+        var running = ending == 1 ? "1 agent session is running" : $"{ending} agent sessions are running";
+        return exiting
+            ? await _dialogs.ConfirmAsync("Close WpfStudio", $"{running}. Closing WpfStudio ends {(ending == 1 ? "it" : "them")}, and an agent in the middle of a change leaves it unfinished. Close anyway?")
+            : await _dialogs.ConfirmAsync("Close the solution", $"{running} in this solution. Closing the solution ends {(ending == 1 ? "it" : "them")}, and an agent in the middle of a change leaves it unfinished. Close anyway?");
     }
 
     private static bool SameFolder(string? first, string? second) =>

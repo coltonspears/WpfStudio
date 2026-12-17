@@ -131,8 +131,11 @@ internal sealed class FakeDialogs : IFileDialogService, IUserDialogService
     public List<string> SaveQuestions { get; } = [];
     /// <summary>Runs while the named confirmation is open, as dispatcher work does behind a modal message box.</summary>
     public Func<string, Task>? WhileConfirming { get; set; }
+    /// <summary>Every confirmation asked, as its title and message.</summary>
+    public List<(string Title, string Message)> Confirmed { get; } = [];
     public async Task<bool> ConfirmAsync(string title, string message)
     {
+        Confirmed.Add((title, message));
         if (WhileConfirming is { } work) await work(title);
         return Confirmations.TryDequeue(out bool answer) && answer;
     }

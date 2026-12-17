@@ -50,14 +50,33 @@ public sealed class ConPtyAgentStarter : IAgentProcessStarter
 
 /// <summary>
 /// The file that tells Claude Code where WpfStudio's MCP server is, named on its command line. It lives in WpfStudio's data
-/// folder, never in the repository, because it carries the token; it is rewritten when a session needs it and deleted
-/// when WpfStudio exits.
+/// folder, never in the repository, because it carries the token. Each WpfStudio process has its own, so another window
+/// never changes or deletes it; it is rewritten when a session needs it and deleted when WpfStudio exits.
 /// </summary>
 public static class AgentConnectionFile
 {
-    public const string FileName = "agent-mcp.json";
+    public static string PathIn(string dataDirectory) => Path.Combine(dataDirectory, AgentConnectionFileName.For(Environment.ProcessId));
 
-    public static string PathIn(string dataDirectory) => Path.Combine(dataDirectory, FileName);
+    /// <summary>Deletes the files that crashed or older WpfStudio processes left behind, which still hold a token. Best effort.</summary>
+    public static void DeleteLeftovers(string dataDirectory)
+    {
+        string[] names;
+        try { names = Directory.Exists(dataDirectory) ? [.. Directory.EnumerateFiles(dataDirectory, "agent-mcp*.json").Select(Path.GetFileName).OfType<string>()] : []; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return; }
+        foreach (var name in AgentConnectionFileName.Leftovers(names, Environment.ProcessId, IsWpfStudio)) Delete(Path.Combine(dataDirectory, name));
+    }
+
+    /// <summary>Whether a process with this number runs and is a WpfStudio, as the one that wrote the file was.</summary>
+    private static bool IsWpfStudio(int processId)
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(processId);
+            using var current = System.Diagnostics.Process.GetCurrentProcess();
+            return !process.HasExited && string.Equals(process.ProcessName, current.ProcessName, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
+    }
 
     public static Task WriteAsync(string path, Uri endpoint, string token, CancellationToken cancellationToken = default) =>
         AtomicFile.WriteAsync(path, Encoding.UTF8.GetBytes(McpClientSetup.McpServersJson(endpoint, token)), cancellationToken);

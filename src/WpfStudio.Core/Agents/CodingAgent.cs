@@ -3,7 +3,7 @@ namespace WpfStudio.Core.Agents;
 /// <summary>How a coding agent's command line program learns where WpfStudio's MCP server is.</summary>
 public enum AgentToolWiring
 {
-    /// <summary>Only the two environment variables every connected session gets. What the program does with them is up to its arguments.</summary>
+    /// <summary>Only the two environment variables, which a connected session of an agent of the user's own gets. What the program does with them is up to it.</summary>
     Environment,
     /// <summary>A JSON file in WpfStudio's data folder, named on the command line.</summary>
     ConfigFile,

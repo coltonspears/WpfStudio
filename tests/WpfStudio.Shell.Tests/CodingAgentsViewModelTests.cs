@@ -205,16 +205,17 @@ public sealed class CodingAgentsViewModelTests
         await agents.NewSessionCommand.ExecuteAsync(null);
 
         var launch = Assert.Single(starter.Started).Launch;
-        var file = Path.Combine(DataFolder(context), AgentConnectionFile.FileName);
+        // One file per WpfStudio process, so a second window never rewrites or deletes it.
+        var file = Path.Combine(DataFolder(context), AgentConnectionFileName.For(Environment.ProcessId));
         Assert.Contains("--mcp-config", launch.Arguments);
         Assert.Contains(file, launch.Arguments);
         Assert.DoesNotContain(server.Token, launch.Arguments);
         Assert.DoesNotContain(server.Token, launch.DisplayCommand);
-        Assert.Equal(server.Token, launch.Environment[AgentCatalog.TokenVariable]);
-        Assert.Equal(server.Endpoint.ToString(), launch.Environment[AgentCatalog.UrlVariable]);
+        // Claude Code reads the server from the file, so the programs it starts do not inherit the token either.
+        Assert.Empty(launch.Environment);
         // The file the command line names is in WpfStudio's data folder, never in the folder the agent works in.
         Assert.Contains(server.Token, await File.ReadAllTextAsync(file));
-        Assert.False(File.Exists(Path.Combine(launch.WorkingDirectory, AgentConnectionFile.FileName)));
+        Assert.Empty(Directory.GetFiles(launch.WorkingDirectory, "agent-mcp*.json"));
 
         agents.ConnectToTools = false;
         await agents.NewSessionCommand.ExecuteAsync(null);
@@ -253,11 +254,12 @@ public sealed class CodingAgentsViewModelTests
         var data = DataFolder(context);
         Directory.CreateDirectory(data);
         await File.WriteAllTextAsync(Path.Combine(data, AgentSettingsStore.RetiredAssistantFile), "{\"ProtectedApiKey\":\"AQAAAN\"}");
-        await File.WriteAllTextAsync(Path.Combine(data, AgentConnectionFile.FileName), "{\"left\":\"by a crash\"}");
+        await File.WriteAllTextAsync(Path.Combine(data, AgentConnectionFileName.Shared), "{\"left\":\"by an older version\"}");
+        await File.WriteAllTextAsync(Path.Combine(data, AgentConnectionFileName.For(Environment.ProcessId)), "{\"left\":\"by a crash\"}");
         var agents = context.Shell.CodingAgents;
         await agents.InitializeAsync();
         Assert.False(File.Exists(Path.Combine(data, AgentSettingsStore.RetiredAssistantFile)));
-        Assert.False(File.Exists(Path.Combine(data, AgentConnectionFile.FileName)));
+        Assert.Empty(Directory.GetFiles(data, "agent-mcp*.json"));
 
         var codex = agents.Agents.Single(item => item.Id == AgentCatalog.Codex);
         codex.Arguments = "--model o4";
@@ -365,6 +367,66 @@ public sealed class CodingAgentsViewModelTests
         Assert.True(session.IsExited);
         Assert.Equal("Stopped: its solution was closed", session.StateText);
         Assert.Null(session.Process);
+    }
+
+    [Fact]
+    public async Task ADamagedSettingsFileIsReportedAndKeptBeforeAChangeReplacesIt()
+    {
+        var starter = new FakeAgentStarter();
+        await using var context = new ShellTestContext(configure: services => services.AddSingleton<IAgentProcessStarter>(starter));
+        var data = DataFolder(context);
+        Directory.CreateDirectory(data);
+        var path = Path.Combine(data, AgentSettingsStore.FileName);
+        const string Damaged = "{ \"DefaultAgent\": \"codex\", \"Agents\": [ { \"Id\": \"mine\", \"Name\": \"Mine\", \"Command\": \"mine.exe\" }, ] }";
+        await File.WriteAllTextAsync(path, Damaged);
+        var agents = context.Shell.CodingAgents;
+
+        await agents.InitializeAsync();
+
+        Assert.StartsWith("agents.json could not be read", agents.Status);
+        Assert.Contains("a copy of it is kept beside it first", agents.Status);
+        Assert.DoesNotContain(agents.Agents, item => item.Name == "Mine");
+        await Task.Delay(600);
+        Assert.Equal(Damaged, await File.ReadAllTextAsync(path));
+
+        agents.ConnectToTools = false;
+
+        await WaitAsync(() => agents.Status.Contains("kept as agents.json.bak", StringComparison.Ordinal));
+        Assert.Equal(Damaged, await File.ReadAllTextAsync(path + ".bak"));
+        Assert.False((await new AgentSettingsStore(data).LoadAsync()).ConnectToTools);
+    }
+
+    [Fact]
+    public async Task ClosingOrSwitchingTheSolutionOrWpfStudioAsksBeforeSessionsEnd()
+    {
+        var (context, starter, agents) = await StartAsync();
+        await using var _ = context;
+        await AddFakeAgentAsync(context, agents);
+        var host = new FolderHost(null);
+        agents.Attach(host);
+        await agents.NewSessionCommand.ExecuteAsync(null);
+        var solution = Directory.CreateDirectory(Path.Combine(context.Root, "Shop")).FullName;
+        host.Folder = solution;
+        await agents.NewSessionCommand.ExecuteAsync(null);
+
+        // Opening the same solution again, or one in the same folder, ends nothing, so nothing is asked.
+        Assert.True(await agents.ConfirmEndSessionsAsync(solution));
+        Assert.Empty(context.Dialogs.Confirmed);
+        // With no answer the dialog was cancelled: the solution stays open and its session runs.
+        Assert.False(await agents.ConfirmEndSessionsAsync(null));
+        context.Dialogs.Confirmations.Enqueue(true);
+        Assert.True(await agents.ConfirmEndSessionsAsync(Path.Combine(context.Root, "Other")));
+        // Closing WpfStudio also ends the session started with nothing open.
+        Assert.False(await context.Shell.TryCloseAsync());
+
+        Assert.Equal(
+        [
+            ("Close the solution", "1 agent session is running in this solution. Closing the solution ends it, and an agent in the middle of a change leaves it unfinished. Close anyway?"),
+            ("Close the solution", "1 agent session is running in this solution. Closing the solution ends it, and an agent in the middle of a change leaves it unfinished. Close anyway?"),
+            ("Close WpfStudio", "2 agent sessions are running. Closing WpfStudio ends them, and an agent in the middle of a change leaves it unfinished. Close anyway?"),
+        ], context.Dialogs.Confirmed);
+        Assert.All(agents.Sessions, session => Assert.True(session.IsRunning));
+        Assert.All(starter.Started, started => Assert.False(started.Process.Terminated));
     }
 
     private sealed class FolderHost(string? folder) : ICodingAgentHost

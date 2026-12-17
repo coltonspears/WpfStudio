@@ -27,22 +27,68 @@ public sealed record AgentEntry
     public string? ToolArguments { get; init; }
 }
 
-/// <summary>Reads and writes agents.json in WpfStudio's data folder. A file that cannot be read counts as no settings.</summary>
+/// <summary>What <see cref="AgentSettingsStore.ReadAsync"/> found. <paramref name="Problem"/> says why a file that exists could not be read; null when it was read or there is none.</summary>
+public sealed record AgentSettingsRead(AgentSettings Settings, string? Problem);
+
+/// <summary>
+/// Reads and writes agents.json in WpfStudio's data folder. A file that cannot be read counts as no settings, and is
+/// copied beside itself before the first save replaces it, so a hand edit with a mistake in it is never lost.
+/// </summary>
 public sealed class AgentSettingsStore(string directory)
 {
     public const string FileName = "agents.json";
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
     private readonly string _path = Path.Combine(directory, FileName);
+    private volatile bool _keepCopy;
 
-    public async Task<AgentSettings> LoadAsync(CancellationToken token = default)
+    /// <summary>Where the last save kept the file it could not read; null when it kept none.</summary>
+    public string? Copy { get; private set; }
+
+    public async Task<AgentSettings> LoadAsync(CancellationToken token = default) => (await ReadAsync(token).ConfigureAwait(false)).Settings;
+
+    public async Task<AgentSettingsRead> ReadAsync(CancellationToken token = default)
     {
-        try { return File.Exists(_path) ? JsonSerializer.Deserialize<AgentSettings>(await File.ReadAllTextAsync(_path, token).ConfigureAwait(false)) ?? new() : new(); }
-        catch (JsonException) { return new(); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return new(); }
+        string? problem;
+        try
+        {
+            if (!File.Exists(_path)) { _keepCopy = false; return new(new(), null); }
+            var settings = JsonSerializer.Deserialize<AgentSettings>(await File.ReadAllTextAsync(_path, token).ConfigureAwait(false));
+            if (settings is not null) { _keepCopy = false; return new(settings, null); }
+            problem = "it holds no settings";
+        }
+        catch (JsonException exception) { problem = exception.Message; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { problem = exception.Message; }
+        _keepCopy = true;
+        return new(new(), problem);
     }
 
-    public Task SaveAsync(AgentSettings settings, CancellationToken token = default) =>
-        AtomicFile.WriteAsync(_path, JsonSerializer.SerializeToUtf8Bytes(settings, Indented), token);
+    public async Task SaveAsync(AgentSettings settings, CancellationToken token = default)
+    {
+        if (_keepCopy)
+        {
+            // A copy that cannot be made stops the save: the file stays as it is rather than be lost.
+            if (File.Exists(_path)) Copy = KeepCopy();
+            _keepCopy = false;
+        }
+        await AtomicFile.WriteAsync(_path, JsonSerializer.SerializeToUtf8Bytes(settings, Indented), token).ConfigureAwait(false);
+    }
+
+    /// <summary>agents.json.bak, or the first free agents.json.N.bak when an earlier copy with other content is there.</summary>
+    private string KeepCopy()
+    {
+        var content = File.ReadAllBytes(_path);
+        for (var number = 1; ; number++)
+        {
+            var copy = number == 1 ? _path + ".bak" : $"{_path}.{number}.bak";
+            if (File.Exists(copy))
+            {
+                if (File.ReadAllBytes(copy).AsSpan().SequenceEqual(content)) return copy;
+                continue;
+            }
+            File.Copy(_path, copy, overwrite: false);
+            return copy;
+        }
+    }
 
     /// <summary>
     /// The file in which the chat pane that coding agents replaced kept its OpenRouter key, protected for the Windows
