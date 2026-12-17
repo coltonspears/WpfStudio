@@ -134,6 +134,12 @@
           <Separator />
           <MenuItem Header="Go to line…" c:Ui.Icon="ArrowRight" Command="{Binding GoToLineCommand}" InputGestureText="Ctrl+G" />
           <MenuItem Header="Replace in files…" c:Ui.Icon="Swap" Command="{Binding ReplaceInFilesCommand}" InputGestureText="Ctrl+Shift+H" />
+          <Separator />
+          <MenuItem Header="Toggle bookmark" c:Ui.Icon="Pin" Command="{Binding ToggleBookmarkCommand}" InputGestureText="Ctrl+F2" />
+          <MenuItem Header="Next bookmark" Command="{Binding NextBookmarkCommand}" InputGestureText="F8" />
+          <MenuItem Header="Previous bookmark" Command="{Binding PreviousBookmarkCommand}" InputGestureText="Shift+F8" />
+          <MenuItem Header="Show bookmarks" Command="{Binding ShowBookmarksCommand}" />
+          <MenuItem Header="Clear all bookmarks" Command="{Binding ClearBookmarksCommand}" />
         </MenuItem>
         <MenuItem Header="_View">
           <MenuItem Header="Command palette…" c:Ui.Icon="Command" Command="{Binding CommandPaletteCommand}" InputGestureText="Ctrl+Shift+P" />

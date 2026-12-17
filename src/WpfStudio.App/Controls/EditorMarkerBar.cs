@@ -112,7 +112,7 @@ public sealed class EditorMarkerBar : FrameworkElement
         EditorMarkKind.Error or EditorMarkKind.Deleted => "DangerBrush",
         EditorMarkKind.Warning => "WarningBrush",
         EditorMarkKind.Added => "SuccessBrush",
-        EditorMarkKind.Modified or EditorMarkKind.Occurrence => "AccentBrush",
+        EditorMarkKind.Modified or EditorMarkKind.Occurrence or EditorMarkKind.Bookmark => "AccentBrush",
         _ => "SubtleBrush"
     };
 
