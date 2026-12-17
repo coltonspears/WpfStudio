@@ -110,6 +110,13 @@ public sealed class LaunchSettingsDocumentTests
         ]);
 
         AssertValidJson(changed);
+        IReadOnlyList<LaunchProfileEdit> wanted = [
+            Keep(profiles[0] with { Name = "App (verbose)" }) with { OriginalName = "App" },
+            new(null, profiles[0] with { Name = "App copy" }, CopyOf: "App"),
+            new(null, new("Plain", "Project", null, null, null, [])),
+        ];
+        Assert.Null(LaunchSettingsDocument.Verify(changed, wanted));
+        Assert.NotNull(LaunchSettingsDocument.Verify(Settings, wanted));
         var read = LaunchSettingsDocument.Parse(changed).ReadProfiles();
         Assert.Equal(["App (verbose)", "App copy", "Plain"], read.Select(p => p.Name));
         Assert.Equal("--verbose", read[1].CommandLineArgs);

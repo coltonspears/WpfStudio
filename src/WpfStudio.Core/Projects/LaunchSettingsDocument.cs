@@ -99,6 +99,29 @@ public sealed class LaunchSettingsDocument
         return document.Text;
     }
 
+    /// <summary>Null when <paramref name="after"/> reads back as exactly the profiles <paramref name="edits"/> asked for; otherwise what differs.</summary>
+    public static string? Verify(string after, IReadOnlyList<LaunchProfileEdit> edits)
+    {
+        IReadOnlyList<LaunchProfileData> profiles;
+        try { profiles = Parse(after).ReadProfiles(); }
+        catch (Exception exception) when (exception is JsonException or FormatException) { return "the file is not valid JSON: " + exception.Message; }
+        static string? Text(string? value) => string.IsNullOrEmpty(value) ? null : value;
+        static IEnumerable<KeyValuePair<string, string>> Variables(LaunchProfileData profile) =>
+            profile.Environment.Where(pair => pair.Key.Length > 0).GroupBy(pair => pair.Key, StringComparer.Ordinal).Select(group => group.Last()).OrderBy(pair => pair.Key, StringComparer.Ordinal);
+        if (profiles.Count != edits.Count) return $"it lists {profiles.Count} profiles instead of {edits.Count}";
+        if (edits.Count > 0 && profiles[0].Name != edits[0].Profile.Name) return $"the default profile is {profiles[0].Name} instead of {edits[0].Profile.Name}";
+        foreach (var wanted in edits.Select(edit => edit.Profile))
+        {
+            var read = profiles.FirstOrDefault(profile => profile.Name == wanted.Name);
+            if (read == null) return $"the profile {wanted.Name} is missing";
+            if (Text(read.CommandName) != Text(wanted.CommandName) || Text(read.ExecutablePath) != Text(wanted.ExecutablePath)
+                || Text(read.CommandLineArgs) != Text(wanted.CommandLineArgs) || Text(read.WorkingDirectory) != Text(wanted.WorkingDirectory)
+                || !Variables(read).SequenceEqual(Variables(wanted)))
+                return $"the profile {wanted.Name} does not read back as intended";
+        }
+        return null;
+    }
+
     private LaunchSettingsDocument EnsureProfiles()
     {
         if (Profiles != null) return this;

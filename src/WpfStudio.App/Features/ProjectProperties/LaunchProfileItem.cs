@@ -1,0 +1,80 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using WpfStudio.App.Features.Tasks;
+using WpfStudio.Core.Projects;
+
+namespace WpfStudio.App.Features.ProjectProperties;
+
+/// <summary>
+/// A launch profile on the Debug page. <see cref="OriginalName"/> is its name in launchSettings.json, null until a new
+/// profile is saved; <see cref="CopyOf"/> names the profile a duplicate was made from, whose other settings it keeps.
+/// </summary>
+public sealed partial class LaunchProfileItem : ObservableObject
+{
+    public const string ProjectCommand = "Project", ExecutableCommand = "Executable";
+
+    public LaunchProfileItem(LaunchProfileData profile, string? originalName, string? copyOf = null)
+    {
+        OriginalName = originalName; CopyOf = copyOf;
+        Name = profile.Name;
+        CommandName = profile.CommandName ?? "";
+        ExecutablePath = profile.ExecutablePath ?? "";
+        CommandLineArgs = profile.CommandLineArgs ?? "";
+        WorkingDirectory = profile.WorkingDirectory ?? "";
+        foreach (var (name, value) in profile.Environment) AddVariable(name, value);
+        EnvironmentVariables.CollectionChanged += VariablesChanged;
+        // Profiles that IIS, a WSL distribution or another tool runs keep their command, which the list then offers too.
+        if (CommandName.Length > 0 && !CommandNames.Contains(CommandName)) CommandNames.Add(CommandName);
+    }
+
+    public string? OriginalName { get; }
+    public string? CopyOf { get; }
+    public ObservableCollection<string> CommandNames { get; } = [ProjectCommand, ExecutableCommand];
+    public ObservableCollection<EnvironmentVariableRow> EnvironmentVariables { get; } = [];
+
+    [ObservableProperty] public partial string Name { get; set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsExecutable))] public partial string CommandName { get; set; } = "";
+    [ObservableProperty] public partial string ExecutablePath { get; set; } = "";
+    [ObservableProperty] public partial string CommandLineArgs { get; set; } = "";
+    [ObservableProperty] public partial string WorkingDirectory { get; set; } = "";
+    /// <summary>The first profile, which dotnet run and the Run toolbar start unless told otherwise.</summary>
+    [ObservableProperty] public partial bool IsDefault { get; set; }
+    [ObservableProperty] public partial string Error { get; set; } = "";
+
+    public bool IsExecutable => CommandName == ExecutableCommand;
+
+    /// <summary>Raised on any edit, for the page to recount its changes.</summary>
+    public event Action? Changed;
+
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.PropertyName is not (nameof(Error) or nameof(IsDefault) or nameof(IsExecutable))) Changed?.Invoke();
+    }
+
+    public LaunchProfileData ToData() => new(Name.Trim(), Blank(CommandName), Blank(ExecutablePath), Blank(CommandLineArgs), Blank(WorkingDirectory),
+        [.. EnvironmentVariables.Where(row => row.Name.Trim().Length > 0).Select(row => new KeyValuePair<string, string>(row.Name.Trim(), row.Value))]);
+
+    private static string? Blank(string value) => value.Length == 0 ? null : value;
+
+    private void AddVariable(string name, string value)
+    {
+        var row = new EnvironmentVariableRow { Name = name, Value = value };
+        row.PropertyChanged += VariableChanged;
+        EnvironmentVariables.Add(row);
+    }
+
+    private void VariablesChanged(object? sender, NotifyCollectionChangedEventArgs e) => Changed?.Invoke();
+    private void VariableChanged(object? sender, PropertyChangedEventArgs e) { if (e.PropertyName != nameof(EnvironmentVariableRow.FocusName)) Changed?.Invoke(); }
+
+    [RelayCommand] private void AddEnvironmentVariable() { AddVariable("", ""); EnvironmentVariables[^1].FocusName = true; }
+    [RelayCommand] private void RemoveEnvironmentVariable(EnvironmentVariableRow? row)
+    {
+        if (row == null) return;
+        row.PropertyChanged -= VariableChanged;
+        EnvironmentVariables.Remove(row);
+    }
+}
