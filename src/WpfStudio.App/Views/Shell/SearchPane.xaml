@@ -104,6 +104,33 @@
                    Visibility="{Binding SearchExclude, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
       </Grid>
     </Grid>
+    <!-- A walk through callers: each list taken so far, the current one last; a click goes back to an earlier one. -->
+    <ItemsControl DockPanel.Dock="Top" Margin="8,0,10,4" ItemsSource="{Binding CallChain}" Visibility="{Binding HasCallChain, Converter={StaticResource BooleanToVisibility}}"
+                  AutomationProperties.Name="Call chain" Focusable="False">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <WrapPanel />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <StackPanel Orientation="Horizontal">
+            <c:Glyph x:Name="Sep" Kind="ChevronRight" Width="11" Height="11" Foreground="{DynamicResource SubtleBrush}" VerticalAlignment="Center" />
+            <Button x:Name="Crumb" Style="{StaticResource QuietButton}" Padding="4,1" Content="{Binding Label}" Foreground="{DynamicResource MutedBrush}" FontSize="11.5"
+                    Command="{Binding DataContext.BackToCallStepCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" ToolTip="{Binding Title}" />
+          </StackPanel>
+          <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+              <Setter TargetName="Crumb" Property="Foreground" Value="{DynamicResource TextBrush}" />
+              <Setter TargetName="Crumb" Property="FontWeight" Value="SemiBold" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding RelativeSource={RelativeSource PreviousData}}" Value="{x:Null}">
+              <Setter TargetName="Sep" Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+          </DataTemplate.Triggers>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
     <!-- What the list below is: a search's matches, a symbol's references, a type's implementations. -->
     <TextBlock DockPanel.Dock="Top" Text="{Binding SearchResultsTitle}" Margin="12,0,10,6" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"
                ToolTip="{Binding SearchResultsTitle}" Visibility="{Binding SearchResultsTitle, Converter={StaticResource Presence}}" />
@@ -114,8 +141,16 @@
         <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
           <MenuItem Header="Replace on this line" c:Ui.Icon="Swap" Command="{Binding ReplaceLineCommand}" CommandParameter="{Binding SelectedSearchResult}" />
           <MenuItem Header="Replace in this file" Command="{Binding ReplaceInFileCommand}" CommandParameter="{Binding SelectedSearchResult}" />
+          <Separator Visibility="{Binding HasCallChain, Converter={StaticResource BooleanToVisibility}}" />
+          <MenuItem Header="Find callers of this member" Command="{Binding FindCallersOfRowCommand}" CommandParameter="{Binding SelectedSearchResult}" InputGestureText="Ctrl+Alt+H"
+                    Visibility="{Binding HasCallChain, Converter={StaticResource BooleanToVisibility}}" />
+          <MenuItem Header="Find calls from this member" Command="{Binding FindCallsFromRowCommand}" CommandParameter="{Binding SelectedSearchResult}"
+                    Visibility="{Binding HasCallChain, Converter={StaticResource BooleanToVisibility}}" />
         </ContextMenu>
       </ListBox.ContextMenu>
+      <ListBox.InputBindings>
+        <KeyBinding Key="H" Modifiers="Control+Alt" Command="{Binding FindCallersOfRowCommand}" CommandParameter="{Binding SelectedSearchResult}" />
+      </ListBox.InputBindings>
       <ListBox.GroupStyle>
         <GroupStyle>
           <GroupStyle.HeaderTemplate>

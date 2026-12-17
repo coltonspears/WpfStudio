@@ -81,6 +81,8 @@ public sealed partial class ShellViewModel
     /// <summary>The list now shows another text search's matches, or none: what Replace can do has changed.</summary>
     private void NotifyReplaceAvailable() { OnPropertyChanged(nameof(IsTextSearchShown)); ReplaceAvailabilityChanged(); }
     partial void ReplaceAvailabilityChanged();
+    /// <summary>The list now shows something else: what led to an earlier list no longer applies.</summary>
+    partial void ResultsShown();
 
     [RelayCommand] private void ToggleSearchFilters() => IsSearchFiltersShown = !IsSearchFiltersShown;
 
@@ -89,7 +91,7 @@ public sealed partial class ShellViewModel
     {
         // Another list replaces the text search's matches, and with them what Replace would change.
         _textSearch = null; _searchGeneration++; IsSearching = false;
-        NotifyReplaceAvailable();
+        NotifyReplaceAvailable(); ResultsShown();
         SearchResults.ReplaceAll(results.Select(result => result.Folder.Length > 0 ? result : result with { Folder = RelativeDirectory(result.Path) }));
         int files = SearchResults.Select(result => result.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count();
         SearchResultsTitle = SearchResults.Count == 0 ? title : title + (files == 1 ? " in 1 file" : $" in {files} files");
@@ -122,7 +124,7 @@ public sealed partial class ShellViewModel
             var generation = ++_searchGeneration;
             var run = _textSearch = new TextSearchRun(query, pattern, SearchUseRegex, new(StringComparer.OrdinalIgnoreCase));
             NotifyReplaceAvailable();
-            SearchResults.Clear(); SearchResultsTitle = $"Searching for “{query}”…"; IsSearching = true;
+            SearchResults.Clear(); ResultsShown(); SearchResultsTitle = $"Searching for “{query}”…"; IsSearching = true;
             ToolRequested?.Invoke(Workbenches.Search);
             var buffers = _store.Documents.ToDictionary(document => document.Path, document => document.Content, StringComparer.OrdinalIgnoreCase);
             // Batches arrive on worker threads; the list takes them on the UI thread, one update for however many are waiting.

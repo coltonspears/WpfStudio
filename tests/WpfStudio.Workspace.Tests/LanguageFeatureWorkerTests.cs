@@ -491,6 +491,29 @@ public sealed class LanguageFeatureWorkerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CallersAndCallsCrossTheWorkerAndCanBeFollowedById()
+    {
+        await using var engine = new WorkspaceClient();
+        await engine.LoadAsync(new LoadWorkspaceRequest(Project));
+        var text = await File.ReadAllTextAsync(Source) + "public static class Use\n{\n    public static void Run(IOrderStore store) { store.Save(); }\n}\n";
+        await engine.UpdateDocumentAsync(new(Source, text, 1, Analyze: false));
+
+        var callers = await engine.FindCallersAsync(new(Source, text.IndexOf("public void Save", StringComparison.Ordinal) + 13, 1));
+        Assert.Equal("OrderStore.Save", callers.Member);
+        var call = Assert.Single(callers.Calls);
+        Assert.Equal(("Use.Run", "IOrderStore.Save", 7), (call.Member, call.Through, call.Location.Line));
+        Assert.Contains("store.Save();", call.Location.LineText, StringComparison.Ordinal);
+
+        var from = await engine.FindCallsFromAsync(new(Source, 0, 1, call.MemberId));
+        Assert.Equal("Use.Run", from.Member);
+        Assert.Equal("IOrderStore.Save", Assert.Single(from.Calls).Member);
+
+        var nothing = await engine.FindCallersAsync(new(Source, text.IndexOf("namespace", StringComparison.Ordinal), 1));
+        Assert.Empty(nothing.Calls);
+        Assert.NotNull(nothing.Status);
+    }
+
+    [Fact]
     public async Task DecorationsDescribeTheSynchronizedVersion()
     {
         await using var engine = new WorkspaceClient();
