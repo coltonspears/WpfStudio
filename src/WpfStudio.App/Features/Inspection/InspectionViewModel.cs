@@ -66,6 +66,7 @@ public sealed partial class InspectionViewModel(IUiDispatcher dispatcher) : Obse
         _stateChanged = () => dispatcher.Post(() => { if (generation == _generation && ReferenceEquals(_session, session)) UpdateState(); });
         session.StateChanged += _stateChanged;
         UpdateState();
+        StartHotReload(generation);
         try
         {
             var hello = await session.WaitForConnectionAsync(cancellationToken);
@@ -279,6 +280,7 @@ public sealed partial class InspectionViewModel(IUiDispatcher dispatcher) : Obse
         var session = _session; _session = null;
         LayoutDetails.Clear("Inspector disconnected. Connect and refresh to observe current layout.");
         EndDevToolsSession();
+        ResetHotReload();
         if (session != null)
         {
             if (_stateChanged != null) session.StateChanged -= _stateChanged;

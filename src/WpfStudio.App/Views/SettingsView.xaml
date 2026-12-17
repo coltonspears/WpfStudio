@@ -456,6 +456,7 @@
               </CheckBox>
             </StackPanel>
           </Border>
+          <insp:XamlHotReloadSettings xmlns:insp="clr-namespace:WpfStudio.App.Features.Inspection" />
           <TextBlock Text="BEFORE RUNNING" Style="{StaticResource GroupLabel}" />
           <Border Style="{StaticResource Group}">
             <DockPanel>

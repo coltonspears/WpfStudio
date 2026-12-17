@@ -274,6 +274,7 @@
           <MenuItem Header="Run without debugging" c:Ui.Icon="PlayOutline" Command="{Binding RunCommand}" InputGestureText="Ctrl+F5" />
           <MenuItem Header="Run with XAML inspection" Command="{Binding RunWithInspectionCommand}" />
           <MenuItem Header="Debug with XAML inspection" Command="{Binding DebugWithInspectionCommand}" />
+          <MenuItem Header="XAML Hot Reload" IsCheckable="True" IsChecked="{Binding LiveInspection.XamlHotReload}" ToolTip="While an app launched with XAML inspection runs, edits to its XAML show in its windows when you save or pause typing. Changes that need a restart are listed in Live XAML." />
           <MenuItem Header="Attach to process…" c:Ui.Icon="Plug" Command="{Binding ShowToolCommand}" CommandParameter="Debugger" />
           <Separator />
           <MenuItem Header="Pause" c:Ui.Icon="Pause" Command="{Binding Debugger.PauseCommand}" />

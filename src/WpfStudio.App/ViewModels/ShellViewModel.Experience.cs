@@ -205,6 +205,7 @@ public sealed partial class ShellViewModel
         yield return Command("View", "Live XAML", ShowToolCommand, Workbenches.LiveInspection, icon: "Layers");
         yield return Command("Debug", "Run with XAML inspection", RunWithInspectionCommand, icon: "PlayOutline");
         yield return Command("Debug", "Debug with XAML inspection", DebugWithInspectionCommand, icon: "Play");
+        yield return Command("Debug", "XAML Hot Reload", ToggleXamlHotReloadCommand, icon: "Refresh", detail: "Turn on or off: edits to XAML show in an app launched with inspection");
         yield return Command("View", "Agents", OpenAgentsCommand, icon: "Chat", detail: "Claude Code, Codex, Cursor and other coding agents, running in this window");
         yield return Command("View", "Output", ShowToolCommand, Workbenches.Output, icon: "Output");
         yield return Command("View", "Problems", ShowToolCommand, Workbenches.Problems, icon: "Warning");

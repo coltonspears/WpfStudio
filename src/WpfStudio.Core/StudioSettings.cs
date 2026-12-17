@@ -30,6 +30,8 @@ public sealed record DebuggingSettings
 {
     /// <summary>Step through and stop in the solution's own code only, not in framework or package code.</summary>
     public bool JustMyCode { get; init; } = true;
+    /// <summary>XAML Hot Reload: edits to a view's XAML show in an application launched with inspection.</summary>
+    public bool XamlHotReload { get; init; } = true;
     /// <summary>Step over properties and operators instead of into them.</summary>
     public bool StepFiltering { get; init; } = true;
     /// <summary>Pause on the program's first line.</summary>
