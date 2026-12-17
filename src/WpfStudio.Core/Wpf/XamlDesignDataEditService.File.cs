@@ -58,7 +58,7 @@ public static partial class XamlDesignDataEditService
                 string value = "{" + designPrefix + ":DesignData Source=" + Quote(request.Source) + "}";
                 if (string.Equals(DesignDataSourceOf(existing.Xml), request.Source, StringComparison.OrdinalIgnoreCase))
                     return new(new DocumentEdits(request.Path, request.Version, [], hash), "The view already reads this design data file.");
-                return new(new DocumentEdits(request.Path, request.Version, [new TextEdit(existing.ValueStart, existing.ValueEnd - existing.ValueStart, value)], hash),
+                return new(new DocumentEdits(request.Path, request.Version, [new TextEdit(existing.ValueStart, existing.ValueEnd - existing.ValueStart, Escape(value, existing.Quote))], hash),
                     "Replaces the view's design-time DataContext with the captured data file. The declaration is ignored when the application is built and run.");
             }
 
@@ -87,7 +87,7 @@ public static partial class XamlDesignDataEditService
             string separator = last is not null && request.Text[last.LeadingStart..last.Start] is var leading && leading.Contains('\n', StringComparison.Ordinal) ? leading : " ";
             char quote = last?.Quote ?? '"';
             var text = new StringBuilder();
-            foreach (var (name, value) in added) text.Append(separator).Append(name).Append('=').Append(quote).Append(value).Append(quote);
+            foreach (var (name, value) in added) text.Append(separator).Append(name).Append('=').Append(quote).Append(Escape(value, quote)).Append(quote);
             edits.Add(new TextEdit(last?.End ?? root.NameEnd, 0, text.ToString()));
             return new(new DocumentEdits(request.Path, request.Version, [.. edits.OrderBy(edit => edit.Start)], hash),
                 "Declares the captured data file as this view's design-time DataContext, so the designer draws the view with it and the editor checks bindings against its type. "
@@ -102,6 +102,14 @@ public static partial class XamlDesignDataEditService
         if (!match.Success || attribute.Parent?.GetNamespaceOfPrefix(match.Groups["prefix"].Value)?.NamespaceName != Design) return null;
         return match.Groups["source"].Value.Trim().Trim('\'', '"').Trim();
     }
+
+    /// <summary>
+    /// An attribute value as text between <paramref name="quote"/> delimiters. A Source with a space is quoted with
+    /// apostrophes, so in a single-quoted attribute they are written as <c>&amp;apos;</c>, which XML reads back as the
+    /// apostrophe before the markup extension is parsed.
+    /// </summary>
+    private static string Escape(string value, char quote) => value.Replace("&", "&amp;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal)
+        .Replace(quote.ToString(), quote == '\'' ? "&apos;" : "&quot;", StringComparison.Ordinal);
 
     /// <summary>A path with a space is quoted, as markup extension arguments are.</summary>
     private static string Quote(string source) => source.Contains(' ', StringComparison.Ordinal) ? "'" + source + "'" : source;
