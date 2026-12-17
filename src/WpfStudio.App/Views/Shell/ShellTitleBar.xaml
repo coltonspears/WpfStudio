@@ -250,6 +250,7 @@
           <MenuItem Header="{Binding RebuildCurrentProjectHeader}" Command="{Binding RebuildCurrentProjectCommand}" ToolTip="{Binding CurrentProjectToolTip}" ToolTipService.ShowOnDisabled="True" />
           <MenuItem Header="{Binding CleanCurrentProjectHeader}" Command="{Binding CleanCurrentProjectCommand}" ToolTip="{Binding CurrentProjectToolTip}" ToolTipService.ShowOnDisabled="True" />
           <MenuItem Header="Build startup project" Command="{Binding BuildStartupProjectCommand}" ToolTip="{Binding BuildStartupProjectToolTip}" ToolTipService.ShowOnDisabled="True" />
+          <MenuItem Header="Choose startup projects…" c:Ui.Icon="Play" Command="{Binding ChooseStartupProjectsCommand}" ToolTip="Start several projects together with Run and Debug" />
           <Separator />
           <MenuItem Header="Choose projects to load…" Command="{Binding ChooseProjectsToLoadCommand}" />
           <MenuItem Header="Load all projects" Command="{Binding LoadAllProjectsCommand}" />
