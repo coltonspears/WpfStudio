@@ -118,4 +118,13 @@ public sealed class ReplaceInFilesTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => new WorkspaceEditTransaction(store).ApplyAsync([change]));
         Assert.Equal("int count; // typed while the review was open", document.Content);
     }
+
+    [Fact]
+    public void TheReviewSaysFilesThatAreNotOpenAreSavedAtOnce()
+    {
+        Assert.Null(TextReplace.SavedAtOnceNote(0));
+        Assert.Equal("1 file that is not open is saved to disk at once. Undo last workspace edit does not bring them back: use Git, or replace back.",
+            TextReplace.SavedAtOnceNote(1));
+        Assert.StartsWith("12 files that are not open are saved to disk at once.", TextReplace.SavedAtOnceNote(12));
+    }
 }
