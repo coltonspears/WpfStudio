@@ -97,6 +97,61 @@ public sealed class LaunchSettingsDocumentTests
         Assert.Contains("\"hotReloadEnabled\": true /* unknown to the editor */\n    },", changed);
     }
 
+    private static readonly string Unusual = """
+        {
+          "profiles": {
+            "App": {
+              "commandName": "Project",
+              "environmentVariables": {
+                "DEBUG_LEVEL": 3,
+                "COMPLEX": { "a": 1 },
+                "Q": "a\u00e9\/b"
+              }
+            },
+            "Web ": {
+              "commandName": "IISExpress",
+              "launchBrowser": true, /* keep */
+              "environmentVariables": {}
+            },
+          },
+          "iisSettings": { "x": 1 }
+        }
+        """.ReplaceLineEndings("\n");
+
+    [Fact]
+    public void AnUntouchedProfileKeepsEveryByte()
+    {
+        var document = LaunchSettingsDocument.Parse(Unusual);
+        var profiles = document.ReadProfiles();
+        IReadOnlyList<LaunchProfileEdit> edits = [Keep(profiles[0]), Keep(profiles[1] with { CommandLineArgs = "--x" })];
+
+        var changed = document.With(edits);
+
+        Assert.Null(LaunchSettingsDocument.Verify(changed, edits));
+        var app = Unusual[Unusual.IndexOf("\"App\"", StringComparison.Ordinal)..Unusual.IndexOf("\"Web \"", StringComparison.Ordinal)];
+        Assert.Contains(app, changed);
+        Assert.Contains("\"Web \": {", changed);
+        Assert.Contains("\"environmentVariables\": {}", changed);
+        Assert.Equal(Unusual, document.With([Keep(profiles[0]), Keep(profiles[1])]));
+    }
+
+    [Fact]
+    public void ChangingOneFieldLeavesTheProfilesOtherValuesAsWritten()
+    {
+        var document = LaunchSettingsDocument.Parse(Unusual);
+        var profiles = document.ReadProfiles();
+        var environment = profiles[0].Environment.Append(new("NEW", "1")).ToArray();
+        IReadOnlyList<LaunchProfileEdit> edits = [Keep(profiles[0] with { CommandLineArgs = "--x", Environment = environment }), Keep(profiles[1])];
+
+        var changed = document.With(edits);
+
+        Assert.Null(LaunchSettingsDocument.Verify(changed, edits));
+        Assert.Contains("\"DEBUG_LEVEL\": 3,", changed);
+        Assert.Contains("\"COMPLEX\": { \"a\": 1 },", changed);
+        Assert.Contains("\"Q\": \"a\\u00e9\\/b\"", changed);
+        Assert.Contains("\"NEW\": \"1\"", changed);
+    }
+
     [Fact]
     public void ACopyKeepsItsSourceSettingsWhenTheSourceIsDeletedInTheSameChange()
     {
