@@ -69,7 +69,8 @@ public static class DotnetWatchOutput
         bool Starts(string value) => message.StartsWith(value, StringComparison.OrdinalIgnoreCase);
         bool Has(string value) => message.Contains(value, StringComparison.OrdinalIgnoreCase);
         if (Starts("Hot reload enabled") || Starts("Watching with Hot Reload")) return (DotnetWatchLineKind.Started, null);
-        if (Starts("Waiting for changes")) return (DotnetWatchLineKind.Watching, null);
+        // A save that changed no code (a comment, say) leaves the program as it was.
+        if (Starts("Waiting for changes") || Starts("No managed code changes to apply") || Starts("No updates applicable")) return (DotnetWatchLineKind.Watching, null);
         if (Starts("Waiting for a file to change")) return (DotnetWatchLineKind.WaitingAfterExit, null);
         if (Starts("File updated") || Starts("File added") || Starts("File deleted") || Starts("File changed")) return (DotnetWatchLineKind.ChangeDetected, null);
         if (Has("changes applied")) return (DotnetWatchLineKind.Applied, null);

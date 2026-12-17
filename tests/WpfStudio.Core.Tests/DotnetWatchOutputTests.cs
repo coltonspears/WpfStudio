@@ -192,6 +192,7 @@ public sealed class DotnetWatchOutputTests
     [InlineData("dotnet watch : [HrApp (net10.0)] Project does not support Hot Reload: 'Optimize' property is 'True'. Application will be restarted when updated. Set 'Optimize' project property to 'False' to enable Hot Reload.", DotnetWatchLineKind.NoHotReload)]
     [InlineData("dotnet watch ⌚ File added: ./Views/NewView.cs", DotnetWatchLineKind.ChangeDetected)]
     [InlineData("dotnet watch 🔥 Static asset changes applied in 12ms.", DotnetWatchLineKind.Applied)]
+    [InlineData("dotnet watch : No managed code changes to apply.", DotnetWatchLineKind.Watching)]
     public void MessagesOfEachKind(string line, DotnetWatchLineKind kind) => Assert.Equal(kind, DotnetWatchOutput.Classify(line).Kind);
 
     [Fact]
