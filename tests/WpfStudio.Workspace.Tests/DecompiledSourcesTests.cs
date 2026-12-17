@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using WpfStudio.Contracts;
 using WpfStudio.Workspace.Decompilation;
 
 namespace WpfStudio.Workspace.Tests;
@@ -109,6 +110,28 @@ public sealed class DecompiledSourcesTests : IDisposable
         var none = await engine.GetDecompiledSourceAsync(new(file.Path, 0, 0), CancellationToken.None);
         Assert.Empty(none.Locations);
         Assert.NotNull(none.Status);
+    }
+
+    [Fact]
+    public async Task TypesWrittenAsKeywordsInADecompiledFileLeadToTheirTypes()
+    {
+        var (path, _) = Compile("bin/Sample.dll", WidgetSource);
+        var engine = new WorkspaceEngine();
+        var cache = engine.DecompiledSources = new DecompiledSourceCache(CacheRoot);
+        var file = await cache.GetOrCreateAsync(Locate(path), null, [RuntimeDirectory], CancellationToken.None);
+
+        async Task<DecompiledSourceResult> At(string marker, int into) =>
+            await engine.GetDecompiledSourceAsync(new(file.Path, file.Text.IndexOf(marker, StringComparison.Ordinal) + into, 0, Decompile: false), CancellationToken.None);
+        var integer = await At("public int Size", "public ".Length + 1);
+        Assert.True(integer.Pending, integer.Status);
+        Assert.Equal("System.Int32", integer.TypeName);
+        var text = await At("public string Label", "public ".Length + 3);
+        Assert.True(text.Pending, text.Status);
+        Assert.Equal("System.String", text.TypeName);
+        // A keyword that is not a type leads nowhere.
+        var modifier = await At("public int Size", 2);
+        Assert.False(modifier.Pending);
+        Assert.Empty(modifier.Locations);
     }
 
     [Fact]

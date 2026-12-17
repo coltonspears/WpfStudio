@@ -157,6 +157,22 @@ internal static class TypeDecompiler
             var symbol = node.GetSymbol();
             if (symbol is null && node.Parent is InvocationExpression invocation && invocation.Target == node) symbol = invocation.GetSymbol();
             if (node is AstType && node.Parent is ObjectCreateExpression creation && creation.Type == node) symbol = creation.GetSymbol() ?? symbol;
+            Record(start, length, symbol);
+        }
+
+        /// <summary>
+        /// A type written as its C# keyword (<c>string</c>, <c>int</c>, <c>object</c>) is a <see cref="PrimitiveType"/> node, not an identifier.
+        /// Only that node is recorded, with the type it resolved to; other keywords, and <c>dynamic</c>, which has no definition, are not.
+        /// </summary>
+        public override void WritePrimitiveType(string type)
+        {
+            base.WritePrimitiveType(type);
+            if (_nodes.Count > 0 && _nodes.Peek() is PrimitiveType primitive && primitive.Keyword == type)
+                Record(written.Length - type.Length, type.Length, primitive.GetSymbol()?.GetDefinition());
+        }
+
+        private void Record(int start, int length, ISymbol? symbol)
+        {
             if (Describe(symbol) is not { } used) return;
             if (!_indexes.TryGetValue(used, out var index)) { index = Symbols.Count; Symbols.Add(used); _indexes[used] = index; }
             References.Add(start); References.Add(length); References.Add(index);
