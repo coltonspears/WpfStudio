@@ -154,7 +154,8 @@ public static class OAuthClient
         {
             using var document = JsonDocument.Parse(response.Text);
             if (document.RootElement.ValueKind == JsonValueKind.Object)
-                foreach (var property in document.RootElement.EnumerateObject())
+                // "refresh_token": null means there is none, not the text "null".
+                foreach (var property in document.RootElement.EnumerateObject().Where(property => property.Value.ValueKind != JsonValueKind.Null))
                     values[property.Name] = property.Value.ValueKind == JsonValueKind.String ? property.Value.GetString() ?? "" : property.Value.GetRawText();
         }
         catch (JsonException)

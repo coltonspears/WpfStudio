@@ -1,6 +1,8 @@
 using WpfStudio.Api.Import;
 using WpfStudio.Api.Models;
 using WpfStudio.Api.Requests;
+using WpfStudio.Api.Storage;
+using WpfStudio.Api.Testing;
 
 namespace WpfStudio.Api.Tests;
 
@@ -108,5 +110,53 @@ public sealed class ApiSecurityTests
         Assert.DoesNotContain("LEAK", exported, StringComparison.Ordinal);
         Assert.DoesNotContain("PROXY_SECRET", exported, StringComparison.Ordinal);
         Assert.Contains("{{purePassword}}", exported, StringComparison.Ordinal);
+    }
+}
+
+public sealed class TokenSecurityTests : IDisposable
+{
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), "wpfstudio-api-tokens-" + Guid.NewGuid().ToString("N"));
+
+    private sealed class ReversingProtector : ISecretProtector
+    {
+        public string Protect(string value) => new(value.Reverse().ToArray());
+        public string Unprotect(string value) => new(value.Reverse().ToArray());
+    }
+
+    [Fact]
+    public async Task OAuthSecretsAndTokensAndCapturedSecretsAreProtectedOnDiskAndLeftOutOfExports()
+    {
+        var (client, password, access, refresh, captured) = (TestSecrets.Make("client"), TestSecrets.Make("password"), TestSecrets.Make("access"), TestSecrets.Make("refresh"), TestSecrets.Make("captured"));
+        var oauth = new OAuthSettings { ClientId = "app", ClientSecret = client, Password = password, Token = new OAuthToken { AccessToken = access, RefreshToken = refresh } };
+        var collection = new ApiCollection
+        {
+            Name = "Tokens",
+            Auth = new ApiAuth { Kind = AuthKind.OAuth2, OAuth = oauth },
+            Requests = [new ApiRequest { Auth = new ApiAuth { Kind = AuthKind.OAuth2, OAuth = ApiJson.Clone(oauth) } }],
+        };
+        // A capture marked secret creates a secret variable, which every store and export already protects.
+        var outcome = ResponseChecks.Evaluate(new ApiRequest { Captures = [new ResponseCapture { Variable = "token", Source = CaptureSource.Body, Secret = true }] },
+            new ApiResponse { StatusCode = 200, Text = captured, Body = System.Text.Encoding.UTF8.GetBytes(captured) }, VariableResolver.Empty);
+        ResponseChecks.Apply(outcome.Captures, collection.Variables, out _);
+
+        var store = new ApiStore(_directory, new ReversingProtector());
+        await store.SaveCollectionAsync(collection);
+        await store.SaveSessionAsync(new SessionFile { Tabs = [new SessionTab { Request = collection.Requests[0] }] });
+        var onDisk = string.Concat(Directory.EnumerateFiles(_directory, "*", SearchOption.AllDirectories).Select(File.ReadAllText));
+        foreach (var secret in new[] { client, password, access, refresh, captured }) Assert.DoesNotContain(secret, onDisk, StringComparison.Ordinal);
+
+        var loaded = Assert.Single(await new ApiStore(_directory, new ReversingProtector()).LoadCollectionsAsync());
+        Assert.Equal(access, loaded.Auth.OAuth!.Token!.AccessToken);
+        Assert.Equal(refresh, loaded.Requests[0].Auth.OAuth!.Token!.RefreshToken);
+        Assert.Equal(client, loaded.Auth.OAuth.ClientSecret);
+        Assert.Equal(captured, loaded.Variables.Single().Value);
+
+        foreach (var exported in new[] { ApiImporter.Export(collection, null), HttpFile.Export(collection), WpfStudio.Api.Export.PostmanExporter.Export(collection) })
+            foreach (var secret in new[] { client, password, access, refresh, captured }) Assert.DoesNotContain(secret, exported, StringComparison.Ordinal);
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
     }
 }

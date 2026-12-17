@@ -26,7 +26,8 @@ public static partial class HttpFile
     {
         if (text.Length > MaxCharacters) throw new FormatException($"The file is larger than {MaxCharacters / (1024 * 1024)} MB.");
         var warnings = new List<string>();
-        var name = Path.GetFileNameWithoutExtension(location);
+        // The location may be a Windows path or an address whichever system reads it.
+        var name = Path.GetFileNameWithoutExtension(location[(location.LastIndexOfAny(['/', '\\']) + 1)..]);
         var collection = new ApiCollection
         {
             Name = name.Length > 0 ? name : "Imported requests",
@@ -84,7 +85,7 @@ public static partial class HttpFile
             var requestLine = lines[i++].Trim();
             var (method, url) = RequestLine(requestLine);
             // REST Client lets the query continue on the next lines, each starting with ? or &.
-            while (i < lines.Count && lines[i].Trim() is { Length: > 0 } more && (more[0] is '?' or '&')) url += more;
+            while (i < lines.Count && lines[i].Trim() is { Length: > 0 } more && (more[0] is '?' or '&')) { url += more; i++; }
             var request = new ApiRequest { Method = method, Settings = new RequestSettings { FollowRedirects = !noRedirect } };
             var (address, query) = RequestUrl.Split(url);
             request.Url = address;

@@ -96,8 +96,11 @@ public static partial class PostmanScripts
         }
         // What a person would count as one check each: every pm.test, every variable set, every legacy tests[…] line.
         var total = Math.Max(TestBlock().Count(code) + SetCall().Count(code) + LegacyTest().Count(code), 1);
-        // One pm.test can hold several assertions, so the count is capped at what the script holds.
-        return new Outcome(Math.Min(total, found.Count), total);
+        // A pm.test counts once however many of its assertions were understood; a variable set counts on its own.
+        var blocks = TestBlock().Matches(code).Select(match => match.Index).ToList();
+        var recognized = found.Where(entry => entry.Capture is not null).Count()
+            + found.Where(entry => entry.Test is not null).Select(entry => blocks.LastOrDefault(start => start <= entry.Index, -1 - entry.Index)).Distinct().Count();
+        return new Outcome(Math.Min(total, recognized), total);
     }
 
     private static bool Same(ResponseTest a, ResponseTest b) => a.Subject == b.Subject && a.Operator == b.Operator && a.Target == b.Target && a.Expected == b.Expected;

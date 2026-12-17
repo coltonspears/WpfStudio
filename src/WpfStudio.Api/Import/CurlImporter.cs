@@ -92,7 +92,10 @@ public static class CurlImporter
         else if (request.BodyMode != BodyMode.Multipart && (data.Count > 0 || urlEncoded.Count > 0))
         {
             if (dataFile is not null) warnings.Add($"'@{dataFile}' names a file to send with other data; it was left out.");
-            var contentType = request.Headers.LastOrDefault(header => header.Key.Equals("Content-Type", StringComparison.OrdinalIgnoreCase))?.Value ?? (dataIsJson ? "application/json" : "application/x-www-form-urlencoded");
+            // curl labels -d data as a form unless told otherwise, but a JSON body pasted without its header is meant as JSON.
+            var looksLikeJson = urlEncoded.Count == 0 && data.Count == 1 && data[0].TrimStart() is { Length: > 0 } first && first[0] is '{' or '[';
+            var contentType = request.Headers.LastOrDefault(header => header.Key.Equals("Content-Type", StringComparison.OrdinalIgnoreCase))?.Value
+                ?? (dataIsJson || looksLikeJson ? "application/json" : "application/x-www-form-urlencoded");
             if (contentType.Contains("x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase))
             {
                 request.BodyMode = BodyMode.FormUrlEncoded;
@@ -266,6 +269,8 @@ public static class CurlImporter
     {
         // cmd escapes with ^ and PowerShell with `; in bash both are ordinary characters, so the dialect decides.
         var cmd = text.Contains("^\n", StringComparison.Ordinal) || text.Contains("^\r\n", StringComparison.Ordinal) || text.Contains("^\"", StringComparison.Ordinal);
+        // cmd reads the line first, taking away its carets; the program then splits what is left by the C runtime's rules.
+        if (cmd) text = RemoveCarets(text);
         var powershell = !cmd && (text.Contains("`\n", StringComparison.Ordinal) || text.Contains("`\r\n", StringComparison.Ordinal));
         var arguments = new List<string>();
         var current = new StringBuilder();
@@ -300,7 +305,7 @@ public static class CurlImporter
             else if (c == '$' && !cmd && !powershell && i + 1 < text.Length && text[i + 1] == '\'') i = AnsiC(text, i + 2, current);
             else if (c == '"') i = DoubleQuoted(text, i + 1, current, cmd, powershell);
             else if (c == '\\' && !cmd && !powershell && i + 1 < text.Length) { current.Append(text[i + 1]); i += 2; }
-            else if (c == '^' && cmd && i + 1 < text.Length) { current.Append(text[i + 1]); i += 2; }
+            else if (c == '\\' && cmd && i + 1 < text.Length && text[i + 1] == '"') { current.Append('"'); i += 2; }
             else if (c == '`' && powershell && i + 1 < text.Length) { current.Append(text[i + 1]); i += 2; }
             else { current.Append(c); i++; }
         }
@@ -316,11 +321,27 @@ public static class CurlImporter
         }
     }
 
+    /// <summary>What cmd hands the program: <c>^x</c> becomes <c>x</c>, and a caret at the end of a line joins the next.</summary>
+    private static string RemoveCarets(string text)
+    {
+        var builder = new StringBuilder(text.Length);
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] != '^' || i + 1 >= text.Length) { builder.Append(text[i]); continue; }
+            var j = i + 1;
+            while (j < text.Length && text[j] is ' ' or '\t') j++;
+            if (j < text.Length && text[j] == '\r') j++;
+            if (j < text.Length && text[j] == '\n') { builder.Append(' '); i = j; continue; }
+            builder.Append(text[++i]);
+        }
+        return builder.ToString();
+    }
+
     private static bool IsLineContinuation(string text, int i, bool cmd, bool powershell, out int length)
     {
         length = 0;
         var c = text[i];
-        if (!(c == '\\' && !cmd && !powershell || c == '^' && cmd || c == '`' && powershell)) return false;
+        if (!(c == '\\' && !cmd && !powershell || c == '`' && powershell)) return false;
         var j = i + 1;
         // Spaces after the continuation character are a common copy-and-paste accident.
         while (j < text.Length && text[j] is ' ' or '\t') j++;
@@ -342,7 +363,6 @@ public static class CurlImporter
                 return i + 1;
             }
             if (cmd && c == '\\' && i + 1 < text.Length && text[i + 1] == '"') { into.Append('"'); i += 2; continue; }
-            if (cmd && c == '^' && i + 1 < text.Length) { into.Append(text[i + 1]); i += 2; continue; }
             if (powershell && c == '`' && i + 1 < text.Length) { into.Append(text[i + 1] switch { 'n' => '\n', 't' => '\t', 'r' => '\r', '0' => '\0', var other => other }); i += 2; continue; }
             if (!cmd && !powershell && c == '\\' && i + 1 < text.Length)
             {
