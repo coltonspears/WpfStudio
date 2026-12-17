@@ -232,6 +232,54 @@ public sealed class FormatOnSaveShellTests
     }
 
     [Fact]
+    public Task SolutionCleanupLeavesOutReadOnlyFilesAndReportsAFileItCouldNotWrite() => ShellTestContext.OnUiThreadAsync(async test =>
+    {
+        var shell = test.Shell;
+        const string source = "using System.Text;\nusing System;\n\nnamespace Shop;\npublic class {0} {{ }}\n";
+        string project = await test.CreateFileAsync("Library.csproj", "<Project Sdk='Microsoft.NET.Sdk'><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>");
+        string first = Path.GetFullPath(await test.CreateFileAsync("A.cs", string.Format(source, "A")));
+        string readOnly = Path.GetFullPath(await test.CreateFileAsync("B.cs", string.Format(source, "B")));
+        string locked = Path.GetFullPath(await test.CreateFileAsync("C.cs", string.Format(source, "C")));
+        File.SetAttributes(readOnly, File.GetAttributes(readOnly) | FileAttributes.ReadOnly);
+        try
+        {
+            Assert.Equal(0, (await new BuildService().RunAsync(new(project, BuildOperation.Restore))).ExitCode);
+            await shell.LoadWorkspaceAsync(project);
+            var pending = shell.CleanupSolutionCommand.ExecuteAsync(null);
+            using (var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1)))
+                while (!shell.IsPreviewOpen && !pending.IsCompleted) await Task.Delay(20, timeout.Token);
+            Assert.True(shell.IsPreviewOpen, shell.Status);
+
+            // The read-only file is named in the review and not offered; the review says closed files are saved at once.
+            Assert.DoesNotContain(shell.ChangeReview.Changes, change => Path.GetFullPath(change.Path).Equals(readOnly, StringComparison.OrdinalIgnoreCase));
+            Assert.Contains("B.cs", shell.ChangeReview.Warnings, StringComparison.Ordinal);
+            Assert.Contains("Undo last workspace edit cannot restore them", shell.ChangeReview.Warnings, StringComparison.Ordinal);
+
+            // C.cs is held open elsewhere while the changes are written.
+            using (new FileStream(locked, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                shell.ChangeReview.AcceptCommand.Execute(null);
+                await pending;
+            }
+
+            Assert.DoesNotContain("using System.Text;", await File.ReadAllTextAsync(first), StringComparison.Ordinal);
+            Assert.Equal(string.Format(source, "B"), await File.ReadAllTextAsync(readOnly));
+            Assert.Equal(string.Format(source, "C"), await File.ReadAllTextAsync(locked));
+            // The text that could not be written is in a tab, unsaved, not in a hidden buffer.
+            var tab = Assert.Single(shell.Documents, document => Path.GetFullPath(document.State.Path).Equals(locked, StringComparison.OrdinalIgnoreCase));
+            Assert.True(tab.State.IsDirty);
+            Assert.DoesNotContain("using System.Text;", tab.State.Content, StringComparison.Ordinal);
+            Assert.Contains("could not be saved: C.cs", shell.Status, StringComparison.Ordinal);
+            Assert.Contains("Code cleanup saved " + first, shell.Output, StringComparison.Ordinal);
+            Assert.Contains("Code cleanup could not save " + locked, shell.Output, StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.SetAttributes(readOnly, File.GetAttributes(readOnly) & ~FileAttributes.ReadOnly);
+        }
+    });
+
+    [Fact]
     public async Task TheStatusBarConvertsAFilesIndentationAndKeepsUsingIt()
     {
         await using var test = new ShellTestContext();

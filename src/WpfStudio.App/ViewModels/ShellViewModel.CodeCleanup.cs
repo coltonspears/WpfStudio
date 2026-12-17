@@ -91,7 +91,9 @@ public sealed partial class ShellViewModel
     /// Cleans every C# file of a project (or the solution when <paramref name="projectPath"/> is null) and shows the files
     /// that would change in the change review. Accepted changes to files open in a tab stay in the editor, unsaved, and
     /// Undo last workspace edit takes them back; files that are not open are written to disk, so a large cleanup does not
-    /// open a tab for every file.
+    /// open a tab for every file, and the review says they cannot be undone. Read-only and generated files are left out
+    /// before the review. A file that cannot be written does not stop the others; its cleaned text is opened in a tab,
+    /// unsaved, and the status bar and Output list what was saved and what was not.
     /// </summary>
     private async Task CleanupScopeAsync(string? projectPath, string title)
     {
@@ -119,27 +121,71 @@ public sealed partial class ShellViewModel
             IsCleaningUp = false;
         }
         foreach (var warning in result.Warnings) AppendOutput("Code cleanup: " + warning);
-        if (result.Documents.Count == 0) { Status = "Code cleanup found nothing to change." + (result.Warnings.Count == 0 ? "" : " Some files were skipped; see Output."); return; }
-        var applied = 0;
+        // Files that cannot be written are left out before the review, so the review shows only what can happen.
+        var refused = new List<string>();
+        bool Editable(DocumentEdits edit)
+        {
+            try { EnsureCodeActionTargetEditable(edit.Path); return true; }
+            catch (InvalidOperationException exception) { refused.Add(exception.Message); return false; }
+        }
+        result = result with { Documents = result.Documents.Where(Editable).ToArray() };
+        foreach (var reason in refused) AppendOutput("Code cleanup: " + reason);
+        if (result.Documents.Count == 0)
+        {
+            Status = refused.Count != 0 ? $"Code cleanup changed nothing: {refused.Count} file{Plural(refused.Count)} that would change cannot be changed. See Output."
+                : "Code cleanup found nothing to change." + (result.Warnings.Count == 0 ? "" : " Some files were skipped; see Output.");
+            return;
+        }
+        var reviewNotes = new List<string> { "Files that are not open in a tab are saved as soon as the cleanup is applied; Undo last workspace edit cannot restore them." };
+        if (refused.Count != 0) reviewNotes.Add($"Left out because they cannot be changed: {string.Join("; ", refused.Take(10))}{(refused.Count > 10 ? $" and {refused.Count - 10} more" : "")}");
+        reviewNotes.AddRange(result.Warnings.Take(20));
+        int edited = 0;
+        var written = new List<string>();
+        var failed = new List<(string Path, string Reason, bool Changed)>();
         await _verifiedEdits.ReleasingOpenedTargetsAsync(result.Documents.Select(edit => edit.Path), async () =>
         {
             var changes = (await _edits.PrepareAsync(result, _lifetime.Token)).Where(change => change.Before != change.After).ToArray();
-            if (changes.Length == 0 || !await PreviewAsync(title, changes, string.Join(Environment.NewLine, result.Warnings.Take(20)))) return;
+            if (changes.Length == 0 || !await PreviewAsync(title, changes, string.Join(Environment.NewLine, reviewNotes))) return;
             bool IsOpen(FileChange change) => Documents.Any(document => document.State.Path.Equals(Path.GetFullPath(change.Path), StringComparison.OrdinalIgnoreCase));
             var open = changes.Where(IsOpen).ToArray();
-            if (open.Length != 0) await _edits.ApplyAsync(open, _lifetime.Token);
+            if (open.Length != 0) { await _edits.ApplyAsync(open, _lifetime.Token); edited = open.Length; }
+            // Each closed file is written on its own: one that fails is reported and the rest still go.
             foreach (var change in changes.Where(change => !IsOpen(change)))
             {
                 if (_store.Find(change.Path) is not { } document || document.Content != change.Before)
-                    throw new InvalidOperationException($"{Path.GetFileName(change.Path)} changed after the review. Run the cleanup again.");
+                {
+                    failed.Add((Path.GetFullPath(change.Path), "it changed after the review", false));
+                    continue;
+                }
                 document.Content = change.After;
-                await _store.SaveAsync(document, cancellationToken: _lifetime.Token);
-                Messenger.Send(new DocumentSavedMessage(document));
+                try
+                {
+                    await _store.SaveAsync(document, cancellationToken: _lifetime.Token);
+                    Messenger.Send(new DocumentSavedMessage(document));
+                    written.Add(Path.GetFullPath(change.Path));
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    // The cleaned text stays in the buffer, which is shown in a tab below rather than kept out of sight.
+                    failed.Add((Path.GetFullPath(change.Path), exception.Message, true));
+                }
             }
-            applied = changes.Length;
         });
-        if (applied == 0) { Status = "Code cleanup was not applied."; return; }
+        // A file whose cleaned text could not be written is opened, unsaved, so its text is never a hidden buffer.
+        foreach (var (path, _, changed) in failed)
+            if (changed && _store.Find(path) is { } unsaved) AddDocument(unsaved);
+        foreach (var path in written) AppendOutput("Code cleanup saved " + path);
+        foreach (var (path, reason, changed) in failed)
+            AppendOutput($"Code cleanup could not save {path}: {reason}" + (changed ? ". The cleaned text is open in a tab, unsaved." : ". It was left as it is."));
+        if (edited + written.Count + failed.Count == 0) { Status = "Code cleanup was not applied."; return; }
         XamlAnalysis.RequestKeepingResults();
-        Status = $"Code cleanup changed {applied} file{(applied == 1 ? "" : "s")}." + (Documents.Any(document => document.State.IsDirty) ? " Open files keep the changes unsaved." : "");
+        var summary = $"Code cleanup changed {edited + written.Count} file{Plural(edited + written.Count)}";
+        if (written.Count != 0) summary += $" (saved {written.Count})";
+        if (edited != 0) summary += $"; {edited} open file{Plural(edited)} keep{(edited == 1 ? "s" : "")} the changes unsaved";
+        if (failed.Count != 0)
+            summary += $". {failed.Count} could not be saved: {string.Join(", ", failed.Take(5).Select(item => Path.GetFileName(item.Path)))}{(failed.Count > 5 ? ", …" : "")}; see Output";
+        Status = summary + ".";
     }
+
+    private static string Plural(int count) => count == 1 ? "" : "s";
 }
