@@ -65,6 +65,7 @@ public static class XamlPropertyGridCatalog
     /// <summary>The group of a property: its name decides when it is a well-known one, else its type (a brush is appearance, a font is text).</summary>
     public static string GroupOf(string name, string? typeName)
     {
+        name = name[(name.IndexOf(':') + 1)..]; // p:Grid.Row is grouped as Grid.Row.
         if (name.StartsWith("Grid.", StringComparison.Ordinal) || name.StartsWith("Canvas.", StringComparison.Ordinal) || name.StartsWith("DockPanel.", StringComparison.Ordinal)
             || LayoutNames.Contains(name)) return "Layout";
         if (name.StartsWith("Font", StringComparison.Ordinal) || TextNames.Contains(name)) return "Text";
@@ -95,7 +96,10 @@ public static class XamlPropertyGridCatalog
         };
     }
 
-    /// <summary>The layout properties the parent gives its children: a Grid's rows and columns (bounded by its definitions), a DockPanel's side, a Canvas's position.</summary>
+    /// <summary>
+    /// The layout properties the parent gives its children: a Grid's rows and columns (bounded by its definitions), a DockPanel's side, a Canvas's position.
+    /// Named without a prefix; <see cref="XamlPropertyGridElement.Attached"/> spells them for an element.
+    /// </summary>
     public static IReadOnlyList<(XamlPropertyGridPropertyType Property, XamlPropertyGridEditorSpec Editor)> AttachedFor(XamlPropertyGridParent? parent)
     {
         if (parent is null) return [];
@@ -133,7 +137,9 @@ public static class XamlPropertyGridCatalog
             // The name is shown in the title; renaming it is a refactoring, and Name beside x:Name would set it twice.
             if (!rows.ContainsKey(property.Name) && (property.Name != "Name" || element.Attribute("Name") is not null)) rows[property.Name] = Row(property.Name, property.TypeName, EditorFor(property));
         // A RowDefinition inside Grid.RowDefinitions is not laid out by the Grid; only its children are.
-        foreach (var (property, editor) in AttachedFor(element.IsInPropertyElement ? null : element.Parent)) rows[property.Name] = Row(property.Name, property.TypeName, editor);
+        // Spelled with the prefix the presentation namespace has here, so an existing p:Grid.Row fills the row and a new one is written the same way.
+        foreach (var (property, editor) in AttachedFor(element.IsInPropertyElement ? null : element.Parent))
+            if (element.Attached(property.Name) is { } spelled) rows[spelled] = Row(spelled, property.TypeName, editor);
         foreach (var attribute in element.Attributes)
             if (!rows.ContainsKey(attribute.Name) && !IsDirective(attribute.Name)) rows[attribute.Name] = Row(attribute.Name, null, XamlPropertyGridEditorSpec.TextBox);
         foreach (var property in element.PropertyElements)

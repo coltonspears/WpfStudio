@@ -362,4 +362,34 @@ public sealed class XamlPropertyGridTests
         Assert.Equal(text.IndexOf("<local:Card", StringComparison.Ordinal) + "<local:Card ".Length, query.Position);
         Assert.Null(XamlPropertyGridReader.MemberQuery(text.Replace("Width=\"3\"", "", StringComparison.Ordinal), card));
     }
+
+    [Fact]
+    public void AttachedPropertiesUseThePrefixThePresentationNamespaceHasAtTheElement()
+    {
+        const string Presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        var text = $"<p:Window xmlns:p=\"{Presentation}\"><p:Grid ShowGridLines=\"True\"><p:Grid.RowDefinitions><p:RowDefinition/><p:RowDefinition/></p:Grid.RowDefinitions>"
+            + "<p:Button p:Grid.Row=\"1\" Width=\"4\"/></p:Grid></p:Window>";
+        var button = At(text, "<p:Button");
+        Assert.Equal("p", button.PresentationPrefix);
+        Assert.Equal(2, button.Parent!.RowCount);
+
+        // The existing p:Grid.Row fills the typed row; there is no unprefixed twin and no separate text row.
+        var rows = XamlPropertyGridCatalog.Rows(button, [new("Width", "System.Double")]);
+        var row = rows.Single(candidate => candidate.Name == "p:Grid.Row");
+        Assert.Equal("1", row.Value);
+        Assert.Equal(XamlPropertyGridEditorKind.Integer, row.Editor.Kind);
+        Assert.Equal(1, row.Editor.Maximum);
+        Assert.Equal("Layout", row.Group);
+        Assert.DoesNotContain(rows, candidate => candidate.Name == "Grid.Row");
+        Assert.Contains(rows, candidate => candidate.Name == "p:Grid.Column" && candidate.Editor.Kind == XamlPropertyGridEditorKind.Integer);
+
+        // Changing it replaces the existing attribute; a new one is written with the prefix; a plain property stays unprefixed.
+        Assert.Contains("<p:Button p:Grid.Row=\"0\" Width=\"4\"/>", Apply(text, XamlPropertyGridEdits.Plan(text, button, row.Name, "0")));
+        Assert.Contains("<p:Button p:Grid.Row=\"1\" Width=\"4\" p:Grid.Column=\"0\"/>", Apply(text, XamlPropertyGridEdits.Plan(text, button, "p:Grid.Column", "0")));
+        Assert.Contains("Width=\"8\"", Apply(text, XamlPropertyGridEdits.Plan(text, button, "Width", "8")));
+
+        // With the presentation namespace as the default one, the names stay bare.
+        Assert.Equal("", At(Window("<Grid><Button/></Grid>"), "<Button").PresentationPrefix);
+        Assert.Contains(XamlPropertyGridCatalog.Rows(At(Window("<Grid><Button/></Grid>"), "<Button"), []), candidate => candidate.Name == "Grid.Row");
+    }
 }

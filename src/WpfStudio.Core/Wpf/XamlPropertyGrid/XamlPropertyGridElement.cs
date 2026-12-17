@@ -23,8 +23,14 @@ public sealed record XamlPropertyGridParent(string Name, string LocalName, strin
 public sealed record XamlPropertyGridElement(
     string Name, string LocalName, string NamespaceUri, string? XName, int Start, int StartTagEnd, string StartTag, IReadOnlyList<int> Path,
     IReadOnlyList<XamlPropertyGridAttribute> Attributes, IReadOnlyList<XamlPropertyGridPropertyElement> PropertyElements, bool HasContent,
-    XamlPropertyGridParent? Parent, int? PreviousStart, int? NextStart, bool IsInPropertyElement = false)
+    XamlPropertyGridParent? Parent, int? PreviousStart, int? NextStart, bool IsInPropertyElement = false, string? PresentationPrefix = "")
 {
+    /// <summary>
+    /// How an attached property of a WPF owner is spelled on this element: "Grid.Row" when the presentation namespace is the default one,
+    /// "p:Grid.Row" when it is bound to the prefix p; null when it is not in scope at all.
+    /// </summary>
+    public string? Attached(string ownerAndMember) => PresentationPrefix switch { null => null, "" => ownerAndMember, var prefix => prefix + ":" + ownerAndMember };
+
     public bool IsPresentation => NamespaceUri == XamlPropertyGridReader.Presentation;
     /// <summary>"Button", or "Button · OkButton" when it has a name.</summary>
     public string Title => XName is { Length: > 0 } name ? $"{Name} · {name}" : Name;
@@ -132,8 +138,12 @@ public static class XamlPropertyGridReader
         return new(element.Name, element.Xml.Name.LocalName, element.Xml.Name.NamespaceName, xName, element.Start, element.StartTagEnd,
             text[element.Start..element.StartTagEnd], PathOf(element), attributes, propertyElements, hasContent, parent is null ? null : ReadParent(parent),
             position > 0 ? siblings[position - 1].Start : null, position >= 0 && position < siblings.Length - 1 ? siblings[position + 1].Start : null,
-            element.Parent is { } direct && IsPropertyElement(direct));
+            element.Parent is { } direct && IsPropertyElement(direct), PresentationPrefixOf(element.Xml));
     }
+
+    /// <summary>"" when the presentation namespace is the default one at the element, else the prefix bound to it, or null.</summary>
+    private static string? PresentationPrefixOf(XElement element)
+        => element.GetDefaultNamespace().NamespaceName == Presentation ? "" : element.GetPrefixOfNamespace(Presentation);
 
     private static XamlPropertyGridParent ReadParent(SourceElement parent)
     {
