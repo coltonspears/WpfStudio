@@ -87,8 +87,9 @@ public sealed class DiRegistrationProblemsTests
             """));
         Assert.Empty(Of(report, DiRegistrationProblemKinds.NotRegistered));
         var foos = Parameter(report, "Orders", "foos");
-        Assert.Equal((DiRegistrationStatuses.Registered, 2), (foos.Status, foos.Registrations.Count));
+        Assert.Equal((DiRegistrationStatuses.Registered, 2, true), (foos.Status, foos.Registrations.Count, foos.IsList));
         Assert.Equal(DiRegistrationStatuses.Supplied, Parameter(report, "Orders", "plugins").Status);
+        Assert.True(Parameter(report, "Orders", "plugins").IsList);
         Assert.Equal("An empty list: nothing registers IPlugin.", Parameter(report, "Orders", "plugins").Note);
     }
 
