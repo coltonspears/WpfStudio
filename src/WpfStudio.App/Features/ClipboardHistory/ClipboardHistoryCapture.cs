@@ -29,7 +29,8 @@ internal static class ClipboardHistoryCapture
 
     private static void OnCopying(object sender, DataObjectCopyingEventArgs e)
     {
-        if (e.CommandCancelled || sender is not TextArea area) return;
+        // A drag of the selection raises the same event; only Copy and Cut are remembered.
+        if (e.CommandCancelled || e.IsDragDrop || sender is not TextArea area) return;
         // The shell of the window the editor is in. A floating document window's own data context is not the shell, but
         // the main window owns it.
         var window = Window.GetWindow(area);

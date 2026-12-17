@@ -33,20 +33,28 @@ public sealed partial class ShellViewModel : IClipboardHistoryHost
     /// clipboard does not suit the conversion.
     /// </summary>
     [RelayCommand]
-    private Task PasteAsAsync(string? kind) => GuardAsync(() =>
+    private Task PasteAsAsync(string? kind) => GuardAsync(async () =>
     {
-        if (!Enum.TryParse<PasteAsKind>(kind, out var conversion)) return Task.CompletedTask;
-        if (PasteAsInto(conversion) is { } refusal) Status = refusal;
-        return Task.CompletedTask;
+        if (!Enum.TryParse<PasteAsKind>(kind, out var conversion)) return;
+        if (await PasteAsIntoAsync(conversion) is { } refusal) Status = refusal;
     });
 
     /// <summary>Pastes the clipboard's text converted; null when it was pasted, else why not.</summary>
-    internal string? PasteAsInto(PasteAsKind kind)
+    internal async Task<string?> PasteAsIntoAsync(PasteAsKind kind)
     {
         if (((IClipboardHistoryHost)this).PasteTarget is not { } editor) return "Open a file you can edit to paste into it";
         var language = PasteAsConversion.LanguageOf(editor.State.Path);
         if (!PasteAsConversion.IsOffered(kind, language)) return PasteAsConversion.NotOfferedMessage(kind);
         if (_clipboard.TryGetText() is not { Length: > 0 } text) return "The clipboard holds no text. Copy something and try again.";
+        (string? Code, IReadOnlyList<string> Usings, string? Refusal) classes = (null, [], null);
+        if (kind == PasteAsKind.JsonClasses)
+        {
+            // Inferring types from a large sample takes a while: off the UI thread, and the paste only lands where it was asked for.
+            var version = editor.State.Version;
+            classes = await Task.Run(() => PasteAsJsonClasses.Generate(text));
+            if (classes.Code is null) return classes.Refusal;
+            if (!ReferenceEquals(ActiveDocument, editor) || editor.State.Version != version) return "The file changed while the classes were generated. Paste them again.";
+        }
         var document = editor.State.Content;
         var newline = PasteAsInsertion.NewLine(document);
         var start = editor.SelectionLength > 0 ? editor.SelectionStart : editor.State.CaretOffset;
@@ -56,10 +64,8 @@ public sealed partial class ShellViewModel : IClipboardHistoryHost
         switch (kind)
         {
             case PasteAsKind.JsonClasses:
-                var (code, namespaces, refusal) = PasteAsJsonClasses.Generate(text);
-                if (code is null) return refusal;
-                inserted = PasteAsInsertion.IndentFollowingLines(code, indentation, newline);
-                usings = PasteAsInsertion.Usings(document, namespaces);
+                inserted = PasteAsInsertion.IndentFollowingLines(classes.Code!, indentation, newline);
+                usings = PasteAsInsertion.Usings(document, classes.Usings);
                 break;
             case PasteAsKind.Path:
                 var outcome = PasteAsPath.Convert(text, language, editor.State.Path, Projects, Workspace?.Path);
