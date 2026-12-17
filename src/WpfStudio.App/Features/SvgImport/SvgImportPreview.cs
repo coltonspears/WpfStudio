@@ -13,8 +13,11 @@ namespace WpfStudio.App.Features.SvgImport;
 /// </summary>
 public static class SvgImportPreviewLoader
 {
-    /// <summary>Larger results are not previewed: parsing them would hold up the UI thread.</summary>
-    public const int MaxPreviewLength = 512 * 1024;
+    /// <summary>
+    /// Larger results are not previewed: parsing them would hold up the UI thread. A Viewbox is parsed once per preview cell,
+    /// so its limit is lower.
+    /// </summary>
+    public static int MaxPreviewLength(SvgImportOutput output) => output == SvgImportOutput.Viewbox ? 64 * 1024 : 256 * 1024;
 
     /// <summary>
     /// Parses <paramref name="xaml"/> written in <paramref name="output"/> form and returns a function that makes one preview
@@ -104,7 +107,7 @@ public sealed class SvgImportPreview : Border
         Problem = null;
         var xaml = Xaml;
         if (string.IsNullOrEmpty(xaml)) { Child = null; return; }
-        if (xaml.Length > SvgImportPreviewLoader.MaxPreviewLength) { Child = Message("This result is too large to preview here. Insert or copy it to see it in place.", danger: false); return; }
+        if (xaml.Length > SvgImportPreviewLoader.MaxPreviewLength(Output)) { Child = Message("This result is too large to preview here. Insert or copy it to see it in place.", danger: false); return; }
         try
         {
             var create = SvgImportPreviewLoader.Load(xaml, Output);

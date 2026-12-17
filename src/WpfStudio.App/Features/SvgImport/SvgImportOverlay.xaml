@@ -92,7 +92,7 @@
                         ToolTip="PresentationOptions:Freeze makes the DrawingImage read-only, which WPF draws faster; DrawingImage resource only" />
             </StackPanel>
 
-            <TextBox Text="{Binding Source, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" FontSize="12" AcceptsReturn="True" AcceptsTab="True"
+            <TextBox Text="{Binding Source, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" FontSize="12" AcceptsReturn="True"
                      TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
                      b:Interaction.FocusWhenVisible="True" AutomationProperties.Name="SVG source" ToolTip="Open a file, paste, or type SVG here" />
           </DockPanel>
@@ -103,6 +103,8 @@
               <TextBlock DockPanel.Dock="Right" Text="Converting…" Style="{StaticResource Caption}" VerticalAlignment="Center" Visibility="{Binding IsConverting, Converter={StaticResource BooleanToVisibility}}" />
               <TextBlock Text="RESULT" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
             </DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="Open an SVG file, paste one, or type it on the left; the XAML appears here." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,4"
+                       Visibility="{Binding Source, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
             <TextBlock DockPanel.Dock="Top" Text="{Binding Summary}" TextWrapping="Wrap" Margin="0,0,0,4" Visibility="{Binding Summary, Converter={StaticResource Presence}}" AutomationProperties.LiveSetting="Polite" />
             <TextBlock DockPanel.Dock="Top" Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,0,0,4" Visibility="{Binding Error, Converter={StaticResource Presence}}" />
             <TextBlock DockPanel.Dock="Top" Text="{Binding Notes}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,6" MaxHeight="64" TextTrimming="CharacterEllipsis"

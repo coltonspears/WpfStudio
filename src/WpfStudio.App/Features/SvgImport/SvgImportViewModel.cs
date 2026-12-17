@@ -249,7 +249,8 @@ public sealed partial class SvgImportViewModel : ObservableObject
         OnPropertyChanged(nameof(PathDataReason));
         OnPropertyChanged(nameof(ForegroundReason));
         OnPropertyChanged(nameof(CanUseForeground));
-        XamlOutput = output;
+        // The preview reads both; clearing the XAML first keeps it from loading the old XAML as the new form.
+        if (XamlOutput != output) { Xaml = ""; XamlOutput = output; }
         Xaml = conversion?.Xaml ?? "";
         Error = read.Error ?? conversion?.Error;
         Summary = conversion is null ? "" : (SourceName is { } name ? "From " + name + ": " : "") + conversion.Summary;
