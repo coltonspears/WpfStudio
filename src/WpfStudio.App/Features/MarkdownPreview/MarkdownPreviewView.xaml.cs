@@ -28,7 +28,7 @@ public partial class MarkdownPreviewView : UserControl
     private readonly FlowDocument _document;
     private readonly Dictionary<string, Task<BitmapSource?>> _pictures = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Block> _anchors = new(StringComparer.Ordinal);
-    private List<(string Source, Block Block)> _rendered = [];
+    private List<(string Source, MarkdownBlock Model, Block Block)> _rendered = [];
     private int[] _lines = [];
     private MarkdownDocument? _shown;
     private MarkdownPreviewViewModel? _model;
@@ -124,7 +124,8 @@ public partial class MarkdownPreviewView : UserControl
 
     /// <summary>
     /// Shows the model's newest document. The blocks before and after the changed part are kept as they are; the blocks in
-    /// between are taken from the old ones with the same source when there are any, and rendered otherwise.
+    /// between are taken from the old ones with the same source when there are any, and rendered otherwise. A block is kept
+    /// only when it also parsed the same, since a reference link's address comes from a definition elsewhere in the file.
     /// </summary>
     private void Rebuild()
     {
@@ -133,29 +134,31 @@ public partial class MarkdownPreviewView : UserControl
         _shown = model;
         var sources = model.Sources;
         int prefix = 0, suffix = 0;
-        while (prefix < _rendered.Count && prefix < sources.Count && _rendered[prefix].Source == sources[prefix]) prefix++;
-        while (suffix < _rendered.Count - prefix && suffix < sources.Count - prefix && _rendered[^(suffix + 1)].Source == sources[sources.Count - 1 - suffix]) suffix++;
+        bool Same(int old, int now) => _rendered[old].Source == sources[now] && MarkdownComparison.RendersSame(_rendered[old].Model, model.Blocks[now]);
+        while (prefix < _rendered.Count && prefix < sources.Count && Same(prefix, prefix)) prefix++;
+        while (suffix < _rendered.Count - prefix && suffix < sources.Count - prefix && Same(_rendered.Count - 1 - suffix, sources.Count - 1 - suffix)) suffix++;
 
-        var reusable = new Dictionary<string, Queue<Block>>(StringComparer.Ordinal);
-        foreach (var (source, block) in _rendered.Skip(prefix).Take(_rendered.Count - prefix - suffix))
+        var reusable = new Dictionary<string, Queue<(MarkdownBlock Model, Block Block)>>(StringComparer.Ordinal);
+        foreach (var (source, parsed, block) in _rendered.Skip(prefix).Take(_rendered.Count - prefix - suffix))
         {
             _document.Blocks.Remove(block);
             if (!reusable.TryGetValue(source, out var queue)) reusable[source] = queue = new();
-            queue.Enqueue(block);
+            queue.Enqueue((parsed, block));
         }
         var renderer = new MarkdownPreviewRenderer(_surface?.FontFamily ?? new FontFamily("Cascadia Code, Cascadia Mono, Consolas"), Math.Max(10, (_surface?.FontSize ?? 13) - 0.5), OnLink, CreatePicture);
-        var rendered = new List<(string, Block)>(sources.Count);
+        var rendered = new List<(string, MarkdownBlock, Block)>(sources.Count);
         rendered.AddRange(_rendered.Take(prefix));
         Block? previous = prefix > 0 ? _rendered[prefix - 1].Block : null;
         var firstKept = suffix > 0 ? _rendered[^suffix].Block : null;
         for (var i = prefix; i < sources.Count - suffix; i++)
         {
-            var block = reusable.TryGetValue(sources[i], out var queue) && queue.Count > 0 ? queue.Dequeue() : renderer.Render(model.Blocks[i]);
+            var block = reusable.TryGetValue(sources[i], out var queue) && queue.TryDequeue(out var old) && MarkdownComparison.RendersSame(old.Model, model.Blocks[i])
+                ? old.Block : renderer.Render(model.Blocks[i]);
             if (previous is not null) _document.Blocks.InsertAfter(previous, block);
             else if (firstKept is not null) _document.Blocks.InsertBefore(firstKept, block);
             else _document.Blocks.Add(block);
             previous = block;
-            rendered.Add((sources[i], block));
+            rendered.Add((sources[i], model.Blocks[i], block));
         }
         rendered.AddRange(_rendered.Skip(_rendered.Count - suffix));
         _rendered = rendered;

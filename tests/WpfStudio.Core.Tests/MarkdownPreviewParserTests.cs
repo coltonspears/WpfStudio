@@ -280,4 +280,31 @@ public sealed class MarkdownPreviewParserTests
         static int SpanDepth(IReadOnlyList<MarkdownInline> content) =>
             content.OfType<MarkdownSpan>().Select(span => 1 + SpanDepth(span.Content)).DefaultIfEmpty(0).Max();
     }
+
+    [Fact]
+    public void ABlockWithTheSameSourceRendersDifferentlyWhenItsDefinitionChanges()
+    {
+        var before = MarkdownParser.Parse("See [guide][target].\n\n# Title\n\n[target]: old.md\n");
+        var after = MarkdownParser.Parse("See [guide][target].\n\n# Title\n\n[target]: new.md\n");
+
+        Assert.Equal(before.Sources[0], after.Sources[0]);
+        Assert.False(MarkdownComparison.RendersSame(before.Blocks[0], after.Blocks[0]));
+        Assert.True(MarkdownComparison.RendersSame(before.Blocks[1], after.Blocks[1]));
+    }
+
+    [Fact]
+    public void BlocksThatOnlyMovedRenderTheSame()
+    {
+        const string body = "> *quote* with [a link](x.md)\n\n- [x] done\n- **two**\n\n| a | b |\n|:--|--:|\n| `1` | ![p](p.png) |\n";
+        var before = MarkdownParser.Parse(body);
+        var after = MarkdownParser.Parse("New first paragraph.\n\n" + body);
+
+        Assert.Equal(before.Blocks.Count + 1, after.Blocks.Count);
+        for (var i = 0; i < before.Blocks.Count; i++)
+        {
+            Assert.NotEqual(before.Blocks[i].Line, after.Blocks[i + 1].Line);
+            Assert.True(MarkdownComparison.RendersSame(before.Blocks[i], after.Blocks[i + 1]));
+        }
+        Assert.False(MarkdownComparison.RendersSame(before.Blocks[1], MarkdownParser.Parse(body.Replace("[x]", "[ ]", StringComparison.Ordinal)).Blocks[1]));
+    }
 }
