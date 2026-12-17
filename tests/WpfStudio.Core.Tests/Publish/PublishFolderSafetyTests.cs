@@ -117,4 +117,49 @@ public sealed class PublishFolderSafetyTests : IDisposable
         Assert.Equal(["Shop.exe"], listing.Files.Select(file => file.RelativePath));
         Assert.False(PublishFolderListing.Read(Path.Combine(_root, "none")).Exists);
     }
+
+    [Fact]
+    public void AnOutputFolderThatIsItselfALinkIsRefusedAndNothingBehindItIsDeleted()
+    {
+        // The real files live elsewhere; the output folder is a link to them, with matching history.
+        var elsewhere = Path.Combine(_root, "elsewhere");
+        Directory.CreateDirectory(elsewhere);
+        File.WriteAllText(Path.Combine(elsewhere, "Shop.exe"), "exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(Output)!);
+        Directory.CreateSymbolicLink(Output, elsewhere);
+
+        var listing = PublishFolderListing.Read(Output);
+        Assert.True(listing.IsLinked);
+        Assert.False(listing.HasLinks);
+        var plan = PublishFolderSafety.Plan(Output, Project, [Profile], listing, ["Shop.exe"]);
+        Assert.Contains("link", plan.Refusal);
+
+        // The check before deleting refuses it too, whatever plan it is given.
+        var confirmed = new PublishCleanupPlan(PublishPaths.Trim(Output), null, [new("Shop.exe", 3)]);
+        Assert.Throws<InvalidOperationException>(() => PublishFolderSafety.Delete(confirmed, PublishFolderListing.Read(Output)));
+        Assert.True(File.Exists(Path.Combine(elsewhere, "Shop.exe")));
+    }
+
+    [Fact]
+    public void AnOutputFolderInsideALinkToAGuardedFolderIsRefused()
+    {
+        // The typed path is not inside the guarded folder; the link above it leads there.
+        var guarded = Path.Combine(_root, "Documents");
+        Directory.CreateDirectory(Path.Combine(guarded, "publish"));
+        File.WriteAllText(Path.Combine(guarded, "publish", "Shop.exe"), "exe");
+        var link = Path.Combine(_root, "shortcut");
+        Directory.CreateSymbolicLink(link, guarded);
+        var output = Path.Combine(link, "publish");
+
+        var listing = PublishFolderListing.Read(output);
+        Assert.True(listing.IsLinked);
+        Assert.Equal(["Shop.exe"], listing.Files.Select(file => file.RelativePath));
+        var plan = PublishFolderSafety.Plan(output, Project, [guarded], listing, ["Shop.exe"]);
+        Assert.Contains("link", plan.Refusal);
+
+        var confirmed = new PublishCleanupPlan(PublishPaths.Trim(output), null, [new("Shop.exe", 3)]);
+        Assert.Throws<InvalidOperationException>(() => PublishFolderSafety.Delete(confirmed, PublishFolderListing.Read(output)));
+        Assert.True(File.Exists(Path.Combine(guarded, "publish", "Shop.exe")));
+        Assert.False(PublishFolderListing.Read(guarded).IsLinked);
+    }
 }

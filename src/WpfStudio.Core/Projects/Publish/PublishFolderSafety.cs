@@ -5,9 +5,11 @@ public sealed record PublishFileInfo(string RelativePath, long Length, DateTime 
 
 /// <summary>
 /// What a folder holds, read once: every file below it, and whether anything in it makes deleting unsafe (a <c>.git</c>
-/// folder, a link to somewhere else, more files than a publish writes). Links are not followed.
+/// folder, a link to somewhere else, more files than a publish writes). Links inside it are not followed. <see cref="IsLinked"/> is true
+/// when the folder itself, or any folder above it, is a link (a junction or symbolic link): its path then does not say where
+/// its files really are, so the checks on the path cannot be trusted.
 /// </summary>
-public sealed record PublishFolderListing(string Folder, bool Exists, IReadOnlyList<PublishFileInfo> Files, IReadOnlyList<string> Directories, bool HasGit, bool HasLinks, bool TooLarge)
+public sealed record PublishFolderListing(string Folder, bool Exists, IReadOnlyList<PublishFileInfo> Files, IReadOnlyList<string> Directories, bool HasGit, bool HasLinks, bool TooLarge, bool IsLinked = false)
 {
     public const int Limit = 50_000;
 
@@ -33,7 +35,20 @@ public sealed record PublishFolderListing(string Folder, bool Exists, IReadOnlyL
                 if (files.Count + directories.Count > limit) { tooLarge = true; break; }
             }
         }
-        return new(folder, true, files, directories, git, links, tooLarge);
+        // Read all the same, for the result card; Plan and Delete refuse a linked folder.
+        return new(folder, true, files, directories, git, links, tooLarge, IsOrIsInsideLink(folder));
+    }
+
+    /// <summary>Whether the folder or a folder above it is a link; a folder whose attributes cannot be read counts as one.</summary>
+    private static bool IsOrIsInsideLink(string folder)
+    {
+        try
+        {
+            for (var directory = new DirectoryInfo(folder); directory is not null; directory = directory.Parent)
+                if (directory.Exists && directory.Attributes.HasFlag(FileAttributes.ReparsePoint)) return true;
+            return false;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return true; }
     }
 }
 
@@ -69,6 +84,7 @@ public static class PublishFolderSafety
         foreach (var place in guarded.Where(place => !string.IsNullOrWhiteSpace(place)))
             if (PublishPaths.IsInside(place, folder)) return Refuse($"The output folder is or holds {PublishPaths.Trim(place)}, which WpfStudio never deletes from.");
         if (!listing.Exists || !PublishPaths.Same(listing.Folder, folder)) return new(folder, null, []);
+        if (listing.IsLinked) return Refuse("The output folder, or a folder above it, is a link to another place, so its files may not be where its path says. Nothing is deleted: choose a folder that is not reached through a link, or turn off deleting.");
         if (listing.HasGit) return Refuse("The output folder holds a .git folder: it looks like a repository, not a publish folder.");
         if (listing.HasLinks) return Refuse("The output folder holds a link to another place. Empty it yourself, or turn off deleting.");
         if (listing.TooLarge) return Refuse($"The output folder holds more than {PublishFolderListing.Limit:N0} files and folders: more than a publish writes.");
@@ -106,7 +122,7 @@ public static class PublishFolderSafety
         if (plan.Files.Count == 0) return 0;
         var confirmed = plan.Files.Select(file => (Normalize(file.RelativePath).ToUpperInvariant(), file.Length)).ToHashSet();
         var now = current.Files.Select(file => (Normalize(file.RelativePath).ToUpperInvariant(), file.Length)).ToHashSet();
-        if (!PublishPaths.Same(current.Folder, plan.Folder) || current.HasGit || current.HasLinks || current.TooLarge || !confirmed.SetEquals(now))
+        if (!PublishPaths.Same(current.Folder, plan.Folder) || current.HasGit || current.HasLinks || current.IsLinked || current.TooLarge || !confirmed.SetEquals(now))
             throw new InvalidOperationException("The output folder changed after its files were listed, so nothing was deleted. Publish again to see the new list.");
         var deleted = 0;
         foreach (var file in plan.Files)
