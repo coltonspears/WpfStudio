@@ -55,6 +55,22 @@ Checked here: the step's script as the workflow file holds it, wrapped as GitHub
 
 Not checked: the trigger, the condition and the token's right to push, which only GitHub can run. The first merge with this change shows them.
 
+## Type hierarchy and go to base (2026-12-17)
+
+**Code > Type hierarchy** (Ctrl+Alt+F12) shows, in the Search pane, the interfaces and base types of the type at the caret above it and the solution's derived types and implementations below it, with the members that override or implement something at each level, a filter and a count. In XAML it uses the element at the caret, or the `x:Class` type of a root. **Go to base** (Alt+Home) goes from a member to what it overrides or implements, and from a type to its base type.
+
+Everything here was done in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting=true`. No WPF code ran: the tree, its filter box, the menu items and both shortcuts were not seen.
+
+- Ran: `TypeHierarchyTests` in Workspace.Tests, 15 passed. They cover a class chain with abstract, virtual and override members mapped to each level (an override of an override counts at both), derived types each under its own base in name order, interfaces with explicit implementations, an interface with the interfaces extending it and the types implementing it, generic bases shown as constructed (`Repository<Customer>`) with their overrides, records (the members the compiler writes are left out), a partial type asked from any part, a type with no relatives, `object` not searched for subtypes, derived types in another project of the solution and a row asked about again by its id, the limit on derived types, cancellation, go to base from members, accessors, bodies, types and interfaces (two interfaces' members give two targets), the XAML element and `x:Class` lookup, and the filter and summary. `LanguageFeatureWorkerTests.TypeHierarchyAndGoToBaseCrossTheWorker`, 1 passed: the same questions asked of the real worker process over JSON-RPC.
+- Compiled only, with 0 warnings and 0 errors: `WpfStudio.App` and `WpfStudio.Shell.Tests`, which has a new `TypeHierarchyShellTests` test: the hierarchy shown in Search, its rows, members and count, the filter, opening a framework row and a source row, a row's own hierarchy, go to base twice up a chain, a type without a base, and another list putting the hierarchy away. It did not run. `WpfStudio.App.Tests` is not changed and was not built.
+- Checked by reading: every resource key, style, converter, icon name and binding path in `TypeHierarchyView.xaml` and the lines added to `SearchPane.xaml`, `ShellTitleBar.xaml` and `MainWindow.xaml`; that Alt+Home and Ctrl+Alt+F12 were not bound before.
+
+Not validated:
+
+- Anything on Windows: the tree in the Search pane, its height beside the empty results list, the keyboard in it (Enter, Ctrl+Alt+F12 on a row), the filter, the context menu, the menu items, and whether the editor lets Alt+Home and Ctrl+Alt+F12 through to the window.
+- XAML on a real WPF project: the tests resolve `clr-namespace:` types; presentation types such as `Button` go through the same resolver the XAML editor uses, but were not tried here.
+- Time on a large solution, such as the hierarchy of a view model base with hundreds of derived types.
+
 ## Coding agents work through the IDE (2026-12-17)
 
 The MCP server offers 30 more tools: build, Problems, tests, code analysis, open documents and the debugger, carried to the shell's own commands on the UI thread. A new access level, Build and test, sits between Control and Start programs, is off by default and is off for settings saved before it existed. The new tools take only paths inside the folder of the open solution, also when a link inside it leads elsewhere. A separate setting, Agents may save open documents, off by default, decides whether a tool may write the editor's unsaved edits to disk.
