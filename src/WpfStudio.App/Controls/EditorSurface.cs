@@ -143,7 +143,7 @@ public sealed partial class EditorSurface : TextEditor
         _hints.Enabled = ViewModel.ShowInlayHints;
         ApplyDecorations();
         _folding.Install();
-        _annotations.UpdateChangeMargin(); _annotations.ApplyCodeLens();
+        _annotations.UpdateChangeMargin(); _annotations.ReserveCodeLens();
         _guides.Refresh();
         _syncing = false; Navigate();
         RaiseMarkersChanged();
@@ -186,7 +186,7 @@ public sealed partial class EditorSurface : TextEditor
     {
         if (args.PropertyName == nameof(EditorViewModel.ExecutionLine)) { _margin.InvalidateVisual(); TextArea.TextView.InvalidateLayer(KnownLayer.Background); }
         if (args.PropertyName == nameof(EditorViewModel.ShowInlayHints) && ViewModel is { } model) { _hints.Enabled = model.ShowInlayHints; TextArea.TextView.Redraw(); }
-        if (args.PropertyName is nameof(EditorViewModel.ShowInlineBlame) or nameof(EditorViewModel.ShowCodeLens)) _annotations.ApplyCodeLens();
+        if (args.PropertyName is nameof(EditorViewModel.ShowInlineBlame) or nameof(EditorViewModel.ShowCodeLens)) _annotations.ReserveCodeLens();
         if (args.PropertyName == nameof(EditorViewModel.XamlContextRevision))
         {
             _completion.CancelRequest(); _completion.CloseWindow(); _hover.Cancel();

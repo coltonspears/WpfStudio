@@ -8,6 +8,11 @@ public static class ReleaseNoteCatalog
 {
     public static IReadOnlyList<ReleaseNote> All { get; } =
     [
+        new("Unreleased", "Code stays where it is when a file opens",
+        [
+            "The rows above C# types and members, with their reference counts and Git history, have their room from the first moment. Bars stand there until the text arrives, and the code no longer moves down.",
+            "A member whose references could not be counted in time keeps its row and shows a dash.",
+        ]),
         new("Unreleased", "A list of your tests",
         [
             "View > Tests lists the xUnit, NUnit and MSTest tests of the solution. Run or debug one, a class, a project or all of them, run only those that failed, or the same ones again.",

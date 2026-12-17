@@ -105,6 +105,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             Application.Current.MainWindow = window;
             if (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_CODELENS_ONLY") == "1")
             {
+                await VerifyLensRowsKeepTheirPlaceAsync(root, window, shell);
                 await VerifyCodeLensThreadingAsync(root, shell, provider.GetRequiredService<WorkspaceClient>());
                 Assert.Empty(messages.OffThread);
                 Assert.Contains(nameof(WorkspaceChangedMessage), messages.Seen);

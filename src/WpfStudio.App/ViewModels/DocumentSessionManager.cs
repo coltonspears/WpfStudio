@@ -59,6 +59,8 @@ internal interface IDocumentSessionHost
     /// <summary>What the test a lens is above did when it last ran.</summary>
     TestOutcome OutcomeOfTest(CodeLensEntry entry);
     Task RunTestOfLensAsync(CodeLensEntry entry, bool debug);
+    /// <summary>Whether the open projects hold the file, or may: which files they hold is only known once they have loaded.</summary>
+    bool IsInWorkspace(string path);
     void UpdateAssistantContext();
     void RefreshEditorDiagnostics();
     void RefreshRelated(EditorViewModel editor);
@@ -98,7 +100,8 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
             ShowInlayHints = host.ShowInlayHints,
             ShowInlineBlame = host.ShowInlineBlame,
             ShowCodeLens = host.ShowCodeLens,
-            ShowQuickInfo = host.ShowQuickInfo
+            ShowQuickInfo = host.ShowQuickInfo,
+            IsInWorkspace = () => host.IsInWorkspace(state.Path)
         };
         state.ContentChanged += OnDocumentContentChanged;
         vm.CodeLensRequested += (entry, position) => _ = host.GuardAsync(async () =>

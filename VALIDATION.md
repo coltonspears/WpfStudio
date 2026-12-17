@@ -2,6 +2,17 @@
 
 Validation was performed on this Windows 11 x64 workstation on 2026-09-26–28. The machine has a Ryzen 9 5900X, approximately 96 GiB of RAM, .NET SDKs 9 and 10, Desktop runtimes 8–10, WebView2, and SQL Server LocalDB. An isolated SDK 8.0.425 installation was also used for compatibility verification without changing the system toolchain. Full Visual Studio is installed on this workstation; this is not a clean-machine certification.
 
+## Room for the rows above members (2026-12-16)
+
+A C# file was drawn twice: first its code, then, once the reference counts had arrived, the code again with a row above every type and member, each pushing the rest down. `EditorSurface` now finds the declarations itself before its first layout, with `CSharpDeclarations`, and leaves each row its room with bars in it. The counts and the Git history only fill the rows. The change margin beside the line numbers always has its width too, because it used to push the code sideways when Git answered.
+
+- `LensDeclarationTests` compares `CSharpDeclarations` with the worker's own rule over every C# file of this repository: 1,083 files with 18,053 declarations, none missed and none too many. Reading all of them took 367 ms, the slowest 4.8 ms. Other repositories on this workstation, without their files that use `#if`, gave about 16,000 more declarations and no difference.
+- `EditorLensRowTests` measures the top of every line before and after the counts, after an edit made before they arrive, in a tab shown again, and when they cannot be had.
+- `WPFSTUDIO_TEST_CODELENS_ONLY=1` with `WpfStudio.App.Tests` opens a file with a real worker and a real repository, compares where every line stands in the first drawing and in the last, and writes `codelens-reserved.png` and `codelens-counted.png` to `artifacts/screenshots`. It passed in the dark and in the light theme. With the room turned off it failed as expected: the first declaration moved down by 15 px and the second by 30.
+- The Core, Workspace, Shell and App suites passed. The other test projects were not run.
+
+The code can still move once in three cases. Which branch of an `#if` applies is guessed, since the project's symbols are known only to the worker. A new file the project model does not list yet gets no room. With the reference counts turned off, a file outside Git gives its room back when Git has answered.
+
 ## Language requests while the project model is replaced (2026-12-16)
 
 A workspace opened before starts from its saved model, and the model MSBuild then loads replaces it seconds later. The worker forgets the open buffers at that moment, until the client replays them. A request in between was refused with "Document version is stale; synchronize the buffer and retry.", and a completion list asked for just before came back empty. In the editor that was a popup that never opened, with the message in the status bar. `WorkspaceClient` now holds such requests until the buffers are replayed, and asks again when the model was replaced under one. Requests about syntax alone carry their text and do not wait.
