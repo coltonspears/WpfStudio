@@ -8,6 +8,10 @@ public sealed record ScaffoldProjectContext(string RootNamespace, bool HasToolki
 {
     /// <summary>Evaluation normally takes seconds, and scaffolding can go on without it, so a wedged MSBuild must not hold it up.</summary>
     private static readonly TimeSpan EvaluationTimeout = TimeSpan.FromMinutes(1);
+    /// <summary>The evaluated LangVersion, such as 12.0; empty where the project leaves it to its compiler.</summary>
+    public string LanguageVersion { get; init; } = "";
+    /// <summary>The evaluated target framework, or the first of several. With <see cref="LanguageVersion"/> it decides what a new C# file may use.</summary>
+    public string TargetFramework { get; init; } = "";
 
     public static async Task<ScaffoldProjectContext?> TryEvaluateAsync(string projectPath, CancellationToken token, TimeSpan? timeout = null)
     {
@@ -40,7 +44,11 @@ public sealed record ScaffoldProjectContext(string RootNamespace, bool HasToolki
             var defaults = !Property("EnableDefaultItems").Equals("false", StringComparison.OrdinalIgnoreCase);
             return new ScaffoldProjectContext(Property("RootNamespace"), references.Length > 0, Property("ManagePackageVersionsCentrally").Equals("true", StringComparison.OrdinalIgnoreCase),
                 toolkitSupportsPartial && compilerSupportsPartialInitializer, defaults && !Property("EnableDefaultCompileItems").Equals("false", StringComparison.OrdinalIgnoreCase),
-                defaults && !Property("EnableDefaultPageItems").Equals("false", StringComparison.OrdinalIgnoreCase), true);
+                defaults && !Property("EnableDefaultPageItems").Equals("false", StringComparison.OrdinalIgnoreCase), true)
+            {
+                LanguageVersion = language,
+                TargetFramework = Property("TargetFramework") is { Length: > 0 } single ? single : Property("TargetFrameworks").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? ""
+            };
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested) { return null; } // Out of time: the same as an evaluation that failed.
         catch (Exception exception) when (exception is not OperationCanceledException) { return null; }
