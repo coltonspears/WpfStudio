@@ -17,6 +17,15 @@ public partial class DebuggerPane : UserControl
         e.Handled = true;
     }
 
+    /// <summary>Up and Down walk the Immediate window's history, leaving the caret at the end of the line.</summary>
+    private void ImmediateKeyDown(object sender, KeyEventArgs e)
+    {
+        if (sender is not TextBox box || DataContext is not DebuggerViewModel debugger || e.Key is not (Key.Up or Key.Down)) return;
+        (e.Key == Key.Up ? debugger.ImmediatePreviousCommand : debugger.ImmediateNextCommand).Execute(null);
+        box.CaretIndex = box.Text.Length;
+        e.Handled = true;
+    }
+
     /// <summary>The box opens with the current value selected, so typing replaces it. Focus waits for the box to be laid out.</summary>
     private void ValueEditorVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {

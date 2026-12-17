@@ -88,6 +88,20 @@
    </DockPanel></TabItem>
    <TabItem Header="Exception"><TextBox Text="{Binding ExceptionDetails, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/></TabItem>
    <TabItem Header="Output"><DockPanel><Button Content="Clear" Command="{Binding ClearOutputCommand}" DockPanel.Dock="Top" HorizontalAlignment="Left"/><TextBox Text="{Binding Output, Mode=OneWay}" IsReadOnly="True" FontFamily="Cascadia Mono,Consolas" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/></DockPanel></TabItem>
+   <TabItem Header="Immediate" AutomationProperties.Name="Immediate window"><DockPanel>
+    <TextBlock DockPanel.Dock="Top" Text="Pause the program to evaluate expressions and statements in the selected frame." Foreground="{DynamicResource MutedBrush}" Margin="3,5" TextWrapping="Wrap">
+     <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding IsStopped}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+    </TextBlock>
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,4,0,0">
+     <Button DockPanel.Dock="Right" Content="Clear" Command="{Binding ClearImmediateCommand}" ToolTip="Clear the printed results; the history stays" AutomationProperties.Name="Clear Immediate window"/>
+     <Button DockPanel.Dock="Right" Content="Evaluate" Command="{Binding EvaluateImmediateCommand}" IsEnabled="{Binding IsStopped}" ToolTip="Evaluate in the selected frame (Enter)" ToolTipService.ShowOnDisabled="True"/>
+     <TextBox Text="{Binding ImmediateInput, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsStopped}" FontFamily="Cascadia Mono,Consolas" PreviewKeyDown="ImmediateKeyDown" Margin="0,0,6,0"
+              AutomationProperties.Name="Immediate expression" ToolTip="An expression to print, or an assignment such as count = 3. Enter evaluates; Up and Down walk the history." ToolTipService.ShowOnDisabled="True">
+      <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding EvaluateImmediateCommand}"/></TextBox.InputBindings>
+     </TextBox>
+    </DockPanel>
+    <TreeView ItemsSource="{Binding ImmediateResults}" KeyDown="VariablesKeyDown" FontFamily="Cascadia Mono,Consolas" AutomationProperties.Name="Immediate results"/>
+   </DockPanel></TabItem>
   </TabControl>
  </DockPanel>
 </UserControl>
