@@ -275,6 +275,24 @@ public sealed class ProjectPropertyDocumentTests
     }
 
     [Fact]
+    public void FrameworksFromDirectoryBuildPropsAreShownReadOnly()
+    {
+        var inherited = InheritedProperties.Parse(@"C:\repo\Directory.Build.props",
+            "<Project><PropertyGroup><TargetFrameworks>net8.0-windows;net48</TargetFrameworks></PropertyGroup></Project>");
+        // Writing TargetFramework here, or removing the project's TargetFrameworks, would change nothing MSBuild uses.
+        foreach (var text in new[] { SdkProject, "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup>\n  </PropertyGroup>\n</Project>" })
+        {
+            var frameworks = ProjectPropertyCatalog.ReadFrameworks(ProjectPropertyDocument.Parse(text, inherited));
+            Assert.False(frameworks.IsEditable);
+            Assert.Equal("net8.0-windows;net48", frameworks.Value);
+            Assert.Contains(@"C:\repo\Directory.Build.props", frameworks.Note);
+        }
+        // A project that declares TargetFrameworks itself overrides the inherited one and stays editable.
+        var own = ProjectPropertyDocument.Parse(ProjectPropertyDocument.Parse(SdkProject).With(ProjectPropertyCatalog.FrameworkChanges("net8.0-windows;net9.0-windows")), inherited);
+        Assert.True(ProjectPropertyCatalog.ReadFrameworks(own).IsEditable);
+    }
+
+    [Fact]
     public async Task AVerifiedWriteKeepsTheEncodingAndRefusesAFileThatChangedMeanwhile()
     {
         var folder = Directory.CreateTempSubdirectory("wpfstudio-write-");
