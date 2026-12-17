@@ -28,4 +28,11 @@
     <ProjectReference Include="..\..\src\WpfStudio.Workspace\WpfStudio.Workspace.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The editor's typing plans are plain text code in the application project; linked here so that the typing-path measurements run on any machine. -->
+    <Compile Include="..\..\src\WpfStudio.App\Services\CSharpTypingService.cs" Link="Typing\Linked\CSharpTypingService.cs" />
+    <Compile Include="..\..\src\WpfStudio.App\Services\XamlTypingService.cs" Link="Typing\Linked\XamlTypingService.cs" />
+    <Compile Include="..\..\src\WpfStudio.App\Services\SmartEditing.cs" Link="Typing\Linked\SmartEditing.cs" />
+  </ItemGroup>
+
 </Project>
