@@ -25,16 +25,32 @@ public sealed class FileNestingLinks
     public IReadOnlyDictionary<string, string>? InFolder(string folder) =>
         _byFolder.TryGetValue(Path.TrimEndingDirectorySeparator(folder), out var links) ? links : null;
 
-    /// <summary>The links of the project file on disk; none when it cannot be read or is no XML.</summary>
+    /// <summary>
+    /// The links of the project file on disk; none when it cannot be read or is no XML. The file is parsed again only
+    /// when its time or size changed, since Solution Explorer asks on every rebuild and every change of its filter.
+    /// </summary>
     public static FileNestingLinks Read(string projectPath)
     {
         try
         {
             var file = new FileInfo(projectPath);
-            return !file.Exists || file.Length > LargestProjectFile ? None : Parse(projectPath, File.ReadAllText(projectPath));
+            if (!file.Exists || file.Length > LargestProjectFile) return None;
+            var stamp = (file.LastWriteTimeUtc, file.Length);
+            lock (Cache)
+                if (Cache.TryGetValue(file.FullName, out var known) && known.Stamp == stamp) return known.Links;
+            var links = Parse(projectPath, File.ReadAllText(projectPath));
+            lock (Cache)
+            {
+                if (Cache.Count >= CachedProjects) Cache.Clear();
+                Cache[file.FullName] = (stamp, links);
+            }
+            return links;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return None; }
     }
+
+    private const int CachedProjects = 256;
+    private static readonly Dictionary<string, ((DateTime, long) Stamp, FileNestingLinks Links)> Cache = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The links in <paramref name="projectText"/>, the text of the project file at <paramref name="projectPath"/>.</summary>
     public static FileNestingLinks Parse(string projectPath, string projectText)

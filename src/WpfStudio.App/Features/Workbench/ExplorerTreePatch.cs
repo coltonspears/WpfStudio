@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.IO;
 using WpfStudio.App.ViewModels;
+using WpfStudio.Core.Projects.FileNesting;
 
 namespace WpfStudio.App.Features.Workbench;
 
@@ -19,10 +20,12 @@ internal sealed class ExplorerTreePatch
     private readonly List<(string Path, bool IsFolder, string ProjectPath)> _added = [];
     private readonly List<string> _removed = [];
     private readonly HashSet<ExplorerNode> _waiting = [];
+    private readonly Func<FileNestingMode> _nesting;
 
-    public ExplorerTreePatch(ObservableCollection<ExplorerNode> roots)
+    /// <param name="nesting">How the tree nests files now: a file added to it goes under the file it belongs to.</param>
+    public ExplorerTreePatch(ObservableCollection<ExplorerNode> roots, Func<FileNestingMode>? nesting = null)
     {
-        _roots = roots;
+        _roots = roots; _nesting = nesting ?? (() => FileNestingMode.Off);
         _roots.CollectionChanged += OnRootsChanged;
     }
 
@@ -99,9 +102,13 @@ internal sealed class ExplorerTreePatch
         }
         foreach (var child in node.Children.ToArray())
         {
-            if (child.Kind is ExplorerNodeKind.File or ExplorerNodeKind.Folder && IsRemoved(child.Path)) node.Children.Remove(child);
-            // Code-behind nested under its XAML file.
-            else if (child.Kind == ExplorerNodeKind.File) foreach (var nested in child.Children.Where(nested => IsRemoved(nested.Path)).ToArray()) child.Children.Remove(nested);
+            if (child.Kind is ExplorerNodeKind.File or ExplorerNodeKind.Folder && IsRemoved(child.Path))
+            {
+                node.Children.Remove(child);
+                // Files nested under a removed file that are still there, such as appsettings.Development.json under a deleted appsettings.json, stay in the folder.
+                if (child.Kind == ExplorerNodeKind.File) foreach (var orphan in Survivors(child)) Insert(node, orphan);
+            }
+            else if (child.Kind == ExplorerNodeKind.File) Prune(node, child);
         }
         if (node.Kind != ExplorerNodeKind.Solution && node.Directory is { } directory && node.ProjectPath is { } project)
         {
@@ -119,6 +126,41 @@ internal sealed class ExplorerTreePatch
 
     private bool IsRemoved(string path) => _removed.Any(removed => Same(path, removed) || IsUnder(path, removed));
 
+    /// <summary>Takes removed files out from under <paramref name="file"/>, at any depth; what was nested under them and remains goes back to <paramref name="folder"/>.</summary>
+    private void Prune(ExplorerNode folder, ExplorerNode file)
+    {
+        foreach (var nested in file.Children.ToArray())
+        {
+            if (!IsRemoved(nested.Path)) { Prune(folder, nested); continue; }
+            file.Children.Remove(nested);
+            foreach (var orphan in Survivors(nested)) Insert(folder, orphan);
+        }
+    }
+
+    /// <summary>The files nested under a removed file that are not removed themselves, taken from under it, with removed files pruned from under them.</summary>
+    private List<ExplorerNode> Survivors(ExplorerNode removed)
+    {
+        var survivors = new List<ExplorerNode>();
+        foreach (var nested in removed.Children.ToArray())
+        {
+            removed.Children.Remove(nested);
+            if (IsRemoved(nested.Path)) survivors.AddRange(Survivors(nested));
+            else { survivors.Add(nested); PruneOwn(nested, survivors); }
+        }
+        return survivors;
+    }
+
+    /// <summary>Like <see cref="Prune"/>, for a file not yet back in a folder: what it loses goes to <paramref name="survivors"/>.</summary>
+    private void PruneOwn(ExplorerNode file, List<ExplorerNode> survivors)
+    {
+        foreach (var nested in file.Children.ToArray())
+        {
+            if (!IsRemoved(nested.Path)) { PruneOwn(nested, survivors); continue; }
+            file.Children.Remove(nested);
+            survivors.AddRange(Survivors(nested));
+        }
+    }
+
     /// <summary>Whether anything remembered lies under this node, so that nodes elsewhere are not expanded or walked.</summary>
     private bool Concerns(ExplorerNode node)
     {
@@ -135,11 +177,15 @@ internal sealed class ExplorerTreePatch
     }
 
     private static bool Contains(ExplorerNode parent, string path) =>
-        parent.Children.Any(child => Same(child.Path, path) || child.Children.Any(nested => nested.Kind == ExplorerNodeKind.File && Same(nested.Path, path)));
+        parent.Children.Any(child => Same(child.Path, path) || child.Kind == ExplorerNodeKind.File && Contains(child, path));
 
-    /// <summary>Folders before files, each in name order, as the tree lists them; the Dependencies node stays first.</summary>
-    private static void Insert(ExplorerNode parent, ExplorerNode node)
+    /// <summary>
+    /// Folders before files, each in name order, as the tree lists them; the Dependencies node stays first. A file goes
+    /// under the file it belongs to when the tree nests files.
+    /// </summary>
+    private void Insert(ExplorerNode parent, ExplorerNode node)
     {
+        if (ExplorerNode.NestAmong(parent, node, _nesting())) return;
         var index = 0;
         foreach (var child in parent.Children)
         {
