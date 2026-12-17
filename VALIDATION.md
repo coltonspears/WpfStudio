@@ -358,7 +358,7 @@ A XAML file of a project in the workspace can show its live preview beside its m
 This was built in a Linux container with .NET SDK 10.0.405 and `-p:EnableWindowsTargeting=true`; no WPF code ran.
 
 - `SplitViewBookTests` (Core) checks how splits are remembered: the last layout used for new splits, ratios kept between 0.15 and 0.85, files trimmed to 300, a split folded side not carried to the next file, and "split every XAML file". 18 of 18 cases passed.
-- `SplitDesignerTests` (Shell) toggles a split, reopens a workspace and finds it split again, checks that only the split on screen renders, that interacting in one view leaves the other alone, and that the designer pane taking another file releases the split. They compile here; they were not run.
+- `SplitDesignerTests` (Shell) toggles a split, reopens a workspace and finds it split again, checks that only the split on screen renders, that interacting in one view leaves the other alone, that the designer pane taking another file releases the split, and that a C# tab or a XAML file outside the workspace's projects cannot split. The six tests compile here; they were not run.
 - `ShellSmokeTests` opens MainWindow.xaml of CounterApp split side by side and stacked, writes `split-designer-side-by-side.png` and `split-designer-stacked.png` to `artifacts/screenshots`, and checks that the editor keeps its text and fills the tab when the split is closed. It compiles here; it was not run.
 - The XAML was checked by reading: every resource key it uses exists in the theme.
 - The App, Core, Shell and App test projects built with 0 warnings and 0 errors.
