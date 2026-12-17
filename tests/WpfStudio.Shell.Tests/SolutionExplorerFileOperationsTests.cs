@@ -388,6 +388,42 @@ public sealed class SolutionExplorerFileOperationsTests : IDisposable
         Assert.Equal("App already references Core.", choice.Reason);
     }
 
+    [Fact]
+    public async Task ARecycleBinThatStopsPartWaySaysWhatWentAndWhatStayed()
+    {
+        var (explorer, host) = Open(true, SdkProject, "Views/OrderView.xaml", "Views/OrderView.xaml.cs");
+        var view = At("Shop", "Views", "OrderView.xaml");
+        Select(explorer, view);
+        host.RecycleProblem = "OrderView.xaml.cs is open in another program.";
+        host.RecyclePartly = true;
+
+        host.Dialogs.Confirmations.Enqueue(true);
+        await explorer.DeleteCommand.ExecuteAsync(null);
+
+        Assert.Equal("OrderView.xaml.cs is open in another program. Moved OrderView.xaml to the Recycle Bin; OrderView.xaml.cs stayed.", Assert.Single(host.Changed));
+        Assert.Equal([view], host.Closed);
+        Assert.Null(Find(explorer.Nodes, view));
+        Assert.True(File.Exists(view + ".cs"));
+    }
+
+    [Fact]
+    public async Task DotnetDoesNotRewriteASolutionWithUnsavedEditsInATab()
+    {
+        var (explorer, host) = Open(true, SdkProject, "Models/Order.cs");
+        explorer.SelectedNode = explorer.Nodes.SelectMany(node => node.Children.Prepend(node)).First(node => node.IsProjectNode);
+        host.Modified.Add(host.WorkspacePath!);
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.RemoveProjectFromSolutionCommand.ExecuteAsync(null));
+        Assert.Equal("Shop.sln has unsaved edits. Save or undo them first: dotnet changes the file on disk.", refused.Message);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.AddExistingProjectCommand.ExecuteAsync(null));
+        Assert.Empty(host.DotNetRuns);
+
+        host.Modified.Clear();
+        host.Dialogs.Confirmations.Enqueue(true);
+        await explorer.RemoveProjectFromSolutionCommand.ExecuteAsync(null);
+        Assert.Equal("remove", Assert.Single(host.DotNetRuns)[2]);
+    }
+
     /// <summary>The shell's side of the file commands, recorded instead of carried out where it needs the real shell.</summary>
     private sealed class FileHost : ISolutionExplorerFileHost
     {
@@ -410,6 +446,7 @@ public sealed class SolutionExplorerFileOperationsTests : IDisposable
         public string? ApplyProblem { get; set; }
         /// <summary>Set to make the Recycle Bin refuse with it, as Windows does for a locked file or a cancelled warning.</summary>
         public string? RecycleProblem { get; set; }
+        public bool RecyclePartly { get; set; }
 
         public string? StartupProjectPath => null;
         public void SetStartupProject(WorkspaceProject project) { }
@@ -448,7 +485,8 @@ public sealed class SolutionExplorerFileOperationsTests : IDisposable
         public Task CloseDocumentsAsync(IReadOnlyList<string> paths) { Closed.AddRange(paths); return Task.CompletedTask; }
         public Task OpenAtAsync(string path, int offset) { OpenedAt.Add((path, offset)); return Task.CompletedTask; }
         public void ProjectFilesChanged(string status) => Changed.Add(status);
-        public Task<string> RunDotNetAsync(string title, IReadOnlyList<string> arguments, string workingDirectory, bool showOutput = true) => Task.FromResult("");
+        public List<IReadOnlyList<string>> DotNetRuns { get; } = [];
+        public Task<string> RunDotNetAsync(string title, IReadOnlyList<string> arguments, string workingDirectory, bool showOutput = true) { DotNetRuns.Add(arguments); return Task.FromResult(""); }
         public Task ReloadWorkspaceAsync() => Task.CompletedTask;
         public Task<(IReadOnlyList<string> Sdks, IReadOnlyList<string> Runtimes)> ReadInventoryAsync(string directory) => Task.FromResult<(IReadOnlyList<string>, IReadOnlyList<string>)>((["10.0.100"], []));
         public Task OpenTerminalAsync(string directory) => Task.CompletedTask;
@@ -459,6 +497,8 @@ public sealed class SolutionExplorerFileOperationsTests : IDisposable
             public bool TryRecycle(IReadOnlyList<string> paths, out string? error)
             {
                 error = host.RecycleProblem;
+                // Windows stopping part way: the first item went, then it gave up.
+                if (error is not null && host.RecyclePartly) { host.Recycled.Add(paths[0]); File.Delete(paths[0]); }
                 if (error is not null) return false;
                 host.Recycled.AddRange(paths);
                 foreach (var path in paths) { if (Directory.Exists(path)) Directory.Delete(path, true); else File.Delete(path); }

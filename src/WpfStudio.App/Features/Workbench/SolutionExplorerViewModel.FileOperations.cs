@@ -269,7 +269,19 @@ public sealed partial class SolutionExplorerViewModel
             }
         }
         else Recycle();
-        if (!recycled) throw new IOException(error ?? "The items could not be moved to the Recycle Bin.");
+        if (!recycled)
+        {
+            var failure = error ?? "The items could not be moved to the Recycle Bin.";
+            // Windows can stop part way: what already went to the Recycle Bin is gone from the tree and its tabs close, and the rest stays.
+            var gone = plan.Paths.Where(path => !File.Exists(path) && !Directory.Exists(path)).ToArray();
+            if (gone.Length == 0) throw new IOException(failure);
+            await host.CloseDocumentsAsync(gone);
+            foreach (var path in gone) Patch.Removed(path);
+            var stayed = plan.Paths.Except(gone).Select(Path.GetFileName);
+            host.ProjectFilesChanged($"{failure} Moved {string.Join(", ", gone.Select(Path.GetFileName))} to the Recycle Bin; {string.Join(", ", stayed)} stayed."
+                + (projectChange is null ? "" : $" {Path.GetFileName(project!.ProjectPath)} still lists what was moved: remove it there."));
+            return;
+        }
         await host.CloseDocumentsAsync(plan.Paths);
         foreach (var path in plan.Paths) Patch.Removed(path);
         host.ProjectFilesChanged((plan.Paths.Count == 1 ? $"Moved {Path.GetFileName(plan.Paths[0])} to the Recycle Bin" : $"Moved {plan.Paths.Count} items ({plan.FileCount} files) to the Recycle Bin")
