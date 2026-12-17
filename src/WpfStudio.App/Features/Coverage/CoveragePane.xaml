@@ -75,7 +75,16 @@
           </DockPanel>
         </StackPanel>
       </Border>
-      <ProgressBar DockPanel.Dock="Top" Style="{StaticResource ActivityBar}" Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibility}}" />
+      <!-- Busy sweep. The bar is created only while busy: ActivityBar starts its animation
+           on Loaded, which fails for a bar that is collapsed before its template is built. -->
+      <ContentControl DockPanel.Dock="Top" Height="2" Content="" Focusable="False" IsTabStop="False" IsHitTestVisible="False">
+        <ContentControl.Style><Style TargetType="ContentControl"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
+          <DataTrigger Binding="{Binding IsBusy}" Value="True">
+            <Setter Property="Visibility" Value="Visible"/>
+            <Setter Property="ContentTemplate"><Setter.Value><DataTemplate><ProgressBar Style="{StaticResource ActivityBar}"/></DataTemplate></Setter.Value></Setter>
+          </DataTrigger>
+        </Style.Triggers></Style></ContentControl.Style>
+      </ContentControl>
 
       <Grid>
         <TreeView ItemsSource="{Binding Rows}" b:Interaction.SelectOnRightClick="True" b:Interaction.ActivateCommand="{Binding OpenCommand}"
