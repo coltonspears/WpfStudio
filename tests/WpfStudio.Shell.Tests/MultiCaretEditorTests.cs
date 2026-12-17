@@ -238,14 +238,16 @@ public sealed class MultiCaretEditorTests
         long version = model.State.Version;
         Task commit = editor.CommitCompletionAsync(_ => response.Task, "(");
         layer.Execute(MultiCaretCommand.AddCaretBelow);
-        // The held punctuation went in at the one caret before the second was added below it.
-        Assert.Equal("Con(\nConsole", Text(editor));
+        // The held punctuation went in at the one caret before the second was added below it. It is typed back as typed
+        // input, so the editor closes the bracket as it does for a bracket typed by hand.
+        Assert.Equal("Con()\nConsole", Text(editor));
         Assert.Equal(2, layer.Count);
         response.SetResult((version, new TextEdit(0, 3, "Console.WriteLine")));
         await commit;
-        Assert.Equal("Con(\nConsole", Text(editor));
+        // The entry itself is never inserted, and the second caret is in the first one's column on the line below.
+        Assert.Equal("Con()\nConsole", Text(editor));
         Assert.Equal(2, layer.Count);
-        Assert.Equal([4, 9], layer.Carets.Ranges.Select(range => range.Caret));
+        Assert.Equal([4, "Con()\n".Length + 4], layer.Carets.Ranges.Select(range => range.Caret));
     });
 
     private sealed class MultiCaretClipboard : IClipboardService
