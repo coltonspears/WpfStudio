@@ -394,6 +394,18 @@ Review of the pull request found three faults, each now covered by a case that f
 
 Not validated, and to be checked on Windows before this is relied on: the application starting (the API client pane is built when the window loads, as every retained pane is, so a fault in its XAML would show at startup), how the pane, its dialogs, the model generator and the Network page look and behave, data protection of secrets with a real Windows account, the system proxy with automatic configuration scripts, signing in to a proxy as the Windows user, a SOCKS proxy, and large OpenAPI documents.
 
+## XAML accessibility checker (2026-12-17)
+
+Written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran here: the rules run in the language worker, which needs no desktop runtime, and everything else only compiled.
+
+- `XamlAccessibilityTests` (Workspace tests): 121 passed. Each rule WSA001–WSA010 is checked on markup that should report and on markup that should stay silent (templates, styles, resources, collapsed or covered elements, `mc:Ignorable` content), every fix is applied and its result compared, and turning a rule off or changing its level is honoured. Expected contrast ratios were computed by hand from the WCAG formula.
+- `XamlAccessibilityTimingTests`: the rules alone, on a fresh parse each run, take a median of about 0.4 ms for a 300-element view and 5–6 ms for 3,000 elements in Release (about 1 ms and 11–14 ms in Debug under xUnit). The test fails above 3–5 ms and 40–50 ms. `XamlInspectionTests` and `XamlProjectAnalysisIntegrationTests` still pass.
+- `AccessibilityTests` and `AccessibilityReportRunnerTests` (Core tests): 34 passed — contrast, colour parsing, settings round trip, the report text, retries, a project that fails, and Stop.
+- The checker was run once over the application's own XAML: 58 findings, among them Alt+W given twice in the title bar menu and caption buttons with only a glyph. The new overlay has none.
+- Compile only: the App, the Shell tests (palette entries, settings saved and read back, designer preview hidden while the overlay is open, the report without a solution) and the App tests. Checked by reading: every resource key, style and glyph the overlay uses exists, and every binding path names a member of its view model.
+
+Not validated, and to be checked on Windows: the overlay's look, focus and keyboard order; the palette commands in a real window; the native designer preview hiding and returning; a report over a real solution, its progress and Stop; the report opening as a read-only document; and Copy as Markdown reaching the clipboard.
+
 ## Performance tracing (2026-11-11)
 
 The IDE now measures itself: how long the UI thread keeps input waiting, every input event and dispatcher operation under the name of the code that ran, every language worker request from both sides, preview requests, Code Assist model runs, the parts of a keystroke and the wait for a completion list. Slow operations are written to `Logs/performance.log` as they happen, and **Help > Performance report** shows everything measured since the last report. See [performance tracing](docs/performance-tracing.md).
