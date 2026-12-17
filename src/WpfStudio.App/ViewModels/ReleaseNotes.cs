@@ -248,7 +248,7 @@ public static class ReleaseNoteCatalog
         [
             "Saving can format the whole file or only the lines you changed, for C# and XAML, and never waits more than 2 seconds.",
             "Code cleanup (Ctrl+K, Ctrl+E) formats, sorts and removes usings, adds accessibility modifiers your .editorconfig asks for and tidies whitespace, as one undo step, for a file, a project or the solution.",
-            "The editor, XAML formatting and saving follow .editorconfig indentation, line endings, final newline, trailing whitespace, charset and max_line_length; the status bar shows and converts a file's indentation.",
+            "The editor and formatting follow .editorconfig indentation and max_line_length, and saving follows its trailing whitespace, final newline and charset without ever changing text inside string literals; the status bar shows and converts a file's indentation.",
             "Code > Add .editorconfig writes one from the code you already have.",
         ]),
         new("Unreleased", "Know where you are",
@@ -266,6 +266,12 @@ public static class ReleaseNoteCatalog
             "A Stashes tab, and Stash and retry when a switch or pull is refused because of local changes.",
             "A Branches tab: filter, switch, check out a remote branch as a tracking branch, merge, rename, delete with any lost commits named, set or clear the upstream, and fetch with prune. Pull can merge or rebase, remembered per repository.",
             "History can cherry-pick, revert, reset, create a branch or tag at a commit, compare a commit with the working tree, and search all history by message, author, file or changed text. A Compare tab shows any branch, tag or commit beside the working files.",
+        ]),
+        new("Unreleased", "Catch accessibility problems as you type",
+        [
+            "XAML editors and Problems now point out what a screen reader or keyboard user cannot use: unnamed icon buttons, unlabelled inputs, access keys that go nowhere or twice, mouse-only elements, hidden focus, low-contrast text and headerless columns.",
+            "Ctrl+. adds names, labels, free access keys, Buttons for mouse-only elements, or an ignore comment.",
+            "Accessibility report in the command palette checks the whole solution and can be copied as Markdown; Accessibility checks settings turns rules off or changes their level.",
         ]),
         new("2026-10-28", "Editor polish and settings",
         [
