@@ -1125,6 +1125,36 @@ The Release solution build passed with zero warnings and errors. The Release sui
 
 These checks do not establish physical pointer, wheel or keyboard acceptance of the new views.
 
+## Move type to its own file, rename file to match type, and sync namespaces with folders (2026-12-17)
+
+Three commands on the **Code** menu and in the command palette, each worked out by the language worker and shown in the change review before anything is written:
+
+* **Move type to its own file** puts the type at the caret in `<TypeName>.cs` (`Result{T}.cs` when a non-generic `Result` takes the plain name), with its attributes, doc comment and leading comments, the file header, the namespace in its original form, only the usings it needs, the `#nullable`, `#define` and `#pragma warning disable` state that applied to it, a repeated `#if` condition (an `#else` or `#elif` branch becomes the negated or combined condition), and the `#region` lines that wrapped only the type. Line endings, byte order mark and indentation follow the old file; the new buffer takes the old file's encoding. The old file loses the type and the usings that became unnecessary; a partial type moves only the part at the caret. Nested types, code-behind classes, generated files, files with syntax errors, a type sharing a line with other code and a non-empty target file are refused with the reason in the status bar. Moving the only type of a file renames the file instead.
+* **Rename file to match type** is offered when one top-level type, or exactly one public or internal type with helpers, is named differently from the file. `View.xaml.cs` code-behind and dotted file names are never offered. The review shows the file leaving and arriving, plus the project file when it lists the file; once accepted the file moves on disk and its tab follows.
+* **Sync namespaces with folders…** opens a small overlay (built the first time it opens) with Scope (current file, current folder and its subfolders, current project, whole solution), the read-only rule "Root namespace of the project + folder path", **Update references in XAML** (on by default) and **Preview**. Folder names are made valid identifiers (`My Folder` → `My_Folder`, `1st` → `_1st`). Usings, fully qualified names, `global::` names, aliases, `using static`, global usings, crefs, extension methods, attributes, XAML `clr-namespace` prefixes and `x:Class` follow. Linked, generated, multi-namespace, namespace-less and non-provider-folder files (`<Folder NamespaceProvider="false">`) are skipped and counted in the review's notes. A file whose move would collide with an existing type, make a name ambiguous or bind it elsewhere, leave a partial part behind, or split a XAML prefix across namespaces is left alone and named in the notes, never half-changed. A code-behind moves only together with its XAML's `x:Class`.
+
+This work was written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran: not the overlay, the menus, the palette, the change review or the shell commands.
+
+| Check | Result |
+| --- | --- |
+| `WpfStudio.Workspace` and `WpfStudio.WorkspaceHost` build | 0 warnings, 0 errors |
+| `WpfStudio.App` build | 0 warnings, 0 errors |
+| `WpfStudio.Shell.Tests` build | 0 warnings, 0 errors |
+| `WpfStudio.Workspace.Tests`, filter `TypeFile` | `Passed!  - Failed: 0, Passed: 115, Skipped: 0, Total: 115`: 51 `TypeFileMoverTests`, 36 `TypeFileNamespaceSyncTests`, 20 `TypeFileRenamerTests`, 8 `TypeFileXamlSyncTests` |
+| `TypeFileShellTests` (11 cases) | Compile only; they need Windows. They cover when each command is enabled, review-before-write for move, rename and sync, the scope and XAML choices reaching the request, cancelling the form, and refusals in the status bar |
+
+Four of the Linux tests failed before the code they cover was fixed (a doc comment before the type, a byte order mark, a qualified cref, and an `#else` branch), and removing the collision check makes `ATypeOfTheSameNameInTheNewNamespaceLeavesTheFileAlone` fail. Each workspace test that changes code also compiles the result and expects no errors.
+
+Checked by reading: the overlay's `StaticResource` keys (`OverlayCard`, `IconButton`, `Caption`, `SectionLabel`, `AccentButton`, `Presence`) and MainWindow's `BooleanToVisibility` exist in `StudioTheme.xaml`; its `DynamicResource` brushes (`OverlayBrush`, `AccentBrush`, `DangerBrush`) are defined for both themes in `Palette.cs`; every binding names a member of `TypeFileSyncViewModel` or `ShellViewModel`; the `Folder` glyph exists. No converters were added.
+
+Not validated:
+
+* The shell tests, the overlay, the menu items and the palette entries on Windows.
+* Real MSBuild projects with `RootNamespace`, linked items or `NamespaceProvider` folders through the worker; the planner was tested on in-memory solutions.
+* Query-syntax LINQ that depends on a moved namespace's extension methods; usings inside `#if`; `XmlnsDefinition` URIs, which are not updated.
+* Non-SDK projects, which need a `Compile` item for a moved type's new file; a rename updates such a project file, a move does not.
+* Large solutions: time and memory of a whole-solution sync.
+
 ## Designer canvas and live preview continuity (2026-09-28)
 
 The XAML Designer was reorganized around its canvas: one toolbar, an icon outline that folds template parts, a fitted artboard sized from the root's `Width`/`Height` or `d:DesignWidth`/`d:DesignHeight`, zoom and pan controls, hover outlines, a labelled selection adorner, authored-element picking (**Ctrl+click** for template parts), editor selection mirroring, and property search with a set-values filter. See [working on the canvas](docs/xaml-preview-interaction.md#work-on-the-canvas).
