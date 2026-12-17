@@ -1,0 +1,112 @@
+<UserControl x:Class="WpfStudio.App.Features.Testing.CoveragePane"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:b="clr-namespace:WpfStudio.App.Behaviors"
+             xmlns:coverage="clr-namespace:WpfStudio.App.Features.Coverage">
+  <!-- Lies over the list of tests. Open, it covers it with the summary; closed, only a small button says there is coverage. Where neither is
+       shown it has no background, so clicks reach the tests below. DataContext is CoverageViewModel. -->
+  <UserControl.Resources>
+    <!-- How much of a row ran: green for the share covered, on red for the rest. -->
+    <Style x:Key="CoverageBar" TargetType="ProgressBar">
+      <Setter Property="Width" Value="48" />
+      <Setter Property="Height" Value="6" />
+      <Setter Property="Minimum" Value="0" />
+      <Setter Property="Maximum" Value="100" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ProgressBar">
+            <Border Background="{DynamicResource DangerSoftBrush}" CornerRadius="3">
+              <Grid x:Name="PART_Track">
+                <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{DynamicResource SuccessBrush}" CornerRadius="3" />
+              </Grid>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="RowGlyph" TargetType="c:Glyph">
+      <Setter Property="Width" Value="14" />
+      <Setter Property="Height" Value="14" />
+      <Setter Property="Margin" Value="0,0,6,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleBrush}" />
+      <Setter Property="Kind" Value="SymbolMethod" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Kind}" Value="{x:Static coverage:CoverageNodeKind.Assembly}"><Setter Property="Kind" Value="Package" /></DataTrigger>
+        <DataTrigger Binding="{Binding Kind}" Value="{x:Static coverage:CoverageNodeKind.Namespace}"><Setter Property="Kind" Value="SymbolNamespace" /></DataTrigger>
+        <DataTrigger Binding="{Binding Kind}" Value="{x:Static coverage:CoverageNodeKind.Type}"><Setter Property="Kind" Value="SymbolClass" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+  </UserControl.Resources>
+  <Grid>
+    <!-- Closed: a button in the corner of the test details, away from the list. -->
+    <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,10" Background="{DynamicResource RaisedBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6"
+            Visibility="{Binding IsBadgeShown, Converter={StaticResource BooleanToVisibility}}">
+      <Button Style="{StaticResource QuietButton}" c:Ui.Icon="Gauge" Content="{Binding BadgeText}" Command="{Binding ShowSummaryCommand}" ToolTip="Show what the last coverage run reached" AutomationProperties.Name="Show coverage" />
+    </Border>
+
+    <!-- Open: the summary of the last run. -->
+    <DockPanel Background="{DynamicResource SurfaceBrush}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
+      <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,1">
+        <StackPanel Margin="10,6,8,6">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding HideSummaryCommand}" Width="26" Height="26" ToolTip="Back to the tests" AutomationProperties.Name="Back to the tests" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Trash" Command="{Binding ClearCommand}" Width="26" Height="26" ToolTip="Clear the coverage, here and in the editor" AutomationProperties.Name="Clear coverage" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" c:Ui.Icon="Export" Content="Export…" Command="{Binding ExportCommand}" ToolTip="Save as Cobertura XML for other tools, or as an HTML summary" Margin="4,0" />
+            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Eye" Content="In editor" IsChecked="{Binding ShowInEditor}" ToolTip="Show coverage in editor: a bar beside each line that says whether it ran" AutomationProperties.Name="Show coverage in editor" />
+            <c:Glyph DockPanel.Dock="Left" Kind="Gauge" Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}" />
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Summary}" AutomationProperties.LiveSetting="Polite" />
+              <TextBlock Text="{Binding RunInfo}" Style="{StaticResource Caption}" Visibility="{Binding RunInfo, Converter={StaticResource Presence}}" />
+            </StackPanel>
+          </DockPanel>
+          <TextBlock Text="{Binding EditedNote}" Style="{StaticResource Caption}" Foreground="{DynamicResource WarningBrush}" Margin="24,4,0,0" Visibility="{Binding EditedNote, Converter={StaticResource Presence}}" />
+          <TextBlock Text="{Binding ChangedNote}" Style="{StaticResource Caption}" Margin="24,4,0,0" Visibility="{Binding ChangedNote, Converter={StaticResource Presence}}" />
+          <TextBlock Text="{Binding Notes}" Style="{StaticResource Caption}" Foreground="{DynamicResource WarningBrush}" Margin="24,4,0,0" Visibility="{Binding Notes, Converter={StaticResource Presence}}" />
+          <DockPanel Margin="0,6,0,0" Visibility="{Binding HasResult, Converter={StaticResource BooleanToVisibility}}">
+            <ComboBox DockPanel.Dock="Right" ItemsSource="{x:Static coverage:CoverageViewModel.SortOrders}" SelectedItem="{Binding SortOrder}" Width="190" Margin="6,0,0,0" ToolTip="Order of the rows" AutomationProperties.Name="Sort coverage" />
+            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Diff" Content="Changed, not covered" IsChecked="{Binding OnlyUncoveredChanges}" ToolTip="Only files with lines you changed since the last commit that no test ran" AutomationProperties.Name="Only files with uncovered changed lines" />
+            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Filter" Content="Hide covered" IsChecked="{Binding HideCovered}" ToolTip="Hide what ran completely" AutomationProperties.Name="Hide fully covered" />
+            <TextBox Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=150}" c:Ui.Placeholder="Filter by assembly, namespace, type or method" ToolTip="Match names; terms are combined" AutomationProperties.Name="Filter coverage">
+              <TextBox.InputBindings><KeyBinding Key="Escape" Command="{Binding ClearFilterCommand}" /></TextBox.InputBindings>
+            </TextBox>
+          </DockPanel>
+        </StackPanel>
+      </Border>
+      <ProgressBar DockPanel.Dock="Top" Style="{StaticResource ActivityBar}" Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibility}}" />
+
+      <Grid>
+        <TreeView ItemsSource="{Binding Rows}" b:Interaction.SelectOnRightClick="True" b:Interaction.ActivateCommand="{Binding OpenCommand}"
+                  b:Interaction.TrackSelection="True" b:Interaction.SelectionSource="{Binding SelectedRow, Mode=TwoWay}"
+                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Coverage">
+          <TreeView.ItemContainerStyle>
+            <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+              <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay, FallbackValue=False}" />
+              <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay, FallbackValue=False}" />
+              <Setter Property="AutomationProperties.Name" Value="{Binding Name, FallbackValue=''}" />
+            </Style>
+          </TreeView.ItemContainerStyle>
+          <TreeView.Resources>
+            <HierarchicalDataTemplate DataType="{x:Type coverage:CoverageNode}" ItemsSource="{Binding Children}">
+              <StackPanel Orientation="Horizontal" ToolTip="{Binding ToolTip}" Margin="0,1">
+                <ProgressBar Style="{StaticResource CoverageBar}" Value="{Binding Percent, Mode=OneWay}" Margin="0,0,6,0" />
+                <TextBlock Text="{Binding PercentText}" Width="34" TextAlignment="Right" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,0,8,0" VerticalAlignment="Center" />
+                <c:Glyph Style="{StaticResource RowGlyph}" />
+                <TextBlock x:Name="Label" Text="{Binding Name}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" Margin="4,0,0,0" VerticalAlignment="Center" Visibility="{Binding Detail, Converter={StaticResource Presence}}" />
+                <TextBlock Text="{Binding UncoveredText}" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="10,0,0,0" VerticalAlignment="Center" />
+              </StackPanel>
+              <HierarchicalDataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Kind}" Value="{x:Static coverage:CoverageNodeKind.Assembly}"><Setter TargetName="Label" Property="FontWeight" Value="SemiBold" /></DataTrigger>
+              </HierarchicalDataTemplate.Triggers>
+            </HierarchicalDataTemplate>
+          </TreeView.Resources>
+        </TreeView>
+        <TextBlock Text="{Binding Message}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" MaxWidth="420" IsHitTestVisible="False"
+                   Visibility="{Binding Message, Converter={StaticResource Presence}}" />
+      </Grid>
+    </DockPanel>
+  </Grid>
+</UserControl>
