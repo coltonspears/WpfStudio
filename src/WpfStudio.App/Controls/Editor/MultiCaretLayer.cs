@@ -227,13 +227,16 @@ internal sealed class MultiCaretLayer : IBackgroundRenderer
         else if (command == EditingCommands.DeleteNextWord) Edit((text, set) => MultiCaretEditing.Delete(text, set, word: true));
         else if (command == EditingCommands.EnterParagraphBreak || command == EditingCommands.EnterLineBreak) Edit((text, set) => MultiCaretEditing.NewLine(text, set, Typing()));
         else if (command == EditingCommands.TabForward) Edit(Tab);
-        else if (command == ApplicationCommands.Copy) Clipboard.TrySetText(MultiCaretEditing.Copy(new MultiCaretDocumentText(document), Current(), Typing()));
-        else if (command == ApplicationCommands.Cut)
+        else if (command == ApplicationCommands.Copy || command == ApplicationCommands.Cut)
         {
-            if (_owner.IsReadOnly) { Clipboard.TrySetText(MultiCaretEditing.Copy(new MultiCaretDocumentText(document), Current(), Typing())); }
+            var set = Current();
+            // Without a selection, cut and copy take the carets' whole lines, as with one caret, unless that is turned off.
+            if (set.Ranges.All(range => range.IsEmpty) && !_owner.Options.CutCopyWholeLine) { e.Handled = true; return; }
+            var text = new MultiCaretDocumentText(document);
+            if (command == ApplicationCommands.Copy || _owner.IsReadOnly) Clipboard.TrySetText(MultiCaretEditing.Copy(text, set, Typing()));
             else
             {
-                var (copied, change) = MultiCaretEditing.Cut(new MultiCaretDocumentText(document), Current(), Typing());
+                var (copied, change) = MultiCaretEditing.Cut(text, set, Typing());
                 if (Clipboard.TrySetText(copied)) Apply(change);
             }
         }
