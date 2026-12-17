@@ -302,7 +302,7 @@ internal sealed class XamlColourAdorner
         picker.Accepted += () => { if (ReferenceEquals(_session, session)) ClosePicker(accept: true); };
         picker.Cancelled += () => { if (ReferenceEquals(_session, session)) ClosePicker(accept: false); };
         _session = session;
-        LoadResourcesAsync(model, vm.XamlColourIndex, token.IsColorTyped, vm.State.Path).Forget(vm.ReportFault);
+        LoadResourcesAsync(model, vm.XamlColourIndex, token.IsColorTyped, vm.State.Path, vm.State.Content, start).Forget(vm.ReportFault);
 
         var view = _owner.TextArea.TextView;
         var location = document.GetLocation(start);
@@ -317,13 +317,13 @@ internal sealed class XamlColourAdorner
         return picker;
     }
 
-    private async Task LoadResourcesAsync(XamlColourPickerModel model, WpfIndexSnapshot? index, bool colorTyped, string path)
+    private async Task LoadResourcesAsync(XamlColourPickerModel model, WpfIndexSnapshot? index, bool colorTyped, string path, string text, int offset)
     {
         if (index is null) return;
         var (keys, colours) = await Task.Run(() =>
         {
             var resources = XamlColourResources.For(index);
-            return (resources.KeysByColour(colorTyped, path), resources.ProjectColours());
+            return (resources.KeysByColour(colorTyped, path, text, offset), resources.ProjectColours());
         });
         model.SetResources(keys, colours);
     }

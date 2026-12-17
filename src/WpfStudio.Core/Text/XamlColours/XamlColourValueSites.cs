@@ -62,6 +62,45 @@ public static class XamlColourValueSites
         return null;
     }
 
+    /// <summary>
+    /// For each of <paramref name="offsets"/> (in ascending order), the elements open there, outermost first, as name and the offset of
+    /// their '&lt;'. An offset inside a start tag does not count that tag as open. One pass over the text answers all of them.
+    /// </summary>
+    public static List<(string Name, int Start)[]> OpenElements(string text, IReadOnlyList<int> offsets, CancellationToken token = default)
+    {
+        var result = new List<(string Name, int Start)[]>(offsets.Count);
+        var stack = new List<(string Name, int Start)>();
+        int position = 0, next = 0, steps = 0;
+        void Answer(int below) { while (next < offsets.Count && offsets[next] < below) { result.Add([.. stack]); next++; } }
+        while (next < offsets.Count && position < text.Length)
+        {
+            if ((++steps & 0x3FF) == 0) token.ThrowIfCancellationRequested();
+            int open = text.IndexOf('<', position);
+            if (open < 0) break;
+            Answer(open + 1);
+            if (Skip(text, open) is { } after)
+            {
+                if (string.CompareOrdinal(text, open, "</", 0, 2) == 0)
+                {
+                    int end = open + 2;
+                    while (end < text.Length && !char.IsWhiteSpace(text[end]) && text[end] != '>') end++;
+                    string name = text[(open + 2)..end];
+                    int match = stack.FindLastIndex(element => element.Name == name);
+                    if (match >= 0) stack.RemoveRange(match, stack.Count - match);
+                }
+                Answer(after);
+                position = after;
+                continue;
+            }
+            var tag = ReadTag(text, open);
+            Answer(tag.End);
+            if (!tag.SelfClosing) stack.Add((tag.Name, open));
+            position = Math.Max(tag.End, open + 1);
+        }
+        Answer(int.MaxValue);
+        return result;
+    }
+
     /// <summary>A start tag: its name, attributes (name, value start, value length) and where it ends.</summary>
     public sealed record XamlColourTag(string Name, IReadOnlyList<(string Name, int Start, int Length)> Attributes, int End, bool SelfClosing);
 

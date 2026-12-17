@@ -275,6 +275,7 @@ public sealed class XamlColourTests
             foreach (var (name, text) in files)
             {
                 var path = Path.Combine(root, name);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 await File.WriteAllTextAsync(path, text);
                 entries.Add(new WorkspaceFile(path, name, "Page"));
             }
@@ -302,7 +303,35 @@ public sealed class XamlColourTests
         {
             ["App.xaml"] = $"<Application {Namespaces}><Application.Resources><SolidColorBrush x:Key=\"A&amp;B\" Color=\"Red\"/><SolidColorBrush x:Key=\"C,D\" Color=\"Red\"/></Application.Resources></Application>",
         });
-        Assert.Equal(["A&B"], XamlColourResources.For(index).KeysWith(Argb(0xFFFF0000), colorTyped: false));
+        var (path, text) = FileIn(index, "App.xaml");
+        Assert.Equal(["A&B"], XamlColourResources.For(index).KeysWith(Argb(0xFFFF0000), colorTyped: false, path, text, 0));
+    }
+
+    private static (string Path, string Text) FileIn(WpfIndexSnapshot index, string name)
+    {
+        var file = index.Texts.Single(pair => pair.Key.Replace('\\', '/').EndsWith("/" + name, StringComparison.OrdinalIgnoreCase));
+        return (file.Key, file.Value);
+    }
+
+    [Fact]
+    public async Task OnlyResourcesTheValueCanReachAreOffered()
+    {
+        var index = await IndexAsync(new()
+        {
+            ["App.xaml"] = $"<Application {Namespaces}><Application.Resources><ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source=\"Themes/Colours.xaml\"/></ResourceDictionary.MergedDictionaries><SolidColorBrush x:Key=\"AppRed\" Color=\"Red\"/></ResourceDictionary></Application.Resources></Application>",
+            ["Themes/Colours.xaml"] = $"<ResourceDictionary {Namespaces}><ResourceDictionary.MergedDictionaries><ResourceDictionary Source=\"../Themes/More.xaml\"/></ResourceDictionary.MergedDictionaries><SolidColorBrush x:Key=\"ThemeRed\" Color=\"Red\"/><Style x:Key=\"S\" TargetType=\"Border\"><Style.Resources><SolidColorBrush x:Key=\"StyleRed\" Color=\"Red\"/></Style.Resources></Style></ResourceDictionary>",
+            ["Themes/More.xaml"] = $"<ResourceDictionary {Namespaces}><SolidColorBrush x:Key=\"MoreRed\" Color=\"Red\"/></ResourceDictionary>",
+            ["Unmerged.xaml"] = $"<ResourceDictionary {Namespaces}><SolidColorBrush x:Key=\"LooseRed\" Color=\"Red\"/></ResourceDictionary>",
+            ["OtherWindow.xaml"] = $"<Window {Namespaces}><Window.Resources><SolidColorBrush x:Key=\"OtherRed\" Color=\"Red\"/></Window.Resources><Grid/></Window>",
+            ["View.xaml"] = $"<UserControl {Namespaces}>\n<UserControl.Resources><SolidColorBrush x:Key=\"ViewRed\" Color=\"Red\"/></UserControl.Resources>\n<StackPanel>\n<Grid><Grid.Resources><SolidColorBrush x:Key=\"GridRed\" Color=\"Red\"/></Grid.Resources><Border Background=\"#F00\"/></Grid>\n<StackPanel><StackPanel.Resources><SolidColorBrush x:Key=\"SiblingRed\" Color=\"Red\"/></StackPanel.Resources></StackPanel>\n</StackPanel>\n</UserControl>",
+        });
+        var resources = XamlColourResources.For(index);
+        var (path, text) = FileIn(index, "View.xaml");
+        int value = text.IndexOf("#F00", StringComparison.Ordinal);
+        Assert.Equal(["AppRed", "GridRed", "MoreRed", "ThemeRed", "ViewRed"], resources.KeysWith(Argb(0xFFFF0000), colorTyped: false, path, text, value).Order(StringComparer.Ordinal));
+        // Edited since the index read it: an element's own resources cannot be placed any more, so they are not offered.
+        string edited = text.Replace("<StackPanel>\n<Grid>", "<StackPanel>\n\n<Grid>", StringComparison.Ordinal);
+        Assert.Equal(["AppRed", "MoreRed", "ThemeRed", "ViewRed"], resources.KeysWith(Argb(0xFFFF0000), colorTyped: false, path, edited, edited.IndexOf("#F00", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -314,8 +343,9 @@ public sealed class XamlColourTests
         });
         var resources = XamlColourResources.For(index);
         Assert.Equal(Argb(0x802D7DD2), resources.Resolve("Accent")!.Colour);
-        Assert.Empty(resources.KeysWith(Argb(0xFF2D7DD2), colorTyped: false));
-        Assert.Equal(["Accent"], resources.KeysWith(Argb(0x802D7DD2), colorTyped: false));
+        var (path, text) = FileIn(index, "Theme.xaml");
+        Assert.Empty(resources.KeysWith(Argb(0xFF2D7DD2), colorTyped: false, path, text, 0));
+        Assert.Equal(["Accent"], resources.KeysWith(Argb(0x802D7DD2), colorTyped: false, path, text, 0));
     }
 
     [Fact]
@@ -341,12 +371,15 @@ public sealed class XamlColourTests
         Assert.Equal(Argb(0x802D7DD2), resources.Resolve("Accent")!.Colour);
         Assert.Null(resources.Resolve("Gap"));
         Assert.True(resources.Resolve("BaseColor")!.Definitions[0].IsColor);
-        Assert.Equal(["BaseColor"], resources.KeysWith(Argb(0xFF1E1E1E), colorTyped: true));
-        Assert.Empty(resources.KeysWith(Argb(0xFF1E1E1E), colorTyped: false, window.Definitions.Single(definition => definition.FileName == "Light.xaml").Path));
-        var brushes = resources.KeysByColour(colorTyped: false);
+        var (darkPath, darkText) = FileIn(index, "Dark.xaml");
+        var (lightPath, lightText) = FileIn(index, "Light.xaml");
+        Assert.Equal(["BaseColor"], resources.KeysWith(Argb(0xFF1E1E1E), colorTyped: true, darkPath, darkText, 0));
+        Assert.Empty(resources.KeysWith(Argb(0xFF1E1E1E), colorTyped: false, lightPath, lightText, 0));
+        Assert.Equal(["WindowBrush"], resources.KeysWith(Argb(0xFFFFFFFF), colorTyped: false, lightPath, lightText, 0));
+        var brushes = resources.KeysByColour(colorTyped: false, darkPath, darkText, 0);
         Assert.Equal(["WindowBrush"], brushes[Argb(0xFF1E1E1E)]);
         Assert.Equal(["Accent"], brushes[Argb(0x802D7DD2)]);
-        Assert.False(brushes.ContainsKey(Argb(0xFFFFFFFF))); // Light.xaml's is not the first definition.
+        Assert.False(brushes.ContainsKey(Argb(0xFFFFFFFF))); // Light.xaml is not reachable from Dark.xaml.
         var colours = resources.ProjectColours();
         Assert.Contains(colours, use => use.Colour == Argb(0xFF1E1E1E) && use.Keys.Contains("BaseColor") && use.Keys.Contains("WindowBrush"));
         Assert.Equal(colours.OrderByDescending(use => use.Uses).Select(use => use.Uses), colours.Select(use => use.Uses));

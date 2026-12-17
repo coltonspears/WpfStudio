@@ -37,7 +37,7 @@ public sealed record XamlColourUse(XamlColour Colour, int Uses, IReadOnlyList<st
 /// The colour resources of the IDE's XAML resource index, read once per index from the text it was built from. The index already knows
 /// every keyed resource and where its key is; this reads the element around each key to find the colours.
 /// </summary>
-public sealed class XamlColourResources
+public sealed partial class XamlColourResources
 {
     private static readonly ConditionalWeakTable<WpfIndexSnapshot, XamlColourResources> Cache = new();
     private readonly Dictionary<string, List<XamlColourDefinition>> _byKey = new(StringComparer.Ordinal);
@@ -125,22 +125,162 @@ public sealed class XamlColourResources
     }
 
     /// <summary>
-    /// The keys whose first definition has <paramref name="colour"/>, of the kind the property takes (a <c>Color</c> resource for a colour
-    /// property, a brush otherwise), most used first.
+    /// The keys whose first reachable definition has <paramref name="colour"/>, of the kind the property takes (a <c>Color</c> resource for
+    /// a colour property, a brush otherwise), most used first. See <see cref="KeysByColour"/> for what is reachable.
     /// </summary>
-    public IReadOnlyList<string> KeysWith(XamlColour colour, bool colorTyped, string? currentPath = null) =>
-        KeysByColour(colorTyped, currentPath).TryGetValue(colour, out var keys) ? keys : [];
+    public IReadOnlyList<string> KeysWith(XamlColour colour, bool colorTyped, string currentPath, string currentText, int offset) =>
+        KeysByColour(colorTyped, currentPath, currentText, offset).TryGetValue(colour, out var keys) ? keys : [];
 
     /// <summary>
-    /// For each colour, the keys whose first definition has it, of one kind, most used first. A picker reads this once when it opens,
-    /// so that following the colour as it is dragged is a lookup.
+    /// For each colour, the keys a value at <paramref name="offset"/> of <paramref name="currentText"/> (the file at
+    /// <paramref name="currentPath"/>) can refer to whose first definition has it, of one kind, most used first. A picker reads this
+    /// once when it opens, so that following the colour as it is dragged is a lookup.
+    /// <para>
+    /// Reachable, as far as the index can tell: this file's own dictionary (the root's resources, or a dictionary file's top level), the
+    /// resources of an element that encloses the value, App.xaml's resources (of an App.xaml in this file's folder or above), and the
+    /// top level of dictionary files merged into any of those, followed through further merges. Another view's local resources, or a
+    /// dictionary nothing reachable merges, are not offered: a StaticResource to them would fail when the view loads.
+    /// </para>
     /// </summary>
-    public IReadOnlyDictionary<XamlColour, IReadOnlyList<string>> KeysByColour(bool colorTyped, string? currentPath = null) =>
-        _byKey.Keys.Select(key => Resolve(key, currentPath)!)
-            .Where(resolution => resolution.Definitions[0].IsColor == colorTyped && resolution.Definitions[0].Colour is not null && XamlColourScanner.IsWritableKey(resolution.Key))
-            .GroupBy(resolution => resolution.Definitions[0].Colour!.Value)
-            .ToDictionary(group => group.Key, group => (IReadOnlyList<string>)[.. group.Select(resolution => resolution.Key)
+    public IReadOnlyDictionary<XamlColour, IReadOnlyList<string>> KeysByColour(bool colorTyped, string currentPath, string currentText, int offset)
+    {
+        var reachableFiles = ReachableFiles(currentPath, currentText);
+        bool indexedAsShown = _index.Texts.TryGetValue(currentPath, out var indexed) && indexed == currentText;
+        var enclosing = XamlColourValueSites.OpenElements(currentText, [Math.Clamp(offset, 0, currentText.Length)])[0].Select(element => element.Start).ToHashSet();
+        bool Reachable(XamlColourDefinition definition)
+        {
+            var scope = ScopeOf(definition);
+            bool here = string.Equals(definition.Path, currentPath, StringComparison.OrdinalIgnoreCase);
+            if (scope.TopLevel) return here || reachableFiles.Contains(Normalize(definition.Path));
+            // An element's own resources, in this file, as the index read it: only while that is the text shown, so offsets agree.
+            return here && indexedAsShown && enclosing.Contains(scope.Owner);
+        }
+        return _byKey.Select(pair => (pair.Key, First: pair.Value.Where(Reachable)
+                .OrderBy(definition => string.Equals(definition.Path, currentPath, StringComparison.OrdinalIgnoreCase) ? 0 : 1).FirstOrDefault()))
+            .Where(entry => entry.First is { Colour: not null } first && first.IsColor == colorTyped && XamlColourScanner.IsWritableKey(entry.Key))
+            .GroupBy(entry => entry.First!.Colour!.Value)
+            .ToDictionary(group => group.Key, group => (IReadOnlyList<string>)[.. group.Select(entry => entry.Key)
                 .OrderByDescending(key => UsageCounts.GetValueOrDefault(key)).ThenBy(key => key, StringComparer.Ordinal)]);
+    }
+
+    private readonly Lock _scopesLock = new();
+    private readonly Dictionary<string, Dictionary<int, (bool TopLevel, int Owner)>> _scopes = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Where a definition lives: at its file's top level (the root's resources, a dictionary file's own entries or a dictionary merged
+    /// inline there), or in the resources of another element, given by the offset of its '&lt;'. Read once per file, in one pass.
+    /// </summary>
+    private (bool TopLevel, int Owner) ScopeOf(XamlColourDefinition definition)
+    {
+        lock (_scopesLock)
+        {
+            if (!_scopes.TryGetValue(definition.Path, out var scopes))
+            {
+                _scopes[definition.Path] = scopes = [];
+                var starts = _byKey.Values.SelectMany(list => list).Where(candidate => string.Equals(candidate.Path, definition.Path, StringComparison.OrdinalIgnoreCase))
+                    .Select(candidate => candidate.KeyStart).Distinct().Order().ToList();
+                if (_index.Texts.TryGetValue(definition.Path, out var text))
+                {
+                    var open = XamlColourValueSites.OpenElements(text, starts);
+                    for (int index = 0; index < starts.Count; index++)
+                    {
+                        var chain = open[index].AsSpan();
+                        int length = chain.Length;
+                        while (length > 0 && IsContainer(chain[length - 1].Name)) length--;
+                        scopes[starts[index]] = length <= 1 ? (true, -1) : (false, chain[length - 1].Start);
+                    }
+                }
+            }
+            return scopes.TryGetValue(definition.KeyStart, out var scope) ? scope : (false, -2);
+        }
+    }
+
+    private static bool IsContainer(string name) => XamlValueSite.Local(name) == "ResourceDictionary"
+        || name.EndsWith(".Resources", StringComparison.Ordinal) || name.EndsWith(".MergedDictionaries", StringComparison.Ordinal);
+
+    private static string Normalize(string path) => path.Replace('\\', '/');
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"<(?:[\w.-]+:)?ResourceDictionary\b[^<>]*?\bSource\s*=\s*([""'])(.*?)\1", System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex MergedSourcePattern();
+
+    /// <summary>The files whose top-level resources the current file reaches: itself, App.xaml in its folder or above, and their merges.</summary>
+    private HashSet<string> ReachableFiles(string currentPath, string currentText)
+    {
+        var reached = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Normalize(currentPath) };
+        var pending = new Queue<(string Path, string Text)>();
+        pending.Enqueue((Normalize(currentPath), currentText));
+        string folder = Normalize(currentPath);
+        folder = folder[..(folder.LastIndexOf('/') + 1)];
+        foreach (var (path, text) in _index.Texts)
+        {
+            var normal = Normalize(path);
+            if (!normal.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase) || !folder.StartsWith(normal[..(normal.LastIndexOf('/') + 1)], StringComparison.OrdinalIgnoreCase)) continue;
+            if (RootName(text) == "Application" && reached.Add(normal)) pending.Enqueue((normal, text));
+        }
+        while (pending.Count > 0)
+        {
+            var (path, text) = pending.Dequeue();
+            foreach (System.Text.RegularExpressions.Match match in MergedSourcePattern().Matches(text))
+                if (ResolveSource(path, System.Net.WebUtility.HtmlDecode(match.Groups[2].Value)) is { } merged && reached.Add(merged) && TryText(merged, out var mergedText))
+                    pending.Enqueue((merged, mergedText!));
+        }
+        return reached;
+    }
+
+    private bool TryText(string? normalized, out string? text)
+    {
+        text = null;
+        if (normalized is null) return false;
+        foreach (var (path, candidate) in _index.Texts)
+            if (string.Equals(Normalize(path), normalized, StringComparison.OrdinalIgnoreCase)) { text = candidate; return true; }
+        return false;
+    }
+
+    private static string? RootName(string text)
+    {
+        int position = 0;
+        while (position < text.Length)
+        {
+            int open = text.IndexOf('<', position);
+            if (open < 0 || open + 1 >= text.Length) return null;
+            if (text[open + 1] is '?' or '!') { int close = text.IndexOf('>', open); if (close < 0) return null; position = close + 1; continue; }
+            return XamlValueSite.Local(XamlColourValueSites.ReadTag(text, open).Name);
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The indexed file a dictionary's Source names, as WPF would read it from <paramref name="from"/>: relative to that file, or for an
+    /// absolute or component URI the one indexed file ending with that path. Null when none, or several, match.
+    /// </summary>
+    private string? ResolveSource(string from, string source)
+    {
+        string value = source.Trim().Replace('\\', '/');
+        bool absolute = false;
+        const string pack = "pack://application:,,,";
+        if (value.StartsWith(pack, StringComparison.OrdinalIgnoreCase)) { value = value[pack.Length..]; absolute = true; }
+        int component = value.IndexOf(";component/", StringComparison.OrdinalIgnoreCase);
+        if (component >= 0) { value = value[(component + ";component/".Length)..]; absolute = true; }
+        if (value.StartsWith('/')) absolute = true;
+        value = value.TrimStart('/');
+        if (value.Length == 0 || value.Contains(':') || value.Contains('?') || value.Contains('#')) return null;
+        var paths = _index.Texts.Keys.Select(Normalize);
+        if (absolute)
+        {
+            var matches = paths.Where(path => path.EndsWith("/" + value, StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).Take(2).ToList();
+            return matches.Count == 1 ? matches[0] : null;
+        }
+        var segments = from[..(from.LastIndexOf('/') + 1)].Split('/').ToList();
+        if (segments.Count > 0 && segments[^1].Length == 0) segments.RemoveAt(segments.Count - 1);
+        foreach (var part in value.Split('/'))
+        {
+            if (part is "" or ".") continue;
+            if (part == "..") { if (segments.Count <= 1) return null; segments.RemoveAt(segments.Count - 1); }
+            else segments.Add(part);
+        }
+        string combined = string.Join('/', segments);
+        return paths.FirstOrDefault(path => string.Equals(path, combined, StringComparison.OrdinalIgnoreCase));
+    }
 
     private Dictionary<string, int> UsageCounts => _usageCounts ??=
         _index.Usages.GroupBy(usage => usage.Key, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
