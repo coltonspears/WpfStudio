@@ -13,7 +13,7 @@ public sealed partial class WorkspaceEngine
 
     internal sealed record BatchCacheKey(ProjectId Project, string Path, string Hash, string Resources);
     internal sealed record BatchAnalysis(WorkspaceDiagnostic[] Diagnostics, bool Complete, string? Status);
-    private sealed record DiskText(string? Text, string State, string? Status = null);
+    internal sealed record DiskText(string? Text, string State, string? Status = null);
 
     private void ResetProjectAnalysis()
     {
@@ -367,7 +367,7 @@ public sealed partial class WorkspaceEngine
     /// same way; reported as unavailable instead, one such file, with only a "©" in a comment, withheld XAML analysis from its
     /// project and every project that depends on it. XAML states its own encoding and stays strict.
     /// </param>
-    private static async Task<DiskText> ReadBoundedTextAsync(string path, int maximumCharacters, CancellationToken cancellationToken, bool codePageSource = false)
+    internal static async Task<DiskText> ReadBoundedTextAsync(string path, int maximumCharacters, CancellationToken cancellationToken, bool codePageSource = false)
     {
         try { return await ReadBoundedTextAsync(path, maximumCharacters, new UTF8Encoding(false, true), cancellationToken).ConfigureAwait(false); }
         catch (DecoderFallbackException) when (codePageSource)
@@ -386,6 +386,15 @@ public sealed partial class WorkspaceEngine
                 FileOptions.Asynchronous | FileOptions.SequentialScan);
             // UTF-32 needs four bytes per character; reject before allocating for much larger files.
             if (stream.Length > (long)maximumCharacters * 4 + 4) return new(null, "TooLarge", "The source file exceeds the text read budget.");
+            // No encoding gives more characters than bytes, so a file no longer than the budget in bytes fits it: read it whole and
+            // decode it once. Every Find References verifies each closed C# file of the solution this way, and reading through a
+            // StreamReader cost five buffers and a copy per file (300 MB for 4,000 files).
+            if (stream.Length <= maximumCharacters && await ReadToEndAsync(stream, cancellationToken).ConfigureAwait(false) is { } bytes)
+            {
+                var whole = DecodeLikeStreamReader(bytes, unmarked);
+                return whole.Length <= maximumCharacters ? new(whole, "Read") : new(null, "TooLarge", "The source file exceeds the text read budget.");
+            }
+            stream.Position = 0;
             using var reader = new StreamReader(stream, unmarked, detectEncodingFromByteOrderMarks: true, bufferSize: 8192, leaveOpen: true);
             var text = new StringBuilder(Math.Min(maximumCharacters, 8192));
             var buffer = new char[8192];
@@ -401,5 +410,33 @@ public sealed partial class WorkspaceEngine
         { return new(null, "Missing", "The evaluated source file is missing from disk."); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         { return new(null, "Unavailable", $"The source file could not be read ({exception.GetType().Name})."); }
+    }
+
+    /// <summary>The stream's bytes from its position to its end, or null when it holds more than its length said (it grew while read).</summary>
+    private static async Task<byte[]?> ReadToEndAsync(FileStream stream, CancellationToken cancellationToken)
+    {
+        var bytes = new byte[stream.Length];
+        int read = await stream.ReadAtLeastAsync(bytes, bytes.Length, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
+        if (read < bytes.Length) return bytes[..read];
+        return await stream.ReadAsync(new byte[1], cancellationToken).ConfigureAwait(false) == 0 ? bytes : null;
+    }
+
+    /// <summary>
+    /// What <see cref="StreamReader"/> reads from these bytes with <paramref name="unmarked"/> and byte order mark detection: a UTF-8,
+    /// UTF-16 or UTF-32 mark chooses that encoding (which replaces invalid bytes), and without one <paramref name="unmarked"/> decodes
+    /// the text, throwing <see cref="DecoderFallbackException"/> where it does.
+    /// </summary>
+    internal static string DecodeLikeStreamReader(byte[] bytes, Encoding unmarked)
+    {
+        var (encoding, mark) = bytes switch
+        {
+            [0xFE, 0xFF, ..] => (Encoding.BigEndianUnicode, 2),
+            [0xFF, 0xFE, 0, 0, ..] => (Encoding.UTF32, 4),
+            [0xFF, 0xFE, ..] => (Encoding.Unicode, 2),
+            [0xEF, 0xBB, 0xBF, ..] => (Encoding.UTF8, 3),
+            [0, 0, 0xFE, 0xFF, ..] => (new UTF32Encoding(bigEndian: true, byteOrderMark: true), 4),
+            _ => (unmarked, 0),
+        };
+        return encoding.GetString(bytes, mark, bytes.Length - mark);
     }
 }

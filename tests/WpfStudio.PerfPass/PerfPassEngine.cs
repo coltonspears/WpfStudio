@@ -155,6 +155,10 @@ internal sealed class PerfPassEngine(PerfPassRecorder recorder, string solution,
     {
         int name = _open[service].Text.IndexOf("item.Name", StringComparison.Ordinal) + "item.".Length + 1;
         int sum = _open[service].Text.IndexOf("public decimal Sum()", StringComparison.Ordinal) + "public decimal ".Length + 1;
+        // What each of them does first: compare every closed C# file with the disk.
+        for (int rep = 0; rep <= reps; rep++)
+            await recorder.TimeAsync("Verify every closed C# file against the disk", () => engine.RefreshAllDiskDocumentsAsync(CancellationToken.None),
+                r => $"accepted {r.Accepted}, changed {r.Changed}, {r.RefreshedFiles} files");
         for (int rep = 0; rep < Math.Max(3, reps / 2); rep++)
         {
             await recorder.TimeAsync("Find references: EntityBase.Name", () => engine.FindSymbolReferencesAsync(new(service, name, _open[service].Version), CancellationToken.None),
