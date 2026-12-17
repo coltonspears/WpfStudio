@@ -158,9 +158,9 @@ public sealed partial class ViewSnapshotsViewModel : ObservableObject
         IsRunning = false;
         int changed = Items.Count(item => item.Status == SnapshotStatus.Changed), added = Items.Count(item => item.Status == SnapshotStatus.New),
             missing = Items.Count(item => item.Status == SnapshotStatus.Missing), failed = Items.Count(item => item.Status == SnapshotStatus.Failed);
-        Subtitle = failure is not null ? failure + " " : (cancelled ? $"Cancelled after {Completed} of {_planned}. " : "")
-            + (Items.Count == 0 && !cancelled && failure is null ? "No approved snapshots yet. Open a view in the designer and choose Approve snapshot."
-            : $"{Items.Count} compared: {changed} changed, {added} new, {missing} missing, {failed} failed.");
+        string prefix = failure is not null ? failure + " " : cancelled ? $"Cancelled after {Completed} of {_planned}. " : "";
+        Subtitle = failure is null && !cancelled && Items.Count == 0 ? "No approved snapshots yet. Open a view in the designer and choose Approve snapshot."
+            : prefix + $"{Items.Count} compared: {changed} changed, {added} new, {missing} missing, {failed} failed.";
         ProgressText = "";
         _host.ReportStatus(Subtitle);
         SelectedItem ??= Items.FirstOrDefault();

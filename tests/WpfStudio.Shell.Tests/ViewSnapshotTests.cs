@@ -229,6 +229,21 @@ public sealed class ViewSnapshotTests : IDisposable
         Assert.False(test.Shell.ViewSnapshots.IsOpen);
     }
 
+    [Fact]
+    public async Task TheOverlayKeepsTheDesignersNativePreviewHiddenWhileItIsOpen()
+    {
+        await using var test = new ShellTestContext();
+        var shell = test.Shell;
+        shell.ViewSnapshots.IsOpen = true;
+        Assert.True(shell.Designer.IsOverlayOpen);
+        // Another overlay closing must not bring the native preview back over this one.
+        shell.IsScaffoldOpen = true;
+        shell.IsScaffoldOpen = false;
+        Assert.True(shell.Designer.IsOverlayOpen);
+        shell.ViewSnapshots.CloseCommand.Execute(null);
+        Assert.False(shell.Designer.IsOverlayOpen);
+    }
+
     private (ViewSnapshotsViewModel Model, FakeHost Host, FakeRenderer Renderer) Create()
     {
         var renderer = new FakeRenderer();
