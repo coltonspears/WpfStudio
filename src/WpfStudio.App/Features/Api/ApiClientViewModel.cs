@@ -256,9 +256,9 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         try
         {
-            var started = new Progress<ApiResponse>(head => EventStreamStarted(tab, head));
-            response = await Sender.SendAsync(request, sent, environment, (head, stream, token) => tab.Stream.ReadEventsAsync(started, head, stream, token), linked.Token);
-            // An event stream was shown as it arrived; tests, captures and the response history are for whole responses.
+            response = await SendShowingEventsAsync(tab, request, sent, environment, linked.Token);
+            // An event stream was shown as it arrived, or ended when its connection broke; tests, captures and the response history are for whole responses.
+            if (response is null) return (null, false);
             if (WpfStudio.Api.Streams.SseReader.IsEventStream(response.MediaType)) { EventStreamEnded(tab, response); return (response, false); }
             var checks = request.Tests.Count == 0 && request.Captures.Count == 0 ? ChecksOutcome.Empty
                 : await Task.Run(() => ResponseChecks.Evaluate(request, response, new VariableResolver(sent?.Variables, environment?.Variables)), linked.Token);
@@ -268,19 +268,9 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
             Status = $"{response.StatusCode} {response.ReasonPhrase} in {response.ElapsedMilliseconds:N0} ms · {ApiResponseViewModel.FormatSize(response.Body.LongLength)}"
                 + (checks.Tests.Count > 0 ? " · " + checks.Summary : "");
         }
-        // A failure after an event stream's headers ends the stream and leaves its events in view, instead of a failed response.
-        catch (ApiRequestException exception)
-        {
-            if (!EventStreamBroke(tab, "The connection was lost: " + exception.Message)) { tab.Response = ApiResponseViewModel.Failed(exception.Message); Status = "The request failed: " + exception.Message; }
-        }
-        catch (OperationCanceledException) when (!_lifetime.IsCancellationRequested)
-        {
-            if (!EventStreamBroke(tab, "Stopped.")) { tab.Response = ApiResponseViewModel.Failed("Cancelled before a response arrived."); Status = "Request cancelled"; }
-        }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException or UnauthorizedAccessException)
-        {
-            if (!EventStreamBroke(tab, "The connection was lost: " + exception.Message)) { tab.Response = ApiResponseViewModel.Failed(exception.Message); Status = "The request failed: " + exception.Message; }
-        }
+        catch (ApiRequestException exception) { tab.Response = ApiResponseViewModel.Failed(exception.Message); Status = "The request failed: " + exception.Message; }
+        catch (OperationCanceledException) when (!_lifetime.IsCancellationRequested) { tab.Response = ApiResponseViewModel.Failed("Cancelled before a response arrived."); Status = "Request cancelled"; }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or UnauthorizedAccessException) { tab.Response = ApiResponseViewModel.Failed(exception.Message); Status = "The request failed: " + exception.Message; }
         return (response, whole);
     }
 

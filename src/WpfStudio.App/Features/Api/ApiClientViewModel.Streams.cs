@@ -96,6 +96,21 @@ public sealed partial class ApiClientViewModel
         return true;
     }
 
+    /// <summary>
+    /// Sends the request, showing an event stream as it arrives. A failure after an event stream's headers ends the stream and leaves
+    /// its events in view, instead of a failed response: null then, with nothing more to show. Any other failure is the caller's to report.
+    /// </summary>
+    private async Task<ApiResponse?> SendShowingEventsAsync(ApiRequestTabViewModel tab, ApiRequest request, ApiCollection? sent, ApiEnvironment? environment, CancellationToken cancellationToken)
+    {
+        // Made here, on the UI thread, so the stream's start is reported there.
+        var started = new Progress<ApiResponse>(head => EventStreamStarted(tab, head));
+        try { return await Sender.SendAsync(request, sent, environment, (head, stream, token) => tab.Stream.ReadEventsAsync(started, head, stream, token), cancellationToken); }
+        catch (ApiRequestException exception) { if (!EventStreamBroke(tab, "The connection was lost: " + exception.Message)) throw; }
+        catch (OperationCanceledException) when (!_lifetime.IsCancellationRequested) { if (!EventStreamBroke(tab, "Stopped.")) throw; }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or UnauthorizedAccessException) { if (!EventStreamBroke(tab, "The connection was lost: " + exception.Message)) throw; }
+        return null;
+    }
+
     private static string StreamStatus(ApiRequestTabViewModel tab) => tab.Stream.StateText + (tab.Stream.CountText.Length > 0 ? " " + tab.Stream.CountText + "." : "");
 
     private async Task ConnectWebSocketAsync(ApiRequestTabViewModel tab, ApiRequest request, ApiCollection? collection, ApiCollection? sent, ApiEnvironment? environment,
