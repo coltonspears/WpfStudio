@@ -145,6 +145,26 @@ public sealed class LocalHistoryShellTests
     }
 
     [Fact]
+    public async Task FilesGitIsAboutToDiscardAreKeptFirstAndAMissingOneDoesNotStopIt()
+    {
+        await using var test = new ShellTestContext();
+        test.Shell.Workspace = new WorkspaceSnapshot(Path.Combine(test.Root, "App.sln"), "test", [], []);
+        var changed = await test.CreateFileAsync("Changed.cs", "class Changed { int Lost; }\n");
+        var gone = Path.Combine(test.Root, "Gone.cs");
+
+        // The shell sets the Git pane's hook; Git calls it with full paths before it overwrites or removes the files.
+        var keep = Assert.IsType<Func<IReadOnlyList<string>, CancellationToken, Task>>(test.Shell.Features.Git.BeforeDiscard, exactMatch: false);
+        await keep([changed, gone], CancellationToken.None);
+
+        var store = new LocalHistoryStore(Path.Combine(test.Root, "state", "history"), test.Shell.Workspace!.Path);
+        var kept = Assert.Single(await store.EntriesForAsync(changed));
+        Assert.Equal(LocalHistoryReason.BeforeDiscard, kept.Reason);
+        Assert.Equal("Before Git discard", kept.Label);
+        Assert.Equal("class Changed { int Lost; }\n", await store.ReadTextAsync(kept));
+        Assert.Empty(await store.EntriesForAsync(gone));
+    }
+
+    [Fact]
     public async Task ALabelKeepsUnsavedTextAndFiltersTheWorkspaceView()
     {
         await using var test = new ShellTestContext();

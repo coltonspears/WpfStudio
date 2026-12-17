@@ -24,12 +24,48 @@ public sealed partial class ShellViewModel : ILocalHistoryHost
         _historyCapture = new(Documents, _store, _edits, ExternalChanges, Messenger, _dispatcher, Path.Combine(_paths.DataDirectory, "history"),
             message => { Status = message; AppendOutput(message); }, _lifetime.Token);
         History = new(this, _historyCapture);
+        Features.Git.BeforeDiscard = KeepBeforeGitDiscardAsync;
         // The designer's native preview draws above WPF content; it hides while any overlay is open. Another overlay
         // closing must not bring it back over this one.
         Designer.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(Designer.IsOverlayOpen) && History.IsOpen && !Designer.IsOverlayOpen) Designer.IsOverlayOpen = true;
         };
+    }
+
+    /// <summary>
+    /// Git is about to overwrite or remove these files (a discard of files or lines, or a hard reset): their text on disk is
+    /// kept in the local history first, labelled, so the discard can be undone from there. Keeping them never stops the
+    /// discard: when a file cannot be read or the history is slow, Git goes ahead and the status line and Output say so.
+    /// A file whose text is already the newest version in the history (it was just saved) adds nothing and loses nothing.
+    /// </summary>
+    private async Task KeepBeforeGitDiscardAsync(IReadOnlyList<string> paths, CancellationToken cancellationToken)
+    {
+        if (_historyCapture.Recorder is not { } recorder) return;
+        var keeping = recorder.RunAsync(async (store, token) =>
+        {
+            var missed = 0;
+            foreach (var path in paths)
+            {
+                try
+                {
+                    var file = new FileInfo(path);
+                    if (store.RelativePath(path) is null || !file.Exists || file.Length > store.Limits.MaxFileBytes) continue;
+                    var text = Core.Text.TextEncoding.Decode(await File.ReadAllBytesAsync(path, token)).Text;
+                    await store.AddAsync(path, text, LocalHistoryReason.BeforeDiscard, label: "Before Git discard", cancellationToken: token);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { missed++; }
+            }
+            return missed;
+        });
+        string? problem;
+        try { problem = await keeping.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken) is var missed and > 0 ? $"{missed} file(s) could not be read" : null; }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (TimeoutException) { problem = "the local history took too long"; }
+        catch (Exception exception) { problem = exception.Message; }
+        if (problem is null) return;
+        var message = $"Local history kept no copy of some files before the Git discard: {problem}.";
+        Status = message; AppendOutput(message);
     }
 
     /// <summary>
