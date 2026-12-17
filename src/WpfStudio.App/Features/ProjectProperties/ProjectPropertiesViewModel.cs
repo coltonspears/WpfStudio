@@ -19,6 +19,7 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
     private readonly IProjectPropertiesHost _host;
     private readonly IFileDialogService _files;
     private readonly IClipboardService _clipboard;
+    private readonly Func<string, Task<(IReadOnlyList<string> Sdks, IReadOnlyList<string> Packs)>> _readInventory;
     private readonly List<ProjectPropertyRow> _rows = [];
     private ProjectPropertyDocument? _document;
     private LaunchSettingsDocument? _launch;
@@ -30,9 +31,11 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
     private bool _revertingSelection;
     private bool _applying;
 
-    public ProjectPropertiesViewModel(IProjectPropertiesHost host, IFileDialogService files, IClipboardService clipboard)
+    /// <param name="readInventory">The installed SDK versions and .NET Framework targeting packs, for a project folder; by default asked of dotnet and the disk.</param>
+    public ProjectPropertiesViewModel(IProjectPropertiesHost host, IFileDialogService files, IClipboardService clipboard,
+        Func<string, Task<(IReadOnlyList<string> Sdks, IReadOnlyList<string> Packs)>>? readInventory = null)
     {
-        _host = host; _files = files; _clipboard = clipboard;
+        _host = host; _files = files; _clipboard = clipboard; _readInventory = readInventory ?? ReadInventoryAsync;
     }
 
     public static string DebugPage => ProjectPropertyCatalog.DebugPage;
@@ -44,10 +47,10 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
 
     [ObservableProperty] public partial bool IsOpen { get; private set; }
     [ObservableProperty] public partial WorkspaceProject? SelectedProject { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDebugPage), nameof(IsPublishPage), nameof(PageIntro))] public partial string SelectedPage { get; set; } = ProjectPropertyCatalog.ApplicationPage;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsLoaded))] public partial bool IsLoading { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDebugPage), nameof(IsPublishPage), nameof(PageIntro), nameof(ShowsProperties), nameof(ShowsProfiles))] public partial string SelectedPage { get; set; } = ProjectPropertyCatalog.ApplicationPage;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsLoaded), nameof(ShowsProperties), nameof(ShowsProfiles))] public partial bool IsLoading { get; private set; }
     /// <summary>Why the project could not be shown, such as a project file that is not valid XML.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsLoaded))] public partial string LoadError { get; private set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsLoaded), nameof(ShowsProperties), nameof(ShowsProfiles))] public partial string LoadError { get; private set; } = "";
     [ObservableProperty] public partial string Status { get; private set; } = "";
     [ObservableProperty] public partial string ProjectKind { get; private set; } = "";
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ApplyCommand))] public partial bool HasChanges { get; private set; }
@@ -55,13 +58,15 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(DuplicateProfileCommand), nameof(DeleteProfileCommand), nameof(MakeDefaultProfileCommand))]
     public partial LaunchProfileItem? SelectedProfile { get; set; }
     /// <summary>Why launch profiles cannot be edited here: a legacy project, or a launchSettings.json that is not valid JSON.</summary>
-    [ObservableProperty] public partial string LaunchError { get; private set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanEditProfiles))] public partial string LaunchError { get; private set; } = "";
     [ObservableProperty] public partial string LaunchFileNote { get; private set; } = "";
     [ObservableProperty] public partial string PublishConfiguration { get; set; } = "Release";
     partial void OnPublishConfigurationChanged(string value) => NotifyPublish();
 
     public bool IsLoaded => !IsLoading && LoadError.Length == 0 && _document != null;
     public bool IsDebugPage => SelectedPage == ProjectPropertyCatalog.DebugPage;
+    public bool ShowsProperties => IsLoaded && !IsDebugPage;
+    public bool ShowsProfiles => IsLoaded && IsDebugPage;
     public bool IsPublishPage => SelectedPage == ProjectPropertyCatalog.PublishPage;
     public bool CanEditProfiles => LaunchError.Length == 0;
     public string Summary => !HasChanges ? "No changes" : ErrorCount > 0 ? $"{ErrorCount} value{(ErrorCount == 1 ? "" : "s")} to correct before applying" : "Changes are shown for review before they are written";
@@ -166,8 +171,15 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
             _document = null;
             LoadError = $"{project.Name} could not be read: {exception.Message} Fix the project file in the editor, then open its properties again.";
         }
-        finally { if (generation == _loadGeneration) { IsLoading = false; OnPropertyChanged(nameof(IsLoaded)); } }
-        ShowPage(); Recount();
+        finally
+        {
+            if (generation == _loadGeneration)
+            {
+                IsLoading = false;
+                OnPropertyChanged(nameof(IsLoaded)); OnPropertyChanged(nameof(ShowsProperties)); OnPropertyChanged(nameof(ShowsProfiles));
+            }
+        }
+        ShowPage(); Recount(); NotifyPublish();
         FillChoicesAsync(generation, cancel.Token).Forget(Report);
     }
 
@@ -201,7 +213,7 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
     private void ShowPage()
     {
         PageRows.Clear();
-        foreach (var row in _rows.Where(row => row.Descriptor.Page == SelectedPage && row.IsVisible)) PageRows.Add(row);
+        foreach (var row in _rows.Where(row => row.Descriptor.Page == SelectedPage)) PageRows.Add(row);
     }
 
     /// <summary>Lists that depend on what is installed or on the language service, filled in once known so opening stays quick.</summary>
@@ -210,7 +222,7 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
         if (_document == null) return;
         var projectPath = ProjectPath;
         var startup = _host.FindStartupObjectsAsync(projectPath, token);
-        var (sdks, packs) = await (_inventory ??= ReadInventoryAsync(ProjectDirectory));
+        var (sdks, packs) = await (_inventory ??= _readInventory(ProjectDirectory));
         if (generation != _loadGeneration) return;
         if (Row(ProjectPropertyCatalog.FrameworksRow) is { } frameworks)
         {
@@ -247,7 +259,6 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
         if (!isSdkStyle)
         {
             LaunchError = "A .NET Framework project in the legacy format has no launch profiles: Visual Studio keeps its start options in the .csproj.user file.";
-            OnPropertyChanged(nameof(CanEditProfiles));
             return;
         }
         try
@@ -270,7 +281,6 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
             _launch = null;
             LaunchError = @"Properties\launchSettings.json is not valid JSON, so its profiles cannot be edited here: " + exception.Message;
         }
-        OnPropertyChanged(nameof(CanEditProfiles));
     }
 
     private void MarkDefault() { for (var i = 0; i < Profiles.Count; i++) Profiles[i].IsDefault = i == 0; }
@@ -366,11 +376,8 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
 
     private void RowChanged(ProjectPropertyRow row)
     {
-        if (row.Name == ProjectPropertyCatalog.FrameworksRow)
-        {
-            UpdateWindowsRows();
-            if (SelectedPage == ProjectPropertyCatalog.ApplicationPage) ShowPage();
-        }
+        // Rows hide through their own IsVisible, so the list is not rebuilt under a control being typed into.
+        if (row.Name == ProjectPropertyCatalog.FrameworksRow) UpdateWindowsRows();
         if (row.Descriptor.Page == ProjectPropertyCatalog.PublishPage) NotifyPublish();
         Recount();
     }

@@ -53,6 +53,8 @@
             <MenuItem Header="Git changes…" c:Ui.Icon="Git" Command="{Binding OpenGitCommand}" />
             <MenuItem Header="Open containing folder" c:Ui.Icon="FolderOpen" Command="{Binding Explorer.RevealSelectedCommand}" />
             <MenuItem Header="Copy full path" c:Ui.Icon="Link" Command="{Binding Explorer.CopySelectedPathCommand}" />
+            <Separator Visibility="{Binding Explorer.SelectedNode.ProjectPath, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Properties" c:Ui.Icon="Settings" Command="{Binding OpenSelectedProjectPropertiesCommand}" InputGestureText="Alt+Enter" Visibility="{Binding Explorer.SelectedNode.ProjectPath, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
           </ContextMenu>
         </TreeView.ContextMenu>
         <TreeView.ItemContainerStyle>

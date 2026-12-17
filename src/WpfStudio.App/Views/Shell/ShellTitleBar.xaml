@@ -226,6 +226,8 @@
           <MenuItem Header="Run test task" Command="{Binding Tasks.RunTestTaskCommand}" ToolTip="The default task of the test group in tasks.json" />
           <Separator />
           <MenuItem Header="Cancel running operation" c:Ui.Icon="Stop" Command="{Binding CancelOperationCommand}" />
+          <Separator />
+          <MenuItem Header="Project properties…" c:Ui.Icon="Settings" Command="{Binding OpenProjectPropertiesCommand}" ToolTip="Settings and launch profiles of the active document's project, or the startup project" />
         </MenuItem>
         <MenuItem Header="_Debug">
           <MenuItem Header="Start / continue" c:Ui.Icon="Play" Command="{Binding DebugCommand}" InputGestureText="F5" />

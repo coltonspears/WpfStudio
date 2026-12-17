@@ -164,6 +164,5 @@ public sealed partial class ProjectPropertyRow : ObservableObject
     }
 
     [RelayCommand] private void Reset() => Value = OriginalValue;
-    [RelayCommand] private void ClearValue() => Value = "";
     [RelayCommand] private Task BrowseAsync() => _browse?.Invoke(this) ?? Task.CompletedTask;
 }

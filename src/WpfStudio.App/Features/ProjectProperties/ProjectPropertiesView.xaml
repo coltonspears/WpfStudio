@@ -1,0 +1,285 @@
+<UserControl x:Class="WpfStudio.App.Features.ProjectProperties.ProjectPropertiesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:b="clr-namespace:WpfStudio.App.Behaviors"
+             xmlns:pp="clr-namespace:WpfStudio.App.Features.ProjectProperties"
+             xmlns:tasks="clr-namespace:WpfStudio.App.Features.Tasks">
+  <!-- Project properties: the project picker on top, pages on the left, rows of label, control and description on the right.
+       DataContext is ProjectPropertiesViewModel. Laid out like Settings. -->
+  <UserControl.Resources>
+    <Style x:Key="PageTitle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,0,0,4" />
+      <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
+    </Style>
+    <Style x:Key="PageIntro" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Margin" Value="0,0,0,18" />
+    </Style>
+    <Style x:Key="Group" TargetType="Border" BasedOn="{StaticResource Card}">
+      <Setter Property="Padding" Value="16,6,16,6" />
+      <Setter Property="Margin" Value="0,0,0,22" />
+    </Style>
+    <Style x:Key="RowName" TargetType="TextBlock">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style x:Key="RowNote" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="Margin" Value="0,4,0,0" />
+    </Style>
+    <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+      <Setter Property="Margin" Value="0,12,0,4" />
+    </Style>
+    <Style x:Key="NavItem" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+      <Setter Property="Padding" Value="10,8" />
+      <Setter Property="Margin" Value="0,1" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <!-- One property: name and state on the left; the control, what it does, and any note or error on the right. -->
+    <DataTemplate DataType="{x:Type pp:ProjectPropertyRow}">
+      <Grid Margin="0,9" Visibility="{Binding IsVisible, Converter={StaticResource BooleanToVisibility}}">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="210" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <StackPanel Margin="0,4,16,0">
+          <TextBlock Text="{Binding Label}" Style="{StaticResource RowName}" />
+          <TextBlock Text="Changed" FontSize="11" Foreground="{DynamicResource AccentBrush}" Margin="0,2,0,0" Visibility="{Binding IsChanged, Converter={StaticResource BooleanToVisibility}}" />
+        </StackPanel>
+        <StackPanel Grid.Column="1">
+          <ComboBox ItemsSource="{Binding Choices}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Value}" IsEnabled="{Binding IsEditable}"
+                    MinWidth="280" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Label}"
+                    Visibility="{Binding IsChoice, Converter={StaticResource BooleanToVisibility}}" />
+          <DockPanel Visibility="{Binding IsEditableChoice, Converter={StaticResource BooleanToVisibility}}">
+            <ToggleButton x:Name="ChecklistButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="List" Width="26" Height="26" Margin="4,0,0,0"
+                          IsEnabled="{Binding IsEditable}" ToolTip="Choose several target frameworks" AutomationProperties.Name="Choose several target frameworks"
+                          Visibility="{Binding HasFrameworkChecklist, Converter={StaticResource BooleanToVisibility}}" />
+            <Popup IsOpen="{Binding IsChecked, ElementName=ChecklistButton}" PlacementTarget="{Binding ElementName=ChecklistButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+              <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrongBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8" MinWidth="220" MaxHeight="360">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Top" Text="Build for each checked framework" Style="{StaticResource Caption}" Margin="0,0,0,6" />
+                  <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding FrameworkOptions}" Focusable="False">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type pp:FrameworkOption}">
+                          <CheckBox Content="{Binding Name}" IsChecked="{Binding IsChecked}" Margin="0,3" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                </DockPanel>
+              </Border>
+            </Popup>
+            <ComboBox IsEditable="True" ItemsSource="{Binding Suggestions}" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsEditable}"
+                      c:Ui.Placeholder="{Binding Placeholder}" AutomationProperties.Name="{Binding Label}">
+              <ComboBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ComboBox.ItemsPanel>
+            </ComboBox>
+          </DockPanel>
+          <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsEditable}" c:Ui.Placeholder="{Binding Placeholder}" AutomationProperties.Name="{Binding Label}"
+                   Visibility="{Binding IsText, Converter={StaticResource BooleanToVisibility}}" />
+          <CheckBox IsChecked="{Binding IsOn}" IsEnabled="{Binding IsEditable}" Content="On" Margin="0,4,0,0" AutomationProperties.Name="{Binding Label}"
+                    Visibility="{Binding IsToggle, Converter={StaticResource BooleanToVisibility}}" />
+          <DockPanel Visibility="{Binding IsPath, Converter={StaticResource BooleanToVisibility}}">
+            <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Browse…" Command="{Binding BrowseCommand}" IsEnabled="{Binding IsEditable}" Margin="6,0,0,0"
+                    ToolTip="Choose it; it is written relative to the project" />
+            <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsEditable}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="{Binding Placeholder}"
+                     AutomationProperties.Name="{Binding Label}" />
+          </DockPanel>
+          <TextBlock Text="{Binding Description}" Style="{StaticResource RowNote}" />
+          <DockPanel Margin="0,4,0,0" Visibility="{Binding Note, Converter={StaticResource Presence}}">
+            <c:Glyph Kind="Info" Width="13" Height="13" Margin="0,1,6,0" VerticalAlignment="Top" Foreground="{DynamicResource WarningBrush}" />
+            <TextBlock Text="{Binding Note}" Style="{StaticResource Caption}" FontSize="11.5" Foreground="{DynamicResource WarningBrush}" />
+          </DockPanel>
+          <DockPanel Margin="0,4,0,0" Visibility="{Binding Error, Converter={StaticResource Presence}}">
+            <c:Glyph Kind="Error" Width="13" Height="13" Margin="0,1,6,0" VerticalAlignment="Top" Foreground="{DynamicResource DangerBrush}" />
+            <TextBlock Text="{Binding Error}" TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource DangerBrush}" />
+          </DockPanel>
+          <Button Style="{StaticResource QuietButton}" Content="Undo change" Command="{Binding ResetCommand}" HorizontalAlignment="Left" Margin="0,4,0,0" Padding="6,0" MinHeight="22"
+                  Foreground="{DynamicResource AccentBrush}" ToolTip="Back to the value the project file declares"
+                  Visibility="{Binding IsChanged, Converter={StaticResource BooleanToVisibility}}" />
+        </StackPanel>
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <DockPanel>
+    <!-- Header: what is being edited. -->
+    <Border DockPanel.Dock="Top" Padding="24,14,16,12" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseOverlayCommand}" ToolTip="Close (Esc)" AutomationProperties.Name="Close project properties" />
+        <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" c:Ui.Icon="File" Content="Edit project file" Command="{Binding EditProjectFileCommand}" Margin="0,0,8,0"
+                ToolTip="Close this page and open the project file in the editor, for what this page does not change" />
+        <c:Glyph DockPanel.Dock="Left" Kind="Settings" Width="18" Height="18" Margin="0,0,10,0" Foreground="{DynamicResource AccentBrush}" />
+        <TextBlock DockPanel.Dock="Left" Text="Project properties" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" TextOptions.TextFormattingMode="Ideal" />
+        <ComboBox DockPanel.Dock="Left" ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}" DisplayMemberPath="Name" MinWidth="220" Margin="16,0,0,0" VerticalAlignment="Center"
+                  ToolTip="The project whose properties are shown" AutomationProperties.Name="Project" />
+        <TextBlock Text="{Binding ProjectKind}" Style="{StaticResource Caption}" FontSize="12" VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" />
+      </DockPanel>
+    </Border>
+
+    <!-- Footer: nothing is written until Apply, which shows the change first. -->
+    <Border DockPanel.Dock="Bottom" Padding="24,10,16,12" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button Style="{StaticResource QuietButton}" Content="Close" Command="{Binding CloseOverlayCommand}" Margin="0,0,8,0" ToolTip="Close; asks first when there are changes" />
+          <Button Style="{StaticResource AccentButton}" Content="Apply…" Command="{Binding ApplyCommand}" ToolTip="Review the change to the project file and launchSettings.json, then write it" />
+        </StackPanel>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Summary}" Style="{StaticResource Caption}" FontSize="12" />
+          <TextBlock Text="{Binding Status}" Style="{StaticResource Caption}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Visibility="{Binding Status, Converter={StaticResource Presence}}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Page list -->
+    <Border DockPanel.Dock="Left" Width="190" Padding="10,14" Background="{DynamicResource WindowBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
+      <ListBox ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}" ItemContainerStyle="{StaticResource NavItem}" AutomationProperties.Name="Property pages" />
+    </Border>
+
+    <Grid>
+      <TextBlock Text="Reading the project…" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibility}}" />
+      <DockPanel Margin="28,22" VerticalAlignment="Top" Visibility="{Binding LoadError, Converter={StaticResource Presence}}">
+        <c:Glyph DockPanel.Dock="Left" Kind="Error" Width="16" Height="16" Margin="0,1,10,0" VerticalAlignment="Top" Foreground="{DynamicResource DangerBrush}" />
+        <TextBlock Text="{Binding LoadError}" TextWrapping="Wrap" />
+      </DockPanel>
+
+      <!-- Property pages -->
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding ShowsProperties, Converter={StaticResource BooleanToVisibility}}">
+        <StackPanel Margin="28,22,28,24">
+          <TextBlock Text="{Binding SelectedPage}" Style="{StaticResource PageTitle}" />
+          <TextBlock Text="{Binding PageIntro}" Style="{StaticResource PageIntro}" />
+          <Border Style="{StaticResource Group}" Visibility="{Binding PageRows.Count, Converter={StaticResource Presence}}">
+            <ItemsControl ItemsSource="{Binding PageRows}" Focusable="False" AutomationProperties.Name="Properties" />
+          </Border>
+          <TextBlock Text="Nothing on this page applies to this kind of project." Style="{StaticResource Caption}" FontStyle="Italic"
+                     Visibility="{Binding PageRows.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+
+          <!-- Publish now, with the options above, applied or not. -->
+          <StackPanel Visibility="{Binding IsPublishPage, Converter={StaticResource BooleanToVisibility}}">
+            <TextBlock Text="PUBLISH NOW" Style="{StaticResource SectionLabel}" Margin="2,0,0,8" />
+            <Border Style="{StaticResource Group}" Padding="16,12">
+              <StackPanel>
+                <DockPanel>
+                  <TextBlock Text="Configuration" Style="{StaticResource RowName}" VerticalAlignment="Center" Width="210" />
+                  <ComboBox ItemsSource="{Binding PublishConfigurations}" SelectedItem="{Binding PublishConfiguration}" Width="140" HorizontalAlignment="Left" AutomationProperties.Name="Publish configuration" />
+                </DockPanel>
+                <TextBlock Text="Command" Style="{StaticResource FieldLabel}" />
+                <TextBox Text="{Binding PublishCommandLine, Mode=OneWay}" IsReadOnly="True" FontFamily="{StaticResource CodeFont}" TextWrapping="Wrap" AutomationProperties.Name="Publish command" />
+                <TextBlock Text="{Binding PublishProblem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" FontSize="11.5" Margin="0,4,0,0" Visibility="{Binding PublishProblem, Converter={StaticResource Presence}}" />
+                <TextBlock Text="Runs in the Terminal. The options on this page are passed on the command line, so they apply whether or not they were applied to the project file." Style="{StaticResource RowNote}" />
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                  <Button Style="{StaticResource AccentButton}" c:Ui.Icon="Export" Content="Publish" Command="{Binding RunPublishCommand}" Margin="0,0,8,0" ToolTip="Run dotnet publish in the Terminal" />
+                  <Button Style="{StaticResource QuietButton}" c:Ui.Icon="Copy" Content="Copy command" Command="{Binding CopyPublishLineCommand}" ToolTip="Copy the command to run it elsewhere" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Debug: launch profiles -->
+      <DockPanel Margin="28,22,28,16" Visibility="{Binding ShowsProfiles, Converter={StaticResource BooleanToVisibility}}">
+        <StackPanel DockPanel.Dock="Top">
+          <TextBlock Text="Debug" Style="{StaticResource PageTitle}" />
+          <TextBlock Text="{Binding PageIntro}" Style="{StaticResource PageIntro}" Margin="0,0,0,6" />
+          <TextBlock Text="{Binding LaunchFileNote}" Style="{StaticResource Caption}" FontFamily="{StaticResource CodeFont}" Margin="0,0,0,14" Visibility="{Binding LaunchFileNote, Converter={StaticResource Presence}}" />
+          <DockPanel Margin="0,0,0,14" Visibility="{Binding LaunchError, Converter={StaticResource Presence}}">
+            <c:Glyph DockPanel.Dock="Left" Kind="Info" Width="14" Height="14" Margin="0,1,8,0" VerticalAlignment="Top" Foreground="{DynamicResource WarningBrush}" />
+            <TextBlock Text="{Binding LaunchError}" TextWrapping="Wrap" />
+          </DockPanel>
+        </StackPanel>
+        <Grid IsEnabled="{Binding CanEditProfiles}">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="240" />
+            <ColumnDefinition Width="20" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+              <Button Style="{StaticResource IconButton}" c:Ui.Icon="Plus" Command="{Binding AddProfileCommand}" Width="26" Height="26" ToolTip="New profile" AutomationProperties.Name="New profile" />
+              <Button Style="{StaticResource IconButton}" c:Ui.Icon="Copy" Command="{Binding DuplicateProfileCommand}" Width="26" Height="26" ToolTip="Duplicate the selected profile, with all its settings" AutomationProperties.Name="Duplicate profile" />
+              <Button Style="{StaticResource IconButton}" c:Ui.Icon="Pin" Command="{Binding MakeDefaultProfileCommand}" Width="26" Height="26" ToolTip="Use as default: first in the file, so Run and dotnet run start it" AutomationProperties.Name="Use as default profile" />
+              <Button Style="{StaticResource IconButton}" c:Ui.Icon="Trash" Command="{Binding DeleteProfileCommand}" Width="26" Height="26" ToolTip="Delete the selected profile" AutomationProperties.Name="Delete profile" />
+            </StackPanel>
+            <Grid>
+              <ListBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" AutomationProperties.Name="Launch profiles">
+                <ListBox.ItemTemplate>
+                  <DataTemplate DataType="{x:Type pp:LaunchProfileItem}">
+                    <DockPanel>
+                      <c:Glyph DockPanel.Dock="Right" Kind="Error" Width="13" Height="13" Margin="6,0,0,0" Foreground="{DynamicResource DangerBrush}" ToolTip="{Binding Error}" Visibility="{Binding Error, Converter={StaticResource Presence}}" />
+                      <TextBlock DockPanel.Dock="Right" Text="default" FontSize="11" Foreground="{DynamicResource AccentBrush}" Margin="6,0,0,0" VerticalAlignment="Center" Visibility="{Binding IsDefault, Converter={StaticResource BooleanToVisibility}}" />
+                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <TextBlock Text="No profiles. Run starts the project without one; add a profile to pass arguments or environment variables." Style="{StaticResource Caption}" Margin="10" IsHitTestVisible="False"
+                         Visibility="{Binding Profiles.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+            </Grid>
+          </DockPanel>
+
+          <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Visibility="{Binding SelectedProfile, Converter={StaticResource Presence}}">
+            <StackPanel DataContext="{Binding SelectedProfile}" Margin="0,0,4,8">
+              <TextBlock Text="Name" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
+              <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Profile name" />
+              <TextBlock Text="Start" Style="{StaticResource FieldLabel}" />
+              <ComboBox ItemsSource="{Binding CommandNames}" SelectedItem="{Binding CommandName}" Width="200" HorizontalAlignment="Left" AutomationProperties.Name="What the profile starts"
+                        ToolTip="Project: the project's own program. Executable: another program, such as a host that loads this project's output." />
+              <StackPanel Visibility="{Binding IsExecutable, Converter={StaticResource BooleanToVisibility}}">
+                <TextBlock Text="Program" Style="{StaticResource FieldLabel}" />
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Browse…" Margin="6,0,0,0"
+                          Command="{Binding DataContext.BrowseExecutableCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Choose the program to start" />
+                  <TextBox Text="{Binding ExecutablePath, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="C:\Tools\host.exe" AutomationProperties.Name="Program" />
+                </DockPanel>
+              </StackPanel>
+              <TextBlock Text="Command-line arguments" Style="{StaticResource FieldLabel}" />
+              <TextBox Text="{Binding CommandLineArgs, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="Quote an argument that has spaces" AutomationProperties.Name="Command-line arguments" />
+              <TextBlock Text="Working folder" Style="{StaticResource FieldLabel}" />
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Browse…" Margin="6,0,0,0"
+                        Command="{Binding DataContext.BrowseWorkingDirectoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Choose the folder the program starts in" />
+                <TextBox Text="{Binding WorkingDirectory, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="The output folder" AutomationProperties.Name="Working folder" />
+              </DockPanel>
+              <DockPanel Margin="0,14,0,4">
+                <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" c:Ui.Icon="Plus" Content="Add" Command="{Binding AddEnvironmentVariableCommand}" MinHeight="22" Padding="6,0"
+                        ToolTip="Add an environment variable for this profile" AutomationProperties.Name="Add environment variable" />
+                <TextBlock Text="Environment variables" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+              </DockPanel>
+              <ItemsControl ItemsSource="{Binding EnvironmentVariables}" Focusable="False" AutomationProperties.Name="Environment variables">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type tasks:EnvironmentVariableRow}">
+                    <Grid Margin="0,0,0,4">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="3*" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="NAME"
+                               b:Interaction.FocusWhenTrue="{Binding FocusName}" AutomationProperties.Name="Variable name" />
+                      <TextBlock Grid.Column="1" Text="=" Margin="5,0" VerticalAlignment="Center" Foreground="{DynamicResource SubtleBrush}" />
+                      <TextBox Grid.Column="2" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="value" AutomationProperties.Name="Variable value" />
+                      <Button Grid.Column="3" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Width="24" Height="24" Margin="4,0,0,0" ToolTip="Remove this variable" AutomationProperties.Name="Remove variable"
+                              Command="{Binding DataContext.RemoveEnvironmentVariableCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="None; the program inherits the environment it is started from." Style="{StaticResource Caption}" FontStyle="Italic"
+                         Visibility="{Binding EnvironmentVariables.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+              <DockPanel Margin="0,12,0,0" Visibility="{Binding Error, Converter={StaticResource Presence}}">
+                <c:Glyph DockPanel.Dock="Left" Kind="Error" Width="13" Height="13" Margin="0,1,6,0" VerticalAlignment="Top" Foreground="{DynamicResource DangerBrush}" />
+                <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{DynamicResource DangerBrush}" />
+              </DockPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </DockPanel>
+    </Grid>
+  </DockPanel>
+</UserControl>
