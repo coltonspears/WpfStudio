@@ -370,8 +370,8 @@ public partial class PackagesViewModel
             {
                 foreach (var file in written) AppendOutput($"Changed {file.Path}");
                 var result = await _service.RestoreAsync(RestoreTarget(workspace, fallbackTarget, plan), output, token);
-                // A restore stopped by its time limit says so only in the result; everything else was already streamed.
-                if (result.ExitCode == -1) AppendOutput(result.Error);
+                // The output streams in as it comes; a failure whose last words are not there yet (a restore stopped by its time limit) is added.
+                if (result.ExitCode != 0 && result.Display.Trim() is { Length: > 0 } failure && !Output.Contains(failure.Split('\n')[^1].Trim(), StringComparison.Ordinal)) AppendOutput(failure);
                 if (result.ExitCode == 0) Status = done + " Restore completed.";
                 else
                 {

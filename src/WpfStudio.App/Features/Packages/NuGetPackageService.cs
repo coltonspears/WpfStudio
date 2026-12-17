@@ -23,6 +23,7 @@ public sealed partial class NuGetPackageService : INuGetPackageService, IDisposa
     /// <summary>The application's service, which keeps the pane's settings in <paramref name="settings"/>.</summary>
     public NuGetPackageService(PackageSettingsStore settings) : this() => _settings = settings;
     public NuGetPackageService(HttpClient http, IPackageProcessRunner process) : this(http, process, false) { }
+    public NuGetPackageService(HttpClient http, IPackageProcessRunner process, PackageSettingsStore settings) : this(http, process, false) => _settings = settings;
     private NuGetPackageService(HttpClient http, IPackageProcessRunner process, bool ownsHttp)
     { _http = http; _process = process; _ownsHttp = ownsHttp; }
 
