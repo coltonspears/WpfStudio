@@ -122,10 +122,48 @@ public sealed partial class InspectionViewModelTests
         host.Raise(document, XamlDocumentEvent.Saved);
         await WaitForHotReloadAsync(() => model.HotReloadStatus.Contains("not applied", StringComparison.Ordinal));
         Assert.Contains("Enter four numbers or fewer.", model.HotReloadStatus, StringComparison.Ordinal);
-        Assert.Single(edits); // The first instance refused it; the second was not asked.
+        Assert.Equal(2, edits.Count); // Both instances were asked, and both refused it, so it is not recorded as applied.
+        Assert.StartsWith("XAML Hot Reload: 1 change not applied: ", model.HotReloadStatus, StringComparison.Ordinal);
 
         host.Raise(document, XamlDocumentEvent.Saved);
-        await WaitForHotReloadAsync(() => edits.Count == 2);
+        await WaitForHotReloadAsync(() => edits.Count == 4);
+    }
+
+    [Theory]
+    [InlineData("first")]
+    [InlineData("second")]
+    public async Task HotReloadKeepsAValueOneInstanceTookWhenAnotherRefusesItAndRestoresItOnUndo(string refusing)
+    {
+        var (session, host, document, edits) = HotReloadSetup(request => new(request.OperationId, request.Reset ? "Reset" : "Applied",
+            MarginElement(new(request.Revision, request.NodeId), 1)));
+        // The refusing instance's Margin is animated: the agent offers no edit token for it.
+        session.Inspect = request => Task.FromResult(request.NodeId != refusing ? MarginElement(request) : new InspectionElement(request.Revision, request.NodeId,
+            [new("Margin", "System.Windows.FrameworkElement", "PresentationFramework", "System.Windows.Thickness", "4,4,4,4", "Animation", false, true, false,
+                PropertyId: "margin", CanEdit: false, EditUnavailableReason: "The property is animated.")], null, true));
+        await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
+        model.AttachHotReloadHost(host);
+        await model.AttachAsync(session);
+        string taking = refusing == "first" ? "second" : "first";
+
+        document.Content = LaunchXaml.Replace("Margin=\"4\"", "Margin=\"8,2\"", StringComparison.Ordinal);
+        host.Raise(document, XamlDocumentEvent.Saved);
+        await WaitForHotReloadAsync(() => model.HotReloadStatus.Contains("applied", StringComparison.Ordinal));
+        // Whichever instance refuses, the other one is asked and takes the value.
+        var set = Assert.Single(edits);
+        Assert.Equal((taking, false), (set.NodeId, set.Reset));
+        string saved = model.HotReloadStatus;
+        Assert.Equal("XAML Hot Reload: 1 change applied · 1 change not applied: Margin = \"8,2\" on Button \"Save\" (1 of 2 instances): The property is animated.", saved);
+        Assert.Contains(host.Output, line => line == "XAML Hot Reload · MainWindow.xaml: applied Margin = \"8,2\" on Button \"Save\" (1 of 2 instances) · "
+            + "not applied: Margin = \"8,2\" on Button \"Save\" (1 of 2 instances): The property is animated.");
+
+        // Undone: the instance that took the value is restored; the one that refused it has nothing to restore and is not reported.
+        document.Content = LaunchXaml;
+        host.Raise(document, XamlDocumentEvent.Saved);
+        await WaitForHotReloadAsync(() => model.HotReloadStatus != saved);
+        Assert.Equal(2, edits.Count);
+        var reset = edits.Last();
+        Assert.Equal((taking, true), (reset.NodeId, reset.Reset));
+        Assert.Equal("XAML Hot Reload: 1 change applied", model.HotReloadStatus);
     }
 
     [Fact]

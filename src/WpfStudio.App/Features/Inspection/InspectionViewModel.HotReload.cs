@@ -228,15 +228,21 @@ public sealed partial class InspectionViewModel
                         file.Failed.Add($"{change.Describe()}: no running element was built from it, so it shows after a restart");
                         continue;
                     }
+                    // Every instance is asked, even after one refuses: they are separate elements.
+                    int count = Math.Min(targets.Count, MaximumHotReloadInstances), took = 0;
                     string? error = null;
                     foreach (var target in targets.Take(MaximumHotReloadInstances))
                     {
-                        error = await ApplyHotReloadChangeAsync(session, revision, target.Id, change, observed, token);
+                        var refused = await ApplyHotReloadChangeAsync(session, revision, target.Id, change, observed, token);
                         if (!current()) return false;
-                        if (error is not null) break;
+                        if (refused is null) took++; else error ??= refused;
                     }
-                    if (error is null) { document.MarkApplied(change); file.Applied.Add(change.Describe() + (targets.Count > 1 ? $" ({Math.Min(targets.Count, MaximumHotReloadInstances)} instances)" : "")); }
-                    else file.Failed.Add($"{change.Describe()}: {error}");
+                    // A value that reached any instance is recorded, so undoing the edit restores that instance; a restore is recorded only once
+                    // every instance has it, so the next edit asks again for the ones that still hold the value.
+                    bool restore = change.Kind is XamlLiveChangeKind.Reset or XamlLiveChangeKind.Clear;
+                    if (restore ? took == count : took > 0) document.MarkApplied(change);
+                    if (took > 0) file.Applied.Add(change.Describe() + (took < count ? $" ({took} of {count} instances)" : count > 1 ? $" ({count} instances)" : ""));
+                    if (took < count) file.Failed.Add(change.Describe() + (took > 0 ? $" ({count - took} of {count} instances)" : "") + $": {error}");
                 }
             }
             return true;
@@ -262,6 +268,9 @@ public sealed partial class InspectionViewModel
             return matches.Length == 0 ? $"the running {change.ElementType} has no property named {change.Property} that the inspector can see" : $"more than one property is named {change.Property}";
         var property = matches[0];
         bool reset = change.Kind is XamlLiveChangeKind.Reset or XamlLiveChangeKind.Clear;
+        // An instance that never took the value (it refused it, say because the property is animated) holds no override, so there is
+        // nothing to restore. The agent gives such a property no edit token; with a token it answers a reset with "Reset" anyway.
+        if (reset && !property.IsOverridden && (property.PropertyId is null || property.EditToken is null)) return null;
         if (property.PropertyId is null || property.EditToken is null || !reset && !property.CanEdit)
             return property.EditUnavailableReason ?? "this property cannot be changed live";
         var edit = new InspectionPropertyEdit(Guid.NewGuid().ToString("N"), revision, nodeId, property.PropertyId, property.EditToken,
