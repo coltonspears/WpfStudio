@@ -20,7 +20,7 @@ public sealed partial class TestsViewModel
     private CoverageCollection? _coverage;
 
     /// <summary>Runs <paramref name="row"/>'s tests, or every test when there is no row, with coverage. Null when nothing ran.</summary>
-    public Task<CoverageCollection?> RunWithCoverageAsync(TestNode? row) => CoveredAsync(row is null ? () => Everything : () => [KeyOf(row)]);
+    public Task<CoverageCollection?> RunWithCoverageAsync(TestNode? row) => CoveredAsync(row is null ? () => Everything : () => KeysOf(row));
 
     public Task<CoverageCollection?> RunFailedWithCoverageAsync()
     {
