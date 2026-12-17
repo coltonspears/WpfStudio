@@ -214,6 +214,9 @@ public interface IWorkspaceRpc
     Task<RefreshDiskDocumentsResult> RefreshDiskDocumentsAsync(RefreshDiskDocumentsRequest request, CancellationToken cancellationToken);
     Task<XamlCompletionResult> GetXamlCompletionsAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
     Task<IReadOnlyList<SourceLocation>> GetXamlDefinitionAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
+    /// <summary>The solution's dependency-injection registrations, what asks for each service, and missing, captive and circular dependencies.</summary>
+    Task<DiRegistrationReport> FindDiRegistrationsAsync(DiRegistrationRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new DiRegistrationReport(false, [], [], [], [], [], Status: "This language worker cannot list service registrations. Restart the language service."));
     Task<XamlHoverInfo?> GetXamlHoverAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
     Task<IReadOnlyList<XamlCodeAction>> GetXamlCodeActionsAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
     /// <summary>The XAML refactorings that apply at the caret or selection: extract to resource or style, wrap, convert and the like.</summary>
