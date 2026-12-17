@@ -236,6 +236,9 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
             tab.ShowResponse(ApiResponseViewModel.From(response), checks);
             Status = $"{response.StatusCode} {response.ReasonPhrase} in {response.ElapsedMilliseconds:N0} ms · {ApiResponseViewModel.FormatSize(response.Body.LongLength)}"
                 + (checks.Tests.Count > 0 ? " · " + checks.Summary : "");
+            // What tests and captures can point at next: bounded, read off this thread after the response is shown.
+            var received = response;
+            tab.Checks.ShowTargets(await Task.Run(() => ResponseTargets.From(received), CancellationToken.None));
         }
         catch (ApiRequestException exception) { tab.Response = ApiResponseViewModel.Failed(exception.Message); Status = "The request failed: " + exception.Message; }
         catch (OperationCanceledException) when (!_lifetime.IsCancellationRequested) { tab.Response = ApiResponseViewModel.Failed("Cancelled before a response arrived."); Status = "Request cancelled"; }

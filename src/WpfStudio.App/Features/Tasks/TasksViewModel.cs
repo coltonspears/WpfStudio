@@ -319,6 +319,8 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
     {
         Editor.Reset(personal: !HasWorkspace);
         Editor.WorkingDirectories = TaskWorkingDirectories.Choices(_host.VariableContext().WorkspaceFolder, _host.ProjectDirectories);
+        Editor.Commands = TaskFieldChoices.Commands(_all.Select(item => item.Definition));
+        Editor.VariableNames = TaskFieldChoices.VariableNames(_all.Select(item => item.Definition));
         Editor.IsOpen = true;
         _messenger.Send(new ShowToolMessage(Workbenches.Tasks));
     }
