@@ -197,13 +197,6 @@ public sealed partial class ShellViewModel
         return entries;
     }
 
-    private static int LineOf(string text, int offset)
-    {
-        int line = 1;
-        for (int i = text.IndexOf('\n'); i >= 0 && i < offset; i = text.IndexOf('\n', i + 1)) line++;
-        return line;
-    }
-
     /// <summary>The place's line and the one after it, without their indentation, each cut to a readable length.</summary>
     private static string TwoLines(string text, int offset)
     {
