@@ -8,6 +8,14 @@ public static class ReleaseNoteCatalog
 {
     public static IReadOnlyList<ReleaseNote> All { get; } =
     [
+        new("Unreleased", "Images, Markdown, tables and project files",
+        [
+            "PNG, BMP, JPEG, GIF, ICO and TIFF files open in a tab of their own, with zoom, the sizes in an icon and the pages of a scan. The picture follows its file when another program saves it.",
+            "Markdown files show the finished page beside the text. It follows your typing and your scrolling, colours code and opens links to other files. Pictures from the web are not loaded.",
+            "CSV and TSV files open as a table. A double click on a row goes to its line in the text.",
+            "Source, Split and Preview above the file switch between the two, as does Ctrl+Shift+V. Your choice is kept for each of the two kinds.",
+            "Solution files have colours and folding, and project files and the other MSBuild files are treated as the XML they are: colours, folding and Ctrl+/. Right-click the solution in Solution Explorer to edit its file.",
+        ]),
         new("Unreleased", "A list of your tests",
         [
             "View > Tests lists the xUnit, NUnit and MSTest tests of the solution. Run or debug one, a class, a project or all of them, run only those that failed, or the same ones again.",

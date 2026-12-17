@@ -117,6 +117,12 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
                 Assert.Empty(messages.OffThread);
                 return;
             }
+            if (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_FILES_ONLY") == "1")
+            {
+                await VerifyFileTypesAsync(root, data, window, manager, shell);
+                Assert.Empty(bindingErrors.Messages);
+                return;
+            }
             if (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_COMPLETION_ONLY") == "1")
             {
                 await VerifyCompletionPopupAsync(root, window, manager, shell);
@@ -396,6 +402,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             await VerifyCodeAssistAsync(root, window, manager, shell);
             await VerifyCompletionPopupAsync(root, window, manager, shell);
             await VerifyTestsPaneAsync(root, data, window, manager, shell);
+            await VerifyFileTypesAsync(root, data, window, manager, shell);
             Assert.Contains(nameof(WorkspaceChangedMessage), messages.Seen);
             Assert.Contains(nameof(ThemeChangedMessage), messages.Seen);
             await VerifySaveMessagesAsync(data, shell, messages);

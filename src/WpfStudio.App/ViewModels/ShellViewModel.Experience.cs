@@ -19,6 +19,7 @@ public sealed partial class ShellViewModel
 
     private void InitializeExperience()
     {
+        InitializeImages();
         Documents.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasDocuments));
     }
 
@@ -37,7 +38,8 @@ public sealed partial class ShellViewModel
     public string WorkspaceName => Workspace == null ? "" : Path.GetFileNameWithoutExtension(Workspace.Path);
     public string WorkspaceSummary => Workspace == null ? "" : $"{Workspace.Projects.Count} project{(Workspace.Projects.Count == 1 ? "" : "s")} · .NET SDK {Workspace.SdkVersion}";
     public string CommandCenterText => Workspace == null ? "Search files and commands" : WorkspaceName;
-    public bool HasDocuments => Documents.Count > 0;
+    /// <summary>A file is open in any tab, as text or as an image.</summary>
+    public bool HasDocuments => Documents.Count > 0 || Images.Items.Count > 0;
     public bool IsColtonGptReady => Features.Assistant.Settings.HasApiKey;
     private void NotifyWorkspaceSummary()
     {
@@ -84,7 +86,7 @@ public sealed partial class ShellViewModel
         document.RelatedFiles.Clear();
         foreach (var file in related) document.RelatedFiles.Add(new RelatedFile(RelatedFileLocator.RoleFor(path, file), file));
     }
-    private void RefreshAllRelated() { foreach (var document in Documents) RefreshRelated(document); }
+    private void RefreshAllRelated() { foreach (var document in Documents) RefreshRelated(document); Images.RefreshLocations(); }
     private string WorkspaceRoot => Workspace == null ? "" : Path.GetDirectoryName(Path.GetFullPath(Workspace.Path)) ?? "";
     private string RelativeDirectory(string path) => RelatedFileLocator.RelativeDirectory(path, WorkspaceRoot);
 

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Data;
+using WpfStudio.App.Features.Documents;
 using WpfStudio.App.Features.Workbench;
 
 namespace WpfStudio.App.Controls;
@@ -13,15 +14,7 @@ public sealed class FileIconKindConverter : IValueConverter
     public static string KindFor(string? path)
     {
         if (path?.EndsWith("ViewModel.cs", StringComparison.OrdinalIgnoreCase) == true) return "ViewModel";
-        return Path.GetExtension(path ?? "").ToLowerInvariant() switch
-        {
-            ".csproj" or ".sln" or ".slnx" => "Project",
-            ".cs" => "CSharp",
-            ".xaml" => "Xaml",
-            ".sql" => "Sql",
-            ".png" or ".jpg" or ".jpeg" or ".ico" or ".svg" or ".ttf" or ".otf" => "Asset",
-            _ => "File"
-        };
+        return FileTypes.For(path).Icon;
     }
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => KindFor(value as string);
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;

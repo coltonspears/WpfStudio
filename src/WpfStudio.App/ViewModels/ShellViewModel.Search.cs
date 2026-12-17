@@ -14,7 +14,7 @@ namespace WpfStudio.App.ViewModels;
 public sealed partial class ShellViewModel
 {
     internal const int SearchResultLimit = 2000;
-    private static readonly string[] SearchedExtensions = [".cs", ".xaml", ".json", ".xml", ".sql", ".csproj", ".props", ".targets", ".md"];
+    private static readonly string[] SearchedExtensions = [".cs", ".xaml", ".json", ".xml", ".sql", ".csproj", ".sln", ".slnx", ".props", ".targets", ".config", ".md"];
 
     /// <summary>What the results are: "12 references to Count in 3 files".</summary>
     [ObservableProperty] public partial string SearchResultsTitle { get; set; } = "";

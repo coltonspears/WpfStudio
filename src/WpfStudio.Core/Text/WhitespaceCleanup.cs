@@ -10,14 +10,14 @@ public static class WhitespaceCleanup
 {
     /// <summary>
     /// The edits that tidy <paramref name="text"/>, in document order. Markdown keeps trailing spaces, which mean a
-    /// line break there. The final line break matches the file's own line endings.
+    /// line break there, and tables keep theirs, where a trailing tab is an empty cell. The final line break matches the file's own line endings.
     /// </summary>
     public static IReadOnlyList<TextReplacement> Edits(string text, string extension, bool trimTrailingWhitespace, bool ensureFinalNewline)
     {
         var edits = new List<TextReplacement>();
         // Judged after trimming: a last line of only spaces is trimmed away, and the text then already ends in a line break, or is empty.
         var endsWithNewline = text.Length > 0 && text[^1] == '\n';
-        if (trimTrailingWhitespace && !extension.Equals(".md", StringComparison.OrdinalIgnoreCase))
+        if (trimTrailingWhitespace && extension.ToLowerInvariant() is not (".md" or ".markdown" or ".csv" or ".tsv"))
         {
             for (var lineStart = 0; lineStart <= text.Length;)
             {

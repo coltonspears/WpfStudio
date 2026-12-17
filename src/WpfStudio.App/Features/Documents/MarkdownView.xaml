@@ -1,0 +1,93 @@
+<UserControl x:Class="WpfStudio.App.Features.Documents.MarkdownView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{DynamicResource EditorBrush}">
+  <UserControl.Resources>
+    <!-- What MarkdownRenderer builds a page from. -->
+    <Style x:Key="MarkdownParagraph" TargetType="Paragraph">
+      <Setter Property="Margin" Value="0,0,0,12" />
+      <Setter Property="LineHeight" Value="21" />
+    </Style>
+    <Style x:Key="MarkdownTightParagraph" TargetType="Paragraph" BasedOn="{StaticResource MarkdownParagraph}">
+      <Setter Property="Margin" Value="0,0,0,3" />
+    </Style>
+    <Style x:Key="MarkdownHeading3" TargetType="Paragraph">
+      <Setter Property="FontSize" Value="17" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,18,0,8" />
+    </Style>
+    <Style x:Key="MarkdownHeading1" TargetType="Paragraph" BasedOn="{StaticResource MarkdownHeading3}">
+      <Setter Property="FontSize" Value="26" />
+      <Setter Property="Margin" Value="0,14,0,14" />
+      <Setter Property="Padding" Value="0,0,0,7" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+    <Style x:Key="MarkdownHeading2" TargetType="Paragraph" BasedOn="{StaticResource MarkdownHeading1}">
+      <Setter Property="FontSize" Value="21" />
+      <Setter Property="Margin" Value="0,22,0,12" />
+    </Style>
+    <Style x:Key="MarkdownHeading4" TargetType="Paragraph" BasedOn="{StaticResource MarkdownHeading3}"><Setter Property="FontSize" Value="15" /></Style>
+    <Style x:Key="MarkdownHeading5" TargetType="Paragraph" BasedOn="{StaticResource MarkdownHeading3}"><Setter Property="FontSize" Value="14" /></Style>
+    <Style x:Key="MarkdownHeading6" TargetType="Paragraph" BasedOn="{StaticResource MarkdownHeading5}"><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /></Style>
+    <Style x:Key="MarkdownQuote" TargetType="Section">
+      <Setter Property="Margin" Value="0,0,0,12" />
+      <Setter Property="Padding" Value="14,2,0,0" />
+      <Setter Property="BorderThickness" Value="3,0,0,0" />
+      <Setter Property="BorderBrush" Value="{DynamicResource StrongBorderBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+    </Style>
+    <Style x:Key="MarkdownList" TargetType="List">
+      <Setter Property="Margin" Value="0,0,0,12" />
+      <Setter Property="Padding" Value="26,0,0,0" />
+      <Setter Property="MarkerOffset" Value="8" />
+    </Style>
+    <Style x:Key="MarkdownNestedList" TargetType="List" BasedOn="{StaticResource MarkdownList}"><Setter Property="Margin" Value="0,0,0,3" /></Style>
+    <Style x:Key="MarkdownTable" TargetType="Table">
+      <Setter Property="Margin" Value="0,0,0,14" />
+      <Setter Property="CellSpacing" Value="0" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+      <Setter Property="BorderThickness" Value="1,1,0,0" />
+    </Style>
+    <Style x:Key="MarkdownCell" TargetType="TableCell">
+      <Setter Property="Padding" Value="10,5,10,6" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+      <Setter Property="BorderThickness" Value="0,0,1,1" />
+    </Style>
+    <Style x:Key="MarkdownHeaderCell" TargetType="TableCell" BasedOn="{StaticResource MarkdownCell}">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+    </Style>
+    <Style x:Key="MarkdownCodeSpan" TargetType="Run">
+      <Setter Property="FontFamily" Value="{StaticResource CodeFont}" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+    </Style>
+    <Style x:Key="MarkdownLink" TargetType="Hyperlink">
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="TextDecorations" Value="{x:Null}" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="TextDecorations" Value="Underline" /></Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="TextDecorations" Value="Underline" /></Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="MarkdownCodeCard" TargetType="Border">
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style x:Key="MarkdownCodeText" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="{StaticResource CodeFont}" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="LineHeight" Value="18" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="Margin" Value="14,10,14,11" />
+    </Style>
+  </UserControl.Resources>
+  <FlowDocumentScrollViewer x:Name="Viewer" IsToolBarVisible="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" BorderThickness="0" Padding="0"
+                            Background="Transparent" FocusVisualStyle="{x:Null}" AutomationProperties.Name="Preview">
+    <FlowDocument x:Name="Page" FontFamily="{StaticResource UiFont}" FontSize="14" Foreground="{DynamicResource TextBrush}" Background="Transparent" TextAlignment="Left" PagePadding="30,20,30,28" IsHyphenationEnabled="False" />
+  </FlowDocumentScrollViewer>
+</UserControl>

@@ -16,8 +16,13 @@ public sealed partial class ShellViewModel
         if (oldValue is not null) oldValue.State.ContentChanged -= RecordEdit;
         if (newValue is null) return;
         newValue.State.ContentChanged += RecordEdit;
-        _recentFiles.RemoveAll(path => path.Equals(newValue.State.Path, StringComparison.OrdinalIgnoreCase));
-        _recentFiles.Insert(0, newValue.State.Path);
+        RememberRecent(newValue.State.Path);
+    }
+
+    private void RememberRecent(string file)
+    {
+        _recentFiles.RemoveAll(path => path.Equals(file, StringComparison.OrdinalIgnoreCase));
+        _recentFiles.Insert(0, file);
         if (_recentFiles.Count > RecentFileLimit) _recentFiles.RemoveAt(RecentFileLimit);
     }
 
@@ -25,7 +30,7 @@ public sealed partial class ShellViewModel
 
     /// <summary>The files that were in front, the latest first, without the one that is now and those that are gone.</summary>
     private IReadOnlyList<string> RecentFiles() =>
-        _recentFiles.Where(path => !path.Equals(ActiveDocument?.State.Path, StringComparison.OrdinalIgnoreCase) && (_store.Find(path) is not null || File.Exists(path))).ToArray();
+        _recentFiles.Where(path => !path.Equals(ActiveTab?.ContentId, StringComparison.OrdinalIgnoreCase) && (_store.Find(path) is not null || File.Exists(path))).ToArray();
 
     [RelayCommand(AllowConcurrentExecutions = false)] private Task LastEditAsync() => GuardAsync(async () =>
     {

@@ -8,6 +8,7 @@ using WpfStudio.Contracts.Diagnostics;
 using WpfStudio.Core.Documents;
 using WpfStudio.Core.Text;
 using WpfStudio.Core.Threading;
+using WpfStudio.App.Features.Documents;
 using WpfStudio.App.Services;
 using WpfStudio.Workspace.Testing;
 using WpfStudio.Workspace;
@@ -32,7 +33,7 @@ public sealed record CSharpQuickAction(CodeActionEntry Action, IAsyncRelayComman
     public bool IsFix => Action.Kind == "Fix";
 }
 
-public sealed partial class EditorViewModel : ObservableObject, IDisposable
+public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, IDisposable
 {
     private readonly WorkspaceClient _workspace;
     private readonly XamlCompletionService _xaml;
@@ -79,6 +80,12 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
     public DocumentState State { get; }
     /// <summary>The editor settings its surface follows; without any, the surface keeps its defaults.</summary>
     public EditorPreferences? Preferences { get; init; }
+    /// <summary>The rendered view of the text, for the kinds of file that have one.</summary>
+    public DocumentPreviewViewModel? Preview
+    {
+        get;
+        init { field = value; if (value is not null) value.LineRequested += NavigateToLine; }
+    }
     /// <summary>Where this editor and its surface record what a keystroke costs; without one nothing is recorded.</summary>
     public PerfMonitor? Performance { get; init; }
     /// <summary>Experimental member ranking and line suggestions. It decides for itself whether it is on.</summary>
@@ -117,17 +124,11 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
     {
         var name when name.EndsWith(".xaml.cs", StringComparison.OrdinalIgnoreCase) => "Code-behind",
         var name when name.EndsWith("ViewModel.cs", StringComparison.OrdinalIgnoreCase) => "View model",
-        _ => State.Extension switch
-        {
-            ".cs" => "C#", ".xaml" => "XAML", ".csproj" => "Project file", ".sql" => "SQL", ".json" => "JSON",
-            ".xml" or ".props" or ".targets" or ".resx" => "XML", ".md" => "Markdown", _ => "Plain text"
-        }
+        _ => FileType.Label
     };
-    public string LanguageLabel => State.Extension switch
-    {
-        ".cs" => "C#", ".xaml" => "XAML", ".sql" => "SQL", ".json" => "JSON",
-        ".xml" or ".csproj" or ".props" or ".targets" or ".resx" => "XML", ".md" => "Markdown", _ => "Plain text"
-    };
+    public string LanguageLabel => FileType.Language;
+    /// <summary>What kind of file this is: its colours, folding, comments and preview.</summary>
+    public FileType FileType => FileTypes.For(State.Path);
     public string EncodingLabel => State.Encoding.WebName.Equals("utf-8", StringComparison.OrdinalIgnoreCase) ? (State.Encoding.GetPreamble().Length > 0 ? "UTF-8 BOM" : "UTF-8") : State.Encoding.WebName.ToUpperInvariant();
     public event Action? ContextChanged;
     public int SelectionStart { get; private set; }
@@ -208,9 +209,18 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
     public event Action<bool>? FoldingRequested;
     public void SetAllFolded(bool folded) => FoldingRequested?.Invoke(folded);
     [ObservableProperty] public partial string LanguageStatus { get; set; } = "";
-    public void Navigate(int offset) { State.CaretOffset = Math.Clamp(offset, 0, State.Content.Length); NavigationRequested?.Invoke(); }
+    private void NavigateToLine(int line)
+    {
+        var offset = 0;
+        // The line breaks AvalonEdit counts: CR LF, LF or CR.
+        for (var content = State.Content; line > 1 && content.AsSpan(offset).IndexOfAny('\r', '\n') is >= 0 and var end; line--)
+            offset += end + (content[offset + end] == '\r' && offset + end + 1 < content.Length && content[offset + end + 1] == '\n' ? 2 : 1);
+        Navigate(offset);
+    }
+    public void Navigate(int offset) { Preview?.RevealSource(); State.CaretOffset = Math.Clamp(offset, 0, State.Content.Length); NavigationRequested?.Invoke(); }
     public void RestoreSelection(int caret, int start, int length)
     {
+        Preview?.RevealSource();
         start = Math.Clamp(start, 0, State.Content.Length);
         length = Math.Clamp(length, 0, State.Content.Length - start);
         caret = Math.Clamp(caret, 0, State.Content.Length);
@@ -612,6 +622,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        Preview?.Dispose();
         State.ContentChanged -= ContentChanged;
         State.PropertyChanged -= StatePropertyChanged;
         _workspace.SemanticStateChanged -= SemanticStateChanged;

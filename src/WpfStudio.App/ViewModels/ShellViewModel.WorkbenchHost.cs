@@ -70,10 +70,10 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     // ------------------------------------------------------------------ IWorkbenchHost
     string? IWorkbenchHost.WorkspacePath => Workspace?.Path;
     IReadOnlyList<string> IWorkbenchHost.WorkspaceFiles => _allFiles;
-    IReadOnlyList<string> IWorkbenchHost.OpenDocumentPaths => Documents.Select(d => d.State.Path).ToArray();
+    IReadOnlyList<string> IWorkbenchHost.OpenDocumentPaths => OpenTabs.Select(tab => tab.ContentId).ToArray();
     event Action? IWorkbenchHost.DocumentsChanged { add => _documentsChanged += value; remove => _documentsChanged -= value; }
     IReadOnlyDictionary<string, string> IWorkbenchHost.OpenDocumentTexts() => Documents.ToDictionary(d => d.State.Path, d => d.State.Content, StringComparer.OrdinalIgnoreCase);
-    (string Path, int Line)? IWorkbenchHost.ActiveLocation => ActiveDocument is { } active ? (active.State.Path, active.State.CaretLine) : null;
+    (string Path, int Line)? IWorkbenchHost.ActiveLocation => ActiveDocument is { } active ? (active.State.Path, active.State.CaretLine) : Images.Active is { } image ? (image.FilePath, 1) : null;
     string? IWorkbenchHost.SelectedExplorerFile => Explorer.SelectedNode is { Kind: ExplorerNodeKind.File, Path.Length: > 0 } node ? node.Path : null;
     IUserDialogService IWorkbenchHost.Dialogs => _dialogs;
     CancellationToken IWorkbenchHost.Lifetime => _lifetime.Token;
@@ -81,8 +81,11 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     void IWorkbenchHost.ReportStatus(string status) => Status = status;
     Task IWorkbenchHost.NavigateAsync(string path, int line, int column) => NavigateAsync(path, line, column);
     Task IWorkbenchHost.OpenDocumentAsync(string path) => OpenDocumentAsync(path);
-    Task<bool> IWorkbenchHost.CloseDocumentAsync(string path) =>
-        Documents.FirstOrDefault(d => d.State.Path.Equals(path, StringComparison.OrdinalIgnoreCase)) is { } document ? CloseDocumentAsync(document) : Task.FromResult(true);
+    Task<bool> IWorkbenchHost.CloseDocumentAsync(string path)
+    {
+        if (Images.Find(path) is { } image) CloseImage(image);
+        return Documents.FirstOrDefault(d => d.State.Path.Equals(path, StringComparison.OrdinalIgnoreCase)) is { } document ? CloseDocumentAsync(document) : Task.FromResult(true);
+    }
 
     // ------------------------------------------------------------------ ICommandPaletteHost
     IEnumerable<PaletteEntry> ICommandPaletteHost.CommandEntries() => CommandEntries();
@@ -118,6 +121,7 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
         XamlAnalysis.CheckDisk();
         // A commit or checkout in the terminal changes what change margins and blame compare with.
         RefreshEditorGit();
+        Images.RefreshAsync().Forget(ReportBackgroundFault);
     }
     void IExternalChangesHost.SettingChanged() { if (_initialized) SaveSettingsAsync().Forget(ReportBackgroundFault); }
 
@@ -246,6 +250,7 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     ILogger IDocumentSessionHost.Logger => _logger;
     PerfLog IDocumentSessionHost.Performance => _performance;
     Task IDocumentSessionHost.GuardAsync(Func<Task> action) => GuardAsync(action);
+    void IDocumentSessionHost.OpenUrl(string url) => _desktop.OpenUrl(url);
     Task IDocumentSessionHost.ApplyXamlCodeActionAsync(EditorViewModel editor, XamlCodeAction action) => ApplyXamlCodeActionAsync(editor, action);
     Task IDocumentSessionHost.ApplyCSharpCodeActionAsync(EditorViewModel editor, CodeActionEntry action) => ApplyCSharpCodeActionAsync(editor, action);
     void IDocumentSessionHost.ConfigureXamlContext(EditorViewModel editor) => ConfigureXamlContext(editor);
@@ -254,6 +259,7 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     void IDocumentSessionHost.RefreshEditorDiagnostics() => RefreshEditorDiagnostics();
     void IDocumentSessionHost.RefreshRelated(EditorViewModel editor) => RefreshRelated(editor);
     void IDocumentSessionHost.NotifyWelcomeVisibleChanged() => OnPropertyChanged(nameof(IsWelcomeVisible));
+    void IDocumentSessionHost.ActivateRecentTab() => ActivateRecentTab();
     Task IDocumentSessionHost.RefreshWpfAsync() => RefreshWpfAsync();
     void IDocumentSessionHost.TidyBeforeSave(EditorViewModel document) => TidyBeforeSave(document);
 

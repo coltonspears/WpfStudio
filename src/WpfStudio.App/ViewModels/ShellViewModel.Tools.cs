@@ -30,7 +30,7 @@ public sealed partial class ShellViewModel
     partial void OnActiveDocumentChanged(EditorViewModel? value)
     {
         value?.RefreshCountsIfBehind();
-        if (value != null) { ActiveWorkbench = null; _assistantContextDocument = value; }
+        if (value != null) { ActiveWorkbench = null; Images.Active = null; _assistantContextDocument = value; }
         NotifyActiveDocumentChanged();
         UpdateAssistantContext();
     }
@@ -43,6 +43,7 @@ public sealed partial class ShellViewModel
     {
         ActiveWorkbench = name;
         ActiveDocument = null;
+        Images.Active = null;
         // Restored tabs get the same lazy initialization as a menu-opened tab.
         if (name == Workbenches.Git && !_gitToolOpened)
         {

@@ -34,7 +34,7 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
     }
 
     public ObservableCollection<ExplorerNode> Nodes { get; } = [];
-    [ObservableProperty] public partial ExplorerNode? SelectedNode { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(EditFileLabel))] public partial ExplorerNode? SelectedNode { get; set; }
     /// <summary>Shows only files whose name contains this text, with their folders expanded.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsFiltered))] public partial string Filter { get; set; } = "";
     /// <summary>Nests code-behind under its XAML (MainWindow.xaml.cs under MainWindow.xaml) and partial files under their main file.</summary>
@@ -67,8 +67,14 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
     // ------------------------------------------------------------------ Context menu
     [RelayCommand] private Task RevealSelectedAsync() => _host.GuardAsync(() => { if (SelectedNode is { Path.Length: > 0 } node) _desktop.Reveal(node.Path); return Task.CompletedTask; });
     [RelayCommand] private void CopySelectedPath() { if (SelectedNode is { Path.Length: > 0 } node && !_clipboard.TrySetText(node.Path)) _host.ReportStatus("Another application is using the clipboard. Try again."); }
-    /// <summary>Opens the selected node's project file, or the startup project's when nothing is selected.</summary>
-    [RelayCommand] private Task EditProjectAsync() => _host.GuardAsync(async () => { var path = SelectedNode?.ProjectPath ?? _host.StartupProjectPath; if (path != null) await _host.OpenDocumentAsync(path); });
+    /// <summary>What <see cref="EditProjectCommand"/> opens for the selected node.</summary>
+    public string EditFileLabel => SelectedNode?.Kind == ExplorerNodeKind.Solution ? "Edit solution file" : "Edit project file";
+    /// <summary>Opens the solution file on the solution's own node, else the selected node's project file, or the startup project's when nothing is selected.</summary>
+    [RelayCommand] private Task EditProjectAsync() => _host.GuardAsync(async () =>
+    {
+        var path = SelectedNode is { Kind: ExplorerNodeKind.Solution, Path.Length: > 0 } solution ? solution.Path : SelectedNode?.ProjectPath ?? _host.StartupProjectPath;
+        if (path != null) await _host.OpenDocumentAsync(path);
+    });
     [RelayCommand] private void SetStartupProject()
     {
         if (_projects.FirstOrDefault(p => p.ProjectPath == SelectedNode?.ProjectPath) is { } project) _host.SetStartupProject(project);

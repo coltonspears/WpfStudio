@@ -20,17 +20,15 @@ public sealed partial class ShellViewModel
     public Task<bool> CloseWorkspaceAsync() => WorkspaceLifecycle.CloseWorkspaceAsync();
 
     // ------------------------------------------------------------------ Window > close tabs
-    [RelayCommand] private Task CloseAllDocumentsAsync() => GuardAsync(() => CloseDocumentsAsync(Documents.ToArray()));
-    [RelayCommand] private Task CloseOtherDocumentsAsync() => GuardAsync(() => CloseDocumentsAsync(Documents.Where(d => !ReferenceEquals(d, ActiveDocument)).ToArray()));
+    [RelayCommand] private Task CloseAllDocumentsAsync() => GuardAsync(() => DocumentSessions.CloseTabsAsync(OpenTabs));
+    [RelayCommand] private Task CloseOtherDocumentsAsync() => GuardAsync(() => DocumentSessions.CloseTabsAsync(OpenTabs.Where(tab => !ReferenceEquals(tab, ActiveTab)).ToArray()));
     /// <summary>Closes the tabs without unsaved edits, so the ones still open are the ones that need attention.</summary>
-    [RelayCommand] private Task CloseSavedDocumentsAsync() => GuardAsync(() => CloseDocumentsAsync(Documents.Where(d => !d.State.IsDirty).ToArray()));
+    [RelayCommand] private Task CloseSavedDocumentsAsync() => GuardAsync(() => DocumentSessions.CloseTabsAsync(OpenTabs.Where(tab => tab is not EditorViewModel { State.IsDirty: true }).ToArray()));
     [RelayCommand] private Task CloseDocumentsToRightAsync() => GuardAsync(() =>
     {
-        var index = ActiveDocument == null ? -1 : Documents.IndexOf(ActiveDocument);
-        return index < 0 ? Task.CompletedTask : CloseDocumentsAsync(Documents.Skip(index + 1).ToArray());
+        if (ActiveTab is not { } active) return Task.CompletedTask;
+        return DocumentSessions.CloseTabsAsync(OpenTabs.SkipWhile(tab => !ReferenceEquals(tab, active)).Skip(1).ToArray());
     });
-    /// <summary>Closes tabs one at a time; Cancel on a save prompt keeps that tab and the ones after it open.</summary>
-    private Task CloseDocumentsAsync(IReadOnlyList<EditorViewModel> documents) => DocumentSessions.CloseDocumentsAsync(documents);
 
     // ------------------------------------------------------------------ Help > About / What's new / Check for updates
     [ObservableProperty] public partial bool IsAboutOpen { get; set; }

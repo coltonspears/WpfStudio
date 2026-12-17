@@ -5,6 +5,7 @@ using ICSharpCode.AvalonEdit;
 using ICSharpCode.AvalonEdit.Document;
 using ICSharpCode.AvalonEdit.Editing;
 using WpfStudio.App.Controls.Editor;
+using WpfStudio.App.Features.Documents;
 using WpfStudio.App.Services;
 using WpfStudio.App.ViewModels;
 
@@ -139,16 +140,14 @@ public sealed partial class EditorSurface
     }
 
     /// <summary>
-    /// Ctrl+/: comments the touched lines, or uncomments them when every one already is a comment. C# and SQL use line
-    /// comments; XAML and XML wrap the lines in one comment. False in a language without comments this knows how to write.
+    /// Ctrl+/: comments the touched lines, or uncomments them when every one already is a comment. C#, SQL and scripts use
+    /// line comments; XAML, XML and other markup wrap the lines in one comment. False in a language without comments this knows how to write.
     /// </summary>
     internal bool ToggleComment()
     {
         if (IsReadOnly || ViewModel is not { } vm) return false;
-        var extension = vm.State.Extension;
-        if (extension is ".xaml" or ".xml" or ".csproj" or ".props" or ".targets" or ".resx") { ToggleBlockComment("<!--", "-->"); return true; }
-        var marker = extension switch { ".cs" => "//", ".sql" => "--", _ => null };
-        if (marker is null) return false;
+        if (vm.FileType.Comment is not { } marker) return false;
+        if (marker == FileType.MarkupComment) { ToggleBlockComment(marker, "-->"); return true; }
         var (first, last) = TouchedLines();
         var lines = new List<(DocumentLine Line, int Indent)>();
         for (var line = first; line is not null && line.LineNumber <= last.LineNumber; line = line.NextLine)

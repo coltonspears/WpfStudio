@@ -10,9 +10,29 @@
                     xmlns:devops="clr-namespace:WpfStudio.App.Features.DevOps"
                     xmlns:profiling="clr-namespace:WpfStudio.App.Features.Profiling"
                     xmlns:performance="clr-namespace:WpfStudio.App.Features.Performance"
+                    xmlns:documents="clr-namespace:WpfStudio.App.Features.Documents"
                     xmlns:designer="clr-namespace:WpfStudio.App.Features.Designer"
                     xmlns:inspection="clr-namespace:WpfStudio.App.Features.Inspection"
                     xmlns:api="clr-namespace:WpfStudio.App.Features.Api">
+  <api:ChoiceConverter x:Key="PreviewChoice" />
+  <!-- One of the views of a document that has several, small enough for the context bar. -->
+  <Style x:Key="ViewChoice" TargetType="RadioButton" BasedOn="{StaticResource Segment}">
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Border x:Name="Chrome" Background="Transparent" CornerRadius="4" Padding="8,0" Height="20" BorderThickness="1" BorderBrush="Transparent">
+            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /></Trigger>
+            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Chrome" Property="Background" Value="{DynamicResource RaisedBrush}" /><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
   <!-- Editor documents: context bar with breadcrumb, related files and MVVM actions. -->
   <Style x:Key="ContextChip" TargetType="Button" BasedOn="{StaticResource ToolbarButton}">
     <Setter Property="Height" Value="22" />
@@ -26,6 +46,7 @@
   </Style>
   <DataTemplate DataType="{x:Type vm:EditorViewModel}">
     <DockPanel Background="{DynamicResource EditorBrush}">
+      <DockPanel.InputBindings><KeyBinding Key="V" Modifiers="Control+Shift" Command="{Binding Preview.ToggleCommand}" /></DockPanel.InputBindings>
       <Border DockPanel.Dock="Top" Height="30" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,0,8,0">
         <DockPanel>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
@@ -51,6 +72,11 @@
             <Button Style="{StaticResource ContextChip}" c:Ui.Icon="Plus" Content="Property" ToolTip="Insert an [ObservableProperty]" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.InsertProperty}" Visibility="{Binding IsViewModel, Converter={StaticResource BooleanToVisibility}}" />
             <Button Style="{StaticResource ContextChip}" c:Ui.Icon="Plus" Content="Command" ToolTip="Insert a [RelayCommand]" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.InsertCommand}" Visibility="{Binding IsViewModel, Converter={StaticResource BooleanToVisibility}}" />
             <Button Style="{StaticResource ContextChip}" Content="Preview" ToolTip="Open XAML Designer" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.OpenDesigner}" Visibility="{Binding IsXaml, Converter={StaticResource BooleanToVisibility}}" />
+            <StackPanel Orientation="Horizontal" DataContext="{Binding Preview}" Visibility="{Binding Converter={StaticResource Presence}}" ToolTip="Ctrl+Shift+V switches between the text and the preview">
+              <RadioButton Style="{StaticResource ViewChoice}" Content="Source" IsChecked="{Binding Choice, Converter={StaticResource PreviewChoice}, ConverterParameter=Source}" />
+              <RadioButton Style="{StaticResource ViewChoice}" Content="Split" IsChecked="{Binding Choice, Converter={StaticResource PreviewChoice}, ConverterParameter=Split}" />
+              <RadioButton Style="{StaticResource ViewChoice}" Content="Preview" IsChecked="{Binding Choice, Converter={StaticResource PreviewChoice}, ConverterParameter=Preview}" />
+            </StackPanel>
           </StackPanel>
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <TextBlock Text="{Binding Location}" Foreground="{DynamicResource SubtleBrush}" FontSize="11.5" VerticalAlignment="Center" />
@@ -63,10 +89,21 @@
           </StackPanel>
         </DockPanel>
       </Border>
-      <controls:EditorMarkerBar DockPanel.Dock="Right" Editor="{Binding ElementName=Surface}" AutomationProperties.Name="Problems, changes and occurrences in this file" />
-      <controls:EditorSurface x:Name="Surface" ContextMenu="{StaticResource EditorContextMenu}" ViewModel="{Binding}" Background="{DynamicResource EditorBrush}" Foreground="{DynamicResource TextBrush}" LineNumbersForeground="{DynamicResource GutterTextBrush}" FontFamily="Cascadia Code, Cascadia Mono, Consolas" FontSize="13" />
+      <documents:SourcePreviewPanel Mode="{Binding Preview.Mode, FallbackValue=Source}">
+        <DockPanel>
+          <controls:EditorMarkerBar DockPanel.Dock="Right" Editor="{Binding ElementName=Surface}" AutomationProperties.Name="Problems, changes and occurrences in this file" />
+          <controls:EditorSurface x:Name="Surface" ContextMenu="{StaticResource EditorContextMenu}" ViewModel="{Binding}" Background="{DynamicResource EditorBrush}" Foreground="{DynamicResource TextBrush}" LineNumbersForeground="{DynamicResource GutterTextBrush}" FontFamily="Cascadia Code, Cascadia Mono, Consolas" FontSize="13" />
+        </DockPanel>
+        <GridSplitter Width="5" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeBehavior="PreviousAndNext" AutomationProperties.Name="Resize the preview" />
+        <ContentControl Content="{Binding Preview}" Focusable="False">
+          <ContentControl.ContentTemplate>
+            <DataTemplate><documents:DocumentPreviewView Editor="{Binding ElementName=Surface}" /></DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+      </documents:SourcePreviewPanel>
     </DockPanel>
   </DataTemplate>
+  <DataTemplate DataType="{x:Type documents:ImageDocumentViewModel}"><documents:ImageDocumentView /></DataTemplate>
   <!-- Retained panes: DockingBehavior instantiates each once and keeps the view across layout changes. -->
   <DataTemplate DataType="{x:Type packages:PackagesViewModel}"><packages:PackagesPane /></DataTemplate>
   <DataTemplate DataType="{x:Type git:GitViewModel}"><git:GitPane /></DataTemplate>

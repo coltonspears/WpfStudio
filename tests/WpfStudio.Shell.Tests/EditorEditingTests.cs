@@ -173,6 +173,25 @@ public sealed class EditorEditingTests
         Assert.Equal("<Grid>\n    <Button Content=\"Go\" />\n</Grid>", Text(editor));
     });
 
+    [Theory]
+    [InlineData("App.csproj", "<Project>\n  |<PropertyGroup />\n</Project>", "  <!-- <PropertyGroup /> -->\n")]
+    [InlineData("App.sln", "Global\n|EndGlobal\n", "# EndGlobal\n")]
+    [InlineData("build.ps1", "|dotnet build\n", "# dotnet build\n")]
+    public Task CommentingFollowsTheFileType(string name, string source, string commented) => WithEditorAsync(name, source, (editor, _, _) =>
+    {
+        Assert.True(editor.ToggleComment());
+        Assert.Contains(commented, Text(editor), StringComparison.Ordinal);
+        Assert.True(editor.ToggleComment());
+        Assert.Equal(source.Replace("|", ""), Text(editor));
+    });
+
+    [Fact]
+    public Task ATableHasNoComments() => WithEditorAsync("people.csv", "|a,b\n", (editor, _, _) =>
+    {
+        Assert.False(editor.ToggleComment());
+        Assert.Equal("a,b\n", Text(editor));
+    });
+
     [Fact]
     public Task AMemberSnippetGoesAfterTheCaretsMemberWithItsUsing() => WithEditorAsync("OrderViewModel.cs",
         "using System;\n\nnamespace Demo;\n\npublic partial class OrderViewModel\n{\n    public void Load()\n    {\n        Ru|n();\n    }\n}\n", (editor, model, _) =>
