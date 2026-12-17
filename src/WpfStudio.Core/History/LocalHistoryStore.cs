@@ -158,7 +158,7 @@ public sealed class LocalHistoryStore
         {
             await RefreshCoreAsync(cancellationToken).ConfigureAwait(false);
             var entries = LiveEntries().Select(line => line.ToEntry()).Reverse().ToArray();
-            var labels = _lines.Where(line => line.Kind == IndexLine.LabelKind && line.Label is not null).Select(line => new LocalHistoryLabel(line.Label!, line.Time)).Reverse().ToArray();
+            var labels = _lines.Where(line => line.Kind == IndexLine.LabelKind && !line.IsForeign && line.Label is not null).Select(line => new LocalHistoryLabel(line.Label!, line.Time)).Reverse().ToArray();
             return new(entries, labels);
         }
         finally { _gate.Release(); }
@@ -220,15 +220,18 @@ public sealed class LocalHistoryStore
         var cutoff = _time.GetUtcNow() - TimeSpan.FromDays(limits.RetentionDays);
         var live = LiveEntries().ToList();
         var (keep, references, sizeOf) = Plan(limits, live);
-        var labels = _lines.Where(line => line.Kind == IndexLine.LabelKind && line.Time >= cutoff).ToList();
+        var labels = _lines.Where(line => line.Kind == IndexLine.LabelKind && !line.IsForeign && line.Time >= cutoff).ToList();
         var removedEntries = live.Count - keep.Count;
+        // A line this build cannot read, written by a newer one, is kept as it is, and so is the text it names.
+        foreach (var line in _lines.Where(line => line.IsForeign && line.Hash is not null)) references[line.Hash!] = references.GetValueOrDefault(line.Hash!) + 1;
         // Superseded lines, lines of entries removed here and expired labels all go; the rewrite is skipped when nothing would change.
-        var rewritten = _lines.Where(line => line.Kind == IndexLine.EntryKind ? keep.Contains(line) : labels.Contains(line)).ToList();
+        var rewritten = _lines.Where(line => line.IsForeign || (line.Kind == IndexLine.EntryKind ? keep.Contains(line) : labels.Contains(line))).ToList();
         if (rewritten.Count != _lines.Count)
         {
             var generation = NewGeneration();
             var builder = new StringBuilder(JsonSerializer.Serialize(generation, Json)).Append('\n');
-            foreach (var line in rewritten) builder.Append(JsonSerializer.Serialize(line, Json)).Append('\n');
+            // Every line as it was read, so properties a newer build added stay.
+            foreach (var line in rewritten) builder.Append(line.Raw ?? JsonSerializer.Serialize(line, Json)).Append('\n');
             var bytes = Encoding.UTF8.GetBytes(builder.ToString());
             await AtomicFile.WriteAsync(Path.Combine(Folder, IndexFile), bytes, cancellationToken, writeThrough: true).ConfigureAwait(false);
             _lines.Clear(); _lines.AddRange(rewritten); _indexLength = bytes.Length; _generation = generation.Id;
@@ -352,7 +355,7 @@ public sealed class LocalHistoryStore
     private IEnumerable<IndexLine> LiveEntries()
     {
         var superseded = _lines.Where(line => line.Supersedes is not null).Select(line => line.Supersedes!).ToHashSet(StringComparer.Ordinal);
-        return _lines.Where(line => line.Kind == IndexLine.EntryKind && !superseded.Contains(line.Id!));
+        return _lines.Where(line => line.Kind == IndexLine.EntryKind && !line.IsForeign && !superseded.Contains(line.Id!));
     }
 
     // Called with _gate held. Parses only what was appended since the last read, unless another window replaced the file.
@@ -395,15 +398,32 @@ public sealed class LocalHistoryStore
         return await stream.ReadAsync(one, cancellationToken).ConfigureAwait(false) == 1 && one[0] == (byte)'\n';
     }
 
+    /// <summary>
+    /// A line of the index, kept with its text. A JSON object this build cannot read as a version or label, such as a reason or
+    /// kind a newer build added, is kept as foreign: never listed, never pruned, and written back unchanged. Anything else is damage and is skipped.
+    /// </summary>
     private static IndexLine? Parse(string raw)
     {
         if (raw.Length == 0) return null;
+        IndexLine? line;
+        try { line = JsonSerializer.Deserialize<IndexLine>(raw, Json); }
+        catch (JsonException) { line = null; }
+        if (line is not null)
+        {
+            line.Raw = raw;
+            if (line.Kind == IndexLine.GenerationKind) return null;
+            if (line.Kind == IndexLine.LabelKind && line.Label is not null) return line;
+            if (line.Kind == IndexLine.EntryKind && line.Id is not null && line.Path is not null && line.Hash is { Length: 64 } && Enum.IsDefined(line.Reason)) return line;
+        }
         try
         {
-            var line = JsonSerializer.Deserialize<IndexLine>(raw, Json);
-            if (line is null) return null;
-            if (line.Kind == IndexLine.LabelKind) return line.Label is null ? null : line;
-            return line.Kind == IndexLine.EntryKind && line.Id is not null && line.Path is not null && line.Hash is { Length: 64 } && Enum.IsDefined(line.Reason) ? line : null;
+            using var document = JsonDocument.Parse(raw);
+            if (document.RootElement.ValueKind != JsonValueKind.Object) return null;
+            var kind = document.RootElement.TryGetProperty(nameof(IndexLine.Kind), out var k) && k.ValueKind == JsonValueKind.String ? k.GetString() : null;
+            if (kind == IndexLine.GenerationKind) return null;
+            var hash = document.RootElement.TryGetProperty(nameof(IndexLine.Hash), out var h) && h.ValueKind == JsonValueKind.String && h.GetString() is { Length: 64 } value
+                && value.All(char.IsAsciiHexDigit) ? value : null;
+            return new IndexLine { Kind = kind ?? "", Hash = hash, Raw = raw, IsForeign = true };
         }
         catch (JsonException) { return null; }
     }
@@ -491,6 +511,10 @@ public sealed class LocalHistoryStore
         public int? CodePage { get; set; }
         /// <summary>True when the file started with a byte order mark.</summary>
         public bool? Bom { get; set; }
+        /// <summary>The line as it was read from the index; null for a line this window wrote.</summary>
+        [JsonIgnore] public string? Raw { get; set; }
+        /// <summary>A line this build cannot read, from a newer build: kept and written back as it is.</summary>
+        [JsonIgnore] public bool IsForeign { get; set; }
         public LocalHistoryEntry ToEntry() => new(Id!, Path!, Time, Reason, Size, Hash!, Label, Added, Removed, EncodingOf(CodePage, Bom));
     }
 }

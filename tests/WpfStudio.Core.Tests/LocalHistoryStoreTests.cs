@@ -256,6 +256,37 @@ public sealed class LocalHistoryStoreTests
     }
 
     [Fact]
+    public async Task LinesFromANewerBuildSurviveAPruneByThisOne()
+    {
+        var setup = Create();
+        var store = setup.Store(new() { RetentionDays = 7 });
+        var old = await store.AddAsync(setup.File("Old.cs"), "old", LocalHistoryReason.Saved);
+        var time = System.Text.Json.JsonSerializer.Serialize(setup.Time.Now);
+        // A reason this build does not know, naming the same text; a kind it does not know; a version with a property it does not know.
+        string[] newer =
+        [
+            $$"""{"Kind":"entry","Id":"f1","Path":"Old.cs","Time":{{time}},"Reason":"Renamed","Size":3,"Hash":"{{old!.Hash}}","From":"Older.cs"}""",
+            """{"Kind":"note","Text":"from a newer build"}""",
+        ];
+        await File.AppendAllLinesAsync(Path.Combine(store.Folder, "index.jsonl"), newer);
+        setup.Time.Advance(TimeSpan.FromDays(6));
+        var kept = await store.AddAsync(setup.File("Kept.cs"), "kept", LocalHistoryReason.Saved);
+        var known = $$"""{"Kind":"entry","Id":"k2","Path":"Kept.cs","Time":{{System.Text.Json.JsonSerializer.Serialize(setup.Time.Now)}},"Reason":"Saved","Size":4,"Future":{"a":1},"Hash":"{{kept!.Hash}}"}""";
+        await File.AppendAllLinesAsync(Path.Combine(store.Folder, "index.jsonl"), [known]);
+        setup.Time.Advance(TimeSpan.FromDays(2));
+
+        var result = await store.PruneAsync();
+
+        // Only the expired version this build knows goes; its text stays, as the newer line names it.
+        Assert.Equal(1, result.EntriesRemoved);
+        Assert.Equal(0, result.ObjectsRemoved);
+        var index = await File.ReadAllLinesAsync(Path.Combine(store.Folder, "index.jsonl"));
+        Assert.Equal([.. newer, known], index.Skip(1).Where(line => !line.Contains("\"Kind\":\"entry\",\"Id\":\"" + kept.Id, StringComparison.Ordinal)));
+        Assert.Equal(["Kept.cs", "Kept.cs"], (await setup.Store().ReadAsync()).Entries.Select(e => e.Path));
+        Assert.Equal(2, ObjectCount(store));
+    }
+
+    [Fact]
     public async Task PruningKeepsTheNewestVersionsOfAFile()
     {
         var setup = Create();
