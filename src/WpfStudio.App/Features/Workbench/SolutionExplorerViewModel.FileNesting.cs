@@ -42,6 +42,18 @@ public sealed partial class SolutionExplorerViewModel
         _host.ReportStatus(FileNestingModes.Status(mode));
     }
 
+    /// <summary>
+    /// Selects the node of a file, opening the folders and the files it nests under; a filter that hides it is cleared.
+    /// False when the tree does not show the file.
+    /// </summary>
+    public bool Reveal(string path)
+    {
+        if (Patch.Select(path, null)) return true;
+        if (!IsFiltered) return false;
+        Filter = "";
+        return Patch.Select(path, null);
+    }
+
     partial void OnNestingModeChanged(FileNestingMode value)
     {
         if (value != FileNestingMode.Off) _lastNesting = value;

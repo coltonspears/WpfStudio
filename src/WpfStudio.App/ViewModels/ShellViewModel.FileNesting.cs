@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.Input;
+using WpfStudio.App.Features.Workbench;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Projects.FileNesting;
 
@@ -31,8 +32,17 @@ public sealed partial class ShellViewModel
     /// <summary>Opens the command palette on the three ways Solution Explorer can nest files.</summary>
     [RelayCommand] private void ChooseFileNesting() => Palette.OpenCommands("> File nesting: ");
 
+    /// <summary>Finds the active document's file in Solution Explorer, opening the file it nests under, and shows the explorer.</summary>
+    [RelayCommand] private void ShowActiveDocumentInExplorer()
+    {
+        if (ActiveDocument?.State.Path is not { Length: > 0 } path) { Status = "Open a file to find it in Solution Explorer"; return; }
+        if (!Explorer.Reveal(path)) { Status = $"{System.IO.Path.GetFileName(path)} is not in Solution Explorer"; return; }
+        ToolRequested?.Invoke(Workbenches.Explorer);
+    }
+
     private IEnumerable<PaletteEntry> FileNestingCommands()
     {
+        yield return Command("View", "Solution Explorer: show the active document", ShowActiveDocumentInExplorerCommand, icon: "Folder", detail: "Select its file in the tree, opening the folders and files above it");
         yield return Command("View", "Solution Explorer: file nesting…", ChooseFileNestingCommand, icon: "Tree", detail: "Off, as Visual Studio does, or also partial-class files");
         foreach (var mode in FileNestingModes.All)
             yield return Command("View", "File nesting: " + FileNestingModes.Label(mode), Explorer.ChooseNestingCommand, mode, icon: "Tree",
