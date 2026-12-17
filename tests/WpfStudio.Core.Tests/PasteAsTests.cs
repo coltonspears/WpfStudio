@@ -182,6 +182,8 @@ public sealed class PasteAsTests
         Assert.Equal("first\ncopied\nsecond\nthird", line.ApplyTo(document));
         Assert.Equal(16, line.Caret);
         Assert.Equal('o', line.ApplyTo(document)[line.Caret]);
+        // The last line of a document is copied without a line break and still pastes as a line.
+        Assert.Equal("first\nthird\nsecond\nthird", PasteAsInsertion.Paste(document, 0, 0, 6, new("third", now, Shape: ClipboardHistoryShape.WholeLine))!.ApplyTo(document));
         // With a selection, a whole line replaces it like any text.
         Assert.Equal("first\ncopied\n\nthird", PasteAsInsertion.Paste(document, 6, 6, 12, new("copied\n", now, Shape: ClipboardHistoryShape.WholeLine))!.ApplyTo(document));
         // A column copy and a selection do not mix.

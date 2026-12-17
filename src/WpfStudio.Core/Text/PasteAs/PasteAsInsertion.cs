@@ -86,7 +86,8 @@ public static class PasteAsInsertion
         return entry.Shape switch
         {
             // With a selection the editor pastes a whole line over the selection like any text.
-            ClipboardHistoryShape.WholeLine when length == 0 => WholeLine(document, start, text),
+            // The document's last line is copied without a line break; it still goes in as a line of its own.
+            ClipboardHistoryShape.WholeLine when length == 0 => WholeLine(document, start, text.EndsWith('\n') || text.EndsWith('\r') ? text : text + newline),
             ClipboardHistoryShape.Rectangular => length == 0 ? Rectangular(document, start, text, tabSize, newline) : null,
             _ => new([new(start, length, text)], start + text.Length),
         };
