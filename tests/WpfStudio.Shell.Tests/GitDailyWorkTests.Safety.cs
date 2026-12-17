@@ -1,0 +1,209 @@
+using WpfStudio.App.Features.Git;
+using WpfStudio.Core.Git;
+
+namespace WpfStudio.Shell.Tests;
+
+/// <summary>
+/// Work that must never be lost: edits that only reach the disk when open documents are saved, untracked and ignored files a
+/// command would write over, and changes recorded only in a merge commit.
+/// </summary>
+public sealed partial class GitDailyWorkTests
+{
+    [Fact]
+    public async Task HardResetAsksAboutEditsThatOnlyReachTheDiskWhenDocumentsAreSaved()
+    {
+        using var f = await Fixture.CreateAsync();
+        await f.InitialCommitAsync();
+        await File.WriteAllTextAsync(f.File("second.cs"), "second\n");
+        await f.RunAsync("add", "second.cs");
+        await f.RunAsync("commit", "-q", "-m", "Second");
+        var dialogs = new Answers();
+        var seen = new List<string>();
+        // file.cs is clean on disk; the editor holds an unsaved edit that saving writes out.
+        Task<bool> Save(CancellationToken _) { File.WriteAllText(f.File("file.cs"), "unsaved edit\n"); return Task.FromResult(true); }
+        using var model = new GitViewModel(f.Service, new NoDesktop(), Save) { Dialogs = dialogs, BeforeDiscard = (paths, _) => { seen.AddRange(paths); return Task.CompletedTask; } };
+        await model.SetWorkspaceAsync(f.Root);
+        var head = model.CommitHistory.History[0];
+
+        dialogs.Confirmations.Enqueue(true);
+        dialogs.Confirmations.Enqueue(false);
+        await model.CommitHistory.ResetHardCommand.ExecuteAsync(head);
+        Assert.Equal(["Reset main (hard)", "Discard uncommitted changes"], dialogs.Titles);
+        Assert.Contains("file.cs", dialogs.Messages[1]);
+        Assert.Equal("unsaved edit\n", await File.ReadAllTextAsync(f.File("file.cs")));
+        Assert.Empty(seen);
+
+        dialogs.Confirmations.Enqueue(true);
+        dialogs.Confirmations.Enqueue(true);
+        await model.CommitHistory.ResetHardCommand.ExecuteAsync(head);
+        Assert.Equal([f.File("file.cs")], seen);
+    }
+
+    [Fact]
+    public async Task DiscardDescribesWhatIsOnDiskAfterDocumentsAreSaved()
+    {
+        using var f = await Fixture.CreateAsync();
+        await f.InitialCommitAsync();
+        await File.WriteAllTextAsync(f.File("file.cs"), "changed\n");
+        var dialogs = new Answers();
+        Task<bool> Save(CancellationToken _) { File.WriteAllText(f.File("file.cs"), "one\ntwo\nthree\nfour\n"); return Task.FromResult(true); }
+        using var model = new GitViewModel(f.Service, new NoDesktop(), Save) { Dialogs = dialogs };
+        await model.SetWorkspaceAsync(f.Root);
+        dialogs.Confirmations.Enqueue(false);
+        await model.DiscardFileCommand.ExecuteAsync(model.Unstaged.Single());
+        // Four added lines and one removed, as saved; not the one-line change read before saving.
+        Assert.Contains("5 lines changed", dialogs.Messages.Single());
+    }
+
+    [Fact]
+    public async Task HardResetRefusesToWriteOverUntrackedOrIgnoredFiles()
+    {
+        using var f = await Fixture.CreateAsync();
+        await File.WriteAllTextAsync(f.File(".gitignore"), "*.log\n");
+        await File.WriteAllTextAsync(f.File("kept.txt"), "old\n");
+        await File.WriteAllTextAsync(f.File("build.log"), "old log\n");
+        await f.RunAsync("add", ".gitignore", "kept.txt");
+        await f.RunAsync("add", "-f", "build.log");
+        await f.RunAsync("commit", "-q", "-m", "With files");
+        var target = (await f.RunAsync("rev-parse", "HEAD")).Trim();
+        await f.RunAsync("rm", "-q", "--cached", "kept.txt", "build.log");
+        await f.RunAsync("commit", "-q", "-m", "Untrack them");
+        await File.WriteAllTextAsync(f.File("kept.txt"), "new work\n");
+        await File.WriteAllTextAsync(f.File("build.log"), "new log\n");
+
+        var impact = await f.Service.GetResetImpactAsync(f.Root, target);
+        Assert.Equal(["build.log", "kept.txt"], impact.Overwritten.Order(StringComparer.Ordinal));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => f.Service.ResetAsync(f.Root, GitResetMode.Hard, target));
+        Assert.Contains("kept.txt", error.Message);
+        Assert.Equal("new work\n", await File.ReadAllTextAsync(f.File("kept.txt")));
+        Assert.Equal("new log\n", await File.ReadAllTextAsync(f.File("build.log")));
+        // Soft and mixed resets leave working files alone, so they go ahead.
+        await f.Service.ResetAsync(f.Root, GitResetMode.Mixed, target);
+        Assert.Equal("new work\n", await File.ReadAllTextAsync(f.File("kept.txt")));
+    }
+
+    [Fact]
+    public async Task HardResetFromThePaneRefusesBeforeAskingWhenUntrackedFilesWouldBeOverwritten()
+    {
+        using var f = await Fixture.CreateAsync();
+        await f.InitialCommitAsync();
+        await f.RunAsync("rm", "-q", "--cached", "file.cs");
+        await f.RunAsync("commit", "-q", "-m", "Untrack file.cs");
+        await File.WriteAllTextAsync(f.File("file.cs"), "new work\n");
+        var dialogs = new Answers();
+        using var model = new GitViewModel(f.Service, new NoDesktop()) { Dialogs = dialogs };
+        await model.SetWorkspaceAsync(f.Root);
+        dialogs.Confirmations.Enqueue(true);
+        dialogs.Confirmations.Enqueue(true);
+        await model.CommitHistory.ResetHardCommand.ExecuteAsync(model.CommitHistory.History.Single(c => c.Subject == "Initial commit"));
+        Assert.Contains("file.cs", model.Error);
+        Assert.Empty(dialogs.Titles);
+        Assert.Equal("new work\n", await File.ReadAllTextAsync(f.File("file.cs")));
+    }
+
+    // ------------------------------------------------------------------ Neighbouring actions and ignored files
+
+    /// <summary>A repository where branch "side" tracks build.log, which main ignores and has an ignored local copy of.</summary>
+    private static async Task<Fixture> IgnoredObstructionAsync()
+    {
+        var f = await Fixture.CreateAsync();
+        await File.WriteAllTextAsync(f.File(".gitignore"), "*.log\n");
+        await File.WriteAllTextAsync(f.File("file.cs"), "original\n");
+        await f.RunAsync("add", ".gitignore", "file.cs");
+        await f.RunAsync("commit", "-q", "-m", "Initial commit");
+        await f.RunAsync("switch", "-q", "-c", "side");
+        await File.WriteAllTextAsync(f.File("build.log"), "tracked on side\n");
+        await f.RunAsync("add", "-f", "build.log");
+        await f.RunAsync("commit", "-q", "-m", "Track build.log");
+        await f.RunAsync("switch", "-q", "main");
+        await File.WriteAllTextAsync(f.File("build.log"), "my local log\n");
+        return f;
+    }
+
+    [Fact]
+    public async Task SwitchRefusesToWriteOverAnIgnoredFile()
+    {
+        using var f = await IgnoredObstructionAsync();
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => f.Service.SwitchBranchAsync(f.Root, "side"));
+        Assert.Contains("build.log", error.Message);
+        Assert.Equal("my local log\n", await File.ReadAllTextAsync(f.File("build.log")));
+        Assert.Equal("main", (await f.Service.LoadAsync(f.Root)).Branch);
+    }
+
+    [Fact]
+    public async Task MergeRefusesToWriteOverAnIgnoredFile()
+    {
+        using var f = await IgnoredObstructionAsync();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Service.MergeAsync(f.Root, "side"));
+        Assert.Equal("my local log\n", await File.ReadAllTextAsync(f.File("build.log")));
+    }
+
+    [Fact]
+    public async Task CherryPickRefusesToWriteOverAnIgnoredFile()
+    {
+        using var f = await IgnoredObstructionAsync();
+        var side = (await f.RunAsync("rev-parse", "side")).Trim();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Service.CherryPickAsync(f.Root, side, false));
+        Assert.Equal("my local log\n", await File.ReadAllTextAsync(f.File("build.log")));
+    }
+
+    [Fact]
+    public async Task RevertRefusesToWriteOverAnIgnoredFile()
+    {
+        using var f = await Fixture.CreateAsync();
+        await File.WriteAllTextAsync(f.File(".gitignore"), "*.log\n");
+        await File.WriteAllTextAsync(f.File("build.log"), "tracked\n");
+        await f.RunAsync("add", ".gitignore");
+        await f.RunAsync("add", "-f", "build.log");
+        await f.RunAsync("commit", "-q", "-m", "Track build.log");
+        await f.RunAsync("rm", "-q", "build.log");
+        await f.RunAsync("commit", "-q", "-m", "Remove build.log");
+        var removal = (await f.RunAsync("rev-parse", "HEAD")).Trim();
+        await File.WriteAllTextAsync(f.File("build.log"), "my local log\n");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Service.RevertAsync(f.Root, removal, false));
+        Assert.Equal("my local log\n", await File.ReadAllTextAsync(f.File("build.log")));
+    }
+
+    [Fact]
+    public async Task CheckoutOfARemoteBranchAndPullRefuseToWriteOverAnIgnoredFile()
+    {
+        using var f = await IgnoredObstructionAsync();
+        await f.AddRemoteAsync();
+        await f.RunAsync("push", "-q", "origin", "side");
+        await f.RunAsync("fetch", "-q");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Service.CheckoutTrackingAsync(f.Root, "origin/side", "side-copy"));
+        Assert.Equal("my local log\n", await File.ReadAllTextAsync(f.File("build.log")));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Service.CreateBranchAsync(f.Root, "from-side", "side", switchTo: true));
+        Assert.Equal("my local log\n", await File.ReadAllTextAsync(f.File("build.log")));
+
+        // main on the remote moves to side's commit, so pull would bring build.log in.
+        await f.RunAsync("push", "-q", "origin", "side:main");
+        foreach (var mode in new[] { GitPullMode.FastForwardOnly, GitPullMode.Merge, GitPullMode.Rebase })
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => f.Service.PullAsync(f.Root, mode));
+            Assert.Equal("my local log\n", await File.ReadAllTextAsync(f.File("build.log")));
+            Assert.Equal("Initial commit", (await f.RunAsync("log", "-1", "--format=%s")).Trim());
+        }
+    }
+
+    [Fact]
+    public async Task StashWithUntrackedFilesKeepsIgnoredFilesAndApplyNeverWritesOverThem()
+    {
+        using var f = await Fixture.CreateAsync();
+        await File.WriteAllTextAsync(f.File(".gitignore"), "*.log\n");
+        await File.WriteAllTextAsync(f.File("file.cs"), "original\n");
+        await f.RunAsync("add", ".gitignore", "file.cs");
+        await f.RunAsync("commit", "-q", "-m", "Initial commit");
+        await File.WriteAllTextAsync(f.File("build.log"), "ignored\n");
+        await File.WriteAllTextAsync(f.File("new.txt"), "untracked\n");
+        await File.WriteAllTextAsync(f.File("file.cs"), "changed\n");
+        await f.Service.StashAsync(f.Root, null, includeUntracked: true, keepIndex: false);
+        Assert.Equal("ignored\n", await File.ReadAllTextAsync(f.File("build.log")));
+        // An untracked file now where the stash holds one: applying must not replace it.
+        await File.WriteAllTextAsync(f.File("new.txt"), "newer\n");
+        var stash = (await f.Service.LoadAsync(f.Root)).Daily.Stashes.Single();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Service.ApplyStashAsync(f.Root, stash, pop: true));
+        Assert.Equal("newer\n", await File.ReadAllTextAsync(f.File("new.txt")));
+        Assert.Single((await f.Service.LoadAsync(f.Root)).Daily.Stashes);
+    }
+}

@@ -136,7 +136,13 @@ public sealed partial class CommitHistoryViewModel
         return host.MutateAsync($"Reset ({name}) to {target.ShortId}", async token =>
         {
             var root = host.RepositoryRoot!;
+            // A hard reset discards what is on disk, so open documents are saved first and the files it names are read afterwards:
+            // an edit that was only in the editor is then among them, asked about and shown to the before-discard hook.
+            if (mode == GitResetMode.Hard && !await host.SaveOpenDocumentsAsync(token))
+                throw new InvalidOperationException("Save or close the open documents first, so the reset does not overwrite unsaved work.");
             var impact = await service.GetResetImpactAsync(root, target.Id, token);
+            if (mode == GitResetMode.Hard && impact.Overwritten.Count > 0)
+                throw new InvalidOperationException($"A hard reset to {target.ShortId} would write over {impact.Overwritten.Count} file{(impact.Overwritten.Count == 1 ? "" : "s")} Git does not track (untracked or ignored):\n{GitViewModel.ListOf(impact.Overwritten)}\nMove or rename them first.");
             var leaving = impact.Commits.Count == 0
                 ? $"No commits leave {host.Branch}."
                 : $"{impact.Commits.Count}{(impact.Commits.Count >= 50 ? "+" : "")} commit{(impact.Commits.Count == 1 ? "" : "s")} leave {host.Branch}:\n{GitViewModel.ListOf(impact.Commits)}";
@@ -152,9 +158,8 @@ public sealed partial class CommitHistoryViewModel
             if (mode == GitResetMode.Hard)
             {
                 if (impact.ChangedFiles.Count > 0 && !await host.ConfirmAsync("Discard uncommitted changes",
-                        $"A hard reset also discards the uncommitted changes in {impact.ChangedFiles.Count} file{(impact.ChangedFiles.Count == 1 ? "" : "s")}, including unsaved edits in open documents:\n{GitViewModel.ListOf(impact.ChangedFiles)}\n\nGit cannot bring them back. Untracked files are kept."))
+                        $"A hard reset also discards the uncommitted changes in {impact.ChangedFiles.Count} file{(impact.ChangedFiles.Count == 1 ? "" : "s")}, including edits in open documents, which were just saved:\n{GitViewModel.ListOf(impact.ChangedFiles)}\n\nGit cannot bring them back. Untracked and ignored files are kept."))
                     throw new OperationCanceledException();
-                if (!await host.SaveOpenDocumentsAsync(token)) throw new InvalidOperationException("Save or close the open documents first, so the reset does not overwrite unsaved work.");
                 await host.BeforeDiscardAsync([.. impact.ChangedFiles.Select(path => System.IO.Path.GetFullPath(System.IO.Path.Combine(root, path)))], token);
             }
             return await service.ResetAsync(root, mode, target.Id, token);

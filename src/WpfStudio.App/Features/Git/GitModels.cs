@@ -79,7 +79,8 @@ public sealed record GitLastCommit(string Id, string Message, string? PushedTo, 
 /// <summary>What moving the branch to another commit leaves behind, for Reset's confirmation.</summary>
 /// <param name="Commits">Commits on the branch after the target, newest first, as "abc1234 Subject".</param>
 /// <param name="ChangedFiles">Files with uncommitted changes (a hard reset discards them).</param>
-public sealed record GitResetImpact(IReadOnlyList<string> Commits, IReadOnlyList<string> ChangedFiles, string? PushedTo);
+/// <param name="Overwritten">Untracked or ignored files a hard reset would write over or remove, because the target commit tracks them.</param>
+public sealed record GitResetImpact(IReadOnlyList<string> Commits, IReadOnlyList<string> ChangedFiles, string? PushedTo, IReadOnlyList<string> Overwritten);
 
 /// <summary>One choice in a dropdown: the value bound to the view model and the words shown for it.</summary>
 public sealed record GitChoice<T>(T Value, string Text)

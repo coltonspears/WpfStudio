@@ -51,7 +51,7 @@ public sealed partial class GitViewModel
     /// <summary>Discards every change, staged or not, and moves untracked files to the Recycle Bin.</summary>
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanDiscardAll))]
     private Task DiscardAllAsync(CancellationToken cancel) =>
-        DiscardAsync([.. Staged.Concat(Unstaged).GroupBy(change => change.Path, StringComparer.Ordinal).Select(group => (group.First(), true))], cancel);
+        DiscardAsync([.. Staged.Concat(Unstaged).GroupBy(change => change.Path, StringComparer.Ordinal).Select(group => (group.First(), true))], cancel, all: true);
 
     private static IEnumerable<GitChange> Chosen(GitChange change, IList? selected)
     {
@@ -59,21 +59,28 @@ public sealed partial class GitViewModel
         return many is { Count: > 1 } && many.Contains(change) ? many : [change];
     }
 
-    private Task DiscardAsync(IReadOnlyList<(GitChange Change, bool IncludeStaged)> items, CancellationToken cancel)
+    /// <param name="all">Discard every change, including files that only changed when open documents were saved.</param>
+    private Task DiscardAsync(IReadOnlyList<(GitChange Change, bool IncludeStaged)> items, CancellationToken cancel, bool all = false)
     {
-        var label = items.Count == 1 ? "Discard " + items[0].Change.Path : $"Discard {items.Count} files";
+        var label = all ? "Discard all changes" : items.Count == 1 ? "Discard " + items[0].Change.Path : $"Discard {items.Count} files";
         return MutateAsync(label, async token =>
         {
             var root = RepositoryRoot!;
+            // Saved first, so what the question names and counts is what is on disk, unsaved edits included.
+            if (!await ((IGitOperationHost)this).SaveOpenDocumentsAsync(token)) throw new InvalidOperationException("Nothing was discarded because open documents could not be saved.");
+            var current = (await _service.LoadAsync(root, token, historyLimit: 1)).Changes;
+            var chosen = items.ToDictionary(item => item.Change.Path, item => item.IncludeStaged, StringComparer.Ordinal);
+            var fresh = all
+                ? current.Select(change => (change, true)).ToList()
+                : current.Where(change => chosen.ContainsKey(change.Path)).Select(change => (change, chosen[change.Path])).ToList();
             var hasHead = await _service.HasCommitsAsync(root, token);
-            var plan = GitDiscardPlan.Create(items, hasHead);
+            var plan = GitDiscardPlan.Create(fresh, hasHead);
             if (plan.IsEmpty)
                 throw new InvalidOperationException(plan.Refused.Count > 0 ? "Conflicted files are not discarded. Resolve them, or abort the merge." : "There is nothing to discard.");
             var summary = await _service.DescribeDiscardAsync(root, plan, hasHead, RecycleBin.Name, token);
             var names = ListOf(plan.Paths);
-            if (!await ConfirmAsync("Discard changes?", $"Discard {summary}\n\n{names}\n\nOpen documents are saved first, so unsaved edits to these files are discarded too. This cannot be undone from WpfStudio."))
+            if (!await ConfirmAsync("Discard changes?", $"Discard {summary}\n\n{names}\n\nOpen documents were saved first, so their edits to these files are discarded too. This cannot be undone from WpfStudio."))
                 throw new OperationCanceledException();
-            if (!await ((IGitOperationHost)this).SaveOpenDocumentsAsync(token)) throw new InvalidOperationException("Nothing was discarded because open documents could not be saved.");
             await BeforeDiscardAsync(plan.Paths, token);
             var recycled = 0;
             foreach (var path in plan.Recycle)
