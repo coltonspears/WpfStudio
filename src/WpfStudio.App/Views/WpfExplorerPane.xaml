@@ -55,6 +55,7 @@
      </ListBox>
     </DockPanel>
    </TabItem>
+   <TabItem Header="Cleanup" IsSelected="{Binding WpfExplorer.Cleanup.IsSelected}" ToolTip="XAML nobody uses, and StaticResource uses that fail at run time"><wpf:XamlCleanupView xmlns:wpf="clr-namespace:WpfStudio.App.Features.WpfExplorer" DataContext="{Binding WpfExplorer.Cleanup}"/></TabItem>
   </TabControl>
  </DockPanel>
 </UserControl>

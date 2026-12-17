@@ -214,6 +214,7 @@
             <MenuItem Header="Show pack URI" Command="{Binding ShowPackUriCommand}" />
           </MenuItem>
           <MenuItem Header="Refresh WPF index" c:Ui.Icon="Refresh" Command="{Binding RefreshWpfCommand}" />
+          <MenuItem Header="Find unused XAML…" c:Ui.Icon="Search" Command="{Binding FindUnusedXamlCommand}" />
         </MenuItem>
         <MenuItem Header="_Build">
           <MenuItem Header="Build solution" c:Ui.Icon="Build" Command="{Binding BuildCommand}" InputGestureText="Ctrl+Shift+B" />
