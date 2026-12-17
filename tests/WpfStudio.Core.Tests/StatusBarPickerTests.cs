@@ -161,8 +161,6 @@ public sealed class StatusBarPickerTests
         await File.WriteAllBytesAsync(path, legacy);
         var store = new DocumentStore(directory);
         var document = await store.OpenAsync(path);
-        var raised = new List<string?>();
-        document.PropertyChanged += (_, args) => raised.Add(args.PropertyName);
 
         Assert.True(await store.ReopenAsync(document, TextEncodings.Windows1252));
 
@@ -170,7 +168,6 @@ public sealed class StatusBarPickerTests
         Assert.Equal(1252, document.Encoding.CodePage);
         Assert.True(document.EncodingChosen);
         Assert.False(document.IsDirty);
-        Assert.Contains(nameof(DocumentState.Encoding), raised);
         Assert.Equal(legacy, await File.ReadAllBytesAsync(path));
 
         // Save with encoding: the same text, written as UTF-16 with its mark.
@@ -180,6 +177,53 @@ public sealed class StatusBarPickerTests
         Assert.Equal([0xFF, 0xFE], saved[..2]);
         Assert.Equal("Grüe\r\n", Encoding.Unicode.GetString(saved, 2, saved.Length - 2));
         Assert.Equal(1200, document.Encoding.CodePage);
+    }
+
+    [Fact]
+    public async Task ReopenInAnotherEncodingSaysTheEncodingAndTheTextChanged()
+    {
+        // Valid UTF-8, so every machine opens it as UTF-8. A file that is not opens in the machine's own code page, which on
+        // Windows is often the very one chosen here, and then nothing changes.
+        var directory = DirectoryPath();
+        var path = Path.Combine(directory, "Utf8.txt");
+        await File.WriteAllBytesAsync(path, "Grüe\r\n"u8.ToArray());
+        var store = new DocumentStore(directory);
+        var document = await store.OpenAsync(path);
+        Assert.Equal(65001, document.Encoding.CodePage);
+        var raised = new List<string?>();
+        document.PropertyChanged += (_, args) => raised.Add(args.PropertyName);
+
+        Assert.True(await store.ReopenAsync(document, TextEncodings.Windows1252));
+
+        Assert.Equal(1252, document.Encoding.CodePage);
+        Assert.Equal("GrÃ¼e\r\n", document.Content);
+        Assert.Contains(nameof(DocumentState.Encoding), raised);
+        Assert.Contains(nameof(DocumentState.Content), raised);
+        Assert.False(document.IsDirty);
+    }
+
+    [Fact]
+    public async Task ReopenInTheEncodingTheFileOpenedInChangesNothing()
+    {
+        var directory = DirectoryPath();
+        var path = Path.Combine(directory, "Legacy.txt");
+        byte[] legacy = [.. "Gr"u8, 0xFC, .. "e\r\n"u8];
+        await File.WriteAllBytesAsync(path, legacy);
+        var store = new DocumentStore(directory);
+        var document = await store.OpenAsync(path);
+        var opened = document.Encoding;
+        var text = document.Content;
+        var raised = new List<string?>();
+        document.PropertyChanged += (_, args) => raised.Add(args.PropertyName);
+
+        Assert.True(await store.ReopenAsync(document, opened));
+
+        Assert.Equal(opened.CodePage, document.Encoding.CodePage);
+        Assert.Equal(text, document.Content);
+        Assert.DoesNotContain(nameof(DocumentState.Encoding), raised);
+        Assert.DoesNotContain(nameof(DocumentState.Content), raised);
+        Assert.True(document.EncodingChosen);
+        Assert.False(document.IsDirty);
     }
 
     [Fact]
