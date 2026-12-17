@@ -155,8 +155,10 @@ public sealed partial class MockServerViewModel : ObservableObject
     {
         var wasRunning = IsRunning;
         IsRunning = false;
-        await _server.StopAsync();
+        // Said before waiting for the connections to end: the port is free once the stop begins, and a start that
+        // follows at once must not have its own message replaced by this one when the wait is over.
         if (wasRunning) Say(done);
+        await _server.StopAsync();
     }
 
     /// <summary>The open solution's folder changed: a server started while the solution that closed was open is stopped.</summary>
