@@ -534,12 +534,12 @@ Checked in a Linux container with .NET SDK 10.0.405, building with `EnableWindow
 
 | Suite | Result |
 | --- | --- |
-| Workspace, `NavigationBarTests`, `XamlElementPathTests`, `TypeMembersTests` and the existing `SyntaxOutlineTests` | 28 passed, natively |
+| Workspace, `NavigationBarTests`, `XamlElementPathTests`, `TypeMembersTests` and the existing `SyntaxOutlineTests` | 29 passed, natively |
 | Core, `TabsAndLocationsTests` | 7 passed, natively |
 | Shell, `NavigationAndTabsTests` (9 tests) | Compiles; not run, because Shell tests need Windows |
-| App and App.Tests | Compile with 0 warnings and 0 errors; not run |
+| App and App.Tests, including `PeekCardTests` (1 test: the card follows its model after its popup closes and reopens) | Compile with 0 warnings and 0 errors; not run |
 
-What the native tests cover: the type and member lists of nested and partial types, records, top-level statements, `#region` and `#if`, a file with syntax errors and a caret outside every type; members other partial parts and base types declare, from a real compilation; the XAML element path on well-formed, unsaved and broken markup, falling back to the last good tree; which tabs each close command closes around pinned ones; the closed-tab stack; and how recent places merge, shift with edits and are forgotten.
+What the native tests cover: the type and member lists of nested and partial types, of types of one name in different namespaces, records, top-level statements, `#region` and `#if`, a file with syntax errors and a caret outside every type; members other partial parts and base types declare, from a real compilation; the XAML element path on well-formed, unsaved and broken markup, falling back to the last good tree; which tabs each close command closes around pinned ones; the closed-tab stack; and how recent places merge, shift with edits and are forgotten.
 
 Checked by reading: every `StaticResource` and `DynamicResource` key the new XAML and code use exists (`DockBoolVisibility`, `DockPresence`, `BooleanToVisibility`, `ToolbarButton`, `ToolbarToggle`, `IconButton`, and the brushes `EditorBrush`, `RaisedBrush`, `BorderBrush`, `StrongBorderBrush`, `AccentBrush`, `TextBrush`, `MutedBrush`, `SubtleBrush`, `GutterTextBrush`, `EditorSelectionBrush`); every glyph named exists; every binding path is a real property; no binding is two-way to a read-only property; the tab menu binds through the tab's `LayoutItem` (`Model`, `LayoutElement.Root.Manager.DataContext`) as the dock's own tab template does; and the four new shortcuts are bound nowhere else in the window, the editor or a menu access key.
 
@@ -552,7 +552,7 @@ Not validated, to do on Windows:
 - The tab menu on a real tab, the pin glyph, pinned tabs moving before the others in each tab group, and pins coming back when the solution is opened again.
 - **Alt+Shift+T** restoring the scroll position as well as the caret.
 - **Ctrl+Shift+,**: the two lines of code under each place in the palette, and filtering them.
-- The 9 Shell tests.
+- The 9 Shell tests and `PeekCardTests`.
 
 ## Code Assist, experimental and off by default (2026-11-03)
 
