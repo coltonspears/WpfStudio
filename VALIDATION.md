@@ -539,6 +539,9 @@ Not validated:
 - Visual Studio opening a profile saved here, and the SDK honouring a profile's runtime and self-contained settings with `-p:PublishProfile=`.
 - Delete-first against a real earlier publish, a junction inside the folder, and a folder on another drive.
 
+Review of the pull request found these, each fixed with a test that fails without the fix:
+- A successful publish recorded every file left in its folder as its own, so a file the user kept there (say `orders.db`) could be deleted by the next publish with **Delete existing files first**. The folder is now read inside the operation just before the publish, and a file counts as the publish's only when it is new or its size or last write time changed, or an earlier publish wrote it and it is still there (`PublishOwnership`, `PublishOwnershipTests`, 8 cases, 3 failing when every file is owned; and a Shell case, failing against the old dialog). If the folder cannot be read first, nothing new is recorded. The result card now counts the files the publish wrote and says how many others the folder holds.
+
 ## Versions, releases and Check for updates (2026-11-23)
 
 WpfStudio has a version, `Version.props` (0.1.0 to start), which every project under `src/` takes and **Help > About** shows. Three workflows were added: **CI** builds and tests every pull request on `windows-latest`; **Version** raises the version each time a pull request merges into `main` (patch, or minor or major by label); **Release**, run by hand, publishes both portable packages and their SHA-256 hashes as a GitHub release. **Help > Check for updates** opens a new **Updates** page of the About overlay, which offers the newest release, downloads and verifies it, closes WpfStudio after asking about unsaved work, and lets the downloaded package replace the installed files and start it again; a failure undoes every change. See [Versions, releases and updates](docs/releasing.md).

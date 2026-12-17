@@ -270,6 +270,32 @@ public sealed class PublishViewModelTests : IDisposable
         Assert.False(_publish.HasResult);
     }
 
+    [Fact]
+    public async Task AFileAlreadyInTheFolderIsNotRecordedAsThePublishsAndCannotBeDeletedNextTime()
+    {
+        await _publish.OpenAsync(_projectPath);
+        var folder = Path.Combine(_folder, "bin", "Release", "net8.0-windows", "publish");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "orders.db"), "the user's orders");
+        _host.Writes = [("ShopApp.exe", 10)];
+
+        await _publish.PublishCommand.ExecuteAsync(null);
+
+        Assert.True(_publish.Succeeded);
+        Assert.Equal(["ShopApp.exe"], Assert.Single(_host.History).Files);
+        Assert.StartsWith("1 file", _publish.ResultSummary);
+        Assert.Contains("1 file it did not write", _publish.ResultSummary);
+        Assert.Equal(["ShopApp.exe"], _publish.LargestFiles.Select(file => file.Path));
+
+        _publish.DismissResultCommand.Execute(null);
+        _publish.DeleteExistingFiles = true;
+        await _publish.PublishCommand.ExecuteAsync(null);
+
+        Assert.Contains("orders.db", _publish.Error);
+        Assert.True(File.Exists(Path.Combine(folder, "orders.db")));
+        Assert.Single(_host.Runs);
+    }
+
     private static async Task WaitFor(Func<bool> condition)
     {
         var deadline = DateTime.UtcNow.AddSeconds(30);

@@ -1,7 +1,7 @@
 namespace WpfStudio.Core.Projects.Publish;
 
-/// <summary>A file in a publish folder: its path relative to the folder and its size.</summary>
-public sealed record PublishFileInfo(string RelativePath, long Length);
+/// <summary>A file in a publish folder: its path relative to the folder, its size and when it was last written (UTC).</summary>
+public sealed record PublishFileInfo(string RelativePath, long Length, DateTime LastWriteUtc = default);
 
 /// <summary>
 /// What a folder holds, read once: every file below it, and whether anything in it makes deleting unsafe (a <c>.git</c>
@@ -29,7 +29,7 @@ public sealed record PublishFolderListing(string Folder, bool Exists, IReadOnlyL
                 if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint)) { links = true; continue; }
                 var relative = Path.GetRelativePath(folder, entry.FullName);
                 if (entry is DirectoryInfo directory) { directories.Add(relative); pending.Push(directory); }
-                else if (entry is FileInfo file) files.Add(new(relative, file.Length));
+                else if (entry is FileInfo file) files.Add(new(relative, file.Length, file.LastWriteTimeUtc));
                 if (files.Count + directories.Count > limit) { tooLarge = true; break; }
             }
         }

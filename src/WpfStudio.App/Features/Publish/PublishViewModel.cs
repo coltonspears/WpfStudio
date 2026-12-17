@@ -376,11 +376,18 @@ public sealed partial class PublishViewModel : ObservableObject
             if (plan.Files.Count > 0 && !await ConfirmDeleteAsync(plan, cancel)) { Status = "Nothing was deleted or published."; return; }
         }
         var label = $"Publish {facts.Name}" + (profile is null ? "" : $" ({profile.Name})");
+        PublishFolderListing? before = null;
         var request = new PublishRunRequest(facts.ProjectPath, label, arguments, async token =>
         {
-            if (plan is not { Files.Count: > 0 } confirmed) return true;
-            var deleted = await Task.Run(() => PublishFolderSafety.Delete(confirmed, PublishFolderListing.Read(folder)), token);
-            Status = $"Deleted {deleted:N0} old {(deleted == 1 ? "file" : "files")}.";
+            if (plan is { Files.Count: > 0 } confirmed)
+            {
+                var deleted = await Task.Run(() => PublishFolderSafety.Delete(confirmed, PublishFolderListing.Read(folder)), token);
+                Status = $"Deleted {deleted:N0} old {(deleted == 1 ? "file" : "files")}.";
+            }
+            // Read inside the operation, just before the publish starts: afterwards only files that are new or changed since, and
+            // files earlier publishes wrote, count as this publish's. Unreadable, nothing new is counted, so nothing can be deleted later.
+            try { before = await Task.Run(() => PublishFolderListing.Read(folder), token); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException) { before = null; }
             return true;
         });
         IsPublishing = true;
@@ -401,7 +408,7 @@ public sealed partial class PublishViewModel : ObservableObject
             ShowFailure(label, folder, errors.Length > 0 ? "" : $"dotnet publish ended with exit code {result.ExitCode}. The Output pane has its log.", errors);
             return;
         }
-        await ShowSuccessAsync(label, folder, PublishHistoryRecord.KeyOf(facts.ProjectPath, profile?.Name), facts.AssemblyName, history);
+        await ShowSuccessAsync(label, folder, PublishHistoryRecord.KeyOf(facts.ProjectPath, profile?.Name), facts.AssemblyName, history, before);
     }
 
     private static string Describe(WorkspaceDiagnostic diagnostic) =>
@@ -435,24 +442,30 @@ public sealed partial class PublishViewModel : ObservableObject
         Status = "";
     }
 
-    private async Task ShowSuccessAsync(string label, string folder, string key, string assemblyName, IReadOnlyList<PublishHistoryRecord> history)
+    private async Task ShowSuccessAsync(string label, string folder, string key, string assemblyName, IReadOnlyList<PublishHistoryRecord> history, PublishFolderListing? before)
     {
         var listing = await Task.Run(() => PublishFolderListing.Read(folder));
-        var summary = PublishSummary.Of(listing.Files, assemblyName);
+        var output = PublishOwnership.Of(before, listing, PublishHistoryRecord.WrittenTo(history, folder));
+        // The card describes what this publish wrote; without the folder as it was before, it can only describe the whole folder.
+        var summary = PublishSummary.Of(output.Known ? output.Written : listing.Files, assemblyName);
         var previous = history.FirstOrDefault(record => string.Equals(record.Key, key, StringComparison.Ordinal));
         Succeeded = true;
         ResultTitle = label + " succeeded";
         ResultFolder = folder;
-        ResultSummary = listing.Exists ? summary.Describe() : "The folder was not found after publishing.";
+        ResultSummary = !listing.Exists ? "The folder was not found after publishing."
+            : !output.Known ? $"The folder holds {summary.Describe()}. It could not be read before publishing, so this publish's files are not told apart from others there and are not recorded: Delete existing files first will not delete them."
+            : summary.Describe() + " from this publish."
+                + (output.Others.Count > 0 ? $" The folder also holds {output.Others.Count:N0} {(output.Others.Count == 1 ? "file" : "files")} it did not write, which {(output.Others.Count == 1 ? "is" : "are")} left alone." : "");
         ResultExecutable = summary.Executable is { } executable ? "Program: " + executable : "";
-        Comparison = PublishHistoryRecord.Compare(previous, summary) ?? "";
+        Comparison = output.Known ? PublishHistoryRecord.Compare(previous, summary) ?? "" : "";
         LargestFiles = [.. summary.Largest.Select(file => new PublishFileLine(file.RelativePath, PublishSummary.FormatSize(file.Length)))];
         Errors = [];
         HasResult = true;
-        if (listing.Exists && !listing.TooLarge)
+        if (listing.Exists && output.Known)
         {
-            // Kept so the next publish can be compared, and so "Delete existing files first" knows which files a publish wrote.
-            var records = PublishHistoryRecord.With(history, PublishHistoryRecord.Create(key, folder, DateTimeOffset.Now, listing.Files));
+            // Kept so the next publish can be compared, and so "Delete existing files first" knows which files a publish wrote:
+            // only those, never a file that was in the folder before and that the publish did not change.
+            var records = PublishHistoryRecord.With(history, PublishHistoryRecord.Create(key, folder, DateTimeOffset.Now, output.Written));
             try { await _host.SaveHistoryAsync(records); }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { Status = "This publish was not recorded for the next comparison: " + exception.Message; }
         }
