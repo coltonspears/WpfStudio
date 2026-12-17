@@ -90,9 +90,10 @@ public static class ResponseChecks
     private static TestResult Run(ResponseTest test, ApiResponse response, JsonBody body, VariableResolver variables)
     {
         var resolved = new ResponseTest { Enabled = true, Subject = test.Subject, Operator = test.Operator, Target = variables.Resolve(test.Target).Trim(), Expected = variables.Resolve(test.Expected) };
-        var description = ResponseTestRules.Describe(resolved);
-        TestResult Pass(string actual) => new(test, description, true, Shorten(actual), "");
-        TestResult Fail(string actual, string message) => new(test, description, false, Shorten(actual), message);
+        // Evaluated with the values, but described with secret variables as their {{name}}: results are shown and exported.
+        var description = variables.Redact(ResponseTestRules.Describe(resolved));
+        TestResult Pass(string actual) => new(test, description, true, variables.Redact(Shorten(actual)), "");
+        TestResult Fail(string actual, string message) => new(test, description, false, variables.Redact(Shorten(actual)), variables.Redact(message));
         if (!ResponseTestRules.OperatorsFor(test.Subject).Contains(test.Operator))
             return Fail("", $"'{ResponseTestRules.Label(test.Operator, test.Subject)}' cannot be asked of the {ResponseTestRules.Label(test.Subject).ToLowerInvariant()}. Choose another comparison.");
         var expected = resolved.Expected;

@@ -56,7 +56,8 @@ public sealed class RequestSnapshot
         var address = ApiRequestBuilder.ResolveAddress(addressed, collection, variables);
         var method = request.Method.Trim().ToUpperInvariant();
         var headers = request.Headers.Where(row => row.Enabled && row.Key.Trim().Length > 0)
-            .Select(row => new KeyValuePair<string, string>(variables.Resolve(row.Key).Trim(), variables.Resolve(row.Value))).ToList();
+            .Select(row => (Name: variables.Resolve(row.Key).Trim(), row.Value))
+            .Select(row => new KeyValuePair<string, string>(row.Name, includeSecrets ? variables.Resolve(row.Value) : HeaderValue(row.Name, row.Value, variables))).ToList();
         bool Typed(string name) => headers.Exists(header => header.Key.Equals(name, StringComparison.OrdinalIgnoreCase));
         KeyValuePair<string, string>? authHeader = null;
         (string, string)? basic = null;
@@ -102,6 +103,23 @@ public sealed class RequestSnapshot
             TimeoutSeconds = Math.Max(0, request.Settings.TimeoutSeconds),
             SecretsLeftOut = !includeSecrets,
         };
+    }
+
+    /// <summary>
+    /// A typed header's value when secrets are left out. A header that carries a credential (Authorization, a cookie, or
+    /// a name with key, token, secret, password or session in it) keeps a <c>{{variable}}</c> it refers to and its
+    /// scheme, such as Bearer, but not a credential typed in.
+    /// </summary>
+    private static string HeaderValue(string name, string value, VariableResolver variables)
+    {
+        var authorization = name.Equals("Authorization", StringComparison.OrdinalIgnoreCase) || name.Equals("Proxy-Authorization", StringComparison.OrdinalIgnoreCase);
+        if (!authorization && !PostmanScripts.LooksSecret(name) && !name.Contains("auth", StringComparison.OrdinalIgnoreCase)) return variables.Resolve(value);
+        var trimmed = value.Trim();
+        if (ApiImporter.IsReference(trimmed)) return trimmed;
+        var space = trimmed.IndexOf(' ', StringComparison.Ordinal);
+        if (!authorization || space <= 0) return "<credential>";
+        var credential = trimmed[(space + 1)..].Trim();
+        return trimmed[..space] + " " + (credential.Length > 0 && ApiImporter.IsReference(credential) ? credential : "<credential>");
     }
 
     /// <summary>

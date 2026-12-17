@@ -155,6 +155,66 @@ public sealed class TokenSecurityTests : IDisposable
             foreach (var secret in new[] { client, password, access, refresh, captured }) Assert.DoesNotContain(secret, exported, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void CopyAsWithoutCredentialsLeavesTypedCredentialHeadersOut()
+    {
+        var (bearer, key, cookie, proxy) = (TestSecrets.Make("bearer"), TestSecrets.Make("key"), TestSecrets.Make("cookie"), TestSecrets.Make("proxy"));
+        var request = new ApiRequest
+        {
+            Url = "https://api.example.com/items",
+            Headers =
+            [
+                new KeyValue("Authorization", "Bearer " + bearer), new KeyValue("X-Api-Key", key), new KeyValue("Cookie", "session=" + cookie),
+                new KeyValue("Proxy-Authorization", "Basic " + proxy), new KeyValue("X-Auth-Token", "{{token}}"), new KeyValue("Accept", "application/json"),
+            ],
+        };
+        var environment = new ApiEnvironment { Variables = [new KeyValue("token", TestSecrets.Make("variable")) { Secret = true }] };
+
+        foreach (var (target, _) in WpfStudio.Api.Export.RequestSnippets.Targets)
+        {
+            var copied = WpfStudio.Api.Export.RequestSnippets.Generate(target, request, null, environment);
+            foreach (var secret in new[] { bearer, key, cookie, proxy, environment.Variables[0].Value }) Assert.DoesNotContain(secret, copied, StringComparison.Ordinal);
+            Assert.Contains("application/json", copied, StringComparison.Ordinal);
+            Assert.Contains("{{token}}", copied, StringComparison.Ordinal);
+        }
+
+        var snapshot = RequestSnapshot.Create(request, null, environment, includeSecrets: false);
+        Assert.Equal("Bearer <credential>", snapshot.Headers.Single(header => header.Key == "Authorization").Value);
+        Assert.Contains(bearer, WpfStudio.Api.Export.RequestSnippets.Generate(WpfStudio.Api.Export.SnippetTarget.CurlBash, request, null, environment, includeSecrets: true), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TestResultsAndRunReportsDoNotSpellOutSecretVariables()
+    {
+        var secret = TestSecrets.Make("expected");
+        var response = new ApiResponse { StatusCode = 200, Text = $$"""{"token":"other","echo":"{{secret}}"}""", Body = System.Text.Encoding.UTF8.GetBytes($$"""{"token":"other","echo":"{{secret}}"}"""), IsJson = true };
+        var request = new ApiRequest
+        {
+            Name = "Check",
+            Tests =
+            [
+                new ResponseTest { Subject = TestSubject.JsonValue, Target = "$.token", Operator = TestOperator.Equals, Expected = "{{secretValue}}" },
+                new ResponseTest { Subject = TestSubject.JsonValue, Target = "$.echo", Operator = TestOperator.Equals, Expected = "{{secretValue}}" },
+                new ResponseTest { Subject = TestSubject.Body, Operator = TestOperator.Contains, Expected = "{{plain}}" },
+                new ResponseTest { Subject = TestSubject.JsonValue, Target = "$.token", Operator = TestOperator.Equals, Expected = "{{jwt}}" },
+            ],
+        };
+        // A long secret is cut short in messages; what is left of it must not show either.
+        var jwt = string.Concat(Enumerable.Repeat(TestSecrets.Make("jwt"), 20));
+        var variables = new VariableResolver([new KeyValue("plain", "other")], [new KeyValue("secretValue", secret) { Secret = true }, new KeyValue("jwt", jwt) { Secret = true }]);
+
+        var outcome = ResponseChecks.Evaluate(request, response, variables);
+
+        Assert.Equal([false, true, true, false], outcome.Tests.Select(test => test.Passed));
+        Assert.All(outcome.Tests, test => Assert.DoesNotContain(jwt[..32], test.Description + test.Message + test.Actual, StringComparison.Ordinal));
+        Assert.Contains("{{secretValue}}", outcome.Tests[0].Description, StringComparison.Ordinal);
+        Assert.Contains("other", outcome.Tests[2].Description, StringComparison.Ordinal);
+        var report = new RunReport { Collection = "Secrets", Planned = 1 };
+        report.Results.Add(new RequestRunResult { Name = "Check", Method = "GET", Url = "https://example.com", StatusCode = 200, Tests = outcome.Tests });
+        foreach (var text in outcome.Tests.SelectMany(test => new[] { test.Description, test.Message, test.Actual }).Append(RunReportExporter.ToJson(report)).Append(RunReportExporter.ToJUnitXml(report)))
+            Assert.DoesNotContain(secret, text, StringComparison.Ordinal);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
