@@ -264,4 +264,26 @@ public sealed partial class GitDailyWorkTests
         Assert.Equal("newer\n", await File.ReadAllTextAsync(f.File("new.txt")));
         Assert.Single((await f.Service.LoadAsync(f.Root)).Daily.Stashes);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DiscardOfAStagedDeletionRecyclesTheFileRecreatedAtItsPath(bool all)
+    {
+        using var f = await Fixture.CreateAsync();
+        await f.InitialCommitAsync();
+        await f.RunAsync("rm", "-q", "file.cs");
+        await File.WriteAllTextAsync(f.File("file.cs"), "new work\n");   // staged "D" and untracked "??" at the same path
+        var dialogs = new Answers();
+        var bin = new FolderRecycleBin(Path.Combine(f.Container, "recycled"));
+        using var model = new GitViewModel(f.Service, new NoDesktop(), _ => Task.FromResult(true)) { Dialogs = dialogs, RecycleBin = bin };
+        await model.SetWorkspaceAsync(f.Root);
+        dialogs.Confirmations.Enqueue(true);
+        if (all) await model.DiscardAllCommand.ExecuteAsync(null);
+        else await model.DiscardStagedFileCommand.ExecuteAsync(model.Staged.Single());
+        Assert.Equal("", model.Error);
+        Assert.Contains("untracked file will be moved to the test bin", dialogs.Messages.Single());
+        Assert.Equal([f.File("file.cs")], bin.Recycled);
+        Assert.Equal("original\n", await File.ReadAllTextAsync(f.File("file.cs")));
+    }
 }

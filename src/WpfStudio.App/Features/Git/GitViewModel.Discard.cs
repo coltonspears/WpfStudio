@@ -51,7 +51,7 @@ public sealed partial class GitViewModel
     /// <summary>Discards every change, staged or not, and moves untracked files to the Recycle Bin.</summary>
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanDiscardAll))]
     private Task DiscardAllAsync(CancellationToken cancel) =>
-        DiscardAsync([.. Staged.Concat(Unstaged).GroupBy(change => change.Path, StringComparer.Ordinal).Select(group => (group.First(), true))], cancel, all: true);
+        DiscardAsync([.. Staged.Concat(Unstaged).Select(change => (change, true))], cancel, all: true);
 
     private static IEnumerable<GitChange> Chosen(GitChange change, IList? selected)
     {
@@ -69,7 +69,8 @@ public sealed partial class GitViewModel
             // Saved first, so what the question names and counts is what is on disk, unsaved edits included.
             if (!await ((IGitOperationHost)this).SaveOpenDocumentsAsync(token)) throw new InvalidOperationException("Nothing was discarded because open documents could not be saved.");
             var current = (await _service.LoadAsync(root, token, historyLimit: 1)).Changes;
-            var chosen = items.ToDictionary(item => item.Change.Path, item => item.IncludeStaged, StringComparer.Ordinal);
+            // Every entry at a chosen path is taken, so a file re-created over a staged deletion ("D" and "??") is recycled, not overwritten.
+            var chosen = items.GroupBy(item => item.Change.Path, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.Any(item => item.IncludeStaged), StringComparer.Ordinal);
             var fresh = all
                 ? current.Select(change => (change, true)).ToList()
                 : current.Where(change => chosen.ContainsKey(change.Path)).Select(change => (change, chosen[change.Path])).ToList();
