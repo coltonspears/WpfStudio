@@ -133,6 +133,18 @@ public sealed class RegexWorkbenchCodeTests
         Assert.Equal("_2fa", RegexWorkbenchCodeWriter.Identifier("2fa"));
     }
 
+    [Fact]
+    public void TheUsingDirectiveGoesAfterTheFilesUsingsOnceOnly()
+    {
+        const string file = "// header\r\nusing System;\r\nusing IO = System.IO;\r\n\r\nnamespace A;\r\nusing (var x = y) { }";
+        var (offset, text) = RegexWorkbenchCodeWriter.UsingInsertion(file, "\r\n")!.Value;
+        Assert.Equal(file.IndexOf("\r\n\r\nnamespace", StringComparison.Ordinal) + 2, offset);
+        Assert.Equal("using System.Text.RegularExpressions;\r\n", text);
+        Assert.Equal((0, "using System.Text.RegularExpressions;\n\n"), RegexWorkbenchCodeWriter.UsingInsertion("namespace A;\nclass B { }", "\n"));
+        Assert.Equal((13, "\nusing System.Text.RegularExpressions;"), RegexWorkbenchCodeWriter.UsingInsertion("using System;", "\n"));
+        Assert.Null(RegexWorkbenchCodeWriter.UsingInsertion("global using System.Text.RegularExpressions;\n", "\n"));
+    }
+
     // ------------------------------------------------------------------ Option rules
 
     [Fact]

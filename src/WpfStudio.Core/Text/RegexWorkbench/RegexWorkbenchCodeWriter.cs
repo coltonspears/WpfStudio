@@ -121,6 +121,30 @@ public static class RegexWorkbenchCodeWriter
         return builder.Append('"').ToString();
     }
 
+    private const string UsingDirective = "using System.Text.RegularExpressions;";
+
+    /// <summary>
+    /// Where to add <c>using System.Text.RegularExpressions;</c> so inserted code compiles: after the last using at the top of
+    /// the file (past comments and blank lines), or at its start. Null when the file already has it, global or not.
+    /// </summary>
+    public static (int Offset, string Text)? UsingInsertion(string text, string newline)
+    {
+        if (text.Contains(UsingDirective, StringComparison.Ordinal)) return null;
+        var lastUsingEnd = -1;
+        for (var lineStart = 0; lineStart < text.Length;)
+        {
+            var lineEnd = text.IndexOf('\n', lineStart);
+            var next = lineEnd < 0 ? text.Length : lineEnd + 1;
+            var line = text[lineStart..(lineEnd < 0 ? text.Length : lineEnd)].Trim();
+            if (line.StartsWith("using ", StringComparison.Ordinal) && line.EndsWith(';') && !line.Contains('(', StringComparison.Ordinal)) lastUsingEnd = next;
+            else if (!(line.Length == 0 || line.StartsWith("//", StringComparison.Ordinal) || line.StartsWith("/*", StringComparison.Ordinal)
+                || line.StartsWith('*') || line.StartsWith('#'))) break;
+            lineStart = next;
+        }
+        if (lastUsingEnd < 0) return (0, UsingDirective + newline + newline);
+        return lastUsingEnd == text.Length && !text.EndsWith('\n') ? (lastUsingEnd, newline + UsingDirective) : (lastUsingEnd, UsingDirective + newline);
+    }
+
     /// <summary>
     /// The code to insert at a caret whose line starts with <paramref name="indentation"/>: every line after the first gets the
     /// same indentation, so a multi-line raw string keeps its content (its indentation is measured from its closing quotes).
