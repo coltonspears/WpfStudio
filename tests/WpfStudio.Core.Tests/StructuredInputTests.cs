@@ -176,4 +176,49 @@ public sealed class StructuredInputTests
         Assert.Empty(SqlServerChoices.ParseLocalDbInfo("LocalDB is not supported on this platform."));
         Assert.Equal(SqlServerChoices.MaximumLocalDbInstances, SqlServerChoices.ParseLocalDbInfo(string.Join("\n", Enumerable.Range(0, 80).Select(i => "Instance" + i))).Count);
     }
+
+    [Fact]
+    public void ProviderTextIsEditedEntryByEntryAndKeepsWhatWasTyped()
+    {
+        const string typed = "MyCompany-Orders:0xF:5;System.Net.Http, Custom::3";
+        Assert.Equal(["MyCompany-Orders:0xF:5", "System.Net.Http", "Custom::3"], EventProviderChoices.Entries(typed));
+        Assert.Equal("System.Net.Http", EventProviderChoices.Find(typed, "system.net.http"));
+        Assert.Null(EventProviderChoices.Find(typed, "System.Net"));
+        Assert.Empty(EventProviderChoices.Entries("  "));
+
+        var logging = EventProviderChoices.WellKnown.Single(choice => choice.Name == "Microsoft-Extensions-Logging");
+        string added = EventProviderChoices.Set(typed, logging.Name, EventProviderChoices.Entry(logging, 3));
+        Assert.Equal("MyCompany-Orders:0xF:5, System.Net.Http, Custom::3, Microsoft-Extensions-Logging:0x4:3", added);
+        Assert.Equal("MyCompany-Orders:0xF:5, System.Net.Http::2", EventProviderChoices.Set("MyCompany-Orders:0xF:5 System.Net.Http", "System.Net.Http", EventProviderChoices.WithLevel("System.Net.Http", 2)));
+        Assert.Equal("MyCompany-Orders:0xF:5, Custom::3", EventProviderChoices.Set(typed, "System.Net.Http", null));
+        Assert.Equal("", EventProviderChoices.Set("", "System.Net.Http", null));
+        // Every entry the checklist writes is read back the same way.
+        foreach (var choice in EventProviderChoices.WellKnown)
+            foreach (var level in EventProviderChoices.Levels)
+            {
+                string text = EventProviderChoices.Set(typed, choice.Name, EventProviderChoices.Entry(choice, level.Value));
+                Assert.Equal(level.Value, EventProviderChoices.LevelOf(EventProviderChoices.Find(text, choice.Name)!));
+                Assert.Equal(text, EventProviderChoices.Set(text, choice.Name, EventProviderChoices.Find(text, choice.Name)));
+            }
+    }
+
+    [Theory]
+    [InlineData("Name", null)]
+    [InlineData("Name:0x1", null)]
+    [InlineData("Name::", null)]
+    [InlineData("Name:0x1:4", 4)]
+    [InlineData("Name::verbose", 5)]
+    [InlineData("Name::Warning", 3)]
+    [InlineData("Name::9", null)]
+    [InlineData("Name::loud", null)]
+    [InlineData("Name:0x1:2:FilterSpecs=x", 2)]
+    public void ProviderLevelsAreReadAsTheProfilerReadsThem(string entry, int? level) => Assert.Equal(level, EventProviderChoices.LevelOf(entry));
+
+    [Fact]
+    public void ChoosingALevelKeepsTypedKeywordsAndArguments()
+    {
+        Assert.Equal("Name:0xF:2:FilterSpecs=x", EventProviderChoices.WithLevel("Name:0xF:5:FilterSpecs=x", 2));
+        Assert.Equal("Name::4", EventProviderChoices.WithLevel("Name", 4));
+        Assert.Equal("Name:0x1:4", EventProviderChoices.WithLevel("Name:0x1", 4));
+    }
 }
