@@ -407,15 +407,41 @@ public sealed class McpIdeToolsTests
         try
         {
             File.WriteAllText(Path.Combine(outside, "secret.txt"), "not the solution's");
-            Directory.CreateSymbolicLink(Path.Combine(ide.Folder, "linked"), outside);
-            File.CreateSymbolicLink(Path.Combine(ide.Folder, "secret.txt"), Path.Combine(outside, "secret.txt"));
-            Directory.CreateSymbolicLink(Path.Combine(ide.Folder, "inside"), Path.Combine(ide.Folder, "src"));
+            LinkFolder(Path.Combine(ide.Folder, "linked"), outside);
+            bool fileLinked = TryLinkFile(Path.Combine(ide.Folder, "secret.txt"), Path.Combine(outside, "secret.txt"));
+            LinkFolder(Path.Combine(ide.Folder, "inside"), Path.Combine(ide.Folder, "src"));
             await using var test = await McpTestServer.StartAsync(ide.Providers());
             var agent = await test.ConnectAsync();
             Assert.Contains("is a link that leads to", await agent.FailAsync("editor_read", new { path = "linked/secret.txt" }));
-            Assert.Contains("is a link that leads to", await agent.FailAsync("editor_read", new { path = "secret.txt" }));
+            if (fileLinked) Assert.Contains("is a link that leads to", await agent.FailAsync("editor_read", new { path = "secret.txt" }));
             Assert.Equal("disk", (await agent.CallAsync("editor_read", new { path = "inside/Shop/Cart.cs" })).Str("source"));
         }
         finally { Directory.Delete(outside, true); }
+    }
+
+    /// <summary>
+    /// A folder link. Windows lets only an elevated process, or any process in Developer Mode, make a symbolic link, but lets
+    /// everyone make a junction, which is also the link an ordinary user is most likely to have in a solution folder.
+    /// </summary>
+    private static void LinkFolder(string link, string target)
+    {
+        try { Directory.CreateSymbolicLink(link, target); }
+        catch (Exception ex) when (OperatingSystem.IsWindows() && ex is IOException or UnauthorizedAccessException)
+        {
+            using var made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"")
+            {
+                CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+            })!;
+            string said = made.StandardError.ReadToEnd() + made.StandardOutput.ReadToEnd();
+            made.WaitForExit();
+            Assert.True(made.ExitCode == 0, said);
+        }
+    }
+
+    /// <summary>A file link, where this process may make one: Windows has no junction for files. False where it may not.</summary>
+    private static bool TryLinkFile(string link, string target)
+    {
+        try { File.CreateSymbolicLink(link, target); return true; }
+        catch (Exception ex) when (OperatingSystem.IsWindows() && ex is IOException or UnauthorizedAccessException) { return false; }
     }
 }
