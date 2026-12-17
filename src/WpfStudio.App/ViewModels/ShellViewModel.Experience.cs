@@ -195,6 +195,7 @@ public sealed partial class ShellViewModel
             yield return Command("File", "Save as solution filter…", SaveSolutionFilterCommand, icon: "Save", detail: "A .slnf of the loaded projects, for Visual Studio or to open here");
         }
         yield return Command("Build", "Restore packages", RestoreCommand, icon: "Package");
+        yield return Command("Tests", "Run affected tests", Tests.RunAffectedCommand, shortcut: "Ctrl+Alt+T", icon: "Diff", detail: "Only the tests your changes can affect, worked out from what they use");
         yield return Command("Build", "Cancel running operation", CancelOperationCommand, icon: "Stop");
         yield return Command("Build", "Project properties…", OpenSelectedProjectPropertiesCommand, shortcut: "Alt+Enter", icon: "Settings", detail: "Target framework, build options, versions, publish options and launch profiles");
         yield return Command("Debug", "Start debugging", DebugCommand, shortcut: "F5", icon: "Play");
