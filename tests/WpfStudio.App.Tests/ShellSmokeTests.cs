@@ -865,7 +865,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         await shell.OpenDocumentAsync(view);
         var editor = shell.ActiveDocument!;
         await editor.RefreshAnalysisAsync();
-        var issue = Assert.Single(editor.Diagnostics);
+        var issue = Assert.Single(WithoutAccessibility(editor.Diagnostics));
         Assert.StartsWith("XAMLNAME", issue.Id);
         Assert.Equal("CustmerName", markup.Substring(issue.Start, issue.Length));
         editor.Navigate(issue.Start + 4);
@@ -885,7 +885,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         Assert.Equal(corrected, editor.State.Content);
         Assert.Equal(markup, await File.ReadAllTextAsync(view));
         await editor.RefreshAnalysisAsync();
-        Assert.Empty(editor.Diagnostics);
+        Assert.Empty(WithoutAccessibility(editor.Diagnostics));
         int reference = corrected.IndexOf("ElementName=CustomerName", StringComparison.Ordinal) + "ElementName=".Length;
         var hover = await editor.HoverAsync(reference + 2);
         Assert.NotNull(hover);
@@ -904,8 +904,15 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         // before awaiting an explicit analysis, just as the editor dispatcher does.
         await Idle();
         await editor.RefreshAnalysisAsync();
-        Assert.StartsWith("XAMLNAME", Assert.Single(editor.Diagnostics).Id);
+        Assert.StartsWith("XAMLNAME", Assert.Single(WithoutAccessibility(editor.Diagnostics)).Id);
     }
+
+    /// <summary>
+    /// Everything but the accessibility checker's suggestions, for steps about other features: the fixture's unlabelled text boxes draw
+    /// them, and they have tests of their own.
+    /// </summary>
+    private static IEnumerable<WpfStudio.Contracts.WorkspaceDiagnostic> WithoutAccessibility(IEnumerable<WpfStudio.Contracts.WorkspaceDiagnostic> diagnostics) =>
+        diagnostics.Where(diagnostic => !WpfStudio.Core.Accessibility.AccessibilityRules.IsAccessibilityDiagnostic(diagnostic.Id));
 
     private static async Task VerifyXamlNameRefactoringAsync(string root, string data, MainWindow window, ShellViewModel shell, TestDialogs dialogs)
     {
