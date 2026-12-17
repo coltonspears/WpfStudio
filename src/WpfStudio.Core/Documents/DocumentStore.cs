@@ -100,12 +100,15 @@ public sealed class DocumentStore
         var (text, encoding) = TextEncoding.Decode(bytes, document.Encoding);
         return (text, Hash(bytes), encoding);
     }
+    /// <summary>Raised just before a reload replaces the editor text with the disk text (the second argument), while the document still holds the old.</summary>
+    public event Action<DocumentState, string>? Reloading;
     public async Task ReloadAsync(DocumentState document, CancellationToken cancellationToken = default)
     {
         var version = document.Version;
         var bytes = await ReadSharedAsync(document.Path, cancellationToken);
         var (content, encoding) = TextEncoding.Decode(bytes, document.Encoding);
         if (document.Version != version) throw new InvalidOperationException("The document was edited while reloading. Retry the reload.");
+        Reloading?.Invoke(document, content);
         document.Encoding = encoding;
         document.Content = content;
         document.MarkSaved(Hash(bytes));

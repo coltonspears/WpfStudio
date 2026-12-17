@@ -11,6 +11,8 @@ public sealed class WorkspaceEditTransaction
     private readonly Stack<IReadOnlyList<AppliedChange>> _undo = new();
     public WorkspaceEditTransaction(DocumentStore store) => _store = store;
     public bool CanUndo => _undo.Count != 0;
+    /// <summary>Raised once the edit is checked, just before it changes the buffers: the changes to files that exist, with their text before.</summary>
+    public event Action<IReadOnlyList<FileChange>>? Applying;
     public async Task<IReadOnlyList<FileChange>> PrepareAsync(WorkspaceEditResult result, CancellationToken token = default)
     {
         var changes = new List<FileChange>();
@@ -58,6 +60,7 @@ public sealed class WorkspaceEditTransaction
         }
         if (canApply is not null && !canApply())
             throw new InvalidOperationException("The context for this reviewed edit changed. Recompute the edit.");
+        Applying?.Invoke(resolved.Where(item => item.Document is not null && item.Change.Before != item.Change.After).Select(item => item.Change).ToArray());
         var applied = new List<AppliedChange>();
         foreach (var item in resolved)
         {

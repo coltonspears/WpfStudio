@@ -1,0 +1,123 @@
+using System.Threading.Channels;
+using WpfStudio.Core.Text;
+
+namespace WpfStudio.Core.History;
+
+/// <summary>
+/// Puts versions into a <see cref="LocalHistoryStore"/> one at a time on a background task, so whoever offers a version
+/// (a save, a reload, a refactoring) only queues it and never waits for the disk or sees its failure. A failure is
+/// reported once, and again only after a write has succeeded in between. Pruning runs on the same queue, every
+/// <see cref="PruneEvery"/> versions and whenever <see cref="PruneSoon"/> asks.
+/// </summary>
+public sealed class LocalHistoryRecorder : IAsyncDisposable
+{
+    public const int PruneEvery = 100;
+    private readonly Channel<Func<CancellationToken, Task>> _queue = Channel.CreateUnbounded<Func<CancellationToken, Task>>(new() { SingleReader = true });
+    private readonly CancellationTokenSource _stop = new();
+    private readonly Action<Exception> _reportFailure;
+    private readonly Task _worker;
+    private int _sincePrune;
+    private bool _failing;
+
+    public LocalHistoryRecorder(LocalHistoryStore store, Action<Exception> reportFailure)
+    {
+        Store = store;
+        _reportFailure = reportFailure;
+        _worker = Task.Run(RunAsync);
+    }
+
+    public LocalHistoryStore Store { get; }
+
+    /// <summary>Queues <paramref name="text"/> as the newest version of <paramref name="path"/>.</summary>
+    public void Record(string path, string text, LocalHistoryReason reason, string? label = null, bool coalesce = false)
+    {
+        if (Store.RelativePath(path) is not { } relative || LocalHistoryRules.IsExcluded(relative)) return;
+        Enqueue(async token => { await Store.AddAsync(path, text, reason, label, coalesce, token).ConfigureAwait(false); AfterWrite(); });
+    }
+
+    /// <summary>Queues the file's text as it is on disk when the queue reaches it; nothing when it is missing or too large.</summary>
+    public void RecordFromDisk(string path, LocalHistoryReason reason, bool coalesce = false)
+    {
+        if (Store.RelativePath(path) is not { } relative || LocalHistoryRules.IsExcluded(relative)) return;
+        Enqueue(async token =>
+        {
+            var file = new FileInfo(path);
+            if (!file.Exists || file.Length > Store.Limits.MaxFileBytes) return;
+            byte[] bytes;
+            // Shared, as the document store reads: another program may be writing the file at this moment.
+            await using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.Asynchronous))
+            {
+                bytes = new byte[stream.Length];
+                await stream.ReadExactlyAsync(bytes, token).ConfigureAwait(false);
+            }
+            await Store.AddAsync(path, TextEncoding.Decode(bytes).Text, reason, coalesce: coalesce, cancellationToken: token).ConfigureAwait(false);
+            AfterWrite();
+        });
+    }
+
+    /// <summary>Queues a label for the whole workspace.</summary>
+    public Task<LocalHistoryLabel> AddLabelAsync(string name)
+    {
+        var done = new TaskCompletionSource<LocalHistoryLabel>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Enqueue(async token =>
+        {
+            try { done.TrySetResult(await Store.AddLabelAsync(name, token).ConfigureAwait(false)); }
+            catch (Exception ex) { done.TrySetException(ex); }
+        });
+        return done.Task;
+    }
+
+    /// <summary>Queues a pruning pass.</summary>
+    public void PruneSoon() => Enqueue(async token => { _sincePrune = 0; await Store.PruneAsync(token).ConfigureAwait(false); });
+
+    /// <summary>Completes when everything queued before the call has been written.</summary>
+    public Task FlushAsync()
+    {
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!_queue.Writer.TryWrite(_ => { done.TrySetResult(); return Task.CompletedTask; })) done.TrySetResult();
+        return done.Task;
+    }
+
+    private void AfterWrite()
+    {
+        if (++_sincePrune >= PruneEvery) PruneSoon();
+    }
+
+    private void Enqueue(Func<CancellationToken, Task> work) => _queue.Writer.TryWrite(work);
+
+    private async Task RunAsync()
+    {
+        var token = _stop.Token;
+        try
+        {
+            await foreach (var work in _queue.Reader.ReadAllAsync(token).ConfigureAwait(false))
+            {
+                try { await work(token).ConfigureAwait(false); _failing = false; }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+                catch (Exception ex)
+                {
+                    if (_failing) continue;
+                    _failing = true;
+                    try { _reportFailure(ex); } catch (Exception) { /* Reporting must not end the queue. */ }
+                }
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    /// <summary>Writes what is queued, waiting at most <paramref name="timeout"/>, then stops.</summary>
+    public async Task StopAsync(TimeSpan timeout)
+    {
+        _queue.Writer.TryComplete();
+        try { await _worker.WaitAsync(timeout).ConfigureAwait(false); }
+        catch (TimeoutException) { await _stop.CancelAsync().ConfigureAwait(false); }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await StopAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+        await _stop.CancelAsync().ConfigureAwait(false);
+        try { await _worker.ConfigureAwait(false); } catch (OperationCanceledException) { }
+        _stop.Dispose();
+    }
+}
