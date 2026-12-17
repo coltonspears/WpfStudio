@@ -23,7 +23,7 @@ public sealed record XamlPropertyGridParent(string Name, string LocalName, strin
 public sealed record XamlPropertyGridElement(
     string Name, string LocalName, string NamespaceUri, string? XName, int Start, int StartTagEnd, string StartTag, IReadOnlyList<int> Path,
     IReadOnlyList<XamlPropertyGridAttribute> Attributes, IReadOnlyList<XamlPropertyGridPropertyElement> PropertyElements, bool HasContent,
-    XamlPropertyGridParent? Parent, int? PreviousStart, int? NextStart)
+    XamlPropertyGridParent? Parent, int? PreviousStart, int? NextStart, bool IsInPropertyElement = false)
 {
     public bool IsPresentation => NamespaceUri == XamlPropertyGridReader.Presentation;
     /// <summary>"Button", or "Button · OkButton" when it has a name.</summary>
@@ -131,7 +131,8 @@ public static class XamlPropertyGridReader
         var position = Array.IndexOf(siblings, element);
         return new(element.Name, element.Xml.Name.LocalName, element.Xml.Name.NamespaceName, xName, element.Start, element.StartTagEnd,
             text[element.Start..element.StartTagEnd], PathOf(element), attributes, propertyElements, hasContent, parent is null ? null : ReadParent(parent),
-            position > 0 ? siblings[position - 1].Start : null, position >= 0 && position < siblings.Length - 1 ? siblings[position + 1].Start : null);
+            position > 0 ? siblings[position - 1].Start : null, position >= 0 && position < siblings.Length - 1 ? siblings[position + 1].Start : null,
+            element.Parent is { } direct && IsPropertyElement(direct));
     }
 
     private static XamlPropertyGridParent ReadParent(SourceElement parent)

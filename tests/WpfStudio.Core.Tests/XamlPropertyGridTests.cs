@@ -80,6 +80,13 @@ public sealed class XamlPropertyGridTests
         Assert.Equal(["Left", "Top", "Right", "Bottom"], dock.Editor.Choices);
         Assert.Equal(4, XamlPropertyGridCatalog.AttachedFor(At(Window("<Canvas><Button/></Canvas>"), "<Button").Parent).Count);
         Assert.Empty(XamlPropertyGridCatalog.AttachedFor(At(Window("<StackPanel><Button/></StackPanel>"), "<Button").Parent));
+
+        // A definition inside Grid.RowDefinitions belongs to the Grid but is not one of its children.
+        var definitions = Window("<Grid><Grid.RowDefinitions><RowDefinition/></Grid.RowDefinitions></Grid>");
+        var definition = At(definitions, "<RowDefinition");
+        Assert.True(definition.IsInPropertyElement);
+        Assert.DoesNotContain(XamlPropertyGridCatalog.Rows(definition, []), row => row.Name.StartsWith("Grid.", StringComparison.Ordinal));
+        Assert.Contains(XamlPropertyGridCatalog.Rows(At(Window("<Grid><Button/></Grid>"), "<Button"), []), row => row.Name == "Grid.Row");
     }
 
     [Theory]

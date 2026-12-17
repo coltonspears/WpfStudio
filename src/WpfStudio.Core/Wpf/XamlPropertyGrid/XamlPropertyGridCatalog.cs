@@ -132,7 +132,8 @@ public static class XamlPropertyGridCatalog
         foreach (var property in properties)
             // The name is shown in the title; renaming it is a refactoring, and Name beside x:Name would set it twice.
             if (!rows.ContainsKey(property.Name) && (property.Name != "Name" || element.Attribute("Name") is not null)) rows[property.Name] = Row(property.Name, property.TypeName, EditorFor(property));
-        foreach (var (property, editor) in AttachedFor(element.Parent)) rows[property.Name] = Row(property.Name, property.TypeName, editor);
+        // A RowDefinition inside Grid.RowDefinitions is not laid out by the Grid; only its children are.
+        foreach (var (property, editor) in AttachedFor(element.IsInPropertyElement ? null : element.Parent)) rows[property.Name] = Row(property.Name, property.TypeName, editor);
         foreach (var attribute in element.Attributes)
             if (!rows.ContainsKey(attribute.Name) && !IsDirective(attribute.Name)) rows[attribute.Name] = Row(attribute.Name, null, XamlPropertyGridEditorSpec.TextBox);
         foreach (var property in element.PropertyElements)
