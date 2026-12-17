@@ -55,17 +55,36 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
         });
     }
 
-    /// <summary>Queues a label for the whole workspace.</summary>
-    public Task<LocalHistoryLabel> AddLabelAsync(string name)
+    /// <summary>Queues the last text of a file that is gone; nothing when the file still exists once the queue reaches it.</summary>
+    public void RecordDeleted(string path, string text)
     {
-        var done = new TaskCompletionSource<LocalHistoryLabel>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (Store.RelativePath(path) is not { } relative || LocalHistoryRules.IsExcluded(relative)) return;
         Enqueue(async token =>
         {
-            try { done.TrySetResult(await Store.AddLabelAsync(name, token).ConfigureAwait(false)); }
-            catch (Exception ex) { done.TrySetException(ex); }
+            if (File.Exists(path)) return;
+            await Store.AddAsync(path, text, LocalHistoryReason.Deleted, cancellationToken: token).ConfigureAwait(false);
         });
+    }
+
+    /// <summary>
+    /// Runs <paramref name="work"/> on the queue, after everything queued before it, and completes with its result. Its
+    /// failure goes to the caller, not to the failure report.
+    /// </summary>
+    public Task<T> RunAsync<T>(Func<LocalHistoryStore, CancellationToken, Task<T>> work)
+    {
+        var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // A queue that has stopped never runs it.
+        if (!Enqueue(async token =>
+        {
+            try { done.TrySetResult(await work(Store, token).ConfigureAwait(false)); }
+            catch (OperationCanceledException) { done.TrySetCanceled(token); }
+            catch (Exception ex) { done.TrySetException(ex); }
+        })) done.TrySetCanceled();
         return done.Task;
     }
+
+    /// <summary>Queues a label for the whole workspace.</summary>
+    public Task<LocalHistoryLabel> AddLabelAsync(string name) => RunAsync((store, token) => store.AddLabelAsync(name, token));
 
     /// <summary>Queues a pruning pass.</summary>
     public void PruneSoon() => Enqueue(async token => { _sincePrune = 0; await Store.PruneAsync(token).ConfigureAwait(false); });
@@ -83,7 +102,7 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
         if (++_sincePrune >= PruneEvery) PruneSoon();
     }
 
-    private void Enqueue(Func<CancellationToken, Task> work) => _queue.Writer.TryWrite(work);
+    private bool Enqueue(Func<CancellationToken, Task> work) => _queue.Writer.TryWrite(work);
 
     private async Task RunAsync()
     {

@@ -20,6 +20,8 @@ public enum LocalHistoryReason
     Deleted,
     /// <summary>Unsaved text at the moment a label was put on the workspace.</summary>
     Label,
+    /// <summary>A version another program wrote to disk while the editor held other text, kept as soon as WpfStudio noticed it.</summary>
+    ChangedOnDisk,
 }
 
 /// <summary>

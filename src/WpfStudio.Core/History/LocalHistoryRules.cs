@@ -70,6 +70,7 @@ public static class LocalHistoryText
         LocalHistoryReason.BeforeDiscard => "Unsaved edits that were discarded",
         LocalHistoryReason.Deleted => "Deleted",
         LocalHistoryReason.Label => "Unsaved, at a label",
+        LocalHistoryReason.ChangedOnDisk => "Changed outside WpfStudio",
         _ => reason.ToString(),
     };
 
