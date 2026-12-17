@@ -46,6 +46,8 @@ public sealed class WebSocketSession : IAsyncDisposable
     public bool IsOpen => _socket.State == WebSocketState.Open;
     /// <summary>Finishes when the connection is over, however it ended.</summary>
     public Task Completion { get; private set; } = Task.CompletedTask;
+    /// <summary>How the connection ended, once <see cref="Completion"/> has finished: "Disconnected", closed by the server, or lost.</summary>
+    public string Ending { get; private set; } = "Disconnected";
 
     /// <summary>Whether an address, as typed or with its variables filled in, is a WebSocket one.</summary>
     public static bool IsWebSocketAddress(string? text)
@@ -171,7 +173,8 @@ public sealed class WebSocketSession : IAsyncDisposable
                 if (result.MessageType == WebSocketMessageType.Close)
                 {
                     var reason = _socket.CloseStatusDescription is { Length: > 0 } description ? ": " + description : "";
-                    Report(WebSocketDirection.Status, _closing ? "Disconnected" : $"Closed by the server ({(int?)_socket.CloseStatus ?? 1005} {_socket.CloseStatus}){reason}");
+                    Ending = _closing ? "Disconnected" : $"Closed by the server ({(int?)_socket.CloseStatus ?? 1005} {_socket.CloseStatus}){reason}";
+                    Report(WebSocketDirection.Status, Ending);
                     if (_socket.State == WebSocketState.CloseReceived)
                         await _socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "", token).ConfigureAwait(false);
                     return;
@@ -192,7 +195,8 @@ public sealed class WebSocketSession : IAsyncDisposable
         catch (ObjectDisposedException) { }
         catch (WebSocketException exception) when (!token.IsCancellationRequested)
         {
-            Report(WebSocketDirection.Status, "The connection was lost: " + exception.Message);
+            Ending = "The connection was lost: " + exception.Message;
+            Report(WebSocketDirection.Status, Ending);
         }
         catch (WebSocketException) { }
     }

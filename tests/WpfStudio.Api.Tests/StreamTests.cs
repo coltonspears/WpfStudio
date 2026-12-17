@@ -165,6 +165,61 @@ public sealed class StreamTests
         Assert.Contains(seen, message => message is { Direction: WebSocketDirection.Received, Text: "echo: hello" });
         Assert.Contains(seen, message => message.Direction == WebSocketDirection.Status && message.Text.Contains("Closed by the server", StringComparison.Ordinal) && message.Text.Contains("done", StringComparison.Ordinal));
         await Assert.ThrowsAsync<ApiRequestException>(() => session.SendTextAsync("late", CancellationToken.None));
+        Assert.StartsWith("Closed by the server", session.Ending, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AStreamCutOffAfterItsFirstEventFailsWhileBeingRead()
+    {
+        // Chunked, and the connection closes before the last chunk: the headers and an event arrived, then the server went away.
+        await using var server = new TestServer((_, _) => "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n9\r\ndata: 1\n\n\r\n");
+        using var sender = new ApiSender(() => ProxyConfiguration.Direct);
+        var events = new List<SseEvent>();
+        var failure = await Assert.ThrowsAnyAsync<IOException>(() => sender.SendAsync(new ApiRequest { Url = server.Address + "/events", Settings = new RequestSettings { TimeoutSeconds = 30 } }, null, null,
+            async (_, stream, cancellationToken) =>
+            {
+                await foreach (var item in SseReader.ReadAsync(stream, cancellationToken: cancellationToken)) events.Add(item);
+            }, CancellationToken.None));
+
+        Assert.Equal("1", Assert.Single(events).Data);
+        Assert.NotEmpty(failure.Message);
+    }
+
+    [Fact]
+    public void AStreamThatStartsKeepsWhatItSentBeforeTheUiLearntOfIt()
+    {
+        var inbox = new StreamInbox<string>();
+        var first = inbox.Begin();
+        inbox.Post(first, "old");
+
+        // The reading side starts the next stream and posts three events before the UI runs at all.
+        var second = inbox.Begin();
+        inbox.Post(second, "1");
+        inbox.Post(second, "2");
+        inbox.Post(second, "3");
+        inbox.Post(first, "late from the old stream");
+
+        Assert.Equal(["1", "2", "3"], inbox.Take());
+        Assert.True(inbox.IsEmpty);
+
+        // Letting go, as closing the tab does, drops what is still queued.
+        inbox.Post(second, "4");
+        inbox.Begin();
+        Assert.Empty(inbox.Take());
+    }
+
+    [Fact]
+    public async Task EntriesPostedWhileTheyAreTakenAreNeitherLostNorRepeated()
+    {
+        var inbox = new StreamInbox<int>();
+        var generation = inbox.Begin();
+        var posting = Task.Run(() => { for (var i = 0; i < 20_000; i++) inbox.Post(generation, i); });
+        var taken = new List<int>();
+        while (!posting.IsCompleted) taken.AddRange(inbox.Take());
+        await posting;
+        taken.AddRange(inbox.Take());
+
+        Assert.Equal(Enumerable.Range(0, 20_000), taken);
     }
 
     /// <summary>Hands out a body a few bytes at a time, as a slow network does.</summary>

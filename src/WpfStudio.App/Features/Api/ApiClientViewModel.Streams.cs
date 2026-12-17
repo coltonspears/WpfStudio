@@ -72,19 +72,31 @@ public sealed partial class ApiClientViewModel
     // ------------------------------------------------------------------ streams
 
     // On the UI thread, posted by the sender's thread when a text/event-stream response's headers arrived.
+    // Does nothing when the stream is shown already, or when its tab closed.
     private void EventStreamStarted(ApiRequestTabViewModel tab, ApiResponse head)
     {
-        tab.Stream.EventsStarted();
+        if (!tab.Stream.EventsStarted()) return;
         tab.Response = ApiResponseViewModel.From(head);
         tab.ResponseSection = ApiRequestTabViewModel.StreamSection;
         Status = "Receiving events. Stop ends the stream.";
     }
 
-    private void EventStreamEnded(ApiRequestTabViewModel tab, bool stopped)
+    // Once the sender is done with an event stream, however its reading ended; the start is shown first if its post has not run yet.
+    private void EventStreamEnded(ApiRequestTabViewModel tab, ApiResponse head)
     {
-        tab.Stream.EventsEnded(stopped);
-        Status = tab.Stream.StateText + (tab.Stream.CountText.Length > 0 ? " " + tab.Stream.CountText + "." : "");
+        EventStreamStarted(tab, head);
+        if (tab.Stream.EventsEnded()) Status = StreamStatus(tab);
     }
+
+    /// <summary>The send failed: true when that ended the tab's live event stream, which keeps its events in view.</summary>
+    private bool EventStreamBroke(ApiRequestTabViewModel tab, string ending)
+    {
+        if (!tab.Stream.EventsFailed(ending)) return false;
+        Status = StreamStatus(tab);
+        return true;
+    }
+
+    private static string StreamStatus(ApiRequestTabViewModel tab) => tab.Stream.StateText + (tab.Stream.CountText.Length > 0 ? " " + tab.Stream.CountText + "." : "");
 
     private async Task ConnectWebSocketAsync(ApiRequestTabViewModel tab, ApiRequest request, ApiCollection? collection, ApiCollection? sent, ApiEnvironment? environment,
         OAuthToken? requestToken, OAuthToken? collectionToken, CancellationToken cancellationToken)

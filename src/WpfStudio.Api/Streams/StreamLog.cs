@@ -54,6 +54,39 @@ public sealed class StreamLog<T>
     }
 }
 
+/// <summary>
+/// Hands a stream's entries from the threads that receive them to the one that shows them. Each stream takes a new
+/// <see cref="Generation"/> where it starts, on the receiving side, before its first entry; <see cref="Take"/> lets go of
+/// entries of any other generation. So the showing side can reset itself whenever it learns of the start without losing
+/// what the new stream already sent, and an ended stream's last entries never show up in the next one.
+/// </summary>
+public sealed class StreamInbox<T>
+{
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(int Generation, T Item)> _queue = new();
+    private int _generation;
+
+    /// <summary>The generation whose entries are taken.</summary>
+    public int Generation => Volatile.Read(ref _generation);
+    public bool IsEmpty => _queue.IsEmpty;
+
+    /// <summary>Starts a new generation, for a stream that starts or to let go of everything still queued.</summary>
+    public int Begin() => Interlocked.Increment(ref _generation);
+
+    public void Post(int generation, T item)
+    {
+        if (generation == Generation) _queue.Enqueue((generation, item));
+    }
+
+    /// <summary>The queued entries of the current generation, oldest first; the others are dropped.</summary>
+    public List<T> Take()
+    {
+        var current = Generation;
+        var items = new List<T>();
+        while (_queue.TryDequeue(out var entry)) if (entry.Generation == current) items.Add(entry.Item);
+        return items;
+    }
+}
+
 /// <summary>Which stream entries a filter box keeps: every word must appear, in any order and any case.</summary>
 public static class StreamFilter
 {

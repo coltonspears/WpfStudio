@@ -1,7 +1,7 @@
-using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
+using System.Net.Http;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -73,11 +73,14 @@ public sealed partial class ApiStreamViewModel : ObservableObject
     private readonly ApiClientViewModel _owner;
     private readonly ApiRequestTabViewModel _tab;
     private readonly StreamLog<StreamEntryViewModel> _log = new();
-    private readonly ConcurrentQueue<StreamEntryViewModel> _pending = new();
+    private readonly StreamInbox<StreamEntryViewModel> _inbox = new();
     private CancellationTokenSource? _flushing;
     private WebSocketSession? _session;
     private SseParser? _parser;
-    private int _generation;
+    // The event stream the reading thread started last, the one the UI has shown, and how the reading ended.
+    private int _eventsGeneration;
+    private int _shownGeneration;
+    private volatile string? _eventsEnding;
 
     internal ApiStreamViewModel(ApiClientViewModel owner, ApiRequestTabViewModel tab) { _owner = owner; _tab = tab; }
 
@@ -103,38 +106,73 @@ public sealed partial class ApiStreamViewModel : ObservableObject
     // ------------------------------------------------------------------ server-sent events
 
     /// <summary>
-    /// Reads a <c>text/event-stream</c> body handed over by the sender, on its thread, until it ends or Stop cancels it.
-    /// The start is posted to the UI through <paramref name="started"/>; the events go through the queue.
+    /// Reads a <c>text/event-stream</c> body handed over by the sender, on its thread, until it ends, fails or Stop
+    /// cancels it; a failure is kept for <see cref="EventsEnded"/> rather than thrown, so the events stay in view. The
+    /// stream takes its place in the queue before the start is posted to the UI through <paramref name="started"/>, so
+    /// the reset that showing it causes keeps whatever arrived first.
     /// </summary>
     internal async Task ReadEventsAsync(IProgress<ApiResponse> started, ApiResponse head, Stream stream, CancellationToken cancellationToken)
     {
-        started.Report(head);
+        var generation = _inbox.Begin();
         var parser = _parser = new SseParser();
+        _eventsEnding = null;
+        Volatile.Write(ref _eventsGeneration, generation);
+        started.Report(head);
+        string ending;
         try
         {
-            await foreach (var item in SseReader.ReadAsync(stream, parser, cancellationToken).ConfigureAwait(false)) _pending.Enqueue(StreamEntryViewModel.From(item));
+            await foreach (var item in SseReader.ReadAsync(stream, parser, cancellationToken).ConfigureAwait(false)) _inbox.Post(generation, StreamEntryViewModel.From(item));
+            ending = "The server ended the stream.";
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
-        catch (IOException) when (cancellationToken.IsCancellationRequested) { }
+        catch (Exception exception) when (cancellationToken.IsCancellationRequested && exception is OperationCanceledException or IOException or ObjectDisposedException) { ending = "Stopped."; }
+        catch (Exception exception) when (exception is IOException or HttpRequestException or ObjectDisposedException) { ending = "The connection was lost: " + exception.Message; }
+        _eventsEnding = ending;
     }
 
-    /// <summary>On the UI thread, when the response's headers said it is an event stream.</summary>
-    internal void EventsStarted()
+    /// <summary>
+    /// On the UI thread, when the response's headers said it is an event stream. False when there is nothing to start:
+    /// the stream is shown already, or it was let go because the tab closed.
+    /// </summary>
+    internal bool EventsStarted()
     {
+        var generation = Volatile.Read(ref _eventsGeneration);
+        if (generation == _shownGeneration || generation != _inbox.Generation) return false;
+        _shownGeneration = generation;
         Reset(StreamMode.Events);
         IsLive = true;
         StateText = "Receiving events…";
         StartFlushing();
+        return true;
     }
 
-    /// <summary>On the UI thread, when the event stream ended or was stopped.</summary>
-    internal void EventsEnded(bool stopped)
+    /// <summary>On the UI thread, once the sender is done with the event stream. False when it had ended already.</summary>
+    internal bool EventsEnded()
     {
-        if (Mode != StreamMode.Events) return;
+        var generation = Volatile.Read(ref _eventsGeneration);
+        if (generation != _shownGeneration || generation != _inbox.Generation || Mode != StreamMode.Events || !IsLive) return false;
+        EndEvents(_eventsEnding ?? "The server ended the stream.");
+        return true;
+    }
+
+    /// <summary>
+    /// On the UI thread, when the send failed: ends a live event stream with <paramref name="ending"/>, keeping its
+    /// events, and says whether there was one. A stream whose start was never shown is let go, for the failure to show.
+    /// </summary>
+    internal bool EventsFailed(string ending)
+    {
+        var generation = Volatile.Read(ref _eventsGeneration);
+        if (generation != _shownGeneration) { _shownGeneration = generation; return false; }
+        if (generation != _inbox.Generation || Mode != StreamMode.Events || !IsLive) return false;
+        EndEvents(ending);
+        return true;
+    }
+
+    private void EndEvents(string ending)
+    {
         StopFlushing();
         IsLive = false;
         var retry = _parser?.Retry is { } wait ? $" The server asked clients to reconnect after {wait.TotalSeconds.ToString("0.#", CultureInfo.CurrentCulture)} s." : "";
-        StateText = (stopped ? "Stopped." : "The server ended the stream.") + retry;
+        StateText = ending + retry;
     }
 
     // ------------------------------------------------------------------ WebSocket
@@ -144,13 +182,13 @@ public sealed partial class ApiStreamViewModel : ObservableObject
     {
         await EndConnectionAsync(quiet: true);
         Reset(StreamMode.WebSocket);
-        var generation = _generation;
+        var generation = _inbox.Begin();
         StateText = "Connecting…";
         StartFlushing();
         try
         {
-            var session = await _owner.Sender.ConnectWebSocketAsync(request, collection, environment, message => { if (generation == _generation) _pending.Enqueue(StreamEntryViewModel.From(message)); }, cancellationToken);
-            if (generation != _generation) { await session.DisposeAsync(); return; }
+            var session = await _owner.Sender.ConnectWebSocketAsync(request, collection, environment, message => _inbox.Post(generation, StreamEntryViewModel.From(message)), cancellationToken);
+            if (generation != _inbox.Generation) { await session.DisposeAsync(); return; }
             _session = session;
             IsLive = true;
             StateText = "Connected to " + session.Address + (session.SubProtocol is { Length: > 0 } protocol ? " · " + protocol : "");
@@ -172,7 +210,7 @@ public sealed partial class ApiStreamViewModel : ObservableObject
         Flush();
         _session = null;
         IsLive = false;
-        StateText = "Disconnected";
+        StateText = session.Ending;
         StopFlushing();
         await session.DisposeAsync();
     }
@@ -196,8 +234,9 @@ public sealed partial class ApiStreamViewModel : ObservableObject
     /// <summary>The tab closed or the client is shutting down: the connection and the stream end.</summary>
     internal Task CloseAsync()
     {
-        _generation++;
-        StopFlushing();
+        _inbox.Begin();
+        if (Mode == StreamMode.Events && IsLive) EndEvents("Stopped.");
+        else StopFlushing();
         return EndConnectionAsync(quiet: true);
     }
 
@@ -278,7 +317,13 @@ public sealed partial class ApiStreamViewModel : ObservableObject
     [RelayCommand]
     private void Clear()
     {
-        while (_pending.TryDequeue(out _)) { }
+        _inbox.Take();
+        ClearShown();
+    }
+
+    // Not the queue: a reset as a stream starts must keep what the stream sent before the UI learnt of it.
+    private void ClearShown()
+    {
         _log.Clear();
         Entries.Clear();
         UpdateCount();
@@ -288,8 +333,7 @@ public sealed partial class ApiStreamViewModel : ObservableObject
 
     private void Reset(StreamMode mode)
     {
-        _generation++;
-        Clear();
+        ClearShown();
         Filter = "";
         Mode = mode;
     }
@@ -322,9 +366,9 @@ public sealed partial class ApiStreamViewModel : ObservableObject
 
     private void Flush()
     {
-        if (_pending.IsEmpty) return;
-        var batch = new List<StreamEntryViewModel>();
-        while (_pending.TryDequeue(out var entry)) batch.Add(entry);
+        if (_inbox.IsEmpty) return;
+        var batch = _inbox.Take();
+        if (batch.Count == 0) return;
         var filter = Filter.Trim();
         // A burst larger than the list holds is laid out once, from the log, instead of entry by entry.
         var rebuild = batch.Count > 200;
