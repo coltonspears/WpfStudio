@@ -317,6 +317,12 @@ public static class ReleaseNoteCatalog
         [
             "The C# completion list shows a glyph for each entry's kind and its namespace or containing type, never cuts a name off, and describes the selected entry beside the list with its signature and documentation.",
         ]),
+        new("Unreleased", "Go to definition into .NET and package code",
+        [
+            "F12, Ctrl+click, Go to implementation and Peek on a type or member from .NET or a NuGet package open its type decompiled to C# in a read-only tab, at the declaration. Before, the status bar only said the symbol had no source.",
+            "The code is the runtime's or the package's implementation, with method bodies, and decompiled files are kept, so the same type opens at once the next time.",
+            "In decompiled code, F12 goes on to the next type or member, or to your own source when the solution has it.",
+        ]),
         new("Unreleased", "Faster Find References and reference counts",
         [
             "Find References reads a solution's XAML about three times faster. On WpfStudio's own solution a search went from about 1.2 s to 0.35 s when nothing had been edited since the last one, and XAML errors after an edit come a few milliseconds sooner.",

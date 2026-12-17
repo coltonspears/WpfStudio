@@ -7,6 +7,7 @@ WpfStudio combines the following packages. Their licenses remain with their resp
 | AvalonEdit | 6.3.1.120 | [ICSharpCode/AvalonEdit](https://github.com/icsharpcode/AvalonEdit), MIT |
 | AvalonDock and docking support packages | 5.0.0 | [Dirkster99/AvalonDock](https://github.com/Dirkster99/AvalonDock), Microsoft Public License (Ms-PL), as included in the package LICENSE files |
 | CommunityToolkit.Mvvm | 8.4.2 | [CommunityToolkit/dotnet](https://github.com/CommunityToolkit/dotnet), MIT |
+| ICSharpCode.Decompiler | 11.3.0.10298 | [icsharpcode/ILSpy](https://github.com/icsharpcode/ILSpy), MIT; decompiles framework and package types for Go to definition in the language worker |
 | Microsoft.CodeAnalysis / Roslyn | 5.9.0 | [dotnet/roslyn](https://github.com/dotnet/roslyn), MIT |
 | Microsoft.Build.Locator | 1.11.2 | [microsoft/MSBuildLocator](https://github.com/microsoft/MSBuildLocator), MIT |
 | Newtonsoft.Json | 13.0.4 | [JamesNK/Newtonsoft.Json](https://github.com/JamesNK/Newtonsoft.Json), MIT; the .NET Framework preview host |
