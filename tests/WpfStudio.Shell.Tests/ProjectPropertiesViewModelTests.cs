@@ -72,7 +72,9 @@ public sealed class ProjectPropertiesViewModelTests : IDisposable
 
         await _properties.ApplyCommand.ExecuteAsync(null);
 
-        Assert.Equal(2, _host.Reviewed.Count);
+        // One review shows both files: the project file and the new launchSettings.json.
+        var reviewed = Assert.Single(_host.Reviewed);
+        Assert.Equal([_projectPath, Path.Combine(_folder, "Properties", "launchSettings.json")], reviewed.Select(change => change.Path));
         var project = File.ReadAllText(_projectPath);
         Assert.Contains("<Nullable>disable</Nullable>\r\n", project);
         Assert.Contains("<TargetFrameworks>net8.0-windows;net48</TargetFrameworks>", project);
