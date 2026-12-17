@@ -647,15 +647,19 @@
           <Border Style="{StaticResource Group}">
             <StackPanel>
               <CheckBox Style="{StaticResource Toggle}" IsChecked="True" IsEnabled="False">
-                <StackPanel><TextBlock Text="Read" Style="{StaticResource RowName}" /><TextBlock Text="List processes, read open traces and heap snapshots, see the open solution and search its declarations. Always on while the server runs." Style="{StaticResource RowNote}" /></StackPanel>
+                <StackPanel><TextBlock Text="Read" Style="{StaticResource RowName}" /><TextBlock Text="List processes, read open traces and heap snapshots, see the open solution, read its problems, tests and code, your open documents with their unsaved edits, and the debugger's state. Always on while the server runs." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>
               <Border Style="{StaticResource Divider}" />
               <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding AllowControl}">
-                <StackPanel><TextBlock Text="Control the profilers and the window" Style="{StaticResource RowName}" /><TextBlock Text="Start and stop recordings of running processes, capture heap snapshots, open and close traces, export them to the trace folder, and bring a file or a trace in front of you." Style="{StaticResource RowNote}" /></StackPanel>
+                <StackPanel><TextBlock Text="Control the IDE" Style="{StaticResource RowName}" /><TextBlock Text="Start and stop recordings, open and export traces, bring a file or a trace in front of you, save open documents, rename and format code, cancel a build or test run, and set breakpoints, step and evaluate in a program you are debugging." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
+              <Border Style="{StaticResource Divider}" />
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding AllowBuild}" IsEnabled="{Binding AllowControl}">
+                <StackPanel><TextBlock Text="Build and test" Style="{StaticResource RowName}" /><TextBlock Text="Build, rebuild, clean or restore the solution and run its tests, shown in Output, Problems and Tests. That runs your solution's build scripts and tests, which is your code, so leave it off unless you trust the agent and what it is working on." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>
               <Border Style="{StaticResource Divider}" />
               <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding AllowLaunch}" IsEnabled="{Binding AllowControl}">
-                <StackPanel><TextBlock Text="Start programs" Style="{StaticResource RowName}" /><TextBlock Text="Launch a program to record it from its first instruction. That runs code as you, so leave it off unless you trust the agent and what it is working on." Style="{StaticResource RowNote}" /></StackPanel>
+                <StackPanel><TextBlock Text="Start programs" Style="{StaticResource RowName}" /><TextBlock Text="Launch a program to record it from its first instruction, or build the startup project and start it under the debugger. That runs code as you, so leave it off unless you trust the agent and what it is working on." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>
             </StackPanel>
           </Border>

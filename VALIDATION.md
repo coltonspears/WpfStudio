@@ -18,6 +18,23 @@ Checked here: the step's script as the workflow file holds it, wrapped as GitHub
 
 Not checked: the trigger, the condition and the token's right to push, which only GitHub can run. The first merge with this change shows them.
 
+## Coding agents work through the IDE (2026-12-17)
+
+The MCP server offers 30 more tools: build, Problems, tests, code analysis, open documents and the debugger, carried to the shell's own commands on the UI thread. A new access level, Build and test, sits between Control and Start programs, is off by default and is off for settings saved before it existed. The new tools take only paths inside the folder of the open solution.
+
+Written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran.
+
+- Ran natively: the 7 tests of `McpIdeToolsTests` and `McpServerTests.WhatTheUserDidNotAllowIsNotOffered`, 8 of 8 passed, against a real server over HTTP with a fake IDE behind it. They cover which tools each level offers (an old options object has no Build, and Build needs Control), the refusal of a call above the allowed level, errors first and the cut when a build has many diagnostics, progress and cancellation of a build and a test run, filters and paging of Problems, `analysisComplete`, paths outside the solution, symbol names that match several declarations, a rename plan and its apply, unsaved text, line bounds, and the debugger's breakpoints, start, variables, evaluate and stop.
+- Compiled only: `AgentIdeShellTests` (the shell's answers with no solution open and before it is ready, the editor's state, selection and unsaved text, Save all, and breakpoints set through the debugger reaching the editor) and `McpServerControllerTests.BuildingAndTestingStayOffForOldSettingsAndComeBackOnceAllowed`, both in `WpfStudio.Shell.Tests`, which needs Windows. Also `DebuggerReadTests` in `WpfStudio.Runtime.Tests` (4 tests against a scripted adapter): the stack and locals `debug_state` returns are read from the debugger and complete only once every scope has answered, a program that runs on during the read is refused, and members past the first 200 are read by page. The application builds with 0 warnings and 0 errors.
+- Checked by reading: the new toggle on the Agents (MCP) page uses the `Toggle`, `RowName`, `RowNote` and `Divider` styles of the rows beside it, binds to `AllowBuild` on `McpSettingsViewModel`, and is disabled while Control is off, as Start programs is.
+
+Not validated:
+
+- Everything in `ShellViewModel.AgentTools.cs`, `TestsViewModel.Agents.cs` and `IdeMcpHost.cs` against a real solution. On Windows try first: `build_run` while you type (it saves, Output and Problems show it, a second call is refused while it runs), `problems_list` right after an agent edits a closed file, `tests_run` with a failing test, `code_rename` with apply (the change review opens, declining changes nothing, accepting saves the files that were clean), `code_format` on an open file with unsaved edits, and `debug_start`, a breakpoint hit, `debug_variables` on an object and `debug_evaluate`.
+- `debug_state` takes the reason for a stop from the pane's status text ("Paused · …"); a change to that text loses the reason without a compile error.
+- `problems_list` waits by polling until analysis is idle twice in a row, at most the time asked for; how long that takes on a large solution was not measured.
+- `debug_evaluate` returns no reference for members, and `code_diagnostics` on a closed C# file lists only its compile errors.
+
 ## Test list (2026-12-16)
 
 **View > Tests** lists the tests of a solution, runs and debugs them, and shows what they did. The language worker finds them by their attributes; `dotnet test` runs them and its results files are read.

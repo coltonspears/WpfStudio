@@ -204,6 +204,14 @@ public static class StudioServices
         services.AddSingleton<IMcpToolProvider, StudioToolProvider>();
         services.AddSingleton<IMcpToolProvider, TracingToolProvider>();
         services.AddSingleton<IMcpToolProvider, MemoryToolProvider>();
+        // Building, testing, code, the editor and the debugger: one host carries their calls to the shell.
+        services.AddSingleton<IdeMcpHost>();
+        services.AddSingleton<IMcpToolProvider>(sp => new BuildToolProvider(sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
+        services.AddSingleton<IMcpToolProvider>(sp => new ProblemsToolProvider(sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
+        services.AddSingleton<IMcpToolProvider>(sp => new TestsToolProvider(sp.GetRequiredService<IdeMcpHost>()));
+        services.AddSingleton<IMcpToolProvider>(sp => new CodeToolProvider(sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
+        services.AddSingleton<IMcpToolProvider>(sp => new EditorToolProvider(sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
+        services.AddSingleton<IMcpToolProvider>(sp => new DebugToolProvider(sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<McpServerController>();
         services.AddSingleton<McpSettingsViewModel>();
         services.AddSingleton<AgentServices>();

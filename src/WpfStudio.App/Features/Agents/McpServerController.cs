@@ -95,7 +95,7 @@ public sealed class McpServerController(McpSettingsStore store, IEnumerable<IMcp
             _server = await StudioMcpServer.StartAsync(new()
             {
                 Port = Configuration.Port, Token = Token, Version = Version, AllowControl = Configuration.AllowControl,
-                AllowLaunch = Configuration.AllowLaunch, TraceDirectory = TraceDirectory,
+                AllowBuild = Configuration.AllowBuild, AllowLaunch = Configuration.AllowLaunch, TraceDirectory = TraceDirectory,
             }, _providers, activity, new ForwardingLoggerProvider(logging), token);
             if (_logger.IsEnabled(LogLevel.Information)) _logger.LogInformation("The MCP server is listening on {Endpoint} with {Count} tools", _server.Endpoint, _server.ToolNames.Count);
         }

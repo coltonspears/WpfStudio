@@ -108,6 +108,24 @@ public sealed class McpServerControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task BuildingAndTestingStayOffForOldSettingsAndComeBackOnceAllowed()
+    {
+        // A file saved before the level existed has no field for it.
+        await File.WriteAllTextAsync(SettingsFile, """{ "Enabled": false, "Port": 7341, "AllowControl": true, "AllowLaunch": true }""");
+        await using (var first = Controller())
+        {
+            await first.InitializeAsync();
+            Assert.False(first.Configuration.AllowBuild);
+            Assert.True(first.Configuration.AllowLaunch);
+            await first.ApplyAsync(configuration => configuration with { AllowBuild = true });
+        }
+        Assert.Contains("\"AllowBuild\": true", await File.ReadAllTextAsync(SettingsFile));
+        await using var second = Controller();
+        await second.InitializeAsync();
+        Assert.True(second.Configuration.AllowBuild);
+    }
+
+    [Fact]
     public async Task ReplacingTheTokenLocksOutClientsThatHaveTheOldOne()
     {
         int port = FreePort();

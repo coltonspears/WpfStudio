@@ -1,6 +1,6 @@
 # MCP server: WpfStudio's tools for coding agents
 
-WpfStudio can serve its own tools to a coding agent over the [Model Context Protocol](https://modelcontextprotocol.io). An agent connected to it can record a .NET process and read the trace, snapshot a managed heap and ask what keeps an object alive, see which solution is open, find a declaration, and bring a file or a trace in front of you. The [performance profiler](performance-profiler.md) is the first full example: everything its workbench shows is also a tool.
+WpfStudio can serve its own tools to a coding agent over the [Model Context Protocol](https://modelcontextprotocol.io). An agent connected to it can record a .NET process and read the trace, snapshot a managed heap and ask what keeps an object alive, see which solution is open, find a declaration, and bring a file or a trace in front of you. It can also use what only the IDE has while it changes your code: the Problems list (compile errors of files that are not open and XAML binding errors included) without a build, the language service's view of the code (references, implementations, a rename that covers XAML), your open documents with their unsaved edits, the solution's build and tests, and the debugger. What it does shows up where you are looking: Output, Problems, Tests, the editor and the Debugger pane. The [performance profiler](performance-profiler.md) is the first full example: everything its workbench shows is also a tool.
 
 The server is **off until you turn it on**, listens on this computer only, and answers only requests that carry its token.
 
@@ -8,7 +8,7 @@ The server is **off until you turn it on**, listens on this computer only, and a
 
 ![Settings, Agents (MCP): the server running, its address and token, what an agent may do, and the setup text for a client](images/mcp/agents-settings.png)
 
-The picture was drawn in a test harness that registers the tracing and workspace tools, hence 22 tools; the application also registers the memory tools and offers 28.
+The picture was drawn in a test harness that registers the tracing and workspace tools, hence 22 tools, and before the Build and test level existed. The application registers every tool set below: 55 tools at the default levels, 58 with every level on.
 
 ## Turn it on and connect a client
 
@@ -29,13 +29,16 @@ The port is fixed so that a client configured once keeps working. Change it on t
 
 ## What an agent may do
 
-Tools are sorted into three levels, and a tool you have not allowed is not offered to the client at all.
+Tools are sorted into four levels, and a tool you have not allowed is not offered to the client at all.
 
 | Level | Default | What it covers |
 | --- | --- | --- |
-| **Read** | Always on while the server runs | List processes, read open traces and heap snapshots, see the open solution, search its declarations |
-| **Control the profilers and the window** | On | Start and stop recordings of running processes, capture heap snapshots, open and close traces, export them to the trace folder, show a file or a trace |
-| **Start programs** | Off | Launch a program so that its startup is recorded. That runs code as you |
+| **Read** | Always on while the server runs | List processes, read open traces and heap snapshots, see the open solution, search its declarations, read the Problems list, the tests and their results, the language service's answers, your open documents with their unsaved edits, the breakpoints and the debugger's state |
+| **Control the IDE** | On | Start and stop recordings, capture heap snapshots, open, close and export traces, show a file or a trace, save open documents, rename and format code, cancel a build or test run, set and remove breakpoints, and continue, step, pause, stop and evaluate in a program being debugged |
+| **Build and test** | Off | Build, rebuild, clean or restore the solution or a project, and run its tests. That runs the solution's build scripts and tests, which is your code |
+| **Start programs** | Off | Launch a program so that its startup is recorded, or build the startup project and start it under the debugger. That runs code as you |
+
+Build and test and Start programs need Control as well: they are greyed out on the page while it is off. Settings saved before the Build and test level existed load with it off.
 
 **Recent activity** at the foot of the page lists the last 200 calls: the tool, the client that called it, how long it took and the error it got, if any.
 
@@ -69,6 +72,80 @@ Tools are sorted into three levels, and a tool you have not allowed is not offer
 
 `studio_get_workspace` (the open solution and each project's target framework and output), `studio_find_symbol`, `studio_open_file` (show a file at a line; it does not change the file) and `studio_show_trace` (bring the performance workbench forward on a trace, a view, a method and a time range).
 
+### Build
+
+| Tool | Level | What it does |
+| --- | --- | --- |
+| `build_run` | Build and test | Build, rebuild, clean or restore the solution or one project (by name or path) in a configuration, through the IDE: unsaved documents are saved first, Output and Problems show it, and it is refused, not queued, while another build, test run or launch is going on. Returns success, exit code, duration, the error and warning counts and up to 200 diagnostics, errors first. Reports progress; cancelling the call cancels the build |
+| `build_cancel` | Control | Cancel whatever build, test run or launch is going on, as the IDE's Cancel button does |
+| `build_status` | Read | Whether the IDE is busy and with what, the configurations and the selected one, and how the last `build_run` ended |
+
+### Problems
+
+| Tool | Level | What it does |
+| --- | --- | --- |
+| `problems_list` | Read | What the Problems pane holds, each row marked `live` (the language service's compile errors, files that are not open included), `xaml` (XAML analysis: binding paths, resources) or `build`. Filters by severity, file or folder, project, code, text and origin; paged. Before reading it has the language service read files changed on disk and waits, up to `waitForAnalysisMs` (5 s by default), until analysis is idle; `analysisComplete` says whether it was. This is how an agent learns whether its edit compiles without a build |
+| `code_diagnostics` | Read | One C# or XAML file analysed now. An open file is analysed from the editor, unsaved edits included, with warnings and suggestions. A closed XAML file is analysed from disk in full; a closed C# file lists its compile errors only, and the note says how to get the rest |
+
+### Tests
+
+| Tool | Level | What it does |
+| --- | --- | --- |
+| `tests_list` | Read | The solution's xUnit, NUnit and MSTest tests as the Tests pane has them, found in the source without a build: project, class, method, file, line and last outcome; filters and pages |
+| `tests_run` | Build and test | Run all tests, or projects, classes and methods by name, or only those that failed, through the Tests pane, where you watch the run. Waits for the end by default with progress, and returns the totals and each failure's message and first stack lines; a failed build returns its errors instead. `wait: false` returns once the run has started |
+| `tests_results` | Read | What each test did when it last ran, whoever ran it, failures first, paged; with `test` set to `Class.Method`, the whole message, stack trace and output of one |
+| `tests_cancel` | Control | Stop the test run, including the build before it |
+
+### Code analysis
+
+Every tool here takes a place (path, line and column, all 1-based) or a `symbol` name such as `Checkout`, `Cart.Checkout` or `Shop.Orders.Cart`; when a name matches several declarations, the error lists them. `studio_find_symbol` searches declarations by part of a name.
+
+| Tool | Level | What it does |
+| --- | --- | --- |
+| `code_outline` | Read | The namespaces, types and members of a C# file, with kinds, types and positions |
+| `code_definition` | Read | Where the symbol at a place is declared, from C# or XAML |
+| `code_references` | Read | Every use of a symbol across C# and XAML, grouped by file with the line's text, paged. Exact: namesakes are not included |
+| `code_implementations` | Read | What implements an interface or member, or overrides a virtual one |
+| `code_symbol_info` | Read | The signature and documentation the editor's hover shows, also for framework and package symbols |
+| `code_rename` | Control | Rename a symbol and every use, XAML bindings and event handlers included. Without `apply` it returns the plan: files, edit counts and warnings. With `apply` the IDE shows you its change review, as for its own rename, and the call waits for your answer; once you accept, the changed files are saved, except those that already had unsaved edits, and **Undo last workspace edit** takes the whole rename back |
+| `code_format` | Control | Format a C# or XAML file as **Format document** does, in the editor where you see it, and save it unless it already had unsaved edits |
+
+The rename asks you rather than applying directly. A rename touches files across the solution, including XAML the agent may never have read, and the review is the IDE's own: it shows each change, refuses when a file changed in the meantime, and keeps the whole edit undoable. An agent that only wants to know what a rename would do asks for the plan, which changes nothing.
+
+### Open documents
+
+| Tool | Level | What it does |
+| --- | --- | --- |
+| `editor_state` | Read | The open documents and which have unsaved edits or changed on disk, the one in front, the caret and the selection with its text |
+| `editor_read` | Read | A file's text as the editor has it, unsaved edits included, or from disk when it is not open; a line range; at most 2,000 lines or 100,000 characters per call, with the line to go on from |
+| `editor_save_all` | Control | Save every document with unsaved edits, as **Save all** does, and say which were written |
+
+### Debugger
+
+The debugger is the IDE's own, for .NET 5 and later. What the tools set and step, you see in the editor and the Debugger pane.
+
+| Tool | Level | What it does |
+| --- | --- | --- |
+| `debug_state` | Read | Not running, running or stopped; when stopped, why, the exception, the thread, the call stack with files and lines, and one frame's locals, one level deep |
+| `debug_variables` | Read | The members of a local, by the reference `debug_state` gave, paged |
+| `debug_breakpoints` | Read | The breakpoints, yours and the agent's, with condition, hit count rule, tracepoint message, whether the debugger placed them and how often they were hit |
+| `debug_set_breakpoint` / `debug_remove_breakpoint` | Control | Set or change a breakpoint on a line of a C# file, with a condition, a hit count rule (`5`, `>=5`, `%5`) or a log message; remove one |
+| `debug_continue` / `debug_step` / `debug_pause` | Control | Run on, step over, into or out, or pause, then return where the program stands after a short wait |
+| `debug_evaluate` | Control | Evaluate a C# expression in a frame of the stopped program. It runs in your program, so a call has its side effects there |
+| `debug_stop` | Control | End the session, and the program the debugger started |
+| `debug_start` | Start programs | Save, build the startup project and start it under the debugger, as F5 does, and return once it runs or has stopped |
+
+### The loop an agent follows
+
+The server's instructions tell a model how these fit together:
+
+1. `editor_state` first when you are working in the IDE: a document with unsaved edits is read with `editor_read`, and `editor_save_all` writes it before the agent changes that file.
+2. After an edit, `problems_list` or `code_diagnostics` say whether the code compiles, without a build.
+3. `build_run` builds for real, and `tests_run` runs the tests; `tests_results` has the failures in full.
+4. For a failure the code does not explain: `debug_set_breakpoint`, `debug_start`, then `debug_state` and `debug_evaluate` where it stops.
+
+Without Build and test, an agent still knows from `problems_list` whether its edit compiles, and the tools tell it that you can allow building and testing under **Settings > Agents (MCP)**.
+
 ### An example
 
 Asked "why does saving an order take two seconds?", an agent would typically call `studio_get_workspace` to find the program, `trace_list_processes` and `trace_start` to record it, ask you to save an order, then `trace_stop`. The overview it gets back names the findings; `trace_hot_spots` and `trace_method` say which of your methods the time is in and who calls it, `studio_find_symbol` turns that into a file and line, and `studio_show_trace` with `studio_open_file` put the flame graph and the code in front of you while it explains.
@@ -85,8 +162,8 @@ The server lets a program act inside your IDE, so it is built to refuse everythi
 - **Loopback only.** It binds `127.0.0.1`, not a network interface, so no other computer can connect whatever the firewall allows. It takes its address from this settings page alone: listen addresses in the environment (`ASPNETCORE_URLS`, `Kestrel__Endpoints__…`) or in an `appsettings.json` of the folder WpfStudio was started in are ignored.
 - **No requests from web pages.** A request whose `Host` or `Origin` header does not name this machine gets 403. That closes DNS rebinding, where a web page reaches a local server through a name that resolves to `127.0.0.1`.
 - **A token on every request.** 256 random bits, compared in constant time; a request without it gets 401. Loopback is shared by every program and every user of the machine, and the token is what tells yours apart. It is stored protected for your Windows account (DPAPI) in `mcp.json` in WpfStudio's data folder. **Replace…** makes a new one and cuts off every client that has the old one.
-- **Least privilege.** The three levels above. Starting programs is off unless you allow it, and the tool that would do it says so instead of failing vaguely.
-- **Files.** Recordings and exports are written to WpfStudio's trace folder and nowhere else; an export takes a file name, not a path. `trace_open` and `memory_capture` read a file you name by full path.
+- **Least privilege.** The four levels above. Building and testing, and starting programs, are off unless you allow them, and a tool that needs them says so instead of failing vaguely.
+- **Files.** Recordings and exports are written to WpfStudio's trace folder and nowhere else; an export takes a file name, not a path. `trace_open` and `memory_capture` read a file you name by full path. The build, problems, tests, code, editor and debugger tools take only paths inside the folder of the open solution, and refuse any other.
 - **Nothing is hidden.** Recent activity shows what was called.
 
 What it does not protect against:
@@ -94,6 +171,7 @@ What it does not protect against:
 - **The token in your client's configuration is in the clear.** Whoever can read that file can use the server while WpfStudio runs. Keep it out of repositories: a project's `.mcp.json` is often committed.
 - **An agent with Control can read a great deal.** A trace holds method names, exception messages, span tags and command lines; a heap snapshot holds the strings and fields of the process. Allow it for processes whose contents the agent, and the service behind it, may see.
 - **What a tool returns is data, not instructions.** Exception messages, span names and strings on a heap come from the profiled program. An agent that treats them as instructions can be steered by that program; this is prompt injection, and it is the client's job to resist it.
+- **Build and test runs your code.** A build runs the solution's MSBuild targets and a test run its tests, whatever they do. Turn it on for solutions you trust, while you trust the agent working on them.
 - **Start programs runs code as you.** Leave it off unless you trust the agent and what it is working on.
 - The connection is plain HTTP. It never leaves the machine, which is why that is acceptable, and why the server must not be put behind a port forward or a tunnel.
 
@@ -105,7 +183,7 @@ What it does not protect against:
 - **Structured results.** Every tool returns structured content with an output schema as well as text. Names are camelCase, enums are words, and nulls are left out, because a model reads every token.
 - **Bounded results.** Lists take a limit and return a next offset or say they were truncated; a call tree returns at most 300 nodes; a timeline is a fixed number of slices. An agent narrows the question instead of receiving a trace.
 - **Errors a model can act on.** A wrong id, a missing file or a setting that is off comes back as a tool error that names the fix ("see `trace_list`", "the user can allow it under Settings > Agents"). Defects get the protocol's generic error, without internals.
-- **Progress and cancellation.** Reading a trace and analyzing a heap report progress to clients that ask for it, and a call that is still working stops when the client cancels it.
+- **Progress and cancellation.** Reading a trace, analyzing a heap, a build, a test run and starting the debugger report progress to clients that ask for it, and a call that is still working stops when the client cancels it; a cancelled build or test run is cancelled in the IDE too.
 
 It is built on the official [C# SDK](https://github.com/modelcontextprotocol/csharp-sdk) (`ModelContextProtocol.AspNetCore`) and hosted by Kestrel inside WpfStudio. That is why WpfStudio now needs the **ASP.NET Core 10 runtime**, which the .NET 10 SDK installs; `Check-Prerequisites.ps1` checks for it, and the self-contained package carries it.
 
@@ -114,39 +192,38 @@ It is built on the official [C# SDK](https://github.com/modelcontextprotocol/csh
 A feature offers tools by registering one `IMcpToolProvider`. The server lists it on the settings page, offers its tools at the levels you allow, and adds its guidance to the instructions clients receive.
 
 ```csharp
-public sealed class BuildToolProvider(IBuildService builds) : IMcpToolProvider
+public sealed class GitToolProvider(IGitService git) : IMcpToolProvider
 {
-    public string Id => "build";
-    public string Title => "Build";
-    public string Summary => "Build the open solution and read the errors.";
-    public string? Instructions => "Call build_run, then build_errors. Fix the first error before asking again: later ones often follow from it.";
-    public IReadOnlyList<StudioMcpTool> CreateTools(StudioMcpOptions options) => StudioMcpTools.FromObject(new BuildTools(builds));
+    public string Id => "git";
+    public string Title => "Git";
+    public string Summary => "See what changed in the working tree.";
+    public string? Instructions => "Call git_status before committing anything, and show the user what it lists.";
+    public IReadOnlyList<StudioMcpTool> CreateTools(StudioMcpOptions options) => StudioMcpTools.FromObject(new GitTools(git));
 }
 
-internal sealed class BuildTools(IBuildService builds)
+internal sealed class GitTools(IGitService git)
 {
-    [McpServerTool(Name = "build_run", Title = "Build the solution", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [McpToolAccess(McpAccess.Control)]
-    [Description("Builds the open solution and returns how many errors and warnings there were. Read them with build_errors.")]
-    public Task<BuildOutcome> Run([Description("Debug or Release.")] string configuration = "Debug", CancellationToken cancellationToken = default) =>
-        builds.BuildAsync(configuration, cancellationToken);
+    [McpServerTool(Name = "git_status", Title = "Changed files", ReadOnly = true, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
+    [Description("Lists the files that changed in the working tree, each with its state. Use it before committing.")]
+    public Task<GitStatus> Status(CancellationToken cancellationToken = default) => git.StatusAsync(cancellationToken);
 }
 ```
 
 Register it where the others are, in `AddAgents` in `src/WpfStudio.App/Services/StudioServices.cs`:
 
 ```csharp
-services.AddSingleton<IMcpToolProvider, BuildToolProvider>();
+services.AddSingleton<IMcpToolProvider, GitToolProvider>();
 ```
 
-`IBuildService` and `BuildOutcome` stand for whatever the feature already has; they are not part of WpfStudio. What makes a tool good for a model:
+`IGitService` and `GitStatus` stand for whatever the feature already has; they are not part of WpfStudio. What makes a tool good for a model:
 
 - **Name** it `area_verb`, and write the description for someone who has never seen the IDE: what it returns, when to use it, and which tool to call next.
-- **Mark the access** it needs. A method without `McpToolAccess` only reads. Anything that changes what the IDE is doing is Control; anything that runs a program is Launch.
+- **Mark the access** it needs. A method without `McpToolAccess` only reads. Anything that changes what the IDE is doing is Control; building or running the solution's tests is Build; anything that starts a program is Launch.
 - **Bound the result**, and say when it was cut and how to get the rest.
 - **Throw `McpException`** (or `InvalidOperationException`) with a sentence that says what was wrong and what to do. That text reaches the model. Anything else is reported as a defect.
 - **Take a `CancellationToken`**, and an `IProgress<ProgressNotificationValue>` when the work takes more than a few seconds.
-- **Stay off the UI thread.** Tool calls arrive on server threads. `StudioMcpHost` shows how the workspace tools carry a call to the dispatcher and wait for what it started.
+- **Stay off the UI thread.** Tool calls arrive on server threads. `StudioMcpHost` and `IdeMcpHost` show how a call is carried to the dispatcher and waited for, and `ShellViewModel.AgentTools.cs` how the shell answers it through its own commands.
+- **Confine paths.** Take files relative to the open solution's folder and refuse anything outside it (`ToolInput.FilePathAsync` does both).
 
 `tests/WpfStudio.Mcp.Tests` shows how to test a provider through a real server and real HTTP requests.
 
@@ -156,4 +233,7 @@ services.AddSingleton<IMcpToolProvider, BuildToolProvider>();
 - **Standard input/output transport.** The tools act on the running IDE, so the server lives inside it; a client that can only launch a command needs a bridge such as `mcp-remote`.
 - **Resources and prompts.** Only tools are offered.
 - **OAuth.** A local single-user server uses a static token; the protocol's authorization flow is for remote servers.
-- Editing files, building, debugging and Git are not offered as tools. Agents already have their own for files and commands, and the tools here are the ones only the IDE can provide.
+- Editing files and Git are not offered as tools. Agents already have their own for files and commands; the tools here are the ones only the IDE can provide, which now include building, testing and debugging through the IDE.
+- **Code fixes and refactorings** (`code_actions`) are not offered yet: the language service's actions are tied to the editor's caret and version, and a rename and format cover the common cases.
+- **Debugging a test** from a tool: an agent asks you to use **Debug** in the Tests pane, or debugs the startup project with `debug_start`.
+- **Evaluated values have no members.** `debug_evaluate` returns the value and type the editor's hover shows; members are read through `debug_variables` from the locals.
