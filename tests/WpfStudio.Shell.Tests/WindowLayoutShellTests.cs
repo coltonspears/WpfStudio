@@ -284,4 +284,22 @@ public sealed class WindowLayoutShellTests
         Assert.Equal(applied + 1, window.Applied);
         Assert.Equal(1, reports);
     });
+
+    [Fact]
+    public Task ThePaletteOpeningAndClosingOverTheDialogKeepsTheNativePreviewSuppressed() => ShellTestContext.OnUiThreadAsync(async context =>
+    {
+        var shell = context.Shell;
+        var layouts = shell.WindowLayouts;
+        layouts.Attach(new FakeWindow());
+        await layouts.SaveAsCommand.ExecuteAsync(null);
+        Assert.True(layouts.Dialog.IsOpen);
+        Assert.True(shell.Designer.IsOverlayOpen);
+
+        shell.Palette.OpenCommands();
+        shell.Palette.CloseCommand.Execute(null);
+        Assert.True(shell.Designer.IsOverlayOpen);
+
+        layouts.Dialog.CloseCommand.Execute(null);
+        Assert.False(shell.Designer.IsOverlayOpen);
+    });
 }

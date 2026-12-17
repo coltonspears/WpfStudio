@@ -33,6 +33,11 @@ public sealed partial class ShellViewModel
             if (args.PropertyName != nameof(WindowLayoutDialogViewModel.IsOpen)) return;
             if (layouts.Dialog.IsOpen) Designer.IsOverlayOpen = true; else UpdateDesignerOverlay();
         };
+        // The other overlays decide the flag among themselves, so while this one is open it is held on whatever they decide.
+        Designer.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(Designer.IsOverlayOpen) && layouts.Dialog.IsOpen && !Designer.IsOverlayOpen) Designer.IsOverlayOpen = true;
+        };
         return layouts;
     }
 
