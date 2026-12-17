@@ -203,6 +203,7 @@ public sealed partial class ShellViewModel
         yield return Command("View", "XAML Designer", OpenDesignerCommand, icon: "Layers");
         yield return Command("View", "Split XAML and preview", ToggleSplitCommand, shortcut: "Shift+F7", icon: "SplitView", detail: "Show the active XAML file's live preview beside its markup, or hide it");
         yield return Command("View", "Live XAML", ShowToolCommand, Workbenches.LiveInspection, icon: "Layers");
+        yield return Command("Debug", "Capture live data as preview data…", LiveInspection.CaptureAsPreviewDataCommand, icon: "Layers", detail: "Snapshot the selected element's data in the running app and save it as the view's design data");
         yield return Command("Debug", "Run with XAML inspection", RunWithInspectionCommand, icon: "PlayOutline");
         yield return Command("Debug", "Debug with XAML inspection", DebugWithInspectionCommand, icon: "Play");
         yield return Command("View", "Agents", OpenAgentsCommand, icon: "Chat", detail: "Claude Code, Codex, Cursor and other coding agents, running in this window");

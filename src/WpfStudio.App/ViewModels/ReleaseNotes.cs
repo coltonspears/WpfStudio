@@ -87,6 +87,13 @@ public static class ReleaseNoteCatalog
             "Legacy project files, which list every file, are edited for each change after you review the edit. The review comes before anything moves, and a change that cannot be saved puts everything back.",
             "A file a project links from outside its own folder is never deleted, renamed or moved from that project: Remove from project takes it out of the project file only.",
         ]),
+        new("Unreleased", "Capture the running app's data as preview data",
+        [
+            "In Live XAML, Capture as preview data… copies the selected element's DataContext from the running app into a design data file for its view. Properties are only read: no method or command runs, lists keep their first 20 items, and the depth stops at 4.",
+            "Properties named like a password, secret, token, API key or connection string are saved empty, and the review lists them. Every value has a checkbox, so you can leave out anything else before saving.",
+            "Saving writes DesignData/<ViewModel>.xaml beside the view, points the view's d:DataContext at it and lists it in the project, after you review each change. Capturing again updates the same file, and Open in designer shows the view with it.",
+            "A view model that needs services in its constructor is still captured: the preview fills it without running the constructor.",
+        ]),
         new("Unreleased", "Performance profiler for .NET Framework",
         [
             "The performance profiler now records .NET Framework applications too, with Windows event tracing: the same timeline, flame graph, call tree, hot spots, events and findings, and the same tools for coding agents. Recordings are standard .etl files.",
