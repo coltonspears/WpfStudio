@@ -217,6 +217,11 @@
           <MenuItem Header="Organize usings…" Command="{Binding RefactorCommand}" CommandParameter="OrganizeUsings" />
           <MenuItem Header="Use var…" Command="{Binding RefactorCommand}" CommandParameter="UseVar" />
           <MenuItem Header="Use explicit type…" Command="{Binding RefactorCommand}" CommandParameter="UseExplicitType" />
+          <MenuItem Header="Generate constructor…" Command="{Binding GenerateMembersCommand}" CommandParameter="Constructor" />
+          <MenuItem Header="Generate Equals and GetHashCode…" Command="{Binding GenerateMembersCommand}" CommandParameter="Equality" />
+          <MenuItem Header="Generate overrides…" Command="{Binding GenerateMembersCommand}" CommandParameter="Overrides" />
+          <MenuItem Header="Extract interface…" Command="{Binding GenerateMembersCommand}" CommandParameter="ExtractInterface" />
+          <MenuItem Header="Pull members up…" Command="{Binding GenerateMembersCommand}" CommandParameter="PullUp" />
           <MenuItem Header="Move string to resource…" Command="{Binding MoveToResourceCommand}" ToolTip="Move the string at the caret to a .resx and use the generated property" />
           <Separator />
           <MenuItem Header="Format document" c:Ui.Icon="Braces" Command="{Binding FormatCommand}" InputGestureText="Ctrl+Shift+F" />
