@@ -296,5 +296,12 @@ public static class ReleaseNoteCatalog
         [
             "Live snapshot loading went from 63 s to 6 s, with faster queries.",
         ]),
+        new("Unreleased", "Import SVG as XAML",
+        [
+            "WPF > Assets > Import SVG as XAML… turns an SVG file, or SVG text on the clipboard, into a DrawingImage resource, a Viewbox of shapes, or path data.",
+            "The result updates as you change the form, the resource key or the decimals, says what was converted and skipped, and previews at three sizes on light and dark.",
+            "A single-colour picture can take its colour from Foreground, so it follows the theme.",
+            "Insert it at the caret as one undo step, copy it, or save it as a new resource dictionary.",
+        ]),
     ];
 }
