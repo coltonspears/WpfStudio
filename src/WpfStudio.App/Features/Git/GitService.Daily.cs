@@ -269,7 +269,8 @@ public sealed partial class GitService
     public async Task<IReadOnlyList<string>> GetUniqueCommitsAsync(string root, string branch, CancellationToken cancellationToken = default)
     {
         RequireName(branch);
-        var log = await RunAsync(root, ["log", "-50", "--no-show-signature", "--format=%h %s", "refs/heads/" + branch, "--not", "--exclude=refs/heads/" + branch, "--branches", "--remotes", "--tags", "--"],
+        // --exclude takes a pattern relative to refs/heads/ for --branches; branch names cannot hold the pattern characters * ? [.
+        var log = await RunAsync(root, ["log", "-50", "--no-show-signature", "--format=%h %s", "refs/heads/" + branch, "--not", "--exclude=" + branch, "--branches", "--remotes", "--tags", "--"],
             cancellationToken, readOnly: true);
         return log.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }

@@ -31,9 +31,12 @@ public sealed partial class GitViewModel
     public Func<IReadOnlyList<string>, CancellationToken, Task>? BeforeDiscard { get; set; }
 
     /// <summary>The Branches tab: every local and remote branch and tag, with their actions.</summary>
-    public GitBranchesViewModel BranchManager => _branchManager ??= new(_service, this);
+    public GitBranchesViewModel BranchManager => _branchManager ??= Created(new GitBranchesViewModel(_service, this), manager => manager.Apply(_refs));
     /// <summary>The Compare tab: a branch, tag or commit against the working tree.</summary>
-    public GitCompareViewModel Compare => _compare ??= new(_service, this);
+    public GitCompareViewModel Compare => _compare ??= Created(new GitCompareViewModel(_service, this), compare => compare.Apply(_refs));
+
+    // The tabs are made when first shown, after the refresh that read the branches: they start from what it read.
+    private static T Created<T>(T model, Action<T> apply) { apply(model); return model; }
 
     /// <summary>How Pull integrates the upstream, remembered per repository.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(PullToolTip))] public partial GitPullMode PullMode { get; set; }
@@ -114,7 +117,7 @@ public sealed partial class GitViewModel
     private Func<CancellationToken, Task<string>> OfferStash(string label, Func<CancellationToken, Task<string>> action, bool save, bool changesWorkspaceFiles) => async token =>
     {
         try { return await action(token); }
-        catch (GitLocalChangesException)
+        catch (InvalidOperationException exception) when (GitLocalChanges.Is(exception))
         {
             _stashRetry = new(label, action, save, changesWorkspaceFiles);
             CanStashAndRetry = true;

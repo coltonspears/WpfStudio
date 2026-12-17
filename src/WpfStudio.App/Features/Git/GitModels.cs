@@ -49,9 +49,23 @@ public sealed record GitDailyState(IReadOnlyList<GitRefInfo> Refs, IReadOnlyList
     public static GitDailyState Empty { get; } = new([], [], GitPullMode.FastForwardOnly);
 }
 
-/// <summary>The working tree has changes that a switch, pull or history action would have to overwrite or carry along.</summary>
-public sealed class GitLocalChangesException() : InvalidOperationException(
-    "You have uncommitted changes. Commit them, or choose Stash and retry to put them aside first. WpfStudio keeps all working files intact.") { }
+/// <summary>
+/// The refusal when the working tree has changes that a switch, pull or history action would have to overwrite or carry along.
+/// It stays a plain <see cref="InvalidOperationException"/>, as callers have always caught, and is recognised by a mark in its data.
+/// </summary>
+public static class GitLocalChanges
+{
+    private const string Mark = "WpfStudio.GitLocalChanges";
+
+    public static InvalidOperationException Create()
+    {
+        var exception = new InvalidOperationException("Commit or stash your changes first; Stash and retry puts them aside for you. WpfStudio keeps all working files intact.");
+        exception.Data[Mark] = true;
+        return exception;
+    }
+
+    public static bool Is(Exception exception) => exception.Data.Contains(Mark);
+}
 
 /// <summary>The last commit, for amending and undoing it.</summary>
 /// <param name="PushedTo">A remote branch that already has this commit; null when it is only local.</param>

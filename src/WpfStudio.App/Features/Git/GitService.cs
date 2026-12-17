@@ -498,7 +498,7 @@ public sealed partial class GitService
         // Untracked files don't count: Git refuses by itself, keeping the file, if an operation would overwrite one.
         var status = await RunAsync(root, ["status", "--porcelain=v1", "-z", "--untracked-files=no"], cancellationToken);
         if (GitOutput.ParseStatus(status.Output).Count != 0)
-            throw new GitLocalChangesException();
+            throw GitLocalChanges.Create();
     }
 
     private async Task<bool> HasHeadAsync(string root, CancellationToken cancellationToken) =>
