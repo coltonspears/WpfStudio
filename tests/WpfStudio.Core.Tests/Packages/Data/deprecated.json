@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "parameters": "--deprecated",
+  "sources": [
+    "https://api.nuget.org/v3/index.json"
+  ],
+  "projects": [
+    {
+      "path": "/work/cap/A/A.csproj",
+      "frameworks": [
+        {
+          "framework": "net10.0",
+          "topLevelPackages": [
+            {
+              "id": "WindowsAzure.Storage",
+              "requestedVersion": "9.3.3",
+              "resolvedVersion": "9.3.3",
+              "deprecationReasons": [
+                "Legacy"
+              ],
+              "alternativePackage": {
+                "id": "Azure.Storage.Common",
+                "versionRange": ">= 0.0.0"
+              }
+            }
+          ]
+        },
+        {
+          "framework": "net8.0",
+          "topLevelPackages": [
+            {
+              "id": "WindowsAzure.Storage",
+              "requestedVersion": "9.3.3",
+              "resolvedVersion": "9.3.3",
+              "deprecationReasons": [
+                "Legacy"
+              ],
+              "alternativePackage": {
+                "id": "Azure.Storage.Common",
+                "versionRange": ">= 0.0.0"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "/work/cap/B/B.csproj"
+    },
+    {
+      "path": "/work/cap/C/C.csproj",
+      "frameworks": [
+        {
+          "framework": "net10.0",
+          "topLevelPackages": [
+            {
+              "id": "WindowsAzure.Storage",
+              "requestedVersion": "9.3.3",
+              "resolvedVersion": "9.3.3",
+              "deprecationReasons": [
+                "Legacy"
+              ],
+              "alternativePackage": {
+                "id": "Azure.Storage.Common",
+                "versionRange": ">= 0.0.0"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,7 +1,11 @@
 <UserControl x:Class="WpfStudio.App.Features.Packages.PackagesPane"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="clr-namespace:WpfStudio.App.Controls" MinWidth="480">
- <UserControl.Resources><Style x:Key="OptionalText" TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Text, RelativeSource={RelativeSource Self}}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></UserControl.Resources>
+ <UserControl.Resources><Style x:Key="OptionalText" TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Text, RelativeSource={RelativeSource Self}}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style>
+  <!-- The solution lists: virtualized, one row per package, with room for a version dropdown. -->
+  <Style x:Key="PackageRows" TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}"><Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/><Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/><Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/></Style>
+  <Style x:Key="SeverityBadge" TargetType="Border" BasedOn="{StaticResource Badge}"><Setter Property="Background" Value="{DynamicResource WarningSoftBrush}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource WarningBrush}"/><Style.Triggers><DataTrigger Binding="{Binding IsSevere}" Value="True"><Setter Property="Background" Value="{DynamicResource DangerSoftBrush}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource DangerBrush}"/></DataTrigger></Style.Triggers></Style>
+ </UserControl.Resources>
  <Grid Margin="16,14" Background="{DynamicResource SurfaceBrush}">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -9,8 +13,8 @@
    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top"><Button Content="Refresh" c:Ui.Icon="Refresh" Command="{Binding RefreshCommand}" ToolTip="Read installed packages and configured sources"/><Button Content="Cancel" Command="{Binding CancelCommand}"/></StackPanel>
   </Grid>
   <Grid Grid.Row="1" Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><StackPanel>
-   <TextBlock Text="PROJECT" Style="{StaticResource SectionLabel}" Margin="0"/>
-   <ComboBox ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}" DisplayMemberPath="Name" IsEnabled="{Binding IsNotBusy}" ToolTip="{Binding SelectedProject.ProjectPath}" Margin="0,4,0,0" AutomationProperties.Name="Package target project"/>
+   <TextBlock Text="SCOPE" Style="{StaticResource SectionLabel}" Margin="0"/>
+   <ComboBox ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}" DisplayMemberPath="Name" IsEnabled="{Binding IsNotBusy}" ToolTip="The whole solution, for updates, vulnerabilities and consolidation, or one project, which the Installed and Browse tabs need" Margin="0,4,0,0" AutomationProperties.Name="Package target project"/>
   </StackPanel><StackPanel Grid.Column="2">
    <TextBlock Text="BROWSE SOURCE" Style="{StaticResource SectionLabel}" Margin="0"/>
    <ComboBox ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource}" DisplayMemberPath="Name" IsEnabled="{Binding IsNotBusy}" ToolTip="{Binding SelectedSource.Address}" Margin="0,4,0,0" AutomationProperties.Name="NuGet package source"/>
@@ -22,13 +26,97 @@
   <Grid Grid.Row="3"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
   <TabControl>
    <TabItem Header="Installed">
+    <DockPanel>
+     <WrapPanel DockPanel.Dock="Top" Margin="0,7,0,3">
+      <CheckBox Content="Show transitive" IsChecked="{Binding ShowTransitive}" IsEnabled="{Binding IsNotBusy}" Foreground="{DynamicResource TextBrush}" Margin="0,0,14,0" ToolTip="Also list the packages the project gets through its references, and which references bring them in (from the last restore)"/>
+      <CheckBox Content="Mark deprecated" IsChecked="{Binding ShowDeprecated}" IsEnabled="{Binding IsNotBusy}" Foreground="{DynamicResource TextBrush}" ToolTip="Ask the package sources which references are deprecated, why, and what to use instead"/>
+     </WrapPanel>
     <Grid>
      <ListBox ItemsSource="{Binding Installed}" SelectedItem="{Binding SelectedInstalled}" IsEnabled="{Binding IsNotBusy}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" BorderThickness="0" Foreground="{DynamicResource TextBrush}" AutomationProperties.Name="Installed NuGet packages">
       <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}"><Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ListBox}}"/><Setter Property="ContextMenu"><Setter.Value><ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}"><MenuItem Header="Package details" Command="{Binding InspectInstalledCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/><MenuItem Header="Remove package…" Command="{Binding RemovePackageCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/></ContextMenu></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
-      <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="5,6"><TextBlock Text="{Binding Id}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding ResolvedVersion}" Foreground="{DynamicResource AccentBrush}" Margin="0,3,0,0"/><TextBlock Text="{Binding Frameworks}" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" FontSize="11"/></StackPanel></DataTemplate></ListBox.ItemTemplate>
+      <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="5,6"><TextBlock Text="{Binding Id}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding ResolvedVersion}" Foreground="{DynamicResource AccentBrush}" Margin="0,3,0,0"/><TextBlock Text="{Binding Detail}" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}" FontSize="11"/><TextBlock Text="{Binding Deprecation}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,2,0,0"/></StackPanel></DataTemplate></ListBox.ItemTemplate>
      </ListBox>
      <TextBlock Text="No package references to show.&#x0a;Select a project and refresh, or browse to add a package." Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="12" IsHitTestVisible="False"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Installed.Count}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
     </Grid>
+    </DockPanel>
+   </TabItem>
+   <TabItem Header="Updates">
+    <DockPanel>
+     <StackPanel DockPanel.Dock="Top" Margin="0,7,0,5">
+      <WrapPanel>
+       <Button Content="Check now" c:Ui.Icon="Refresh" Command="{Binding CheckUpdatesCommand}" ToolTip="Ask the package sources for newer versions of the packages in the chosen scope" Margin="0,0,6,4"/>
+       <ComboBox ItemsSource="{Binding OfferChoices}" SelectedItem="{Binding SelectedOffer}" IsEnabled="{Binding IsNotBusy}" MinWidth="150" Margin="0,0,10,4" ToolTip="Offer the newest version, or stay within the major (minor) or minor (patch) version in use" AutomationProperties.Name="Versions to offer"/>
+       <CheckBox Content="Include prerelease" IsChecked="{Binding IncludeUpdatePrerelease}" IsEnabled="{Binding IsNotBusy}" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,0,4"/>
+      </WrapPanel>
+      <TextBlock Text="{Binding UpdatesSummary}" Style="{StaticResource Caption}" Margin="0,3,0,4"/>
+      <WrapPanel>
+       <Button Content="Update selected" Command="{Binding UpdateSelectedCommand}" Style="{DynamicResource AccentButton}" Margin="0,0,6,0" ToolTip="Change the ticked packages to their chosen versions in one reviewed change, then restore once"/>
+       <Button Content="Update all" Command="{Binding UpdateAllCommand}" ToolTip="Change every listed package to its chosen version in one reviewed change, then restore once"/>
+      </WrapPanel>
+     </StackPanel>
+     <ListBox ItemsSource="{Binding Updates}" Style="{StaticResource PackageRows}" IsEnabled="{Binding IsNotBusy}" AutomationProperties.Name="Package updates">
+      <ListBox.ItemTemplate><DataTemplate>
+       <Grid Margin="2,5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Top" Margin="0,2,8,0" AutomationProperties.Name="Update this package"/>
+        <StackPanel Grid.Column="1"><TextBlock Text="{Binding Id}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+         <TextBlock Foreground="{DynamicResource MutedBrush}" FontSize="11" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"><Run Text="{Binding CurrentText, Mode=OneWay}"/><Run Text=" → "/><Run Text="{Binding LatestVersion, Mode=OneWay}" Foreground="{DynamicResource AccentBrush}"/></TextBlock>
+         <TextBlock Text="{Binding ProjectsText}" Foreground="{DynamicResource MutedBrush}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding ProjectsText}"/></StackPanel>
+        <ComboBox Grid.Column="2" ItemsSource="{Binding Versions}" SelectedItem="{Binding TargetVersion}" IsDropDownOpen="{Binding IsVersionListOpen}" MinWidth="110" VerticalAlignment="Top" Margin="8,0,0,0" ToolTip="The version to update to; open the list for every version the source has" AutomationProperties.Name="Target version"/>
+       </Grid>
+      </DataTemplate></ListBox.ItemTemplate>
+     </ListBox>
+    </DockPanel>
+   </TabItem>
+   <TabItem>
+    <TabItem.Header><StackPanel Orientation="Horizontal"><TextBlock Text="Vulnerabilities"/><Border Style="{StaticResource Badge}" Background="{DynamicResource DangerSoftBrush}" Margin="6,0,0,0" Visibility="{Binding HasVulnerabilities, Converter={StaticResource BooleanToVisibility}}"><TextBlock Text="{Binding VulnerabilityCount}" Foreground="{DynamicResource DangerBrush}" FontSize="11"/></Border></StackPanel></TabItem.Header>
+    <DockPanel>
+     <StackPanel DockPanel.Dock="Top" Margin="0,7,0,5">
+      <WrapPanel>
+       <Button Content="Check now" c:Ui.Icon="Refresh" Command="{Binding CheckVulnerabilitiesCommand}" ToolTip="Ask the package sources for known vulnerabilities in the chosen scope, transitive packages included" Margin="0,0,10,4"/>
+       <CheckBox Content="Check when a solution opens" IsChecked="{Binding CheckVulnerabilitiesOnOpen}" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,0,4" ToolTip="Once after a solution loads, in the background. This contacts the package sources, so it is off until you turn it on."/>
+      </WrapPanel>
+      <TextBlock Text="{Binding VulnerabilitiesSummary}" Style="{StaticResource Caption}" Margin="0,3,0,0"/>
+     </StackPanel>
+     <ListBox ItemsSource="{Binding Vulnerabilities}" Style="{StaticResource PackageRows}" IsEnabled="{Binding IsNotBusy}" AutomationProperties.Name="Vulnerable packages">
+      <ListBox.ItemTemplate><DataTemplate>
+       <Grid Margin="2,5"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel>
+         <StackPanel Orientation="Horizontal"><Border Style="{StaticResource SeverityBadge}" Margin="0,0,6,0"><TextBlock Text="{Binding Severity}" FontSize="11"/></Border><TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"><Run Text="{Binding Id, Mode=OneWay}"/><Run Text=" "/><Run Text="{Binding Version, Mode=OneWay}"/></TextBlock></StackPanel>
+         <TextBlock Text="{Binding ProjectsText}" Foreground="{DynamicResource MutedBrush}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding ProjectsText}" Margin="0,3,0,0"/>
+         <TextBlock Text="{Binding BroughtInBy}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource MutedBrush}" FontSize="11" TextWrapping="Wrap"/>
+         <ItemsControl ItemsSource="{Binding AdvisoryUrls}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate><TextBlock FontSize="11" TextTrimming="CharacterEllipsis"><Hyperlink Foreground="{DynamicResource AccentBrush}" Command="{Binding DataContext.OpenAdvisoryCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" ToolTip="Open the advisory in the browser"><Run Text="{Binding Mode=OneWay}"/></Hyperlink></TextBlock></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Margin="8,0,0,0">
+         <ComboBox ItemsSource="{Binding Versions}" SelectedItem="{Binding TargetVersion}" IsDropDownOpen="{Binding IsVersionListOpen}" MinWidth="110" ToolTip="A version newer than the vulnerable one; the advisory names the first fixed version" AutomationProperties.Name="Fixed version"/>
+         <Button Content="{Binding FixLabel}" ToolTip="{Binding FixToolTip}" Command="{Binding DataContext.FixVulnerabilityCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" Margin="0,4,0,0"/>
+        </StackPanel>
+       </Grid>
+      </DataTemplate></ListBox.ItemTemplate>
+     </ListBox>
+    </DockPanel>
+   </TabItem>
+   <TabItem Header="Consolidate">
+    <DockPanel>
+     <StackPanel DockPanel.Dock="Top" Margin="0,7,0,5">
+      <WrapPanel>
+       <Button Content="Check now" c:Ui.Icon="Refresh" Command="{Binding CheckConsolidationCommand}" ToolTip="Find packages that projects in the chosen scope reference at different versions" Margin="0,0,6,4"/>
+       <Button Content="Convert to central package management…" Command="{Binding ConvertToCentralCommand}" Margin="0,0,0,4" ToolTip="Move every package version into a new Directory.Packages.props beside the solution, as one reviewed change. Choose the entire solution as the scope first."/>
+      </WrapPanel>
+      <TextBlock Text="{Binding ConsolidationSummary}" Style="{StaticResource Caption}" Margin="0,3,0,0"/>
+     </StackPanel>
+     <ListBox ItemsSource="{Binding Consolidation}" Style="{StaticResource PackageRows}" IsEnabled="{Binding IsNotBusy}" AutomationProperties.Name="Packages at more than one version">
+      <ListBox.ItemTemplate><DataTemplate>
+       <Grid Margin="2,5"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel><TextBlock Text="{Binding Id}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+         <TextBlock Text="{Binding VersionsText}" Foreground="{DynamicResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0"/></StackPanel>
+        <StackPanel Grid.Column="1" Margin="8,0,0,0">
+         <ComboBox ItemsSource="{Binding Versions}" SelectedItem="{Binding TargetVersion}" IsDropDownOpen="{Binding IsVersionListOpen}" MinWidth="110" ToolTip="The one version every project should use" AutomationProperties.Name="Consolidated version"/>
+         <Button Content="Consolidate" Command="{Binding DataContext.ConsolidateCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" Margin="0,4,0,0" ToolTip="Set every project to the chosen version in one reviewed change, then restore once"/>
+        </StackPanel>
+       </Grid>
+      </DataTemplate></ListBox.ItemTemplate>
+     </ListBox>
+    </DockPanel>
    </TabItem>
    <TabItem Header="Browse">
     <DockPanel>

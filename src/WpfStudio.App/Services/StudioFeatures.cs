@@ -18,6 +18,10 @@ public interface IWorkspaceMutationHost
     Task<bool> SaveBeforeMutationAsync();
     /// <summary>A tool changed workspace files (a package install, a checkout): re-check open files and reload the project model.</summary>
     Task WorkspaceChangedAsync();
+    /// <summary>Shows a tool's proposed file changes in the change review; true when the user applies them. The tool writes them itself.</summary>
+    Task<bool> ReviewChangesAsync(string title, IReadOnlyList<WpfStudio.Core.Documents.FileChange> changes, string warnings);
+    /// <summary>A sentence for the status bar from a tool working in the background.</summary>
+    void ReportStatus(string status);
 }
 
 /// <summary>Everything the optional tools ask of the shell. They reach it only through <see cref="StudioFeatures"/>.</summary>
@@ -45,7 +49,9 @@ public sealed class StudioFeatures : IDisposable
         CodingAgents = codingAgents;
         ApiClient = apiClient;
         GitService = git;
-        Packages = new(packages, dialogs, () => Git?.IsBusy == true ? Task.FromException<bool>(new InvalidOperationException("Wait for the Git operation to finish.")) : Host.SaveBeforeMutationAsync(), () => Host.WorkspaceChangedAsync());
+        Packages = new(packages, dialogs, () => Git?.IsBusy == true ? Task.FromException<bool>(new InvalidOperationException("Wait for the Git operation to finish.")) : Host.SaveBeforeMutationAsync(), () => Host.WorkspaceChangedAsync(),
+            (title, changes, warnings) => Host.ReviewChangesAsync(title, changes, warnings), desktop);
+        Packages.StatusReported += status => _host?.ReportStatus(status);
         Git = new(git, desktop, _ => Packages.IsBusy ? Task.FromException<bool>(new InvalidOperationException("Wait for the package operation to finish.")) : Host.SaveBeforeMutationAsync()) { AutoSelect = true };
         Git.OpenFileRequested += path => _host?.OpenFile(path);
         Git.RepositoryChanged += () => _host?.GitRepositoryChanged();
