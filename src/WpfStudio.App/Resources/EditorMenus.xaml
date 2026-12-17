@@ -33,6 +33,8 @@
    <MenuItem Header="Use explicit type…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.UseExplicitType}"/>
    <Separator/><MenuItem Header="Format document" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.Format}" InputGestureText="Ctrl+Shift+F"/>
   </MenuItem>
+  <MenuItem Header="Run test" c:Ui.Icon="Flask" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.RunTest}" InputGestureText="Ctrl+Shift+T" IsEnabled="{Binding IsCSharp}" ToolTip="The test around the caret, or every test in this file"/>
+  <MenuItem Header="Debug test" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.DebugTest}" IsEnabled="{Binding IsCSharp}"/>
   <MenuItem Header="MVVM" c:Ui.Icon="Layers">
    <MenuItem Header="Insert observable property…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.InsertProperty}"/>
    <MenuItem Header="Insert relay command…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.InsertCommand}"/>

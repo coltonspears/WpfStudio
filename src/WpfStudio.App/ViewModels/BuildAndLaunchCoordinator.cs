@@ -118,6 +118,35 @@ internal sealed class BuildAndLaunchCoordinator(
         if (refreshModel) host.RefreshProjectModelAfterBuildAsync().Forget(host.ReportBackgroundFault);
     });
 
+    /// <summary>Saves, builds what <paramref name="targets"/> names and then runs its tests, all under one lease, so Stop ends whichever part is going on.</summary>
+    public Task RunTestsAsync(Func<CancellationToken, Task<IReadOnlyList<string>>> targets, Func<string, CancellationToken, Task<string>> run, CancellationToken cancel) => host.GuardAsync(async () =>
+    {
+        if (host.Workspace == null || lifecycle.TryEnter(cancel) is not { } lease) return;
+        try
+        {
+            if (!await documents.SaveAllDocumentsAsync()) return;
+            var paths = await targets(lease.Token);
+            if (paths.Count == 0) return;
+            var configuration = host.Configuration;
+            host.Output = "";
+            using (var progress = CreateBuildProgress())
+                foreach (var path in paths)
+                {
+                    host.Status = $"Building {Path.GetFileNameWithoutExtension(path)} to test it…";
+                    var result = await host.Build.RunAsync(new(path, BuildOperation.Build, configuration, SolutionPath: SolutionPathFor(path)), progress, lease.Token);
+                    progress.Flush();
+                    if (result.Cancelled) { host.Status = "Cancelled"; return; }
+                    if (result.ExitCode == 0) continue;
+                    host.Status = "No test was run: the build failed";
+                    host.RequestTool(Workbenches.Output);
+                    return;
+                }
+            host.Status = await run(configuration, lease.Token);
+        }
+        catch (OperationCanceledException) when (lease.Token.IsCancellationRequested) { host.Status = "Cancelled"; }
+        finally { lifecycle.EndOperation(lease); }
+    });
+
     public Task DebugAsync(CancellationToken cancel) => host.GuardAsync(async () =>
     {
         if (host.Debugger.IsStopped) { await host.Debugger.ContinueCommand.ExecuteAsync(null); return; }

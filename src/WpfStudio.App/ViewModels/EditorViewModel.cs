@@ -9,12 +9,13 @@ using WpfStudio.Core.Documents;
 using WpfStudio.Core.Text;
 using WpfStudio.Core.Threading;
 using WpfStudio.App.Services;
+using WpfStudio.Workspace.Testing;
 using WpfStudio.Workspace;
 using XamlOutline = WpfStudio.Workspace.Xaml.XamlOutline;
 
 namespace WpfStudio.App.ViewModels;
 
-public enum EditorAction { Definition, Implementation, References, Rename, Format, OrganizeUsings, UseVar, UseExplicitType, ToggleBreakpoint, BreakpointSettings, BreakpointCondition, BreakpointHitCount, BreakpointLogMessage, AddWatch, DisableBreakpoint, ShowBreakpoints, SwitchRelated, InsertProperty, InsertCommand, InsertSnippet, AskColtonGpt, OpenDesigner }
+public enum EditorAction { Definition, Implementation, References, RunTest, DebugTest, Rename, Format, OrganizeUsings, UseVar, UseExplicitType, ToggleBreakpoint, BreakpointSettings, BreakpointCondition, BreakpointHitCount, BreakpointLogMessage, AddWatch, DisableBreakpoint, ShowBreakpoints, SwitchRelated, InsertProperty, InsertCommand, InsertSnippet, AskColtonGpt, OpenDesigner }
 public sealed record BreakpointMarker(int Line, bool Enabled, bool Bound, string Condition, string Status, string HitCondition = "", string LogMessage = "")
 {
     public bool IsTracepoint => LogMessage.Length > 0;
@@ -159,6 +160,13 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
     public event Action? CodeLensChanged;
     public event Action<CodeLensEntry, int>? CodeLensRequested;
     public void RequestCodeLens(CodeLensEntry entry, int position) => CodeLensRequested?.Invoke(entry, position);
+    /// <summary>What the test a lens is above did when it last ran; set by the shell, which keeps the results.</summary>
+    public Func<CodeLensEntry, TestOutcome>? TestOutcomes { get; set; }
+    /// <summary>Asks to run the test above which the lens is or, with true, to debug it.</summary>
+    public event Action<CodeLensEntry, bool>? TestRequested;
+    public void RequestTest(CodeLensEntry entry, bool debug) => TestRequested?.Invoke(entry, debug);
+    /// <summary>Has the lenses say the outcomes again, if there are any above tests.</summary>
+    public void RefreshTestOutcomes() { if (CodeLenses.Any(entry => entry.Test is not null)) CodeLensChanged?.Invoke(); }
     [ObservableProperty] public partial bool ShowCodeLens { get; set; } = true;
     // Lens rows also carry Git history, so declarations are still needed while blame is shown.
     partial void OnShowCodeLensChanged(bool value) => UpdateLensRows();

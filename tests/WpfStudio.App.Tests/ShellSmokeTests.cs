@@ -99,7 +99,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             // Windows caps a window at the desktop's size, and the checks below are about the default layout's.
             Assert.True(window.ActualWidth >= window.Width - 0.5 && window.ActualHeight >= window.Height - 0.5,
                 $"The shell is laid out at {window.Width}x{window.Height}, but a {SystemParameters.PrimaryScreenWidth}x{SystemParameters.PrimaryScreenHeight} desktop capped it at {window.ActualWidth}x{window.ActualHeight}. CI sets a larger one with tools/Set-DesktopSize.ps1.");
-            Assert.Equal(12, manager.Layout.Descendents().OfType<LayoutAnchorable>().Count());
+            Assert.Equal(13, manager.Layout.Descendents().OfType<LayoutAnchorable>().Count());
             Assert.Contains(manager.Layout.Descendents().OfType<LayoutDocument>(), d => d.ContentId == "Welcome");
             Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/welcome.png"));
             Application.Current.MainWindow = window;
@@ -108,6 +108,13 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
                 await VerifyCodeLensThreadingAsync(root, shell, provider.GetRequiredService<WorkspaceClient>());
                 Assert.Empty(messages.OffThread);
                 Assert.Contains(nameof(WorkspaceChangedMessage), messages.Seen);
+                return;
+            }
+            if (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_TESTS_ONLY") == "1")
+            {
+                await VerifyTestsPaneAsync(root, data, window, manager, shell);
+                Assert.Empty(bindingErrors.Messages);
+                Assert.Empty(messages.OffThread);
                 return;
             }
             if (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_COMPLETION_ONLY") == "1")
@@ -388,6 +395,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             await VerifyRetainedPanesAsync(Path.Combine(data, "layout.xml"), manager, shell);
             await VerifyCodeAssistAsync(root, window, manager, shell);
             await VerifyCompletionPopupAsync(root, window, manager, shell);
+            await VerifyTestsPaneAsync(root, data, window, manager, shell);
             Assert.Contains(nameof(WorkspaceChangedMessage), messages.Seen);
             Assert.Contains(nameof(ThemeChangedMessage), messages.Seen);
             await VerifySaveMessagesAsync(data, shell, messages);

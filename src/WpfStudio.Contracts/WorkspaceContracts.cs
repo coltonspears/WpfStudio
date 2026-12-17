@@ -104,9 +104,16 @@ public sealed record InlayHint(int Position, string Text, string Kind);
 /// event handlers); <paramref name="XamlName"/> names the generated member XAML uses, such as SaveCommand.
 /// </summary>
 /// <summary><paramref name="StartLine"/> and <paramref name="EndLine"/> span the whole declaration, attributes included.</summary>
-public sealed record CodeLensEntry(int Line, int Position, string Name, int References, int XamlReferences, string? XamlName = null, int StartLine = 0, int EndLine = 0);
+public sealed record CodeLensEntry(int Line, int Position, string Name, int References, int XamlReferences, string? XamlName = null, int StartLine = 0, int EndLine = 0, TestLens? Test = null);
+/// <summary>Set for a test, and without <paramref name="Method"/> for a class with tests. The class is named as in <see cref="TestMethodEntry"/>.</summary>
+public sealed record TestLens(string ClassName, string? Method);
 /// <summary><paramref name="Counted"/> is how many declarations were searched for this answer; the rest kept counts no edit could have changed.</summary>
 public sealed record CodeLensResult(long Version, IReadOnlyList<CodeLensEntry> Entries, bool Complete, string? Status = null, int Counted = 0);
+/// <summary>
+/// A test method of the loaded solution. <paramref name="ClassName"/> is written as test adapters write it, with nested types after a plus,
+/// and is the class the test runs as, which for an inherited test is not the one the place shows. The declaration begins with its attributes.
+/// </summary>
+public sealed record TestMethodEntry(string ProjectPath, string ClassName, string Method, string Path, int Line, int Column, int StartLine, int EndLine);
 public sealed record EditorDecorationsResult(long Version, IReadOnlyList<SemanticSpan> Spans, IReadOnlyList<InlayHint> Hints);
 public sealed record WorkspaceEditResult(IReadOnlyList<DocumentEdits> Documents, IReadOnlyList<string> Warnings,
     XamlNameProjectionPlan? NameProjection = null);
@@ -163,6 +170,8 @@ public interface IWorkspaceRpc
     Task<CodeLensResult> GetCodeLensAsync(DocumentRequest request, CancellationToken cancellationToken);
     /// <summary>Errors in the projects edits have reached, including in files that are not open.</summary>
     Task<ProjectErrorsResult> GetProjectErrorsAsync(CancellationToken cancellationToken);
+    /// <summary>The solution's tests, found by their attributes without building anything.</summary>
+    Task<IReadOnlyList<TestMethodEntry>> GetTestsAsync(CancellationToken cancellationToken);
     /// <summary>Roslyn's C# code fixes for diagnostics at the span and refactorings available there.</summary>
     Task<CodeActionsResult> GetCodeActionsAsync(CodeActionsRequest request, CancellationToken cancellationToken);
     /// <summary>Computes, but does not apply, the edits of an action returned by <see cref="GetCodeActionsAsync"/>.</summary>

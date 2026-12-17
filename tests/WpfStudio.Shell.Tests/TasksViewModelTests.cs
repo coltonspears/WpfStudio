@@ -71,6 +71,7 @@ public sealed class TasksViewModelTests
     public Task TogetherDependenciesRunHiddenTasksAndARerunReusesTheFinishedTab() => WithTasksAsync(async (tasks, host, _) =>
     {
         await tasks.RunCommand.ExecuteAsync(tasks.Find("together"));
+        Assert.Equal(["ok 0", "hidden 0"], new[] { "ok", "hidden" }.Select(label => label + " " + (tasks.Find(label)!.ExitCode?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? host.Status)));
         Assert.Equal([TaskRunState.Succeeded, TaskRunState.Succeeded, TaskRunState.Succeeded], new[] { "ok", "hidden", "together" }.Select(label => tasks.Find(label)!.State));
         Assert.Equal("Task 'together' succeeded", host.Status);
         var tabs = host.Terminal.Sessions.Count;
@@ -114,6 +115,8 @@ public sealed class TasksViewModelTests
     public Task VariablesComeFromTheHostAndReachTheEnvironment() => WithTasksAsync(async (tasks, host, _) =>
     {
         await tasks.RunCommand.ExecuteAsync(tasks.Find("env"));
+        // The status says why when it did not: the exit code, or what kept the program from starting.
+        Assert.Equal("Task 'env' succeeded", host.Status);
         Assert.Equal(TaskRunState.Succeeded, tasks.Find("env")!.State);
     });
 

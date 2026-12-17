@@ -10,6 +10,7 @@ using ICSharpCode.AvalonEdit.Rendering;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Git;
+using WpfStudio.Workspace.Testing;
 
 namespace WpfStudio.App.Controls.Editor;
 
@@ -147,6 +148,21 @@ internal sealed class EditorAnnotations
                 OnClick(block, () => vm.RequestCodeLens(entry, lens.Position));
                 row.Children.Add(block);
             }
+        foreach (var lens in lenses)
+            if (vm.ShowCodeLens && lens.Entry.Test is { } test)
+            {
+                var entry = lens.Entry;
+                var what = test.Method is null ? "the tests of " + entry.Name : entry.Name;
+                Separator();
+                if (OutcomeText(vm.TestOutcomes?.Invoke(entry) ?? TestOutcome.NotRun) is { } outcome) { row.Children.Add(outcome); row.Children.Add(Annotation("  ")); }
+                var run = LensLink(test.Method is null ? "Run tests" : "Run test");
+                run.ToolTip = "Build, then run " + what;
+                OnClick(run, () => vm.RequestTest(entry, debug: false));
+                var debug = LensLink("Debug");
+                debug.ToolTip = "Run " + what + " with the debugger attached";
+                OnClick(debug, () => vm.RequestTest(entry, debug: true));
+                row.Children.Add(run); row.Children.Add(Annotation("  ")); row.Children.Add(debug);
+            }
         if (vm.ShowInlineBlame)
         {
             var lens = lenses[0];
@@ -164,6 +180,24 @@ internal sealed class EditorAnnotations
             }
         }
         return row.Children.Count == 0 ? null : row;
+    }
+
+    /// <summary>What a test did when it last ran, in the colour of its outcome. Nothing for one that did not run.</summary>
+    private TextBlock? OutcomeText(TestOutcome outcome)
+    {
+        var (text, brush) = outcome switch
+        {
+            TestOutcome.Passed => ("Passed", "SuccessBrush"),
+            TestOutcome.Failed => ("Failed", "DangerBrush"),
+            TestOutcome.Skipped => ("Skipped", "MutedBrush"),
+            TestOutcome.Running => ("Running…", "AccentBrush"),
+            _ => ("", "")
+        };
+        if (text.Length == 0) return null;
+        var block = Annotation(text);
+        block.Margin = new Thickness(0);
+        block.SetResourceReference(TextBlock.ForegroundProperty, brush);
+        return block;
     }
 
     private TextBlock LensLink(string text)

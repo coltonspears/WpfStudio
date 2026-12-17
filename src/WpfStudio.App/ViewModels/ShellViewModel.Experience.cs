@@ -157,7 +157,6 @@ public sealed partial class ShellViewModel
         yield return Command("Build", "Rebuild", RebuildCommand);
         yield return Command("Build", "Clean", CleanCommand, icon: "Trash");
         yield return Command("Build", "Restore packages", RestoreCommand, icon: "Package");
-        yield return Command("Build", "Run tests", TestCommand, icon: "Flask");
         yield return Command("Build", "Cancel running operation", CancelOperationCommand, icon: "Stop");
         yield return Command("Debug", "Start debugging", DebugCommand, shortcut: "F5", icon: "Play");
         yield return Command("Debug", "Run without debugging", RunCommand, shortcut: "Ctrl+F5", icon: "PlayOutline");

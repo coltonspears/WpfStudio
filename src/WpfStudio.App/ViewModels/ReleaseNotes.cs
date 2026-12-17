@@ -8,6 +8,12 @@ public static class ReleaseNoteCatalog
 {
     public static IReadOnlyList<ReleaseNote> All { get; } =
     [
+        new("Unreleased", "A list of your tests",
+        [
+            "View > Tests lists the xUnit, NUnit and MSTest tests of the solution. Run or debug one, a class, a project or all of them, run only those that failed, or the same ones again.",
+            "Select a test to read its message, output and stack trace. A click on a call opens the line.",
+            "Run test and Debug stand above every test in the editor, beside what it did last. Ctrl+Shift+T runs the test around the caret.",
+        ]),
         new("Unreleased", "Errors in files you don't have open",
         [
             "Problems now lists the C# errors an edit causes in closed files, in the same project and in every project that depends on it, without a build. Undo the edit and they go.",

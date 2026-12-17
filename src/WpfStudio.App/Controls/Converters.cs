@@ -47,6 +47,7 @@ public sealed class ContentGlyphConverter : IValueConverter
         Workbenches.Problems => "Warning",
         Workbenches.TaskList => "Check",
         Workbenches.Tasks => "Play",
+        Workbenches.Tests => "Flask",
         Workbenches.FileGroups => "Pin",
         Workbenches.Search => "Search",
         Workbenches.Terminal => "Terminal",

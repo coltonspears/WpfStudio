@@ -132,6 +132,8 @@ public sealed partial class ShellViewModel
             case EditorAction.OpenDesigner: await OpenDesignerCommand.ExecuteAsync(null); break;
             case EditorAction.Implementation: await GoToImplementationCommand.ExecuteAsync(null); break;
             case EditorAction.References: await FindReferencesCommand.ExecuteAsync(null); break;
+            case EditorAction.RunTest: await RunTestAtCaretCommand.ExecuteAsync(null); break;
+            case EditorAction.DebugTest: await DebugTestAtCaretCommand.ExecuteAsync(null); break;
             case EditorAction.Rename: await RenameSymbolCommand.ExecuteAsync(null); break;
             case EditorAction.Format: await FormatCommand.ExecuteAsync(null); break;
             case EditorAction.OrganizeUsings: case EditorAction.UseVar: case EditorAction.UseExplicitType: await RefactorCommand.ExecuteAsync(action.ToString()); break;

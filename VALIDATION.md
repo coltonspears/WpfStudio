@@ -2,6 +2,23 @@
 
 Validation was performed on this Windows 11 x64 workstation on 2026-09-26–28. The machine has a Ryzen 9 5900X, approximately 96 GiB of RAM, .NET SDKs 9 and 10, Desktop runtimes 8–10, WebView2, and SQL Server LocalDB. An isolated SDK 8.0.425 installation was also used for compatibility verification without changing the system toolchain. Full Visual Studio is installed on this workstation; this is not a clean-machine certification.
 
+## Test list (2026-12-16)
+
+**View > Tests** lists the tests of a solution, runs and debugs them, and shows what they did. The language worker finds them by their attributes; `dotnet test` runs them and its results files are read.
+
+- A worker test builds a real xUnit project and compares the tests found in its source with those a run reports: inherited, nested and parameterized tests, a custom `Fact` attribute and an abstract generic base class. Filters, skipped tests, output and stack traces are checked on the same project.
+- Shell tests run a real project through the pane's commands: run all, run failed after an unsaved fix, run again, the test at the caret, a build that fails, and cancelling. A test typed a moment before the run is found; without sending the editor's text to the worker first, that check fails.
+- `WPFSTUDIO_TEST_TESTS_ONLY=1` with `WpfStudio.App.Tests` shows the pane and the links above tests in a real window and writes `tests-running.png`, `tests-results.png` and `tests-window.png` to `artifacts/screenshots`.
+- In the real application, this solution's 2,338 test methods were listed within a second of opening the pane, once the solution was loaded. For the Api, CodeAssist and Core test projects the numbers equal those of `dotnet test --list-tests` (52, 43 and 393). Running the Api project from the pane reported its 121 cases while they ran, 8 s with the build.
+
+- `TestsViewModelTests.ABreakpointInATestIsHit` debugs a real test with netcoredbg: it stops at the breakpoint, again at the assertion that fails, and then the run ends with its result. It passed 25 times in a row and is skipped without the debugger. Its first version expected a single stop, which failed on CI, the first place it ran. A test host the debugger cannot attach to is ended and not left waiting.
+- A test that ends the whole test process is not reported as a success. Inherited tests of a partial class, and tests that only one of a project's frameworks has, are found.
+- The whole Debug suite was run one project at a time. Without netcoredbg 12 tests fail on this workstation; with it, only the one that sends Ctrl+C through the pseudoconsole. The window test failed at first, because it expected more links in view than fit once the designer had been open.
+- The Shell tests of the pane run after the others, because each builds and runs a project; the suite takes about 50 s longer for it. This did not make the suite steadier. Other tests failed now and then in 5 of 26 local runs beside them, in 3 of 14 after the change, and in none of 13 without the new tests. After the change the new tests cannot disturb the others, so these failures have another cause. Six of the ten were in `ProjectXamlAnalysisLifecycleTests` (`LateUncooperativeReplyCannotPublishAndNewScanRemainsSerial` three times, `AnImmediateScanDoesNotRunUnderTheSchedulerLock` twice, `DeletedSourceDirectoryAndOverflowRequireReload` once), the others one each in `TasksViewModelTests`, `UpdatesViewModelTests`, `EditorCompletionTests` and `CodeAssistEditorTests`.
+- Two CI runs of this change failed in one such test each: `UiThreadMonitorTests.ABusyUiThreadIsReportedWithWhatKeptItBusy` measured 394 ms where it asks for 400, and `TasksViewModelTests.VariablesComeFromTheHostAndReachTheEnvironment` found its task failed after 148 ms. The second did not come back in 45 runs of its class on a busy machine; the assertion now says the exit code or what kept the program from starting.
+
+Not validated: NUnit and MSTest are covered by hand-written results files and by the names of their attributes, not by real projects; the filter for NUnit fixtures with arguments was only checked for its syntax. Projects for several frameworks are covered by how their tests are found and by a unit test of how their results are merged, not by a run. Tests on .NET Framework and legacy projects were not tried.
+
 ## Errors in files that are not open (2026-12-16)
 
 Problems now lists the C# compiler errors an edit causes in closed files, in the edited project and in the projects that depend on it. The worker compiles a project again when its text changes, and the projects that depend on it when they can see the change; `DeclarationVisibility` decides that.

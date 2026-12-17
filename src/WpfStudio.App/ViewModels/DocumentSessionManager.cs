@@ -12,6 +12,7 @@ using WpfStudio.App.Services;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Documents;
 using WpfStudio.Runtime.Debugging;
+using WpfStudio.Workspace.Testing;
 using WpfStudio.Workspace;
 
 namespace WpfStudio.App.ViewModels;
@@ -55,6 +56,9 @@ internal interface IDocumentSessionHost
     Task ApplyCSharpCodeActionAsync(EditorViewModel editor, CodeActionEntry action);
     void ConfigureXamlContext(EditorViewModel editor);
     Task HandleEditorActionAsync(EditorViewModel editor, EditorAction action);
+    /// <summary>What the test a lens is above did when it last ran.</summary>
+    TestOutcome OutcomeOfTest(CodeLensEntry entry);
+    Task RunTestOfLensAsync(CodeLensEntry entry, bool debug);
     void UpdateAssistantContext();
     void RefreshEditorDiagnostics();
     void RefreshRelated(EditorViewModel editor);
@@ -103,6 +107,8 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
             vm.Navigate(Math.Min(position, vm.State.Content.Length));
             await host.FindReferencesCommand.ExecuteAsync(null);
         });
+        vm.TestOutcomes = host.OutcomeOfTest;
+        vm.TestRequested += (entry, debug) => _ = host.GuardAsync(() => host.RunTestOfLensAsync(entry, debug));
         vm.RefreshGitAsync(host.Features.GitService, host.Lifetime).Forget(vm.ReportFault);
         vm.BlameCommitRequested += line => _ = host.GuardAsync(async () => { await host.OpenGitCommand.ExecuteAsync(null); host.Features.Git.ShowCommit(line, vm.GitBase?.RelativePath); });
         host.ConfigureXamlContext(vm);
