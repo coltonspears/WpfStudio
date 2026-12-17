@@ -321,6 +321,30 @@ public sealed class XamlRefactoringTests
     }
 
     [Fact]
+    public void AnEscapedLiteralLosesItsEscapeAsElementTextAndGetsItBackAsAnAttribute()
+    {
+        var before = Lines($$"""
+            <Window {{Ns}}>
+                <TextBlock Text="{}{name} &amp; more|" />
+            </Window>
+            """);
+        var element = Apply(before, Kinds.ToPropertyElement, new());
+        Assert.Equal(Lines($$"""
+            <Window {{Ns}}>
+                <TextBlock>
+                    <TextBlock.Text>{name} &amp; more</TextBlock.Text>
+                </TextBlock>
+            </Window>
+            """), element);
+        Assert.Equal(Lines($$"""
+            <Window {{Ns}}>
+                <TextBlock Text="{}{name} &amp; more">
+                </TextBlock>
+            </Window>
+            """), Apply(element.Replace("<TextBlock.Text>", "<|TextBlock.Text>", StringComparison.Ordinal), Kinds.ToAttribute, new()));
+    }
+
+    [Fact]
     public void ABindingBecomesABindingElementAndBack()
     {
         var before = $"<Window {Ns}><TextBox Text=\"{{Binding Name|, Mode=TwoWay, StringFormat='{{}}{{0:N}}, more'}}\"></TextBox></Window>";

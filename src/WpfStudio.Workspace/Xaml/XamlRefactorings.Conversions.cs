@@ -49,7 +49,14 @@ internal static partial class XamlRefactorings
         if (document.Attribute is not { } attribute || !CanBePropertyElement(document, attribute, out var extension)) throw NotHere();
         var name = PropertyElementName(attribute.Owner, attribute);
         string markup;
-        if (extension is null) markup = $"<{name}>{Raw(document, attribute)}</{name}>";
+        if (extension is null)
+        {
+            // "{}" only stops an attribute from reading as a markup extension; element text never does, so it is not part of the value there.
+            var raw = Raw(document, attribute);
+            var lead = raw.Length - raw.TrimStart().Length;
+            if (raw.AsSpan(lead).StartsWith("{}", StringComparison.Ordinal)) raw = raw.Remove(lead, 2);
+            markup = $"<{name}>{raw}</{name}>";
+        }
         else
         {
             var positional = ExtensionElements[SplitName(extension.Name).Local];
