@@ -212,6 +212,29 @@ public sealed class KeyboardShortcutsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ThePaletteShowsAChangedShortcutAndTheStatusBarAChordsWait()
+    {
+        await using var test = new ShellTestContext();
+        var keymap = test.Shell.Keymap;
+        keymap.SetDefaults([KeyValuePair.Create("BuildCommand", (IReadOnlyList<Shortcut>)[S("Ctrl+Shift+B")]), KeyValuePair.Create("FormatCommand", (IReadOnlyList<Shortcut>)[S("Ctrl+K, Ctrl+D")])]);
+        await keymap.ChangeAsync(map => map.Set("BuildCommand", [S("Ctrl+Alt+B")]));
+        test.Shell.CommandPaletteCommand.Execute(null);
+        Assert.Contains(test.Shell.Palette.Results, entry => entry.Label == "Build" && entry.Shortcut == "Ctrl+Alt+B");
+        // Commands whose shortcuts did not change keep the palette's own text.
+        Assert.Contains(test.Shell.Palette.Results, entry => entry.Label == "Switch view ⇄ view model" && entry.Shortcut == "F7");
+        test.Shell.Palette.IsOpen = false;
+
+        test.Shell.Status = "Saved";
+        keymap.ReportChord(new ChordStep(ChordOutcome.Armed, Pending: "Ctrl+K"));
+        Assert.Equal("Ctrl+K was pressed. Waiting for the second key…", test.Shell.Status);
+        keymap.ReportChord(new ChordStep(ChordOutcome.Completed, "FormatCommand", "Ctrl+K, Ctrl+D"));
+        Assert.Equal("Saved", test.Shell.Status);
+        keymap.ReportChord(new ChordStep(ChordOutcome.Armed, Pending: "Ctrl+K"));
+        keymap.ReportChord(new ChordStep(ChordOutcome.Cancelled, Pending: "Ctrl+K, Ctrl+Q"));
+        Assert.Equal("Ctrl+K, Ctrl+Q is not a shortcut", test.Shell.Status);
+    }
+
+    [Fact]
     public async Task ChangesAreReadBackAndADamagedFileIsReported()
     {
         await File.WriteAllTextAsync(KeymapFile, """{ "shortcuts": { "SaveCommand": ["F6"] } }""");
