@@ -241,6 +241,12 @@ public interface IWorkspaceRpc
     Task<CallHierarchyResult> FindCallersAsync(CallHierarchyRequest request, CancellationToken cancellationToken);
     /// <summary>The methods, constructors, properties and events the body of a member calls.</summary>
     Task<CallHierarchyResult> FindCallsFromAsync(CallHierarchyRequest request, CancellationToken cancellationToken);
+    /// <summary>The base types, interfaces and derived types of the type at a position, or of the type the request's id names.</summary>
+    Task<TypeHierarchyResult> GetTypeHierarchyAsync(TypeHierarchyRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new TypeHierarchyResult("", null, [], Status: "This language worker cannot show type hierarchies. Restart the workspace."));
+    /// <summary>What the member or type at a position overrides, implements or derives from, nearest first.</summary>
+    Task<BaseTargetsResult> FindBasesAsync(TypeHierarchyRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new BaseTargetsResult("", [], "This language worker cannot go to base members. Restart the workspace."));
     Task<IReadOnlyList<SymbolSearchResult>> SearchSymbolsAsync(SymbolSearchRequest request, CancellationToken cancellationToken);
     Task<SymbolReferenceResult> FindSymbolReferencesAsync(SymbolReferenceRequest request, CancellationToken cancellationToken);
     Task<WorkspaceEditResult> FormatDocumentAsync(DocumentRequest request, CancellationToken cancellationToken);
