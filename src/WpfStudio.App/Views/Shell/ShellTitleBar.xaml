@@ -125,6 +125,16 @@
           <MenuItem Header="Cut" Command="ApplicationCommands.Cut" InputGestureText="Ctrl+X" />
           <MenuItem Header="Copy" Command="ApplicationCommands.Copy" InputGestureText="Ctrl+C" />
           <MenuItem Header="Paste" Command="ApplicationCommands.Paste" InputGestureText="Ctrl+V" />
+          <MenuItem Header="Paste from history…" c:Ui.Icon="Copy" Command="{Binding PasteFromHistoryCommand}" InputGestureText="Ctrl+Shift+V" ToolTip="Paste one of the last 30 copies made in the editors" />
+          <MenuItem Header="Paste as">
+            <MenuItem Header="C# string literal" Command="{Binding PasteAsCommand}" CommandParameter="CSharpString" IsEnabled="{Binding ActiveDocument.OffersPasteAsCSharp, FallbackValue=False}" ToolTip="The clipboard's text as a regular string, with quotes, backslashes and line breaks escaped" />
+            <MenuItem Header="C# verbatim string" Command="{Binding PasteAsCommand}" CommandParameter="VerbatimString" IsEnabled="{Binding ActiveDocument.OffersPasteAsCSharp, FallbackValue=False}" ToolTip="The clipboard's text as an @&quot;…&quot; string, with quotes doubled" />
+            <MenuItem Header="C# raw string" Command="{Binding PasteAsCommand}" CommandParameter="RawString" IsEnabled="{Binding ActiveDocument.OffersPasteAsCSharp, FallbackValue=False}" ToolTip="The clipboard's text as a &quot;&quot;&quot;…&quot;&quot;&quot; string, indented to the caret's line" />
+            <MenuItem Header="JSON as C# classes" c:Ui.Icon="Braces" Command="{Binding PasteAsCommand}" CommandParameter="JsonClasses" IsEnabled="{Binding ActiveDocument.OffersPasteAsCSharp, FallbackValue=False}" ToolTip="Classes for the JSON sample on the clipboard, with the usings they need added at the top" />
+            <MenuItem Header="XML-escaped text" c:Ui.Icon="Markup" Command="{Binding PasteAsCommand}" CommandParameter="XmlEscaped" IsEnabled="{Binding ActiveDocument.OffersPasteAsXml, FallbackValue=False}" ToolTip="The clipboard's text with &amp;, &lt;, &gt; and quotes escaped, for XAML attributes and content" />
+            <MenuItem Header="Comment" Command="{Binding PasteAsCommand}" CommandParameter="Comment" IsEnabled="{Binding ActiveDocument.OffersPasteAsComment, FallbackValue=False}" ToolTip="The clipboard's text as comments in the file's language" />
+            <MenuItem Header="Path as a C# string or a pack URI" c:Ui.Icon="Link" Command="{Binding PasteAsCommand}" CommandParameter="Path" IsEnabled="{Binding ActiveDocument.OffersPasteAsPath, FallbackValue=False}" ToolTip="A file path of the solution on the clipboard, relative in C#, as the URI WPF loads it by in XAML" />
+          </MenuItem>
           <MenuItem Header="Select all" Command="ApplicationCommands.SelectAll" InputGestureText="Ctrl+A" />
           <MenuItem Header="Extend selection" Command="{Binding ExtendSelectionCommand}" InputGestureText="Shift+Alt+=" />
           <MenuItem Header="Shrink selection" Command="{Binding ShrinkSelectionCommand}" InputGestureText="Shift+Alt+-" />

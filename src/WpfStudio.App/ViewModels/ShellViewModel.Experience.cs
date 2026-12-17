@@ -125,6 +125,7 @@ public sealed partial class ShellViewModel
         yield return Command("Edit", "Find in workspace…", FindInWorkspaceCommand, icon: "Search");
         foreach (var entry in EditorEssentialCommands()) yield return entry;
         yield return Command("Edit", "Undo last workspace edit", UndoWorkspaceEditCommand);
+        foreach (var entry in ClipboardHistoryCommands()) yield return entry;
         yield return Command("Code", "Go to definition", GoToDefinitionCommand, shortcut: "F12", icon: "Target");
         yield return Command("Code", "Go to implementation", GoToImplementationCommand, shortcut: "Ctrl+F12", icon: "Target", detail: "Implementations, overrides or derived types");
         foreach (var entry in NavigationBarCommands()) yield return entry;

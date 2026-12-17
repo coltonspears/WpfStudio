@@ -62,6 +62,7 @@
     <KeyBinding Key="E" Modifiers="Control" Command="{Binding ShowRecentFilesCommand}" />
     <KeyBinding Key="G" Modifiers="Control" Command="{Binding GoToLineCommand}" />
     <KeyBinding Key="H" Modifiers="Control+Shift" Command="{Binding ReplaceInFilesCommand}" />
+    <KeyBinding Key="V" Modifiers="Control+Shift" Command="{Binding PasteFromHistoryCommand}" />
     <KeyBinding Key="F2" Modifiers="Control" Command="{Binding ToggleBookmarkCommand}" />
     <KeyBinding Key="F8" Command="{Binding NextBookmarkCommand}" />
     <KeyBinding Key="F8" Modifiers="Shift" Command="{Binding PreviousBookmarkCommand}" />
@@ -185,6 +186,9 @@
     <!-- ============================================================ Overlays
          Each is built the first time it opens, not with the window: a collapsed ContentControl is never measured,
          so its template stays unbuilt. Startup then does not pay for forms that may never be opened. -->
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="20" Focusable="False" IsTabStop="False" xmlns:clip="clr-namespace:WpfStudio.App.Features.ClipboardHistory" DataContext="{Binding ClipboardHistory}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><clip:ClipboardHistoryOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="20" Focusable="False" IsTabStop="False" Content="{Binding}" Visibility="{Binding Palette.IsOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><shell:CommandPaletteOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
