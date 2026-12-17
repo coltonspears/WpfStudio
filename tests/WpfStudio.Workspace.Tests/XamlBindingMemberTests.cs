@@ -125,6 +125,14 @@ public sealed class XamlBindingMemberTests : IDisposable
     }
 
     [Fact]
+    public async Task ANewMemberGoesAfterTheCommentThatEndsTheLastMembersLine()
+    {
+        var model = "namespace Demo;\npublic class OrderViewModel\n{\n    public int Count { get; set; } // units\n}\n";
+        Assert.Equal("namespace Demo;\npublic class OrderViewModel\n{\n    public int Count { get; set; } // units\n    public string Total { get; set; } = \"\";\n}\n",
+            await GenerateAsync(model, "Total", command: false));
+    }
+
+    [Fact]
     public async Task AViewModelThatRaisesPropertyChangedItselfGetsTheSameAndAPlainClassAnAutoProperty()
     {
         var notifying = Lines("""

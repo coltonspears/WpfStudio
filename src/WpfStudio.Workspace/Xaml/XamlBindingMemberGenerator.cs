@@ -161,7 +161,9 @@ internal static class XamlBindingMemberGenerator
         var anchor = declaration.Members.LastOrDefault(SameKind) ?? declaration.Members.LastOrDefault();
         if (anchor is not null)
         {
-            insertion = anchor.Span.End;
+            // A comment that ends the last member's line stays with it.
+            var trailing = anchor.GetTrailingTrivia().LastOrDefault(trivia => trivia.IsKind(SyntaxKind.SingleLineCommentTrivia) || trivia.IsKind(SyntaxKind.MultiLineCommentTrivia));
+            insertion = trailing.Span.End > anchor.Span.End ? trailing.Span.End : anchor.Span.End;
             // A blank line between members where the class has them.
             int index = declaration.Members.IndexOf(anchor);
             bool spaced = index > 0 ? original[declaration.Members[index - 1].Span.End..anchor.SpanStart].Count(character => character == '\n') > 1
