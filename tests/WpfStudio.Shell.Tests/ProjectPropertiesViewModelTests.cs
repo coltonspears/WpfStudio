@@ -150,9 +150,64 @@ public sealed class ProjectPropertiesViewModelTests : IDisposable
         Assert.Contains("<UseWPF>false</UseWPF>", File.ReadAllText(_projectPath));
     }
 
+    private string LaunchPath => Path.Combine(_folder, "Properties", "launchSettings.json");
+
+    [Fact]
+    public async Task WhenTheLaunchFileFailsTheProjectFileIsPutBackAndThePageKeepsEverything()
+    {
+        await _properties.OpenAsync(_projectPath);
+        Row("Nullable").Value = "disable";
+        _properties.SelectedPage = ProjectPropertyCatalog.DebugPage;
+        _properties.AddProfileCommand.Execute(null);
+        _properties.SelectedProfile!.CommandLineArgs = "--demo";
+        // Someone else writes the launch file after the page read it, so its write is refused.
+        _host.WhileReviewing = () => { Directory.CreateDirectory(Path.GetDirectoryName(LaunchPath)!); File.WriteAllText(LaunchPath, "{ \"profiles\": {} }"); };
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => _properties.ApplyCommand.ExecuteAsync(null));
+
+        Assert.Contains("put back", failure.Message);
+        Assert.Equal(ProjectText, File.ReadAllText(_projectPath));
+        Assert.Null(_host.Written);
+        Assert.True(_properties.HasChanges);
+        Assert.Equal("disable", Row("Nullable").Value);
+        Assert.Equal("--demo", Assert.Single(_properties.Profiles).CommandLineArgs);
+    }
+
+    [Fact]
+    public async Task ChangingOneProfileLeavesTheOthersAsWritten()
+    {
+        const string Launch = "{\r\n  \"profiles\": {\r\n    \"App\": {\r\n      \"commandName\": \"Project\"\r\n    },\r\n    \"Web \": {\r\n      \"commandName\": \"Project\",\r\n      \"environmentVariables\": {\r\n        \"LEVEL\": 3,\r\n        \"COMPLEX\": { \"a\": 1 }\r\n      }\r\n    }\r\n  }\r\n}\r\n";
+        Directory.CreateDirectory(Path.GetDirectoryName(LaunchPath)!);
+        File.WriteAllText(LaunchPath, Launch);
+        await _properties.OpenAsync(_projectPath);
+        _properties.SelectedPage = ProjectPropertyCatalog.DebugPage;
+
+        _properties.Profiles.First(profile => profile.Name == "App").CommandLineArgs = "--demo";
+        await _properties.ApplyCommand.ExecuteAsync(null);
+
+        var written = File.ReadAllText(LaunchPath);
+        Assert.Contains("\"commandLineArgs\": \"--demo\"", written);
+        Assert.EndsWith(Launch[Launch.IndexOf("    \"Web \": {", StringComparison.Ordinal)..], written);
+    }
+
+    [Fact]
+    public async Task AFileEditedInItsTabDuringTheReviewIsNotWritten()
+    {
+        await _properties.OpenAsync(_projectPath);
+        Row("Nullable").Value = "disable";
+        _host.WhileReviewing = () => _host.Unsaved.Add(_projectPath);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _properties.ApplyCommand.ExecuteAsync(null));
+
+        Assert.Single(_host.Reviewed);
+        Assert.Equal(ProjectText, File.ReadAllText(_projectPath));
+        Assert.True(_properties.HasChanges);
+    }
+
     private sealed class Host(IReadOnlyList<WorkspaceProject> projects) : IProjectPropertiesHost
     {
         public bool Accept { get; set; } = true;
+        public Action? WhileReviewing { get; set; }
         public List<IReadOnlyList<FileChange>> Reviewed { get; } = [];
         public HashSet<string> Unsaved { get; } = new(StringComparer.OrdinalIgnoreCase);
         public (string Project, bool LaunchChanged)? Written { get; private set; }
@@ -161,6 +216,7 @@ public sealed class ProjectPropertiesViewModelTests : IDisposable
         public Task<bool> ReviewProjectChangesAsync(string title, IReadOnlyList<FileChange> changes, string warnings)
         {
             Reviewed.Add(changes);
+            WhileReviewing?.Invoke();
             return Task.FromResult(Accept);
         }
         public bool HasUnsavedEdits(string path) => Unsaved.Contains(path);
