@@ -248,4 +248,40 @@ public sealed class WindowLayoutShellTests
         Assert.NotNull(saved);
         Assert.Empty(WindowLayoutXml.VisibleTools(saved));
     });
+
+    [Fact]
+    public Task ARuleWhoseLayoutFileIsDamagedStopsTryingAndSaysSoOnce() => ShellTestContext.OnUiThreadAsync(async context =>
+    {
+        var shell = context.Shell;
+        var layouts = shell.WindowLayouts;
+        var window = new FakeWindow();
+        layouts.Attach(window);
+        await layouts.SaveAsCommand.ExecuteAsync(null);
+        layouts.Dialog.Name = "Wide";
+        await layouts.Dialog.SaveCommand.ExecuteAsync(null);
+        shell.Debugger.IsActive = true;
+        await UntilAsync(() => layouts.ActiveRuleLayout == "Debugging" && !layouts.IsSwitching, "the Debugging layout");
+        await File.WriteAllTextAsync(Path.Combine(shell.DataFolder, "window-layouts", "wide.xml"), "not a layout");
+
+        // Every save of the layout being left lists the layouts again; every report of the damage is a status.
+        var saves = 0;
+        var reports = 0;
+        const string Damaged = "That layout's file is damaged. Save the layout again, or delete it under Manage layouts.";
+        layouts.Layouts.CollectionChanged += (_, args) => { if (args.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset) saves++; };
+        // Cleared after each, so that a report repeated with the same words counts again.
+        shell.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(shell.Status) && shell.Status == Damaged) { reports++; shell.Status = ""; } };
+        var applied = window.Applied;
+        layouts.DebuggingLayout = "Wide";
+        await UntilAsync(() => reports > 0 && !layouts.IsSwitching, "the switch to end");
+        Assert.Equal(1, reports);
+        Assert.InRange(saves, 1, 3);
+        Assert.Equal("Debugging", layouts.ActiveRuleLayout);
+        Assert.Equal(applied, window.Applied);
+
+        // Ending the session still brings back the arrangement from before it.
+        shell.Debugger.IsActive = false;
+        await UntilAsync(() => layouts.ActiveRuleLayout is null && !layouts.IsSwitching, "the session to end");
+        Assert.Equal(applied + 1, window.Applied);
+        Assert.Equal(1, reports);
+    });
 }

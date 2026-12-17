@@ -40,6 +40,8 @@ public sealed partial class WindowLayoutsViewModel : ObservableObject
     private WindowLayoutSituation _situation;
     private string? _activeRuleLayout;
     private string? _before;
+    // A rule's layout that could not be shown: not tried again until the person changes something, or saving what they left would start it over without end.
+    private string? _failedLayout;
     private bool _reconciling, _reconcileAgain, _syncing;
 
     public WindowLayoutsViewModel(IWorkbenchHost host, WindowLayoutStore store)
@@ -60,6 +62,8 @@ public sealed partial class WindowLayoutsViewModel : ObservableObject
     public WindowLayoutCatalog Catalog => _catalog;
     /// <summary>The layout a rule applied and that is showing now; null while the person's own arrangement shows.</summary>
     public string? ActiveRuleLayout => _activeRuleLayout;
+    /// <summary>A switch is under way; for the tests, which wait for it to end.</summary>
+    internal bool IsSwitching => _reconciling;
 
     [ObservableProperty] public partial string DebuggingLayout { get; set; } = WindowLayoutNames.Debugging;
     [ObservableProperty] public partial string TestingLayout { get; set; } = DontSwitch;
@@ -76,7 +80,7 @@ public sealed partial class WindowLayoutsViewModel : ObservableObject
     public void SetSituation(WindowLayoutSituation situation)
     {
         if (situation == _situation) return;
-        _situation = situation;
+        _situation = situation; _failedLayout = null;
         if (_surface is not null) _ = _host.GuardAsync(ReconcileAsync);
     }
 
@@ -129,6 +133,7 @@ public sealed partial class WindowLayoutsViewModel : ObservableObject
     // ------------------------------------------------------------------ Changes to the list, for the dialog
     public async Task SaveAsync(string name, string arrangement)
     {
+        _failedLayout = null;
         Show(await _store.SaveAsync(name, arrangement));
         _host.ReportStatus($"Layout saved as {WindowLayoutNames.Clean(name)}");
     }
@@ -139,7 +144,7 @@ public sealed partial class WindowLayoutsViewModel : ObservableObject
         if (WindowLayoutNames.Same(_activeRuleLayout, name)) _activeRuleLayout = catalog.Find(newName)?.Name;
         Show(catalog);
     }
-    public async Task DeleteAsync(string name) => Show(await _store.DeleteAsync(name));
+    public async Task DeleteAsync(string name) { _failedLayout = null; Show(await _store.DeleteAsync(name)); }
     public async Task MoveAsync(string name, int position) => Show(await _store.MoveAsync(name, position));
 
     // ------------------------------------------------------------------ Inside
@@ -181,6 +186,7 @@ public sealed partial class WindowLayoutsViewModel : ObservableObject
     private void RulesEdited()
     {
         if (_syncing) return;
+        _failedLayout = null;
         static string? Rule(string? value) => string.IsNullOrEmpty(value) ? null : value;
         var rules = new WindowLayoutRules { WhileDebugging = Rule(DebuggingLayout), WhileTesting = Rule(TestingLayout), WhenXamlActive = Rule(XamlLayout) };
         _ = _host.GuardAsync(async () => { await EnsureLoadedAsync(); Show(await _store.SaveRulesAsync(rules)); });
@@ -200,7 +206,7 @@ public sealed partial class WindowLayoutsViewModel : ObservableObject
         if (_surface is null) return;
         await EnsureLoadedAsync();
         var wanted = WindowLayoutDecision.Choose(_catalog.Rules, _situation, _catalog.Names);
-        if (WindowLayoutNames.Same(wanted, _activeRuleLayout)) return;
+        if (WindowLayoutNames.Same(wanted, _activeRuleLayout) || (wanted is not null && WindowLayoutNames.Same(wanted, _failedLayout))) return;
         if (_surface.CaptureLayout() is not { } current) return;
         // What the person arranged while a rule's layout showed is that layout from now on, as in Visual Studio. Default is the window's own and stays as it is.
         if (_activeRuleLayout is { } leaving) { if (!WindowLayoutNames.Same(leaving, WindowLayoutNames.Default) && _catalog.Find(leaving) is not null) await SaveBackAsync(leaving, current); }
@@ -212,8 +218,14 @@ public sealed partial class WindowLayoutsViewModel : ObservableObject
             if (before is not null) Present(before);
             return;
         }
-        if (await ArrangementAsync(wanted) is { } arrangement && Present(arrangement)) _activeRuleLayout = wanted;
-        else if (_activeRuleLayout is null) _before = null;
+        var arrangement = await ArrangementAsync(wanted);
+        if (arrangement is null) _host.ReportStatus($"The {wanted} layout could not be read. Save it again, or delete it under Manage layouts.");
+        if (arrangement is not null && Present(arrangement)) { _activeRuleLayout = wanted; _failedLayout = null; }
+        else
+        {
+            _failedLayout = wanted;
+            if (_activeRuleLayout is null) _before = null;
+        }
     }
 
     private async Task SaveBackAsync(string name, string arrangement)
