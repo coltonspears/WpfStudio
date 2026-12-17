@@ -97,4 +97,12 @@ public static class TextReplace
         static string Short(string text) => text.Length > 40 ? text[..39] + "…" : text;
         return new StringBuilder("Replace “").Append(Short(find)).Append("” with “").Append(Short(replacement)).Append('”').ToString();
     }
+
+    /// <summary>
+    /// The review's note that files not open in a tab are written as soon as the replace is applied, and that Undo last
+    /// workspace edit does not bring them back; null when there are none.
+    /// </summary>
+    public static string? SavedAtOnceNote(int closedFiles) => closedFiles <= 0 ? null
+        : $"{(closedFiles == 1 ? "1 file that is not open is" : $"{closedFiles} files that are not open are")} saved to disk at once. "
+          + "Undo last workspace edit does not bring them back: use Git, or replace back.";
 }

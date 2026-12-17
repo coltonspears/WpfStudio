@@ -81,6 +81,7 @@ public sealed partial class ShellViewModel
         var guards = new List<Func<bool>>();
         var changedSince = new List<string>();
         var unreadable = new List<string>();
+        var unsavedElsewhere = new List<string>();
         int count = 0;
         // Preparing opens closed files to read them; those nobody keeps are closed again on the way out, whatever happens.
         await _verifiedEdits.ReleasingOpenedTargetsAsync(writable.Select(file => file.Path), async () =>
@@ -90,6 +91,10 @@ public sealed partial class ShellViewModel
                 DocumentState document;
                 try { document = await _store.OpenAsync(file.Path, _lifetime.Token); }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { unreadable.Add(Path.GetFileName(file.Path)); continue; }
+                // A buffer with unsaved edits and no tab (another edit can leave one) would be saved with edits nobody saw:
+                // show it instead, and leave it alone.
+                if (document.IsDirty && !Documents.Any(editor => ReferenceEquals(editor.State, document)))
+                { unsavedElsewhere.Add(Path.GetFileName(file.Path)); AddDocument(document); continue; }
                 if (TextReplace.Replace(file, document.Content, request) is not { } replacement) { changedSince.Add(Path.GetFileName(file.Path)); continue; }
                 if (replacement.Count == 0 || replacement.Before == replacement.After) continue;
                 count += replacement.Count;
@@ -98,6 +103,8 @@ public sealed partial class ShellViewModel
             }
             if (changedSince.Count > 0) notes.Add($"Changed since the search, so not changed: {string.Join(", ", changedSince.Take(8))}{(changedSince.Count > 8 ? $" and {changedSince.Count - 8} more" : "")}. Search again to include them.");
             if (unreadable.Count > 0) notes.Add($"Could not be read: {string.Join(", ", unreadable.Take(8))}.");
+            if (unsavedElsewhere.Count > 0) notes.Add($"Had unsaved edits that were not in a tab, so not changed and opened instead: {string.Join(", ", unsavedElsewhere.Take(8))}.");
+            if (TextReplace.SavedAtOnceNote(documents.Count(document => !Documents.Any(editor => ReferenceEquals(editor.State, document)))) is { } saved) notes.Add(saved);
             if (changes.Count == 0) { Status = "Nothing to replace. " + string.Join(" ", notes); return; }
 
             bool Current() => !_disposed && ReferenceEquals(workspace, Workspace) && guards.All(unchanged => unchanged());
