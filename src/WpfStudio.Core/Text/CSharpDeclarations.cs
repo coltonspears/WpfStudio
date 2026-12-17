@@ -393,6 +393,7 @@ public static class CSharpDeclarations
             {
                 char c = _text[index];
                 if (IsLiteralStart(index)) { index = SkipLiteral(index); continue; }
+                if (c == '/' && At(index + 1) is '/' or '*') { index = SkipTrivia(index); continue; } // A comment may hold a brace.
                 if (c is '(' or '[' or '{') depth++;
                 else if (c is ')' or ']' or '}' && --depth == 0) return index + 1;
                 else if (c == ':' && depth == 1) // A format goes up to the brace.

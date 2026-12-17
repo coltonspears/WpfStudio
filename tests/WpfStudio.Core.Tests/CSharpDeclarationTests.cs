@@ -114,6 +114,11 @@ public sealed class CSharpDeclarationTests
             string _path = @"C:\{dir}\";
             string _quoted = $@"say ""{Name("}")}"" {{";
             string _nested = $"{string.Join(", ", Items.Select(item => $"({item}"))}";
+            string _commented = $"{Size /* } " */} {{";
+            string _commentedLine = $"""
+                {Size // } {
+                } and more
+                """;
             char _brace = '{', _quote = '\'';
             /* } class Hidden { */
             void A() { } //+

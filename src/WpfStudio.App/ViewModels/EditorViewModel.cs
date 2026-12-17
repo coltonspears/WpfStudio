@@ -175,7 +175,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
     /// moving the code down once they arrive.
     /// </summary>
     public bool AwaitsCodeLens => IsCSharp && !IsReadOnly && CodeLensVersion != State.Version
-        && (ShowCodeLens || ShowInlineBlame && (AwaitsBlame || Blame.Count > 0)) && IsInWorkspace?.Invoke() == true;
+        && (ShowCodeLens || ShowInlineBlame && (AwaitsBlame || BlameFailed || Blame.Count > 0)) && IsInWorkspace?.Invoke() == true;
     /// <summary>The last attempt to get the lenses failed. The next edit or change to the projects tries again.</summary>
     public bool CodeLensFailed { get; private set; }
     private void SetCodeLensFailed(bool failed)
@@ -377,9 +377,11 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
         && (!IsXaml || _resources?.IsCurrent(resourceGeneration) != false);
     private async Task AnalyzeAsync(string text, long version, long semanticRevision, XamlResourceSnapshot resources, CancellationToken token)
     {
+        // An analysis that was overtaken says nothing about the lenses: the one that overtook it is still to bring them.
+        void PostNoCodeLens() => _dispatcher.Post(() => { if (IsCurrentAnalysis(version, semanticRevision, resources.Generation, token)) SetCodeLensFailed(true); });
         try
         {
-            if (!_workspace.IsConnected) { _dispatcher.Post(() => SetCodeLensFailed(true)); return; }
+            if (!_workspace.IsConnected) { PostNoCodeLens(); return; }
             if (!IsCurrentAnalysis(version, semanticRevision, resources.Generation, token)) return;
             IReadOnlyList<WorkspaceDiagnostic> diagnostics;
             EditorDecorationsResult? decorations = null;
@@ -399,7 +401,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
             else if (State.Extension == ".cs")
             {
                 var result = await _workspace.UpdateDocumentAsync(new(State.Path, text, version), token);
-                if (!result.Accepted) _dispatcher.Post(() => SetCodeLensFailed(true)); // The file is in none of the projects.
+                if (!result.Accepted) PostNoCodeLens(); // The file is in none of the projects.
                 if (!result.Accepted || result.Version != version) return;
                 diagnostics = result.Diagnostics;
                 // Colouring and hints are optional and refresh with the next analysis; diagnostics apply regardless.

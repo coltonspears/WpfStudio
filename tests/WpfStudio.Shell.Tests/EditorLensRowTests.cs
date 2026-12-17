@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -59,6 +60,26 @@ public sealed class EditorLensRowTests
     });
 
     [Fact]
+    public Task RoomStaysWhenAnEditReplacesTheStartOfADeclaration() => WithEditorAsync(Source, inWorkspace: () => true, (editor, model) =>
+    {
+        var drawn = Tops(editor);
+        int size = Source.IndexOf("public int Size", StringComparison.Ordinal);
+        editor.Document.Replace(size, "public".Length, "internal");
+        Assert.Equal(drawn, Tops(editor));
+        // All of them in one go, as when a word is replaced throughout the file.
+        using (editor.Document.RunUpdate())
+            foreach (var name in new[] { "void Run", "int Size", "class Thing" })
+            {
+                int end = editor.Text.IndexOf(name, StringComparison.Ordinal), start = editor.Text.LastIndexOfAny([' ', '\n'], end - 2) + 1;
+                editor.Document.Replace(start, end - start, "private ");
+            }
+        Assert.Equal(drawn, Tops(editor));
+        // A declaration that is gone needs no room.
+        editor.Document.Remove(size, editor.Text.IndexOf("private void Run", StringComparison.Ordinal) - size);
+        Assert.Equal([4, 7], LinesWithRoom(editor));
+    });
+
+    [Fact]
     public Task AnEditedFileKeepsItsRowsWhenItsTabIsShownAgain() => WithEditorAsync(Source, inWorkspace: () => true, (editor, model) =>
     {
         model.ShowCounts(Counts(model));
@@ -101,6 +122,52 @@ public sealed class EditorLensRowTests
         Assert.Equal(0, Bars(editor));
         Assert.Equal(drawn, Tops(editor));
     });
+
+    [Fact]
+    public Task AnOvertakenAnalysisDoesNotHideTheBars() => WithEditorAsync(Source, inWorkspace: () => true, async (editor, model) =>
+    {
+        _ = model.RefreshAnalysisAsync(); // Without a worker it posts that there will be no counts.
+        editor.Document.Insert(0, "// One more line.\n"); // This text is analyzed next, and may get them.
+        await Dispatcher.Yield(DispatcherPriority.DataBind);
+        Assert.False(model.CodeLensFailed);
+        Assert.Equal(3, Bars(editor));
+    });
+
+    [Fact]
+    public async Task RoomStaysWhenTheGitHistoryCannotBeRead()
+    {
+        using var repository = await GitIntegrationTests.Fixture.CreateAsync();
+        await File.WriteAllTextAsync(repository.File("Thing.cs"), Source);
+        await repository.InitialCommitAsync();
+        await repository.RunAsync("config", "blame.ignoreRevsFile", "missing"); // Only blame reads it, and fails.
+        await WithEditorAsync(Source, inWorkspace: () => true, async (editor, model) =>
+        {
+            async Task UntilAsync(Func<bool> condition)
+            {
+                for (var waited = Stopwatch.StartNew(); !condition(); await Task.Delay(20)) Assert.True(waited.Elapsed < TimeSpan.FromSeconds(30), "Git did not answer.");
+            }
+            var reading = model.RefreshGitAsync(repository.Service);
+            model.ShowCodeLens = false; // Only the history is left to show.
+            var drawn = Tops(editor);
+            Assert.Equal(Rows, LinesWithRoom(editor));
+            Assert.Equal(3, Bars(editor));
+            await reading;
+            Assert.True(model.AwaitsBlame);
+            await UntilAsync(() => !model.AwaitsBlame);
+
+            Assert.Empty(model.Blame);
+            Assert.Equal(0, Bars(editor));
+            Assert.Equal(drawn, Tops(editor));
+            model.ShowCounts(Counts(model)); // The declarations, whose rows have nothing to say.
+            Assert.Equal(drawn, Tops(editor));
+
+            await repository.RunAsync("config", "--unset", "blame.ignoreRevsFile");
+            editor.Document.Insert(Source.Length, "// The next edit tries again.\n");
+            await UntilAsync(() => model.Blame.Count > 0);
+            Assert.Equal(3, Texts(editor).Count(text => text.Contains("WpfStudio test", StringComparison.Ordinal)));
+            Assert.Equal(drawn, Tops(editor).Take(drawn.Length));
+        }, repository.File("Thing.cs"));
+    }
 
     [Fact]
     public Task TurningTheRowsOnAndOffMakesAndTakesTheRoom() => WithEditorAsync(Source, inWorkspace: () => true, (editor, model) =>
@@ -149,7 +216,7 @@ public sealed class EditorLensRowTests
     private static Task WithEditorAsync(string source, Func<bool> inWorkspace, Action<EditorSurface, EditorViewModel> test) =>
         WithEditorAsync(source, inWorkspace, (editor, model) => { test(editor, model); return Task.CompletedTask; });
 
-    private static Task WithEditorAsync(string source, Func<bool> inWorkspace, Func<EditorSurface, EditorViewModel, Task> test)
+    private static Task WithEditorAsync(string source, Func<bool> inWorkspace, Func<EditorSurface, EditorViewModel, Task> test, string? path = null)
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
@@ -161,7 +228,7 @@ public sealed class EditorLensRowTests
                 try
                 {
                     await using var workspace = new WorkspaceClient();
-                    var state = new DocumentState(Path.Combine(Path.GetTempPath(), "Thing.cs"), source);
+                    var state = new DocumentState(path ?? Path.Combine(Path.GetTempPath(), "Thing.cs"), source);
                     using var model = new EditorViewModel(state, workspace, new XamlCompletionService(), new UiDispatcher(dispatcher), _ => { }) { IsInWorkspace = inWorkspace };
                     var editor = new EditorSurface { ViewModel = model };
                     var window = new Window { Content = editor, Width = 600, Height = 500, ShowInTaskbar = false, ShowActivated = false, WindowStyle = WindowStyle.None, Left = -4000, Top = -4000 };

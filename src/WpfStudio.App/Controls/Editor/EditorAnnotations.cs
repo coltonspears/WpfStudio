@@ -38,7 +38,9 @@ internal sealed class EditorAnnotations
     private List<TrackedLens> _lenses = [];
     /// <summary>Where the declarations start whose lenses are still to come. Empty once there are any.</summary>
     private List<int> _reserved = [];
-    // A row without counts was drawn empty because blame may still fill it.
+    // An edit replaced text where one of them starts. It may start there still, as when public became internal.
+    private bool _reservedOverwritten;
+    // A row was drawn without text, and what Git says may change it.
     private bool _rowAwaitsBlame;
     private IReadOnlyList<BlameLine>? _blameShown;
     private readonly Popup _changePopup = new() { StaysOpen = false, AllowsTransparency = true, Placement = PlacementMode.Right, PopupAnimation = PopupAnimation.Fade };
@@ -64,7 +66,7 @@ internal sealed class EditorAnnotations
 
     public bool IsHistoryOpen => _historyPopup.IsOpen;
 
-    public void ClearCodeLens() { _lenses = []; _reserved = []; }
+    public void ClearCodeLens() { _lenses = []; DropReserved(); }
 
     private bool ShowsLensRows => _owner.ViewModel is { IsCSharp: true } vm && (vm.ShowCodeLens || vm.ShowInlineBlame);
 
@@ -74,10 +76,16 @@ internal sealed class EditorAnnotations
     /// </summary>
     public void ReserveCodeLens()
     {
-        if (_lenses.Count == 0 && _owner.ViewModel is { AwaitsCodeLens: true })
-            _reserved = [.. CSharpDeclarations.Find(_owner.Text, CodeLensResult.MaximumDeclarations)];
+        if (_lenses.Count == 0 && _owner.ViewModel is { AwaitsCodeLens: true }) FindReserved();
         ApplyCodeLens();
     }
+
+    private void FindReserved()
+    {
+        _reserved = [.. CSharpDeclarations.Find(_owner.Text, CodeLensResult.MaximumDeclarations)];
+        _reservedOverwritten = false;
+    }
+    private void DropReserved() { _reserved = []; _reservedOverwritten = false; }
 
     public void ApplyCodeLens()
     {
@@ -95,13 +103,18 @@ internal sealed class EditorAnnotations
                 { History = previous.FirstOrDefault(lens => lens.Position == entry.Position)?.History });
             }
         }
-        if (_owner.ViewModel is not { AwaitsCodeLens: true }) _reserved = [];
+        if (_owner.ViewModel is not { AwaitsCodeLens: true }) DropReserved();
         _owner.TextArea.TextView.Redraw();
     }
 
     public void ShiftCodeLens(int offset, int removed, int inserted)
     {
-        if (_reserved.Count > 0) _reserved = [.. _reserved.Select(start => DecorationOffsets.MapPoint(start, offset, removed, inserted)).OfType<int>()];
+        if (_reserved.Count > 0)
+        {
+            var moved = _reserved.Select(start => DecorationOffsets.MapPoint(start, offset, removed, inserted)).OfType<int>().ToList();
+            _reservedOverwritten |= moved.Count < _reserved.Count;
+            _reserved = moved;
+        }
         if (_lenses.Count == 0) return;
         var kept = new List<TrackedLens>(_lenses.Count);
         foreach (var lens in _lenses)
@@ -122,7 +135,7 @@ internal sealed class EditorAnnotations
         if (_changePopup.IsOpen && (_shownChange is null || vm?.LineChanges.Contains(_shownChange) != true)) _changePopup.IsOpen = false;
         _changeMargin.Update();
         // Room was left for history only, and now there will be none.
-        if (_reserved.Count > 0 && vm is { AwaitsCodeLens: false }) _reserved = [];
+        if (_reserved.Count > 0 && vm is { AwaitsCodeLens: false }) DropReserved();
         // Line changes arrive after every edit, and only the margin shows those.
         else if (ReferenceEquals(_blameShown, vm?.Blame) && !(_rowAwaitsBlame && vm is { AwaitsBlame: false })) return;
         _blameShown = vm?.Blame;
@@ -205,14 +218,13 @@ internal sealed class EditorAnnotations
             }
         }
         if (row.Children.Count > 0) return row;
-        if (!vm.AwaitsBlame) return null;
-        _rowAwaitsBlame = true;
-        return CreateReservedRow();
+        return vm.AwaitsBlame || vm.BlameFailed ? CreateReservedRow() : null;
     }
 
     /// <summary>A row whose text is still to come: bars about as long as it will be, or only the space when getting it failed.</summary>
     private StackPanel CreateReservedRow()
     {
+        _rowAwaitsBlame = true;
         var view = _owner.TextArea.TextView;
         var scale = Math.Max(8, _owner.FontSize - 2) / _owner.FontSize;
         var row = new StackPanel { Orientation = Orientation.Horizontal, Height = view.DefaultLineHeight * scale };
@@ -432,7 +444,13 @@ internal sealed class EditorAnnotations
     private sealed class LensRowGenerator(EditorSurface owner, EditorAnnotations annotations) : VisualLineElementGenerator
     {
         private int _emittedAt = -1;
-        public override void StartGeneration(ITextRunConstructionContext context) { base.StartGeneration(context); _emittedAt = -1; }
+        public override void StartGeneration(ITextRunConstructionContext context)
+        {
+            base.StartGeneration(context);
+            _emittedAt = -1;
+            // Here and not at each change, because replacing a word throughout a file is one change per place and is drawn once.
+            if (annotations._reservedOverwritten) annotations.FindReserved();
+        }
 
         private List<TrackedLens> LensesOn(DocumentLine line) =>
             annotations._lenses.Where(lens => lens.Start >= line.Offset && lens.Start <= line.EndOffset).ToList();

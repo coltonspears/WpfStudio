@@ -12,8 +12,8 @@ public sealed partial class EditorViewModel
     private GitService? _git;
     private readonly SerialDebouncedWork _gitChanges, _gitBlame;
     private long _gitBaseRevision;
-    // Whether Git has answered about this file at all, and whether blame for the current text is on its way.
-    private bool _gitRead, _blameDue;
+    // Whether Git has answered about this file at all, and whether blame for the current text is on its way or could not be had.
+    private bool _gitRead, _blameDue, _blameFailed;
 
     /// <summary>The committed version of this file; null outside a repository or before it is read.</summary>
     public GitFileBase? GitBase { get; private set; }
@@ -23,6 +23,8 @@ public sealed partial class EditorViewModel
     public long BlameVersion { get; private set; } = -1;
     /// <summary>Git history may still arrive for this text, so a row that has nothing else to show keeps its place.</summary>
     public bool AwaitsBlame => ShowInlineBlame && (_gitBaseRevision > 0 && !_gitRead || _blameDue);
+    /// <summary>The file has Git history that could not be read. The next edit or commit tries again, so its rows keep their place.</summary>
+    public bool BlameFailed => ShowInlineBlame && _blameFailed;
     public event Action? GitChanged;
     public event Action<BlameLine>? BlameCommitRequested;
     [ObservableProperty] public partial bool ShowInlineBlame { get; set; } = true;
@@ -61,7 +63,7 @@ public sealed partial class EditorViewModel
         {
             // A newer refresh may already have succeeded; an older failure must not wipe its result.
             if (_disposed || revision != _gitBaseRevision) return;
-            _gitRead = true; _blameDue = false;
+            _gitRead = true; _blameDue = _blameFailed = false;
             GitBase = null; LineChanges = []; Blame = []; GitChanged?.Invoke();
         }
     }
@@ -97,11 +99,12 @@ public sealed partial class EditorViewModel
     private void ScheduleBlame()
     {
         _gitBlame.Cancel();
-        _blameDue = false;
+        bool failed = _blameFailed;
+        _blameDue = _blameFailed = false;
         // Blame is shown above C# declarations only.
         if (!ShowInlineBlame || !IsCSharp || _git is not { } git || GitBase is not { IsTracked: true, HeadCommit: not null } gitBase)
         {
-            if (Blame.Count > 0 || BlameVersion >= 0)
+            if (failed || Blame.Count > 0 || BlameVersion >= 0)
             {
                 Blame = [];
                 BlameVersion = -1;
@@ -121,6 +124,7 @@ public sealed partial class EditorViewModel
             {
                 if (token.IsCancellationRequested || _disposed || version != State.Version || !ReferenceEquals(gitBase, GitBase)) return;
                 _blameDue = false;
+                _blameFailed = blame is null;
                 if (blame is not null) { Blame = blame; BlameVersion = version; }
                 GitChanged?.Invoke();
             }, token);
