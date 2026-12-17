@@ -111,6 +111,10 @@ public sealed class PackagePlanTests
         var plan = new PackageEditPlanner(Read).ConvertToCentral([a, b], Path.Combine(_root, "Directory.Packages.props"));
         Assert.True(plan.IsEmpty);
         Assert.Equal("Newtonsoft.Json is at 12.0.1 and 13.0.1. Consolidate it first on the Consolidate tab.", Assert.Single(plan.Skipped));
+        var computed = File("C/C.csproj", "<Project><ItemGroup><PackageReference Include=\"Polly\" Version=\"$(PollyVersion)\" /></ItemGroup></Project>");
+        var refused = new PackageEditPlanner(Read).ConvertToCentral([computed], Path.Combine(_root, "Directory.Packages.props"));
+        Assert.True(refused.IsEmpty);
+        Assert.Contains("$(PollyVersion)", refused.Skipped[0]);
         File("Directory.Packages.props", CentralProps);
         Assert.Contains("already exists", Assert.Single(new PackageEditPlanner(Read).ConvertToCentral([a], Path.Combine(_root, "Directory.Packages.props")).Skipped));
     }

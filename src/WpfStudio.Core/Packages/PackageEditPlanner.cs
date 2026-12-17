@@ -100,7 +100,8 @@ public sealed class PackageEditPlanner(Func<string, string?> readText)
 
     /// <summary>
     /// Moves every version of the projects into a new Directory.Packages.props at <paramref name="propsPath"/>. Refuses, with an empty
-    /// plan and the reasons, when that file exists, a project already uses central management, or a package is at two versions.
+    /// plan and the reasons, when that file exists, a project already uses central management, a package is at two versions, or a version
+    /// is computed (a property, a range, a condition), which central management would reject on the reference.
     /// </summary>
     public PackageEditPlan ConvertToCentral(IReadOnlyList<string> projectPaths, string propsPath)
     {
@@ -112,7 +113,7 @@ public sealed class PackageEditPlanner(Func<string, string?> readText)
             if (Read(project) is not { } text) return Refuse($"{Path.GetFileName(project)} could not be read.");
             if (CentralPackageManagement.Detect(project, Read).IsEnabled) return Refuse($"{Path.GetFileName(project)} already uses central package management.");
             if (text.Contains("\r\n", StringComparison.Ordinal)) newLine = "\r\n";
-            foreach (var package in PackageReferenceText.ReadReferences(text).Where(p => p.Version is not null && p.Condition is null && PackageVersions.IsExact(p.Version)))
+            foreach (var package in PackageReferenceText.ReadReferences(text).Where(p => p.Version is not null && p.Condition is null && !p.HasVersionElement && PackageVersions.IsExact(p.Version)))
             {
                 if (!versions.TryGetValue(package.Id, out var entry)) versions[package.Id] = entry = (package.Id, new(StringComparer.OrdinalIgnoreCase), []);
                 entry.Versions.Add(package.Version!); entry.Projects.Add(Path.GetFileNameWithoutExtension(project));
@@ -121,13 +122,13 @@ public sealed class PackageEditPlanner(Func<string, string?> readText)
         var conflicts = versions.Values.Where(entry => entry.Versions.Count > 1).ToArray();
         if (conflicts.Length > 0)
             return Refuse(conflicts.Select(entry => $"{entry.Id} is at {string.Join(" and ", entry.Versions.OrderBy(v => v, PackageVersions.Comparer))}. Consolidate it first on the Consolidate tab.").ToArray());
+        var edits = projectPaths.Select(project => (Project: project, Edit: PackageReferenceText.RemoveReferenceVersions(Read(project)!, Path.GetFileName(project)))).ToArray();
+        // Central management refuses a Version on a PackageReference (NU1008), so a version that cannot be moved stops the conversion.
+        if (edits.SelectMany(e => e.Edit.Skipped).ToArray() is { Length: > 0 } unmovable)
+            return Refuse([.. unmovable, "Move these versions by hand, or make them plain versions, then convert again."]);
         if (versions.Count == 0) return Refuse("The projects have no package versions to move.");
-        foreach (var project in projectPaths)
-        {
-            var edit = PackageReferenceText.RemoveReferenceVersions(Read(project)!, Path.GetFileName(project));
-            _skipped.AddRange(edit.Skipped);
-            if (edit.Changes > 0) Write(project, edit.Text, $"Move {edit.Changes} version{(edit.Changes == 1 ? "" : "s")} to {CentralPackageManagement.PropsFileName}");
-        }
+        foreach (var (project, edit) in edits.Where(e => e.Edit.Changes > 0))
+            Write(project, edit.Text, $"Move {edit.Changes} version{(edit.Changes == 1 ? "" : "s")} to {CentralPackageManagement.PropsFileName}");
         var lines = versions.Values.Select(entry => $"    <PackageVersion Include=\"{entry.Id}\" Version=\"{entry.Versions.Single()}\" />");
         var props = string.Join(newLine, ["<Project>", "  <PropertyGroup>", "    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>", "  </PropertyGroup>", "  <ItemGroup>", .. lines, "  </ItemGroup>", "</Project>", ""]);
         _files[Path.GetFullPath(propsPath)] = ("", props, [$"{versions.Count} central version{(versions.Count == 1 ? "" : "s")}"]);

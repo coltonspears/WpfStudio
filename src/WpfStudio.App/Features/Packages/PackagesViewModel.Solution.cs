@@ -138,7 +138,9 @@ public partial class PackagesViewModel
 
     private void ScheduleCheckOnOpen(WorkspaceSnapshot? workspace)
     {
-        if (workspace is not { Cached: false } || string.Equals(_checkedOnOpen, workspace.Path, StringComparison.OrdinalIgnoreCase)) return;
+        // Closing the solution forgets it, so opening it again checks again.
+        if (workspace is null) { _checkedOnOpen = null; return; }
+        if (workspace.Cached || string.Equals(_checkedOnOpen, workspace.Path, StringComparison.OrdinalIgnoreCase)) return;
         _checkedOnOpen = workspace.Path;
         CheckOnOpenAsync(workspace.Path).Forget();
     }
