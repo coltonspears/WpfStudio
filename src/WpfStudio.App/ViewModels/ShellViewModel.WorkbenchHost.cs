@@ -261,7 +261,7 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     void IDocumentSessionHost.RefreshRelated(EditorViewModel editor) => RefreshRelated(editor);
     void IDocumentSessionHost.NotifyWelcomeVisibleChanged() => OnPropertyChanged(nameof(IsWelcomeVisible));
     Task IDocumentSessionHost.RefreshWpfAsync() => RefreshWpfAsync();
-    void IDocumentSessionHost.TidyBeforeSave(EditorViewModel document) => TidyBeforeSave(document);
+    Task<string> IDocumentSessionHost.PrepareSaveAsync(EditorViewModel document) => PrepareSaveAsync(document);
 
     // ------------------------------------------------------------------ IBuildAndLaunchHost
     BuildService IBuildAndLaunchHost.Build => _build;

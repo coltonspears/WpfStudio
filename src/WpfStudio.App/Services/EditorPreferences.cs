@@ -38,6 +38,8 @@ public sealed partial class EditorPreferences(FontCatalog fonts) : ObservableObj
     [ObservableProperty] public partial bool HideCursorWhileTyping { get; set; }
     [ObservableProperty] public partial bool TrimTrailingWhitespace { get; set; }
     [ObservableProperty] public partial bool EnsureFinalNewline { get; set; }
+    /// <summary>Format on save and the code cleanup profile. It raises its own change notifications, and the shell saves on them.</summary>
+    public FormattingPreferences Formatting { get; } = new();
     [ObservableProperty] public partial bool AutoSave { get; set; }
     [ObservableProperty] public partial int AutoSaveDelaySeconds { get; set; } = 2;
     [ObservableProperty] public partial bool AutoCloseBrackets { get; set; } = true;
@@ -75,6 +77,7 @@ public sealed partial class EditorPreferences(FontCatalog fonts) : ObservableObj
         SplitEveryXamlFile = settings.SplitEveryXamlFile;
         CutCopyWholeLine = settings.CutCopyWholeLine; EnableTextDragDrop = settings.EnableTextDragDrop; HideCursorWhileTyping = settings.HideCursorWhileTyping;
         TrimTrailingWhitespace = settings.TrimTrailingWhitespace; EnsureFinalNewline = settings.EnsureFinalNewline;
+        Formatting.Load(settings.Formatting ?? new());
         AutoSave = settings.AutoSave; AutoSaveDelaySeconds = settings.AutoSaveDelaySeconds;
         AutoCloseBrackets = settings.AutoCloseBrackets; SmartBackspace = settings.SmartBackspace; IndentPastedLines = settings.IndentPastedLines;
         HighlightMatchingBrackets = settings.HighlightMatchingBrackets; ShowIndentationGuides = settings.ShowIndentationGuides;
@@ -90,7 +93,7 @@ public sealed partial class EditorPreferences(FontCatalog fonts) : ObservableObj
         ShowColumnRuler = ShowColumnRuler, ColumnRulerPosition = ColumnRulerPosition, ShowFolding = ShowFolding, ScrollBelowDocument = ScrollBelowDocument,
         SplitEveryXamlFile = SplitEveryXamlFile,
         CutCopyWholeLine = CutCopyWholeLine, EnableTextDragDrop = EnableTextDragDrop, HideCursorWhileTyping = HideCursorWhileTyping,
-        TrimTrailingWhitespace = TrimTrailingWhitespace, EnsureFinalNewline = EnsureFinalNewline, AutoSave = AutoSave, AutoSaveDelaySeconds = AutoSaveDelaySeconds,
+        TrimTrailingWhitespace = TrimTrailingWhitespace, EnsureFinalNewline = EnsureFinalNewline, Formatting = Formatting.ToSettings(), AutoSave = AutoSave, AutoSaveDelaySeconds = AutoSaveDelaySeconds,
         AutoCloseBrackets = AutoCloseBrackets, SmartBackspace = SmartBackspace, IndentPastedLines = IndentPastedLines,
         HighlightMatchingBrackets = HighlightMatchingBrackets, ShowIndentationGuides = ShowIndentationGuides, HighlightOccurrences = HighlightOccurrences,
         ControlClickNavigation = ControlClickNavigation, CompleteWhileTyping = CompleteWhileTyping,

@@ -229,6 +229,12 @@ public interface IWorkspaceRpc
     Task<SymbolReferenceResult> FindSymbolReferencesAsync(SymbolReferenceRequest request, CancellationToken cancellationToken);
     Task<WorkspaceEditResult> FormatDocumentAsync(DocumentRequest request, CancellationToken cancellationToken);
     Task<WorkspaceEditResult> FormatXamlAsync(XamlFormattingRequest request, CancellationToken cancellationToken);
+    /// <summary>Formats, sorts and removes usings, and applies configured code style to one C# document; computes the edits only.</summary>
+    Task<WorkspaceEditResult> CleanupDocumentAsync(CodeCleanupRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new WorkspaceEditResult([], ["This language worker does not support code cleanup. Restart WpfStudio."]));
+    /// <summary>As <see cref="CleanupDocumentAsync"/> for every C# file of a project or the solution.</summary>
+    Task<WorkspaceEditResult> CleanupScopeAsync(CodeCleanupScopeRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new WorkspaceEditResult([], ["This language worker does not support code cleanup. Restart WpfStudio."]));
     Task<WorkspaceEditResult> RenameAsync(RenameRequest request, CancellationToken cancellationToken);
     Task<WorkspaceEditResult> RefactorAsync(RefactorRequest request, CancellationToken cancellationToken);
     /// <summary>Semantic colouring and inline parameter-name and type hints for a synchronized C# document.</summary>

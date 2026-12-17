@@ -64,7 +64,8 @@ internal interface IDocumentSessionHost
     void RefreshRelated(EditorViewModel editor);
     void NotifyWelcomeVisibleChanged();
     Task RefreshWpfAsync();
-    void TidyBeforeSave(EditorViewModel document);
+    /// <summary>Formats and tidies a document before an explicit save; returns a note for the status bar, or an empty string.</summary>
+    Task<string> PrepareSaveAsync(EditorViewModel document);
 }
 
 /// <summary>
@@ -220,11 +221,11 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         if (doc.IsReadOnly) { host.Status = "Generated source snapshots are read-only"; return !doc.State.IsDirty; }
         try
         {
-            host.TidyBeforeSave(doc);
+            var note = await host.PrepareSaveAsync(doc);
             await host.Store.SaveAsync(doc.State);
             host.Messenger.Send(new DocumentSavedMessage(doc.State));
             host.XamlAnalysis.RequestKeepingResults();
-            host.Status = doc.State.IsDirty ? "The document changed while saving. Save again to include the latest edits." : "Saved " + doc.State.Name;
+            host.Status = doc.State.IsDirty ? "The document changed while saving. Save again to include the latest edits." : "Saved " + doc.State.Name + (note.Length == 0 ? "" : ". " + note);
             return !doc.State.IsDirty;
         }
         catch (ExternalFileChangedException)

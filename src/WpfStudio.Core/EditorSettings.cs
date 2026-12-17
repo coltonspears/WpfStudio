@@ -24,6 +24,8 @@ public sealed record EditorSettings
     public bool HideCursorWhileTyping { get; init; }
     public bool TrimTrailingWhitespace { get; init; }
     public bool EnsureFinalNewline { get; init; }
+    /// <summary>Format on save and the code cleanup profile.</summary>
+    public Formatting.FormattingSettings Formatting { get; init; } = new();
     public bool AutoSave { get; init; }
     public int AutoSaveDelaySeconds { get; init; } = 2;
     /// <summary>Typing an opening bracket or quote in C# also types its closing one, and typing over that one moves past it.</summary>

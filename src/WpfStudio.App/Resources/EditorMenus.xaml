@@ -45,6 +45,7 @@
    <MenuItem Header="Use explicit type…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.UseExplicitType}"/>
    <MenuItem Header="Move to resource…" Command="{Binding MoveToResourceCommand}" IsEnabled="{Binding CanMoveToResource, Mode=OneWay}" ToolTip="Move the string at the caret to a .resx and use the generated property"/>
    <Separator/><MenuItem Header="Format document" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.Format}" InputGestureText="Ctrl+Shift+F"/>
+   <MenuItem Header="Code cleanup" Command="{Binding CleanupCommand}" InputGestureText="Ctrl+K, Ctrl+E"/>
   </MenuItem>
   <MenuItem Header="Run test" c:Ui.Icon="Flask" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.RunTest}" InputGestureText="Ctrl+Shift+T" IsEnabled="{Binding IsCSharp}" ToolTip="The test around the caret, or every test in this file"/>
   <MenuItem Header="Debug test" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.DebugTest}" IsEnabled="{Binding IsCSharp}"/>

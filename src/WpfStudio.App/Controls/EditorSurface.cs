@@ -141,6 +141,7 @@ public sealed partial class EditorSurface : TextEditor
         ViewModel.GitChanged += _annotations.OnGitChanged; ViewModel.GitChanged += RaiseMarkersChanged;
         ViewModel.CodeLensChanged += _annotations.ApplyCodeLens;
         ViewModel.ApplyReplacements = ApplyReplacements;
+        AttachEditorConfig(ViewModel);
         ViewModel.MemberSnippetInserter = InsertRequestedMember;
         _trackedDocument = Document; Document.Changed += OnDocumentChanged;
         _hints.Enabled = ViewModel.ShowInlayHints;
@@ -173,6 +174,7 @@ public sealed partial class EditorSurface : TextEditor
             _attached.GitChanged -= _annotations.OnGitChanged; _attached.GitChanged -= RaiseMarkersChanged;
             _attached.CodeLensChanged -= _annotations.ApplyCodeLens;
             if (_attached.ApplyReplacements == ApplyReplacements) _attached.ApplyReplacements = null;
+            DetachEditorConfig(_attached);
             if (_attached.MemberSnippetInserter == InsertRequestedMember) _attached.MemberSnippetInserter = null;
             _folding.Uninstall(_attached.State);
         }

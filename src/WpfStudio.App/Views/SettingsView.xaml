@@ -412,6 +412,7 @@
               </CheckBox>
             </StackPanel>
           </Border>
+          <fmt:FormattingSettingsView xmlns:fmt="clr-namespace:WpfStudio.App.Features.Formatting" />
           <TextBlock Text="CHANGES FROM OTHER PROGRAMS" Style="{StaticResource GroupLabel}" />
           <Border Style="{StaticResource Group}">
             <StackPanel>
