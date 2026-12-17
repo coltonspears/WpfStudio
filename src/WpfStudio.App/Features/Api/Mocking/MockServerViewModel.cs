@@ -116,7 +116,7 @@ public sealed partial class MockServerViewModel : ObservableObject
             if (_definition.Port is > 0 and <= 65535) Port = _definition.Port;
             Cors = _definition.Cors;
             BaseUrlVariable = _definition.BaseUrlVariable.Trim().Length > 0 ? _definition.BaseUrlVariable : "baseUrl";
-            Environment = Environments.FirstOrDefault(environment => environment.Id.Length > 0 && environment.Id == _definition.EnvironmentId) ?? _owner.CurrentEnvironment;
+            Environment = Environments.FirstOrDefault(environment => environment.Id.Length > 0 && environment.Id == _definition.EnvironmentId) ?? _owner.ActiveEnvironment;
             foreach (var route in _definition.Routes) AddRoute(new MockRouteViewModel(route));
             SelectedRoute = Routes.FirstOrDefault();
         }

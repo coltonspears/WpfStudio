@@ -106,7 +106,8 @@ public sealed class MockServer(MockServerOptions? options = null) : IAsyncDispos
             try { client = await listener.AcceptTcpClientAsync(stop).ConfigureAwait(false); }
             catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException or InvalidOperationException)
             {
-                if (stop.IsCancellationRequested) return;
+                // A listener that was stopped or disposed accepts nothing more; a connection reset while it waited only loses that one.
+                if (stop.IsCancellationRequested || exception is ObjectDisposedException or InvalidOperationException) return;
                 continue;
             }
             var id = Interlocked.Increment(ref _nextConnection);
