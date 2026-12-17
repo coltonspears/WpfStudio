@@ -49,7 +49,14 @@ internal static partial class XamlRefactorings
         if (document.Attribute is not { } attribute || !CanBePropertyElement(document, attribute, out var extension)) throw NotHere();
         var name = PropertyElementName(attribute.Owner, attribute);
         string markup;
-        if (extension is null) markup = $"<{name}>{Raw(document, attribute)}</{name}>";
+        if (extension is null)
+        {
+            // "{}" only stops an attribute from reading as a markup extension; element text never does, so it is not part of the value there.
+            var raw = Raw(document, attribute);
+            var lead = raw.Length - raw.TrimStart().Length;
+            if (raw.AsSpan(lead).StartsWith("{}", StringComparison.Ordinal)) raw = raw.Remove(lead, 2);
+            markup = $"<{name}>{raw}</{name}>";
+        }
         else
         {
             var positional = ExtensionElements[SplitName(extension.Name).Local];
@@ -173,43 +180,33 @@ internal static partial class XamlRefactorings
         var quote = Quote(document, attribute);
         string Written(string value) => ExtensionValue(value).Replace("&", "&amp;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal)
             .Replace(quote.ToString(), quote == '"' ? "&quot;" : "&apos;", StringComparison.Ordinal);
-        var edits = new EditSet(document);
-        var added = new List<string>();
+        // The arguments are written again as one run: each kept one as the file has it, with a changed value in place, then
+        // the added ones. Separators come from what remains, so removing and adding in one go never leaves a stray comma.
+        var text = attribute.Value.Text;
         var arguments = binding.Arguments;
-        foreach (var (name, value) in new[] { ("Mode", mode), ("UpdateSourceTrigger", trigger), ("FallbackValue", fallback) })
+        int NameStart(int index) => arguments[index].Name is { } name ? Math.Max(0, text.LastIndexOf(name, arguments[index].Start, StringComparison.Ordinal)) : arguments[index].Start;
+        int End(int index) => arguments[index].Start + arguments[index].Length;
+        (string Name, string? Value)[] options = [("Mode", mode), ("UpdateSourceTrigger", trigger), ("FallbackValue", fallback)];
+        var present = new HashSet<string>(StringComparer.Ordinal);
+        var kept = new List<string>();
+        for (int index = 0; index < arguments.Count; index++)
         {
-            var index = arguments.ToList().FindIndex(argument => argument.Name == name);
-            if (index < 0) { if (value is not null) added.Add(name + "=" + Written(value)); continue; }
             var argument = arguments[index];
-            if (value is null)
-            {
-                // An argument's offsets are its value's; its name comes before. The comma before it goes with it,
-                // the first argument takes the comma after it instead, and a lone one the space before it.
-                var text = attribute.Value.Text;
-                int start = Math.Max(0, text.LastIndexOf(name, argument.Start, StringComparison.Ordinal)), end = argument.Start + argument.Length;
-                if (index > 0) start = arguments[index - 1].Start + arguments[index - 1].Length;
-                else if (arguments.Count > 1) end = text.LastIndexOf(arguments[1].Name ?? arguments[1].Value, arguments[1].Start, StringComparison.Ordinal);
-                else while (start > 0 && char.IsWhiteSpace(text[start - 1])) start--;
-                edits.Add(new TextEdit(attribute.ValueStart + start, end - start, ""));
-            }
-            else
-            {
-                edits.Add(new TextEdit(attribute.ValueStart + argument.Start, argument.Length, Written(value)));
-            }
+            var option = Array.FindIndex(options, option => option.Name == argument.Name);
+            if (option < 0 || !present.Add(options[option].Name)) kept.Add(text[NameStart(index)..End(index)]);
+            else if (options[option].Value is { } value) kept.Add(text[NameStart(index)..argument.Start] + Written(value));
         }
-        if (added.Count > 0)
-        {
-            if (arguments.Count > 0)
-            {
-                var last = arguments[^1];
-                edits.Add(new TextEdit(attribute.ValueStart + last.Start + last.Length, 0, ", " + string.Join(", ", added)));
-            }
-            else
-            {
-                var open = attribute.Value.Text.IndexOf('{');
-                edits.Add(new TextEdit(attribute.ValueStart + open + 1 + binding.Name.Length, 0, " " + string.Join(", ", added)));
-            }
-        }
+        kept.AddRange(options.Where(option => option.Value is not null && !present.Contains(option.Name)).Select(option => option.Name + "=" + Written(option.Value!)));
+        var separator = arguments.Count > 1 ? text[End(0)..NameStart(1)] : ", ";
+        int from, to;
+        if (arguments.Count == 0) from = to = text.IndexOf('{') + 1 + binding.Name.Length;
+        else { from = NameStart(0); to = End(arguments.Count - 1); }
+        // With no arguments left, the space after the extension's name goes too; with none before, one is needed.
+        if (kept.Count == 0) while (from > 0 && char.IsWhiteSpace(text[from - 1])) from--;
+        var written = string.Join(separator, kept);
+        if (arguments.Count == 0 && written.Length > 0) written = " " + written;
+        var edits = new EditSet(document);
+        edits.Add(new TextEdit(attribute.ValueStart + from, to - from, written));
         return edits.Result();
     }
 }

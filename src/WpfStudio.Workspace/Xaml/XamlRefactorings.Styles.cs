@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using WpfStudio.Contracts;
 using static WpfStudio.Workspace.Xaml.XamlSyntax;
 using Kinds = WpfStudio.Contracts.XamlRefactoringKinds;
@@ -50,6 +51,59 @@ internal static partial class XamlRefactorings
             && !DerivesFrom(type, "System.Windows.FrameworkElement") && !DerivesFrom(type, "System.Windows.FrameworkContentElement")) return false;
         return true;
     }
+
+    [GeneratedRegex(@"\{\s*(?:[A-Za-z_][\w\-]*:)?StaticResource\s+(?:ResourceKey\s*=\s*)?(?<key>\{[^{}]*\}|[^,}\s]+)")]
+    private static partial Regex StaticReference();
+
+    /// <summary>The element nearest <paramref name="from"/>, going up, whose resources in this file declare <paramref name="key"/>; null when none does.</summary>
+    private static Element? DeclaringElement(Document document, Element? from, string key)
+    {
+        for (var current = from; current is not null; current = current.Parent)
+        {
+            if (IsPropertyElement(current)) continue;
+            var dictionary = current == document.Root && IsPresentation(current, "ResourceDictionary") ? current
+                : ResourcesOf(current) is { } resources ? Dictionary(resources) : null;
+            if (dictionary is not null && KeysOf(dictionary).Contains(key, StringComparer.Ordinal)) return current;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Whether a StaticResource in a style written to <paramref name="target"/> finds what <paramref name="holder"/>'s resources declare.
+    /// The element's own resources see every dictionary above it; the root's only its own; another file none of this one's.
+    /// </summary>
+    private static bool Sees(ResourceTarget target, Document document, Element holder) =>
+        target.Id == "element" || target.Id == "root" && holder == document.Root;
+
+    /// <summary>Where the implicit style an element without a Style of its own takes is declared: a dictionary in this file, or another file.</summary>
+    private sealed record ImplicitStyleSource(string Where, Element? Holder, XamlResourceFile? File);
+
+    /// <summary>
+    /// The nearest implicit style for the element's type that this file, App.xaml and the dictionaries merged into either declare, or null
+    /// when none of them does. A theme's or a library's style is not known here.
+    /// </summary>
+    private static ImplicitStyleSource? ImplicitStyleOf(Document document, Element element)
+    {
+        var key = ImplicitKey(element.Name);
+        if (DeclaringElement(document, element.Parent, key) is { } holder) return new(ResourcesLabel(document, holder), holder, null);
+        // A dictionary merged into this file comes before the application's own.
+        foreach (var file in (document.Input.Files ?? []).OrderBy(file => file.MergedAt is null ? 1 : 0))
+        {
+            if (Read(new XamlRefactoringInput(file.Path, file.Text, file.Version, 0), document.Token) is not { } other) continue;
+            var dictionary = IsPresentation(other.Root, "ResourceDictionary") ? other.Root : ResourcesOf(other.Root) is { } resources ? Dictionary(resources) : null;
+            if (KeysOf(dictionary).Contains(key, StringComparer.Ordinal)) return new(file.Label, null, file);
+        }
+        return null;
+    }
+
+    /// <summary>Whether a style written to <paramref name="target"/> can name <paramref name="source"/>'s style as its BasedOn.</summary>
+    private static bool Sees(ResourceTarget target, Document document, ImplicitStyleSource source) =>
+        source.Holder is { } holder ? Sees(target, document, holder)
+        : target.SameFile || string.Equals(Path.GetFullPath(target.In.Path), Path.GetFullPath(source.File!.Path), StringComparison.OrdinalIgnoreCase)
+            || target.Id == "app" && source.File!.MergedAt is null;
+
+    private static string ResourcesLabel(Document document, Element holder) =>
+        holder == document.Root ? "this file's resources" : $"the {holder.LocalName}'s resources";
 
     private static IReadOnlyList<XamlStyleSetterChoice> SetterChoices(Document document, Element element)
     {
@@ -115,6 +169,16 @@ internal static partial class XamlRefactorings
             if (target.Keys.Contains(ImplicitKey(element.Name), StringComparer.Ordinal)) throw new RefactoringException($"{target.Label} already has an implicit style for {element.Name}.");
         }
         else if (ValidateKey(choices.Key, target) is { } problem) throw new RefactoringException(problem);
+        // Without a Style of its own the element takes the nearest implicit style; a keyed style would replace it and an implicit one
+        // farther away would hide behind it, so the new style is based on it.
+        var inherited = style is null ? ImplicitStyleOf(document, element) : null;
+        if (inherited is not null && !Sees(target, document, inherited))
+            throw new RefactoringException($"This {element.LocalName} takes the implicit {element.Name} style from {inherited.Where}, which {target.Label} cannot see, so a style there could not keep it. Choose a place nearer the {element.LocalName}.");
+        // A StaticResource moved into the style is looked up from where the style is, not from the element.
+        foreach (var setter in setters)
+            foreach (Match match in StaticReference().Matches(setter.Value))
+                if (match.Groups["key"].Value.Trim() is var used && DeclaringElement(document, element, used) is { } holder && !Sees(target, document, holder))
+                    throw new RefactoringException($"{setter.Property} uses the resource '{used}' from {ResourcesLabel(document, holder)}, which {target.Label} cannot see. Choose a place nearer the {element.LocalName}, or leave {setter.Property} out.");
         if (basedOn is not null && basedOn.Contains("DynamicResource", StringComparison.Ordinal))
             throw new RefactoringException("The element's style is a DynamicResource, and a style can only be based on a StaticResource. Make it static first.");
 
@@ -133,6 +197,7 @@ internal static partial class XamlRefactorings
         if (!isImplicit) markup.Append($" {X(x)}Key=\"{key}\"");
         markup.Append($" TargetType=\"{element.Name}\"");
         if (basedOn is not null) markup.Append($" BasedOn=\"{basedOn.Replace("\"", "&quot;", StringComparison.Ordinal)}\"");
+        else if (inherited is not null) markup.Append($" BasedOn=\"{{StaticResource {{{X(x)}Type {element.Name}}}}}\"");
         markup.Append('>');
         foreach (var setter in setters)
             markup.Append($"\n{target.In.Unit}<{wpf}Setter Property=\"{setter.Property}\" Value=\"{setter.Value.Replace("\"", "&quot;", StringComparison.Ordinal)}\" />");

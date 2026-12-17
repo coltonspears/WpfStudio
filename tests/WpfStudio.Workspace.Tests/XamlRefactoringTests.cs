@@ -235,6 +235,36 @@ public sealed class XamlRefactoringTests
             Apply(plain, Kinds.ExtractStyle, new(Key: "", Target: "root", Properties: ["FontSize"])));
     }
 
+    [Fact]
+    public void ANewStyleKeepsTheImplicitStyleTheElementHadOrIsRefused()
+    {
+        var before = $"<Window {Ns}><Window.Resources><Style TargetType=\"Button\"><Setter Property=\"Padding\" Value=\"8\" /></Style></Window.Resources><StackPanel><|Button Background=\"Red\" /></StackPanel></Window>";
+        Assert.Equal($"<Window {Ns}><Window.Resources><Style TargetType=\"Button\"><Setter Property=\"Padding\" Value=\"8\" /></Style>\n    <Style x:Key=\"Danger\" TargetType=\"Button\" BasedOn=\"{{StaticResource {{x:Type Button}}}}\">\n        <Setter Property=\"Background\" Value=\"Red\" />\n    </Style></Window.Resources><StackPanel><Button Style=\"{{StaticResource Danger}}\" /></StackPanel></Window>",
+            Apply(before, Kinds.ExtractStyle, new(Key: "Danger", Target: "root", Properties: ["Background"])));
+
+        var nearer = $"<Window {Ns}><StackPanel><StackPanel.Resources><Style TargetType=\"Button\" /></StackPanel.Resources><|Button Background=\"Red\" /></StackPanel></Window>";
+        Assert.Equal("This Button takes the implicit Button style from the StackPanel's resources, which Window.Resources in this file cannot see, so a style there could not keep it. Choose a place nearer the Button.",
+            Result(nearer, Kinds.ExtractStyle, new(Key: "Danger", Target: "root", Properties: ["Background"])).Error);
+
+        var app = $"<Application {Ns}><Application.Resources><Style TargetType=\"Button\" /></Application.Resources></Application>";
+        XamlResourceFile[] files = [new("/work/App/App.xaml", app, 3, "App.xaml", true)];
+        var plain = $"<Window {Ns}><StackPanel><|Button FontSize=\"14\" Content=\"A\" /></StackPanel></Window>";
+        Assert.Equal($"<Window {Ns}><Window.Resources>\n    <Style TargetType=\"Button\" BasedOn=\"{{StaticResource {{x:Type Button}}}}\">\n        <Setter Property=\"FontSize\" Value=\"14\" />\n    </Style>\n</Window.Resources><StackPanel><Button Content=\"A\" /></StackPanel></Window>",
+            Applied(plain, Result(plain, Kinds.ExtractStyle, new(Key: "", Target: "root", Properties: ["FontSize"]), files), ViewPath));
+    }
+
+    [Fact]
+    public void AStyleStaysWhereTheResourcesItsValuesUseCanBeSeen()
+    {
+        var before = $"<Window {Ns}><Grid><Grid.Resources><SolidColorBrush x:Key=\"Panel\" Color=\"Red\" /></Grid.Resources><|Button Background=\"{{StaticResource Panel}}\" FontSize=\"14\" /></Grid></Window>";
+        var refused = Result(before, Kinds.ExtractStyle, new(Key: "Card", Target: "root", Properties: ["Background", "FontSize"])).Error;
+        Assert.Equal("Background uses the resource 'Panel' from the Grid's resources, which Window.Resources in this file cannot see. Choose a place nearer the Button, or leave Background out.", refused);
+        Assert.Equal($"<Window {Ns}><Window.Resources>\n    <Style x:Key=\"Card\" TargetType=\"Button\">\n        <Setter Property=\"FontSize\" Value=\"14\" />\n    </Style>\n</Window.Resources><Grid><Grid.Resources><SolidColorBrush x:Key=\"Panel\" Color=\"Red\" /></Grid.Resources><Button Background=\"{{StaticResource Panel}}\" Style=\"{{StaticResource Card}}\" /></Grid></Window>",
+            Apply(before, Kinds.ExtractStyle, new(Key: "Card", Target: "root", Properties: ["FontSize"])));
+        Assert.Equal($"<Window {Ns}><Grid><Grid.Resources><SolidColorBrush x:Key=\"Panel\" Color=\"Red\" /></Grid.Resources><Button Style=\"{{DynamicResource Card}}\" FontSize=\"14\"><Button.Resources>\n    <Style x:Key=\"Card\" TargetType=\"Button\">\n        <Setter Property=\"Background\" Value=\"{{StaticResource Panel}}\" />\n    </Style>\n</Button.Resources></Button></Grid></Window>",
+            Apply(before, Kinds.ExtractStyle, new(Key: "Card", Target: "element", Properties: ["Background"])));
+    }
+
     // ------------------------------------------------------------------ Wrap and unwrap
 
     [Fact]
@@ -321,6 +351,30 @@ public sealed class XamlRefactoringTests
     }
 
     [Fact]
+    public void AnEscapedLiteralLosesItsEscapeAsElementTextAndGetsItBackAsAnAttribute()
+    {
+        var before = Lines($$"""
+            <Window {{Ns}}>
+                <TextBlock Text="{}{name} &amp; more|" />
+            </Window>
+            """);
+        var element = Apply(before, Kinds.ToPropertyElement, new());
+        Assert.Equal(Lines($$"""
+            <Window {{Ns}}>
+                <TextBlock>
+                    <TextBlock.Text>{name} &amp; more</TextBlock.Text>
+                </TextBlock>
+            </Window>
+            """), element);
+        Assert.Equal(Lines($$"""
+            <Window {{Ns}}>
+                <TextBlock Text="{}{name} &amp; more">
+                </TextBlock>
+            </Window>
+            """), Apply(element.Replace("<TextBlock.Text>", "<|TextBlock.Text>", StringComparison.Ordinal), Kinds.ToAttribute, new()));
+    }
+
+    [Fact]
     public void ABindingBecomesABindingElementAndBack()
     {
         var before = $"<Window {Ns}><TextBox Text=\"{{Binding Name|, Mode=TwoWay, StringFormat='{{}}{{0:N}}, more'}}\"></TextBox></Window>";
@@ -387,6 +441,17 @@ public sealed class XamlRefactoringTests
         Assert.Equal($"<Window {Ns}><TextBox Text=\"{{Binding Mode=OneTime}}\" /></Window>",
             Apply($"<Window {Ns}><TextBox Text=\"{{Binding|}}\" /></Window>", Kinds.BindingOptions, new(Mode: "OneTime")));
         Assert.Contains("not a binding mode", Result(before, Kinds.BindingOptions, new(Mode: "Sideways")).Error);
+    }
+
+    [Fact]
+    public void RemovedBindingOptionsTakeOneSeparatorEachAndAddedOnesFollowWhatRemains()
+    {
+        Assert.Equal($"<Window {Ns}><TextBox Text=\"{{Binding}}\" /></Window>",
+            Apply($"<Window {Ns}><TextBox Text=\"{{Binding Mode=TwoWay|, UpdateSourceTrigger=PropertyChanged}}\" /></Window>", Kinds.BindingOptions, new(Mode: "Default", UpdateSourceTrigger: "Default")));
+        Assert.Equal($"<Window {Ns}><TextBox Text=\"{{Binding UpdateSourceTrigger=PropertyChanged}}\" /></Window>",
+            Apply($"<Window {Ns}><TextBox Text=\"{{Binding Mode=TwoWay|}}\" /></Window>", Kinds.BindingOptions, new(Mode: "Default", UpdateSourceTrigger: "PropertyChanged")));
+        Assert.Equal($"<Window {Ns}><TextBox Text=\"{{Binding Name,Converter={{StaticResource Upper}}}}\" /></Window>",
+            Apply($"<Window {Ns}><TextBox Text=\"{{Binding Name|,Mode=TwoWay,Converter={{StaticResource Upper}},FallbackValue=x}}\" /></Window>", Kinds.BindingOptions, new(Mode: "Default")));
     }
 
     [Fact]
