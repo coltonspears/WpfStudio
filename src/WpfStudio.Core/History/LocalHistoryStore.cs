@@ -22,6 +22,8 @@ public sealed class LocalHistoryStore
     private const string IndexFile = "index.jsonl", LockFile = "index.lock", SettingsFile = "settings.json", WorkspaceFile = "workspace.txt", ObjectsFolder = "objects";
     private static readonly JsonSerializerOptions Json = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, Converters = { new JsonStringEnumConverter() } };
     private static readonly StringComparison PathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    /// <summary>How the index's relative paths compare: without case on Windows, as its file system does.</summary>
+    public static StringComparer PathComparer { get; } = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly TimeProvider _time;
@@ -183,7 +185,7 @@ public sealed class LocalHistoryStore
         var cutoff = _time.GetUtcNow() - TimeSpan.FromDays(limits.RetentionDays);
         var live = LiveEntries().ToList();
         var keep = new HashSet<IndexLine>(ReferenceEqualityComparer.Instance);
-        foreach (var file in live.Where(line => line.Time >= cutoff).GroupBy(line => line.Path!, StringComparer.Ordinal))
+        foreach (var file in live.Where(line => line.Time >= cutoff).GroupBy(line => line.Path!, PathComparer))
             foreach (var line in file.TakeLast(Math.Max(1, limits.MaxEntriesPerFile))) keep.Add(line);
         // Oldest first until the distinct texts fit; a text shared by several versions counts once.
         var sizes = new Dictionary<string, long>(StringComparer.Ordinal);

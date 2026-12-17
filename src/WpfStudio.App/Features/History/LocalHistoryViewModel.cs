@@ -88,9 +88,9 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
     private readonly ILocalHistoryHost _host;
     private readonly LocalHistoryCapture _capture;
     private readonly TimeProvider _time;
-    private readonly Dictionary<string, string> _texts = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _texts = new(StringComparer.Ordinal); // By content hash.
     private IReadOnlyList<LocalHistoryEntry> _entries = [];
-    private HashSet<string> _missing = new(StringComparer.Ordinal);
+    private HashSet<string> _missing = new(LocalHistoryStore.PathComparer);
     private int _load, _diffLoad;
     private bool _loadingSettings;
 
@@ -196,10 +196,10 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
             await recorder.Store.LoadSettingsAsync();
             var snapshot = await recorder.Store.ReadAsync();
             var relative = FilePath is { } path ? recorder.Store.RelativePath(path) : null;
-            var entries = IsWorkspaceView ? snapshot.Entries : snapshot.Entries.Where(entry => entry.Path == relative).ToArray();
+            var entries = IsWorkspaceView ? snapshot.Entries : snapshot.Entries.Where(entry => LocalHistoryStore.PathComparer.Equals(entry.Path, relative)).ToArray();
             // Which files are gone is read off the UI thread; a workspace can have history for thousands of files.
-            var missing = await Task.Run(() => entries.Select(entry => entry.Path).Distinct(StringComparer.Ordinal)
-                .Where(file => recorder.Store.FullPath(file) is not { } full || !File.Exists(full)).ToHashSet(StringComparer.Ordinal));
+            var missing = await Task.Run(() => entries.Select(entry => entry.Path).Distinct(LocalHistoryStore.PathComparer)
+                .Where(file => recorder.Store.FullPath(file) is not { } full || !File.Exists(full)).ToHashSet(LocalHistoryStore.PathComparer));
             if (load != _load || !ReferenceEquals(recorder, Recorder)) return;
             _entries = entries; _missing = missing;
             _loadingSettings = true;
@@ -221,7 +221,7 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
         if (Recorder is not { } recorder) return;
         var now = _time.GetUtcNow();
         // Newest first, so the version after an entry in its file's list is the one kept before it.
-        var previous = new Dictionary<string, LocalHistoryEntry>(StringComparer.Ordinal);
+        var previous = new Dictionary<string, LocalHistoryEntry>(LocalHistoryStore.PathComparer);
         var before = new Dictionary<LocalHistoryEntry, LocalHistoryEntry?>(ReferenceEqualityComparer.Instance);
         foreach (var entry in _entries.Reverse()) { before[entry] = previous.GetValueOrDefault(entry.Path); previous[entry.Path] = entry; }
         IEnumerable<LocalHistoryEntry> shown = _entries;
@@ -230,7 +230,7 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
             var since = Since?.Value;
             shown = shown.Where(entry => LocalHistoryText.Matches(entry, Filter, since));
             // A deleted file is listed once, with its last version.
-            if (OnlyDeleted) shown = shown.Where(entry => _missing.Contains(entry.Path)).DistinctBy(entry => entry.Path, StringComparer.Ordinal);
+            if (OnlyDeleted) shown = shown.Where(entry => _missing.Contains(entry.Path)).DistinctBy(entry => entry.Path, LocalHistoryStore.PathComparer);
             shown = shown.Take(WorkspaceListLimit);
         }
         var selected = SelectedItem?.Entry.Id;
@@ -240,7 +240,7 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
         OnPropertyChanged(nameof(IsEmpty));
         if (IsWorkspaceView)
             Subtitle = _entries.Count == 0 ? recorder.Store.WorkspaceFolder
-                : Items.Count == _entries.Count ? $"{_entries.Count} version{(_entries.Count == 1 ? "" : "s")} of {_entries.Select(entry => entry.Path).Distinct(StringComparer.Ordinal).Count()} files"
+                : Items.Count == _entries.Count ? $"{_entries.Count} version{(_entries.Count == 1 ? "" : "s")} of {_entries.Select(entry => entry.Path).Distinct(LocalHistoryStore.PathComparer).Count()} files"
                 : $"{Items.Count} of {_entries.Count} versions shown";
     }
 
