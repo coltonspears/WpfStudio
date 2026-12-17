@@ -529,6 +529,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         Assert.NotEmpty(shell.Shortcuts);
         shell.ShowSettingsPageCommand.Execute(ShellViewModel.AppearancePage);
         shell.CloseSettingsCommand.Execute(null);
+        await VerifyProjectPropertiesAsync(root, window, shell);
         await shell.CloseActiveCommand.ExecuteAsync(null); await Idle();
         Assert.DoesNotContain(manager.Layout.Descendents().OfType<LayoutDocument>(), d => d.ContentId == "Git");
         Assert.Equal(editorCount, shell.Documents.Count);
