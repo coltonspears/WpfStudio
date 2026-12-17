@@ -123,6 +123,15 @@ public static class ReleaseNoteCatalog
             "Solution Explorer nests code-behind under its XAML, Designer files under .resx, and partial files such as ShellViewModel.Tools.cs under their main file. Turn this off from the Solution Explorer toolbar.",
             "Help > About shows the version, runtime and data folder, with a button that copies them for bug reports.",
         ]),
+        new("Unreleased", "Stash, stage lines and tidy history",
+        [
+            "Discard a file, the selected files or every change from the Git pane. WpfStudio names what is lost and asks first, sends new files to the Recycle Bin, and saves open documents first.",
+            "Stage, unstage or discard only the selected lines, or the current change, of a diff.",
+            "Amend the last commit, reuse a recent message, commit and push, undo the last commit, and fold staged changes into an earlier commit that is not on a remote yet.",
+            "A Stashes tab, and Stash and retry when a switch or pull is refused because of local changes.",
+            "A Branches tab: filter, switch, check out a remote branch as a tracking branch, merge, rename, delete with any lost commits named, set or clear the upstream, and fetch with prune. Pull can merge or rebase, remembered per repository.",
+            "History can cherry-pick, revert, reset, create a branch or tag at a commit, compare a commit with the working tree, and search all history by message, author, file or changed text. A Compare tab shows any branch, tag or commit beside the working files.",
+        ]),
         new("2026-10-28", "Editor polish and settings",
         [
             "Restyled code folding.",
