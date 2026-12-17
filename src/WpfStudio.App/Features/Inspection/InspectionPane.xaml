@@ -35,6 +35,8 @@
    <TextBlock Text="{Binding PickStatus}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
    <DockPanel Margin="0,6,0,0">
     <Button DockPanel.Dock="Left" Content="Show XAML" Command="{Binding ShowSourceCommand}" Margin="0,0,8,0" VerticalAlignment="Top" AutomationProperties.Name="Show runtime XAML"/>
+    <Button DockPanel.Dock="Left" Content="Capture as preview data…" Command="{Binding CaptureAsPreviewDataCommand}" Margin="0,0,8,0" VerticalAlignment="Top" AutomationProperties.Name="Capture as preview data"
+            ToolTip="Read what the selected element is bound to in the running application, review it, and save it as its view's design-time data"/>
     <TextBlock Text="{Binding SourceDescription}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" FontSize="11"/>
    </DockPanel>
   </StackPanel>
@@ -168,6 +170,7 @@
      </DockPanel>
     </TabItem>
    </TabControl>
+   <local:LiveDataCaptureView Grid.ColumnSpan="3" DataContext="{Binding DataCapture}" Visibility="{Binding IsOpen,Converter={StaticResource BooleanToVisibility}}"/>
   </Grid>
  </DockPanel>
 </UserControl>

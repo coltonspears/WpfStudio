@@ -325,6 +325,29 @@ namespace WpfStudio.Core.Tests
             Assert.Single(System.Text.RegularExpressions.Regex.Matches(creatable.After, "Page Remove"));
         }
 
+        [Fact]
+        public void CapturedFileGoesBesideTheViewAndIsNamedFromIt()
+        {
+            string project = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "shop"));
+            string view = Path.Combine(project, "Views", "OrdersView.xaml");
+            string fresh = LiveDataFileLocation.DefaultPath(view, project, null, "Shop.ViewModels.OrdersViewModel");
+            Assert.Equal(Path.Combine(project, "Views", "DesignData", "OrdersViewModel.xaml"), fresh);
+            Assert.Equal("DesignData/OrdersViewModel.xaml", LiveDataFileLocation.Source(view, project, fresh));
+            Assert.Equal("Views/DesignData/OrdersViewModel.xaml", LiveDataFileLocation.ProjectRelative(project, fresh));
+
+            // A view that already reads a file in the project keeps writing that file; one outside the project is not followed.
+            Assert.Equal(Path.Combine(project, "Data", "Orders.xaml"), LiveDataFileLocation.DefaultPath(view, project, "/Data/Orders.xaml", "Shop.OrdersViewModel"));
+            Assert.Equal(Path.Combine(project, "Views", "Sample.xaml"), LiveDataFileLocation.DefaultPath(view, project, "Sample.xaml", null));
+            Assert.Equal(fresh, LiveDataFileLocation.DefaultPath(view, project, "../../elsewhere.xaml", "Shop.ViewModels.OrdersViewModel"));
+            Assert.Equal("/Data/Orders.xaml", LiveDataFileLocation.Source(view, project, Path.Combine(project, "Data", "Orders.xaml")));
+
+            Assert.Equal(Path.Combine(project, "Data", "A.xaml"), LiveDataFileLocation.FromProjectRelative(project, view, "Data\\A.xaml").Path);
+            Assert.NotNull(LiveDataFileLocation.FromProjectRelative(project, view, "../A.xaml").Error);
+            Assert.NotNull(LiveDataFileLocation.FromProjectRelative(project, view, "A.json").Error);
+            Assert.NotNull(LiveDataFileLocation.FromProjectRelative(project, view, "Views/OrdersView.xaml").Error);
+            Assert.NotNull(LiveDataFileLocation.FromProjectRelative(project, view, "my, data.xaml").Error);
+        }
+
         /// <summary>Resolves element names as the preview host does for a project: a mapping without an assembly is this assembly, mscorlib is the runtime.</summary>
         private static Type? Resolve(XName name)
         {
