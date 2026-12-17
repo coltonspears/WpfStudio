@@ -7,8 +7,9 @@ namespace WpfStudio.Workspace;
 /// <summary>
 /// Matches constructors against registrations and finds what is wrong: parameters nothing registers, singletons holding scoped
 /// services, constructor cycles, registrations made twice the same way and services nothing asks for.
-/// <para>A registration counts wherever it is made, in any collection of the solution: two methods can fill one collection through a
-/// field the finder does not follow, and a false "not registered" is worse than a missed one.</para>
+/// <para>A constructor gets the registrations of its own collection. Only when that collection has none does a registration made in
+/// another one count: two methods can fill one collection through a field the finder does not follow, and a false "not registered" is
+/// worse than a missed one. The constructor tree, captive and circular dependencies all follow these same edges.</para>
 /// </summary>
 internal sealed class DiRegistrationAnalysis
 {
@@ -99,22 +100,30 @@ internal sealed class DiRegistrationAnalysis
         if (key is not null)
         {
             if (key.Identity is null) return new(DiRegistrationStatuses.CannotTell, [], $"The key {key.Text} is not a constant, so its registration cannot be matched.");
-            var matches = Ordered(_byService.GetValueOrDefault((serviceKey, key.Group)), owner).Concat(Ordered(_anyKey.GetValueOrDefault(serviceKey), owner)).ToArray();
+            var matches = Ordered(Mine([.. _byService.GetValueOrDefault((serviceKey, key.Group)) ?? [], .. _anyKey.GetValueOrDefault(serviceKey) ?? []], owner), owner);
             if (matches.Length > 0) return new(DiRegistrationStatuses.Registered, matches);
             if (_keyed.GetValueOrDefault(serviceKey)?.Any(entry => entry.Call.Key?.Identity is null && !entry.Call.Key!.Any) == true)
                 return new(DiRegistrationStatuses.CannotTell, [], "Some registrations of it use a key that is not a constant.");
         }
         else
         {
-            var exact = Ordered(_byService.GetValueOrDefault((serviceKey, "")), owner);
-            if (exact.Length > 0) return new(DiRegistrationStatuses.Registered, exact);
-            if (type is INamedTypeSymbol { IsGenericType: true, IsUnboundGenericType: false } generic && _open.GetValueOrDefault(DefinitionKey(generic)) is { Count: > 0 } open)
-                return new(DiRegistrationStatuses.Registered, Ordered(open, owner), $"Through the open generic registration of {Display(open[^1].Service!)}.");
+            var exact = _byService.GetValueOrDefault((serviceKey, "")) ?? [];
+            var open = type is INamedTypeSymbol { IsGenericType: true, IsUnboundGenericType: false } generic ? _open.GetValueOrDefault(DefinitionKey(generic)) ?? [] : [];
+            // The owner's own collection first, an exact registration before an open generic one; another collection's only when its own has neither.
+            (List<DiRegistrationPlaced> Candidates, bool Open)[] steps = [(Own(exact, owner), false), (Own(open, owner), true), (exact, false), (open, true)];
+            foreach (var (candidates, isOpen) in steps)
+            {
+                if (candidates.Count == 0) continue;
+                var ids = Ordered(candidates, owner);
+                return isOpen ? new(DiRegistrationStatuses.Registered, ids, $"Through the open generic registration of {Display(candidates[^1].Service!)}.")
+                    : new(DiRegistrationStatuses.Registered, ids);
+            }
             if (IsContainerService(type)) return new(DiRegistrationStatuses.Supplied, [], "The container supplies it.");
             if (EnumerableElement(type) is { } element)
             {
-                var all = Ordered(_byService.GetValueOrDefault((Key(element), "")), owner)
-                    .Concat(element is INamedTypeSymbol { IsGenericType: true } closed && _open.GetValueOrDefault(DefinitionKey(closed)) is { } opens ? Ordered(opens, owner) : []).ToArray();
+                List<DiRegistrationPlaced> every = [.. _byService.GetValueOrDefault((Key(element), "")) ?? [],
+                    .. element is INamedTypeSymbol { IsGenericType: true } closed ? _open.GetValueOrDefault(DefinitionKey(closed)) ?? [] : []];
+                var all = Ordered(Mine(every, owner), owner);
                 return all.Length > 0 ? new(DiRegistrationStatuses.Registered, all, $"Every registration of {Display(element)}.", List: true)
                     : new(DiRegistrationStatuses.Supplied, [], $"An empty list: nothing registers {Display(element)}.", List: true);
             }
@@ -123,7 +132,9 @@ internal sealed class DiRegistrationAnalysis
                 return new(DiRegistrationStatuses.Supplied, [], host ? "The host adds logging." : "AddLogging supplies it.");
             if (IsOptions(type) && (host || _available.Contains(DiRegistrationReader.Options)))
                 return new(DiRegistrationStatuses.Supplied, [], host ? "The host adds options." : "Options are added, which supplies it.");
-            if (host && IsFrameworkType(type)) return new(DiRegistrationStatuses.Supplied, [], "The host registers it.");
+            if (_available.Contains(DiRegistrationReader.Service(serviceKey)))
+                return new(DiRegistrationStatuses.Supplied, [], NeedsCall.TryGetValue(serviceKey, out var adds) && !adds.Contains(' ') ? $"{adds} registers it." : "A framework Add… call registers it.");
+            if (host && IsHostService(type, _available.Contains(DiRegistrationReader.WebHost))) return new(DiRegistrationStatuses.Supplied, [], "The host registers it.");
             if (owner?.Call.TypedHttpClient == true && IsNamed(type, "System.Net.Http", "HttpClient"))
                 return new(DiRegistrationStatuses.Supplied, [], "The HTTP client factory gives a typed client its HttpClient.");
             if (_available.Contains(DiRegistrationReader.HttpClient) && type.Name is "IHttpClientFactory" or "IHttpMessageHandlerFactory" && Namespace(type) == "System.Net.Http")
@@ -138,8 +149,23 @@ internal sealed class DiRegistrationAnalysis
         if (!InSource(type) && _helper is not null) return new(DiRegistrationStatuses.CannotTell, [], $"{_helper} may register it: the finder cannot follow that call.");
         if (InSource(type) && _scanning is not null)
             return new(DiRegistrationStatuses.CannotTell, [], $"{_scanning.Call.Method} at {DiRegistrationFinder.Place(_scanning.Call.Location)} may register it.");
+        // A host registers more framework services than the finder knows of; only those known to need their own call are certain.
+        if (key is null && _available.Contains(DiRegistrationReader.Host) && IsFrameworkType(type) && !NeedsCall.ContainsKey(serviceKey))
+            return new(DiRegistrationStatuses.CannotTell, [], "The host may register it: the finder knows only part of what a host adds.");
+        if (key is null && NeedsCall.TryGetValue(serviceKey, out var call))
+            return new(DiRegistrationStatuses.NotRegistered, [], $"Nothing registers {Display(type)}: {call} does, and no host adds it.");
         return new(DiRegistrationStatuses.NotRegistered, [], key is null ? $"Nothing registers {Display(type)}." : $"Nothing registers {Display(type)} with the key {key.Text}.");
     }
+
+    /// <summary>
+    /// The registrations a constructor in <paramref name="owner"/>'s collection gets: those of its own collection when it has any. The
+    /// union of every collection is only the fallback, for wiring the finder cannot tie to one collection, so that an independent
+    /// container (a test's) never adds an edge to the owner's graph, while a registration made elsewhere still avoids a false "not registered".
+    /// </summary>
+    private static List<DiRegistrationPlaced> Mine(List<DiRegistrationPlaced> entries, DiRegistrationPlaced? owner) => Own(entries, owner) is { Count: > 0 } own ? own : entries;
+
+    private static List<DiRegistrationPlaced> Own(List<DiRegistrationPlaced> entries, DiRegistrationPlaced? owner) =>
+        owner is null ? [] : [.. entries.Where(entry => entry.Root == owner.Root)];
 
     /// <summary>The ids of registrations, those of other collections first, so the last one is the winner in the owner's own collection.</summary>
     private static int[] Ordered(List<DiRegistrationPlaced>? entries, DiRegistrationPlaced? owner) => entries is null ? []

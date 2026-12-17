@@ -23,8 +23,10 @@ internal sealed partial class DiRegistrationReader(Project project, SemanticMode
     /// <summary>The spans of registration calls, so a typeof inside one is not taken for a use.</summary>
     public List<TextSpan> RegistrationSpans { get; } = [];
 
-    public const string Logging = "logging", Options = "options", HttpClient = "http", Host = "host";
+    public const string Logging = "logging", Options = "options", HttpClient = "http", Host = "host", WebHost = "web";
     public static string DbContext(string key) => "db:" + key;
+    /// <summary>A framework service an Add… call registers without a row, such as IMemoryCache by AddMemoryCache.</summary>
+    public static string Service(string key) => "service:" + key;
 
     [GeneratedRegex("^(Try)?Add(Keyed)?(Singleton|Scoped|Transient)$")]
     private static partial Regex CoreMethod();
@@ -48,6 +50,12 @@ internal sealed partial class DiRegistrationReader(Project project, SemanticMode
             && method.ContainingType.Name is "Host" or "WebApplication" or "WebHost")
         {
             Available[Host] = 0;
+            if (method.ContainingType.Name is "WebApplication" or "WebHost") Available[WebHost] = 0;
+            return;
+        }
+        if (method.Name is "ConfigureWebHostDefaults" or "ConfigureWebHost" && Namespace(method).StartsWith("Microsoft.", StringComparison.Ordinal))
+        {
+            Available[Host] = 0; Available[WebHost] = 0;
             return;
         }
         var definition = method.ReducedFrom ?? method;
@@ -175,6 +183,11 @@ internal sealed partial class DiRegistrationReader(Project project, SemanticMode
             yield break;
         }
         if (known && name == "BuildServiceProvider") yield break;
+        if (known && SuppliedBy(name) is { Count: > 0 } supplied)
+        {
+            foreach (var service in supplied) Available[Service(service)] = 0;
+            yield break;
+        }
         bool scanning = name == "Scan";
         yield return new()
         {

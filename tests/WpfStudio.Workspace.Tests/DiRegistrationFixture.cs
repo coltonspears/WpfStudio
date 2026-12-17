@@ -184,6 +184,11 @@ internal sealed class DiRegistrationFixture : IDisposable
                     public static IServiceCollection AddOptions(this IServiceCollection services) => services;
                     public static IServiceCollection Configure<TOptions>(this IServiceCollection services, Action<TOptions> configureOptions) where TOptions : class => services;
                 }
+                public static class MemoryCacheServiceCollectionExtensions
+                {
+                    public static IServiceCollection AddMemoryCache(this IServiceCollection services) => services;
+                    public static IServiceCollection AddDistributedMemoryCache(this IServiceCollection services) => services;
+                }
                 public static class LoggingServiceCollectionExtensions
                 {
                     public static IServiceCollection AddLogging(this IServiceCollection services) => services;
@@ -214,6 +219,18 @@ internal sealed class DiRegistrationFixture : IDisposable
                 public interface IHostEnvironment { }
                 public interface IHostBuilder { IHostBuilder ConfigureServices(Action<object, Microsoft.Extensions.DependencyInjection.IServiceCollection> configureDelegate); }
                 public static class Host { public static IHostBuilder CreateDefaultBuilder() => null!; }
+            }
+            namespace Microsoft.Extensions.Caching.Memory
+            {
+                public interface IMemoryCache { }
+            }
+            namespace Microsoft.Extensions.Caching.Distributed
+            {
+                public interface IDistributedCache { }
+            }
+            namespace Microsoft.Extensions.Hosting.Internal
+            {
+                public interface IUnknownToTheFinder { }
             }
             namespace Microsoft.Extensions.Logging
             {

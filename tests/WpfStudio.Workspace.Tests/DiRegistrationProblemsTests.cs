@@ -324,6 +324,118 @@ public sealed class DiRegistrationProblemsTests
         Assert.Empty(Of(report, DiRegistrationProblemKinds.Captive));
     }
 
+    /// <summary>The app and its tests, each with its own container.</summary>
+    private static string AppAndTests(string app, string tests, string extra) => Types + extra + $$"""
+        public static class App { public static void Configure(IServiceCollection services) { {{app}} } }
+        public static class Tests { public static void Configure(IServiceCollection services) { {{tests}} } }
+        """;
+
+    private const string Plugins = """
+        public interface IPlugin { }
+        public sealed class Spelling : IPlugin { }
+        public sealed class Grammar : IPlugin { }
+        public sealed class Editor(IEnumerable<IPlugin> plugins) { }
+        public sealed class Pricing(IPlugin plugin) { }
+
+        """;
+
+    [Fact]
+    public async Task AnotherContainersScopedRegistrationDoesNotMakeASingletonCaptive()
+    {
+        var report = await FindAsync(AppAndTests(
+            "services.AddTransient<IPlugin, Spelling>(); services.AddSingleton<Editor>(); services.AddSingleton<Pricing>();",
+            "services.AddScoped<IPlugin, Grammar>();", Plugins));
+        Assert.Empty(Of(report, DiRegistrationProblemKinds.Captive));
+        var editor = report.Registrations.Single(row => row.Implementation == "Editor");
+        Assert.Equal(["Spelling"], Assert.Single(editor.Parameters).Registrations.Select(id => report.Registrations[id].Implementation));
+        Assert.Equal(["Spelling"], Parameter(report, "Pricing", "plugin").Registrations.Select(id => report.Registrations[id].Implementation));
+
+        // In the container that does register the scoped plugin, the singleton is captive.
+        var tests = await FindAsync(AppAndTests("services.AddTransient<IPlugin, Spelling>();",
+            "services.AddScoped<IPlugin, Grammar>(); services.AddSingleton<Editor>();", Plugins));
+        Assert.Equal(["Editor"], Of(tests, DiRegistrationProblemKinds.Captive).Select(problem => problem.Service));
+    }
+
+    [Fact]
+    public async Task AServiceOnlyAnotherContainerRegistersStillCountsButItsOwnComesFirst()
+    {
+        // The app registers no IPlugin: the tests' registration supplies it rather than a false "not registered".
+        var report = await FindAsync(AppAndTests("services.AddSingleton<Pricing>();", "services.AddScoped<IPlugin, Grammar>();", Plugins));
+        Assert.Equal(DiRegistrationStatuses.Registered, Parameter(report, "Pricing", "plugin").Status);
+        Assert.Empty(Of(report, DiRegistrationProblemKinds.NotRegistered));
+    }
+
+    [Fact]
+    public async Task ACycleThroughAnotherContainersRegistrationIsNotCircular()
+    {
+        const string extra = """
+            public interface IA { }
+            public interface IB { }
+            public sealed class A(IEnumerable<IB> bs) : IA { }
+            public sealed class B(IA a) : IB { }
+            public sealed class FakeB : IB { }
+
+            """;
+        // In the tests' container A gets B and B gets A.
+        var report = await FindAsync(AppAndTests("services.AddSingleton<IA, A>(); services.AddSingleton<IB, FakeB>();",
+            "services.AddSingleton<IA, A>(); services.AddSingleton<IB, B>();", extra));
+        Assert.Single(Of(report, DiRegistrationProblemKinds.Circular));
+
+        // The app's A gets the app's FakeB only; the tests' B, which asks for A, is not in the app's list.
+        var apart = await FindAsync(AppAndTests("services.AddSingleton<IA, A>(); services.AddSingleton<IB, FakeB>();",
+            "services.AddSingleton<IB, B>();", extra));
+        Assert.Empty(Of(apart, DiRegistrationProblemKinds.Circular));
+    }
+
+    // ------------------------------------------------------------------ What a host registers
+
+    private static string Hosted(string body, string extra) => Types + extra + $$"""
+        public static class Program
+        {
+            public static void Main() => Microsoft.Extensions.Hosting.Host.CreateDefaultBuilder()
+                .ConfigureServices((context, services) => { {{body}} });
+        }
+        """;
+
+    private const string Caches = """
+        public sealed class Catalog(Microsoft.Extensions.Caching.Memory.IMemoryCache cache) { }
+        public sealed class Shared(Microsoft.Extensions.Caching.Distributed.IDistributedCache cache) { }
+        public sealed class Reports(Microsoft.Extensions.Logging.ILogger<Reports> logger, Microsoft.Extensions.Hosting.IHostEnvironment environment) { }
+        public sealed class Odd(Microsoft.Extensions.Hosting.Internal.IUnknownToTheFinder thing) { }
+
+        """;
+
+    private const string RegisterCaches = "services.AddSingleton<Catalog>(); services.AddSingleton<Shared>(); services.AddSingleton<Reports>(); services.AddSingleton<Odd>();";
+
+    [Fact]
+    public async Task AHostDoesNotRegisterACacheItsAddCallWouldBut()
+    {
+        var report = await FindAsync(Hosted(RegisterCaches, Caches));
+        Assert.Equal(DiRegistrationStatuses.NotRegistered, Parameter(report, "Catalog", "cache").Status);
+        Assert.Contains("AddMemoryCache", Parameter(report, "Catalog", "cache").Note);
+        Assert.Equal(DiRegistrationStatuses.NotRegistered, Parameter(report, "Shared", "cache").Status);
+        Assert.Equal(["Catalog", "Shared"], Of(report, DiRegistrationProblemKinds.NotRegistered).Select(problem => problem.Service).Order());
+        // What the host does register is supplied; a framework type it may or may not register cannot be told.
+        Assert.Equal([DiRegistrationStatuses.Supplied, DiRegistrationStatuses.Supplied],
+            report.Registrations.Single(row => row.Implementation == "Reports").Parameters.Select(parameter => parameter.Status));
+        Assert.Equal(DiRegistrationStatuses.CannotTell, Parameter(report, "Odd", "thing").Status);
+    }
+
+    [Fact]
+    public async Task AddMemoryCacheSuppliesTheCacheWithOrWithoutAHost()
+    {
+        foreach (var source in new[] { Hosted("services.AddMemoryCache(); services.AddDistributedMemoryCache(); " + RegisterCaches, Caches),
+            Wiring("services.AddMemoryCache(); services.AddDistributedMemoryCache(); services.AddSingleton<Catalog>(); services.AddSingleton<Shared>();", Caches) })
+        {
+            var report = await FindAsync(source);
+            Assert.Equal(DiRegistrationStatuses.Supplied, Parameter(report, "Catalog", "cache").Status);
+            Assert.Equal("AddMemoryCache registers it.", Parameter(report, "Catalog", "cache").Note);
+            Assert.Equal(DiRegistrationStatuses.Supplied, Parameter(report, "Shared", "cache").Status);
+            Assert.Empty(Of(report, DiRegistrationProblemKinds.NotRegistered));
+            Assert.DoesNotContain(report.Registrations, row => row.Method is "AddMemoryCache" or "AddDistributedMemoryCache");
+        }
+    }
+
     // ------------------------------------------------------------------ Cycles
 
     [Fact]

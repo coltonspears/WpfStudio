@@ -250,4 +250,34 @@ public sealed class DiRegistrationOrderTests
         Assert.Equal((DiRegistrationKinds.Helper, "AddThirdParty"), (row.ImplementationKind, row.Method));
         Assert.Contains(report.Limits, limit => limit.StartsWith("AddThirdParty at Source0.cs:", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public async Task AFileThatNeverSaysServiceIsReadWhenItRegisters()
+    {
+        // The collection is a field declared in another part of the class; the registering files never name its type, and the last
+        // one only calls a helper declared elsewhere.
+        var report = await FindAsync(Types + """
+            public sealed class Orders(IFoo foo, IPayment payment) { }
+            public sealed partial class Startup
+            {
+                private readonly IServiceCollection _di = new ServiceCollection();
+                private static void Wire(IServiceCollection collection) => collection.AddSingleton<IPayment, CardPayment>();
+            }
+            """, """
+            public sealed partial class Startup
+            {
+                public void Configure() { _di.AddSingleton<IFoo, Foo>(); _di.AddSingleton<Orders>(); }
+            }
+            """, """
+            public sealed partial class Startup
+            {
+                public void Finish() => Wire(_di);
+            }
+            """);
+        Assert.DoesNotContain("ervice", DiRegistrationFixture.Usings, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(["CardPayment", "Foo", "Orders"], report.Registrations.Select(row => row.Implementation).Order());
+        Assert.Equal("Startup.Configure", report.Registrations.Single(row => row.Implementation == "Foo").Composition);
+        Assert.Equal("Startup.Finish", report.Registrations.Single(row => row.Implementation == "CardPayment").Composition);
+        Assert.DoesNotContain(report.Problems, problem => problem.Kind == DiRegistrationProblemKinds.NotRegistered);
+    }
 }

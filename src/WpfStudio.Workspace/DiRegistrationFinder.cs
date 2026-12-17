@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 using WpfStudio.Contracts;
 using static WpfStudio.Workspace.DiRegistrationTypes;
@@ -19,6 +20,12 @@ namespace WpfStudio.Workspace;
 public static class DiRegistrationFinder
 {
     private const int ParallelDocuments = 4;
+
+    /// <summary>
+    /// Text that a registration in a file which never says "service" must contain: a framework registration method called on a
+    /// collection (.Add…, .TryAdd…, .Replace, .RemoveAll, .Insert, .Scan) or a host being built.
+    /// </summary>
+    private static readonly string[] RegistrationStems = [".Add", ".TryAdd", ".Replace", ".RemoveAll", ".Insert", ".Scan", "Host", "WebApplication", "ConfigureWeb"];
 
     public static async Task<DiRegistrationReport> FindAsync(Solution solution, DiRegistrationRequest request, CancellationToken cancellationToken)
     {
@@ -38,18 +45,37 @@ public static class DiRegistrationFinder
         var available = new ConcurrentDictionary<string, byte>();
         var units = new ConcurrentDictionary<(string, int), DiRegistrationUnit>();
         var registrationSpans = new ConcurrentDictionary<string, IReadOnlyList<TextSpan>>(StringComparer.OrdinalIgnoreCase);
+        // Files that name a service collection are read first; they declare every helper that takes one, whose names a file that calls
+        // such a helper must then contain. The rest is read only when its text holds a registration method's name or such a helper's:
+        // a file can register through a field declared in another part of its class without ever saying "service".
+        var helpers = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
+        var later = new ConcurrentBag<(Project Project, Document Document)>();
         await Parallel.ForEachAsync(documents, new ParallelOptions { MaxDegreeOfParallelism = ParallelDocuments, CancellationToken = cancellationToken }, async (item, token) =>
         {
-            var text = await item.Document.GetTextAsync(token).ConfigureAwait(false);
-            // Wiring names IServiceCollection, builder.Services or a services parameter; a file that never says "service" has none.
-            if (!text.ToString().Contains("ervice", StringComparison.OrdinalIgnoreCase)) return;
-            if (await item.Document.GetSyntaxRootAsync(token).ConfigureAwait(false) is not { } root
-                || await item.Document.GetSemanticModelAsync(token).ConfigureAwait(false) is not { } model) return;
-            var reader = new DiRegistrationReader(item.Project, model, token) { Available = available };
+            var text = (await item.Document.GetTextAsync(token).ConfigureAwait(false)).ToString();
+            if (!text.Contains("ervice", StringComparison.OrdinalIgnoreCase)) { later.Add(item); return; }
+            await ReadRegistrationsAsync(item.Project, item.Document, collectHelpers: true, token).ConfigureAwait(false);
+        }).ConfigureAwait(false);
+        var stems = RegistrationStems.Concat(helpers.Keys).ToArray();
+        await Parallel.ForEachAsync(later, new ParallelOptions { MaxDegreeOfParallelism = ParallelDocuments, CancellationToken = cancellationToken }, async (item, token) =>
+        {
+            var text = (await item.Document.GetTextAsync(token).ConfigureAwait(false)).ToString();
+            if (stems.Any(stem => text.Contains(stem, StringComparison.Ordinal))) await ReadRegistrationsAsync(item.Project, item.Document, collectHelpers: false, token).ConfigureAwait(false);
+        }).ConfigureAwait(false);
+
+        async Task ReadRegistrationsAsync(Project project, Document document, bool collectHelpers, CancellationToken token)
+        {
+            if (await document.GetSyntaxRootAsync(token).ConfigureAwait(false) is not { } root
+                || await document.GetSemanticModelAsync(token).ConfigureAwait(false) is not { } model) return;
+            var reader = new DiRegistrationReader(project, model, token) { Available = available };
             reader.Read(root);
             foreach (var unit in reader.Units.Values.Where(unit => unit.Events.Count > 0)) units[unit.Id] = unit;
             if (reader.RegistrationSpans.Count > 0) registrationSpans[root.SyntaxTree.FilePath] = reader.RegistrationSpans;
-        }).ConfigureAwait(false);
+            if (!collectHelpers) return;
+            foreach (var declaration in root.DescendantNodes().Where(node => node is BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax))
+                if (model.GetDeclaredSymbol(declaration, token) is IMethodSymbol { Parameters.Length: > 0 } method && method.Parameters.Any(parameter => IsCollection(parameter.Type)))
+                    helpers[method.Name] = 0;
+        }
 
         // 2. Each collection's registrations in the order they run, through the helpers they call.
         var placed = new List<DiRegistrationPlaced>();

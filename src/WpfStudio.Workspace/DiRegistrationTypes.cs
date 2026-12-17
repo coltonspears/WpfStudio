@@ -96,12 +96,55 @@ internal static class DiRegistrationTypes
         type is INamedTypeSymbol { Arity: 1, Name: "IOptions" or "IOptionsSnapshot" or "IOptionsMonitor" or "IOptionsFactory" or "IOptionsMonitorCache" }
         && Namespace(type) == "Microsoft.Extensions.Options";
 
-    /// <summary>Types of the hosting and web frameworks, which a host registers in numbers the finder does not list.</summary>
+    /// <summary>Types of the hosting and web frameworks. A host registers some of them; the ones it does not are not all known.</summary>
     public static bool IsFrameworkType(ITypeSymbol type)
     {
         var ns = Namespace(type);
         return ns.StartsWith("Microsoft.Extensions.", StringComparison.Ordinal) || ns.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// What every generic host registers itself (Host.CreateDefaultBuilder, Host.CreateApplicationBuilder, new HostBuilder()), besides
+    /// logging, options and the container's own services, which are recognised apart.
+    /// </summary>
+    private static readonly HashSet<string> HostServices = new(StringComparer.Ordinal)
+    {
+        "Microsoft.Extensions.Hosting.IHost", "Microsoft.Extensions.Hosting.IHostEnvironment", "Microsoft.Extensions.Hosting.IHostingEnvironment",
+        "Microsoft.Extensions.Hosting.IHostApplicationLifetime", "Microsoft.Extensions.Hosting.IApplicationLifetime", "Microsoft.Extensions.Hosting.IHostLifetime",
+        "Microsoft.Extensions.Hosting.HostBuilderContext", "Microsoft.Extensions.Configuration.IConfiguration", "System.Diagnostics.Metrics.IMeterFactory",
+    };
+
+    /// <summary>What a web host adds to those (WebApplication.CreateBuilder, WebHost, ConfigureWebHostDefaults).</summary>
+    private static readonly HashSet<string> WebHostServices = new(StringComparer.Ordinal)
+    {
+        "Microsoft.AspNetCore.Hosting.IWebHostEnvironment", "Microsoft.AspNetCore.Hosting.IHostingEnvironment", "Microsoft.AspNetCore.Hosting.Server.IServer",
+        "Microsoft.AspNetCore.Hosting.Builder.IApplicationBuilderFactory", "Microsoft.AspNetCore.Http.IHttpContextFactory", "Microsoft.AspNetCore.Routing.LinkGenerator",
+        "Microsoft.Extensions.ObjectPool.ObjectPoolProvider", "System.Diagnostics.DiagnosticListener", "System.Diagnostics.DiagnosticSource",
+    };
+
+    /// <summary>True when the host registers <paramref name="type"/> without an Add… call; <paramref name="web"/> for a web host.</summary>
+    public static bool IsHostService(ITypeSymbol type, bool web) => HostServices.Contains(Key(type)) || web && WebHostServices.Contains(Key(type));
+
+    /// <summary>Framework services no host registers: each needs its own Add… call (see <see cref="SuppliedBy"/>), named here for the message.</summary>
+    public static readonly IReadOnlyDictionary<string, string> NeedsCall = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["Microsoft.Extensions.Caching.Memory.IMemoryCache"] = "AddMemoryCache",
+        ["Microsoft.Extensions.Caching.Distributed.IDistributedCache"] = "AddDistributedMemoryCache, AddStackExchangeRedisCache or another distributed cache",
+        ["Microsoft.Extensions.Caching.Hybrid.HybridCache"] = "AddHybridCache",
+        ["Microsoft.AspNetCore.Http.IHttpContextAccessor"] = "AddHttpContextAccessor",
+        ["System.Net.Http.IHttpClientFactory"] = "AddHttpClient",
+    };
+
+    /// <summary>The services a framework Add… call registers that the finder does not list as rows.</summary>
+    public static IReadOnlyList<string> SuppliedBy(string method) => method switch
+    {
+        "AddMemoryCache" => ["Microsoft.Extensions.Caching.Memory.IMemoryCache"],
+        "AddDistributedMemoryCache" or "AddStackExchangeRedisCache" or "AddDistributedSqlServerCache" or "AddCosmosCache" or "AddDistributedRedisCache"
+            => ["Microsoft.Extensions.Caching.Distributed.IDistributedCache"],
+        "AddHybridCache" => ["Microsoft.Extensions.Caching.Hybrid.HybridCache"],
+        "AddHttpContextAccessor" => ["Microsoft.AspNetCore.Http.IHttpContextAccessor"],
+        _ => [],
+    };
 
     /// <summary>A source location with its line of code, for links in the list.</summary>
     public static SourceLocation ToSource(Location location, string? display = null, string? projectPath = null, string? projectName = null)
