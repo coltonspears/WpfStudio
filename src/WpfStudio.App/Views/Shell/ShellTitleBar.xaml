@@ -252,6 +252,8 @@
           <Separator />
           <MenuItem Header="Run to cursor" Command="{Binding RunToCursorCommand}" InputGestureText="Ctrl+F10" ToolTip="Run to the caret line, starting debugging if needed (Ctrl+F10)" />
           <MenuItem Header="Restart debugging" c:Ui.Icon="Restart" Command="{Binding RestartDebuggingCommand}" InputGestureText="Ctrl+Shift+F5" ToolTip="Stop, build and start the program again (Ctrl+Shift+F5)" />
+          <MenuItem Header="Break at function…" Command="{Binding BreakAtFunctionCommand}" ToolTip="Break whenever a method with a given name is called" />
+          <MenuItem Header="Delete all breakpoints" c:Ui.Icon="Trash" Command="{Binding Breakpoints.DeleteAllCommand}" InputGestureText="Ctrl+Shift+F9" ToolTip="Delete every breakpoint of this workspace, after asking (Ctrl+Shift+F9)" />
         </MenuItem>
         <MenuItem Header="_Tools">
           <MenuItem Header="NuGet packages…" c:Ui.Icon="Package" Command="{Binding OpenPackagesCommand}" />

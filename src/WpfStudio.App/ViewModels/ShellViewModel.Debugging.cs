@@ -18,6 +18,14 @@ public sealed partial class ShellViewModel
         finally { Debugger.CancelRunToCursor(); } // Only a start that failed or was cancelled still has the line to forget.
     });
 
+    /// <summary>Opens the Debugger pane's breakpoints at the function name box, filled with the name at the caret when there is one.</summary>
+    [RelayCommand] private void BreakAtFunction()
+    {
+        if (ActiveDocument is { IsCSharp: true } document && document.DebugExpressionAt(document.State.CaretOffset) is { } name && !name.Contains('(')) Debugger.FunctionBreakpointName = name;
+        Breakpoints.ShowCommand.Execute(null);
+        Status = "Type a method name under Break at function, then press Enter";
+    }
+
     /// <summary>
     /// Stops the program being debugged and starts it again the way Start debugging does: saving, building the startup
     /// project with the chosen configuration and launch profile, then launching. An attached process is left alone.

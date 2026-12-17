@@ -65,6 +65,25 @@
    <TabItem Header="Watches"><DockPanel><StackPanel DockPanel.Dock="Top" Orientation="Horizontal"><TextBox Text="{Binding WatchExpression, UpdateSourceTrigger=PropertyChanged}" Width="250"/><Button Content="Add" Command="{Binding AddWatchCommand}"/><Button Content="Clear" Command="{Binding ClearWatchesCommand}"/></StackPanel><TreeView ItemsSource="{Binding Watches}" KeyDown="VariablesKeyDown" AutomationProperties.Name="Watches"/></DockPanel></TabItem>
    <TabItem Header="Breakpoints"><DockPanel>
     <TextBlock DockPanel.Dock="Top" Text="Click the editor gutter or press F9. Hollow circles are pending or unbound; solid circles are bound. A dot marks a condition; a diamond marks a tracepoint, which writes its message to Output and continues. Double-click a breakpoint to edit its condition, hit count and log message." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="3,5"/>
+    <DockPanel DockPanel.Dock="Top" Margin="0,4,0,4" IsEnabled="{Binding CanUseFunctionBreakpoints}" ToolTip="{Binding FunctionBreakpointToolTip}" ToolTipService.ShowOnDisabled="True">
+     <TextBlock DockPanel.Dock="Left" Text="Break at function" VerticalAlignment="Center" Margin="3,0,8,0"/>
+     <Button DockPanel.Dock="Right" Content="Add" Command="{Binding AddFunctionBreakpointCommand}" AutomationProperties.Name="Add function breakpoint" ToolTip="Add a breakpoint on every method with this name"/>
+     <TextBox Text="{Binding FunctionBreakpointName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,6,0" AutomationProperties.Name="Function name">
+      <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding AddFunctionBreakpointCommand}"/></TextBox.InputBindings>
+     </TextBox>
+    </DockPanel>
+    <DockPanel DockPanel.Dock="Bottom" MaxHeight="130" Margin="0,6,0,0">
+     <DockPanel.Style><Style TargetType="DockPanel"><Style.Triggers><DataTrigger Binding="{Binding FunctionBreakpoints.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></DockPanel.Style>
+     <DockPanel DockPanel.Dock="Top"><Button DockPanel.Dock="Right" Content="Remove" Command="{Binding RemoveFunctionBreakpointCommand}" ToolTip="Remove the selected function breakpoint" AutomationProperties.Name="Remove function breakpoint"/><TextBlock Text="Function breakpoints" FontWeight="SemiBold" VerticalAlignment="Center" Margin="3,0"/></DockPanel>
+     <DataGrid ItemsSource="{Binding FunctionBreakpoints}" SelectedItem="{Binding SelectedFunctionBreakpoint}" AutoGenerateColumns="False" CanUserAddRows="False" AutomationProperties.Name="Function breakpoints">
+      <DataGrid.Columns>
+       <DataGridCheckBoxColumn Header="On" Binding="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}"/>
+       <DataGridTextColumn Header="Function" Binding="{Binding Name, Mode=OneWay}" IsReadOnly="True" Width="*"/>
+       <DataGridTextColumn Header="Condition" Binding="{Binding Condition, UpdateSourceTrigger=LostFocus}" Width="*"/>
+       <DataGridTextColumn Header="Status" Binding="{Binding Status, Mode=OneWay}" IsReadOnly="True" Width="*"/>
+      </DataGrid.Columns>
+     </DataGrid>
+    </DockPanel>
     <WrapPanel DockPanel.Dock="Top"><Button Content="Go to source" Command="{Binding NavigateBreakpointCommand}"/><Button Content="Edit settings…" Command="{Binding EditBreakpointCommand}" ToolTip="Condition, hit count and tracepoint message of the selected breakpoint"/><Button Content="Enable all" Command="{Binding EnableAllBreakpointsCommand}"/><Button Content="Disable all" Command="{Binding DisableAllBreakpointsCommand}"/><Button Content="Apply changes" Command="{Binding ApplyBreakpointsCommand}"/><Button Content="Remove selected" Command="{Binding RemoveBreakpointCommand}"/></WrapPanel>
     <DataGrid ItemsSource="{Binding Breakpoints}" SelectedItem="{Binding SelectedBreakpoint}" AutoGenerateColumns="False" CanUserAddRows="False" AutomationProperties.Name="Breakpoints">
      <DataGrid.InputBindings><MouseBinding Gesture="LeftDoubleClick" Command="{Binding EditBreakpointCommand}"/></DataGrid.InputBindings>

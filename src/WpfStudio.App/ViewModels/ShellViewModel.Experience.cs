@@ -169,6 +169,8 @@ public sealed partial class ShellViewModel
         yield return Command("Debug", "Breakpoint hit count…", Breakpoints.HitCountCommand, icon: "Bug", detail: "Break on a hit number, from a hit, or every Nth hit");
         yield return Command("Debug", "Tracepoint log message…", Breakpoints.LogMessageCommand, icon: "Bug", detail: "Log a message with {expressions} and continue");
         yield return Command("Debug", "Add watch", Breakpoints.AddWatchCommand, icon: "Eye", detail: "Watch the expression at the caret or the selection");
+        yield return Command("Debug", "Break at function…", BreakAtFunctionCommand, icon: "Bug", detail: "Break whenever a method with a given name is called");
+        yield return Command("Debug", "Delete all breakpoints", Breakpoints.DeleteAllCommand, shortcut: "Ctrl+Shift+F9", icon: "Trash", detail: "Every breakpoint of this workspace, after asking");
         yield return Command("Debug", "Show breakpoints", Breakpoints.ShowCommand, icon: "Bug", detail: "Conditions, enabled state and binding status");
         yield return Command("Debug", "Install or reinstall the debugger", Debugger.InstallAdapterCommand, icon: "Bug", detail: "Download netcoredbg into your WpfStudio profile");
         yield return Command("Debug", "Attach to process…", ShowToolCommand, Workbenches.Debugger, icon: "Plug");

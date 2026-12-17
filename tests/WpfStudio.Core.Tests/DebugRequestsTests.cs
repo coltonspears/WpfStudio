@@ -94,6 +94,25 @@ public sealed class DebugRequestsTests
     }
 
     [Fact]
+    public async Task FunctionBreakpointsSendTheEnabledOnesAndReadTheAnswersInOrder()
+    {
+        var adapter = new ScriptedAdapter(NetcoredbgCapabilities)
+        {
+            ["setFunctionBreakpoints"] = """{"breakpoints":[{"id":3,"line":12,"verified":true},{"id":4,"line":0,"verified":false,"message":"The breakpoint is pending and will be resolved when debugging starts."}]}"""
+        };
+        var answers = await adapter.Requests.SetFunctionBreakpointsAsync([new("Order.Save", "total > 10"), new("Skipped", Enabled: false), new("App.dll!Load", " ")]);
+        Assert.Equal([new FunctionBreakpointAnswer(3, true, null), new FunctionBreakpointAnswer(4, false, "The breakpoint is pending and will be resolved when debugging starts.")], answers);
+        Assert.Equal(("setFunctionBreakpoints", """{"breakpoints":[{"name":"Order.Save","condition":"total \u003E 10"},{"name":"App.dll!Load"}]}"""), Assert.Single(adapter.Sent));
+    }
+
+    [Fact]
+    public async Task AnAnswerWithoutBreakpointsReadsAsNone()
+    {
+        var adapter = new ScriptedAdapter(NetcoredbgCapabilities);
+        Assert.Empty(await adapter.Requests.SetFunctionBreakpointsAsync([new("Save")]));
+    }
+
+    [Fact]
     public async Task EvaluateAsksInTheGivenContext()
     {
         var adapter = new ScriptedAdapter(null) { ["evaluate"] = """{"result":"{List}","type":"List<int>","variablesReference":12}""" };

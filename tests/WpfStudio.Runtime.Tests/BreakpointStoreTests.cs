@@ -54,6 +54,23 @@ public sealed class BreakpointStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task FunctionBreakpointsSurviveAReload()
+    {
+        var store = new BreakpointStore(directory);
+        await store.LoadAsync(@"C:\work\App");
+        store.FunctionBreakpoints.Add(new FunctionBreakpointViewModel { Name = "Order.Save", Condition = "total > 10" });
+        store.FunctionBreakpoints.Add(new FunctionBreakpointViewModel { Name = "App.dll!Load", Enabled = false });
+        await store.SaveAsync();
+
+        var again = new BreakpointStore(directory);
+        await again.LoadAsync(@"C:\work\App");
+        Assert.Equal([("Order.Save", "total > 10", true), ("App.dll!Load", "", false)], again.FunctionBreakpoints.Select(item => (item.Name, item.Condition, item.Enabled)));
+        Assert.All(again.FunctionBreakpoints, item => Assert.Equal("Pending", item.Status));
+        await again.LoadAsync(@"C:\work\Other");
+        Assert.Empty(again.FunctionBreakpoints);
+    }
+
+    [Fact]
     public async Task EachWorkspaceHasItsOwnState()
     {
         var store = new BreakpointStore(directory);

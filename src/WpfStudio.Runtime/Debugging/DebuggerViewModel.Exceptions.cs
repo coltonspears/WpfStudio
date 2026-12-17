@@ -104,13 +104,14 @@ public sealed partial class DebuggerViewModel
     {
         StartCapabilities();
         startingExceptions = ExceptionSettings;
+        startingFunctions = [.. FunctionBreakpoints.Select(item => item.ToModel())];
         ExceptionReport = null;
-        OnPropertyChanged(nameof(CanFilterExceptionTypes)); OnPropertyChanged(nameof(ExceptionTypesToolTip));
     }
 
     /// <summary>
     /// Runs on a pool thread while the session starts, before the program runs: sends the exception settings read when it
-    /// started. A refusal is reported beside the settings and does not stop the start.
+    /// started, and the function breakpoints. A refusal is reported beside the settings and does not stop the start; the
+    /// function breakpoints are sent again once it has started, and their answers show then.
     /// </summary>
     private async Task ConfigureSessionAsync(CancellationToken cancellationToken)
     {
@@ -119,7 +120,9 @@ public sealed partial class DebuggerViewModel
         string note;
         try { note = (await starting.SetExceptionBreakpointsAsync(startingExceptions, cancellationToken).ConfigureAwait(false)).Note; }
         catch (Exception ex) when (ex is not OperationCanceledException) { note = "The debugger did not take the exception settings: " + ex.Message; }
-        dispatcher.Post(() => { ExceptionSettingsNote = note; OnPropertyChanged(nameof(CanFilterExceptionTypes)); OnPropertyChanged(nameof(ExceptionTypesToolTip)); });
+        dispatcher.Post(() => { ExceptionSettingsNote = note; CapabilitiesChanged(); });
+        try { await ConfigureFunctionBreakpointsAsync(starting, capabilities, startingFunctions, cancellationToken).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { }
     }
 
     /// <summary>Reads what the adapter says about the exception a thread stopped on, and shows it.</summary>

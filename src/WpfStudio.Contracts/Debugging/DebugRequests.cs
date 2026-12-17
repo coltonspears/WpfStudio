@@ -13,20 +13,17 @@ public sealed record DebugValue(string Value, string Type, int VariablesReferenc
 /// <summary>A breakpoint on every method with this name. netcoredbg matches the trailing parts: <c>Save</c>, <c>Order.Save</c> or <c>Shop.Order.Save</c>.</summary>
 public sealed record FunctionBreakpoint(string Name, string? Condition = null, bool Enabled = true);
 public sealed record FunctionBreakpointAnswer(int? Id, bool Verified, string? Message);
-/// <summary>A place execution can be moved to, as the adapter offers it for a source line.</summary>
-public sealed record GotoTarget(int Id, string Label, int Line);
 
 /// <summary>
-/// The requests that only some adapters answer: changing a value, function breakpoints, exception filters, moving the
-/// next statement. Each one checks what the adapter advertised first and throws <see cref="DebugCapabilityException"/>
-/// without sending anything when it did not.
+/// The requests that only some adapters answer: changing a value, function breakpoints, exception filters. Each one
+/// checks what the adapter advertised first and throws <see cref="DebugCapabilityException"/> without sending anything
+/// when it did not.
 /// </summary>
 public sealed class DebugRequests(DebugRequestSender send, Func<DebugCapabilities> capabilities)
 {
     public const string NoSetVariable = "The debugger in use cannot change the value of a variable.";
     public const string NoSetExpression = "The debugger in use cannot assign to an expression.";
     public const string NoFunctionBreakpoints = "The debugger in use does not support breaking at a function by name.";
-    public const string NoGoto = "The debugger in use cannot move the next statement.";
 
     /// <summary>Changes a variable inside its container: a scope, an object or a collection.</summary>
     public async Task<DebugValue> SetVariableAsync(int variablesReference, string name, string value, CancellationToken cancellationToken = default)
@@ -76,22 +73,6 @@ public sealed class DebugRequests(DebugRequestSender send, Func<DebugCapabilitie
         if (request.FilterOptions.Count > 0) arguments["filterOptions"] = request.FilterOptions.Select(option => new { filterId = option.FilterId, condition = option.Condition }).ToArray();
         await send("setExceptionBreakpoints", arguments, cancellationToken).ConfigureAwait(false);
         return request;
-    }
-
-    /// <summary>Where on a line execution could be moved to; empty when the line has no such place.</summary>
-    public async Task<IReadOnlyList<GotoTarget>> GotoTargetsAsync(string path, int line, CancellationToken cancellationToken = default)
-    {
-        if (!capabilities().GotoTargets) throw new DebugCapabilityException(NoGoto);
-        var body = await send("gotoTargets", new { source = new { path }, line }, cancellationToken).ConfigureAwait(false);
-        return [.. DebugJson.Objects(body, "targets").Where(item => DebugJson.Member(item, "id") is { } id && DebugJson.AsInt(id) is not null)
-            .Select(item => new GotoTarget(DebugJson.Int(item, "id"), DebugJson.Text(item, "label"), DebugJson.Int(item, "line")))];
-    }
-
-    /// <summary>Moves a thread's next statement to a target from <see cref="GotoTargetsAsync"/>. The adapter then reports a stop there.</summary>
-    public async Task GotoAsync(int threadId, int targetId, CancellationToken cancellationToken = default)
-    {
-        if (!capabilities().GotoTargets) throw new DebugCapabilityException(NoGoto);
-        await send("goto", new { threadId, targetId }, cancellationToken).ConfigureAwait(false);
     }
 
     private static DebugValue Value(JsonElement body, string property) => new(DebugJson.Text(body, property), DebugJson.Text(body, "type"), DebugJson.Int(body, "variablesReference"));

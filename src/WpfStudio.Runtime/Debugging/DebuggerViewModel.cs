@@ -32,6 +32,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         if (adapters.Locate() is { } adapter) session.AdapterPath = adapter;
         session.EventReceived += OnDebugEvent;
         session.Configuring = ConfigureSessionAsync;
+        ObserveFunctionBreakpoints();
         session.Output += output.Append;
         session.Error += OnError;
     }
@@ -168,7 +169,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     {
         if (ends != sessionEnds) return;
         IsActive = true; if (!IsStopped) Status = "Running";
-        try { foreach (var path in BreakpointFiles()) await ApplyFileBreakpointsAsync(path); }
+        try { foreach (var path in BreakpointFiles()) await ApplyFileBreakpointsAsync(path); await ApplyFunctionBreakpointsAsync(); }
         catch (Exception) when (ends != sessionEnds) { } // The session ending is why this failed, and the pane already says it ended.
     }
     [RelayCommand] private Task ContinueAsync() => GuardAsync(async () => { await session.ContinueAsync(threadId); IsStopped = false; Status = "Running"; });
@@ -196,6 +197,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     private Task SetAllBreakpointsAsync(bool enabled) => GuardAsync(async () =>
     {
         foreach (var breakpoint in Breakpoints) breakpoint.Enabled = enabled;
+        foreach (var function in FunctionBreakpoints) function.Enabled = enabled; // Each saves and applies itself.
         await store.SaveAsync();
         if (IsActive) foreach (var path in store.Files) await ApplyFileBreakpointsAsync(path);
     });
