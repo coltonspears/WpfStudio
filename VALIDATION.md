@@ -604,6 +604,19 @@ This was built in a Linux container with .NET SDK 10.0.405 and `-p:EnableWindows
 
 Not validated: nothing was seen on screen. The splitter, folded sides, the toolbar's menu, interaction inside the split and the zoom and pan of its canvas have not been tried by hand, and the Shell and window tests have not run.
 
+## Clipboard history and Paste as (2026-12-17)
+
+**Edit > Paste from history…** (Ctrl+Shift+V) lists the last 30 copies and cuts made in the editors and pastes one as a single undo step; **Edit > Paste as** converts the clipboard's text to the three C# string forms, C# classes for a JSON sample, XML-escaped text, comments, or a solution path. Copies are seen by one class handler for `DataObject.CopyingEvent` on AvalonEdit's `TextArea`, registered when the shell is created; the editor control was not changed. The history is kept in memory only.
+
+Written and checked in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`, not on Windows. No WPF code ran: not the picker, the menu, the key binding, the class handler on a real copy, nor the Shell tests.
+
+- `ClipboardHistoryStoreTests` and `PasteAsTests` (Core), natively on Linux: 84 of 84 passed. They cover the history's rules (newest first, 30 kept, a repeated copy moved to the front, empty and oversized copies refused, the clipboard's own text listed first only when the history lacks it), the list's summaries, and every conversion. Each C# literal, for 13 samples (quotes, backslashes, control characters, line breaks, Unicode line separators, emoji, braces, runs of four quotes, quotes at either end), is parsed by the C# compiler's own parser and must hold exactly the clipboard's text; XML escapes and comments are parsed by `XElement`. Plain, whole-line and column pastes, tabs counted by visual column, usings added at the top, and paths as C# strings and pack URIs are checked against expected text. Three of them failed as expected with the raw string's quote counting and the history's limit broken on purpose.
+- `ClipboardHistoryShellTests` (Shell), 12 tests through a real `EditorSurface` and the fake clipboard: two copies and a paste of the older one as one undo step that also goes on the clipboard, a paste over a selection, the number keys, filter, delete and clear, the clipboard's own text first, an oversized copy not kept, a whole-line copy, Paste as C# string and raw string, JSON as classes with the using it needs, and the refusals. They compile here; they were not run.
+- `WpfStudio.App`, `WpfStudio.Core.Tests` and `WpfStudio.Shell.Tests` built with 0 warnings and 0 errors.
+- Checked by reading: every resource key, brush, converter, glyph name and binding path in the new overlay, the menu items and the overlay host; that nothing in the window or the editor already handled Ctrl+Shift+V.
+
+Not validated, and to be checked on Windows: the picker as drawn in both themes; focus moving into the filter when it opens and back to the editor after a paste or Esc; the number keys and Delete in the filter box; the menu items enabled only in the files they suit; the class handler seeing real Copy, Cut and whole-line copies (including from a floating document window) and finding the file through the editor; a column copy pasted from the picker into the real editor; and the Shell tests above.
+
 ## DevOps workbench for Azure DevOps and GitHub (2026-11-17)
 
 **Tools > DevOps** works with the pull requests, work items and pipelines of the Git pane's repository on Azure DevOps (Services and Server) and GitHub (and Enterprise Server), where it is Issues and Actions. It signs in with what Git Credential Manager already keeps for the remote, or with a personal access token saved encrypted for the Windows account, and builds on the Git pane for checkout, publishing and branches. See [DevOps workbench](docs/devops.md).
