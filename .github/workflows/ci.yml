@@ -27,10 +27,6 @@ concurrency:
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
-  # The shell smoke test allows 5 seconds from constructing the window to its first idle. On the slowest runners
-  # (EPYC 7763) the shell took about 4.2 seconds before pull requests 79 to 103 and takes 6.4 to 6.7 with all of
-  # them. This limit is for those runners until the start is back under 5 seconds there; then the line can go.
-  WPFSTUDIO_TEST_STARTUP_BUDGET_SECONDS: 8
 
 jobs:
   build-and-test:
@@ -151,7 +147,7 @@ jobs:
           $application = 'src/WpfStudio.App/bin/Release/net10.0-windows'
           foreach ($run in 1..6) {
             $result = ./_tools/tools/Smoke-Portable.ps1 -ApplicationDirectory $application -OutputPath "startup/run$run.json" -PerformanceLogPath "startup/performance$run.log" -StartupTimeoutSeconds 90
-            "Start ${run}: $($result.ProcessStartToIdleShellMs) ms from starting the process to an idle main window"
+            "Start ${run}: window shown at $($result.WindowShownMs) ms and shell initialized at $($result.ShellInitializedMs) ms by the application's own report; $($result.ProcessStartToIdleShellMs) ms until the script found the window answering"
           }
           ''
           Get-Content -LiteralPath startup/performance6.log
@@ -165,7 +161,7 @@ jobs:
           $env:DOTNET_EventPipeOutputPath = Join-Path $PWD 'startup/start_{pid}.nettrace'
           $result = ./_tools/tools/Smoke-Portable.ps1 -ApplicationDirectory src/WpfStudio.App/bin/Release/net10.0-windows -OutputPath startup/recorded.json -PerformanceLogPath startup/performance-recorded.log -StartupTimeoutSeconds 120 -ShutdownTimeoutSeconds 60
           Remove-Item Env:DOTNET_EnableEventPipe, Env:DOTNET_EventPipeOutputPath
-          "Recorded start: $($result.ProcessStartToIdleShellMs) ms, slowed by the recording"
+          "Recorded start: window shown at $($result.WindowShownMs) ms, slowed by the recording"
           $trace = "startup/start_$($result.ProcessId).nettrace"
           # dotnet-trace is built for an earlier runtime than the one global.json installs.
           $env:DOTNET_ROLL_FORWARD = 'Major'

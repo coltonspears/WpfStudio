@@ -5,6 +5,11 @@ Starts the published Windows application with isolated settings, measures its fi
 Exercises the real executable, App.OnStartup, DI composition, XAML resources, and shutdown.
 No workspace, debugger, terminal session, or SQL connection is opened. Timing includes process startup
 but does not assert a cold OS file cache, first-ever .NET initialization, or completed semantic analysis.
+
+Two start times are reported. ProcessStartToIdleShellMs is this script's: from starting the process until its main
+window exists and answers a message, found by looking every 50 ms. WindowShownMs and ShellInitializedMs are the
+application's own, from the report it writes as it closes: the time since its process started at which showing the
+window returned, and at which the shell had finished initializing. They are empty for a build that writes no report.
 #>
 [CmdletBinding()]
 param(
@@ -47,6 +52,7 @@ namespace WpfStudio.PortableSmoke
         [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr window, StringBuilder text, int size);
         [DllImport("user32.dll", SetLastError = true)] private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll")] private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wParam, IntPtr lParam, uint flags, uint milliseconds, out IntPtr result);
         public static WindowInfo[] Windows(int processId)
         {
             var result = new List<WindowInfo>();
@@ -62,6 +68,13 @@ namespace WpfStudio.PortableSmoke
                 return true;
             }, IntPtr.Zero);
             return result.ToArray();
+        }
+        // WM_NULL does nothing, and is answered only when the window's thread next reads its messages. The window exists
+        // from early in showing it, while its thread is still laying it out, so its existence alone says too little.
+        public static bool Answers(IntPtr window, int milliseconds)
+        {
+            IntPtr result;
+            return SendMessageTimeout(window, 0x0000, IntPtr.Zero, IntPtr.Zero, 0x0002, (uint)milliseconds, out result) != IntPtr.Zero;
         }
         public static bool RequestClose(IntPtr window, int processId)
         {
@@ -110,9 +123,19 @@ function Get-OwnedDescendants([Diagnostics.Process]$ParentProcess, [Collections.
     }
 }
 
+function Get-ReportedStartupMs([string]$LogPath, [string]$Name) {
+    # The application's line for it reads "... shell  startup          1.91 s  window shown, since the process started".
+    $line = Select-String -LiteralPath $LogPath -Pattern ('startup\s+([0-9.]+) (ms|s|min)\s+' + [regex]::Escape($Name)) | Select-Object -First 1
+    if (-not $line) { return $null }
+    $value = [double]::Parse($line.Matches[0].Groups[1].Value, [Globalization.CultureInfo]::InvariantCulture)
+    $scale = switch ($line.Matches[0].Groups[2].Value) { 'ms' { 1 } 's' { 1000 } default { 60000 } }
+    return [int][Math]::Round($value * $scale)
+}
+
 $appProcess = $null
 $trackedChildren = @()
 $mainWindow = $null
+$idle = $false
 $failure = $null
 try {
     $start = [Diagnostics.ProcessStartInfo]::new($executable)
@@ -130,10 +153,12 @@ try {
         $windows = @([WpfStudio.PortableSmoke.Native]::Windows($appProcess.Id))
         if ($windows.Title -contains 'WpfStudio could not start') { throw 'The actual application displayed its startup error dialog.' }
         $mainWindow = $windows | Where-Object Title -EQ 'WpfStudio' | Select-Object -First 1
-        if ($mainWindow -and $appProcess.WaitForInputIdle(100)) { break }
+        # WaitForInputIdle is true from the first time the process waited for input, which is before its window exists.
+        $idle = $mainWindow -and $appProcess.WaitForInputIdle(100) -and [WpfStudio.PortableSmoke.Native]::Answers($mainWindow.Handle, 100)
+        if ($idle) { break }
         Start-Sleep -Milliseconds 50
     }
-    if (-not $mainWindow -or -not $appProcess.WaitForInputIdle(100)) { throw "No idle WpfStudio main window appeared within $StartupTimeoutSeconds seconds." }
+    if (-not $idle) { throw "No idle WpfStudio main window appeared within $StartupTimeoutSeconds seconds." }
     $startupMs = [Math]::Round($clock.Elapsed.TotalMilliseconds)
     # Allow asynchronous empty-profile initialization to settle before checking errors and memory.
     Start-Sleep -Milliseconds 250
@@ -157,19 +182,23 @@ try {
     if (-not (Test-Path -LiteralPath (Join-Path $profileDirectory 'settings.json'))) {
         throw 'The isolated profile was not saved. Confirm this package supports WPFSTUDIO_DATA_DIRECTORY and completed normal shutdown.'
     }
+    $performanceLog = Get-ChildItem -LiteralPath $profileDirectory -Recurse -File -Filter 'performance.log' | Select-Object -First 1
+    $windowShownMs = if ($performanceLog) { Get-ReportedStartupMs $performanceLog.FullName 'window shown, since the process started' }
+    $shellInitializedMs = if ($performanceLog) { Get-ReportedStartupMs $performanceLog.FullName 'shell initialized, since the process started' }
     if ($PerformanceLogPath) {
-        $performanceLog = Get-ChildItem -LiteralPath $profileDirectory -Recurse -File -Filter 'performance.log' | Select-Object -First 1
         if (-not $performanceLog) { throw 'The application wrote no performance report as it closed.' }
         $performanceTarget = [IO.Path]::GetFullPath($PerformanceLogPath)
         New-Item -ItemType Directory -Path ([IO.Path]::GetDirectoryName($performanceTarget)) -Force | Out-Null
         Copy-Item -LiteralPath $performanceLog.FullName -Destination $performanceTarget -Force
     }
     $report = [ordered]@{
-        Label = 'Actual portable executable: process start to first idle main-window HWND; isolated empty profile. OS/.NET caches may be warm; no workspace or optional feature initialized.'
+        Label = 'Actual portable executable: process start to a main-window HWND that answers a message; isolated empty profile. OS/.NET caches may be warm; no workspace or optional feature initialized. WindowShownMs and ShellInitializedMs are the application''s own times since its process started.'
         Executable = $executable
         ProcessId = $appProcess.Id
         MainWindowTitle = $mainWindow.Title
         ProcessStartToIdleShellMs = $startupMs
+        WindowShownMs = $windowShownMs
+        ShellInitializedMs = $shellInitializedMs
         ShellWorkingSetBytes = $workingSet
         ShellPrivateBytes = $privateBytes
         GracefulShutdownMs = $shutdownMs
