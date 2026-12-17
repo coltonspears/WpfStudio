@@ -760,6 +760,20 @@ Not validated:
 - `DebuggerWatchTests.OverlappingRefreshesOfOneFrame…` still waits a fixed 150 ms before checking the refreshed values. It never failed, but it could fail the way `DebuggerOutputTests` did.
 - `XamlLiveFieldShellTests` and the ConPTY teardown were not run on a workstation. No case was run outside GitHub's runners except the CodeAssist suite and the two WorkspaceClient cases.
 
+## Several startup projects (2026-12-17)
+
+**Run in a Linux container with the .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran: the launch set editor was not opened, the startup dropdown was not clicked, and no program was started.**
+
+- `WpfStudio.Core.Tests`: the 12 new cases in `LaunchSetTests` ran natively and passed. They cover entries keeping their order with new runnable projects listed after them as None, a project that is gone kept and marked missing (and refused if set to start), backslashes and duplicates in a hand-edited set, the one-debugger rule naming the projects set to Start, a set that starts nothing, what Run and Debug start from a set, moving entries, the name an unnamed set gets, and `launch-sets.json`: a round trip per workspace that leaves other workspaces' sets alone, replacing a set of the same name, deleting the chosen set, an unreadable or hand-edited file, and concurrent saves.
+- `WpfStudio.Shell.Tests`: 8 new cases in `LaunchSetShellTests` compile and were not run. They cover choosing **Several projects…** in the startup dropdown (the dropdown keeps showing what Run starts), the editor's rows, launch profiles read from `launchSettings.json` (an IIS Express profile left out), moving rows, saving under a name and showing it in the dropdown, leaving the set by choosing one project and opening it again; the one-debugger rule in the editor and again at start; Run building once and starting each entry in order through a recording fake of the run plumbing, Output prefixes, the "still running" status when one exits, and the toolbar's Stop and Stop debugging ending the others; Start debugging putting the debugger on the Start entry and running the others without it; Start debugging handing F5 back once the set has started, so a paused program can be continued, with a second F5 leaving the others running and Cancel running operation ending them; an editor with no saved set starting from the startup project, offering each framework of a multi-target project, and deleting the chosen set; and Run without a chosen set taking the ordinary path.
+- `WpfStudio.App` and `WpfStudio.Shell.Tests` build with 0 warnings and 0 errors.
+- Checked by reading: every style, brush, converter, glyph and attached property the editor's XAML uses exists in `StudioTheme.xaml` or `Controls`; every binding names a public member of `LaunchSetsViewModel` or `LaunchSetRowViewModel`, and the only two-way bindings are to settable properties.
+
+Not validated:
+- Anything on Windows: the editor's layout over the window in both themes, keyboard focus and Esc, the designer preview staying hidden while it is open, and the startup dropdown showing the set's name and putting its selection back after **Several projects…** opens the editor.
+- Real programs: building a set through a temporary solution filter, starting two or more projects at once with `dotnet` and with a legacy .NET Framework project, Stop ending them all, Restart debugging (Ctrl+Shift+F5) starting the set again, and the debugger attached to the Start entry of a set.
+- Finding the target frameworks of multi-target projects in the background while the editor is open.
+
 ## Project properties and launch profiles (2026-12-17)
 
 **Run in a Linux container with the .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran: the properties overlay was not opened, clicked or looked at.**

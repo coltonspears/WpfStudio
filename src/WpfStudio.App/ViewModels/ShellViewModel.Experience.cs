@@ -194,6 +194,7 @@ public sealed partial class ShellViewModel
         yield return Command("Build", "Rebuild project", RebuildCurrentProjectCommand, detail: CurrentProject?.Name ?? "");
         yield return Command("Build", "Clean project", CleanCurrentProjectCommand, icon: "Trash", detail: CurrentProject?.Name ?? "");
         yield return Command("Build", "Build startup project", BuildStartupProjectCommand, icon: "Build", detail: StartupProject is { } startup ? startup.Name + " and the projects it references" : "");
+        yield return Command("Debug", "Choose startup projects…", ChooseStartupProjectsCommand, icon: "Play", detail: _launchSets?.Chosen is { } launchSet ? "Run and Debug start " + launchSet.Name : "Start several projects together");
         if (CanChooseProjects)
         {
             yield return Command("Build", "Choose projects to load…", ChooseProjectsToLoadCommand, icon: "Folder", detail: Workspace is { } loaded ? LoadedProjects.Summary(loaded) : "");

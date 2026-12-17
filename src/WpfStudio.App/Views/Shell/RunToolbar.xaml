@@ -29,7 +29,7 @@
         <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrongBorderBrush}" BorderThickness="1" CornerRadius="7" Height="30" Padding="2,0">
           <StackPanel Orientation="Horizontal">
             <c:StudioIcon Kind="Project" Width="15" Height="15" Margin="7,0,0,0" VerticalAlignment="Center" />
-            <ComboBox Style="{StaticResource ToolbarCombo}" Width="176" ItemsSource="{Binding Projects}" SelectedItem="{Binding StartupProject}" DisplayMemberPath="Name" ToolTip="Startup project" c:Ui.Placeholder="No startup project" />
+            <ComboBox xmlns:ls="clr-namespace:WpfStudio.App.Features.LaunchSets" Style="{StaticResource ToolbarCombo}" Width="176" ItemsSource="{Binding StartupChoices}" SelectedItem="{Binding StartupChoice}" DisplayMemberPath="Name" ToolTip="Startup project, or several projects started together" c:Ui.Placeholder="No startup project" ls:LaunchSetOverlayHost.Model="{Binding LaunchSets}" />
             <Border Style="{StaticResource ToolbarDivider}" Margin="0,7" />
             <ComboBox Style="{StaticResource ToolbarCombo}" Width="92" ItemsSource="{Binding Configurations}" SelectedItem="{Binding Configuration}" ToolTip="Build configuration" />
             <Border Style="{StaticResource ToolbarDivider}" Margin="0,7" Visibility="{Binding TargetFrameworks.Count, Converter={StaticResource Presence}}" />
