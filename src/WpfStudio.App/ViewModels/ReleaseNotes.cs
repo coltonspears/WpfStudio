@@ -19,6 +19,12 @@ public static class ReleaseNoteCatalog
             "Problems now lists the C# errors an edit causes in closed files, in the same project and in every project that depends on it, without a build. Undo the edit and they go.",
             "Dependent projects are checked when you pause, and only after a change they can see. Problems says how many are still to be checked.",
         ]),
+        new("Unreleased", "Coding agents work through the IDE",
+        [
+            "An agent connected under Settings > Agents (MCP) can now read the Problems list, the tests and their results, your open documents with their unsaved edits, and the language service's references, implementations and hover text.",
+            "It can rename across C# and XAML, which you accept in the change review, format a file, and set breakpoints, step and evaluate in the debugger. You see each of these where you would have done it yourself.",
+            "Building and running tests is a new level, Build and test, which is off until you turn it on. Starting the program under the debugger needs Start programs.",
+        ]),
         new("Unreleased", "Faster ways through code",
         [
             "Postfix templates: after a dot in C#, the list also offers to wrap what is before it. orders.foreach becomes a loop, ready.if a condition and GetOrders().var a variable, with the names ready to change.",
