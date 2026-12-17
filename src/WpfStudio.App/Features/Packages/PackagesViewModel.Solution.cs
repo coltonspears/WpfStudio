@@ -81,10 +81,21 @@ public partial class PackagesViewModel
     private void ResetSolutionTools()
     {
         _versionLoads.Cancel(); _versionLoads.Dispose(); _versionLoads = new();
-        Updates.Clear(); Vulnerabilities.Clear(); Consolidation.Clear();
-        UpdatesSummary = "Not checked yet. Check now asks the package sources for newer versions.";
-        VulnerabilitiesSummary = "Not checked yet. Check now asks the package sources for known advisories, including transitive packages.";
-        ConsolidationSummary = "Not checked yet. Check now compares the versions each project references.";
+        ForgetChecksExcept(null);
+    }
+
+    /// <summary>
+    /// Each list belongs to the scope (solution or project) that was checked, and its edits and recheck go to that scope. Choosing another
+    /// scope empties the lists of other scopes, so Update all never edits projects outside what the dropdown shows.
+    /// </summary>
+    private (string Target, string Scope)? _updatesFrom, _vulnerabilitiesFrom, _consolidationFrom;
+
+    private void ForgetChecksExcept(string? target)
+    {
+        bool Stale((string Target, string Scope)? from) => from is null || !string.Equals(from.Value.Target, target, StringComparison.OrdinalIgnoreCase);
+        if (Stale(_updatesFrom)) { _updatesFrom = null; Updates.Clear(); UpdatesSummary = "Not checked yet. Check now asks the package sources for newer versions."; }
+        if (Stale(_vulnerabilitiesFrom)) { _vulnerabilitiesFrom = null; Vulnerabilities.Clear(); VulnerabilitiesSummary = "Not checked yet. Check now asks the package sources for known advisories, including transitive packages."; }
+        if (Stale(_consolidationFrom)) { _consolidationFrom = null; Consolidation.Clear(); ConsolidationSummary = "Not checked yet. Check now compares the versions each project references."; }
     }
 
     private static bool IsSolutionFile(string? path) => Path.GetExtension(path ?? "").ToLowerInvariant() is ".sln" or ".slnx" or ".slnf";
@@ -159,6 +170,7 @@ public partial class PackagesViewModel
         token.ThrowIfCancellationRequested();
         var rows = PackageSummaries.Updates(report);
         Updates.Clear(); foreach (var row in rows) Updates.Add(new(row, LoadRowVersionsAsync));
+        _updatesFrom = (target, scope);
         UpdatesSummary = rows.Count == 0 ? $"Every package in {scope} is up to date ({SelectedOffer.Label.ToLowerInvariant()})."
             : $"{rows.Count} package{(rows.Count == 1 ? " has" : "s have")} newer versions in {scope}{Truncated(rows)}. Choose the versions, then update.";
         Status = UpdatesSummary;
@@ -175,6 +187,7 @@ public partial class PackagesViewModel
         token.ThrowIfCancellationRequested();
         var summaries = PackageSummaries.Vulnerabilities(report);
         Vulnerabilities.Clear(); foreach (var summary in summaries) Vulnerabilities.Add(new(summary, LoadRowVersionsAsync));
+        _vulnerabilitiesFrom = (target, scope);
         VulnerabilitiesSummary = summaries.Count == 0 ? $"No known vulnerabilities in {scope} with the configured sources."
             : $"{summaries.Count} vulnerable package{(summaries.Count == 1 ? "" : "s")} in {scope}{Truncated(summaries)}. Open an advisory to see the fixed versions.";
         Status = VulnerabilitiesSummary;
@@ -206,6 +219,7 @@ public partial class PackagesViewModel
         token.ThrowIfCancellationRequested();
         var rows = PackageSummaries.Consolidation(report);
         Consolidation.Clear(); foreach (var row in rows) Consolidation.Add(new(row, LoadRowVersionsAsync));
+        _consolidationFrom = (target, scope);
         ConsolidationSummary = rows.Count == 0 ? $"Each package is at one version across {scope}."
             : $"{rows.Count} package{(rows.Count == 1 ? " is" : "s are")} referenced at more than one version in {scope}{Truncated(rows)}.";
         Status = ConsolidationSummary;
@@ -282,7 +296,7 @@ public partial class PackagesViewModel
     {
         var changes = rows.Where(row => PackageVersions.IsExact(row.TargetVersion))
             .SelectMany(row => row.Summary.Usages.Select(usage => new PackageVersionChange(usage.ProjectPath, row.Id, row.TargetVersion))).ToArray();
-        var target = SelectedProject!.ProjectPath; var scope = ScopeName;
+        var (target, scope) = _updatesFrom ?? (SelectedProject!.ProjectPath, ScopeName);
         return ApplyEditsAsync($"Update {rows.Count} package{(rows.Count == 1 ? "" : "s")}", planner => planner.SetVersions(changes),
             $"Updated {rows.Count} package{(rows.Count == 1 ? "" : "s")}.", token => CheckUpdatesCoreAsync(target, scope, token));
     }
@@ -297,7 +311,7 @@ public partial class PackagesViewModel
         var version = row.TargetVersion;
         var update = row.Summary.Usages.Where(usage => !usage.IsTransitive).Select(usage => new PackageVersionChange(usage.ProjectPath, row.Id, version)).ToArray();
         var add = row.Summary.Usages.Where(usage => usage.IsTransitive).Select(usage => new PackageVersionChange(usage.ProjectPath, row.Id, version)).ToArray();
-        var target = SelectedProject!.ProjectPath; var scope = ScopeName;
+        var (target, scope) = _vulnerabilitiesFrom ?? (SelectedProject!.ProjectPath, ScopeName);
         return ApplyEditsAsync($"Fix {row.Id} {row.Version}", planner => { planner.SetVersions(update); return planner.AddDirectReferences(add); },
             $"{row.Id} is now at {version}.", token => CheckVulnerabilitiesCoreAsync(target, scope, token));
     }
@@ -319,7 +333,7 @@ public partial class PackagesViewModel
         var version = row.TargetVersion;
         var changes = row.Summary.Usages.Where(usage => !PackageVersions.AreEqual(usage.ResolvedVersion, version))
             .Select(usage => new PackageVersionChange(usage.ProjectPath, row.Id, version)).ToArray();
-        var target = SelectedProject!.ProjectPath; var scope = ScopeName;
+        var (target, scope) = _consolidationFrom ?? (SelectedProject!.ProjectPath, ScopeName);
         return ApplyEditsAsync($"Consolidate {row.Id} at {version}", planner => planner.SetVersions(changes),
             $"{row.Id} is at {version} in every project.", token => CheckConsolidationCoreAsync(target, scope, token));
     }

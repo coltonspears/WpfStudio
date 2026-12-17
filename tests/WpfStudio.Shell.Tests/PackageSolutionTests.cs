@@ -107,6 +107,26 @@ public sealed class PackageSolutionTests : IDisposable
     }
 
     [Fact]
+    public async Task ChoosingAnotherScopeEmptiesTheListsOfTheSolution()
+    {
+        using var vm = Create();
+        vm.SelectedProject = vm.Projects[0];
+        await vm.CheckUpdatesCommand.ExecuteAsync(null);
+        await vm.CheckVulnerabilitiesCommand.ExecuteAsync(null);
+        await vm.CheckConsolidationCommand.ExecuteAsync(null);
+        Assert.True(vm.UpdateAllCommand.CanExecute(null));
+        Assert.NotEmpty(vm.Vulnerabilities);
+        Assert.NotEmpty(vm.Consolidation);
+        vm.SelectedProject = vm.Projects[2];
+        Assert.Equal((0, 0, 0), (vm.Updates.Count, vm.Vulnerabilities.Count, vm.Consolidation.Count));
+        Assert.False(vm.UpdateAllCommand.CanExecute(null));
+        Assert.StartsWith("Not checked yet", vm.UpdatesSummary, StringComparison.Ordinal);
+        await vm.UpdateAllCommand.ExecuteAsync(null);
+        Assert.Empty(_reviews);
+        Assert.Contains("Version=\"2.14.1\"", await File.ReadAllTextAsync(_lib));
+    }
+
+    [Fact]
     public async Task UpdateSelectedIsOneReviewedEditAndOneRestore()
     {
         using var vm = Create();

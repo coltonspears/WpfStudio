@@ -126,6 +126,7 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
         if (IsBusy) _refreshAfterOperation = _active;
         Installed.Clear(); SearchResults.Clear(); Versions.Clear(); PackageId = ""; SelectedVersion = "";
         SelectedInstalled = null; SelectedSearchResult = null; Warning = "";
+        ForgetChecksExcept(value?.ProjectPath);
         if (value?.Id == SolutionScopeId) Status = SolutionScopeStatus;
         else if (value is not null && _active && !IsBusy) RefreshCommand.Execute(null);
     }
