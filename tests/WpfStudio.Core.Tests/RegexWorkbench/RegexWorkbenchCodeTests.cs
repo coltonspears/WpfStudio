@@ -245,4 +245,23 @@ public sealed class RegexWorkbenchCodeTests
         var stored = (RegexWorkbenchMemory.Empty with { Sample = sample }).ForStorage();
         Assert.Equal(RegexWorkbenchMemory.MaxRememberedSample - 1, stored.Sample.Length);
     }
+
+    [Theory]
+    [InlineData("x\n  # comment\n  y+")]
+    [InlineData("\"quoted\"\nline")]
+    public void APatternWithALineBreakInsertedIntoACrlfFileKeepsItsLineFeed(string pattern)
+    {
+        foreach (var form in Enum.GetValues<RegexWorkbenchCodeForm>())
+        {
+            var code = RegexWorkbenchCodeWriter.Write(form, pattern, RegexOptions.IgnorePatternWhitespace, TimeSpan.FromSeconds(2), newline: "\r\n");
+            var file = "class C\r\n{\r\n    " + RegexWorkbenchCodeWriter.Indent(code, "    ", "\r\n") + "\r\n}\r\n";
+            // A line break inside a raw or verbatim string is the file's line break, so none may be left inside the literal.
+            var open = file.IndexOf('"', StringComparison.Ordinal);
+            var read = RegexWorkbenchCSharpLiteral.ReadAt(file, open + 1, out var problem);
+            Assert.True(read is not null, $"{form}: {problem}\n{file}");
+            Assert.Equal(pattern, read.Pattern);
+        }
+        // For a file with \n line endings the readable multi-line raw string is still used.
+        Assert.Contains("\"\"\"\n", RegexWorkbenchCodeWriter.Write(RegexWorkbenchCodeForm.Field, pattern, RegexOptions.None, TimeSpan.FromSeconds(2)), StringComparison.Ordinal);
+    }
 }

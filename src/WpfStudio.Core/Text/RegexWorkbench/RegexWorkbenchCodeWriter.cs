@@ -29,10 +29,14 @@ public static class RegexWorkbenchCodeWriter
         (RegexWorkbenchCodeForm.IsMatch, "Regex.IsMatch(…) call"),
     ];
 
-    /// <summary>The code for <paramref name="form"/>; lines end with \n.</summary>
-    public static string Write(RegexWorkbenchCodeForm form, string pattern, RegexOptions options, TimeSpan timeout, string? name = null)
+    /// <summary>
+    /// The code for <paramref name="form"/>; lines end with \n. <paramref name="newline"/> is the line ending of the file the code
+    /// will go into: a line break inside a raw string takes the file's line ending, so a pattern with \n written for a CRLF file
+    /// uses a regular string with \n escapes instead, and still matches the same text.
+    /// </summary>
+    public static string Write(RegexWorkbenchCodeForm form, string pattern, RegexOptions options, TimeSpan timeout, string? name = null, string newline = "\n")
     {
-        var literal = Literal(pattern);
+        var literal = newline != "\n" && pattern.Contains('\n', StringComparison.Ordinal) ? Regular(pattern) : Literal(pattern);
         var flags = OptionsText(options);
         var member = Identifier(name);
         return form switch

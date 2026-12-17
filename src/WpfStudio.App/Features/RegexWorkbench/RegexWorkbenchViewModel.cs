@@ -334,7 +334,8 @@ public sealed partial class RegexWorkbenchViewModel : ObservableObject
         var lineStart = caret == 0 ? 0 : content.LastIndexOf('\n', caret - 1) + 1;
         var indentation = new string(content[lineStart..caret].TakeWhile(c => c is ' ' or '\t').ToArray());
         var newline = content.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
-        var edits = new List<TextReplacement> { new(caret, 0, RegexWorkbenchCodeWriter.Indent(Code, indentation, newline)) };
+        var code = RegexWorkbenchCodeWriter.Write(SelectedCodeForm.Form, Pattern, EffectiveOptions, SelectedTimeout.Timeout, SelectedSaved?.Name, newline);
+        var edits = new List<TextReplacement> { new(caret, 0, RegexWorkbenchCodeWriter.Indent(code, indentation, newline)) };
         if (RegexWorkbenchCodeWriter.UsingInsertion(content, newline) is { } directive && directive.Offset < caret) edits.Add(new(directive.Offset, 0, directive.Text));
         if (editor.ApplyReplacements?.Invoke(edits) != true)
             editor.State.Content = WhitespaceCleanup.Apply(content, edits.OrderBy(edit => edit.Start).ToArray());
