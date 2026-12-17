@@ -109,9 +109,11 @@ public sealed partial class ShellViewModel
                 }
                 else
                 {
-                    // Without project types the spacing inside elements whose content matters is kept as it is.
-                    var conservative = options with { UseKnownFrameworkContent = false };
-                    formatted = await Task.Run(() => _xamlFormatter.Format(text, options: conservative, token: token), token);
+                    // As Format document does: inside a project whose types are unavailable, the spacing of
+                    // content that may matter is kept; a loose XAML file uses the known framework content.
+                    bool hadProjectContext = Workspace is not null || editor.XamlProjects.Count > 0 || _workspace.IsConnected;
+                    var local = hadProjectContext ? options with { UseKnownFrameworkContent = false } : options;
+                    formatted = await Task.Run(() => _xamlFormatter.Format(text, options: local, token: token), token);
                 }
                 warnings.AddRange(formatted.Warnings);
                 edits = formatted.Accepted ? formatted.Edits : [];

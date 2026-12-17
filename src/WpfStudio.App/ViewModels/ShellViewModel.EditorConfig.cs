@@ -68,6 +68,9 @@ public sealed partial class ShellViewModel
     /// <summary>The <c>.editorconfig</c> properties of a file, open or not.</summary>
     internal EditorConfigProperties EditorConfigFor(string path) => _editorConfig.Resolve(path);
 
+    /// <summary>Opens an <c>.editorconfig</c> named by the status bar's indentation menu.</summary>
+    [RelayCommand] private Task OpenEditorConfigAsync(string? path) => GuardAsync(async () => { if (path is not null && File.Exists(path)) await OpenDocumentAsync(path); });
+
     /// <summary>
     /// Writes a first <c>.editorconfig</c> at the solution's folder from the editor settings and the way most of its files
     /// are already laid out, through the change review. An existing file is never replaced.
