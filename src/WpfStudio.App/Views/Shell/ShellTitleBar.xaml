@@ -231,6 +231,8 @@
           <Separator />
           <MenuItem Header="Insert observable property…" c:Ui.Icon="Plus" Command="{Binding InsertPropertyCommand}" />
           <MenuItem Header="Insert relay command…" c:Ui.Icon="Plus" Command="{Binding InsertCommandCommand}" />
+          <MenuItem Header="Edit a copy of the template…" c:Ui.Icon="Layers" Command="{Binding EditTemplateCopyCommand}" ToolTip="Copy the default template of the WPF control at the caret into resources and use it there" />
+          <MenuItem Header="Edit a copy of the style…" c:Ui.Icon="Layers" Command="{Binding EditStyleCopyCommand}" ToolTip="Copy the default style of the WPF control at the caret, template included, into resources" />
           <Separator />
           <MenuItem Header="Rename resource key…" c:Ui.Icon="Tag" Command="{Binding RenameResourceCommand}" />
           <MenuItem Header="Assets" c:Ui.Icon="Image">
