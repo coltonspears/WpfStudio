@@ -301,11 +301,15 @@ public sealed partial class GitDailyWorkTests
         await File.WriteAllTextAsync(f.File("file.cs"), "dirty\n");
         using var model = new GitViewModel(f.Service, new NoDesktop());
         await model.SetWorkspaceAsync(f.Root);
+        var reloads = 0;
+        model.WorkspaceFilesChanged += () => reloads++;
         await model.PullWithModeCommand.ExecuteAsync(null);
         Assert.Contains("Commit or stash", model.Error);
         Assert.True(model.CanStashAndRetry);
+        Assert.Equal(0, reloads);   // a refusal changed no file
 
         await model.StashAndRetryCommand.ExecuteAsync(null);
+        Assert.Equal(1, reloads);   // the stash changed working files before the pull failed
         Assert.Contains("stash", model.Error);
         Assert.Contains("Before pull", model.Error);
         Assert.Contains("Stashes", model.Error);
@@ -325,8 +329,11 @@ public sealed partial class GitDailyWorkTests
         var bin = new FailingRecycleBin(new FolderRecycleBin(Path.Combine(f.Container, "recycled")), failOn: f.File("b.txt"));
         using var model = new GitViewModel(f.Service, new NoDesktop(), _ => Task.FromResult(true)) { Dialogs = dialogs, RecycleBin = bin };
         await model.SetWorkspaceAsync(f.Root);
+        var reloads = 0;
+        model.WorkspaceFilesChanged += () => reloads++;
         dialogs.Confirmations.Enqueue(true);
         await model.DiscardAllCommand.ExecuteAsync(null);
+        Assert.Equal(1, reloads);   // a.txt was already recycled when the discard stopped
         Assert.Contains("b.txt", model.Error);
         Assert.Contains("a.txt", model.Error);
         Assert.Contains("the test bin", model.Error);

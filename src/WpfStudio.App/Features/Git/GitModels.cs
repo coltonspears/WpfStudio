@@ -67,6 +67,23 @@ public static class GitLocalChanges
     public static bool Is(Exception exception) => exception.Data.Contains(Mark);
 }
 
+/// <summary>
+/// Marks a failure that came after the action had already changed working files (stashed them, or moved some to the Recycle Bin),
+/// so the editors reload them. A plain refusal changes nothing and is not marked.
+/// </summary>
+public static class GitFilesChanged
+{
+    private const string Mark = "WpfStudio.GitFilesChanged";
+
+    public static TException Set<TException>(TException exception) where TException : Exception
+    {
+        exception.Data[Mark] = true;
+        return exception;
+    }
+
+    public static bool Is(Exception exception) => exception.Data.Contains(Mark);
+}
+
 /// <summary>The last commit, for amending and undoing it.</summary>
 /// <param name="PushedTo">A remote branch that already has this commit; null when it is only local.</param>
 /// <param name="Files">What the commit holds now, relative to its parent: added, modified, deleted paths.</param>

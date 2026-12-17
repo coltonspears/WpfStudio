@@ -147,7 +147,7 @@ public sealed partial class GitViewModel
             try { output = await retry.Action(token); }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                throw new InvalidOperationException($"{exception.Message}\n\nYour changes were stashed as \"{message}\" before this failed. Apply or pop that stash in Stashes to get them back.", exception);
+                throw GitFilesChanged.Set(new InvalidOperationException($"{exception.Message}\n\nYour changes were stashed as \"{message}\" before this failed. Apply or pop that stash in Stashes to get them back.", exception));
             }
             return stashed + "\n" + output + "\nYour changes are in the newest stash. Apply or pop it in Stashes to get them back.";
         }, cancel, retry.Save, retry.ChangesWorkspaceFiles);

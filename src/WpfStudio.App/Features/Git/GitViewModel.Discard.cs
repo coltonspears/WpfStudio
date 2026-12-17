@@ -92,7 +92,8 @@ public sealed partial class GitViewModel
                 try { RecycleBin.Recycle(full); }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
-                    throw new InvalidOperationException(await StoppedPartWayAsync(root, plan, recycled, path, exception), exception);
+                    var stopped = new InvalidOperationException(await StoppedPartWayAsync(root, plan, recycled, path, exception), exception);
+                    throw recycled.Count > 0 ? GitFilesChanged.Set(stopped) : stopped;
                 }
                 recycled.Add(path);
             }

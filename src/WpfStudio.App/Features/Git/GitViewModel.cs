@@ -313,10 +313,14 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
         try { output = await action(token); }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            // An action that failed part way may still have changed the repository: show what is there now.
+            // The pane shows the repository as it is now, whatever happened. Editors reload only when the failure says it came after
+            // working files were changed; a refusal or a failed Git command that changed nothing leaves them alone.
             try { await RefreshCoreAsync(token); } catch (Exception refresh) when (refresh is InvalidOperationException or OperationCanceledException or System.ComponentModel.Win32Exception or System.IO.IOException) { }
-            if (changesWorkspaceFiles && version == _workspaceVersion) WorkspaceFilesChanged?.Invoke();
-            if (version == _workspaceVersion) RepositoryChanged?.Invoke();
+            if (GitFilesChanged.Is(exception) && version == _workspaceVersion)
+            {
+                if (changesWorkspaceFiles) WorkspaceFilesChanged?.Invoke();
+                RepositoryChanged?.Invoke();
+            }
             throw;
         }
         AppendOutput(output);
