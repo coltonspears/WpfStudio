@@ -11,6 +11,7 @@ internal sealed class MarkdownInlineParser(IReadOnlyDictionary<string, (string U
 {
     /// <summary>Past this many emphasis delimiters in one paragraph they are left as text, so a pathological line stays fast.</summary>
     private const int MaximumDelimiters = 2000;
+    private int _nesting;
 
     public List<MarkdownInline> Parse(string text) => Parse(text, allowLinks: true);
 
@@ -48,11 +49,12 @@ internal sealed class MarkdownInlineParser(IReadOnlyDictionary<string, (string U
                         position = SkipSpaces(text, position + 1);
                         continue;
                     }
-                case '!' when position + 1 < text.Length && text[position + 1] == '[':
+                // Images inside an image's alt text nest by recursion, so only to the parser's nesting limit.
+                case '!' when position + 1 < text.Length && text[position + 1] == '[' && _nesting < MarkdownParser.MaximumNesting:
                     if (TryLink(text, position + 1, out var imageEnd, out var alt, out var imageUrl, out var imageTitle))
                     {
                         Flush();
-                        nodes.Add(new MarkdownImage(imageUrl, imageTitle, MarkdownDocument.PlainText(Parse(alt, allowLinks: false))));
+                        nodes.Add(new MarkdownImage(imageUrl, imageTitle, MarkdownDocument.PlainText(Nested(alt))));
                         position = imageEnd;
                         continue;
                     }
@@ -61,7 +63,7 @@ internal sealed class MarkdownInlineParser(IReadOnlyDictionary<string, (string U
                     if (TryLink(text, position, out var linkEnd, out var label, out var url, out var title))
                     {
                         Flush();
-                        nodes.Add(new MarkdownLink(url, title, Parse(label, allowLinks: false)));
+                        nodes.Add(new MarkdownLink(url, title, Nested(label)));
                         position = linkEnd;
                         continue;
                     }
@@ -123,6 +125,13 @@ internal sealed class MarkdownInlineParser(IReadOnlyDictionary<string, (string U
         }
     }
 
+    private List<MarkdownInline> Nested(string text)
+    {
+        _nesting++;
+        try { return Parse(text, allowLinks: false); }
+        finally { _nesting--; }
+    }
+
     private sealed class Delimiter(char mark, int count, bool canOpen, bool canClose)
     {
         public char Mark { get; } = mark;
@@ -135,6 +144,9 @@ internal sealed class MarkdownInlineParser(IReadOnlyDictionary<string, (string U
     /// <summary>Pairs closers with the nearest matching opener, as CommonMark's "process emphasis" does.</summary>
     private static void ProcessEmphasis(List<object> nodes)
     {
+        // How deep each span made here nests; spans are not made deeper than the parser's nesting limit, so that showing
+        // them, which walks them by recursion, stays shallow.
+        var depths = new Dictionary<MarkdownSpan, int>(ReferenceEqualityComparer.Instance);
         for (var closerIndex = 0; closerIndex < nodes.Count; closerIndex++)
         {
             if (nodes[closerIndex] is not Delimiter { CanClose: true } closer) continue;
@@ -150,12 +162,18 @@ internal sealed class MarkdownInlineParser(IReadOnlyDictionary<string, (string U
                 break;
             }
             if (openerIndex < 0) continue;
+            var depth = 1;
+            for (var index = openerIndex + 1; index < closerIndex; index++)
+                if (nodes[index] is MarkdownSpan span && depths.TryGetValue(span, out var spanDepth)) depth = Math.Max(depth, spanDepth + 1);
+            if (depth > MarkdownParser.MaximumNesting) continue;
             var opener = (Delimiter)nodes[openerIndex];
             var use = closer.Mark == '~' ? 2 : opener.Count >= 2 && closer.Count >= 2 ? 2 : 1;
             var kind = closer.Mark == '~' ? MarkdownSpanKind.Strikethrough : use == 2 ? MarkdownSpanKind.Strong : MarkdownSpanKind.Emphasis;
             var inner = nodes.GetRange(openerIndex + 1, closerIndex - openerIndex - 1);
             nodes.RemoveRange(openerIndex + 1, inner.Count);
-            nodes.Insert(openerIndex + 1, new MarkdownSpan(kind, Finish(inner)));
+            var made = new MarkdownSpan(kind, Finish(inner));
+            depths[made] = depth;
+            nodes.Insert(openerIndex + 1, made);
             opener.Count -= use; closer.Count -= use;
             closerIndex = openerIndex + 2;
             if (opener.Count == 0) { nodes.RemoveAt(openerIndex); closerIndex--; }

@@ -12,6 +12,12 @@ namespace WpfStudio.Core.Text.Markdown;
 /// </summary>
 public static partial class MarkdownParser
 {
+    /// <summary>
+    /// Quotes and list items nest at most this deep; deeper markers are read as paragraph text. Parsing nests by recursion,
+    /// and a stack overflow cannot be caught, so a line of 100,000 '&gt;' must not nest 100,000 times.
+    /// </summary>
+    public const int MaximumNesting = 32;
+
     public static MarkdownDocument Parse(string text, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -107,6 +113,7 @@ public static partial class MarkdownParser
     {
         private readonly MarkdownInlineParser _inlines = new(definitions);
         private readonly Dictionary<string, int> _anchors = new(StringComparer.Ordinal);
+        private int _depth;
 
         public List<(MarkdownBlock Block, int First, int End)> ParseBlocks(IReadOnlyList<SourceLine> lines)
         {
@@ -123,7 +130,12 @@ public static partial class MarkdownParser
             return blocks;
         }
 
-        private List<MarkdownBlock> ParseChildren(IReadOnlyList<SourceLine> lines) => [.. ParseBlocks(lines).Select(parsed => parsed.Block)];
+        private List<MarkdownBlock> ParseChildren(IReadOnlyList<SourceLine> lines)
+        {
+            _depth++;
+            try { return [.. ParseBlocks(lines).Select(parsed => parsed.Block)]; }
+            finally { _depth--; }
+        }
 
         private MarkdownBlock? ParseBlock(IReadOnlyList<SourceLine> lines, ref int i)
         {
@@ -136,8 +148,10 @@ public static partial class MarkdownParser
             if (IsFence(rest, out var fenceChar, out var fenceLength, out var info)) return FencedCode(lines, ref i, indent, fenceChar, fenceLength, info);
             if (IsThematicBreak(rest)) { i++; return new MarkdownRule(line.Number); }
             if (IsAtxHeading(rest, out var level, out var headingText)) { i++; return Heading(line.Number, level, headingText); }
-            if (rest[0] == '>') return Quote(lines, ref i);
-            if (ListMarker.TryRead(text, out var marker)) return List(lines, ref i, marker);
+            // Past the nesting limit a quote or list marker is paragraph text, which always takes at least its first line.
+            var canNest = _depth < MaximumNesting;
+            if (canNest && rest[0] == '>') return Quote(lines, ref i);
+            if (canNest && ListMarker.TryRead(text, out var marker)) return List(lines, ref i, marker);
             if (IsHtmlStart(rest)) return Html(lines, ref i);
             if (IsTableStart(lines, i, out var alignments)) return Table(lines, ref i, alignments);
             return Paragraph(lines, ref i);

@@ -231,4 +231,53 @@ public sealed class MarkdownPreviewParserTests
         MarkdownParser.Parse(text);
         Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(5), $"Parsing took {stopwatch.Elapsed}");
     }
+    private static int QuoteDepth(MarkdownBlock? block)
+    {
+        var depth = 0;
+        while (block is MarkdownQuote quote) { depth++; block = quote.Blocks.FirstOrDefault(); }
+        return depth;
+    }
+
+    [Fact]
+    public void AHundredThousandQuoteMarkersNestOnlyToTheLimit()
+    {
+        var text = new string('>', 100_000) + " deep";
+        var document = MarkdownParser.Parse(text);
+
+        var block = Assert.Single(document.Blocks);
+        Assert.Equal(MarkdownParser.MaximumNesting, QuoteDepth(block));
+        while (block is MarkdownQuote quote) block = Assert.Single(quote.Blocks);
+        // The markers past the limit are the innermost paragraph's text.
+        Assert.EndsWith("> deep", Plain(Assert.IsType<MarkdownParagraph>(block).Content), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DeeplyNestedListsNestOnlyToTheLimit()
+    {
+        var indented = string.Concat(Enumerable.Range(0, 1_000).Select(level => new string(' ', 2 * level) + "- item " + level + "\n"));
+        var oneLine = string.Concat(Enumerable.Repeat("1. ", 50_000)) + "last";
+
+        foreach (var text in new[] { indented, oneLine })
+        {
+            var depth = 0;
+            MarkdownBlock? block = Assert.Single(MarkdownParser.Parse(text).Blocks);
+            while (block is MarkdownList list) { depth++; block = list.Items[0].Blocks.LastOrDefault(); }
+            Assert.Equal(MarkdownParser.MaximumNesting, depth);
+        }
+    }
+
+    [Fact]
+    public void DeeplyNestedImagesAndEmphasisStayShallow()
+    {
+        var images = string.Concat(Enumerable.Repeat("![", 20_000)) + "x" + string.Concat(Enumerable.Repeat("](u)", 20_000));
+        Assert.Single(MarkdownParser.Parse(images).Blocks);
+
+        var emphasis = string.Concat(Enumerable.Repeat("*a ", 900)) + "b" + string.Concat(Enumerable.Repeat(" a*", 900));
+        var paragraph = Assert.IsType<MarkdownParagraph>(Assert.Single(MarkdownParser.Parse(emphasis).Blocks));
+        Assert.True(SpanDepth(paragraph.Content) <= MarkdownParser.MaximumNesting);
+        Assert.Contains("b", Plain(paragraph.Content), StringComparison.Ordinal);
+
+        static int SpanDepth(IReadOnlyList<MarkdownInline> content) =>
+            content.OfType<MarkdownSpan>().Select(span => 1 + SpanDepth(span.Content)).DefaultIfEmpty(0).Max();
+    }
 }
