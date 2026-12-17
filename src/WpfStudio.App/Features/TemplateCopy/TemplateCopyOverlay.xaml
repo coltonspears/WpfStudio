@@ -21,18 +21,18 @@
         <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" FontSize="12" Margin="0,0,0,16" TextWrapping="Wrap" />
 
         <TextBlock Text="THEME" Style="{StaticResource SectionLabel}" />
-        <ComboBox ItemsSource="{x:Static tc:TemplateCopyViewModel.Themes}" SelectedItem="{Binding Theme}" Margin="0,0,0,12" AutomationProperties.Name="Theme"
+        <ComboBox ItemsSource="{x:Static tc:TemplateCopyViewModel.Themes}" SelectedItem="{Binding Theme}" IsEnabled="{Binding CanChoose}" Margin="0,0,0,12" AutomationProperties.Name="Theme"
                   ToolTip="The Windows theme whose look is copied. Aero2 is what WPF uses on Windows 10 and 11." />
 
         <TextBlock Text="DEFINE IN" Style="{StaticResource SectionLabel}" />
-        <ComboBox ItemsSource="{Binding Destinations}" SelectedItem="{Binding Destination}" Margin="0,0,0,12" AutomationProperties.Name="Define in" />
+        <ComboBox ItemsSource="{Binding Destinations}" SelectedItem="{Binding Destination}" IsEnabled="{Binding CanChoose}" Margin="0,0,0,12" AutomationProperties.Name="Define in" />
 
-        <CheckBox IsChecked="{Binding IsImplicit}" Content="Apply to all controls of this type" Margin="0,0,0,8"
+        <CheckBox IsChecked="{Binding IsImplicit}" IsEnabled="{Binding CanChoose}" Content="Apply to all controls of this type" Margin="0,0,0,8"
                   Visibility="{Binding CanBeImplicit, Converter={StaticResource BooleanToVisibility}}"
                   ToolTip="Leave out the key: the style then applies to every control of this type below the dictionary" />
         <StackPanel Visibility="{Binding HasKey, Converter={StaticResource BooleanToVisibility}}">
           <TextBlock Text="KEY" Style="{StaticResource SectionLabel}" />
-          <TextBox Text="{Binding Key, UpdateSourceTrigger=PropertyChanged}" b:Interaction.FocusWhenVisible="True" AutomationProperties.Name="Resource key" />
+          <TextBox Text="{Binding Key, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanChoose}" b:Interaction.FocusWhenVisible="True" AutomationProperties.Name="Resource key" />
         </StackPanel>
         <TextBlock Text="{Binding KeyProblem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding KeyProblem, Converter={StaticResource Presence}}" />
 

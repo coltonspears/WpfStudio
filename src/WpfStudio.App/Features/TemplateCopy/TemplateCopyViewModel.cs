@@ -81,6 +81,8 @@ public sealed partial class TemplateCopyViewModel(Func<TemplateCopyViewModel, Ta
     public bool HasNotes => Notes.Length > 0;
 
     public bool CanApply => IsOpen && !IsBusy && KeyProblem is null;
+    /// <summary>The choices are locked while the copy is read, so what is reviewed is what was asked for.</summary>
+    public bool CanChoose => !IsBusy;
 
     /// <summary>Shows the overlay for <paramref name="element"/> in <paramref name="source"/>, its key suggested for the first destination.</summary>
     public void Open(EditorViewModel? editor, TemplateCopyDocument source, TemplateCopyElement element, Type controlType, TemplateCopyKind kind, IReadOnlyList<TemplateCopyDestination> destinations)
@@ -132,7 +134,7 @@ public sealed partial class TemplateCopyViewModel(Func<TemplateCopyViewModel, Ta
         OnPropertyChanged(nameof(IsStyle)); OnPropertyChanged(nameof(TypeName)); OnPropertyChanged(nameof(Subtitle));
         OnPropertyChanged(nameof(CanBeImplicit)); OnPropertyChanged(nameof(UsesImplicit)); OnPropertyChanged(nameof(HasKey));
         OnPropertyChanged(nameof(KeyProblem)); OnPropertyChanged(nameof(Notes)); OnPropertyChanged(nameof(HasNotes));
-        OnPropertyChanged(nameof(CanApply));
+        OnPropertyChanged(nameof(CanApply)); OnPropertyChanged(nameof(CanChoose));
         ApplyCommand.NotifyCanExecuteChanged();
     }
 }

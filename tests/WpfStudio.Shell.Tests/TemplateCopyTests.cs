@@ -119,6 +119,36 @@ public sealed class TemplateCopyTests
     }
 
     [Fact]
+    public async Task ChoicesChangedWhileTheThemeIsReadDoNotReachTheReview()
+    {
+        await using var test = new ShellTestContext();
+        string path = await test.CreateFileAsync("View.xaml", View);
+        await test.Shell.OpenDocumentAsync(path);
+        var editor = test.Shell.ActiveDocument!;
+        await test.Shell.OpenTemplateCopyAsync(editor, TemplateCopyKind.Template, editor.State.Content.IndexOf("<Button", StringComparison.Ordinal) + 2);
+        var form = test.Shell.TemplateCopy;
+        Assert.Equal(TemplateCopyDestinationKind.Root, form.Destination!.Kind);
+
+        // The read runs on a thread of its own, so the command is still waiting for it when it returns here.
+        Task apply = form.ApplyCommand.ExecuteAsync(null);
+        Assert.True(form.IsBusy);
+        Assert.False(form.CanChoose);
+        form.Key = "Changed";
+        form.Destination = form.Destinations.Single(destination => destination.Kind == TemplateCopyDestinationKind.Element);
+        using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60)))
+            while (!test.Shell.IsPreviewOpen && !apply.IsCompleted) await Task.Delay(10, timeout.Token);
+        Assert.True(test.Shell.IsPreviewOpen, form.Error + " " + test.Shell.Status);
+        test.Shell.ChangeReview.AcceptCommand.Execute(null);
+        await apply;
+
+        string after = editor.State.Content;
+        Assert.Contains("<Window.Resources>", after);
+        Assert.Contains("Template=\"{StaticResource ButtonTemplate1}\"", after);
+        Assert.DoesNotContain("Changed", after);
+        Assert.DoesNotContain("<Button.Resources>", after);
+    }
+
+    [Fact]
     public async Task AGridHasNoTemplateAndTheStatusSaysWhy()
     {
         await using var test = new ShellTestContext();

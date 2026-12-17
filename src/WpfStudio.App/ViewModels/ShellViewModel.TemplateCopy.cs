@@ -47,18 +47,20 @@ public sealed partial class ShellViewModel
     {
         if (form is not { Editor: { } editor, Source: { } source, Element: { } element, ControlType: { } type, Destination: { } destination }) return null;
         if (!TemplateCopySourceCurrent(editor, source)) { form.Close(); Status = TemplateCopyStale; return null; }
+        // Every choice is taken now, together: the read below takes a moment, and the plan must use the choices it was asked with.
+        var (theme, kind, title) = (form.Theme, form.Kind, form.Title);
+        string? key = form.UsesImplicit ? null : form.Key.Trim();
         TemplateCopyExtraction extraction;
-        try { extraction = await TemplateCopyExtractor.ExtractAsync(type, form.Theme, form.Kind, _lifetime.Token); }
+        try { extraction = await TemplateCopyExtractor.ExtractAsync(type, theme, kind, _lifetime.Token); }
         catch (OperationCanceledException) { form.Close(); return null; }
         if (extraction.Error is { } error || extraction.Xaml is not { } xaml) return extraction.Error ?? "The copy came back empty.";
-        string? key = form.UsesImplicit ? null : form.Key.Trim();
-        var plan = await Task.Run(() => TemplateCopyPlanner.Plan(new(source, element.Start, form.Kind, element.LocalName, xaml, key, destination.Kind, destination.File)), _lifetime.Token);
+        var plan = await Task.Run(() => TemplateCopyPlanner.Plan(new(source, element.Start, kind, element.LocalName, xaml, key, destination.Kind, destination.File)), _lifetime.Token);
         if (plan.Error is { } planError) return planError;
         if (!TemplateCopySourceCurrent(editor, source)) { form.Close(); Status = TemplateCopyStale; return null; }
         form.Close();
         // The review reuses the XAML refactorings' path: it checks the snapshot again, opens the dictionary it changes, and goes to the copy.
         var request = new XamlRefactoringRequest(new XamlCompletionRequest(source.Path, source.Text, element.Start, source.Version));
-        await GuardAsync(() => ReviewXamlRefactoringAsync(editor, request, form.Title, new XamlRefactoringResult(new WorkspaceEditResult(plan.Edits, plan.Notes), null, plan.Open)));
+        await GuardAsync(() => ReviewXamlRefactoringAsync(editor, request, title, new XamlRefactoringResult(new WorkspaceEditResult(plan.Edits, plan.Notes), null, plan.Open)));
         return null;
     }
 
