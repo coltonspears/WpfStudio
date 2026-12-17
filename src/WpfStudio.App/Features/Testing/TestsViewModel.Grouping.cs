@@ -10,7 +10,8 @@ public enum TestGrouping { Project, Namespace, Class, Trait, Outcome, Duration }
 
 /// <summary>
 /// Grouping and narrowing the list. The tests stay where they are, under their projects and classes; another grouping only shows them
-/// under other rows, which are made again each time the list changes. A test with several traits is under each of them.
+/// under other rows, which are made again each time the list changes. A row is under one group only, because a tree that shows the
+/// same row twice selects neither: a test with several traits is under the first it carries, or under the one the trait picker names.
 /// </summary>
 public sealed partial class TestsViewModel
 {
@@ -26,7 +27,7 @@ public sealed partial class TestsViewModel
         new(TestGrouping.Project, "Project", "Each project, then its classes"),
         new(TestGrouping.Namespace, "Namespace", "Each namespace, then its classes, whichever project they are in"),
         new(TestGrouping.Class, "Class", "Each class with tests"),
-        new(TestGrouping.Trait, "Trait", "Each trait or category; a test with several is under each"),
+        new(TestGrouping.Trait, "Trait", "Each trait or category; a test with several is under its first, or the one picked"),
         new(TestGrouping.Outcome, "Outcome", "Failed, passed, skipped and not run"),
         new(TestGrouping.Duration, "Duration", "Slow, medium and fast, by how long each test last took"),
     ];
@@ -81,8 +82,7 @@ public sealed partial class TestsViewModel
         IEnumerable<(string Name, TestNode Row)> members = GroupBy switch
         {
             TestGrouping.Namespace => classes.Select(type => (type.Detail.Length > 0 ? type.Detail : "(no namespace)", type)),
-            TestGrouping.Trait => classes.SelectMany(type => type.Children).SelectMany(test => test.Entry?.Traits is { Count: > 0 } traits
-                ? traits.Select(trait => trait.ToString()).Distinct().Where(trait => TraitFilter is null || trait == TraitFilter).Select(trait => (trait, test)) : [(NoTraits, test)]),
+            TestGrouping.Trait => classes.SelectMany(type => type.Children).Select(test => (test.Entry?.Traits is { Count: > 0 } traits ? TraitFilter ?? traits[0].ToString() : NoTraits, test)),
             TestGrouping.Outcome => classes.SelectMany(type => type.Children).Select(test => (OutcomeGroup(test.Outcome), test)),
             _ => classes.SelectMany(type => type.Children).Select(test => (DurationGroup(test), test)),
         };
