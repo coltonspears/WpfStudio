@@ -174,6 +174,9 @@ internal static partial class XamlRefactorings
         var inherited = style is null ? ImplicitStyleOf(document, element) : null;
         if (inherited is not null && !Sees(target, document, inherited))
             throw new RefactoringException($"This {element.LocalName} takes the implicit {element.Name} style from {inherited.Where}, which {target.Label} cannot see, so a style there could not keep it. Choose a place nearer the {element.LocalName}.");
+        // A relative path is resolved against the file the style is written in.
+        if (InAnotherFolder(document, target) && setters.FirstOrDefault(setter => IsRelativePath(setter.Property, element.Attribute(setter.Property)?.Value.Text ?? "")) is { } relative)
+            throw new RefactoringException($"{relative.Property}=\"{relative.Value}\" is a path relative to this file, and {target.Label} is in another folder, where it would point elsewhere. Choose a place in this file, or leave {relative.Property} out.");
         // A StaticResource moved into the style is looked up from where the style is, not from the element.
         foreach (var setter in setters)
             foreach (Match match in StaticReference().Matches(setter.Value))

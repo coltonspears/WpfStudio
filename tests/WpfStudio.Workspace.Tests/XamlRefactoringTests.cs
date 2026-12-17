@@ -168,6 +168,24 @@ public sealed class XamlRefactoringTests
     }
 
     [Fact]
+    public void ARelativePathStaysInFilesOfItsOwnFolder()
+    {
+        var app = $"<Application {Ns}><Application.Resources /></Application>";
+        XamlResourceFile[] files = [new("/work/App/App.xaml", app, 3, "App.xaml", true)];
+        Assert.Equal(["element", "root"], Offer($"<Window {Ns}><TextBlock FontFamily=\"../Fonts/#Inter|\" /></Window>", Kinds.ExtractResource, files).Form!.Targets!.Select(target => target.Id));
+        Assert.Equal(["element", "root", "app"], Offer($"<Window {Ns}><TextBlock FontFamily=\"Segoe UI|\" /></Window>", Kinds.ExtractResource, files).Form!.Targets!.Select(target => target.Id));
+        Assert.Equal(["element", "root", "app"], Offer($"<Window {Ns}><TextBlock FontFamily=\"/Shop;component/Fonts/#Inter|\" /></Window>", Kinds.ExtractResource, files).Form!.Targets!.Select(target => target.Id));
+
+        var image = $"<Window {Ns}><StackPanel><|Image Source=\"Images/logo.png\" Stretch=\"None\" /></StackPanel></Window>";
+        Assert.Equal("Source=\"Images/logo.png\" is a path relative to this file, and App.xaml (the whole application) is in another folder, where it would point elsewhere. Choose a place in this file, or leave Source out.",
+            Result(image, Kinds.ExtractStyle, new(Key: "Logo", Target: "app", Properties: ["Source", "Stretch"]), files).Error);
+        Assert.Null(Result(image, Kinds.ExtractStyle, new(Key: "Logo", Target: "app", Properties: ["Stretch"]), files).Error);
+        Assert.Null(Result(image, Kinds.ExtractStyle, new(Key: "Logo", Target: "root", Properties: ["Source", "Stretch"]), files).Error);
+        var sameFolder = new XamlRefactoringInput("/work/App/MainWindow.xaml", image.Replace("|", "", StringComparison.Ordinal), 7, image.IndexOf('|', StringComparison.Ordinal), 0, 0, files);
+        Assert.Null(XamlRefactorings.Apply(sameFolder, Kinds.ExtractStyle, new(Key: "Logo", Target: "app", Properties: ["Source", "Stretch"])).Error);
+    }
+
+    [Fact]
     public void AnElementUnderAPropertyElementBecomesAResourceAndThePropertyAnAttribute()
     {
         var before = Lines($"""
@@ -372,6 +390,49 @@ public sealed class XamlRefactoringTests
                 </TextBlock>
             </Window>
             """), Apply(element.Replace("<TextBlock.Text>", "<|TextBlock.Text>", StringComparison.Ordinal), Kinds.ToAttribute, new()));
+    }
+
+    [Theory]
+    [InlineData("Total: ")]
+    [InlineData(" ")]
+    [InlineData("a  b")]
+    [InlineData("a&#10;b")]
+    [InlineData("a&#9;b")]
+    [InlineData("{} x")]
+    public void TextWhoseSpacesElementContentWouldChangeStaysAnAttribute(string value)
+    {
+        var offers = Offers($"<Window {Ns}><TextBlock><Run Text=\"{value}|\" /></TextBlock></Window>");
+        Assert.DoesNotContain(offers, offer => offer.Kind is Kinds.ExtractResource or Kinds.ToPropertyElement);
+    }
+
+    [Theory]
+    [InlineData("a   b")]
+    [InlineData("a\tb")]
+    [InlineData("a&#32; b")]
+    public void ElementTextWhoseSpacesWPFWouldCollapseStaysAnElement(string content) =>
+        Assert.DoesNotContain(Offers($"<Window {Ns}><TextBlock><|TextBlock.Text>{content}</TextBlock.Text></TextBlock></Window>"), offer => offer.Kind == Kinds.ToAttribute);
+
+    [Theory]
+    [InlineData("<Button><|Button.Background><!-- brand colour --><SolidColorBrush Color=\"Red\" /></Button.Background></Button>", Kinds.ToAttribute)]
+    [InlineData("<Button><|Button.Background><SolidColorBrush Color=\"Red\"><!-- brand colour --></SolidColorBrush></Button.Background></Button>", Kinds.ToAttribute)]
+    [InlineData("<StackPanel><|Grid><!-- explains layout --><TextBlock /></Grid></StackPanel>", Kinds.RemoveWrapper)]
+    [InlineData("<StackPanel><|Grid><TextBlock /><!-- explains layout --></Grid></StackPanel>", Kinds.RemoveWrapper)]
+    [InlineData("<|Grid><Grid.RowDefinitions><!-- header --><RowDefinition Height=\"Auto\" /></Grid.RowDefinitions><TextBlock /></Grid>", Kinds.GridToStackPanel)]
+    [InlineData("<Button><Button.Background><!-- brand colour --><|LinearGradientBrush /></Button.Background></Button>", Kinds.ExtractResource)]
+    public void NothingIsOfferedThatWouldDropAComment(string markup, string kind) =>
+        Assert.DoesNotContain(Offers($"<Window {Ns}>{markup}</Window>"), offer => offer.Kind == kind);
+
+    [Theory]
+    [InlineData("<StackPanel><|TextBlock xml:space=\"preserve\">first\n        second</TextBlock></StackPanel>", Kinds.Wrap)]
+    [InlineData("<TextBlock>a<|Run xml:space=\"preserve\"> </Run>b</TextBlock>", Kinds.CollapseElement)]
+    [InlineData("<StackPanel xml:space=\"preserve\"><|Border><TextBlock /></Border></StackPanel>", Kinds.RemoveWrapper)]
+    [InlineData("<StackPanel xml:space=\"preserve\"><|Border><TextBlock /></Border></StackPanel>", Kinds.Wrap)]
+    [InlineData("<StackPanel><|Border xml:lang=\"de-DE\"><TextBlock Text=\"{Binding Price, StringFormat=C}\" /></Border></StackPanel>", Kinds.RemoveWrapper)]
+    public void NothingIsOfferedThatWouldChangePreservedSpaceOrDropXmlAttributes(string markup, string kind)
+    {
+        var before = $"<Window {Ns}>{markup}</Window>";
+        Assert.DoesNotContain(Offers(before), offer => offer.Kind == kind);
+        Assert.NotNull(Result(before, kind, new(Container: "Border")).Error);
     }
 
     [Fact]

@@ -43,13 +43,36 @@ internal static partial class XamlRefactorings
         Add(OfferGridToStackPanel(document));
         Add(OfferExpand(document));
         Add(OfferCollapse(document));
+        if (TouchesPreservedSpace(document)) offers.RemoveAll(offer => ChangesSpace.Contains(offer.Kind));
         return offers;
+    }
+
+    /// <summary>The refactorings that write, move or remove whitespace between elements rather than only inside one tag.</summary>
+    private static readonly HashSet<string> ChangesSpace = new(StringComparer.Ordinal)
+    {
+        Kinds.ExtractResource, Kinds.ExtractStyle, Kinds.ToPropertyElement, Kinds.ToAttribute, Kinds.Wrap, Kinds.RemoveWrapper,
+        Kinds.StackPanelToGrid, Kinds.GridToStackPanel, Kinds.CollapseElement
+    };
+
+    /// <summary>
+    /// Whether the caret's element or the selection lies in, or holds, an element with xml:space="preserve". There every space is
+    /// content the application shows, so nothing that indents, wraps or removes markup is offered.
+    /// </summary>
+    private static bool TouchesPreservedSpace(Document document)
+    {
+        var input = document.Input;
+        int start = Math.Min(document.Element?.Start ?? input.Position, input.SelectionLength > 0 ? input.SelectionStart : input.Position);
+        int end = Math.Max(document.Element?.End ?? input.Position, input.SelectionStart + input.SelectionLength);
+        return document.Elements.Any(element => element.Start < end && element.End > start
+            && element.Attributes.Any(attribute => attribute.Name == "xml:space" && attribute.Value.Text.Trim() == "preserve"));
     }
 
     public static XamlRefactoringResult Apply(XamlRefactoringInput input, string kind, XamlRefactoringChoices? choices, CancellationToken token = default)
     {
         if (Read(input, token) is not { } document) return Failed("The XAML is not well formed or is too large. Fix it and try again.");
         choices ??= new();
+        if (ChangesSpace.Contains(kind) && TouchesPreservedSpace(document))
+            return Failed("This markup keeps its spaces (xml:space=\"preserve\"), and this refactoring would change them.");
         try
         {
             return kind switch
@@ -163,6 +186,28 @@ internal static partial class XamlRefactorings
         return attribute.Name + "=" + quote + Raw(document, attribute) + quote;
     }
     private static bool LooksLikeExtension(string value) => value.TrimStart().StartsWith('{') && !value.TrimStart().StartsWith("{}", StringComparison.Ordinal);
+    /// <summary>
+    /// Text that WPF reads the same as element content as it does as an attribute: element content loses its leading and trailing
+    /// spaces, and runs of spaces, tabs and line breaks become one space.
+    /// </summary>
+    private static bool SurvivesAsElementText(string text) =>
+        text.Length > 0 && text[0] != ' ' && text[^1] != ' ' && !text.Contains("  ", StringComparison.Ordinal) && text.IndexOfAny(['\t', '\r', '\n']) < 0;
+
+    /// <summary>
+    /// A literal attribute value written as element text, or null when element text would show something else. The "{}" escape only
+    /// stops an attribute from reading as a markup extension; element text never does, so it is dropped. Entities stay as written.
+    /// </summary>
+    private static string? AsElementText(Document document, XamlSyntax.Attribute attribute)
+    {
+        string value = attribute.Value.Text, raw = Raw(document, attribute);
+        if (value.StartsWith("{}", StringComparison.Ordinal))
+        {
+            if (!raw.StartsWith("{}", StringComparison.Ordinal)) return null;
+            value = value[2..]; raw = raw[2..];
+        }
+        return SurvivesAsElementText(value) ? raw : null;
+    }
+
     private static bool HasEntities(XamlSyntax.Attribute attribute) => attribute.Value.Text.Length != attribute.ValueEnd - attribute.ValueStart;
 
     /// <summary>Text for a double-quoted attribute value.</summary>

@@ -364,6 +364,45 @@ internal static partial class XamlRefactorings
         return used.Where(prefix => !declared.Contains(prefix) && prefix is not ("xml" or "xmlns"));
     }
 
+    /// <summary>Properties whose value can be a path that WPF resolves against the file it is written in.</summary>
+    private static readonly HashSet<string> PathProperties = new(StringComparer.Ordinal) { "FontFamily", "Source", "ImageSource", "UriSource", "NavigateUri", "Icon" };
+
+    /// <summary>
+    /// A value that names a file relative to the markup it is written in, such as "Images/logo.png" or "../Fonts/#Inter". One that starts
+    /// with "/" is rooted in the application and one with a scheme is absolute; both mean the same from any file.
+    /// </summary>
+    private static bool IsRelativePath(string property, string value)
+    {
+        var text = value.Trim();
+        if (!PathProperties.Contains(property) || text.Length == 0 || text.StartsWith('{') || text.StartsWith('/') || text.Contains("://", StringComparison.Ordinal)) return false;
+        return property != "FontFamily" || text.Contains('#') || text.Contains('/') || text.Contains('\\');
+    }
+
+    /// <summary>Whether a dictionary is in another folder than this file, where a relative path would point elsewhere.</summary>
+    private static bool InAnotherFolder(Document document, ResourceTarget target) =>
+        !string.Equals(Path.GetDirectoryName(Path.GetFullPath(target.In.Path)), Path.GetDirectoryName(Path.GetFullPath(document.Path)), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether what extract to resource would move holds a relative path: the attribute's value, or any attribute in the moved element.</summary>
+    private static bool HoldsRelativePath(ResourceSite site)
+    {
+        if (site.Attribute is { } attribute) return IsRelativePath(site.Property, attribute.Value.Text);
+        var subtree = new Stack<Element>([site.Value!]);
+        while (subtree.TryPop(out var current))
+        {
+            if (current.Attributes.Any(item => IsRelativePath(item.Name, item.Value.Text))) return true;
+            foreach (var child in current.Children) subtree.Push(child);
+        }
+        return false;
+    }
+
+    /// <summary>The dictionaries the site's value can go to: not one in another folder when the value is a relative path.</summary>
+    private static List<ResourceTarget> ResourceTargets(Document document, ResourceSite site)
+    {
+        var targets = Targets(document, site.User);
+        if (HoldsRelativePath(site)) targets.RemoveAll(target => InAnotherFolder(document, target));
+        return targets;
+    }
+
     private static string UniqueKey(string preferred, IReadOnlyList<string> keys)
     {
         var key = preferred;
@@ -386,12 +425,14 @@ internal static partial class XamlRefactorings
 
     private static ResourceSite? ResourceSiteAt(Document document)
     {
+        // A brush keeps its value as an attribute; every other kind becomes element text, which must read the same.
         if (document.Attribute is { } attribute && LiteralKind(document, attribute) is { } kind)
-            return new(attribute, kind, null, attribute.Owner, PropertyName(attribute)!);
+            return kind != Brush && AsElementText(document, attribute) is null ? null : new(attribute, kind, null, attribute.Owner, PropertyName(attribute)!);
         // An element written out under a property element, such as a gradient under Background.
         if (document is not { Element: { } value, OnTag: true } || IsPropertyElement(value) || IsIgnored(value) || value.Parent is not { } property
             || !IsPropertyElement(property) || property.Parent is not { } owner || property.HasSignificantText || property.Attributes.Count > 0) return null;
-        if (property.Children.Count(child => !IsIgnored(child)) != 1 || !value.IsClosed) return null;
+        // The property element goes; a comment beside the value would go with it.
+        if (property.Children.Count(child => !IsIgnored(child)) != 1 || !value.IsClosed || !NothingBesideChildren(document, property)) return null;
         var (prefix, local) = SplitName(property.Name);
         var parts = local.Split('.');
         if (parts.Length != 2 || parts[1] is "Resources" or "MergedDictionaries" or "Triggers" or "RowDefinitions" or "ColumnDefinitions" or "Children" or "Items" or "Columns") return null;
@@ -437,7 +478,7 @@ internal static partial class XamlRefactorings
     private static XamlRefactoringOffer? OfferExtractResource(Document document)
     {
         if (ResourceSiteAt(document) is not { } site) return null;
-        var targets = Targets(document, site.User);
+        var targets = ResourceTargets(document, site);
         if (targets.Count == 0) return null;
         var described = targets.Select(target =>
         {
@@ -453,7 +494,7 @@ internal static partial class XamlRefactorings
     private static XamlRefactoringResult ApplyExtractResource(Document document, XamlRefactoringChoices choices)
     {
         if (ResourceSiteAt(document) is not { } site) throw NotHere();
-        var target = Chosen(Targets(document, site.User), choices.Target);
+        var target = Chosen(ResourceTargets(document, site), choices.Target);
         if (ValidateKey(choices.Key, target) is { } problem) throw new RefactoringException(problem);
         var key = choices.Key!.Trim();
         var edits = new EditSet(document);
@@ -472,7 +513,7 @@ internal static partial class XamlRefactorings
             var raw = Raw(document, attribute);
             entry = kind == Brush
                 ? $"<{element} {X(x)}Key=\"{key}\" Color=\"{raw.Replace("\"", "&quot;", StringComparison.Ordinal)}\" />"
-                : $"<{element} {X(x)}Key=\"{key}\">{raw}</{element}>";
+                : $"<{element} {X(x)}Key=\"{key}\">{AsElementText(document, attribute)}</{element}>";
         }
         else
         {
