@@ -94,7 +94,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             var constructed = clock.Elapsed;
             var manager = (DockingManager)window.FindName("DockManager");
             Assert.True(System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome((Button)window.FindName("MaximizeButton")));
-            window.Show(); var shown = clock.Elapsed; await Idle();
+            await window.ShowWhenBoundAsync(); var shown = clock.Elapsed; await Idle();
             var startup = clock.Elapsed;
             output.WriteLine($"Shell construction to rendered idle: {startup.TotalMilliseconds:N0} ms (constructed at {constructed.TotalMilliseconds:N0} ms, shown at {shown.TotalMilliseconds:N0} ms)");
             // Five seconds, unless the workflow sets another limit for CI's runners.
