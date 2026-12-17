@@ -340,6 +340,18 @@ public sealed partial class PublishViewModel : ObservableObject
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanPublish))]
     private async Task PublishAsync(CancellationToken cancel)
     {
+        try { await PublishCoreAsync(cancel); }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { Status = "Publish cancelled."; }
+        // One failure, such as dotnet missing from PATH, is shown in the dialog rather than taking the IDE down.
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Succeeded = false; ResultTitle = "Publish did not run"; ResultFolder = ""; ResultSummary = exception.Message;
+            ResultExecutable = ""; Comparison = ""; LargestFiles = []; Errors = []; HasResult = true;
+        }
+    }
+
+    private async Task PublishCoreAsync(CancellationToken cancel)
+    {
         if (_facts is not { } facts || _current is not { } settings) return;
         Error = ""; Status = ""; HasResult = false;
         var arguments = Arguments;
@@ -367,7 +379,7 @@ public sealed partial class PublishViewModel : ObservableObject
         OnPropertyChanged(nameof(BusyNote));
         BuildResult? result;
         try { result = await _host.PublishAsync(request, cancel); }
-        catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             ShowFailure(label, folder, exception.Message, []);
             return;
@@ -433,7 +445,8 @@ public sealed partial class PublishViewModel : ObservableObject
         {
             // Kept so the next publish can be compared, and so "Delete existing files first" knows which files a publish wrote.
             var records = PublishHistoryRecord.With(history, PublishHistoryRecord.Create(key, folder, DateTimeOffset.Now, listing.Files));
-            await _host.SaveHistoryAsync(records);
+            try { await _host.SaveHistoryAsync(records); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { Status = "This publish was not recorded for the next comparison: " + exception.Message; }
         }
     }
 
