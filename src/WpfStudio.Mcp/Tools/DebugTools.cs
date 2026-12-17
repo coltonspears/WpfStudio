@@ -33,6 +33,34 @@ public sealed record StudioBreakpoint(string Path, int Line, bool Enabled, strin
 
 public sealed record StudioEvaluation(string Value, string? Type, int Reference);
 
+/// <summary>A breakpoint to add, or the fields to change on the one already on that line.</summary>
+/// <param name="Enabled">Null leaves an existing breakpoint as it is; a new one is enabled.</param>
+/// <param name="Condition">Null leaves it as it is; empty removes it.</param>
+/// <param name="HitCount">Null leaves it as it is; empty removes it.</param>
+/// <param name="LogMessage">Null leaves it as it is; empty removes it.</param>
+public sealed record BreakpointChange(string Path, int Line, bool? Enabled = null, string? Condition = null, string? HitCount = null, string? LogMessage = null)
+{
+    /// <summary>
+    /// The breakpoint once this change is made to <paramref name="existing"/>, or a new one when there is none: what the
+    /// change leaves out stays as it was. Empty texts mean no condition, rule or message.
+    /// </summary>
+    public StudioBreakpoint AppliedTo(StudioBreakpoint? existing) => new(Path, Line, Enabled ?? existing?.Enabled ?? true, existing?.Status ?? "",
+        Condition ?? existing?.Condition ?? "", HitCount ?? existing?.HitCount ?? "", LogMessage ?? existing?.LogMessage ?? "", existing?.BoundLine, existing?.Hits ?? 0);
+}
+
+/// <param name="AlreadyThere">The line had a breakpoint before; only the fields given were changed.</param>
+public sealed record BreakpointSet(StudioBreakpoint Breakpoint, bool AlreadyThere);
+
+public enum DebugStopOutcome
+{
+    /// <summary>Nothing was being debugged.</summary>
+    NothingToStop,
+    /// <summary>The session and the program the debugger started are ended.</summary>
+    Ended,
+    /// <summary>The debugger let go of a process it was attached to, which keeps running.</summary>
+    Detached,
+}
+
 /// <summary>
 /// The IDE's debugger. Every member may be called from any thread. Members throw <see cref="InvalidOperationException"/>
 /// with a sentence for the model when the debugger is in no state to do what was asked.
@@ -43,18 +71,19 @@ public interface IDebugHost
     /// <summary>The members or elements of a value, by the reference a variable or an evaluation carried.</summary>
     Task<IReadOnlyList<StudioVariable>> GetVariablesAsync(int reference, int start, int count, CancellationToken cancellationToken);
     Task<IReadOnlyList<StudioBreakpoint>> GetBreakpointsAsync(CancellationToken cancellationToken);
-    /// <summary>Adds the breakpoint, or changes the one already on that line, and tells a running session.</summary>
-    Task<StudioBreakpoint> SetBreakpointAsync(StudioBreakpoint breakpoint, CancellationToken cancellationToken);
+    /// <summary>Adds the breakpoint, or changes only the given fields of the one already on that line, and tells a running session.</summary>
+    Task<BreakpointSet> SetBreakpointAsync(BreakpointChange change, CancellationToken cancellationToken);
     /// <summary>False when there was none on that line.</summary>
     Task<bool> RemoveBreakpointAsync(string path, int line, CancellationToken cancellationToken);
     Task ContinueAsync(CancellationToken cancellationToken);
     Task StepAsync(DebugStepKind kind, CancellationToken cancellationToken);
     Task PauseAsync(CancellationToken cancellationToken);
-    /// <summary>Ends the session and the program it started. False when nothing was being debugged.</summary>
-    Task<bool> StopAsync(CancellationToken cancellationToken);
+    /// <summary>Ends the session and the program it started, or detaches from a process it attached to, which keeps running.</summary>
+    Task<DebugStopOutcome> StopAsync(CancellationToken cancellationToken);
     Task<StudioEvaluation> EvaluateAsync(string expression, int frame, CancellationToken cancellationToken);
-    /// <summary>Saves, builds the startup project and starts it under the debugger; returns when it runs.</summary>
-    Task StartAsync(IProgress<StudioProgress> progress, CancellationToken cancellationToken);
+    /// <summary>Saves (when <paramref name="saveDocuments"/>), builds the startup project and starts it under the debugger; returns when it runs.</summary>
+    /// <param name="saveDocuments">The user lets tools save open documents; without it the start is refused while one has unsaved edits.</param>
+    Task StartAsync(bool saveDocuments, IProgress<StudioProgress> progress, CancellationToken cancellationToken);
     /// <summary>Returns when the program stopped or the session ended, or after <paramref name="wait"/>.</summary>
     Task WaitForStopAsync(TimeSpan wait, CancellationToken cancellationToken);
 }
@@ -81,6 +110,9 @@ public sealed record DebugVariables(IReadOnlyList<DebugVariableRow> Variables, i
 /// <param name="Hits">How often it was hit in this session.</param>
 public sealed record BreakpointRow(string Path, int Line, bool Enabled, string Status, string? Condition = null, string? HitCount = null, string? LogMessage = null, int? BoundLine = null, int? Hits = null);
 
+/// <param name="AlreadyThere">The line had a breakpoint before this call: only the fields passed were changed.</param>
+public sealed record BreakpointSetResult(BreakpointRow Breakpoint, bool AlreadyThere, string? Note = null);
+
 public sealed record BreakpointList(int Total, IReadOnlyList<BreakpointRow> Breakpoints, int? NextOffset = null, string? Note = null);
 
 public sealed record DebugValue(string Expression, string Value, string? Type = null, int? Reference = null, string? Note = null);
@@ -96,7 +128,7 @@ public sealed class DebugToolProvider(IDebugHost host, IStudioHost studio) : IMc
         The debugger is the IDE's own, for .NET 5 and later programs: what you set and step, the user sees in the editor and the Debugger pane.
         To look at a failure: debug_set_breakpoint where it starts, then debug_start (or ask the user to press F5 when you are not allowed to start programs, or to debug the failing test from the Tests pane). debug_start, debug_continue and debug_step return the state after a short wait; when it is still running, call debug_state later.
         When state is stopped: frames is the call stack with file and line, locals belong to the chosen frame, a variable with a reference opens with debug_variables, and debug_evaluate computes an expression in a frame. References and frames are valid only until the program runs again.
-        Leave the session as you found it: debug_stop a program you started, and remove the breakpoints you set.
+        Leave the session as you found it: debug_stop a program you started, and remove the breakpoints you set. A breakpoint that was already on a line is the user's: debug_set_breakpoint changes only what you pass on it, and debug_remove_breakpoint leaves it unless the user asked you to remove it.
         """;
 
     public IReadOnlyList<StudioMcpTool> CreateTools(StudioMcpOptions options) => StudioMcpTools.FromObject(new DebugTools(host, studio, options));
@@ -150,50 +182,67 @@ internal sealed class DebugTools(IDebugHost host, IStudioHost studio, StudioMcpO
 
     [McpServerTool(Name = "debug_set_breakpoint", Title = "Set or change a breakpoint", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
     [McpToolAccess(McpAccess.Control)]
-    [Description("Sets a breakpoint on a line of a C# file, or changes the one already there: the user sees it in the editor's margin, and a running session gets it at once. Optionally with a condition (a C# expression that must be true), a hit count rule, or a log message that makes it a tracepoint which writes to the debugger's output and does not stop. The result's status says, during a session, whether the debugger could place it. Set breakpoints before debug_start to stop where a failure begins.")]
-    public async Task<BreakpointRow> SetBreakpoint(
+    [Description("Sets a breakpoint on a line of a C# file: the user sees it in the editor's margin, and a running session gets it at once. When the line already has a breakpoint, only the fields you pass are changed, an empty text removes that field, and alreadyThere says so; such a breakpoint is usually the user's. Optionally with a condition (a C# expression that must be true), a hit count rule, or a log message that makes it a tracepoint which writes to the debugger's output and does not stop. The result's status says, during a session, whether the debugger could place it. Set breakpoints before debug_start to stop where a failure begins.")]
+    public async Task<BreakpointSetResult> SetBreakpoint(
         [Description("A .cs file: a full path, or one relative to the folder of the open solution.")] string path,
         [Description("1-based line with a statement on it.")] int line,
-        [Description("Stop only when this C# expression is true, such as order.Total > 100.")] string? condition = null,
-        [Description("Stop by number of hits: 5 (on the fifth), >=5 (from the fifth on) or %5 (every fifth).")] string? hitCount = null,
-        [Description("Do not stop: write this text to the debugger's output instead. Expressions in braces are evaluated, such as Total is {order.Total}.")] string? logMessage = null,
-        [Description("false keeps the breakpoint but turns it off.")] bool enabled = true,
+        [Description("Stop only when this C# expression is true, such as order.Total > 100. Omit to leave an existing condition; empty removes it.")] string? condition = null,
+        [Description("Stop by number of hits: 5 (on the fifth), >=5 (from the fifth on) or %5 (every fifth). Omit to leave an existing rule; empty removes it.")] string? hitCount = null,
+        [Description("Do not stop: write this text to the debugger's output instead. Expressions in braces are evaluated, such as Total is {order.Total}. Omit to leave an existing message; empty removes it.")] string? logMessage = null,
+        [Description("false keeps the breakpoint but turns it off. Omit to leave an existing breakpoint as it is; a new one is on.")] bool? enabled = null,
         CancellationToken cancellationToken = default)
     {
         if (line < 1) throw new McpException("line is 1-based.");
         string full = await ToolInput.FilePathAsync(studio, path, cancellationToken).ConfigureAwait(false);
         if (!full.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)) throw new McpException($"Breakpoints go in C# files, and {Path.GetFileName(full)} is not one.");
         if (!File.Exists(full)) throw new McpException($"There is no file at {full}.");
-        hitCount = Empty(hitCount)?.Trim();
-        if (hitCount is not null && !HitCondition.TryParse(hitCount, out _, out string? error)) throw new McpException($"hitCount '{hitCount}' is not understood. {error}");
-        var set = await host.SetBreakpointAsync(new(full, line, enabled, "", Empty(condition)?.Trim(), hitCount, Empty(logMessage)), cancellationToken).ConfigureAwait(false);
-        return Breakpoint(set);
+        hitCount = hitCount?.Trim();
+        if (!string.IsNullOrEmpty(hitCount) && !HitCondition.TryParse(hitCount, out _, out string? error)) throw new McpException($"hitCount '{hitCount}' is not understood. {error}");
+        var set = await host.SetBreakpointAsync(new(full, line, enabled, condition?.Trim(), hitCount, logMessage), cancellationToken).ConfigureAwait(false);
+        string key = Key(full, line);
+        if (!set.AlreadyThere) _added[key] = 0;
+        string? note = !set.AlreadyThere ? null
+            : _added.ContainsKey(key) ? "You had set this breakpoint before; only the fields you passed were changed."
+            : "A breakpoint was already on this line, set by the user: only the fields you passed were changed. debug_remove_breakpoint leaves it in place.";
+        return new(Breakpoint(set.Breakpoint), set.AlreadyThere, note);
     }
+
+    /// <summary>The breakpoints added through this server since it started; only these are removed without force.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _added = new(StringComparer.OrdinalIgnoreCase);
+
+    private static string Key(string path, int line) => Path.GetFullPath(path) + "|" + line;
 
     [McpServerTool(Name = "debug_remove_breakpoint", Title = "Remove a breakpoint", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
     [McpToolAccess(McpAccess.Control)]
-    [Description("Removes the breakpoint on a line, from the editor's margin and from a running session. Use it to take away the breakpoints you set once you are done; debug_breakpoints lists what is set. Leave the user's own breakpoints alone unless asked.")]
+    [Description("Removes a breakpoint you added with debug_set_breakpoint, from the editor's margin and from a running session. Use it to take away your breakpoints once you are done. Any other breakpoint is the user's and is refused, unless you pass force because the user asked you to remove it.")]
     public async Task<Done> RemoveBreakpoint(
         [Description("The file of the breakpoint: a full path, or one relative to the folder of the open solution.")] string path,
         [Description("Its 1-based line, as debug_breakpoints lists it.")] int line,
+        [Description("Remove it even though you did not add it. Only when the user asked for it.")] bool force = false,
         CancellationToken cancellationToken = default)
     {
         string full = await ToolInput.FilePathAsync(studio, path, cancellationToken).ConfigureAwait(false);
-        return new(await host.RemoveBreakpointAsync(full, line, cancellationToken).ConfigureAwait(false)
+        string key = Key(full, line);
+        if (!force && !_added.ContainsKey(key)
+            && (await host.GetBreakpointsAsync(cancellationToken).ConfigureAwait(false)).Any(b => b.Line == line && ToolInput.SamePath(b.Path, full)))
+            throw new McpException($"The breakpoint at {Path.GetFileName(full)} line {line} was not added by you, so it is the user's and was left in place. Pass force only when the user asked you to remove it.");
+        bool removed = await host.RemoveBreakpointAsync(full, line, cancellationToken).ConfigureAwait(false);
+        _added.TryRemove(key, out _);
+        return new(removed
             ? $"The breakpoint at {Path.GetFileName(full)} line {line} is removed."
             : $"There was no breakpoint at {Path.GetFileName(full)} line {line}. debug_breakpoints lists what is set.");
     }
 
     [McpServerTool(Name = "debug_start", Title = "Start the startup project under the debugger", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [McpToolAccess(McpAccess.Launch)]
-    [Description("Saves unsaved documents, builds the IDE's startup project and starts it under the debugger, with the breakpoints that are set. That runs the program as the user. It returns once the program runs, or has stopped at a breakpoint or an exception within waitMs, with the same result as debug_state. Refused while a program is already being debugged, while a build or test run is going on, and for .NET Framework projects, which the debugger cannot debug.")]
+    [Description("Builds the IDE's startup project and starts it under the debugger, with the breakpoints that are set. That runs the program as the user. It returns once the program runs, or has stopped at a breakpoint or an exception within waitMs, with the same result as debug_state. Unsaved documents are saved first when the user turned on 'Agents may save open documents'; otherwise the start is refused while a document has unsaved edits, naming them. Refused while a program is already being debugged, while a build or test run is going on, and for .NET Framework projects, which the debugger cannot debug.")]
     public async Task<DebugState> Start(
         [Description("After the start, wait up to this long for the program to stop at a breakpoint or an exception, 0 to 60000.")] int waitMs = 3000,
         IProgress<ProgressNotificationValue>? progress = null,
         CancellationToken cancellationToken = default)
     {
         Wait(waitMs);
-        await ToolInput.WithProgressAsync(async narration => { await host.StartAsync(narration, cancellationToken).ConfigureAwait(false); return true; }, progress, "Debug", cancellationToken).ConfigureAwait(false);
+        await ToolInput.WithProgressAsync(async narration => { await host.StartAsync(options.AllowSaveDocuments, narration, cancellationToken).ConfigureAwait(false); return true; }, progress, "Debug", cancellationToken).ConfigureAwait(false);
         return await AfterAsync(waitMs, cancellationToken).ConfigureAwait(false);
     }
 
@@ -233,9 +282,14 @@ internal sealed class DebugTools(IDebugHost host, IStudioHost studio, StudioMcpO
 
     [McpServerTool(Name = "debug_stop", Title = "Stop debugging", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
     [McpToolAccess(McpAccess.Control)]
-    [Description("Ends the debugging session. A program the debugger started is ended with it, and what it held in memory is lost; a process the user attached to is ended too, so ask before stopping a session you did not start. Breakpoints stay set. Use it when you are done with a program you started with debug_start.")]
+    [Description("Ends the debugging session. A program the debugger started is ended with it, and what it held in memory is lost, so ask before stopping a session you did not start. From a process the user attached to, the debugger detaches, and the process keeps running. Breakpoints stay set. Use it when you are done with a program you started with debug_start.")]
     public async Task<Done> Stop(CancellationToken cancellationToken) =>
-        new(await host.StopAsync(cancellationToken).ConfigureAwait(false) ? "The debugging session is ended." : "Nothing was being debugged.");
+        new(await host.StopAsync(cancellationToken).ConfigureAwait(false) switch
+        {
+            DebugStopOutcome.Ended => "The debugging session is ended, with the program it started.",
+            DebugStopOutcome.Detached => "The debugger detached from the process, which keeps running.",
+            _ => "Nothing was being debugged.",
+        });
 
     [McpServerTool(Name = "debug_evaluate", Title = "Evaluate an expression where the program stopped", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [McpToolAccess(McpAccess.Control)]

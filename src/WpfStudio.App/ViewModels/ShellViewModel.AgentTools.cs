@@ -21,6 +21,9 @@ public sealed partial class ShellViewModel : IAgentIdeShell
     private static readonly TimeSpan AgentPoll = TimeSpan.FromMilliseconds(250);
     private BuildReport? _agentLastBuild;
 
+    /// <summary>The open documents with unsaved edits, by path, or by name for one never saved.</summary>
+    private IReadOnlyList<string> UnsavedForAgent() => [.. Documents.Where(editor => editor.State.IsDirty).Select(editor => string.IsNullOrEmpty(editor.State.Path) ? editor.FileName : editor.State.Path)];
+
     private string BusyForAgent() => $"WpfStudio is busy ({Status}). One build, test run or launch runs at a time: wait for it to end (build_status says when), or call build_cancel.";
 
     // ------------------------------------------------------------------ Build
@@ -28,17 +31,20 @@ public sealed partial class ShellViewModel : IAgentIdeShell
     async Task<BuildReport> IAgentIdeShell.BuildForAgentAsync(BuildCall call, IProgress<StudioProgress> progress, CancellationToken token)
     {
         if (Workspace is not { } workspace) throw new InvalidOperationException(NoWorkspaceForAgent);
+        // Checked and saved without a pause in between, so that nothing the user types meanwhile is written unasked.
+        var unsaved = UnsavedForAgent();
+        DocumentSaving.Require(call.SaveDocuments, "build_run", unsaved);
         if (WorkspaceLifecycle.TryEnter(token) is not { } lease) throw new InvalidOperationException(BusyForAgent());
         var operation = call.Action switch { BuildAction.Rebuild => BuildOperation.Rebuild, BuildAction.Clean => BuildOperation.Clean, BuildAction.Restore => BuildOperation.Restore, _ => BuildOperation.Build };
         string path = call.ProjectPath ?? workspace.Path, configuration = call.Configuration ?? Configuration;
         var clock = Stopwatch.StartNew();
         BuildResult result;
         bool refreshModel;
-        // As the Build command does: the Output pane in front, emptied, and every unsaved document written first.
+        // As the Build command does: the Output pane in front, emptied, and every unsaved document written first when the user allowed it.
         ToolRequested?.Invoke(Workbenches.Output); Output = "";
         try
         {
-            if (!await DocumentSessions.SaveAllDocumentsAsync())
+            if (unsaved.Count > 0 && !await DocumentSessions.SaveAllDocumentsAsync())
                 throw new InvalidOperationException($"Nothing was built: a document could not be saved ({Status}). editor_state lists the documents with unsaved edits.");
             string label = call.ProjectPath is null ? operation.ToString() : $"{operation} {Path.GetFileNameWithoutExtension(path)}";
             Status = label + "…";
@@ -156,10 +162,12 @@ public sealed partial class ShellViewModel : IAgentIdeShell
         return new(tests, Tests.IsRunning, Tests.Status);
     }
 
-    async Task<StudioTestRun> IAgentIdeShell.RunTestsForAgentAsync(IReadOnlyList<StudioTestChoice> choices, bool failedOnly, IProgress<StudioProgress> progress, CancellationToken token)
+    async Task<StudioTestRun> IAgentIdeShell.RunTestsForAgentAsync(IReadOnlyList<StudioTestChoice> choices, bool failedOnly, bool saveDocuments, IProgress<StudioProgress> progress, CancellationToken token)
     {
         if (Workspace is null) throw new InvalidOperationException(NoWorkspaceForAgent);
         if (IsBusy) throw new InvalidOperationException(BusyForAgent());
+        // The run saves before it builds, without a pause after this check: with saving not allowed there is nothing left to save.
+        DocumentSaving.Require(saveDocuments, "tests_run", UnsavedForAgent());
         var clock = Stopwatch.StartNew();
         // The shell's status says what is being built, the pane's what the tests did so far.
         void Narrate(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -235,7 +243,7 @@ public sealed partial class ShellViewModel : IAgentIdeShell
     /// Works out a rename and, when asked to apply it, shows the user the IDE's own change review for it, at the symbol.
     /// Files the rename changed that had no unsaved edits before are saved, so that the agent reads them from disk.
     /// </summary>
-    async Task<CodeRename> IAgentIdeShell.RenameForAgentAsync(CodePosition position, string newName, bool apply, CancellationToken token)
+    async Task<CodeRename> IAgentIdeShell.RenameForAgentAsync(CodePosition position, string newName, bool apply, bool saveDocuments, CancellationToken token)
     {
         RequireLanguageServiceForAgent();
         if (XamlAnalysis.ProjectReloadRequired)
@@ -261,6 +269,7 @@ public sealed partial class ShellViewModel : IAgentIdeShell
         if (targets.Length == 0) return new([], result.Warnings, false);
         var before = targets.ToDictionary(d => d.Path, d => (Version: _store.Find(d.Path)?.Version, Dirty: _store.Find(d.Path)?.IsDirty ?? false), StringComparer.OrdinalIgnoreCase);
         await PreviewSymbolRenameAsync(active, result);
+        // The user accepted the edit: each file is saved on its own, whatever the agent does meanwhile, and every file is reported.
         var files = new List<CodeFileEdit>();
         bool applied = false;
         foreach (var target in targets)
@@ -270,28 +279,48 @@ public sealed partial class ShellViewModel : IAgentIdeShell
             bool changed = document is not null && (version is null ? document.IsDirty : document.Version != version);
             applied |= changed;
             bool saved = false;
-            if (changed && !dirty)
+            string? error = null;
+            if (changed && !dirty && saveDocuments)
             {
-                if (OpenEditor(target.Path) is { } open) saved = await DocumentSessions.SaveDocumentAsync(open);
-                else { await _store.SaveAsync(document!, cancellationToken: token); _store.Close(document!); saved = true; }
+                try
+                {
+                    if (OpenEditor(target.Path) is { } open) saved = await DocumentSessions.SaveDocumentAsync(open);
+                    else { await _store.SaveAsync(document!, cancellationToken: CancellationToken.None); _store.Close(document!); saved = true; }
+                    if (!saved) error = NullIfEmpty(Status) ?? "The IDE did not save it.";
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException) { error = ex.Message; }
             }
-            files.Add(new(target.Path, target.Edits.Count, target.Create, saved));
+            // A changed file left unsaved is shown in a tab, so that the user sees it and can save it.
+            if (changed && !saved && OpenEditor(target.Path) is null && _store.Find(target.Path) is { } kept) AddDocument(kept);
+            files.Add(new(target.Path, target.Edits.Count, target.Create, saved, error));
         }
         return new(files, result.Warnings, applied);
     }
 
-    async Task<CodeFormat> IAgentIdeShell.FormatForAgentAsync(string path, CancellationToken token)
+    async Task<CodeFormat> IAgentIdeShell.FormatForAgentAsync(string path, bool save, CancellationToken token)
     {
+        if (!IsXamlPath(path) && !_workspace.IsConnected)
+            return new(false, false, "the C# language service is not running, so C# files cannot be formatted. It starts when the solution has loaded; try again then.");
+        // The formatter works on the document in front. The one the user was in comes back to the front afterwards.
+        var previous = ActiveDocument;
         await OpenDocumentAsync(path);
         if (ActiveDocument is not { } editor || !IsPath(editor.State.Path, path)) throw new InvalidOperationException($"{Path.GetFileName(path)} could not be opened in the editor. {Status}");
-        if (editor.IsReadOnly) throw new InvalidOperationException($"{editor.FileName} is read-only in the editor.");
         bool wasDirty = editor.State.IsDirty;
         string text = editor.State.Content;
-        await FormatActiveDocumentAsync();
+        try
+        {
+            if (editor.IsReadOnly) throw new InvalidOperationException($"{editor.FileName} is read-only in the editor.");
+            Status = $"Formatting {editor.FileName}…";
+            await FormatActiveDocumentAsync();
+        }
+        finally { if (previous is not null && !ReferenceEquals(previous, editor) && Documents.Contains(previous)) ActiveDocument = previous; }
         token.ThrowIfCancellationRequested();
         bool changed = editor.State.Content != text;
+        // The formatter says in the status bar when it did not run, rather than throwing.
+        if (!changed && (Status.StartsWith("Formatting skipped", StringComparison.Ordinal) || Status.StartsWith("C# formatting is unavailable", StringComparison.Ordinal)
+            || Status.StartsWith("Format document is available", StringComparison.Ordinal))) return new(false, false, Status);
         bool saved = !editor.State.IsDirty;
-        if (changed && !wasDirty) saved = await DocumentSessions.SaveDocumentAsync(editor);
+        if (changed && !wasDirty && save) saved = await DocumentSessions.SaveDocumentAsync(editor);
         return new(changed, saved);
     }
 
@@ -437,14 +466,21 @@ public sealed partial class ShellViewModel : IAgentIdeShell
 
     private BreakpointViewModel? BreakpointAt(string path, int line) => Debugger.Breakpoints.FirstOrDefault(b => b.Line == line && IsPath(b.Path, path));
 
-    async Task<StudioBreakpoint> IAgentIdeShell.SetBreakpointForAgentAsync(StudioBreakpoint breakpoint)
+    async Task<BreakpointSet> IAgentIdeShell.SetBreakpointForAgentAsync(BreakpointChange change)
     {
-        if (BreakpointAt(breakpoint.Path, breakpoint.Line) is null) await Debugger.ToggleBreakpointAsync(breakpoint.Path, breakpoint.Line);
-        var set = BreakpointAt(breakpoint.Path, breakpoint.Line) ?? throw new InvalidOperationException("The breakpoint could not be set. " + Debugger.Error);
-        set.Condition = breakpoint.Condition ?? ""; set.HitCondition = breakpoint.HitCount ?? ""; set.LogMessage = breakpoint.LogMessage ?? ""; set.Enabled = breakpoint.Enabled;
+        var existing = BreakpointAt(change.Path, change.Line);
+        if (existing is null) await Debugger.ToggleBreakpointAsync(change.Path, change.Line);
+        var set = BreakpointAt(change.Path, change.Line) ?? throw new InvalidOperationException("The breakpoint could not be set. " + Debugger.Error);
+        // Only what the change names is touched: a breakpoint that was there keeps the rest as its owner left it.
+        var wanted = change.AppliedTo(existing is null ? null : Breakpoint(existing));
+        bool edited = false;
+        if (set.Condition != wanted.Condition) { set.Condition = wanted.Condition ?? ""; edited = true; }
+        if (set.HitCondition != wanted.HitCount) { set.HitCondition = wanted.HitCount ?? ""; edited = true; }
+        if (set.LogMessage != wanted.LogMessage) { set.LogMessage = wanted.LogMessage ?? ""; edited = true; }
+        if (set.Enabled != wanted.Enabled) { set.Enabled = wanted.Enabled; edited = true; }
         // Saves them and hands them to a running session, as the Debugger pane's Apply does.
-        await Debugger.ApplyBreakpointsCommand.ExecuteAsync(null);
-        return Breakpoint(set);
+        if (existing is null || edited) await Debugger.ApplyBreakpointsCommand.ExecuteAsync(null);
+        return new(Breakpoint(set), existing is not null);
     }
 
     async Task<bool> IAgentIdeShell.RemoveBreakpointForAgentAsync(string path, int line)
@@ -472,11 +508,13 @@ public sealed partial class ShellViewModel : IAgentIdeShell
         : !Debugger.IsStopped ? throw new InvalidOperationException($"The program is running, so it cannot {what}. debug_pause stops it, or debug_state says when it stopped.")
         : null;
 
-    async Task<bool> IAgentIdeShell.StopDebuggingForAgentAsync()
+    async Task<DebugStopOutcome> IAgentIdeShell.StopDebuggingForAgentAsync()
     {
-        if (!Debugger.IsActive) return false;
+        if (!Debugger.IsActive) return DebugStopOutcome.NothingToStop;
+        // A process the user attached to is theirs: the debugger lets go of it and it runs on.
+        if (Debugger.CanDetach) { await Debugger.DetachCommand.ExecuteAsync(null); return DebugStopOutcome.Detached; }
         await Debugger.StopCommand.ExecuteAsync(null);
-        return true;
+        return DebugStopOutcome.Ended;
     }
 
     async Task<StudioEvaluation> IAgentIdeShell.EvaluateForAgentAsync(string expression, int frame, CancellationToken token)
@@ -491,10 +529,11 @@ public sealed partial class ShellViewModel : IAgentIdeShell
         return type < 0 ? new(value, null, 0) : new(value[..type], value[(type + 3)..^1], 0);
     }
 
-    async Task IAgentIdeShell.StartDebuggingForAgentAsync(IProgress<StudioProgress> progress, CancellationToken token)
+    async Task IAgentIdeShell.StartDebuggingForAgentAsync(bool saveDocuments, IProgress<StudioProgress> progress, CancellationToken token)
     {
         if (Debugger.IsActive) throw new InvalidOperationException("A program is already being debugged. debug_state shows where it is; debug_stop ends it.");
         if (IsBusy) throw new InvalidOperationException(BusyForAgent());
+        DocumentSaving.Require(saveDocuments, "debug_start", UnsavedForAgent());
         if (StartupProject is not { } project) throw new InvalidOperationException("No startup project is chosen. Ask the user to pick one in the toolbar.");
         void Narrate(object? sender, System.ComponentModel.PropertyChangedEventArgs e) { if (e.PropertyName == nameof(Status)) progress.Report(new(Status)); }
         PropertyChanged += Narrate;

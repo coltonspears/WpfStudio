@@ -18,7 +18,7 @@ internal sealed class McpTestServer : IAsyncDisposable
     public string Directory { get; }
     public McpActivityLog Activity { get; }
 
-    public static async Task<McpTestServer> StartAsync(IEnumerable<IMcpToolProvider> providers, bool allowControl = true, bool allowLaunch = false, bool allowBuild = false)
+    public static async Task<McpTestServer> StartAsync(IEnumerable<IMcpToolProvider> providers, bool allowControl = true, bool allowLaunch = false, bool allowBuild = false, bool allowSave = false)
     {
         string directory = Path.Combine(Path.GetTempPath(), "wpfstudio-mcp-tests-" + Guid.NewGuid().ToString("N"));
         System.IO.Directory.CreateDirectory(directory);
@@ -26,7 +26,7 @@ internal sealed class McpTestServer : IAsyncDisposable
         // Another process can take a port between finding it free and listening on it; a second try settles that.
         for (int attempt = 0; ; attempt++)
         {
-            var options = new StudioMcpOptions { Port = FreePort(), Token = Token, Version = "1.2.3", AllowControl = allowControl, AllowLaunch = allowLaunch, AllowBuild = allowBuild, TraceDirectory = directory };
+            var options = new StudioMcpOptions { Port = FreePort(), Token = Token, Version = "1.2.3", AllowControl = allowControl, AllowLaunch = allowLaunch, AllowBuild = allowBuild, AllowSaveDocuments = allowSave, TraceDirectory = directory };
             try { return new(await StudioMcpServer.StartAsync(options, providers, activity), directory, activity); }
             catch (InvalidOperationException) when (attempt < 3) { }
         }

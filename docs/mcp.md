@@ -34,11 +34,19 @@ Tools are sorted into four levels, and a tool you have not allowed is not offere
 | Level | Default | What it covers |
 | --- | --- | --- |
 | **Read** | Always on while the server runs | List processes, read open traces and heap snapshots, see the open solution, search its declarations, read the Problems list, the tests and their results, the language service's answers, your open documents with their unsaved edits, the breakpoints and the debugger's state |
-| **Control the IDE** | On | Start and stop recordings, capture heap snapshots, open, close and export traces, show a file or a trace, save open documents, rename and format code, cancel a build or test run, set and remove breakpoints, and continue, step, pause, stop and evaluate in a program being debugged |
+| **Control the IDE** | On | Start and stop recordings, capture heap snapshots, open, close and export traces, show a file or a trace, rename and format code, cancel a build or test run, set breakpoints and remove the ones the agent set, and continue, step, pause, stop and evaluate in a program being debugged |
 | **Build and test** | Off | Build, rebuild, clean or restore the solution or a project, and run its tests. That runs the solution's build scripts and tests, which is your code |
 | **Start programs** | Off | Launch a program so that its startup is recorded, or build the startup project and start it under the debugger. That runs code as you |
 
 Build and test and Start programs need Control as well: they are greyed out on the page while it is off. Settings saved before the Build and test level existed load with it off.
+
+Beside the levels, one more setting, **Agents may save open documents**, decides whether a tool may write the editor's unsaved edits to disk. It is off by default, and settings saved before it existed load with it off. Saving replaces what was on disk with text you may not have meant to keep, so while it is off:
+
+- `editor_save_all` is refused and says which setting to turn on.
+- `build_run`, `tests_run` and `debug_start` run when nothing is unsaved, and otherwise are refused, naming the unsaved documents and the setting. They do not build what is on disk while the editor holds newer text.
+- `code_format` and `code_rename` make their change in the editor and leave it unsaved, and say so.
+
+With it on, these tools save as the IDE's own commands do: a file that already had unsaved edits before a rename or a format is still left unsaved.
 
 **Recent activity** at the foot of the page lists the last 200 calls: the tool, the client that called it, how long it took and the error it got, if any.
 
@@ -76,7 +84,7 @@ Build and test and Start programs need Control as well: they are greyed out on t
 
 | Tool | Level | What it does |
 | --- | --- | --- |
-| `build_run` | Build and test | Build, rebuild, clean or restore the solution or one project (by name or path) in a configuration, through the IDE: unsaved documents are saved first, Output and Problems show it, and it is refused, not queued, while another build, test run or launch is going on. Returns success, exit code, duration, the error and warning counts and up to 200 diagnostics, errors first. Reports progress; cancelling the call cancels the build |
+| `build_run` | Build and test | Build, rebuild, clean or restore the solution or one project (by name or path) in a configuration, through the IDE: unsaved documents are saved first when **Agents may save open documents** is on, and otherwise the build is refused while one is unsaved; Output and Problems show it, and it is refused, not queued, while another build, test run or launch is going on. Returns success, exit code, duration, the error and warning counts and up to 200 diagnostics, errors first. Reports progress; cancelling the call cancels the build |
 | `build_cancel` | Control | Cancel whatever build, test run or launch is going on, as the IDE's Cancel button does |
 | `build_status` | Read | Whether the IDE is busy and with what, the configurations and the selected one, and how the last `build_run` ended |
 
@@ -107,8 +115,8 @@ Every tool here takes a place (path, line and column, all 1-based) or a `symbol`
 | `code_references` | Read | Every use of a symbol across C# and XAML, grouped by file with the line's text, paged. Exact: namesakes are not included |
 | `code_implementations` | Read | What implements an interface or member, or overrides a virtual one |
 | `code_symbol_info` | Read | The signature and documentation the editor's hover shows, also for framework and package symbols |
-| `code_rename` | Control | Rename a symbol and every use, XAML bindings and event handlers included. Without `apply` it returns the plan: files, edit counts and warnings. With `apply` the IDE shows you its change review, as for its own rename, and the call waits for your answer; once you accept, the changed files are saved, except those that already had unsaved edits, and **Undo last workspace edit** takes the whole rename back |
-| `code_format` | Control | Format a C# or XAML file as **Format document** does, in the editor where you see it, and save it unless it already had unsaved edits |
+| `code_rename` | Control | Rename a symbol and every use, XAML bindings and event handlers included. Without `apply` it returns the plan: files, edit counts and warnings. With `apply` the IDE shows you its change review, as for its own rename, and the call waits for your answer; once you accept, the changed files are saved when **Agents may save open documents** is on, except those that already had unsaved edits, and otherwise left unsaved in tabs. The result lists every file with whether it was saved and why a save failed, and a save goes on even if the agent cancels the call. **Undo last workspace edit** takes the whole rename back |
+| `code_format` | Control | Format a C# or XAML file as **Format document** does, in the editor where you see it, then bring back the document you were in. It is saved only when **Agents may save open documents** is on and it had no unsaved edits. When formatting cannot run, such as while the language service is not running, the call fails and says why |
 
 The rename asks you rather than applying directly. A rename touches files across the solution, including XAML the agent may never have read, and the review is the IDE's own: it shows each change, refuses when a file changed in the meantime, and keeps the whole edit undoable. An agent that only wants to know what a rename would do asks for the plan, which changes nothing.
 
@@ -118,7 +126,7 @@ The rename asks you rather than applying directly. A rename touches files across
 | --- | --- | --- |
 | `editor_state` | Read | The open documents and which have unsaved edits or changed on disk, the one in front, the caret and the selection with its text |
 | `editor_read` | Read | A file's text as the editor has it, unsaved edits included, or from disk when it is not open; a line range; at most 2,000 lines or 100,000 characters per call, with the line to go on from |
-| `editor_save_all` | Control | Save every document with unsaved edits, as **Save all** does, and say which were written |
+| `editor_save_all` | Control | Save every document with unsaved edits, as **Save all** does, and say which were written. Only with **Agents may save open documents** on |
 
 ### Debugger
 
@@ -129,17 +137,17 @@ The debugger is the IDE's own, for .NET 5 and later. What the tools set and step
 | `debug_state` | Read | Not running, running or stopped; when stopped, why, the exception, the thread, the call stack with files and lines, and one frame's locals, one level deep |
 | `debug_variables` | Read | The members of a local, by the reference `debug_state` gave, paged |
 | `debug_breakpoints` | Read | The breakpoints, yours and the agent's, with condition, hit count rule, tracepoint message, whether the debugger placed them and how often they were hit |
-| `debug_set_breakpoint` / `debug_remove_breakpoint` | Control | Set or change a breakpoint on a line of a C# file, with a condition, a hit count rule (`5`, `>=5`, `%5`) or a log message; remove one |
+| `debug_set_breakpoint` / `debug_remove_breakpoint` | Control | Set a breakpoint on a line of a C# file, with a condition, a hit count rule (`5`, `>=5`, `%5`) or a log message. On a line that already has one, only the fields the agent passes change, and the result says the breakpoint was already there. The agent removes only breakpoints it set through the server since it started; any other is refused unless the agent passes `force`, which its instructions keep for when you asked |
 | `debug_continue` / `debug_step` / `debug_pause` | Control | Run on, step over, into or out, or pause, then return where the program stands after a short wait |
 | `debug_evaluate` | Control | Evaluate a C# expression in a frame of the stopped program. It runs in your program, so a call has its side effects there |
-| `debug_stop` | Control | End the session, and the program the debugger started |
-| `debug_start` | Start programs | Save, build the startup project and start it under the debugger, as F5 does, and return once it runs or has stopped |
+| `debug_stop` | Control | End the session, and the program the debugger started. From a process you attached to, the debugger detaches, and the process runs on |
+| `debug_start` | Start programs | Build the startup project and start it under the debugger, as F5 does, and return once it runs or has stopped. It saves first when **Agents may save open documents** is on, and is refused while a document is unsaved otherwise |
 
 ### The loop an agent follows
 
 The server's instructions tell a model how these fit together:
 
-1. `editor_state` first when you are working in the IDE: a document with unsaved edits is read with `editor_read`, and `editor_save_all` writes it before the agent changes that file.
+1. `editor_state` first when you are working in the IDE: a document with unsaved edits is read with `editor_read`, and the agent asks you to save it before it changes that file, or calls `editor_save_all` when you allowed it to save.
 2. After an edit, `problems_list` or `code_diagnostics` say whether the code compiles, without a build.
 3. `build_run` builds for real, and `tests_run` runs the tests; `tests_results` has the failures in full.
 4. For a failure the code does not explain: `debug_set_breakpoint`, `debug_start`, then `debug_state` and `debug_evaluate` where it stops.
@@ -180,7 +188,7 @@ The server lets a program act inside your IDE, so it is built to refuse everythi
 - **No requests from web pages.** A request whose `Host` or `Origin` header does not name this machine gets 403. That closes DNS rebinding, where a web page reaches a local server through a name that resolves to `127.0.0.1`.
 - **A token on every request.** 256 random bits, compared in constant time; a request without it gets 401. Loopback is shared by every program and every user of the machine, and the token is what tells yours apart. It is stored protected for your Windows account (DPAPI) in `mcp.json` in WpfStudio's data folder. **Replace…** makes a new one and cuts off every client that has the old one.
 - **Least privilege.** The four levels above. Building and testing, and starting programs, are off unless you allow them, and a tool that needs them says so instead of failing vaguely.
-- **Files.** Recordings and exports are written to WpfStudio's trace folder and nowhere else; an export takes a file name, not a path. `trace_open` and `memory_capture` read a file you name by full path. The build, problems, tests, code, editor and debugger tools take only paths inside the folder of the open solution, and refuse any other.
+- **Files.** Recordings and exports are written to WpfStudio's trace folder and nowhere else; an export takes a file name, not a path. `trace_open` and `memory_capture` read a file you name by full path. The build, problems, tests, code, editor and debugger tools take only paths inside the folder of the open solution, and refuse any other, including a path through a link or junction that leads out of the folder.
 - **Nothing is hidden.** Recent activity shows what was called.
 
 What it does not protect against:

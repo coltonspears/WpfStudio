@@ -36,7 +36,29 @@ internal static class ToolInput
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { throw new McpException($"'{path}' is not a valid file path."); }
         if (!IsAtOrUnder(full, Path.GetFullPath(folder)))
             throw new McpException($"{full} is outside the folder of the open solution ({folder}). These tools work on the solution's own files only.");
+        // A link or junction inside the folder can lead out of it: what counts is where the path ends up.
+        string target, resolvedFolder;
+        try { target = WithLinksResolved(full); resolvedFolder = WithLinksResolved(Path.GetFullPath(folder)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { throw new McpException($"{full} could not be followed to the file it stands for: {ex.Message}"); }
+        if (!IsAtOrUnder(target, resolvedFolder))
+            throw new McpException($"{full} is a link that leads to {target}, outside the folder of the open solution ({folder}). These tools work on the solution's own files only.");
         return full;
+    }
+
+    /// <summary>The path with every symbolic link or junction on the way replaced by its final target.</summary>
+    /// <exception cref="IOException">A link could not be followed, such as one that leads in a circle.</exception>
+    internal static string WithLinksResolved(string full)
+    {
+        string root = Path.GetPathRoot(full) ?? "";
+        string current = root;
+        foreach (string part in full[root.Length..].Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries))
+        {
+            string next = Path.Combine(current, part);
+            FileSystemInfo info = Directory.Exists(next) ? new DirectoryInfo(next) : new FileInfo(next);
+            if (info.LinkTarget is not null && info.ResolveLinkTarget(returnFinalTarget: true) is { } linked) next = Path.GetFullPath(linked.FullName);
+            current = next;
+        }
+        return current;
     }
 
     /// <summary>A project of the open workspace by its name, its file name or its path.</summary>

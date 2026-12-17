@@ -32,6 +32,11 @@ public sealed record StudioMcpOptions
     public bool AllowBuild { get; init; }
     /// <summary>Off unless the user turned it on: an agent that can start programs can run anything the user can.</summary>
     public bool AllowLaunch { get; init; }
+    /// <summary>
+    /// Off unless the user turned it on: whether a tool may write the editor's unsaved text to disk, which replaces what was
+    /// saved before. Without it, tools that need saved files refuse while a document has unsaved edits, and name them.
+    /// </summary>
+    public bool AllowSaveDocuments { get; init; }
     /// <summary>Where recordings and exports are written. Tools write nowhere else.</summary>
     public required string TraceDirectory { get; init; }
 

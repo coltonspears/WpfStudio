@@ -9,7 +9,8 @@ public enum BuildAction { Build, Rebuild, Clean, Restore }
 
 /// <param name="ProjectPath">The project to build, or null for the whole solution.</param>
 /// <param name="Configuration">One of the IDE's configurations, or null for the one selected there.</param>
-public sealed record BuildCall(BuildAction Action, string? ProjectPath, string? Configuration);
+/// <param name="SaveDocuments">The user lets tools save open documents; without it the build is refused while one has unsaved edits.</param>
+public sealed record BuildCall(BuildAction Action, string? ProjectPath, string? Configuration, bool SaveDocuments = false);
 
 /// <summary>How a build ended, with everything it reported.</summary>
 /// <param name="Target">The solution or project file that was built.</param>
@@ -62,7 +63,7 @@ public sealed class BuildToolProvider(IBuildHost host, IStudioHost studio) : IMc
     public string Instructions =>
         """
         You edit files with your own tools; WpfStudio reads them from disk and analyses them as you go. The loop for a change:
-        1. editor_state first when the user is working in the IDE: a file listed there as dirty has edits that are not on disk yet. editor_read shows them; editor_save_all writes them, so that you and the build see the same text.
+        1. editor_state first when the user is working in the IDE: a file listed there as dirty has edits that are not on disk yet. editor_read shows them. Only the user saves them, unless they turned on 'Agents may save open documents' (Settings > Agents (MCP)): then editor_save_all writes them, and build_run, tests_run and debug_start save first. Without it those refuse while a document has unsaved edits, and name them.
         2. After editing, problems_list (or code_diagnostics for one file) says whether the code compiles, without building. It is the fast check: use it after every edit.
         3. build_run builds for real, through the IDE, and returns the errors and warnings. tests_run then runs the tests; tests_results has the failures in full.
         4. For a failure you cannot explain from the code: debug_set_breakpoint, debug_start, then debug_state and debug_evaluate where it stops.
@@ -79,7 +80,7 @@ internal sealed class BuildTools(IBuildHost host, IStudioHost studio, StudioMcpO
 
     [McpServerTool(Name = "build_run", Title = "Build the solution or a project", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [McpToolAccess(McpAccess.Build)]
-    [Description("Builds the open solution, or one project, through the IDE and waits for the end: the user sees the build in the Output and Problems panes. Returns whether it succeeded, the exit code, the duration, and the errors and warnings with file, line and column, errors first. Unsaved editor documents are saved first, as for the user's own build. It is refused, not queued, while another build, test run or launch is running; build_status says what is. Cancelling the call cancels the build. Use problems_list for a quick check after an edit and this when you need the real build; tests_run builds what it needs by itself.")]
+    [Description("Builds the open solution, or one project, through the IDE and waits for the end: the user sees the build in the Output and Problems panes. Returns whether it succeeded, the exit code, the duration, and the errors and warnings with file, line and column, errors first. When the user turned on 'Agents may save open documents', unsaved editor documents are saved first, as for the user's own build; otherwise the build is refused while a document has unsaved edits, and the refusal names them. It is refused, not queued, while another build, test run or launch is running; build_status says what is. Cancelling the call cancels the build. Use problems_list for a quick check after an edit and this when you need the real build; tests_run builds what it needs by itself.")]
     public async Task<BuildOutcome> Run(
         [Description("A project to build instead of the whole solution: its name or its path, from studio_get_workspace.")] string? project = null,
         [Description("build, rebuild (clean, then build), clean or restore (NuGet packages).")] BuildAction operation = BuildAction.Build,
@@ -96,7 +97,7 @@ internal sealed class BuildTools(IBuildHost host, IStudioHost studio, StudioMcpO
             configuration = known.FirstOrDefault(c => c.Equals(configuration.Trim(), StringComparison.OrdinalIgnoreCase))
                 ?? throw new McpException($"The solution has no configuration '{configuration.Trim()}'. It has: {string.Join(", ", known)}.");
         }
-        var report = await ToolInput.WithProgressAsync(narration => host.RunAsync(new(operation, projectPath, configuration), narration, cancellationToken),
+        var report = await ToolInput.WithProgressAsync(narration => host.RunAsync(new(operation, projectPath, configuration, options.AllowSaveDocuments), narration, cancellationToken),
             progress, Name(operation), cancellationToken).ConfigureAwait(false);
         return Outcome(report, Math.Clamp(maxDiagnostics, 1, MostDiagnostics));
     }

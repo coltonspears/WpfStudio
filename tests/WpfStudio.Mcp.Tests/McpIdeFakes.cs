@@ -75,9 +75,13 @@ internal sealed class FakeIde : IStudioHost, IBuildHost, IProblemsHost, ITestsHo
     public Func<BuildCall, IProgress<StudioProgress>, CancellationToken, Task<BuildReport>> Build { get; set; } = (call, _, _) =>
         Task.FromResult(new BuildReport(call.Action, call.ProjectPath ?? "Shop.sln", call.Configuration ?? "Debug", true, false, 0, TimeSpan.FromSeconds(1.234), DateTimeOffset.Now, []));
 
+    /// <summary>The documents the fake editor holds unsaved; build, test and debug starts refuse over them unless saving is allowed.</summary>
+    public List<string> Unsaved { get; } = [];
+
     Task<BuildReport> IBuildHost.RunAsync(BuildCall call, IProgress<StudioProgress> progress, CancellationToken cancellationToken)
     {
         Note($"build {call.Action} {call.ProjectPath} {call.Configuration}");
+        DocumentSaving.Require(call.SaveDocuments, "build_run", Unsaved);
         return Build(call, progress, cancellationToken);
     }
     Task<bool> IBuildHost.CancelAsync(CancellationToken cancellationToken) { Note("build cancel"); return Task.FromResult(Activity.Running); }
@@ -101,8 +105,9 @@ internal sealed class FakeIde : IStudioHost, IBuildHost, IProblemsHost, ITestsHo
             outcome is StudioTestOutcome.NotRun or StudioTestOutcome.Running ? [] : [new("", outcome, TimeSpan.FromMilliseconds(ms), message, stack, output)]);
 
     Task<StudioTestCatalog> ITestsHost.GetTestsAsync(CancellationToken cancellationToken) => Task.FromResult(Tests);
-    Task<StudioTestRun> ITestsHost.RunAsync(IReadOnlyList<StudioTestChoice> choices, bool failedOnly, IProgress<StudioProgress> progress, CancellationToken cancellationToken)
+    Task<StudioTestRun> ITestsHost.RunAsync(IReadOnlyList<StudioTestChoice> choices, bool failedOnly, bool saveDocuments, IProgress<StudioProgress> progress, CancellationToken cancellationToken)
     {
+        DocumentSaving.Require(saveDocuments, "tests_run", Unsaved);
         Note("tests run " + string.Join(" | ", choices.Select(c => $"{(c.ProjectPath is null ? "*" : Path.GetFileNameWithoutExtension(c.ProjectPath))}:{c.ClassName ?? "*"}:{c.Method ?? "*"}")) + (failedOnly ? " failed only" : ""));
         return Run is null
             ? Task.FromResult(new StudioTestRun(true, "1 of 3 tests failed", TimeSpan.FromSeconds(2.5), [.. Tests.Tests.Where(t => t.Results.Count > 0)], []))
@@ -134,12 +139,12 @@ internal sealed class FakeIde : IStudioHost, IBuildHost, IProblemsHost, ITestsHo
     Task<SymbolReferenceResult> ICodeHost.FindReferencesAsync(CodePosition position, CancellationToken cancellationToken) { Note($"references {position.Path}:{position.Line}:{position.Column}"); return Task.FromResult(References); }
     Task<IReadOnlyList<SourceLocation>> ICodeHost.FindImplementationsAsync(CodePosition position, CancellationToken cancellationToken) { Note($"implementations {position.Path}:{position.Line}:{position.Column}"); return Task.FromResult(Implementations); }
     Task<QuickInfoResult?> ICodeHost.GetSymbolInfoAsync(CodePosition position, CancellationToken cancellationToken) { Note($"info {position.Path}:{position.Line}:{position.Column}"); return Task.FromResult(QuickInfo); }
-    Task<CodeRename> ICodeHost.RenameAsync(CodePosition position, string newName, bool apply, CancellationToken cancellationToken)
+    Task<CodeRename> ICodeHost.RenameAsync(CodePosition position, string newName, bool apply, bool saveDocuments, CancellationToken cancellationToken)
     {
-        Note($"rename {position.Path}:{position.Line}:{position.Column} to {newName}{(apply ? " apply" : "")}");
+        Note($"rename {position.Path}:{position.Line}:{position.Column} to {newName}{(apply ? " apply" : "")}{(saveDocuments ? " save" : "")}");
         return Task.FromResult(Rename with { Applied = apply });
     }
-    Task<CodeFormat> ICodeHost.FormatAsync(string path, CancellationToken cancellationToken) { Note("format " + path); return Task.FromResult(Format); }
+    Task<CodeFormat> ICodeHost.FormatAsync(string path, bool save, CancellationToken cancellationToken) { Note("format " + path + (save ? " save" : "")); return Task.FromResult(Format with { Saved = Format.Saved && save }); }
 
     // ------------------------------------------------------------------ Editor
 
@@ -178,24 +183,28 @@ internal sealed class FakeIde : IStudioHost, IBuildHost, IProblemsHost, ITestsHo
         Members.TryGetValue(reference, out var members) ? Task.FromResult<IReadOnlyList<StudioVariable>>([.. members.Skip(start).Take(count)])
             : throw new InvalidOperationException("That reference is no longer valid: the program has run since. Read debug_state again.");
     Task<IReadOnlyList<StudioBreakpoint>> IDebugHost.GetBreakpointsAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<StudioBreakpoint>>([.. Breakpoints]);
-    Task<StudioBreakpoint> IDebugHost.SetBreakpointAsync(StudioBreakpoint breakpoint, CancellationToken cancellationToken)
+    Task<BreakpointSet> IDebugHost.SetBreakpointAsync(BreakpointChange change, CancellationToken cancellationToken)
     {
-        Note($"breakpoint {breakpoint.Path}:{breakpoint.Line} if {breakpoint.Condition} hits {breakpoint.HitCount} log {breakpoint.LogMessage} enabled {breakpoint.Enabled}");
-        Breakpoints.RemoveAll(b => b.Path == breakpoint.Path && b.Line == breakpoint.Line);
-        var set = breakpoint with { Status = Debug.State == DebugRunState.NotRunning ? "Pending" : "Bound", BoundLine = breakpoint.Line + 1 };
+        Note($"breakpoint {change.Path}:{change.Line} if {change.Condition} hits {change.HitCount} log {change.LogMessage} enabled {change.Enabled}");
+        var existing = Breakpoints.FirstOrDefault(b => b.Path == change.Path && b.Line == change.Line);
+        Breakpoints.RemoveAll(b => b.Path == change.Path && b.Line == change.Line);
+        var set = change.AppliedTo(existing) with { Status = Debug.State == DebugRunState.NotRunning ? "Pending" : "Bound", BoundLine = change.Line + 1 };
         Breakpoints.Add(set);
-        return Task.FromResult(set);
+        return Task.FromResult(new BreakpointSet(set, existing is not null));
     }
     Task<bool> IDebugHost.RemoveBreakpointAsync(string path, int line, CancellationToken cancellationToken) => Task.FromResult(Breakpoints.RemoveAll(b => b.Path == path && b.Line == line) > 0);
     Task IDebugHost.ContinueAsync(CancellationToken cancellationToken) => Move("debug continue");
     Task IDebugHost.StepAsync(DebugStepKind kind, CancellationToken cancellationToken) => Move("debug step " + kind);
     Task IDebugHost.PauseAsync(CancellationToken cancellationToken) => Move("debug pause");
-    Task<bool> IDebugHost.StopAsync(CancellationToken cancellationToken)
+    /// <summary>The session is attached to a process rather than started by the debugger.</summary>
+    public bool Attached { get; set; }
+
+    Task<DebugStopOutcome> IDebugHost.StopAsync(CancellationToken cancellationToken)
     {
         Note("debug stop");
         bool was = Debug.State != DebugRunState.NotRunning;
         Debug = new(DebugRunState.NotRunning, "Session ended");
-        return Task.FromResult(was);
+        return Task.FromResult(!was ? DebugStopOutcome.NothingToStop : Attached ? DebugStopOutcome.Detached : DebugStopOutcome.Ended);
     }
     Task<StudioEvaluation> IDebugHost.EvaluateAsync(string expression, int frame, CancellationToken cancellationToken)
     {
@@ -203,8 +212,9 @@ internal sealed class FakeIde : IStudioHost, IBuildHost, IProblemsHost, ITestsHo
         if (Debug.State != DebugRunState.Stopped) throw new InvalidOperationException("The program is not stopped, so nothing can be evaluated. debug_pause stops it.");
         return Task.FromResult(new StudioEvaluation(expression == "cart" ? "{Shop.Cart}" : "42", expression == "cart" ? "Shop.Cart" : "int", expression == "cart" ? 7 : 0));
     }
-    async Task IDebugHost.StartAsync(IProgress<StudioProgress> progress, CancellationToken cancellationToken)
+    async Task IDebugHost.StartAsync(bool saveDocuments, IProgress<StudioProgress> progress, CancellationToken cancellationToken)
     {
+        DocumentSaving.Require(saveDocuments, "debug_start", Unsaved);
         if (Debug.State != DebugRunState.NotRunning) throw new InvalidOperationException("A program is already being debugged. debug_stop ends it.");
         if (Start is not null) await Start(progress, cancellationToken);
         await Move("debug start");

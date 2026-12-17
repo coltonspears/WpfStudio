@@ -63,16 +63,20 @@ public sealed class AgentIdeShellTests
         string file = await context.CreateFileAsync("Program.cs", "class Program\n{\n    static void Main() { }\n}\n");
         await context.Shell.OpenDocumentAsync(file);
 
-        var set = await debug.SetBreakpointAsync(new(file, 3, true, "", "args.Length > 0", ">=2", null), default);
-        Assert.Equal((file, 3, "args.Length > 0", ">=2"), (set.Path, set.Line, set.Condition, set.HitCount));
+        var set = await debug.SetBreakpointAsync(new(file, 3, Condition: "args.Length > 0", HitCount: ">=2"), default);
+        Assert.False(set.AlreadyThere);
+        Assert.Equal((file, 3, "args.Length > 0", ">=2", true), (set.Breakpoint.Path, set.Breakpoint.Line, set.Breakpoint.Condition, set.Breakpoint.HitCount, set.Breakpoint.Enabled));
         var breakpoint = Assert.Single(context.Shell.Debugger.Breakpoints);
         Assert.Equal(("args.Length > 0", ">=2", ""), (breakpoint.Condition, breakpoint.HitCondition, breakpoint.LogMessage));
         Assert.Equal([3], context.Shell.ActiveDocument!.BreakpointLines);
 
-        // Setting it again changes the one that is there.
-        await debug.SetBreakpointAsync(new(file, 3, false, "", null, null, "hit {args.Length}"), default);
+        // Setting it again changes only what is named, and says it was there.
+        var again = await debug.SetBreakpointAsync(new(file, 3, LogMessage: "hit {args.Length}"), default);
+        Assert.True(again.AlreadyThere);
         Assert.Same(breakpoint, Assert.Single(context.Shell.Debugger.Breakpoints));
-        Assert.Equal((false, "", "hit {args.Length}"), (breakpoint.Enabled, breakpoint.Condition, breakpoint.LogMessage));
+        Assert.Equal((true, "args.Length > 0", ">=2", "hit {args.Length}"), (breakpoint.Enabled, breakpoint.Condition, breakpoint.HitCondition, breakpoint.LogMessage));
+        await debug.SetBreakpointAsync(new(file, 3, Enabled: false, Condition: ""), default);
+        Assert.Equal((false, "", ">=2", "hit {args.Length}"), (breakpoint.Enabled, breakpoint.Condition, breakpoint.HitCondition, breakpoint.LogMessage));
         Assert.Single(await debug.GetBreakpointsAsync(default));
 
         Assert.True(await debug.RemoveBreakpointAsync(file, 3, default));
@@ -85,6 +89,23 @@ public sealed class AgentIdeShellTests
     }
 
     [Fact]
+    public async Task UnsavedEditsAreNotWrittenWhenSavingIsNotAllowed()
+    {
+        await using var context = Context();
+        IDebugHost debug = Host(context);
+        const string OnDisk = "class Program\n{\n    static void Main() { }\n}\n";
+        string file = await context.CreateFileAsync("Program.cs", OnDisk);
+        await context.Shell.OpenDocumentAsync(file);
+        context.Shell.ActiveDocument!.State.Content = "class Program\n{\n    static void Main() { throw null; }\n}\n";
+
+        string refused = (await Assert.ThrowsAsync<InvalidOperationException>(() => debug.StartAsync(false, new Progress<StudioProgress>(), default))).Message;
+        Assert.Contains(file, refused);
+        Assert.Contains(DocumentSaving.Setting, refused);
+        Assert.Equal(OnDisk, await File.ReadAllTextAsync(file));
+        Assert.True(context.Shell.ActiveDocument!.State.IsDirty);
+    }
+
+    [Fact]
     public async Task WithoutASolutionBuildingAndTestingSayWhatIsMissing()
     {
         await using var context = Context();
@@ -94,7 +115,7 @@ public sealed class AgentIdeShellTests
         Assert.Equal(context.Shell.Configuration, activity.Configuration);
         Assert.Null(activity.Last);
         Assert.Contains("No solution", (await Assert.ThrowsAsync<InvalidOperationException>(() => ((IBuildHost)host).RunAsync(new(BuildAction.Build, null, null), new Progress<StudioProgress>(), default))).Message);
-        Assert.Contains("No solution", (await Assert.ThrowsAsync<InvalidOperationException>(() => ((ITestsHost)host).RunAsync([new()], false, new Progress<StudioProgress>(), default))).Message);
+        Assert.Contains("No solution", (await Assert.ThrowsAsync<InvalidOperationException>(() => ((ITestsHost)host).RunAsync([new()], false, false, new Progress<StudioProgress>(), default))).Message);
         Assert.False(await ((IBuildHost)host).CancelAsync(default));
         var problems = await ((IProblemsHost)host).GetProblemsAsync(TimeSpan.Zero, default);
         Assert.True(problems.AnalysisComplete);

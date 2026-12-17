@@ -9,15 +9,17 @@ namespace WpfStudio.Mcp.Tools;
 /// <summary>A place in a file where a symbol's name is written. Line and column are 1-based.</summary>
 public sealed record CodePosition(string Path, int Line, int Column);
 
-/// <param name="Saved">The file on disk has the change. False when the change is only in the editor, as for a file that already had unsaved edits.</param>
-public sealed record CodeFileEdit(string Path, int Edits, bool Created = false, bool Saved = false);
+/// <param name="Saved">The file on disk has the change. False when the change is only in the editor: the file already had unsaved edits, saving is not allowed, or the save failed.</param>
+/// <param name="SaveError">Why saving this file failed, when it did.</param>
+public sealed record CodeFileEdit(string Path, int Edits, bool Created = false, bool Saved = false, string? SaveError = null);
 
 /// <summary>What a rename changes, and whether it was done.</summary>
 public sealed record CodeRename(IReadOnlyList<CodeFileEdit> Files, IReadOnlyList<string> Warnings, bool Applied);
 
 /// <param name="Changed">Formatting changed the text.</param>
 /// <param name="Saved">The file on disk has the formatted text.</param>
-public sealed record CodeFormat(bool Changed, bool Saved);
+/// <param name="NotFormatted">Why formatting could not run, when it could not. Changed is then false and means nothing.</param>
+public sealed record CodeFormat(bool Changed, bool Saved, string? NotFormatted = null);
 
 /// <summary>
 /// The language service as the IDE's editor uses it. A position is in the text the IDE has: the editor's for an open
@@ -34,8 +36,10 @@ public interface ICodeHost
     Task<IReadOnlyList<SourceLocation>> FindImplementationsAsync(CodePosition position, CancellationToken cancellationToken);
     Task<QuickInfoResult?> GetSymbolInfoAsync(CodePosition position, CancellationToken cancellationToken);
     /// <summary>Works out a rename and, when <paramref name="apply"/>, makes it the way the IDE's own rename does.</summary>
-    Task<CodeRename> RenameAsync(CodePosition position, string newName, bool apply, CancellationToken cancellationToken);
-    Task<CodeFormat> FormatAsync(string path, CancellationToken cancellationToken);
+    /// <param name="saveDocuments">The user lets tools save open documents: changed files that had no unsaved edits are saved.</param>
+    Task<CodeRename> RenameAsync(CodePosition position, string newName, bool apply, bool saveDocuments, CancellationToken cancellationToken);
+    /// <param name="save">The user lets tools save open documents: a file that had no unsaved edits is saved once formatted.</param>
+    Task<CodeFormat> FormatAsync(string path, bool save, CancellationToken cancellationToken);
 }
 
 /// <param name="Kind">class, method, property and so on.</param>
@@ -66,7 +70,8 @@ public sealed record SymbolInfoSection(string Kind, string Text);
 public sealed record SymbolInfo(bool Found, string? Signature = null, string? Documentation = null, IReadOnlyList<SymbolInfoSection>? More = null, IReadOnlyList<string>? Tags = null, string? Note = null);
 
 /// <param name="Saved">The file on disk has the change. Absent for a plan.</param>
-public sealed record RenameFile(string Path, int Edits, bool? Created = null, bool? Saved = null);
+/// <param name="SaveError">Why saving this file failed, when it did.</param>
+public sealed record RenameFile(string Path, int Edits, bool? Created = null, bool? Saved = null, string? SaveError = null);
 
 /// <param name="Applied">The rename was made. False for a plan.</param>
 public sealed record RenameResult(bool Applied, string NewName, int Files, int Edits, IReadOnlyList<RenameFile> Changes, bool Truncated, IReadOnlyList<string>? Warnings = null, string? Note = null);
@@ -87,10 +92,10 @@ public sealed class CodeToolProvider(ICodeHost host, IStudioHost studio) : IMcpT
         code_rename is the safe way to rename: it changes the declaration and every use together. Call it first without apply to see what it would change.
         """;
 
-    public IReadOnlyList<StudioMcpTool> CreateTools(StudioMcpOptions options) => StudioMcpTools.FromObject(new CodeTools(host, studio));
+    public IReadOnlyList<StudioMcpTool> CreateTools(StudioMcpOptions options) => StudioMcpTools.FromObject(new CodeTools(host, studio, options));
 }
 
-internal sealed class CodeTools(ICodeHost host, IStudioHost studio)
+internal sealed class CodeTools(ICodeHost host, IStudioHost studio, StudioMcpOptions options)
 {
     private const string PathHelp = "A place where the symbol's name is written: the file, as a full path or relative to the folder of the open solution. With symbol, it picks the declaration in this file.";
     private const string LineHelp = "1-based line of that place. With symbol, it picks the declaration on this line.";
@@ -173,7 +178,7 @@ internal sealed class CodeTools(ICodeHost host, IStudioHost studio)
 
     [McpServerTool(Name = "code_rename", Title = "Rename a symbol everywhere", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [McpToolAccess(McpAccess.Control)]
-    [Description("Renames a symbol and every use of it across the solution, in C# and in XAML. Without apply it changes nothing and returns the plan: the files and how many edits each gets, and warnings such as a name conflict. With apply the IDE shows the user its change review, as for its own rename, and the call waits for their answer: applied is false when they declined. Once accepted, the changed files are saved, so that your tools read the new text from disk; a file that already had unsaved edits in the editor is changed there and left unsaved (editor_save_all writes it). The user can take the whole rename back with 'Undo last workspace edit'. Prefer it to editing names by hand: it cannot miss a use or touch a namesake.")]
+    [Description("Renames a symbol and every use of it across the solution, in C# and in XAML. Without apply it changes nothing and returns the plan: the files and how many edits each gets, and warnings such as a name conflict. With apply the IDE shows the user its change review, as for its own rename, and the call waits for their answer: applied is false when they declined. Once accepted, the changed files are saved when the user turned on 'Agents may save open documents', so that your tools read the new text from disk; a file that already had unsaved edits is changed in the editor and left unsaved. Without that setting every changed file is left unsaved in the editor for the user to save. The result lists every file with whether it was saved, and why not when a save failed. The user can take the whole rename back with 'Undo last workspace edit'. Prefer it to editing names by hand: it cannot miss a use or touch a namesake.")]
     public async Task<RenameResult> Rename(
         [Description("The new name: one identifier.")] string newName,
         [Description(PathHelp)] string? path = null, [Description(LineHelp)] int? line = null, [Description(ColumnHelp)] int? column = null, [Description(SymbolHelp)] string? symbol = null,
@@ -183,22 +188,25 @@ internal sealed class CodeTools(ICodeHost host, IStudioHost studio)
         newName = (newName ?? "").Trim();
         if (!IsIdentifier(newName)) throw new McpException($"'{newName}' is not a name a symbol can have. Give one identifier: letters, digits and underscores, not starting with a digit.");
         var position = await PositionAsync(path, line, column, symbol, cancellationToken).ConfigureAwait(false);
-        var rename = await host.RenameAsync(position, newName, apply, cancellationToken).ConfigureAwait(false);
+        var rename = await host.RenameAsync(position, newName, apply, options.AllowSaveDocuments, cancellationToken).ConfigureAwait(false);
         var files = rename.Files.OrderByDescending(f => f.Edits).ThenBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToArray();
         var unsaved = files.Where(f => rename.Applied && !f.Saved).ToArray();
+        var failed = unsaved.Where(f => f.SaveError is not null).ToArray();
         string? note = files.Length == 0 ? "The rename changes nothing: the symbol already has that name, or there is no symbol that can be renamed at that place."
             : !rename.Applied && apply ? "The user declined the rename in the IDE's change review, or the code changed while it was open. Nothing was changed."
             : !rename.Applied ? "This is the plan; nothing was changed. Call again with apply set to true: the user is asked to accept it in the IDE."
-            : unsaved.Length > 0 ? $"The rename was made. {unsaved.Length} of the files had unsaved edits in the editor and hold the change there only, so the file on disk still has the old name: editor_save_all writes them, editor_read shows their text."
+            : failed.Length > 0 ? $"The rename was made, but {failed.Length} of the files could not be saved (saveError says why) and hold the change in the editor only. Every file is listed with whether it was saved; editor_read shows their text. Ask the user to save them."
+            : unsaved.Length > 0 && !options.AllowSaveDocuments ? $"The rename was made in the editor and left unsaved, because agents may not save the user's documents: {unsaved.Length} of the files on disk still have the old name. editor_read shows the new text; ask the user to save. " + DocumentSaving.Hint
+            : unsaved.Length > 0 ? $"The rename was made. {unsaved.Length} of the files had unsaved edits in the editor and hold the change there only, so the file on disk still has the old name: editor_read shows their text; ask the user to save them, or call editor_save_all."
             : "The rename was made and saved. problems_list says whether everything still compiles.";
         return new(rename.Applied, newName, files.Length, files.Sum(f => f.Edits),
-            [.. files.Take(200).Select(f => new RenameFile(f.Path, f.Edits, f.Created ? true : null, rename.Applied ? f.Saved : null))], files.Length > 200,
+            [.. files.Take(200).Select(f => new RenameFile(f.Path, f.Edits, f.Created ? true : null, rename.Applied ? f.Saved : null, f.SaveError))], files.Length > 200,
             rename.Warnings.Count == 0 ? null : [.. rename.Warnings.Take(20).Select(w => ToolInput.Clip(w, 500)!)], note);
     }
 
     [McpServerTool(Name = "code_format", Title = "Format a file", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
     [McpToolAccess(McpAccess.Control)]
-    [Description("Formats a C# or XAML file with the IDE's formatter and the solution's .editorconfig, the same as the IDE's Format document, and saves it. The file is opened in the editor, where the user sees the change. Only whitespace and layout change. A file that has unsaved edits in the editor is formatted there and left unsaved. Use it after writing code so that the file matches the project's style.")]
+    [Description("Formats a C# or XAML file with the IDE's formatter and the solution's .editorconfig, the same as the IDE's Format document. The file is opened in the editor for it, where the user sees the change, and the document the user was in is brought back to the front. Only whitespace and layout change. The formatted file is saved only when the user turned on 'Agents may save open documents' and it had no unsaved edits before; otherwise it is left unsaved in the editor. When formatting cannot run, the call fails and says why. Use it after writing code so that the file matches the project's style.")]
     public async Task<FormatResult> Format(
         [Description("A .cs or .xaml file: a full path, or one relative to the folder of the open solution.")] string path,
         CancellationToken cancellationToken = default)
@@ -208,10 +216,12 @@ internal sealed class CodeTools(ICodeHost host, IStudioHost studio)
         if (!extension.Equals(".cs", StringComparison.OrdinalIgnoreCase) && !extension.Equals(".xaml", StringComparison.OrdinalIgnoreCase))
             throw new McpException($"Only C# (.cs) and XAML (.xaml) files can be formatted, and {Path.GetFileName(full)} is neither.");
         if (!File.Exists(full)) throw new McpException($"There is no file at {full}.");
-        var format = await host.FormatAsync(full, cancellationToken).ConfigureAwait(false);
+        var format = await host.FormatAsync(full, options.AllowSaveDocuments, cancellationToken).ConfigureAwait(false);
+        if (format.NotFormatted is { } reason) throw new McpException($"{Path.GetFileName(full)} was not formatted: {reason}");
         return new(full, format.Changed, format.Saved, !format.Changed ? "The file was already formatted."
             : format.Saved ? "The file was formatted and saved."
-            : "The file was formatted in the editor, where it had unsaved edits, and not saved. editor_save_all writes it.");
+            : !options.AllowSaveDocuments ? "The file was formatted in the editor and left unsaved, because agents may not save the user's documents. Ask the user to save it. " + DocumentSaving.Hint
+            : "The file was formatted in the editor, where it had unsaved edits, and not saved. Ask the user to save it, or call editor_save_all.");
     }
 
     /// <summary>The place a model means: the one it gave, or the declaration its name stands for when exactly one does.</summary>

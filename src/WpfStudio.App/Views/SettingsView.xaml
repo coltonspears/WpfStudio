@@ -740,7 +740,11 @@
               </CheckBox>
               <Border Style="{StaticResource Divider}" />
               <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding AllowControl}">
-                <StackPanel><TextBlock Text="Control the IDE" Style="{StaticResource RowName}" /><TextBlock Text="Start and stop recordings, open and export traces, bring a file or a trace in front of you, save open documents, rename and format code, cancel a build or test run, and set breakpoints, step and evaluate in a program you are debugging." Style="{StaticResource RowNote}" /></StackPanel>
+                <StackPanel><TextBlock Text="Control the IDE" Style="{StaticResource RowName}" /><TextBlock Text="Start and stop recordings, open and export traces, bring a file or a trace in front of you, rename and format code, cancel a build or test run, and set breakpoints, step and evaluate in a program you are debugging. Your own breakpoints are changed only as asked and are not removed." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
+              <Border Style="{StaticResource Divider}" />
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding AllowSaveDocuments}" IsEnabled="{Binding AllowControl}">
+                <StackPanel><TextBlock Text="Agents may save open documents" Style="{StaticResource RowName}" /><TextBlock Text="Write the editor's unsaved edits to disk: Save all, the files a rename or a format changed, and the save before a build, a test run or a debug start. Saving replaces what was on disk, so leave it off unless you are happy for every unsaved edit to be kept. While it is off, those tools leave your edits unsaved and say which documents you need to save." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>
               <Border Style="{StaticResource Divider}" />
               <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding AllowBuild}" IsEnabled="{Binding AllowControl}">

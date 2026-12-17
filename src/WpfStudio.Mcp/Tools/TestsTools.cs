@@ -33,7 +33,8 @@ public interface ITestsHost
     Task<StudioTestCatalog> GetTestsAsync(CancellationToken cancellationToken);
     /// <summary>Builds what is needed and runs the chosen tests through the Tests pane; returns when the run ended.</summary>
     /// <exception cref="InvalidOperationException">Another operation holds the workspace, or nothing can run; the message says which.</exception>
-    Task<StudioTestRun> RunAsync(IReadOnlyList<StudioTestChoice> choices, bool failedOnly, IProgress<StudioProgress> progress, CancellationToken cancellationToken);
+    /// <param name="saveDocuments">The user lets tools save open documents; without it the run is refused while one has unsaved edits.</param>
+    Task<StudioTestRun> RunAsync(IReadOnlyList<StudioTestChoice> choices, bool failedOnly, bool saveDocuments, IProgress<StudioProgress> progress, CancellationToken cancellationToken);
     /// <summary>Stops the test run. False when none was running.</summary>
     Task<bool> CancelAsync(CancellationToken cancellationToken);
 }
@@ -109,7 +110,7 @@ internal sealed class TestsTools(ITestsHost host, StudioMcpOptions options)
 
     [McpServerTool(Name = "tests_run", Title = "Run tests", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [McpToolAccess(McpAccess.Build)]
-    [Description("Runs tests of the open solution through the IDE's Tests pane, where the user sees the same run: all of them, or those of the given projects, classes or methods, or only those that failed last time. It saves unsaved documents, builds what the tests need and runs them; nothing runs when that build fails, and the build's errors are returned instead. By default it waits for the end and returns the totals, the duration, and for each failed test its message and the first lines of its stack trace. It is refused, not queued, while another build, test run or launch is running. Cancelling the call stops the run; so does tests_cancel.")]
+    [Description("Runs tests of the open solution through the IDE's Tests pane, where the user sees the same run: all of them, or those of the given projects, classes or methods, or only those that failed last time. It builds what the tests need and runs them; unsaved documents are saved first when the user turned on 'Agents may save open documents', and otherwise the run is refused while a document has unsaved edits, naming them; nothing runs when that build fails, and the build's errors are returned instead. By default it waits for the end and returns the totals, the duration, and for each failed test its message and the first lines of its stack trace. It is refused, not queued, while another build, test run or launch is running. Cancelling the call stops the run; so does tests_cancel.")]
     public async Task<TestRunOutcome> Run(
         [Description("Run the tests of these test projects: names or paths. With classes or methods, it only narrows where those are looked for.")] string[]? projects = null,
         [Description("Run the tests of these classes: names with or without namespace.")] string[]? classes = null,
@@ -127,12 +128,12 @@ internal sealed class TestsTools(ITestsHost host, StudioMcpOptions options)
         if (!wait)
         {
             // The run outlives this call, so it must not end with it. A refusal comes at once and is still this call's answer.
-            var started = host.RunAsync(choices, failedOnly, new Progress<StudioProgress>(), CancellationToken.None);
+            var started = host.RunAsync(choices, failedOnly, options.AllowSaveDocuments, new Progress<StudioProgress>(), CancellationToken.None);
             if (await Task.WhenAny(started, Task.Delay(TimeSpan.FromSeconds(2), cancellationToken)).ConfigureAwait(false) == started) return Outcome(await started.ConfigureAwait(false), maxFailures);
             _ = started.ContinueWith(static run => _ = run.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
             return new(false, "The tests are being built and run.", 0, 0, 0, 0, 0, 0, [], false, Note: "The run goes on in the IDE. tests_results says how far it is and what failed; tests_cancel stops it.");
         }
-        var run = await ToolInput.WithProgressAsync(narration => host.RunAsync(choices, failedOnly, narration, cancellationToken), progress, "Tests", cancellationToken).ConfigureAwait(false);
+        var run = await ToolInput.WithProgressAsync(narration => host.RunAsync(choices, failedOnly, options.AllowSaveDocuments, narration, cancellationToken), progress, "Tests", cancellationToken).ConfigureAwait(false);
         return Outcome(run, maxFailures);
     }
 
