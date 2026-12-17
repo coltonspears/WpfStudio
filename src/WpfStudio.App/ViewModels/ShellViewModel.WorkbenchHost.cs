@@ -1,3 +1,4 @@
+using System.IO;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using WpfStudio.App.Features.Debugging;
@@ -183,6 +184,15 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     Task<bool> IDesignerSourceHost.ReviewDesignDataEditAsync(XamlPropertyEditResult proposal, Func<bool> isCurrent) => ReviewDesignerEditAsync(proposal, isCurrent, "Declare design-time DataContext");
     Task<string> IDesignerSourceHost.NavigateBindingSourceAsync(PreviewBindingSourceNavigation navigation, CancellationToken cancellationToken) => NavigatePreviewBindingSourceAsync(navigation, cancellationToken);
     void IDesignerSourceHost.RevealSelection(SourceLocation source) => RevealDesignerSelection(source);
+    DesignerCompiledChoices IDesignerSourceHost.CompiledChoices(string projectDirectory)
+    {
+        if (WpfExplorer.Index is not { } index) return DesignerCompiledChoices.None;
+        // Every evaluation of the project file counts: a multi-targeted project is listed once per framework.
+        var files = Projects.Where(project => string.Equals(Path.GetDirectoryName(project.ProjectPath), projectDirectory, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(project => project.Files).Select(file => file.Path).ToArray();
+        return files.Length == 0 ? DesignerCompiledChoices.None
+            : new(CompiledPreviewChoices.ViewTypes(index, files), CompiledPreviewChoices.ApplicationResources(index, files, projectDirectory));
+    }
 
     // ------------------------------------------------------------------ IInspectionRequestHost
     Task IInspectionRequestHost.LaunchAsync(bool debug) => ExecuteWhenAvailableAsync(debug ? DebugWithInspectionCommand : RunWithInspectionCommand);

@@ -52,12 +52,14 @@ public sealed record InspectionTree(long Revision, IReadOnlyList<InspectionNode>
 public sealed record InspectionBinding(string? Path, string Status, string Category, string Explanation,
     string? SourceType = null, string? ResolvedSourceType = null, string? ResolvedProperty = null,
     bool HasValidationError = false, InspectionBindingDetails? Details = null, BindingSourcesSnapshot? Sources = null);
+/// <summary><paramref name="StandardValues"/> are the names of the property's enumeration, for the editor to offer; null for any other type, and from an agent that does not report them.</summary>
 public sealed record InspectionProperty(string Name, string OwnerType, string OwnerAssembly, string Type,
     string Value, string ValueSource, bool IsExpression, bool IsAnimated, bool IsCoerced,
     InspectionBinding? Binding = null, string? PropertyId = null, string? EditToken = null,
     bool CanEdit = false, string? EditableValue = null, bool IsNull = false,
     bool IsOverridden = false, string? EditUnavailableReason = null,
-    string? SourceEditToken = null, bool CanWriteSource = false, string? SourceUnavailableReason = null);
+    string? SourceEditToken = null, bool CanWriteSource = false, string? SourceUnavailableReason = null,
+    IReadOnlyList<string>? StandardValues = null);
 public sealed record InspectionElement(long Revision, string NodeId, IReadOnlyList<InspectionProperty> Properties,
     string? DataContextType, bool Available, string? Status = null, LayoutSnapshot? Layout = null);
 public sealed record InspectionBindingObservation(string BindingId, string NodeId, string TargetProperty,

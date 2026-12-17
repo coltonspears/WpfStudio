@@ -119,6 +119,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
         _referenceResolver = referenceResolver; _references = null;
         Scenarios.Configure(document.Path, projectDirectory);
         ViewTypeName = ReadViewType(document.Content);
+        RefreshCompiledChoices();
         OnPropertyChanged(nameof(SourcePath));
         await RefreshAsync();
     }
@@ -310,6 +311,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
     partial void OnSelectedPropertyChanged(PreviewProperty? value)
     {
         if (_updatingBindingProperties) return;
+        RefreshValueChoices();
         EditedValue = value?.EditableValue ?? (value?.CanWriteSource == true ? "" : value?.Value ?? "");
         NotifySourceCommands();
         RefreshAppearanceSelection();
@@ -437,6 +439,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
                 && property.OwnerType == selected.OwnerType && property.OwnerAssembly == selected.OwnerAssembly);
         }
         finally { _updatingBindingProperties = false; }
+        RefreshValueChoices();
         if (SelectedProperty is not null) EditedValue = draft;
         else EditedValue = "";
         _bindingObservationReady = inspection.Node is not null && bindingObservationCurrent;

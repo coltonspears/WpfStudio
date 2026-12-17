@@ -10,6 +10,25 @@ public static class ScalarPropertyValues
 {
     public const int MaximumTextLength = 65536;
 
+    /// <summary>The most names reported for one enumeration, and the most characters they may add up to. A longer list, such as <c>Key</c>, is left to typing.</summary>
+    public const int MaximumStandardValues = 128, MaximumStandardValueCharacters = 4096;
+
+    /// <summary>
+    /// The names of an enumeration, for an editor to offer beside free text; each is text <see cref="TryConvert"/> accepts.
+    /// Null for every other type: the values of WPF's own scalar types are the same in every process, so the editor has them already.
+    /// </summary>
+    public static IReadOnlyList<string>? StandardValues(Type propertyType)
+    {
+        Type type = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
+        if (!type.IsEnum) return null;
+        try
+        {
+            string[] names = Enum.GetNames(type);
+            return names.Length is > 0 and <= MaximumStandardValues && names.Sum(name => name.Length) <= MaximumStandardValueCharacters ? names : null;
+        }
+        catch (Exception) { return null; }
+    }
+
     public static bool Supports(Type type)
     {
         type = Nullable.GetUnderlyingType(type) ?? type;
