@@ -2,7 +2,8 @@
 .SYNOPSIS
 Starts the published Windows application with isolated settings, measures its first idle shell, and closes it.
 .DESCRIPTION
-Exercises the real executable, App.OnStartup, DI composition, XAML resources, and shutdown.
+Exercises the real executable, App.OnStartup, DI composition, XAML resources, and shutdown. Fails if the application
+wrote a startup, shutdown or unhandled-exception log.
 No workspace, debugger, terminal session, or SQL connection is opened. Timing includes process startup
 but does not assert a cold OS file cache, first-ever .NET initialization, or completed semantic analysis.
 
@@ -176,6 +177,10 @@ try {
     if ($appProcess.ExitCode -ne 0) { throw "WpfStudio exited with code $($appProcess.ExitCode)." }
     $shutdownError = Join-Path $profileDirectory 'shutdown-error.log'
     if (Test-Path -LiteralPath $shutdownError) { throw (Get-Content -LiteralPath $shutdownError -Raw) }
+    # An exception nothing handled is reported in the status bar and written here, and the application carries on.
+    # Starting and closing with an empty profile must not cause one.
+    $unhandledError = Get-ChildItem -LiteralPath $profileDirectory -Recurse -File -Filter 'unhandled-error.log' | Select-Object -First 1
+    if ($unhandledError) { throw ("The application reported an unhandled exception:`n" + (Get-Content -LiteralPath $unhandledError.FullName -Raw)) }
     foreach ($child in $trackedChildren) {
         if (-not $child.Process.WaitForExit(5000)) { throw "Owned child process did not exit: $($child.Name) ($($child.Id))." }
     }
