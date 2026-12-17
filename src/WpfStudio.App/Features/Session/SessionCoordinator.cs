@@ -158,6 +158,14 @@ public sealed partial class SessionCoordinator : ObservableObject
 
     internal void DocumentsChanged(NotifyCollectionChangedEventArgs change)
     {
+        if (_restoring && change.Action == NotifyCollectionChangedAction.Remove && change.OldItems?.Count == 1 && change.OldItems[0] is EditorViewModel leaving && !ClosedByHand(leaving))
+        {
+            // The workspace is closing its tabs before the restore finished: no more of its tabs may open, and what was saved stays.
+            _restore?.Cancel();
+            _generation++;
+            _restoring = false; _tracking = true; _frozen = true;
+            return;
+        }
         if (!_tracking || _restoring) return;
         if (change.Action == NotifyCollectionChangedAction.Remove && change.OldItems?.Count == 1 && change.OldItems[0] is EditorViewModel removed)
         {

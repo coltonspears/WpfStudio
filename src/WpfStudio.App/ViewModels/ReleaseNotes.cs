@@ -255,7 +255,7 @@ public static class ReleaseNoteCatalog
         [
             "Opening a solution reopens the tabs it had last time, in their order, with the caret where it was: the tab you were in comes first and the others follow in the background. Files that no longer exist are skipped and counted in the status bar.",
             "Tabs are remembered per Git branch. After you switch branches, from the Git pane or a terminal, WpfStudio offers the tabs you had on that branch; choose Reopen this branch's tabs or Keep current tabs in the command palette. Tabs with unsaved changes never close.",
-            "Window › Reopen last session's tabs brings them back on request, and Settings › Files and saving › Tabs turns either behaviour off.",
+            "Window > Reopen last session's tabs brings them back on request, and Settings > Files and saving > Tabs turns either behaviour off.",
         ]),
         new("Unreleased", "Know where you are",
         [
