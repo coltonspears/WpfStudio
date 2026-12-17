@@ -50,6 +50,17 @@ public sealed class XamlHotReloadDiffTests
     }
 
     [Fact]
+    public void DesignTimeAttributesAreIgnored()
+    {
+        var result = XamlHotReloadDiff.Compare(
+            Window("""<Grid d:DesignWidth="300"><TextBlock d:Text="Sample"/></Grid>"""),
+            Window("""<Grid d:DesignWidth="640" d:DesignHeight="480"><TextBlock/></Grid>"""));
+        Assert.Equal(XamlHotReloadState.NoChanges, result.State);
+        Assert.Empty(result.Changes);
+        Assert.Empty(result.RestartReasons);
+    }
+
+    [Fact]
     public void ASiblingInsertedBeforeDoesNotShiftLaterMatches()
     {
         var result = XamlHotReloadDiff.Compare(
