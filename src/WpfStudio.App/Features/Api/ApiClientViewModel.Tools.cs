@@ -142,7 +142,14 @@ public sealed partial class ApiClientViewModel
             if (environment is not null) await SaveQuietlyAsync(SaveEnvironmentsAsync, "Environments");
         }
         if (report.CollectionToken is { } token && collection.Auth.OAuth is { } settings) settings.Token = token;
-        if (report.CollectionToken is not null || environment is null && report.CapturedVariables.Count > 0) await SaveCollectionAsync(collection);
+        // Requests with their own OAuth sign-in keep their new tokens too: with rotating refresh tokens the old one is spent.
+        foreach (var (id, renewed) in report.RequestTokens)
+        {
+            if (collection.AllRequests().FirstOrDefault(entry => entry.Request.Id == id).Request is { Auth.OAuth: { } own }) own.Token = ApiJson.Clone(renewed);
+            foreach (var tab in Tabs.Where(tab => tab.CollectionId == collection.Id && tab.SavedRequestId == id)) tab.Auth.TokenRenewed(ApiJson.Clone(renewed));
+        }
+        if (report.RequestTokens.Count > 0) ScheduleSessionSave();
+        if (report.CollectionToken is not null || report.RequestTokens.Count > 0 || environment is null && report.CapturedVariables.Count > 0) await SaveCollectionAsync(collection);
         foreach (var tab in Tabs) tab.PreviewVariables();
         Status = report.Summary;
         return report;

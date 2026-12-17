@@ -223,6 +223,34 @@ public sealed class OAuthTests
     }
 
     [Fact]
+    public async Task ARunReturnsTheTokensItRenewedForRequestsWithTheirOwnSignIn()
+    {
+        var (old, fresh, rotated) = (TestSecrets.Make("old"), TestSecrets.Make("fresh"), TestSecrets.Make("rotated"));
+        await using var server = new TestServer((request, _) => request.Target == "/token" ? Token(fresh, refresh: rotated) : TestServer.Response(200, "OK", "{}"));
+        using var sender = new ApiSender(() => ProxyConfiguration.Direct);
+        var settings = new OAuthSettings
+        {
+            Grant = OAuthGrant.AuthorizationCode, TokenUrl = server.Address + "/token", ClientId = "app",
+            Token = new OAuthToken { AccessToken = old, RefreshToken = "used-once", ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-1) },
+        };
+        var collection = new ApiCollection
+        {
+            Name = "Own sign-in",
+            Requests = [new ApiRequest { Name = "Items", Url = server.Address + "/items", Auth = new ApiAuth { Kind = AuthKind.OAuth2, OAuth = settings } }, new ApiRequest { Name = "Open", Url = server.Address + "/open" }],
+        };
+
+        var report = await new CollectionRunner(sender).RunAsync(collection, null, null, new RunOptions { Iterations = 2 }, null, CancellationToken.None);
+
+        Assert.True(report.Succeeded);
+        Assert.Single(server.Requests, request => request.Target == "/token");
+        var (id, token) = Assert.Single(report.RequestTokens);
+        Assert.Equal(collection.Requests[0].Id, id);
+        Assert.Equal((fresh, rotated), (token.AccessToken, token.RefreshToken));
+        Assert.Equal(old, settings.Token.AccessToken);
+        Assert.Null(report.CollectionToken);
+    }
+
+    [Fact]
     public async Task ARefusedTokenRequestSaysWhyAndTheAuthorizationCodeGrantNeedsAPerson()
     {
         await using var server = new TestServer((_, _) => TestServer.Response(401, "Unauthorized", """{"error":"invalid_client","error_description":"Unknown client"}""", "Content-Type: application/json"));

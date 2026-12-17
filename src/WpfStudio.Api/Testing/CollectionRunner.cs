@@ -68,6 +68,11 @@ public sealed class RunReport
     public List<KeyValue> CapturedVariables { get; } = [];
     /// <summary>A token the collection's OAuth 2.0 sign-in obtained during the run, for the caller to keep.</summary>
     public OAuthToken? CollectionToken { get; set; }
+    /// <summary>
+    /// Tokens that requests with their own OAuth 2.0 sign-in obtained or renewed during the run, by request id, for the
+    /// caller to keep: a server that rotates refresh tokens has already spent the old one.
+    /// </summary>
+    public Dictionary<string, OAuthToken> RequestTokens { get; } = new(StringComparer.Ordinal);
 
     public int Passed => Results.Count(result => result.Outcome == RunOutcome.Passed);
     public int Failed => Results.Count(result => result.Outcome == RunOutcome.Failed);
@@ -150,6 +155,7 @@ public sealed class CollectionRunner(ApiSender sender, TimeProvider? time = null
         var target = environment?.Variables ?? collection.Variables;
         var captured = new HashSet<string>(StringComparer.Ordinal);
         var tokenBefore = collection.Auth.OAuth?.Token?.AccessToken;
+        var requestTokensBefore = plan.Select(entry => entry.Request).DistinctBy(request => request.Id).ToDictionary(request => request.Id, request => request.Auth.OAuth?.Token?.AccessToken, StringComparer.Ordinal);
         var first = true;
         try
         {
@@ -172,6 +178,8 @@ public sealed class CollectionRunner(ApiSender sender, TimeProvider? time = null
         report.DurationMilliseconds = (long)_time.GetElapsedTime(started).TotalMilliseconds;
         report.CapturedVariables.AddRange(target.Where(variable => captured.Contains(variable.Key.Trim())).Select(ApiJson.Clone));
         if (collection.Auth.OAuth?.Token is { } token && token.AccessToken != tokenBefore) report.CollectionToken = token;
+        foreach (var (request, _) in plan)
+            if (request.Auth is { Kind: AuthKind.OAuth2, OAuth.Token: { } renewed } && renewed.AccessToken != requestTokensBefore[request.Id]) report.RequestTokens[request.Id] = renewed;
         return report;
     }
 
