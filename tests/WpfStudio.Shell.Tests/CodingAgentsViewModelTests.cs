@@ -318,9 +318,59 @@ public sealed class CodingAgentsViewModelTests
         Assert.True(unbound.IsRunning);
     }
 
-    private sealed class FolderHost(string folder) : ICodingAgentHost
+    [Fact]
+    public async Task AHandOverGoesToASessionInTheOpenSolutionsFolder()
     {
-        public string? AgentWorkspaceFolder => folder;
+        var (context, starter, agents) = await StartAsync();
+        await using var _ = context;
+        await AddFakeAgentAsync(context, agents);
+        var host = new FolderHost(null);
+        agents.Attach(host);
+        await agents.NewSessionCommand.ExecuteAsync(null);
+        var home = Assert.Single(agents.Sessions);
+
+        // A solution opened after the session started: the session keeps running in the home folder, where the solution's relative paths mean nothing.
+        host.Folder = Directory.CreateDirectory(Path.Combine(context.Root, "Shop")).FullName;
+        agents.SelectedSession = home;
+        await agents.HandOverAsync(_ => "@src/App.cs ");
+
+        Assert.Empty(starter.Started[0].Process.Typed);
+        Assert.Equal(2, starter.Started.Count);
+        Assert.Equal(host.Folder, starter.Started[1].Launch.WorkingDirectory);
+        Assert.Equal("\u001b[200~@src/App.cs \u001b[201~", Assert.Single(starter.Started[1].Process.Typed));
+        Assert.True(home.IsRunning);
+    }
+
+    [Fact]
+    public async Task ASessionStillStartingWhenItsSolutionClosesIsEndedOnceItHasAProgram()
+    {
+        var (context, starter, agents) = await StartAsync();
+        await using var _ = context;
+        await AddFakeAgentAsync(context, agents);
+        var host = new FolderHost(Directory.CreateDirectory(Path.Combine(context.Root, "Shop")).FullName);
+        agents.Attach(host);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        starter.Gate = gate.Task;
+        var starting = agents.NewSessionCommand.ExecuteAsync(null);
+        var session = Assert.Single(agents.Sessions);
+        Assert.Equal(AgentSessionState.Starting, session.State);
+
+        host.Folder = null;
+        context.Shell.Messenger.Send(new WorkspaceChangedMessage(null));
+        gate.SetResult();
+        await starting;
+
+        var process = Assert.Single(starter.Started).Process;
+        Assert.True(process.Disposed);
+        Assert.True(session.IsExited);
+        Assert.Equal("Stopped: its solution was closed", session.StateText);
+        Assert.Null(session.Process);
+    }
+
+    private sealed class FolderHost(string? folder) : ICodingAgentHost
+    {
+        public string? Folder { get; set; } = folder;
+        public string? AgentWorkspaceFolder => Folder;
         public AgentFileContext? AgentFile => null;
         public Task<int> SaveForAgentAsync() => Task.FromResult(0);
         public void ShowAgents() { }
@@ -333,12 +383,16 @@ public sealed class CodingAgentsViewModelTests
         /// <summary>Whether the program asks for bracketed paste as soon as it starts, as Claude Code, Codex and Gemini do at their prompt.</summary>
         public bool AnnounceBracketedPaste { get; set; } = true;
 
-        public Task<IAgentProcess> StartAsync(AgentLaunch launch, Action<byte[]> observeOutput, CancellationToken cancellationToken)
+        /// <summary>Holds every start until it completes, as a slow program's start does.</summary>
+        public Task? Gate { get; set; }
+
+        public async Task<IAgentProcess> StartAsync(AgentLaunch launch, Action<byte[]> observeOutput, CancellationToken cancellationToken)
         {
+            if (Gate is { } gate) await gate;
             var process = new FakeAgentProcess();
             Started.Add((launch, process));
             if (AnnounceBracketedPaste) observeOutput(Encoding.ASCII.GetBytes("Welcome\u001b[?2004h> "));
-            return Task.FromResult<IAgentProcess>(process);
+            return process;
         }
     }
 

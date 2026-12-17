@@ -427,6 +427,13 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
             return null;
         }
         if (_disposed || session.Generation != generation || !Sessions.Contains(session)) { await process.DisposeAsync(); return null; }
+        // The solution it was started for closed while it started: it must not go on working in that folder.
+        if (session.StopRequested || !SameFolder(workspace, _host?.AgentWorkspaceFolder))
+        {
+            await process.DisposeAsync();
+            session.Ended("Stopped: its solution was closed");
+            return null;
+        }
         session.Started(process, launch.DisplayCommand);
         Status = connection is null ? (ConnectToTools ? agent.Name + " started without WpfStudio's tools, which are off." : "")
             : agent.Wiring == AgentToolWiring.UserFile && !CanRemoveFromCursor ? agent.Name + " reads WpfStudio's tools from its own configuration: choose Add WpfStudio to Cursor's configuration."
@@ -494,13 +501,16 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
         string? folder = null;
         try { folder = workspacePath is null ? null : Path.GetDirectoryName(Path.GetFullPath(workspacePath)); }
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { }
-        foreach (var session in Sessions.Where(session => session.IsRunning && session.WorkspaceFolder is not null
-            && !string.Equals(Path.TrimEndingDirectorySeparator(session.WorkspaceFolder), folder is null ? null : Path.TrimEndingDirectorySeparator(folder), StringComparison.OrdinalIgnoreCase)))
+        // A session still starting is marked too; StartAsync ends its program as soon as it has one.
+        foreach (var session in Sessions.Where(session => session.State != AgentSessionState.Exited && session.WorkspaceFolder is not null && !SameFolder(session.WorkspaceFolder, folder)))
         {
             session.StopRequested = true;
             session.Process?.Terminate();
         }
     }
+
+    private static bool SameFolder(string? first, string? second) =>
+        string.Equals(first is null ? null : Path.TrimEndingDirectorySeparator(first), second is null ? null : Path.TrimEndingDirectorySeparator(second), StringComparison.OrdinalIgnoreCase);
 
     // ------------------------------------------------------------------ Handing over what the user is looking at
 
@@ -530,7 +540,10 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
         var saved = await Host.SaveForAgentAsync();
         if (saved < 0) { Status = "Nothing was sent: the open documents could not all be saved, and an agent reads files from disk."; Host.ShowAgents(); return; }
         Host.ShowAgents();
-        var session = SelectedSession is { IsRunning: true } selected ? selected : Sessions.LastOrDefault(candidate => candidate.IsRunning);
+        // Paths in the text are relative to the open solution, so only a session that works in that folder may receive it.
+        var workspace = _host?.AgentWorkspaceFolder;
+        bool ForHere(AgentSessionViewModel candidate) => candidate.IsRunning && SameFolder(candidate.WorkspaceFolder, workspace);
+        var session = SelectedSession is { } selected && ForHere(selected) ? selected : Sessions.LastOrDefault(ForHere);
         if (session is null)
         {
             if (DefaultAgent is not { } item) return;
