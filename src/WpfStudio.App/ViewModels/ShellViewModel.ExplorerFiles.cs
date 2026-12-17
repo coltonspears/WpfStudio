@@ -109,7 +109,33 @@ public sealed partial class ShellViewModel : ISolutionExplorerFileHost
         }
     }
 
+    /// <summary>How many workspace edits the last successful type rename applied: the symbol rename, and the x:Class edit when there was one.</summary>
+    private int _typeRenameEdits;
+
     async Task<bool> ISolutionExplorerFileHost.RenameTypeAsync(string path, string typeName, string newName)
+    {
+        _typeRenameEdits = 0;
+        var depth = _edits.UndoDepth;
+        if (!await RenameTypeCoreAsync(path, typeName, newName)) return false;
+        _typeRenameEdits = _edits.UndoDepth - depth;
+        return true;
+    }
+
+    async Task<string?> ISolutionExplorerFileHost.UndoTypeRenameAsync()
+    {
+        try
+        {
+            for (; _typeRenameEdits > 0; _typeRenameEdits--) await _edits.UndoAsync(_lifetime.Token);
+            return null;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            AppendOutput("Undoing the type rename: " + exception);
+            return exception.Message;
+        }
+    }
+
+    private async Task<bool> RenameTypeCoreAsync(string path, string typeName, string newName)
     {
         if (!_workspace.IsConnected) { AppendOutput("Rename: the language worker is not running, so the type keeps its name."); return false; }
         if (XamlAnalysis.ProjectReloadRequired) { ScheduleProjectModelRefresh(); AppendOutput("Rename: the project model is being refreshed, so the type keeps its name. Rename it with F2 once that has finished."); return false; }

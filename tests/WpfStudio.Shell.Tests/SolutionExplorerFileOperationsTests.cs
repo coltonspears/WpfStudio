@@ -195,10 +195,22 @@ public sealed class SolutionExplorerFileOperationsTests : IDisposable
         Assert.Empty(host.TypeRenames);
         Assert.Empty(host.Followed);
 
-        // A project file change that fails after review takes the file and its tab back.
+        // Declining the project file change renames nothing, the type included: it is reviewed before the type is renamed.
         host.ProjectFileProblem = null;
+        host.Accept = false;
+        await form.AcceptCommand.ExecuteAsync(null);
+        Assert.Equal("Nothing was renamed: the project file change was declined.", host.Status);
+        Assert.True(File.Exists(order));
+        Assert.Empty(host.TypeRenames);
+        Assert.Empty(host.Followed);
+
+        // A project file change that fails after review takes the file, its tab and the type rename back, and says so.
+        host.Accept = true;
         host.ApplyProblem = "Shop.csproj could not be saved.";
-        await Assert.ThrowsAsync<IOException>(() => form.AcceptCommand.ExecuteAsync(null));
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => form.AcceptCommand.ExecuteAsync(null));
+        Assert.Equal("Shop.csproj could not be saved. The files keep their old names. The type rename was undone.", failure.Message);
+        Assert.Equal([(order, "Order", "Invoice")], host.TypeRenames);
+        Assert.Equal(1, host.TypeRenamesUndone);
         Assert.True(File.Exists(order));
         Assert.False(File.Exists(invoice));
         Assert.Equal([new FileMove(order, invoice, false), new FileMove(invoice, order, false)], host.Followed);
@@ -430,6 +442,8 @@ public sealed class SolutionExplorerFileOperationsTests : IDisposable
             return true;
         }
         public Task<bool> RenameTypeAsync(string path, string typeName, string newName) { TypeRenames.Add((path, typeName, newName)); return Task.FromResult(true); }
+        public int TypeRenamesUndone { get; private set; }
+        public Task<string?> UndoTypeRenameAsync() { TypeRenamesUndone++; return Task.FromResult<string?>(null); }
         public Task FollowMovesAsync(IReadOnlyList<FileMove> moves) { Followed.AddRange(moves); return Task.CompletedTask; }
         public Task CloseDocumentsAsync(IReadOnlyList<string> paths) { Closed.AddRange(paths); return Task.CompletedTask; }
         public Task OpenAtAsync(string path, int offset) { OpenedAt.Add((path, offset)); return Task.CompletedTask; }

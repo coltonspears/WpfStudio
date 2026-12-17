@@ -11,6 +11,8 @@ public sealed class WorkspaceEditTransaction
     private readonly Stack<IReadOnlyList<AppliedChange>> _undo = new();
     public WorkspaceEditTransaction(DocumentStore store) => _store = store;
     public bool CanUndo => _undo.Count != 0;
+    /// <summary>How many applied transactions can be undone; a caller that applied several can take back exactly those.</summary>
+    public int UndoDepth => _undo.Count;
     public async Task<IReadOnlyList<FileChange>> PrepareAsync(WorkspaceEditResult result, CancellationToken token = default)
     {
         var changes = new List<FileChange>();

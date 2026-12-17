@@ -29,6 +29,8 @@ public interface ISolutionExplorerFileHost : ISolutionExplorerHost
     Task<bool> ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string notes, bool save, Func<Task<bool>>? beforeApply = null);
     /// <summary>Renames the type declared at the file through the language worker and the change review; false when nothing was renamed.</summary>
     Task<bool> RenameTypeAsync(string path, string typeName, string newName);
+    /// <summary>Takes back the edits of the last type rename that succeeded, when the file rename it belonged to could not complete. Null when undone, else why not.</summary>
+    Task<string?> UndoTypeRenameAsync();
     /// <summary>Moves the tabs of moved files to their new paths, in the same place among the tabs and with their unsaved text.</summary>
     Task FollowMovesAsync(IReadOnlyList<FileMove> moves);
     /// <summary>Closes the tabs of these files, and of files in these folders, without asking: the caller asked already.</summary>

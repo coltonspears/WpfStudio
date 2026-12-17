@@ -192,33 +192,40 @@ public sealed partial class SolutionExplorerViewModel
         if (plan.Problem is { } problem) throw new InvalidOperationException(problem);
         var newType = Path.GetFileNameWithoutExtension(newName);
         var typeNote = "";
-        // The project file is read before anything moves, so a project file that cannot be changed now stops the rename untouched.
+        // The project file is read and its change reviewed before the type is renamed or anything moves, so a project file
+        // that cannot be changed, or a change the user declines, stops the rename with nothing changed.
         (FileChange? Change, string Notes)? projectChange = project is null ? null : await PrepareProjectRenameAsync(project, plan.Moves);
         Form = null;
-        if (type is { File: { } typeFile, Type: { } oldType } && newType != oldType)
+        var started = false; var typeRenamed = false;
+        IReadOnlyList<FileMove>? done = null;
+        async Task<bool> RenameOnDisk()
         {
-            if (!ItemNames.IsIdentifier(newType)) typeNote = $". {newType} is not a valid type name, so the type keeps its name";
-            else if (await host.RenameTypeAsync(typeFile, oldType, newType)) typeNote = $" and the type {oldType} to {newType}. Save All keeps the edits the type rename made in open files";
-            else if (!await _host.Dialogs.ConfirmAsync("Rename", $"The type {oldType} was not renamed. Rename the file only?")) return;
-            else typeNote = $". The type {oldType} keeps its name";
+            started = true;
+            if (type is { File: { } typeFile, Type: { } oldType } && newType != oldType)
+            {
+                if (!ItemNames.IsIdentifier(newType)) typeNote = $". {newType} is not a valid type name, so the type keeps its name";
+                else if (typeRenamed = await host.RenameTypeAsync(typeFile, oldType, newType)) typeNote = $" and the type {oldType} to {newType}. Save All keeps the edits the type rename made in open files";
+                else if (!await _host.Dialogs.ConfirmAsync("Rename", $"The type {oldType} was not renamed. Rename the file only?")) return false;
+                else typeNote = $". The type {oldType} keeps its name";
+            }
+            done = FileTransfers.Apply(plan, copy: false, Boundary());
+            // Tabs follow at once, before the file watcher can report their old paths as deleted.
+            await host.FollowMovesAsync(done);
+            return true;
         }
-        var done = FileTransfers.Apply(plan, copy: false, Boundary());
-        // Tabs follow at once, before the file watcher can report their old paths as deleted.
-        await host.FollowMovesAsync(done);
-        bool accepted;
-        try { accepted = projectChange is not { Change: { } change } || await host.ReviewAndApplyAsync($"Update {Path.GetFileName(project!.ProjectPath)}", [change], projectChange.Value.Notes, save: true); }
-        catch
+        try
         {
-            // The project file still names the old paths, so the files go back to them.
-            await MoveBackAsync(done);
-            throw;
+            var completed = projectChange is { Change: { } change }
+                ? await host.ReviewAndApplyAsync($"Update {Path.GetFileName(project!.ProjectPath)}", [change], projectChange.Value.Notes, save: true, RenameOnDisk)
+                : await RenameOnDisk();
+            // Declined before anything changed: the project file review, or renaming the file without its type.
+            if (!completed) { _host.ReportStatus(started ? "Nothing was renamed." : "Nothing was renamed: the project file change was declined."); return; }
         }
-        if (!accepted)
+        catch (Exception failure) when (failure is not OperationCanceledException)
         {
-            await MoveBackAsync(done);
-            _host.ReportStatus("Nothing was renamed: the project file change was declined.");
-            return;
+            throw new InvalidOperationException($"{failure.Message} {await PutBackRenameAsync(done, typeRenamed)}", failure);
         }
+        if (done is null) return;
         ShowMoves(done, project?.ProjectPath ?? node.ProjectPath!);
         host.ProjectFilesChanged($"Renamed {node.Name} to {newName}{typeNote}");
     }
@@ -560,6 +567,24 @@ public sealed partial class SolutionExplorerViewModel
         FileChange? change = null;
         foreach (var move in moves) change = editor.RenameItems(move.Source, move.Destination) ?? change;
         return (change, Notes(editor));
+    }
+
+    /// <summary>Puts back what a rename did before a later step failed, and says where things are.</summary>
+    private async Task<string> PutBackRenameAsync(IReadOnlyList<FileMove>? done, bool typeRenamed)
+    {
+        var parts = new List<string>();
+        if (done is not null)
+        {
+            // The project file still names the old paths, so the files go back to them.
+            try { await MoveBackAsync(done); parts.Add("The files keep their old names."); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+            { parts.Add($"Moving the files back failed too ({exception.Message}): they have their new names, and the project file still names the old ones."); }
+        }
+        if (typeRenamed)
+            parts.Add(await FileHost.UndoTypeRenameAsync() is { } problem
+                ? $"The type rename could not be undone ({problem}): open files still use the new type name. Close them without saving to drop it."
+                : "The type rename was undone.");
+        return parts.Count == 0 ? "Nothing was renamed." : string.Join(" ", parts);
     }
 
     /// <summary>Undoes a rename on disk and takes the tabs back with it.</summary>
