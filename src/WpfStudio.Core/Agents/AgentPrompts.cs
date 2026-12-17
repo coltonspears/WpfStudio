@@ -58,6 +58,20 @@ public static class AgentPrompts
             : "@" + relative + " (" + lines + ")";
     }
 
+    /// <summary>
+    /// The lines, counted from 1, that a selection of <paramref name="length"/> characters at <paramref name="start"/> covers.
+    /// A selection that ends where a line begins does not take that line, as an editor shows it.
+    /// </summary>
+    public static (int Start, int End) Lines(string text, int start, int length)
+    {
+        start = Math.Clamp(start, 0, text.Length);
+        var end = Math.Clamp(start + Math.Max(0, length), start, text.Length);
+        var first = 1 + text.AsSpan(0, start).Count('\n');
+        var last = first + text.AsSpan(start, end - start).Count('\n');
+        if (last > first && text[end - 1] == '\n') last--;
+        return (first, last);
+    }
+
     /// <summary><paramref name="path"/> below <paramref name="workspaceFolder"/> with forward slashes, or the full path when it is elsewhere.</summary>
     public static string RelativePath(string? workspaceFolder, string path)
     {

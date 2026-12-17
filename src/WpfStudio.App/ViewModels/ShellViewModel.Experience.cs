@@ -175,6 +175,7 @@ public sealed partial class ShellViewModel
         yield return Command("View", "Live XAML", ShowToolCommand, Workbenches.LiveInspection, icon: "Layers");
         yield return Command("Debug", "Run with XAML inspection", RunWithInspectionCommand, icon: "PlayOutline");
         yield return Command("Debug", "Debug with XAML inspection", DebugWithInspectionCommand, icon: "Play");
+        yield return Command("View", "Agents", OpenAgentsCommand, icon: "Chat", detail: "Claude Code, Codex, Cursor and other coding agents, running in this window");
         yield return Command("View", "Output", ShowToolCommand, Workbenches.Output, icon: "Output");
         yield return Command("View", "Problems", ShowToolCommand, Workbenches.Problems, icon: "Warning");
         yield return Command("View", "Search results", ShowToolCommand, Workbenches.Search, icon: "Search");
@@ -184,7 +185,7 @@ public sealed partial class ShellViewModel
         yield return Command("Tools", "Memory profiler", ShowToolCommand, Workbenches.Profiler, icon: "Layers", detail: "Dumps, live snapshots, GC roots and reference-removal estimates");
         yield return Command("Tools", "Performance profiler", ShowToolCommand, Workbenches.Performance, icon: "Gauge", detail: "Record a .NET process: flame graph, call tree, hot spots, thread timeline and findings");
         yield return Command("Tools", "Open performance trace…", OpenPerformanceTraceCommand, icon: "FolderOpen", detail: "A .nettrace or .etl file recorded here, by dotnet-trace, by PerfView or by an agent");
-        yield return Command("Tools", "Agents (MCP server) settings", OpenSettingsCommand, AgentsPage, icon: "Plug", detail: "Let a coding agent record traces, read snapshots and open files in this IDE");
+        yield return Command("Tools", "Agents and MCP server settings", OpenSettingsCommand, AgentsPage, icon: "Plug", detail: "Coding agents, and the tools they may use in this IDE: traces, snapshots, the open solution");
         yield return Command("Tools", "API client", OpenApiClientCommand, icon: "Request", detail: "Send HTTP requests, import OpenAPI or Postman collections, generate C# models");
         yield return Command("Tools", "Generate C# models from JSON or OpenAPI", OpenModelGeneratorCommand, icon: "Braces", detail: "System.Text.Json or Newtonsoft.Json classes, with quicktype's options");
         yield return Command("Tools", "Network and proxy settings", OpenSettingsCommand, NetworkPage, icon: "Globe", detail: "The proxy for the API client, the DevOps workbench and downloads");

@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.Messaging;
+using WpfStudio.App.Features.Agents;
 using WpfStudio.App.Features.Api;
 using WpfStudio.App.Features.DevOps;
 using WpfStudio.App.Features.Git;
@@ -20,7 +21,7 @@ public interface IWorkspaceMutationHost
 }
 
 /// <summary>Everything the optional tools ask of the shell. They reach it only through <see cref="StudioFeatures"/>.</summary>
-public interface IStudioToolsHost : IWorkspaceMutationHost
+public interface IStudioToolsHost : IWorkspaceMutationHost, ICodingAgentHost
 {
     void OpenFile(string path);
     /// <summary>A commit, checkout or merge changed the repository.</summary>
@@ -37,10 +38,11 @@ public sealed class StudioFeatures : IDisposable
     private readonly IMessenger _messenger;
     private IStudioToolsHost? _host;
     private bool _disposed;
-    public StudioFeatures(INuGetPackageService packages, GitService git, ApiClientViewModel apiClient, IUserDialogService dialogs, IDesktopService desktop, IMessenger messenger,
+    public StudioFeatures(INuGetPackageService packages, GitService git, CodingAgentsViewModel codingAgents, ApiClientViewModel apiClient, IUserDialogService dialogs, IDesktopService desktop, IMessenger messenger,
         IDevOpsCredentials devOpsCredentials, DevOpsProviderFactory devOpsProviders, IClipboardService clipboard)
     {
         _messenger = messenger;
+        CodingAgents = codingAgents;
         ApiClient = apiClient;
         GitService = git;
         Packages = new(packages, dialogs, () => Git?.IsBusy == true ? Task.FromException<bool>(new InvalidOperationException("Wait for the Git operation to finish.")) : Host.SaveBeforeMutationAsync(), () => Host.WorkspaceChangedAsync());
@@ -59,13 +61,15 @@ public sealed class StudioFeatures : IDisposable
     }
     private IStudioToolsHost Host => _host ?? throw new InvalidOperationException("The shell has not attached to the workspace tools yet.");
     /// <summary>Connects the tools to the shell that owns the documents and the project model; the shell calls this once.</summary>
-    public void Attach(IStudioToolsHost host) => _host = host;
+    public void Attach(IStudioToolsHost host) { _host = host; CodingAgents.Attach(host); }
     public PackagesViewModel Packages { get; }
     public GitViewModel Git { get; }
     /// <summary>Pull requests, work items and pipelines of the Git pane's repository on Azure DevOps or GitHub.</summary>
     public DevOpsViewModel DevOps { get; }
     /// <summary>The Git CLI boundary shared by the Git pane and editors (change margin and blame).</summary>
     public GitService GitService { get; }
+    /// <summary>The Agents pane. The container disposes it, which ends every agent session.</summary>
+    public CodingAgentsViewModel CodingAgents { get; }
     /// <summary>The API client and model generator. The container disposes it, saving its open tabs.</summary>
     public ApiClientViewModel ApiClient { get; }
     public void Dispose()

@@ -145,6 +145,7 @@ public sealed partial class ShellViewModel
             case EditorAction.InsertProperty: await InsertPropertyCommand.ExecuteAsync(null); break;
             case EditorAction.InsertCommand: await InsertCommandCommand.ExecuteAsync(null); break;
             case EditorAction.InsertSnippet: InsertSnippet(); break;
+            case EditorAction.SendToAgent: await SendToAgentCommand.ExecuteAsync(null); break;
         }
     }
 }

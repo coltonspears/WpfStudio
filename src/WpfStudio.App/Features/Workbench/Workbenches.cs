@@ -9,6 +9,7 @@ public static class Workbenches
     public const string Explorer = "Explorer";
     public const string FileGroups = "FileGroups";
     public const string WpfTools = "WpfTools";
+    public const string Agents = "Agents";
     public const string Output = "Output";
     public const string Problems = "Problems";
     public const string TaskList = "TaskList";
@@ -29,7 +30,7 @@ public static class Workbenches
     public const string Welcome = "Welcome";
 
     public static IReadOnlyList<string> All { get; } =
-        [Explorer, FileGroups, WpfTools, Output, Problems, TaskList, Tasks, Tests, Search, Terminal, Debugger, Database, Designer, LiveInspection, Packages, Git, DevOps, Profiler, ApiClient, Performance, Welcome];
+        [Explorer, FileGroups, WpfTools, Agents, Output, Problems, TaskList, Tasks, Tests, Search, Terminal, Debugger, Database, Designer, LiveInspection, Packages, Git, DevOps, Profiler, ApiClient, Performance, Welcome];
 
     /// <summary>Workbenches that open as closable document tabs rather than tool panes.</summary>
     public static bool IsDocument(string? id) => id is Packages or Git or DevOps or Profiler or ApiClient or Performance;
@@ -41,6 +42,13 @@ public static class Workbenches
         "SQL Server" => Database,
         "API client" or "Api" or "OpenAPI" => ApiClient,
         "Performance profiler" or "Trace" or "Tracing" => Performance,
+        "Coding agents" => Agents,
         _ => id
     };
+
+    /// <summary>
+    /// The pane a content id of a saved layout stands for now. The Agents pane replaced the ColtonGPT chat pane, so a
+    /// layout saved before puts it where that pane was.
+    /// </summary>
+    public static string FromSavedLayout(string id) => id == "ColtonGPT" ? Agents : id;
 }

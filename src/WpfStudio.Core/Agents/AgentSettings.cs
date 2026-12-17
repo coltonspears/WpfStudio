@@ -43,4 +43,23 @@ public sealed class AgentSettingsStore(string directory)
 
     public Task SaveAsync(AgentSettings settings, CancellationToken token = default) =>
         AtomicFile.WriteAsync(_path, JsonSerializer.SerializeToUtf8Bytes(settings, Indented), token);
+
+    /// <summary>
+    /// The file in which the chat pane that coding agents replaced kept its OpenRouter key, protected for the Windows
+    /// account. Nothing reads it any more, and a key nothing uses should not stay on disk.
+    /// </summary>
+    public const string RetiredAssistantFile = "coltongpt.json";
+
+    /// <summary>Deletes <see cref="RetiredAssistantFile"/> from <paramref name="directory"/>. True when there was one; a file that cannot be deleted now is tried again at the next start.</summary>
+    public static bool DeleteRetiredFiles(string directory)
+    {
+        var path = Path.Combine(directory, RetiredAssistantFile);
+        try
+        {
+            if (!File.Exists(path)) return false;
+            File.Delete(path);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return false; }
+    }
 }

@@ -181,6 +181,8 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         _initialized = true; AutoSave.IsEnabled = true;
         // The MCP server starts only if Settings › Agents left it on; why it could not start is shown on that page.
         _agents.Server.InitializeAsync(_lifetime.Token).Forget(ReportBackgroundFault);
+        // Reads agents.json and looks for each coding agent's program off the UI thread, for the Agents pane and the Start page.
+        CodingAgents.InitializeAsync().Forget(ReportBackgroundFault);
         // Personal tasks are there before any workspace opens; a workspace load reads its own tasks again.
         await GuardAsync(Tasks.ReloadAsync);
         var requested = arguments.FirstOrDefault(a => File.Exists(a) && Path.GetExtension(a).ToLowerInvariant() is ".sln" or ".slnx" or ".csproj");

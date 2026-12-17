@@ -197,6 +197,9 @@ public static class StudioServices
         services.AddSingleton<McpServerController>();
         services.AddSingleton<McpSettingsViewModel>();
         services.AddSingleton<AgentServices>();
+        services.AddSingleton(sp => new WpfStudio.Core.Agents.AgentSettingsStore(DataDirectory(sp)));
+        services.AddSingleton<IAgentProcessStarter, ConPtyAgentStarter>();
+        services.AddSingleton<CodingAgentsViewModel>();
         return services;
     }
 

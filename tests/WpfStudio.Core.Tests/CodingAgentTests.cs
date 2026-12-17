@@ -410,4 +410,40 @@ public sealed class CodingAgentTests
         tracker.Observe([]);
         Assert.False(tracker.Enabled);
     }
+
+    // ---- selections and retired files ----
+
+    [Theory]
+    [InlineData(0, 0, 1, 1)]
+    [InlineData(4, 3, 2, 2)]
+    [InlineData(4, 7, 2, 3)]
+    [InlineData(4, 8, 2, 3)]
+    [InlineData(4, 4, 2, 2)]
+    [InlineData(0, 100, 1, 4)]
+    [InlineData(-5, 2, 1, 1)]
+    public void ASelectionNamesTheLinesItCoversAndNotTheLineItEndsBefore(int start, int length, int first, int last)
+    {
+        // Lines start at 0, 4, 8 and 12; the selection of 4 characters from 4 ends where line 3 begins.
+        const string text = "one\ntwo\nsix\nten";
+        Assert.Equal((first, last), AgentPrompts.Lines(text, start, length));
+    }
+
+    [Fact]
+    public void TheRetiredAssistantKeyFileIsDeletedOnceAndNothingElseIsTouched()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "WpfStudio-retired-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, AgentSettingsStore.RetiredAssistantFile), "{\"ProtectedApiKey\":\"AQAAAN\"}");
+            File.WriteAllText(Path.Combine(directory, AgentSettingsStore.FileName), "{}");
+
+            Assert.True(AgentSettingsStore.DeleteRetiredFiles(directory));
+            Assert.False(File.Exists(Path.Combine(directory, AgentSettingsStore.RetiredAssistantFile)));
+            Assert.True(File.Exists(Path.Combine(directory, AgentSettingsStore.FileName)));
+            Assert.False(AgentSettingsStore.DeleteRetiredFiles(directory));
+            Assert.False(AgentSettingsStore.DeleteRetiredFiles(Path.Combine(directory, "missing")));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
 }
