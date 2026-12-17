@@ -3,6 +3,7 @@
  xmlns:local="clr-namespace:WpfStudio.App.Features.Inspection" xmlns:b="clr-namespace:WpfStudio.App.Behaviors"
  xmlns:appearance="clr-namespace:WpfStudio.App.Features.Appearance" xmlns:bindings="clr-namespace:WpfStudio.App.Features.BindingSources">
  <UserControl.Resources>
+  <BooleanToVisibilityConverter x:Key="HotReloadVisibility"/>
   <Style x:Key="IssueStateText" TargetType="Run">
    <Setter Property="Text" Value="{Binding State}"/>
    <Style.Triggers>
@@ -36,6 +37,15 @@
    <DockPanel Margin="0,6,0,0">
     <Button DockPanel.Dock="Left" Content="Show XAML" Command="{Binding ShowSourceCommand}" Margin="0,0,8,0" VerticalAlignment="Top" AutomationProperties.Name="Show runtime XAML"/>
     <TextBlock Text="{Binding SourceDescription}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" FontSize="11"/>
+   </DockPanel>
+   <!-- XAML Hot Reload: what the last edit did, with the restart one click away when a change needs it. -->
+   <DockPanel Margin="0,6,0,0" Visibility="{Binding HasHotReloadStatus, Converter={StaticResource HotReloadVisibility}}">
+    <Button DockPanel.Dock="Right" Content="Restart app" Command="{Binding RestartForHotReloadCommand}" Margin="8,0,0,0" VerticalAlignment="Top"
+            Visibility="{Binding HotReloadNeedsRestart, Converter={StaticResource HotReloadVisibility}}"
+            ToolTip="Close the running app and launch it again with inspection, so changes that need a restart show" AutomationProperties.Name="Restart the app for XAML Hot Reload"/>
+    <Border Background="{DynamicResource RaisedBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="3" Padding="6,2" HorizontalAlignment="Left">
+     <TextBlock Text="{Binding HotReloadStatus, Mode=OneWay}" TextWrapping="Wrap" FontSize="11" AutomationProperties.Name="XAML Hot Reload status"/>
+    </Border>
    </DockPanel>
   </StackPanel>
   <TextBlock DockPanel.Dock="Bottom" Text="{Binding Status}" TextWrapping="Wrap" Margin="12,6" Foreground="{DynamicResource MutedBrush}"/>
