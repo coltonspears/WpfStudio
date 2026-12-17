@@ -235,6 +235,7 @@
           <MenuItem Header="Rename resource key…" c:Ui.Icon="Tag" Command="{Binding RenameResourceCommand}" />
           <MenuItem Header="Assets" c:Ui.Icon="Image">
             <MenuItem Header="Import asset…" Command="{Binding ImportAssetCommand}" />
+            <MenuItem Header="Import SVG as XAML…" Command="{Binding ImportSvgCommand}" ToolTip="Convert an SVG to a DrawingImage, a Viewbox of paths or path data" />
             <MenuItem Header="Show pack URI" Command="{Binding ShowPackUriCommand}" />
           </MenuItem>
           <MenuItem Header="Refresh WPF index" c:Ui.Icon="Refresh" Command="{Binding RefreshWpfCommand}" />

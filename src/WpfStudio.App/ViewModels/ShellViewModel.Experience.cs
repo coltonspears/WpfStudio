@@ -163,6 +163,7 @@ public sealed partial class ShellViewModel
         yield return Command("WPF", "Rename resource key…", RenameResourceCommand, icon: "Tag");
         yield return Command("WPF", "Refresh WPF index", RefreshWpfCommand, icon: "Refresh");
         yield return Command("WPF", "Import asset…", ImportAssetCommand, icon: "Image");
+        yield return Command("WPF", "Import SVG as XAML…", ImportSvgCommand, icon: "Image", detail: "A DrawingImage, a Viewbox of paths or path data from an .svg file or the clipboard");
         yield return Command("WPF", "Show pack URI", ShowPackUriCommand, icon: "Link");
         // The solution's commands keep their short names, which rank first for "build"; the detail says what they cover.
         var solutionScope = IsPartiallyLoaded ? "The loaded projects of the solution" : "The whole solution";

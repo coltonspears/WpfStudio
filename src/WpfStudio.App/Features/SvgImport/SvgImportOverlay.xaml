@@ -1,0 +1,123 @@
+<UserControl x:Class="WpfStudio.App.Features.SvgImport.SvgImportOverlay"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:WpfStudio.App.Features.SvgImport"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:b="clr-namespace:WpfStudio.App.Behaviors">
+  <!-- Import SVG as XAML: the source on the left with the output form and its options, the result and its preview on the right.
+       The DataContext is a SvgImportViewModel; the result is converted off the UI thread whenever anything on the left changes. -->
+  <Grid Background="{DynamicResource OverlayBrush}">
+    <Grid.InputBindings>
+      <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
+    </Grid.InputBindings>
+    <Border Style="{StaticResource OverlayCard}" Width="1060" Height="740" Margin="24" Padding="28,24" VerticalAlignment="Center" AutomationProperties.Name="Import SVG as XAML"
+            MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}" MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Grid}}">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+          <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" ToolTip="Close (Esc)" AutomationProperties.Name="Close" />
+          <c:Glyph DockPanel.Dock="Left" Kind="Image" Width="18" Height="18" Margin="0,0,10,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="Import SVG as XAML" FontSize="20" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal" VerticalAlignment="Center" />
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Caption}" FontSize="12" Margin="0,0,0,16" TextWrapping="Wrap"
+                   Text="Shapes, paths, gradients, clip paths and styles become themeable XAML. Text, images, filters and masks have no WPF equal and are counted as skipped. Nothing outside the file is ever fetched." />
+
+        <!-- ============================================================ Actions -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0" LastChildFill="False">
+          <Button DockPanel.Dock="Left" Style="{StaticResource QuietButton}" Content="Save as resource dictionary…" c:Ui.Icon="Save" Command="{Binding SaveAsDictionaryCommand}"
+                  ToolTip="{Binding SaveHint}" ToolTipService.ShowOnDisabled="True" />
+          <Button DockPanel.Dock="Right" Content="Insert at caret" c:Ui.Icon="Plus" Command="{Binding InsertAtCaretCommand}" Style="{StaticResource AccentButton}" Margin="8,2,0,2"
+                  ToolTip="{Binding InsertTarget}" ToolTipService.ShowOnDisabled="True" />
+          <Button DockPanel.Dock="Right" Content="Copy" c:Ui.Icon="Copy" Command="{Binding CopyCommand}" Margin="8,2,0,2" ToolTip="Copy the XAML" />
+          <Button DockPanel.Dock="Right" Content="Close" Command="{Binding CloseCommand}" />
+        </DockPanel>
+
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="5*" />
+            <ColumnDefinition Width="24" />
+            <ColumnDefinition Width="6*" />
+          </Grid.ColumnDefinitions>
+
+          <!-- ============================================================ Source and options -->
+          <DockPanel Grid.Column="0">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+              <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Paste" c:Ui.Icon="Copy" Command="{Binding PasteCommand}" Margin="6,0,0,0" ToolTip="Use the SVG text on the clipboard" />
+              <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Open file…" c:Ui.Icon="Folder" Command="{Binding OpenFileCommand}" ToolTip="Read an .svg file" />
+              <TextBlock Text="SOURCE" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+            </DockPanel>
+
+            <StackPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+              <TextBlock Text="OUTPUT" Style="{StaticResource SectionLabel}" />
+              <ComboBox ItemsSource="{Binding Outputs}" SelectedItem="{Binding SelectedOutput}" AutomationProperties.Name="Output">
+                <ComboBox.ItemContainerStyle>
+                  <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                    <Setter Property="IsEnabled" Value="{Binding IsAvailable}" />
+                    <Setter Property="ToolTip" Value="{Binding Reason}" />
+                    <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+                  </Style>
+                </ComboBox.ItemContainerStyle>
+                <ComboBox.ItemTemplate>
+                  <DataTemplate DataType="{x:Type local:SvgImportOutputChoice}">
+                    <StackPanel>
+                      <TextBlock Text="{Binding Text}" />
+                      <TextBlock Text="{Binding Description}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Text="{Binding PathDataReason}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding PathDataReason, Converter={StaticResource Presence}}" />
+
+              <Grid Margin="0,12,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="12" />
+                  <ColumnDefinition Width="110" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" IsEnabled="{Binding UsesKey}">
+                  <TextBlock Text="RESOURCE KEY" Style="{StaticResource SectionLabel}" />
+                  <TextBox Text="{Binding ResourceKey, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" AutomationProperties.Name="Resource key"
+                           ToolTip="The x:Key of the DrawingImage or Geometry; the Viewbox form has none" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Text="DECIMALS" Style="{StaticResource SectionLabel}" />
+                  <ComboBox ItemsSource="{Binding DecimalChoices}" SelectedItem="{Binding Decimals}" AutomationProperties.Name="Decimal places" ToolTip="Decimal places of the coordinates" />
+                </StackPanel>
+              </Grid>
+              <TextBlock Text="{Binding KeyProblem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding KeyProblem, Converter={StaticResource Presence}}" />
+
+              <CheckBox Content="Take the colour from Foreground" IsChecked="{Binding UseForeground}" IsEnabled="{Binding CanUseForeground}" Margin="0,12,0,0"
+                        ToolTip="Fill and stroke bind to the Foreground of the control around the picture, so it follows the theme" />
+              <TextBlock Text="{Binding ForegroundReason}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="22,2,0,0" Visibility="{Binding ForegroundReason, Converter={StaticResource Presence}}" />
+              <CheckBox Content="Freeze" IsChecked="{Binding Freeze}" IsEnabled="{Binding CanFreeze}" Margin="0,8,0,0"
+                        ToolTip="PresentationOptions:Freeze makes the DrawingImage read-only, which WPF draws faster; DrawingImage resource only" />
+            </StackPanel>
+
+            <TextBox Text="{Binding Source, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" FontSize="12" AcceptsReturn="True" AcceptsTab="True"
+                     TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                     b:Interaction.FocusWhenVisible="True" AutomationProperties.Name="SVG source" ToolTip="Open a file, paste, or type SVG here" />
+          </DockPanel>
+
+          <!-- ============================================================ Result and preview -->
+          <DockPanel Grid.Column="2">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6" MinHeight="26">
+              <TextBlock DockPanel.Dock="Right" Text="Converting…" Style="{StaticResource Caption}" VerticalAlignment="Center" Visibility="{Binding IsConverting, Converter={StaticResource BooleanToVisibility}}" />
+              <TextBlock Text="RESULT" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+            </DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="{Binding Summary}" TextWrapping="Wrap" Margin="0,0,0,4" Visibility="{Binding Summary, Converter={StaticResource Presence}}" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock DockPanel.Dock="Top" Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,0,0,4" Visibility="{Binding Error, Converter={StaticResource Presence}}" />
+            <TextBlock DockPanel.Dock="Top" Text="{Binding Notes}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,6" MaxHeight="64" TextTrimming="CharacterEllipsis"
+                       ToolTip="{Binding Notes}" Visibility="{Binding Notes, Converter={StaticResource Presence}}" />
+
+            <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+              <TextBlock Text="PREVIEW" Style="{StaticResource SectionLabel}" />
+              <local:SvgImportPreview Xaml="{Binding Xaml}" Output="{Binding XamlOutput}" MinHeight="40" AutomationProperties.Name="Preview at 16, 32 and 128 pixels on light and dark" />
+            </StackPanel>
+
+            <TextBox Text="{Binding Xaml, Mode=OneWay}" IsReadOnly="True" FontFamily="{StaticResource CodeFont}" FontSize="12" TextWrapping="NoWrap"
+                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" VerticalContentAlignment="Top" AutomationProperties.Name="Generated XAML" />
+          </DockPanel>
+        </Grid>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>
