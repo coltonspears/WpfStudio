@@ -36,12 +36,11 @@ public sealed partial class DebuggerViewModel
         OnPropertyChanged(nameof(CanUseFunctionBreakpoints)); OnPropertyChanged(nameof(FunctionBreakpointToolTip));
     }
 
-    /// <summary>A variable inside a scope, object or collection, changed through <c>setVariable</c>.</summary>
-    private DebugVariableViewModel Variable(DapVariable value, int container)
+    /// <summary>A variable inside a scope, object or collection, read at the stop <paramref name="version"/> and changed through <c>setVariable</c>.</summary>
+    private DebugVariableViewModel Variable(DapVariable value, int container, int version)
     {
         var capabilities = AdapterCapabilities;
-        var version = stopVersion;
-        return new(value.Name, value.Value, value.Type, value.VariablesReference, LoadVariablesAsync)
+        return new(value.Name, value.Value, value.Type, value.VariablesReference, members => MembersReadAt(version, members))
         {
             Assign = capabilities.SetVariable ? text => AssignAsync(version, () => Requests.SetVariableAsync(container, value.Name, text)) : null,
             ReadOnlyReason = capabilities.SetVariable ? "" : DebugRequests.NoSetVariable
@@ -53,7 +52,7 @@ public sealed partial class DebuggerViewModel
     {
         var capabilities = AdapterCapabilities;
         var version = stopVersion;
-        return new(expression, value, type, reference, LoadVariablesAsync)
+        return new(expression, value, type, reference, members => MembersReadAt(version, members))
         {
             Assign = capabilities.SetExpression ? text => AssignAsync(version, () => Requests.SetExpressionAsync(expression, text, frameId)) : null,
             ReadOnlyReason = capabilities.SetExpression ? "" : DebugRequests.NoSetExpression

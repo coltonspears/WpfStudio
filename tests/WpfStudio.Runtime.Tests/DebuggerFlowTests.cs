@@ -329,6 +329,33 @@ public sealed class DebuggerFlowTests
     });
 
     [Fact]
+    public Task AnImmediateResultFromAnEarlierStopDoesNotOpen() => WithAttachedModelAsync("debug-parity", async model =>
+    {
+        await Until(() => model.SelectedFrame is not null && model.Locals.Count == 2 && LocalsRequests(model.Output) > 0);
+        model.ImmediateInput = "items";
+        await model.EvaluateImmediateCommand.ExecuteAsync(null);
+        var earlier = Assert.Single(model.ImmediateResults);
+        Assert.Equal(2000, earlier.Reference);
+        var localsRead = LocalsRequests(model.Output);
+        // Run to cursor goes on to the next stop, and is kept safe from that stop arriving before the continue's answer.
+        Assert.True(await model.RunToCursorAsync(Source, 20));
+        // The locals are asked for again only after the rows are cleared, so two rows then are this stop's.
+        await Until(() => model.Status == "Paused · reached line 20" && LocalsRequests(model.Output) > localsRead && model.SelectedFrame is not null && model.Locals.Count == 2);
+        // The adapter may give the reference to another object at this stop, so it is not asked about it again.
+        earlier.IsExpanded = true;
+        await Until(() => earlier.Children.Count == 1 && earlier.Children[0].Name == "Error");
+        Assert.Contains("moved on", earlier.Children[0].Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"variablesReference\":2000", model.Output, StringComparison.Ordinal);
+        // The same expression evaluated at this stop opens.
+        model.ImmediateInput = "items";
+        await model.EvaluateImmediateCommand.ExecuteAsync(null);
+        var current = model.ImmediateResults[1];
+        current.IsExpanded = true;
+        await Until(() => current.Children.Count > 0 && current.Children[0].Name == "[0]");
+        Assert.True(current.Children[0].CanEdit);
+    });
+
+    [Fact]
     public Task RunToCursorSendsItsOwnBreakpointAndWithdrawsItWhenReached() => WithAttachedModelAsync("debug-parity", async model =>
     {
         await Until(() => model.IsStopped && model.SelectedFrame is not null);
@@ -340,6 +367,9 @@ public sealed class DebuggerFlowTests
         // Withdrawn again at the stop: the file's last request has only the user's breakpoint.
         await Until(() => LastRequest(model.Output, "setBreakpoints") is { } last && last.Contains("""{"line":12""", StringComparison.Ordinal) && !last.Contains("\"line\":20", StringComparison.Ordinal));
     });
+
+    private static int LocalsRequests(string output) =>
+        output.Split('\n').Count(line => line.StartsWith("request variables ", StringComparison.Ordinal) && line.Contains("\"variablesReference\":1000", StringComparison.Ordinal));
 
     private static string? LastRequest(string output, string command)
     {

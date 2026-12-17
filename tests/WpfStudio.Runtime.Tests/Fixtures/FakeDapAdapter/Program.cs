@@ -157,6 +157,7 @@ static string? Canned(string? scenario, string? command, JsonElement request) =>
 {
     ("debug-parity", "setVariable") => """{"value":"99"}""",
     ("debug-parity", "setExpression") => """{"value":"3"}""",
+    ("debug-parity", "evaluate") when request.GetProperty("arguments").GetProperty("expression").GetString() == "items" => """{"result":"{List}","type":"List<int>","variablesReference":2000}""",
     ("debug-parity", "setFunctionBreakpoints") => """{"breakpoints":[{"id":300,"line":5,"verified":true}]}""",
     ("partial", "threads") => """{"threads":[{"id":7}]}""",
     ("partial", "stackTrace") => """{"stackFrames":[{"id":1}]}""",

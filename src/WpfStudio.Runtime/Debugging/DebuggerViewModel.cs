@@ -396,14 +396,22 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         }
         await RefreshWatchesAsync(frame.Id);
     }
-    private Task<IReadOnlyList<DebugVariableViewModel>> LoadVariablesAsync(int reference) => LoadVariablesPageAsync(reference, 0);
-    private async Task<IReadOnlyList<DebugVariableViewModel>> LoadVariablesPageAsync(int reference, int start)
+    private Task<IReadOnlyList<DebugVariableViewModel>> LoadVariablesAsync(int reference) => LoadVariablesPageAsync(reference, 0, stopVersion);
+    /// <summary>Loads the members behind a reference read at the stop <paramref name="version"/>, which their rows keep.</summary>
+    private async Task<IReadOnlyList<DebugVariableViewModel>> LoadVariablesPageAsync(int reference, int start, int version)
     {
         var variables = await client.GetVariablesAsync(reference, start, 200);
-        var items = variables.Select(value => Variable(value, reference)).ToList();
-        if (items.Count == 200) items.Add(new DebugVariableViewModel("Next 200 values…", "Expand to load", null, reference, _ => LoadVariablesPageAsync(reference, start + 200)));
+        var items = variables.Select(value => Variable(value, reference, version)).ToList();
+        if (items.Count == 200) items.Add(new DebugVariableViewModel("Next 200 values…", "Expand to load", null, reference, _ => MembersReadAt(version, reference, start + 200)));
         return items;
     }
+    /// <summary>
+    /// Opens a row read at the stop <paramref name="version"/>. The adapter's references last only until the program goes
+    /// on, and may then name other objects, so a row kept from an earlier stop, such as an Immediate result, does not open.
+    /// </summary>
+    private Task<IReadOnlyList<DebugVariableViewModel>> MembersReadAt(int version, int reference, int start = 0) =>
+        version == stopVersion && IsStopped ? LoadVariablesPageAsync(reference, start, version)
+            : Task.FromException<IReadOnlyList<DebugVariableViewModel>>(new InvalidOperationException("The program has moved on since this value was read. Evaluate it again to see its members."));
     private async Task RefreshWatchesAsync(int frameId)
     {
         var version = stopVersion;
