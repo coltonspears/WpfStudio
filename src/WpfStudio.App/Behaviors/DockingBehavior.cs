@@ -63,11 +63,16 @@ public static class DockingBehavior
             // Package and Git workbenches need document-sized space. Retain their
             // views here so closing/reopening tabs preserves feature state. As content,
             // a view model would get a new view whenever the layout rebuilds its items.
+            // The presenter builds the view when it is first measured, which is when its pane is first shown, and
+            // keeps it from then on, because its content and its template never change. Building all of the views
+            // here took most of the time the window needed to show.
             foreach (var pane in shell.RetainedPanes)
             {
-                var view = (FrameworkElement)((DataTemplate)manager.FindResource(new DataTemplateKey(pane.Model.GetType()))).LoadContent();
-                view.DataContext = pane.Model;
-                staticContent[pane.ContentId] = view;
+                staticContent[pane.ContentId] = new ContentPresenter
+                {
+                    Content = pane.Model, DataContext = pane.Model,
+                    ContentTemplate = (DataTemplate)manager.FindResource(new DataTemplateKey(pane.Model.GetType())),
+                };
                 staticTitles[pane.ContentId] = pane.Title;
             }
             foreach (var content in manager.Layout.Descendents().OfType<LayoutContent>().Where(x => x.Content is not EditorViewModel && !string.IsNullOrEmpty(x.ContentId)))

@@ -20,7 +20,8 @@ public sealed partial class ShellSmokeTests
     /// <summary>
     /// Each retained pane comes from its view model's template and keeps the content id its saved layouts use. Tab switches,
     /// closing and reopening, and a layout round trip move the same views; their native child windows (the preview surface,
-    /// the terminal's WebView2) must survive those moves rather than be rebuilt.
+    /// the terminal's WebView2) must survive those moves rather than be rebuilt. A retained pane's view is built when the
+    /// pane is first shown, inside a holder that the layout places; the view must be the same one after every move too.
     /// </summary>
     private async Task VerifyRetainedPanesAsync(string layoutPath, DockingManager manager, ShellViewModel shell)
     {
@@ -33,6 +34,7 @@ public sealed partial class ShellSmokeTests
         Assert.Equal(["Packages", "Git", "DevOps", "Profiler", "Performance", "ApiClient", "Designer", "LiveInspection"], shell.RetainedPanes.Select(pane => pane.ContentId));
         var ids = shell.RetainedPanes.Select(pane => pane.ContentId).Append("Terminal").ToArray();
         var views = new Dictionary<string, FrameworkElement>();
+        var built = new Dictionary<string, UserControl>();
         foreach (var pane in shell.RetainedPanes)
         {
             var view = await ShowAsync(pane.ContentId);
@@ -40,6 +42,8 @@ public sealed partial class ShellSmokeTests
             Assert.Equal(pane.Title, Placed(pane.ContentId).Title);
             Assert.True(view.IsVisible, pane.ContentId);
             views[pane.ContentId] = view;
+            built[pane.ContentId] = Descendants<UserControl>(view).First();
+            Assert.Same(pane.Model, built[pane.ContentId].DataContext);
         }
         views["Terminal"] = await ShowAsync("Terminal");
         await shell.Terminal.NewSessionCommand.ExecuteAsync(null);
@@ -59,6 +63,7 @@ public sealed partial class ShellSmokeTests
                 Assert.Same(views[id], await ShowAsync(id));
                 Assert.True(views[id].IsVisible, $"{id} after {step}");
                 Assert.Equal(hosts[id], Descendants<System.Windows.Interop.HwndHost>(views[id]));
+                if (built.TryGetValue(id, out var first)) Assert.Same(first, Descendants<UserControl>(views[id]).First());
             }
             if (browser is not null) { await ShowAsync("Terminal"); Assert.NotNull(browser.CoreWebView2); }
         }
