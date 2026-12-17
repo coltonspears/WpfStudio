@@ -300,8 +300,8 @@ internal sealed class XamlColourAdorner
         var model = new XamlColourPickerModel(token);
         var picker = new XamlColourPicker(model);
         var session = new PickerSession(document, start, token.Text, picker, vm);
-        picker.Accepted += () => { if (ReferenceEquals(_session, session)) _popup.IsOpen = false; };
-        picker.Cancelled += () => { if (ReferenceEquals(_session, session)) { session.Cancelled = true; _popup.IsOpen = false; } };
+        picker.Accepted += () => { if (ReferenceEquals(_session, session)) ClosePicker(accept: true); };
+        picker.Cancelled += () => { if (ReferenceEquals(_session, session)) ClosePicker(accept: false); };
         _session = session;
         LoadResourcesAsync(model, vm.XamlColourIndex, token.IsColorTyped, vm.State.Path).Forget(vm.ReportFault);
 
@@ -333,7 +333,8 @@ internal sealed class XamlColourAdorner
     internal void ClosePicker(bool accept)
     {
         if (_session is { } session && !accept) session.Cancelled = true;
-        if (_popup.IsOpen) _popup.IsOpen = false; else Finish();
+        _popup.IsOpen = false;
+        Finish(); // Closed may come later while the popup fades; the session ends now, once.
     }
 
     // Enter and a click elsewhere both close the popup and apply; Escape closes it with the session cancelled.
