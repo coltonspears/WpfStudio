@@ -501,7 +501,7 @@ Checked in a Linux container with .NET SDK 10.0.405, building with `-p:EnableWin
 | Check | Result |
 | --- | --- |
 | App, Core, Workspace and Shell test projects build | 0 warnings, 0 errors |
-| Core: `EditorConfigTests`, `FormatOnSaveTests` and `SaveProtectionTests` (globs, cascade, `root`, `unset`, indentation, save whitespace, changed lines, generated files, the template, XAML preserve content, CDATA, comments and attribute values kept, unknown literals) | 137 passed |
+| Core: `EditorConfigTests`, `FormatOnSaveTests` and `SaveProtectionTests` (globs, cascade, `root`, `unset`, indentation, save whitespace, changed lines, generated files, the template, XAML preserve content, CDATA, comments and attribute values kept, unknown literals, formatter edits only for the exact text they came from) | 138 passed |
 | Workspace: `CSharpCodeCleanupTests` (an `.editorconfig` changes the formatter's braces and indent size, usings, accessibility only at suggestion or above, syntax errors and generated files refused, changed-line spans) | 8 passed |
 | Workspace: `SaveTextProtectionTests` (verbatim, raw, interpolated raw and UTF-8 literals with trailing spaces and tabs, CRLF inside a verbatim literal in an LF repository, a literal ending at the line end, comments trimmed but their line breaks kept, disabled `#if` code, syntax errors, a file type without a reader) | 6 passed |
 | Workspace: `WorkspaceClientNotificationTests`, `XamlProjectAnalysisIntegrationTests` (the RPC interface gained two members) | 15 passed |

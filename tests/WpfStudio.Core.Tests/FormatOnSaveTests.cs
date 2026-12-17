@@ -164,4 +164,20 @@ public sealed class FormatOnSaveTests
         // Already in the target form: nothing to do.
         Assert.Empty(IndentationConversion.Edits(text, spaces4, spaces4));
     }
+
+    [Fact]
+    public void FormatterEditsApplyOnlyToTheExactTextTheyWereComputedFrom()
+    {
+        const string text = "class C { }";
+        string path = Path.GetFullPath("C.cs");
+        TextEdit[] edits = [new(9, 1, "")];
+        string hash = WpfStudio.Core.Documents.DocumentStore.Hash(System.Text.Encoding.UTF8.GetBytes(text));
+        Assert.Equal(edits, FormattingResults.EditsFor(new([new(path, 3, edits, hash)], []), path, 3, text));
+        // Same document and version, but the worker read other text: its offsets must not be applied.
+        Assert.Null(FormattingResults.EditsFor(new([new(path, 3, edits, hash)], []), path, 3, text + " "));
+        Assert.Null(FormattingResults.EditsFor(new([new(path, 3, edits, null)], []), path, 3, text));
+        // Another version or document: nothing to apply.
+        Assert.Empty(FormattingResults.EditsFor(new([new(path, 2, edits, hash)], []), path, 3, text)!);
+        Assert.Empty(FormattingResults.EditsFor(new([new(Path.GetFullPath("D.cs"), 3, edits, hash)], []), path, 3, text)!);
+    }
 }

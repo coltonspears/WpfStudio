@@ -1,4 +1,3 @@
-using System.IO;
 using System.Text;
 using WpfStudio.Contracts;
 using WpfStudio.Core.EditorConfig;
@@ -132,8 +131,10 @@ public sealed partial class ShellViewModel
                 var ranges = spans?.Select(span => new SourceRange(span.Start, span.Length)).ToArray();
                 var result = await _workspace.CleanupDocumentAsync(new(state.Path, version, csharp, ranges), token);
                 warnings.AddRange(result.Warnings);
-                edits = result.Documents.Count == 1 && result.Documents[0] is { } document && document.Version == version
-                    && Path.GetFullPath(document.Path).Equals(state.Path, StringComparison.OrdinalIgnoreCase) ? document.Edits : [];
+                // The edits are offsets into the worker's copy; as Format document does, they apply only to that exact text.
+                if (FormattingResults.EditsFor(result, state.Path, version, text) is not { } accepted)
+                    return ([], $"{state.Name} was left unformatted: the language worker's copy of it differs from the editor's text.");
+                edits = accepted;
             }
             else
             {
