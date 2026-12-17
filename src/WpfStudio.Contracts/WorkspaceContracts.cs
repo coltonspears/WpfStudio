@@ -199,6 +199,9 @@ public interface IWorkspaceRpc
     /// <summary>What <see cref="GetProjectErrorsAsync"/> answers has changed.</summary>
     event EventHandler? ProjectErrorsChanged;
     Task<WorkspaceSnapshot> LoadAsync(LoadWorkspaceRequest request, CancellationToken cancellationToken);
+    /// <summary>Which of a loaded project's references its code and XAML use, per compilation; compiles the project, so ask on demand only.</summary>
+    Task<ProjectDependencyUseResult> GetProjectDependencyUseAsync(ProjectDependencyUseRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new ProjectDependencyUseResult([], "This language worker cannot tell which references are used. Restart the workspace."));
     /// <summary>Loads with MSBuild while the current solution keeps serving requests. Fails without changing anything.</summary>
     Task<bool> PrepareRefreshAsync(LoadWorkspaceRequest request, CancellationToken cancellationToken);
     /// <summary>Replaces the current solution with the prepared one; open buffers must be replayed afterwards.</summary>
