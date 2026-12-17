@@ -33,12 +33,14 @@ Tools are sorted into four levels, and a tool you have not allowed is not offere
 
 | Level | Default | What it covers |
 | --- | --- | --- |
-| **Read** | Always on while the server runs | List processes, read open traces and heap snapshots, see the open solution, search its declarations, read the Problems list, the tests and their results, the language service's answers, your open documents with their unsaved edits, the breakpoints and the debugger's state, the quick actions at a place, the coverage result, Find in workspace, the tasks and their output, the packages, Git status, diffs and history, and the API client's saved requests |
-| **Control the IDE** | On | Start and stop recordings, capture heap snapshots, open, close and export traces, show a file or a trace, rename and format code, cancel a build or test run, set breakpoints and remove the ones the agent set, and continue, step, pause, stop and evaluate in a program being debugged, apply a quick action through the change review, stop a task, and send a saved API request |
-| **Build and test** | Off | Build, rebuild, clean or restore the solution or a project, and run its tests, with or without coverage. That runs the solution's build scripts and tests, which is your code |
-| **Start programs** | Off | Launch a program so that its startup is recorded, build the startup project and start it under the debugger, or run a task. That runs code as you |
+| **Read** | Always on while the server runs | List processes, read open traces and heap snapshots, see the open solution, search its declarations, read the Problems list, the tests and their results, the language service's answers, your open documents with their unsaved edits, the breakpoints and the debugger's state |
+| **Control the IDE** | On | Start and stop recordings, capture heap snapshots, open, close and export traces, show a file or a trace, rename and format code, cancel a build or test run, set breakpoints and remove the ones the agent set, and continue, step, pause, stop and evaluate in a program being debugged |
+| **Build and test** | Off | Build, rebuild, clean or restore the solution or a project, and run its tests. That runs the solution's build scripts and tests, which is your code |
+| **Start programs** | Off | Launch a program so that its startup is recorded, or build the startup project and start it under the debugger. That runs code as you |
 
 Build and test and Start programs need Control as well: they are greyed out on the page while it is off. Settings saved before the Build and test level existed load with it off.
+
+The tools for quick actions, coverage, search, tasks, packages, Git and the API client sit at the same levels. **Read** also covers the quick actions at a place, the coverage result, Find in workspace, the tasks and their output, the packages, Git status, diffs and history, and the API client's saved requests. **Control the IDE** also covers applying a quick action through the change review, stopping a task and sending a saved API request. **Build and test** also covers running tests with coverage, and **Start programs** also covers running a task.
 
 Beside the levels, one more setting, **Agents may save open documents**, decides whether a tool may write the editor's unsaved edits to disk. It is off by default, and settings saved before it existed load with it off. Saving replaces what was on disk with text you may not have meant to keep, so while it is off:
 
