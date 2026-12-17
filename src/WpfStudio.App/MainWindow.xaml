@@ -75,6 +75,7 @@
     <KeyBinding Key="PageUp" Modifiers="Alt" Command="{Binding PreviousIssueCommand}" />
     <KeyBinding Key="OemPlus" Modifiers="Alt+Shift" Command="{Binding ExtendSelectionCommand}" />
     <KeyBinding Key="OemMinus" Modifiers="Alt+Shift" Command="{Binding ShrinkSelectionCommand}" />
+    <KeyBinding Key="S" Modifiers="Alt+Shift" Command="{Binding SurroundWithCommand}" />
     <KeyBinding Key="F2" Command="{Binding RenameSymbolCommand}" />
     <KeyBinding Key="F" Modifiers="Control+Shift" Command="{Binding FormatCommand}" />
     <KeyBinding Key="N" Modifiers="Control+Shift" Command="{Binding NewWpfItemCommand}" />

@@ -133,6 +133,7 @@
           <MenuItem Header="Find in workspace…" Command="{Binding FindInWorkspaceCommand}" />
           <Separator />
           <MenuItem Header="Insert snippet…" c:Ui.Icon="Braces" Command="{Binding InsertSnippetCommand}" />
+          <MenuItem Header="Surround with…" Command="{Binding SurroundWithCommand}" InputGestureText="Alt+Shift+S" ToolTip="Wrap the selected lines in if, try, using, a loop or #region, or XAML elements in a Border, Grid or panel" />
           <MenuItem Header="Code cleanup" Command="{Binding CleanupActiveDocumentCommand}" InputGestureText="Ctrl+K, Ctrl+E" ToolTip="Runs the code cleanup profile from Settings, Files and saving, on this document" />
           <MenuItem Header="Code cleanup of">
             <MenuItem Header="This project…" Command="{Binding CleanupProjectCommand}" ToolTip="Every C# file of the active document's project, through the change review" />
