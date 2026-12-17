@@ -40,6 +40,14 @@ public static class ReleaseNoteCatalog
             "WpfStudio, the designer's preview host and the profiling worker are now compiled ahead of time, as the language worker already was, so they no longer compile their own code each time they start. A published package shows its window about a tenth sooner.",
             "The download is about 21 MB larger for it.",
         ]),
+        new("Unreleased", "Files and projects in Solution Explorer",
+        [
+            "Right-click a project or folder to add a class, interface, record, enum, struct, folder or empty file, or to copy in an existing file. The name is checked as you type, the new type gets the folder's namespace, and it opens with the caret inside it.",
+            "Rename (F2), Delete (Del), Cut, Copy and Paste (Ctrl+X, Ctrl+C, Ctrl+V), Duplicate and drag and drop work on files and folders. A view's code-behind goes with it, renaming Customer.cs can rename the class Customer and its uses after review, open tabs follow with their unsaved text, and a delete goes to the Recycle Bin after a question that says what goes.",
+            "A name that is taken is never overwritten: you can keep both or stop. Moving a C# file to another folder offers to change its namespace to match.",
+            "Add project reference shows the solution's other projects as a checklist and turns off any that would make the projects depend on each other. On the solution, Add creates a project from the installed dotnet templates or adds an existing one, and Remove from solution takes a project out without deleting its files.",
+            "Legacy project files, which list every file, are edited for each change after you review the edit.",
+        ]),
         new("Unreleased", "Performance profiler for .NET Framework",
         [
             "The performance profiler now records .NET Framework applications too, with Windows event tracing: the same timeline, flame graph, call tree, hot spots, events and findings, and the same tools for coding agents. Recordings are standard .etl files.",

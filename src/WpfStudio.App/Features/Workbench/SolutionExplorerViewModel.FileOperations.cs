@@ -63,7 +63,7 @@ public sealed partial class SolutionExplorerViewModel
         ExplorerNameForm? form = null;
         form = new ExplorerNameForm($"Add to {Path.GetFileName(directory)}", $"The new item goes in {Relative(directory)}.", "Add", ExplorerItemKind.All, kind,
             kind.IsCode ? "Class1" : "", (kind, name) => NewItemProblem(kind, name, directory),
-            () => CreateItemAsync(project, directory, form!.SelectedKind ?? ExplorerItemKind.All[0], form.Name.Trim()), () => Form = null);
+            () => _host.GuardAsync(() => CreateItemAsync(project, directory, form!.SelectedKind ?? ExplorerItemKind.All[0], form.Name.Trim())), () => Form = null);
         if (kind.IsCode) form.Name = UnusedTypeName(directory, kind.Label);
         Form = form;
         return Task.CompletedTask;
@@ -122,6 +122,7 @@ public sealed partial class SolutionExplorerViewModel
                 return;
             }
         }
+        // The filter deletes the new file and returns false, so the exception goes on unchanged with its stack.
         catch when (DeleteQuietly(path)) { throw; }
         Form = null;
         Patch.Added(path, false, project.ProjectPath); Patch.Select(path, project.ProjectPath);
@@ -151,7 +152,7 @@ public sealed partial class SolutionExplorerViewModel
         ExplorerNameForm? form = null;
         form = new ExplorerNameForm($"Rename {oldName}", isFolder ? "Everything in the folder moves with it." : "Files that belong to it, such as its code-behind, are renamed with it.", "Rename", [], null, oldName,
             (_, name) => FileMoves.Rename(node.Path, name.Trim(), isFolder, FileProbe.Disk).Problem,
-            () => RenameItemAsync(node, project, isFolder, form!.Name.Trim(), form.OfferTypeRename && form.RenameType ? (typeFile, typeName) : (null, null)), () => Form = null)
+            () => _host.GuardAsync(() => RenameItemAsync(node, project, isFolder, form!.Name.Trim(), form.OfferTypeRename && form.RenameType ? (typeFile, typeName) : (null, null))), () => Form = null)
         {
             OfferTypeRename = typeFile is not null,
             TypeRenameLabel = Path.GetExtension(oldName).Equals(".xaml", StringComparison.OrdinalIgnoreCase)
@@ -193,7 +194,7 @@ public sealed partial class SolutionExplorerViewModel
         if (type is { File: { } typeFile, Type: { } oldType } && newType != oldType)
         {
             if (!ItemNames.IsIdentifier(newType)) typeNote = $". {newType} is not a valid type name, so the type keeps its name";
-            else if (await host.RenameTypeAsync(typeFile, oldType, newType)) typeNote = $" and the type {oldType} to {newType}";
+            else if (await host.RenameTypeAsync(typeFile, oldType, newType)) typeNote = $" and the type {oldType} to {newType}. Save All keeps the edits the type rename made in open files";
             else if (!await _host.Dialogs.ConfirmAsync("Rename", $"The type {oldType} was not renamed. Rename the file only?")) return;
             else typeNote = $". The type {oldType} keeps its name";
         }

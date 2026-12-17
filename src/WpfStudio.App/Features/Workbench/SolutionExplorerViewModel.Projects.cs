@@ -23,7 +23,7 @@ public sealed partial class SolutionExplorerViewModel
             .ToArray();
         ProjectReferenceForm? form = null;
         form = new ProjectReferenceForm($"Project references of {project.Name}", choices.Length == 0 ? "The solution has no other projects to reference." : "Tick the projects it uses. A project that already depends on this one cannot be ticked.",
-            choices, () => ApplyReferencesAsync(project, form!), () => Form = null);
+            choices, () => _host.GuardAsync(() => ApplyReferencesAsync(project, form!)), () => Form = null);
         Form = form;
         return Task.CompletedTask;
     });
@@ -79,7 +79,7 @@ public sealed partial class SolutionExplorerViewModel
         form = new NewProjectForm("New project", $"The project is created with dotnet new and added to {Path.GetFileName(solution)}.", templates, frameworks, solutionDirectory,
             (name, location) => NewProjectProblem(name.Trim(), location, boundary),
             location => host.Files.OpenFolderAsync("Choose where the project goes", location),
-            () => CreateProjectAsync(solution, form!), () => Form = null);
+            () => _host.GuardAsync(() => CreateProjectAsync(solution, form!)), () => Form = null);
         Form = form;
         _host.ReportStatus("Ready");
     });
