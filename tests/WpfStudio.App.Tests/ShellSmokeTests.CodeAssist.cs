@@ -74,7 +74,7 @@ public sealed partial class ShellSmokeTests
         Screenshot((FrameworkElement)window.Content, Path.Combine(shots, "code-assist-settings-on.png"));
         shell.CloseSettingsCommand.Execute(null);
 
-        await shell.LoadWorkspaceAsync(Path.Combine(root, "samples/CounterApp/CounterApp.csproj"));
+        await LoadSettledWorkspaceAsync(shell, Path.Combine(root, "samples/CounterApp/CounterApp.csproj"));
         await shell.OpenDocumentAsync(Path.Combine(root, "samples/CounterApp/CounterViewModel.cs"));
         await Idle();
         var document = shell.ActiveDocument!;
@@ -176,6 +176,15 @@ public sealed partial class ShellSmokeTests
         }
     }
 
+    // A workspace opened before starts from its saved model, and the model MSBuild then loads replaces that one seconds later. Every
+    // symbol and XAML result is new at that moment, which would close a popup or start a XAML check in the middle of a step.
+    private static async Task LoadSettledWorkspaceAsync(ShellViewModel shell, string path)
+    {
+        await shell.LoadWorkspaceAsync(path);
+        await UntilAsync(() => !shell.IsProjectModelRefreshing, "MSBuild to replace the saved project model");
+        Assert.False(shell.Workspace!.Cached, shell.Status);
+    }
+
     // Symbols changing close an open popup, and rightly so. Waits for the document to go quiet.
     private static async Task SettleAsync(EditorViewModel document)
     {
@@ -192,7 +201,13 @@ public sealed partial class ShellSmokeTests
 
     private static async Task<CompletionWindow> PopupAsync()
     {
-        await UntilAsync(() => Application.Current.Windows.OfType<CompletionWindow>().Any(), "the completion popup");
+        // A popup needs the keyboard in the editor, which another program can take while the test runs.
+        try { await UntilAsync(() => Application.Current.Windows.OfType<CompletionWindow>().Any(), "the completion popup"); }
+        catch (Xunit.Sdk.XunitException exception)
+        {
+            var focused = Keyboard.FocusedElement;
+            throw new InvalidOperationException($"{exception.Message}. The keyboard is in {focused?.GetType().Name ?? "another program"}; the window is {(Application.Current.MainWindow?.IsActive == true ? "" : "not ")}active.", exception);
+        }
         await Idle();
         return Application.Current.Windows.OfType<CompletionWindow>().Single();
     }

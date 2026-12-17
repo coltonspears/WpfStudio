@@ -2,6 +2,22 @@
 
 Validation was performed on this Windows 11 x64 workstation on 2026-09-26–28. The machine has a Ryzen 9 5900X, approximately 96 GiB of RAM, .NET SDKs 9 and 10, Desktop runtimes 8–10, WebView2, and SQL Server LocalDB. An isolated SDK 8.0.425 installation was also used for compatibility verification without changing the system toolchain. Full Visual Studio is installed on this workstation; this is not a clean-machine certification.
 
+## Language requests while the project model is replaced (2026-12-16)
+
+A workspace opened before starts from its saved model, and the model MSBuild then loads replaces it seconds later. The worker forgets the open buffers at that moment, until the client replays them. A request in between was refused with "Document version is stale; synchronize the buffer and retry.", and a completion list asked for just before came back empty. In the editor that was a popup that never opened, with the message in the status bar. `WorkspaceClient` now holds such requests until the buffers are replayed, and asks again when the model was replaced under one. Requests about syntax alone carry their text and do not wait.
+
+- `SolutionCacheTests.RequestsAreAnsweredWhileARefreshReplacesTheModel` asks without pause through five refreshes. With the old client it failed in 5 of 5 runs, with the refusal or an empty list; with the new one it passed in 8 of 8. In a separate count over 25 refreshes, the old client returned 13 empty lists and the new one none.
+- The window test (`ShellSmokeTests`) failed for the same reason in three places, depending on when the refresh landed: the refusal, a XAML check that started again while its status was compared (also on CI), and a popup that closed. With the refresh delayed on purpose, the old test code failed at 3 and at 4 seconds. The sections that check popups and statuses now wait until the refresh is done; the others still run through it.
+- Not explained: with both changes, the completion section failed once in 42 runs, waiting for a popup after the refresh had ended. The test now says where the keyboard was when that happens.
+
+## The Version workflow starts again (2026-12-16)
+
+Every run of **Version** since 2026-12-15 ended before its first step (`startup_failure`), so merges left `Version.props` at 0.1.6; the last run that worked was on 2026-11-24. GitHub stopped it for its trigger, `pull_request_target`. It now uses `pull_request`, and skips pull requests from forks, whose token cannot push. All 64 pull requests merged so far came from this repository.
+
+Checked here: the step's script as the workflow file holds it, wrapped as GitHub wraps `pwsh`, against a local bare repository. No label gave 0.1.7, `version:minor` 0.2.0 and `version:major` 1.0.0; with another merge pushed between clone and push, the push was refused, the second try raised the version and the other merge was kept.
+
+Not checked: the trigger, the condition and the token's right to push, which only GitHub can run. The first merge with this change shows them.
+
 ## Test list (2026-12-16)
 
 **View > Tests** lists the tests of a solution, runs and debugs them, and shows what they did. The language worker finds them by their attributes; `dotnet test` runs them and its results files are read.

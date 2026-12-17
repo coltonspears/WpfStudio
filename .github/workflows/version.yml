@@ -6,14 +6,15 @@ name: Version
 #   version:major    0.4.2 -> 1.0.0
 #   version:skip     unchanged, for a pull request that sets the version itself or should not count
 #
-# pull_request_target, so that pull requests from forks can raise the version too. It is safe here because nothing from the
-# pull request is checked out or run: the job checks out main as merged and runs only main's own scripts, and the pull
-# request's labels reach the script through an environment variable, never pasted into it.
+# pull_request and not pull_request_target, which GitHub no longer starts in public repositories unless an Actions policy
+# allows it. The cost is that a pull request from a fork gets a token that cannot push, so those are skipped here and the
+# version is raised by hand. The job checks out main as merged and runs main's own scripts, and the pull request's labels
+# reach the script through an environment variable, never pasted into it.
 #
 # If main is protected, either let GitHub Actions push to it, or save a token that may (a fine-grained token with
 # Contents: write) as the repository secret VERSION_BUMP_TOKEN. See docs/releasing.md.
 on:
-  pull_request_target:
+  pull_request:
     types: [closed]
     branches: [main]
 
@@ -28,7 +29,10 @@ concurrency:
 jobs:
   bump:
     name: Raise the version
-    if: github.event.pull_request.merged == true && !contains(github.event.pull_request.labels.*.name, 'version:skip')
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !contains(github.event.pull_request.labels.*.name, 'version:skip')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

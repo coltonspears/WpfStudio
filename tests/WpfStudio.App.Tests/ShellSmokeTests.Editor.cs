@@ -22,7 +22,7 @@ public sealed partial class ShellSmokeTests
     {
         var sample = Path.Combine(root, "samples/CounterApp");
         var viewModelPath = Path.Combine(sample, "CounterViewModel.cs");
-        await shell.LoadWorkspaceAsync(Path.Combine(sample, "CounterApp.csproj"));
+        await LoadSettledWorkspaceAsync(shell, Path.Combine(sample, "CounterApp.csproj"));
         await shell.OpenDocumentAsync(viewModelPath);
         await Idle();
         var document = shell.ActiveDocument!;

@@ -17,6 +17,9 @@ public sealed partial class ShellViewModel
     // A build finished while a refresh was already reading the projects, so that refresh may have missed what the build wrote.
     private bool _projectRefreshAfterBuild;
 
+    /// <summary>The worker is reading the projects again, after a start from the saved model or a change on disk; it swaps its model when it is done.</summary>
+    internal bool IsProjectModelRefreshing => _projectRefreshRunning;
+
     /// <summary>How long project files must stay quiet before the refresh starts, so a checkout or a restore is read once.</summary>
     internal TimeSpan ProjectRefreshPause { get; set; } = TimeSpan.FromSeconds(2);
 

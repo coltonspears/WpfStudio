@@ -46,6 +46,43 @@ public sealed class SolutionCacheTests : IDisposable
     }
 
     [Fact]
+    public async Task RequestsAreAnsweredWhileARefreshReplacesTheModel()
+    {
+        var project = Path.Combine(_root, "Shop", "Shop.csproj");
+        var source = Path.Combine(_root, "Shop", "Order.cs");
+        Directory.CreateDirectory(Path.GetDirectoryName(project)!);
+        await File.WriteAllTextAsync(project, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>");
+        const string text = "namespace Shop;\npublic sealed class Order\n{\n    public int Total { get; set; }\n    public int Twice() => this.Total * 2;\n}\n";
+        await File.WriteAllTextAsync(source, text);
+        Assert.Equal(0, (await ProcessRunner.CaptureAsync(ProcessRunner.DotNet(Path.GetDirectoryName(project)!, "restore", project), CancellationToken.None)).ExitCode);
+        await using var client = new WorkspaceClient();
+        await client.LoadAsync(new LoadWorkspaceRequest(project));
+        int member = text.IndexOf("this.", StringComparison.Ordinal) + "this.".Length;
+        int answered = 0;
+        using var ended = new CancellationTokenSource();
+        Assert.True((await client.UpdateDocumentAsync(new(source, text, 1, Analyze: false))).Accepted);
+        async Task AskAsync(Func<Task> ask)
+        {
+            while (!ended.IsCancellationRequested)
+            {
+                await ask();
+                Interlocked.Increment(ref answered);
+            }
+        }
+        // A list asked for before the swap came back empty, and a request after it was refused as stale until the text was replayed.
+        // Only one asks for lists, because the worker answers the newest such request alone.
+        Task[] asking =
+        [
+            Task.Run(() => AskAsync(async () => Assert.Contains((await client.GetCompletionsAsync(new(source, member, 1))).Items, item => item.DisplayText == "Total"))),
+            Task.Run(() => AskAsync(async () => Assert.NotNull(await client.GetQuickInfoAsync(new(source, member, 1)))))
+        ];
+        for (int refresh = 0; refresh < 5; refresh++) await client.RefreshAsync(new LoadWorkspaceRequest(project));
+        await ended.CancelAsync();
+        await Task.WhenAll(asking);
+        Assert.True(answered > 5, $"Only {answered} rounds ran beside the refreshes.");
+    }
+
+    [Fact]
     public async Task AnOutOfDateSavedModelStillStartsAndTheRefreshCorrectsIt()
     {
         var project = Path.Combine(_root, "Lib", "Lib.csproj");
