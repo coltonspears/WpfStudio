@@ -215,6 +215,12 @@ public interface IWorkspaceRpc
     Task<XamlCompletionResult> GetXamlCompletionsAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
     Task<IReadOnlyList<SourceLocation>> GetXamlDefinitionAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
     Task<XamlHoverInfo?> GetXamlHoverAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
+    /// <summary>What extracting the element at the caret into a UserControl would do, and what stops or endangers it. It changes no file.</summary>
+    Task<XamlExtractPlan> PlanXamlExtractAsync(XamlExtractRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new XamlExtractPlan("This language worker cannot extract XAML. Restart the language service."));
+    /// <summary>Computes the new control's files and the edit to the view for the change review. It changes no file.</summary>
+    Task<XamlRefactoringResult> ExtractXamlAsync(XamlExtractRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new XamlRefactoringResult(null, "This language worker cannot extract XAML. Restart the language service."));
     Task<IReadOnlyList<XamlCodeAction>> GetXamlCodeActionsAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
     /// <summary>The XAML refactorings that apply at the caret or selection: extract to resource or style, wrap, convert and the like.</summary>
     Task<IReadOnlyList<XamlRefactoringOffer>> GetXamlRefactoringsAsync(XamlRefactoringRequest request, CancellationToken cancellationToken)
