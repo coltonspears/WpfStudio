@@ -61,7 +61,7 @@ internal sealed class GitBlameLineView
     internal (int Line, string Text)? ShownNote => _shown;
 
     /// <summary>The margin is on, the file is in Git and small enough to annotate every line.</summary>
-    internal bool ShowsMargin => _model is { ShowBlameForEveryLine: true, GitBase.IsTracked: true }
+    internal bool ShowsMargin => _model is { ShowBlameForEveryLine: true, GitBase: { IsTracked: true, HeadCommit: not null } }
         && GitBlameLineText.AllowsMargin(_owner.Document?.TextLength ?? 0, _owner.Document?.LineCount ?? 0);
 
     /// <summary>Called by the margin as it is loaded, unloaded or given another file's document.</summary>

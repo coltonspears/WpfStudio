@@ -258,6 +258,12 @@ public static class ReleaseNoteCatalog
             "Right-click a tab to close the others, those to its right or the saved ones, to pin it, to copy its path or to open its folder; pinned tabs come first and stay open.",
             "Alt+Shift+T reopens closed tabs where they were, and Ctrl+Shift+, lists the places you edited or visited lately, with their code.",
         ]),
+        new("Unreleased", "Blame on every line, and a commit graph",
+        [
+            "In any file in a Git repository, the caret's line shows who last changed it, when and why, dimmed after the line's end. Point at it for the commit, or turn it off in View > Current line's author.",
+            "View > Blame for every line adds a margin with the author and date of each run of lines from one commit, shaded by age; click a line to open its commit in Git history.",
+            "Git history draws a graph of branches, merges and forks beside the commits, kept as older commits load.",
+        ]),
         new("Unreleased", "Stash, stage lines and tidy history",
         [
             "Discard a file, the selected files or every change from the Git pane. WpfStudio names what is lost and asks first, sends new files to the Recycle Bin, and saves open documents first.",
