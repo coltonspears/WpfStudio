@@ -227,6 +227,8 @@
         </MenuItem>
         <MenuItem Header="_WPF">
           <MenuItem Header="New WPF item…" c:Ui.Icon="NewFile" Command="{Binding NewWpfItemCommand}" InputGestureText="Ctrl+Shift+N" />
+          <MenuItem Header="Expand XAML abbreviation" c:Ui.Icon="Braces" Command="{Binding ExpandXamlAbbreviationCommand}" InputGestureText="Alt+Shift+E" ToolTip="Replace the abbreviation before the caret, such as sp&gt;btn*2, with the markup it describes" />
+          <MenuItem Header="Wrap with XAML abbreviation…" Command="{Binding WrapWithXamlAbbreviationCommand}" InputGestureText="Alt+Shift+W" ToolTip="Put the selected elements, or the element at the caret, inside the markup of an abbreviation" />
           <MenuItem Header="Switch view ⇄ view model" c:Ui.Icon="Swap" Command="{Binding SwitchRelatedCommand}" InputGestureText="F7" />
           <Separator />
           <MenuItem Header="Insert observable property…" c:Ui.Icon="Plus" Command="{Binding InsertPropertyCommand}" />

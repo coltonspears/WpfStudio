@@ -68,6 +68,8 @@
     <KeyBinding Key="H" Modifiers="Control+Alt" Command="{Binding FindCallersCommand}" />
     <KeyBinding Key="Oem5" Modifiers="Alt" Command="{Binding ShowFileStructureCommand}" />
     <KeyBinding Key="M" Modifiers="Alt" Command="{Binding OpenMemberListCommand}" />
+    <KeyBinding Key="E" Modifiers="Alt+Shift" Command="{Binding ExpandXamlAbbreviationCommand}" />
+    <KeyBinding Key="W" Modifiers="Alt+Shift" Command="{Binding WrapWithXamlAbbreviationCommand}" />
     <KeyBinding Key="Back" Modifiers="Control+Shift" Command="{Binding LastEditCommand}" />
     <KeyBinding Key="H" Modifiers="Alt+Shift" Command="{Binding LocalHistoryForFileCommand}" />
     <KeyBinding Key="OemComma" Modifiers="Control+Shift" Command="{Binding ShowRecentLocationsCommand}" />
