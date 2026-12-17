@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Windows.Threading;
+using WpfStudio.Contracts.Debugging;
 using WpfStudio.Runtime.Debugging;
 
 namespace WpfStudio.Runtime.Tests;
@@ -27,6 +28,46 @@ public sealed class BreakpointStoreTests : IDisposable
         Assert.Equal((@"C:\work\App\a.cs", 3, "x > 1", false, ">=2", "at {x}"), (first.Path, first.Line, first.Condition, first.Enabled, first.HitCondition, first.LogMessage));
         var second = again.Breakpoints[1];
         Assert.Equal((@"C:\work\App\b.cs", 9, "", true, "", ""), (second.Path, second.Line, second.Condition, second.Enabled, second.HitCondition, second.LogMessage));
+    }
+
+    [Fact]
+    public async Task ExceptionSettingsSurviveAReloadAndAnOlderFileKeepsTheDefaults()
+    {
+        var store = new BreakpointStore(directory);
+        await store.LoadAsync(@"C:\work\App");
+        Assert.Equal(ExceptionBreakSettings.Default, store.ExceptionSettings);
+        store.ExceptionSettings = new ExceptionBreakSettings { BreakWhenThrown = true, ThrownScope = ThrownExceptionScope.OnlyListed, Types = ["System.InvalidOperationException"], BreakWhenUserUnhandled = false };
+        await store.SaveAsync();
+
+        var again = new BreakpointStore(directory);
+        await again.LoadAsync(@"C:\work\App");
+        var settings = again.ExceptionSettings;
+        Assert.Equal((true, ThrownExceptionScope.OnlyListed, false), (settings.BreakWhenThrown, settings.ThrownScope, settings.BreakWhenUserUnhandled));
+        Assert.Equal(["System.InvalidOperationException"], settings.Types);
+
+        // A file saved before exception settings existed has no member for them.
+        var file = Assert.Single(Directory.GetFiles(directory, "*.json"));
+        await File.WriteAllTextAsync(file, """{"Breakpoints":[],"Watches":["x"]}""");
+        await again.LoadAsync(@"C:\work\App");
+        Assert.Equal(["x"], again.WatchExpressions);
+        Assert.Equal(ExceptionBreakSettings.Default, again.ExceptionSettings);
+    }
+
+    [Fact]
+    public async Task FunctionBreakpointsSurviveAReload()
+    {
+        var store = new BreakpointStore(directory);
+        await store.LoadAsync(@"C:\work\App");
+        store.FunctionBreakpoints.Add(new FunctionBreakpointViewModel { Name = "Order.Save", Condition = "total > 10" });
+        store.FunctionBreakpoints.Add(new FunctionBreakpointViewModel { Name = "App.dll!Load", Enabled = false });
+        await store.SaveAsync();
+
+        var again = new BreakpointStore(directory);
+        await again.LoadAsync(@"C:\work\App");
+        Assert.Equal([("Order.Save", "total > 10", true), ("App.dll!Load", "", false)], again.FunctionBreakpoints.Select(item => (item.Name, item.Condition, item.Enabled)));
+        Assert.All(again.FunctionBreakpoints, item => Assert.Equal("Pending", item.Status));
+        await again.LoadAsync(@"C:\work\Other");
+        Assert.Empty(again.FunctionBreakpoints);
     }
 
     [Fact]

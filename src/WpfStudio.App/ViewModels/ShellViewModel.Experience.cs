@@ -177,12 +177,16 @@ public sealed partial class ShellViewModel
         yield return Command("Debug", "Start debugging", DebugCommand, shortcut: "F5", icon: "Play");
         yield return Command("Debug", "Run without debugging", RunCommand, shortcut: "Ctrl+F5", icon: "PlayOutline");
         yield return Command("Debug", "Stop debugging", Debugger.StopCommand, shortcut: "Shift+F5", icon: "Stop");
+        yield return Command("Debug", "Restart debugging", RestartDebuggingCommand, shortcut: "Ctrl+Shift+F5", icon: "Restart", detail: "Stop, build and start the program again");
+        yield return Command("Debug", "Run to cursor", RunToCursorCommand, shortcut: "Ctrl+F10", icon: "Play", detail: "Run to the caret line, starting debugging if needed");
         yield return Command("Debug", "Toggle breakpoint", Breakpoints.ToggleCommand, shortcut: "F9");
         yield return Command("Debug", "Breakpoint settings…", Breakpoints.EditSettingsCommand, icon: "Bug", detail: "Condition, hit count and tracepoint message of the caret line's breakpoint");
         yield return Command("Debug", "Breakpoint condition…", Breakpoints.ConditionCommand, icon: "Bug", detail: "Break only when a C# expression is true");
         yield return Command("Debug", "Breakpoint hit count…", Breakpoints.HitCountCommand, icon: "Bug", detail: "Break on a hit number, from a hit, or every Nth hit");
         yield return Command("Debug", "Tracepoint log message…", Breakpoints.LogMessageCommand, icon: "Bug", detail: "Log a message with {expressions} and continue");
         yield return Command("Debug", "Add watch", Breakpoints.AddWatchCommand, icon: "Eye", detail: "Watch the expression at the caret or the selection");
+        yield return Command("Debug", "Break at function…", BreakAtFunctionCommand, icon: "Bug", detail: "Break whenever a method with a given name is called");
+        yield return Command("Debug", "Delete all breakpoints", Breakpoints.DeleteAllCommand, shortcut: "Ctrl+Shift+F9", icon: "Trash", detail: "Every breakpoint of this workspace, after asking");
         yield return Command("Debug", "Show breakpoints", Breakpoints.ShowCommand, icon: "Bug", detail: "Conditions, enabled state and binding status");
         yield return Command("Debug", "Install or reinstall the debugger", Debugger.InstallAdapterCommand, icon: "Bug", detail: "Download netcoredbg into your WpfStudio profile");
         yield return Command("Debug", "Attach to process…", ShowToolCommand, Workbenches.Debugger, icon: "Plug");

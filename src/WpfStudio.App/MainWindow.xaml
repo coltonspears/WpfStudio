@@ -43,6 +43,9 @@
     <KeyBinding Key="F10" Command="{Binding Debugger.StepOverCommand}" />
     <KeyBinding Key="F11" Command="{Binding Debugger.StepIntoCommand}" />
     <KeyBinding Key="F11" Modifiers="Shift" Command="{Binding Debugger.StepOutCommand}" />
+    <KeyBinding Key="F10" Modifiers="Control" Command="{Binding RunToCursorCommand}" />
+    <KeyBinding Key="F5" Modifiers="Control+Shift" Command="{Binding RestartDebuggingCommand}" />
+    <KeyBinding Key="F9" Modifiers="Control+Shift" Command="{Binding Breakpoints.DeleteAllCommand}" />
     <KeyBinding Key="F12" Command="{Binding GoToDefinitionCommand}" />
     <KeyBinding Key="F12" Modifiers="Shift" Command="{Binding FindReferencesCommand}" />
     <KeyBinding Key="F12" Modifiers="Control" Command="{Binding GoToImplementationCommand}" />

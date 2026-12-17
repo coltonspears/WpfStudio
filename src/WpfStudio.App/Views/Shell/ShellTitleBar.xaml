@@ -279,6 +279,14 @@
           <MenuItem Header="Tracepoint log message…" Command="{Binding Breakpoints.LogMessageCommand}" />
           <MenuItem Header="Add watch" Command="{Binding Breakpoints.AddWatchCommand}" />
           <MenuItem Header="Show breakpoints" Command="{Binding Breakpoints.ShowCommand}" />
+          <Separator />
+          <MenuItem Header="Run to cursor" Command="{Binding RunToCursorCommand}" InputGestureText="Ctrl+F10" ToolTip="Run to the caret line, starting debugging if needed (Ctrl+F10)" />
+          <MenuItem Header="Restart debugging" c:Ui.Icon="Restart" Command="{Binding RestartDebuggingCommand}" InputGestureText="Ctrl+Shift+F5" ToolTip="Stop, build and start the program again (Ctrl+Shift+F5)" />
+          <MenuItem Header="Break at function…" Command="{Binding BreakAtFunctionCommand}" ToolTip="Break whenever a method with a given name is called" />
+          <MenuItem Header="Delete all breakpoints" c:Ui.Icon="Trash" Command="{Binding Breakpoints.DeleteAllCommand}" InputGestureText="Ctrl+Shift+F9" ToolTip="Delete every breakpoint of this workspace, after asking (Ctrl+Shift+F9)" />
+          <Separator />
+          <MenuItem Header="Just My Code" IsCheckable="True" IsChecked="{Binding Debugger.JustMyCode}" ToolTip="Stop and step in your solution's code only, not in framework or package code. Applies when WpfStudio starts the program; an attached process keeps the debugger's default, which is on." />
+          <MenuItem Header="Step over properties and operators" IsCheckable="True" IsChecked="{Binding Debugger.StepFiltering}" ToolTip="Step over property getters and operators instead of into them. Applies when WpfStudio starts the program; an attached process keeps the debugger's default, which is on." />
         </MenuItem>
         <MenuItem Header="_Tools">
           <MenuItem Header="NuGet packages…" c:Ui.Icon="Package" Command="{Binding OpenPackagesCommand}" />

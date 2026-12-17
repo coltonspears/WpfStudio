@@ -142,6 +142,7 @@ public sealed partial class ShellViewModel
             case EditorAction.AddWatch: await Breakpoints.AddWatchCommand.ExecuteAsync(null); break;
             case EditorAction.DisableBreakpoint: await Breakpoints.DisableCommand.ExecuteAsync(null); break;
             case EditorAction.ShowBreakpoints: Breakpoints.ShowCommand.Execute(null); break;
+            case EditorAction.RunToCursor: await RunToCursorCommand.ExecuteAsync(null); break;
             case EditorAction.SwitchRelated: await SwitchRelatedCommand.ExecuteAsync(null); break;
             case EditorAction.InsertProperty: await InsertPropertyCommand.ExecuteAsync(null); break;
             case EditorAction.InsertCommand: await InsertCommandCommand.ExecuteAsync(null); break;

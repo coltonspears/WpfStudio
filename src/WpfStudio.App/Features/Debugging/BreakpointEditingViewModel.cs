@@ -118,6 +118,16 @@ public sealed partial class BreakpointEditingViewModel : ObservableObject, IDisp
         breakpoint.Enabled = !breakpoint.Enabled; await _debugger.ApplyBreakpointsCommand.ExecuteAsync(null);
     });
 
+    /// <summary>Deletes every source and function breakpoint of the workspace, after asking: they are saved with it.</summary>
+    [RelayCommand] private Task DeleteAllAsync() => _host.GuardAsync(async () =>
+    {
+        var count = _debugger.Breakpoints.Count + _debugger.FunctionBreakpoints.Count;
+        if (count == 0) { _host.ReportStatus("There are no breakpoints to delete"); return; }
+        if (!await _host.Dialogs.ConfirmAsync("Delete all breakpoints", $"Delete all {count} breakpoint{(count == 1 ? "" : "s")} of this workspace, with their conditions, hit counts and log messages?")) return;
+        await _debugger.RemoveAllBreakpointsAsync();
+        _host.ReportStatus("Deleted all breakpoints");
+    });
+
     private BreakpointViewModel? AtCaret(EditorViewModel doc) => At(doc.State.Path, doc.State.CaretLine);
     private BreakpointViewModel? At(string path, int line) =>
         _debugger.Breakpoints.FirstOrDefault(b => b.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && b.Line == line);

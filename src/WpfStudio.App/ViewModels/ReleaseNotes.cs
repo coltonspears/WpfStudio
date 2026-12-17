@@ -122,6 +122,13 @@ public static class ReleaseNoteCatalog
             "If a file cannot be replaced, the update is undone and the previous version starts again. A build from source, or a folder you cannot write to, is pointed at the release page instead.",
             "WpfStudio now has a version number, shown in Help > About: it rises with each merged pull request, and each release is published on GitHub with both packages.",
         ]),
+        new("Unreleased", "Run to cursor, restart, and changing values while paused",
+        [
+            "Ctrl+F10 or Run to cursor in the editor's menu runs to the caret line, starting debugging first when nothing is being debugged. Ctrl+Shift+F5 stops the launched program and starts it again.",
+            "While paused, double-click a local or a watch, or press F2, to give it a new value. The Debugger pane's new Immediate tab evaluates expressions and assignments against the selected frame.",
+            "The Exceptions tab chooses which thrown exceptions stop the program, by type, and saves the choice with the workspace; when one stops it, the tab shows its message, stack and inner exceptions.",
+            "Debug > Break at function stops at a method by name, Delete all breakpoints (Ctrl+Shift+F9) asks first, the call stack shows each frame's file and line, and DataTips expand like watches with Add to watch and Copy value.",
+        ]),
         new("Unreleased", "DevOps workbench for Azure DevOps and GitHub",
         [
             "Tools > DevOps works with the pull requests, work items and pipelines of the Git pane's repository on Azure DevOps Services and Server, and on GitHub and GitHub Enterprise Server as pull requests, issues and Actions.",

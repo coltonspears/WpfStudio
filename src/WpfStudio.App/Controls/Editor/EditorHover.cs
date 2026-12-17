@@ -46,11 +46,19 @@ internal sealed class EditorHover
         _request = new CancellationTokenSource();
         var token = _request.Token;
         var parts = new HoverParts(null, null, null, vm.DiagnosticsAt(offset));
-        if (!vm.ShowQuickInfo && parts.Diagnostics.Count == 0 && vm.DataTipEvaluator is null) return;
+        if (!vm.ShowQuickInfo && parts.Diagnostics.Count == 0 && vm.DataTipEvaluator is null && vm.DataTipValueEvaluator is null) return;
         Show(parts);
         try
         {
-            if (await vm.DataTipAsync(offset, token) is { } dataTip)
+            if (vm.DataTipValueEvaluator is not null)
+            {
+                if (await vm.DataTipValueAsync(offset, token) is { } value)
+                {
+                    if (token.IsCancellationRequested || vm != _owner.ViewModel || version != vm.State.Version) return;
+                    Show(parts = parts with { DataTipValue = value, AddWatch = vm.DataTipWatch });
+                }
+            }
+            else if (await vm.DataTipAsync(offset, token) is { } dataTip)
             {
                 if (token.IsCancellationRequested || vm != _owner.ViewModel || version != vm.State.Version) return;
                 Show(parts = parts with { DataTip = dataTip });
