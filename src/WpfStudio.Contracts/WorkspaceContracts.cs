@@ -225,6 +225,12 @@ public interface IWorkspaceRpc
     Task CloseDocumentAsync(string path, CancellationToken cancellationToken);
     Task<CompletionResult> GetCompletionsAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
     Task<TextEdit?> GetCompletionEditAsync(CompletionEditRequest request, CancellationToken cancellationToken);
+    /// <summary>Finds C# code by its syntax, with placeholders; or, with <c>AnalyzeOnly</c>, reads the pattern and replacement only.</summary>
+    Task<StructuralSearchResult> FindStructuralAsync(StructuralSearchRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(StructuralSearchResult.Unavailable(request.Generation, "This language service cannot search by structure. Restart the language service."));
+    /// <summary>Computes, but does not apply, the rewrite of a structural search's matches; every file is searched again first.</summary>
+    Task<StructuralSearchReplaceResult> ReplaceStructuralAsync(StructuralSearchReplaceRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new StructuralSearchReplaceResult(null, 0, Error: "This language service cannot replace by structure. Restart the language service."));
     Task<QuickInfoResult?> GetCompletionDetailsAsync(CompletionEditRequest request, CancellationToken cancellationToken);
     Task<SignatureHelpResult> GetSignatureHelpAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
     Task<QuickInfoResult?> GetQuickInfoAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
