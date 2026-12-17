@@ -304,6 +304,21 @@ internal sealed class StickyScrollStrip : Adorner
         InvalidateVisual();
     }
 
+    /// <summary>
+    /// The wheel over the strip does what it does over the text. Its preview has already passed the editor on its way here (Ctrl+wheel
+    /// zoom handles it there); the wheel itself is passed on from the text area, so the handlers on it run (an open completion list
+    /// scrolls instead of the text) and it reaches the scroll viewer once, as from the text. The strip is not on the text area's route,
+    /// so the event passed on does not come back here.
+    /// </summary>
+    protected override void OnMouseWheel(MouseWheelEventArgs e)
+    {
+        base.OnMouseWheel(e);
+        if (e.Handled) return;
+        var wheel = new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent, Source = _owner.TextArea };
+        _owner.TextArea.RaiseEvent(wheel);
+        e.Handled = wheel.Handled;
+    }
+
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonDown(e);

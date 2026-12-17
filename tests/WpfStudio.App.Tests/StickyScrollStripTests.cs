@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Threading;
 using WpfStudio.App.Controls;
 using WpfStudio.App.Services;
@@ -57,6 +58,21 @@ public sealed class StickyScrollStripTests
             await UntilAsync(() => strip.PinnedCount == 3, "three lines to be pinned");
             Assert.Equal([1, 3, 5], Enumerable.Range(0, strip.PinnedCount).Select(strip.PinnedLine));
             Assert.Equal(Visibility.Visible, strip.Visibility);
+
+            // The wheel over a pinned line scrolls the text, as the input system sends it: the preview down to the strip, then the
+            // wheel up from it, sharing whether it was handled. The preview passes the editor, where Ctrl+wheel zooms.
+            int previews = 0;
+            MouseWheelEventHandler seen = (_, e) => { if (ReferenceEquals(e.OriginalSource, strip)) previews++; };
+            editor.PreviewMouseWheel += seen;
+            double before = view.VerticalOffset;
+            var preview = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
+            strip.RaiseEvent(preview);
+            var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, preview.Timestamp, -120) { RoutedEvent = UIElement.MouseWheelEvent, Handled = preview.Handled };
+            strip.RaiseEvent(wheel);
+            editor.PreviewMouseWheel -= seen;
+            Assert.Equal(1, previews);
+            Assert.True(wheel.Handled, "Something on the editor's route should have taken the wheel.");
+            await UntilAsync(() => view.VerticalOffset > before, "the wheel over the strip to scroll the text");
 
             // Further down, with M3's if block open under the strip's fourth row: four lines.
             editor.ScrollToVerticalOffset(view.GetVisualTopByDocumentLine(5 + 3 * 8 + 1));
