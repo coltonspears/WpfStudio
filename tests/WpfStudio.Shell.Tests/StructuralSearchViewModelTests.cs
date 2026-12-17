@@ -316,7 +316,10 @@ public sealed class StructuralSearchViewModelTests : IDisposable
         search.SaveName = "Blocking waits";
         await search.SaveSearchCommand.ExecuteAsync(null);
         await TypeAsync(search, "$x$ == null", "$x$ is null");
+        // The last search is kept when a search runs: the project scope needs a file of a project in front.
+        _host.ActiveProjectPath = App;
         await search.FindCommand.ExecuteAsync(null);
+        Assert.Contains(_host.Requests, request => !request.AnalyzeOnly && request.Pattern == "$x$ == null");
 
         var again = Create();
         await again.OpenCommand.ExecuteAsync(null);
