@@ -2,6 +2,14 @@
 
 Validation was performed on this Windows 11 x64 workstation on 2026-09-26–28. The machine has a Ryzen 9 5900X, approximately 96 GiB of RAM, .NET SDKs 9 and 10, Desktop runtimes 8–10, WebView2, and SQL Server LocalDB. An isolated SDK 8.0.425 installation was also used for compatibility verification without changing the system toolchain. Full Visual Studio is installed on this workstation; this is not a clean-machine certification.
 
+## The Version workflow starts again (2026-12-16)
+
+Every run of **Version** since 2026-12-15 ended before its first step (`startup_failure`), so merges left `Version.props` at 0.1.6; the last run that worked was on 2026-11-24. GitHub stopped it for its trigger, `pull_request_target`. It now uses `pull_request`, and skips pull requests from forks, whose token cannot push. All 64 pull requests merged so far came from this repository.
+
+Checked here: the step's script as the workflow file holds it, wrapped as GitHub wraps `pwsh`, against a local bare repository. No label gave 0.1.7, `version:minor` 0.2.0 and `version:major` 1.0.0; with another merge pushed between clone and push, the push was refused, the second try raised the version and the other merge was kept.
+
+Not checked: the trigger, the condition and the token's right to push, which only GitHub can run. The first merge with this change shows them.
+
 ## Test list (2026-12-16)
 
 **View > Tests** lists the tests of a solution, runs and debugs them, and shows what they did. The language worker finds them by their attributes; `dotnet test` runs them and its results files are read.

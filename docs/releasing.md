@@ -29,7 +29,7 @@ Create the three labels once under **Issues > Labels** (any colour). `version:sk
 
 Pull requests never change the version on their own branch, so open pull requests do not conflict with one another over it. Merges are raised one at a time, in the order they merged; if another merge lands while the workflow runs, it starts again from the new `main`. A pull request closed without merging changes nothing.
 
-The workflow runs on `pull_request_target`, so that pull requests from forks raise the version too. That is safe here because it never checks out or runs the pull request's code: it checks out `main` as merged and runs only `main`'s own scripts, and the labels reach the script as data in an environment variable.
+**Two kinds of pull request do not raise the version** when they merge, so raise it by hand after them if they should count (see below): one from a fork, because GitHub gives its workflows a token that cannot push, and one whose last commit message contains `[skip ci]`, because GitHub then starts no `pull_request` workflow. The trigger `pull_request_target` has neither limit, but since December 2026 GitHub does not start it in this public repository unless an Actions policy allows it.
 
 **If `main` is protected**, the workflow's own token may not push to it. Either allow GitHub Actions to bypass the rule (**Settings > Rules** or **Branches**), or create a fine-grained personal access token for this repository with **Contents: Read and write** and save it as the repository secret `VERSION_BUMP_TOKEN`; the workflow uses that token when it exists. A push made with a personal token starts other workflows; `[skip ci]` in the message keeps CI from running for the one-line change.
 
