@@ -46,6 +46,7 @@
     <KeyBinding Key="OemMinus" Modifiers="Control" Command="{Binding NavigateBackCommand}" />
     <KeyBinding Key="OemMinus" Modifiers="Control+Shift" Command="{Binding NavigateForwardCommand}" />
     <KeyBinding Key="E" Modifiers="Control" Command="{Binding ShowRecentFilesCommand}" />
+    <KeyBinding Key="G" Modifiers="Control" Command="{Binding GoToLineCommand}" />
     <KeyBinding Key="Oem5" Modifiers="Alt" Command="{Binding ShowFileStructureCommand}" />
     <KeyBinding Key="Back" Modifiers="Control+Shift" Command="{Binding LastEditCommand}" />
     <KeyBinding Key="PageDown" Modifiers="Alt" Command="{Binding NextIssueCommand}" />
