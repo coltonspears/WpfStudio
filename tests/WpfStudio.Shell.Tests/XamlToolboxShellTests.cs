@@ -133,6 +133,21 @@ public sealed class XamlToolboxShellTests
         Assert.Equal(view, state.Content.Replace("\r\n", "\n", StringComparison.Ordinal));
     });
 
+    [Fact]
+    public async Task NewWpfItemListsTheAddedTemplatesNextToTheirNeighbours()
+    {
+        await using var test = new ShellTestContext();
+        var choices = test.Shell.XamlToolboxScaffoldChoices;
+        Assert.Equal(11, choices.Count);
+        Assert.Equal(WpfStudio.Core.Wpf.ScaffoldKind.ViewAndViewModel, choices[0].Kind);
+        Assert.Equal(WpfStudio.Core.Wpf.ScaffoldKind.Window, choices[3].Kind);
+        // With no project loaded nothing says the behaviors package is missing; creating the behavior checks the project file.
+        Assert.All(choices, choice => Assert.True(choice.IsAvailable));
+        test.Shell.IsScaffoldOpen = true;
+        Assert.NotSame(choices, test.Shell.XamlToolboxScaffoldChoices);
+        test.Shell.IsScaffoldOpen = false;
+    }
+
     private sealed class Host(EditorViewModel editor, params XamlToolboxControl[] projectControls) : IXamlToolboxHost, IDisposable
     {
         public void Dispose() { if (Directory.Exists(DataDirectory)) Directory.Delete(DataDirectory, true); }

@@ -37,6 +37,37 @@ public sealed partial class ShellViewModel : IXamlToolboxHost
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private Task InsertControlAsync() => XamlToolbox.OpenAsync();
 
+    private IReadOnlyList<XamlToolboxScaffoldChoice>? _scaffoldChoices;
+    /// <summary>
+    /// The templates New WPF item lists, for the project it creates in: Behavior is unavailable, with the reason, when that
+    /// project does not reference Microsoft.Xaml.Behaviors.Wpf. Read when the form is first built, and again each time it opens.
+    /// </summary>
+    public IReadOnlyList<XamlToolboxScaffoldChoice> XamlToolboxScaffoldChoices
+    {
+        get
+        {
+            if (_scaffoldChoices is { } choices) return choices;
+            PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(IsScaffoldOpen) || !IsScaffoldOpen) return;
+                _scaffoldChoices = ScaffoldChoices();
+                OnPropertyChanged(nameof(XamlToolboxScaffoldChoices));
+            };
+            return _scaffoldChoices = ScaffoldChoices();
+        }
+    }
+
+    private IReadOnlyList<XamlToolboxScaffoldChoice> ScaffoldChoices()
+    {
+        // The same project the files are created in (see CreateWpfItemAsync).
+        var target = Projects.FirstOrDefault(p => p.ProjectPath == Explorer.SelectedNode?.ProjectPath) ?? StartupProject;
+        bool? behaviors = target?.Dependencies is { } dependencies
+            ? dependencies.Any(d => d.Kind == "Package" && d.Name.Equals(ScaffoldingService.BehaviorsPackage, StringComparison.OrdinalIgnoreCase)) : null;
+        var choices = WpfStudio.Core.Wpf.XamlToolbox.XamlToolboxScaffoldChoices.For(behaviors);
+        if (choices.FirstOrDefault(choice => choice.Kind == SelectedScaffoldKind) is { IsAvailable: false }) SelectedScaffoldKind = ScaffoldKind.ViewAndViewModel;
+        return choices;
+    }
+
     EditorViewModel? IXamlToolboxHost.ActiveEditor => ActiveDocument;
     bool IXamlToolboxHost.ShowsDocument(EditorViewModel editor) => Documents.Contains(editor);
     void IXamlToolboxHost.Activate(EditorViewModel editor) { if (!ReferenceEquals(ActiveDocument, editor)) ActiveDocument = editor; }
