@@ -34,10 +34,10 @@ public interface IGitHost
 public sealed record GitChangeRow(string Path, string? Staged = null, string? Unstaged = null, string? From = null);
 
 /// <param name="Total">Changed files, of which <paramref name="Changes"/> is one page.</param>
-public sealed record GitStatusResult(string Root, string? Branch, string? Upstream, int Ahead, int Behind, string? Operation, int Total, IReadOnlyList<GitChangeRow> Changes, int? NextOffset = null, string? Note = null);
+public sealed record GitStatusResult(string Root, int Ahead, int Behind, int Total, IReadOnlyList<GitChangeRow> Changes, string? Branch = null, string? Upstream = null, string? Operation = null, int? NextOffset = null, string? Note = null);
 
 /// <param name="Truncated">The patch was cut to fit; its first lines are kept.</param>
-public sealed record GitFileDiff(string Path, string? Patch, bool Truncated = false, string? Note = null);
+public sealed record GitFileDiff(string Path, string? Patch = null, bool Truncated = false, string? Note = null);
 
 /// <param name="Left">Changed files not shown because the character budget ran out; ask for them by path.</param>
 public sealed record GitDiffResult(bool Staged, IReadOnlyList<GitFileDiff> Files, IReadOnlyList<string>? Left = null, string? Note = null);
@@ -70,8 +70,8 @@ internal sealed class GitTools(IGitHost host, IStudioHost studio)
     {
         var status = await RequireAsync(cancellationToken).ConfigureAwait(false);
         var (page, next) = ToolInput.Page(status.Changes, offset, limit, 1000);
-        return new(status.Root, status.Branch, status.Upstream, status.Ahead, status.Behind, status.Operation, status.Changes.Count,
-            [.. page.Select(c => new GitChangeRow(c.Path, Staged(c), Unstaged(c), c.OriginalPath))], next,
+        return new(status.Root, status.Ahead, status.Behind, status.Changes.Count,
+            [.. page.Select(c => new GitChangeRow(c.Path, Staged(c), Unstaged(c), c.OriginalPath))], status.Branch, status.Upstream, status.Operation, next,
             status.Changes.Count == 0 ? "The working tree is clean." : null);
     }
 
@@ -97,7 +97,8 @@ internal sealed class GitTools(IGitHost host, IStudioHost studio)
         }
         var files = new List<GitFileDiff>();
         int budget = MostDiffCharacters, index = 0;
-        for (; index < changes.Count && budget > 0; index++)
+        // A remainder too small to show a hunk is left for a call by path.
+        for (; index < changes.Count && budget >= 1_000; index++)
         {
             var diff = await host.GetDiffAsync(changes[index], staged, cancellationToken).ConfigureAwait(false);
             var (patch, truncated) = Cut(diff.Patch, Math.Min(maxChars, budget));

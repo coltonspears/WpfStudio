@@ -33,7 +33,7 @@ public sealed record PackageVulnerability(string Severity, string? Advisory = nu
 
 /// <param name="Latest">The newest version the Packages pane found, when it is newer than the one in use.</param>
 /// <param name="Deprecated">Why the package is deprecated, when the pane found it is.</param>
-public sealed record PackageRow(string Project, string Package, string? Requested, string? Resolved, bool? Transitive = null, string? Latest = null, string? Deprecated = null, IReadOnlyList<PackageVulnerability>? Vulnerabilities = null);
+public sealed record PackageRow(string Project, string Package, string? Requested = null, string? Resolved = null, bool? Transitive = null, string? Latest = null, string? Deprecated = null, IReadOnlyList<PackageVulnerability>? Vulnerabilities = null);
 
 /// <param name="Total">Packages that match, of which <paramref name="Packages"/> is one page.</param>
 /// <param name="UpdatesChecked">When the Packages pane last looked for newer versions, or null when it has not: latest is then unknown, not absent.</param>

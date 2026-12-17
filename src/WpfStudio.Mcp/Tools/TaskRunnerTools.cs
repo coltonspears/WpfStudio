@@ -49,7 +49,7 @@ public sealed record TaskList(int Total, IReadOnlyList<TaskRow> Tasks, IReadOnly
 
 /// <param name="Output">The end of what the run wrote, as plain text, oldest line first.</param>
 /// <param name="Problems">Errors first; problems_list has them too, with origin build.</param>
-public sealed record TaskStatus(string Label, string State, int? ExitCode, string Command, bool Background, IReadOnlyList<string> Output, int OutputLines, IReadOnlyList<ProblemRow> Problems, bool ProblemsTruncated, string? Note = null);
+public sealed record TaskStatus(string Label, string State, string Command, bool Background, IReadOnlyList<string> Output, int OutputLines, IReadOnlyList<ProblemRow> Problems, bool ProblemsTruncated, int? ExitCode = null, string? Note = null);
 
 /// <summary>Listing, running and stopping the tasks of the IDE's Tasks pane.</summary>
 public sealed class TaskRunnerToolProvider(ITaskRunnerHost host) : IMcpToolProvider
@@ -134,8 +134,8 @@ internal sealed class TaskRunnerTools(ITaskRunnerHost host, StudioMcpOptions opt
             StudioTaskState.Idle => options.Allows(McpAccess.Launch) ? "The task has not run in this session. tasks_run runs it." : "The task has not run in this session.",
             _ => null,
         };
-        return new(task.Label, State(task.State), task.ExitCode, ToolInput.Clip(task.Command, 1000) ?? "", task.Background,
-            [.. run.Output.Select(line => ToolInput.Clip(line, 2000)!)], run.OutputLines, problems, task.Problems.Count > problems.Length, note);
+        return new(task.Label, State(task.State), ToolInput.Clip(task.Command, 1000) ?? "", task.Background,
+            [.. run.Output.Select(line => ToolInput.Clip(line, 2000)!)], run.OutputLines, problems, task.Problems.Count > problems.Length, task.ExitCode, note);
     }
 
     private static string Label(string? label) => (label ?? "").Trim() is { Length: > 0 } name ? name : throw new McpException("Give the task's label; tasks_list lists them.");

@@ -35,19 +35,23 @@ public sealed record CoverageCounts(int Covered, int Coverable, double Percent, 
 
 public sealed record CoverageProjectRow(string Project, int Covered, int Coverable, double Percent, int Files);
 
-public sealed record CoverageFileRow(string Path, string? Project, int Covered, int Coverable, double Percent);
+public sealed record CoverageFileRow(string Path, int Covered, int Coverable, double Percent, string? Project = null);
 
 /// <param name="Files">The least covered files first, one page.</param>
 public sealed record CoverageSummary(string RanAt, string Collector, CoverageCounts Total, IReadOnlyList<CoverageProjectRow> Projects, int TotalFiles, IReadOnlyList<CoverageFileRow> Files,
     int? NextOffset = null, IReadOnlyList<string>? Notes = null, string? Note = null);
 
 /// <summary>Lines Start to End, inclusive, 1-based.</summary>
-public sealed record LineRange(int Start, int End);
+public sealed record LineRange(int Start, int End)
+{
+    /// <summary>"12" or "12-30": short enough that hundreds of ranges stay readable.</summary>
+    public override string ToString() => Start == End ? Start.ToString(System.Globalization.CultureInfo.InvariantCulture) : FormattableString.Invariant($"{Start}-{End}");
+}
 
-/// <param name="Uncovered">Lines no test ran, as ranges.</param>
-/// <param name="Partial">Lines that ran without every branch taken.</param>
+/// <param name="Uncovered">Lines no test ran, as ranges such as "12-30" or "41", 1-based and inclusive.</param>
+/// <param name="Partial">Lines that ran without every branch taken, written the same way.</param>
 /// <param name="Edited">The file changed since the run, so these line numbers may no longer match it.</param>
-public sealed record CoverageFileResult(string Path, string? Project, CoverageCounts Counts, IReadOnlyList<LineRange> Uncovered, IReadOnlyList<LineRange> Partial, bool Edited, bool Truncated, string? Note = null);
+public sealed record CoverageFileResult(string Path, CoverageCounts Counts, IReadOnlyList<string> Uncovered, IReadOnlyList<string> Partial, bool Edited, bool Truncated, string? Project = null, string? Note = null);
 
 public sealed record CoverageRunOutcome(bool Ran, bool Collected, bool Cancelled, string Status, CoverageCounts? Total = null, IReadOnlyList<string>? Notes = null, string? Note = null);
 
@@ -107,7 +111,7 @@ internal sealed class CoverageTools(ICoverageHost host, ITestsHost tests, IStudi
             throw new McpException($"The coverage result has no project named '{project.Trim()}'. Its projects are: {string.Join(", ", projects.Select(p => p.Project))}.");
         var files = local.Where(f => (string.IsNullOrWhiteSpace(project) || string.Equals(f.Assembly, project.Trim(), StringComparison.OrdinalIgnoreCase))
                 && (string.IsNullOrWhiteSpace(path) || f.Path.Contains(path.Trim(), StringComparison.OrdinalIgnoreCase)))
-            .Select(f => { var c = Counts(f.Lines); return new CoverageFileRow(f.Path, f.Assembly, c.Covered, c.Coverable, c.Percent); })
+            .Select(f => { var c = Counts(f.Lines); return new CoverageFileRow(f.Path, c.Covered, c.Coverable, c.Percent, f.Assembly); })
             .OrderBy(f => f.Percent).ThenByDescending(f => f.Coverable - f.Covered).ThenBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToArray();
         var (page, next) = ToolInput.Page(files, offset, limit, 500);
         string? note = local.Length == 0 ? "The result measured no file on this machine."
@@ -136,7 +140,7 @@ internal sealed class CoverageTools(ICoverageHost host, ITestsHost tests, IStudi
         string? note = edited ? "The file changed since this run, so these line numbers may no longer match it. Run coverage_run again to measure it as it is."
             : uncovered.Length == 0 && partial.Length == 0 ? "Every line of this file that can be measured ran."
             : truncated ? $"Only the first {Most} ranges of each kind are listed." : null;
-        return new(file.Path, file.Assembly, Counts(lines), [.. uncovered.Take(Most)], [.. partial.Take(Most)], edited, truncated, note);
+        return new(file.Path, Counts(lines), [.. uncovered.Take(Most).Select(r => r.ToString())], [.. partial.Take(Most).Select(r => r.ToString())], edited, truncated, file.Assembly, note);
     }
 
     private async Task<StudioCoverage> RequireAsync(CancellationToken cancellationToken) =>
