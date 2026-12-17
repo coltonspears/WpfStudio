@@ -234,7 +234,7 @@
      <ScrollViewer x:Name="CanvasScroller" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Focusable="False"
                    AutomationProperties.Name="Preview canvas area">
       <ScrollViewer.Style><Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}"><Style.Triggers>
-       <DataTrigger Binding="{Binding IsInteracting}" Value="True"><Setter Property="Visibility" Value="Hidden"/></DataTrigger>
+       <DataTrigger Binding="{Binding IsInteractingInDesigner}" Value="True"><Setter Property="Visibility" Value="Hidden"/></DataTrigger>
       </Style.Triggers></Style></ScrollViewer.Style>
       <Grid Margin="32,28,32,32" HorizontalAlignment="Center" VerticalAlignment="Center"
             Visibility="{Binding HasCanvasContent, Converter={StaticResource DesignerBoolVisibility}}">
@@ -308,11 +308,11 @@
      </Border>
 
      <!-- Native content is never transformed or placed inside a WPF ScrollViewer. -->
-     <local:NativePreviewPane Session="{Binding InteractionSession}" IsActive="{Binding IsInteracting}"
+     <local:NativePreviewPane Session="{Binding InteractionSession}" IsActive="{Binding IsInteractingInDesigner}"
                               ContentWidth="{Binding InteractionWidth}" ContentHeight="{Binding InteractionHeight}"
                               ExitInteractionCommand="{Binding ExitInteractionCommand}" IsSuppressed="{Binding IsOverlayOpen}">
       <local:NativePreviewPane.Style><Style TargetType="local:NativePreviewPane"><Setter Property="Visibility" Value="Hidden"/><Style.Triggers>
-       <DataTrigger Binding="{Binding IsInteracting}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+       <DataTrigger Binding="{Binding IsInteractingInDesigner}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
       </Style.Triggers></Style></local:NativePreviewPane.Style>
      </local:NativePreviewPane>
     </Grid>

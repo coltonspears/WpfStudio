@@ -396,6 +396,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             await VerifyCodeAssistAsync(root, window, manager, shell);
             await VerifyCompletionPopupAsync(root, window, manager, shell);
             await VerifyTestsPaneAsync(root, data, window, manager, shell);
+            await VerifySplitDesignerAsync(root, window, shell);
             Assert.Contains(nameof(WorkspaceChangedMessage), messages.Seen);
             Assert.Contains(nameof(ThemeChangedMessage), messages.Seen);
             await VerifySaveMessagesAsync(data, shell, messages);

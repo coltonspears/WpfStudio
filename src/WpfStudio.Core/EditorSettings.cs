@@ -16,6 +16,8 @@ public sealed record EditorSettings
     public bool ShowColumnRuler { get; init; }
     public int ColumnRulerPosition { get; init; } = 120;
     public bool ShowFolding { get; init; } = true;
+    /// <summary>A XAML file opened for the first time in a workspace opens split with its live preview, in the layout chosen last.</summary>
+    public bool SplitEveryXamlFile { get; init; }
     public bool ScrollBelowDocument { get; init; }
     public bool CutCopyWholeLine { get; init; } = true;
     public bool EnableTextDragDrop { get; init; } = true;
