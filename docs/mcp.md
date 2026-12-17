@@ -40,6 +40,8 @@ Tools are sorted into four levels, and a tool you have not allowed is not offere
 
 Build and test and Start programs need Control as well: they are greyed out on the page while it is off. Settings saved before the Build and test level existed load with it off.
 
+The tools for quick actions, coverage, search, tasks, packages, Git and the API client sit at the same levels. **Read** also covers the quick actions at a place, the coverage result, Find in workspace, the tasks and their output, the packages, Git status, diffs and history, and the API client's saved requests. **Control the IDE** also covers applying a quick action through the change review, stopping a task and sending a saved API request whose method is `GET`, `HEAD` or `OPTIONS`. **Build and test** also covers running tests with coverage, and **Start programs** also covers running a task and sending a saved API request with any other method (`POST`, `PUT`, `PATCH`, `DELETE`…), which can change data on its server.
+
 Beside the levels, one more setting, **Agents may save open documents**, decides whether a tool may write the editor's unsaved edits to disk. It is off by default, and settings saved before it existed load with it off. Saving replaces what was on disk with text you may not have meant to keep, so while it is off:
 
 - `editor_save_all` is refused and says which setting to turn on.
@@ -101,8 +103,31 @@ With it on, these tools save as the IDE's own commands do: a file that already h
 | --- | --- | --- |
 | `tests_list` | Read | The solution's xUnit, NUnit and MSTest tests as the Tests pane has them, found in the source without a build: project, class, method, file, line and last outcome; filters and pages |
 | `tests_run` | Build and test | Run all tests, or projects, classes and methods by name, or only those that failed, through the Tests pane, where you watch the run. Waits for the end by default with progress, and returns the totals and each failure's message and first stack lines; a failed build returns its errors instead. `wait: false` returns once the run has started |
+| `coverage_run` | Build and test | Run all tests, or projects, classes and methods by name, with coverage, as **Run all tests with coverage** does. The result shows in the Tests pane and beside the code; the call returns the total line coverage |
+| `coverage_summary` | Read | The coverage result the IDE holds, whoever ran it: when it ran, the total, each project, and each file least covered first, paged |
+| `coverage_file` | Read | One file's coverage: the lines no test ran and the lines with branches not taken, as ranges such as `12-30`, and whether the file changed since the run |
 | `tests_results` | Read | What each test did when it last ran, whoever ran it, failures first, paged; with `test` set to `Class.Method`, the whole message, stack trace and output of one |
 | `tests_cancel` | Control | Stop the test run, including the build before it |
+
+### Quick actions, search, tasks, packages, Git and the API client
+
+| Tool | Level | What it does |
+| --- | --- | --- |
+| `code_actions` | Read | The fixes and refactorings Ctrl+. offers at a place in a C# file, or over a range, each with an id, a title and a kind (`fix` or `refactor`). An id stands for that version of the file only |
+| `code_apply_action` | Control | Apply one by its id. The change opens in the IDE's change review and the call waits for your answer; it is refused, changing nothing, when the file changed since the list. Changed files are saved as for `code_rename` |
+| `search_text` | Read | Find in workspace: plain text or a regular expression, case, whole word, include and exclude globs. Open files are searched with their unsaved edits; bin and obj never are. Returns file, line, column and the line, paged, up to the Search pane's 2,000 lines. The Search pane is left as it was |
+| `tasks_list` | Read | The tasks of `.vscode/tasks.json`, `.wpfstudio/tasks.json` and your profile, with what each runs, its group, where it is defined and how its latest run went |
+| `tasks_run` | Start programs | Run a task as the Tasks pane's Run does, in its own terminal tab. Waits for the end by default and returns the exit code, the last lines of output as plain text and the compiler problems it printed; a background task is done once started. A task already running is refused |
+| `tasks_status` | Read | A task's latest run, whoever started it: state, exit code, the last lines of output and its problems |
+| `tasks_cancel` | Control | Stop a running task and the dependencies it waits for, as the pane's Stop does |
+| `packages_list` | Read | The NuGet packages of each project, requested and resolved, read from restore output without a network call, with the newest version, deprecation and vulnerabilities the Packages pane's own checks found. Filters by project, id, outdated or flagged; paged |
+| `git_status` | Read | The branch, its upstream and how far ahead and behind it is, an operation in progress, and each changed file with what is staged and what is not |
+| `git_diff` | Read | Unified diffs of changed files, of the working tree or of what is staged, one file or all of them up to about 200,000 characters, each cut at `maxChars`. Only files Git reports as changed |
+| `git_log` | Read | Commits of the current branch, newest first, paged |
+| `api_requests_list` | Read | The API client's saved requests with their ids, method, URL as saved, collection and folder, and the environments with the active one |
+| `api_send` | Control; Start programs for a method other than `GET`, `HEAD` or `OPTIONS` | Send a saved request with an environment, as the API client's Send does: tests run, captures are stored and the request goes into the history. Returns the status, headers, the body cut to `maxBodyChars`, and the tests' results. Secret variables and credential headers are never returned |
+
+The Git tools read only: nothing commits, pushes, checks out or discards. `api_send` sends a request to its server. It is offered with Control, but at that level it sends only a request whose saved method is `GET`, `HEAD` or `OPTIONS`; any other method can change data on its server, and the tool refuses it before anything is sent, saying that you can allow it by turning on Start programs. The method is the one saved with the request, whatever its case, never one the agent passes. What it returns has every secret variable's value replaced by its `{{name}}`, as the API client's export does, and the values of the sign-in (token, password, API key, OAuth token) and of credential headers (`Authorization`, cookies, and any header whose name says key, token, secret, session or auth) replaced by `(redacted)`, in the headers, the body, the address and the test messages alike. That includes what the send itself made secret: a token renewed on the way, its new refresh token, a value a capture stored in a secret variable, and the cookies held for the address.
 
 ### Code analysis
 
@@ -225,7 +250,8 @@ What it does not protect against:
 - **An agent with Control can read a great deal.** A trace holds method names, exception messages, span tags and command lines; a heap snapshot holds the strings and fields of the process. Allow it for processes whose contents the agent, and the service behind it, may see.
 - **What a tool returns is data, not instructions.** Exception messages, span names and strings on a heap come from the profiled program. An agent that treats them as instructions can be steered by that program; this is prompt injection, and it is the client's job to resist it.
 - **Build and test runs your code.** A build runs the solution's MSBuild targets and a test run its tests, whatever they do. Turn it on for solutions you trust, while you trust the agent working on them.
-- **Start programs runs code as you.** Leave it off unless you trust the agent and what it is working on.
+- **Start programs runs code as you.** Leave it off unless you trust the agent and what it is working on. That includes `tasks_run`, which runs whatever command a tasks file names, and a repository's `.vscode/tasks.json` comes with the repository.
+- **`api_send` talks to servers.** An agent cannot name a server or set a variable: it chooses one of your saved requests and one of your environments, and the request goes where those point, with your environments' credentials. With Control it can send only a `GET`, `HEAD` or `OPTIONS` request; any other method needs Start programs as well. Credentials are left out of what it reads back, but the request itself goes out as you.
 - The connection is plain HTTP. It never leaves the machine, which is why that is acceptable, and why the server must not be put behind a port forward or a tunnel.
 
 ## How it follows the protocol
@@ -286,7 +312,7 @@ services.AddSingleton<IMcpToolProvider, GitToolProvider>();
 - **Standard input/output transport.** The tools act on the running IDE, so the server lives inside it; a client that can only launch a command needs a bridge such as `mcp-remote`.
 - **Resources and prompts.** Only tools are offered.
 - **OAuth.** A local single-user server uses a static token; the protocol's authorization flow is for remote servers.
-- Editing files and Git are not offered as tools. Agents already have their own for files and commands; the tools here are the ones only the IDE can provide, which now include building, testing and debugging through the IDE.
-- **Code fixes and refactorings** (`code_actions`) are not offered yet: the language service's actions are tied to the editor's caret and version, and a rename and format cover the common cases.
+- Editing files and changing Git are not offered as tools. Agents already have their own for files and commands; the Git tools only read.
+- **Code actions that ask for options** (a dialog, such as Generate constructor with members chosen) or that delete files are refused by `code_apply_action`, as by Ctrl+.
 - **Debugging a test** from a tool: an agent asks you to use **Debug** in the Tests pane, or debugs the startup project with `debug_start`.
 - **Evaluated values have no members.** `debug_evaluate` returns the value and type the editor's hover shows; members are read through `debug_variables` from the locals.

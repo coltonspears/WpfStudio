@@ -637,6 +637,31 @@ No other suite was run. `WpfStudio.Shell.Tests` and `WpfStudio.App.Tests` were n
 - The DataTip tree in the hover card, its buttons, and Copy value through the clipboard service.
 - Keyboard and screen-reader access to the new controls, and both themes.
 
+## More MCP tools for coding agents (2026-12-17)
+
+Fourteen tools were added to the MCP server: `code_actions` and `code_apply_action`, `coverage_run`, `coverage_summary` and `coverage_file`, `search_text`, `tasks_list`, `tasks_run`, `tasks_status` and `tasks_cancel`, `packages_list`, `git_status`, `git_diff` and `git_log`, and `api_requests_list` and `api_send`. Each answers from the pane that already does the work. See [MCP server](docs/mcp.md).
+
+**Where this was checked.** In a Linux container with the .NET SDK 10.0.405, building with `EnableWindowsTargeting`. No WPF code ran: nothing here was run on Windows, under Wine or by hand, and no MCP client other than the tests' own was connected.
+
+**Ran natively on Linux.**
+
+| Suite | Filter | Result |
+| --- | --- | --- |
+| `WpfStudio.Mcp.Tests` | `McpWorkspaceToolsTests` | 27 of 27. A real server over HTTP with fake hosts: each tool's access level, input and output schema, paging and cuts, the errors a model reads, action ids carrying the document version, coverage ranges, the Git diff budget, that credential headers never come back from `api_send`, and that `api_send` sends a GET, HEAD or OPTIONS request at Control but refuses a POST, PUT, PATCH or DELETE, whatever its case, before anything is sent unless Start programs is on |
+| `WpfStudio.Api.Tests` | `AgentRedactorTests` | 6 of 6. What `api_send` returns has taken out a value captured into a secret variable, a renewed token and its new refresh token echoed by the server, a cookie the server set, and every credential of the request, with a longer secret never cut by a shorter one |
+| `WpfStudio.Core.Tests` | `TaskOutputTailTests` | 3 of 3. The task output tail drops escape sequences, keeps only the newest lines, keeps a last line without a line break once the output ends, and is read while it is written |
+
+**Compiled only.** `WpfStudio.App` and `WpfStudio.Shell.Tests` build with 0 warnings and 0 errors. `ApiClientAgentSendTests` (an agent's send through the API client, whose capture into a secret variable does not come back) runs only on Windows CI. The new `AgentWorkspaceShellTests` (the host before the shell exists, each tool without a workspace, the API client's empty catalog, personal tasks) and the two new cases in `TasksViewModelTests` (an agent's run of a cmd.exe task, its output tail, and its refusals; a run whose last line has no line break) run only on Windows CI.
+
+**Checked by reading.** That an agent's search builds the same file list as the Search pane and leaves the pane alone; that `code_apply_action` goes through the same unloaded-project question and change review as Ctrl+., and lists the action again at the same place when the editor's own Ctrl+. replaced the language service's list; that the API client judges the method of the saved request it found, before it resolves the environment or sends anything; that the one-line change to `TasksViewModel` only adds the tail beside the problem matcher; that `packages_list` runs only the local `dotnet list package` the consolidation check runs, never `--outdated` or `--vulnerable`.
+
+**Not validated.**
+
+- Any of it on Windows: the change review opening for an agent's quick action, a coverage run with coverlet and the Microsoft collector, a task's output reaching its tail through ConPTY, `dotnet list package` on a real solution, Git on a real repository, a request sent through the API client's proxy settings.
+- A quick action on a closed file, whose version the language service counts as 0.
+- `api_send` with OAuth 2.0 renewal, and with a server that echoes credentials in a form other than the one sent (such as URL-encoded).
+- A task's last line without a line break is kept once its program has exited; if the terminal delivers more of that line after the exit, the rest shows as a line of its own.
+
 ## Performance profiler and MCP server (2026-12-15)
 
 Two features were added together. The **performance profiler** records a modern .NET process over EventPipe, or starts one so that its startup is recorded, and shows a thread timeline, a flame graph, a call tree, hot spots, events with their stacks, automatic findings and a comparison of two recordings. The **MCP server** offers the IDE's own tools to coding agents over Streamable HTTP on the loopback interface: the trace tools, the memory profiler's, and the workspace's. It is off by default. See [performance profiler](docs/performance-profiler.md) and [MCP server](docs/mcp.md).
