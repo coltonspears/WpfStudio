@@ -63,7 +63,7 @@ internal sealed class TraceTools(ITraceProfiler profiler, StudioMcpOptions optio
         if (program is not null)
         {
             if (!options.Allows(McpAccess.Launch))
-                throw new McpException("Starting programs is turned off. The user can allow it in WpfStudio under Settings > Agents (MCP) > Allow starting programs. Without it, ask the user to start the application and attach with processId; startup itself cannot be recorded that way.");
+                throw new McpException("Starting programs is turned off. The user can allow it in WpfStudio under Settings > Agents > Allow starting programs. Without it, ask the user to start the application and attach with processId; startup itself cannot be recorded that way.");
             string path = Path.GetFullPath(program);
             if (!File.Exists(path)) throw new McpException($"There is no file at {path}. Give the full path of the built .exe or .dll; studio_get_workspace lists each project's output.");
             launch = path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)

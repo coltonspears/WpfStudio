@@ -73,7 +73,7 @@ public sealed class TestsToolProvider(ITestsHost host) : IMcpToolProvider
         """
         tests_list knows the tests from the source, without a build, so a test you just wrote is there. tests_run builds what the chosen tests need, runs them with dotnet test and returns the failures; the user watches the same run in the Tests pane. After fixing, tests_run with failedOnly runs just what failed.
         tests_results reads what each test did when it last ran, whoever ran it, and with test set to Class.Method the whole message, stack trace and output of one.
-        tests_run is offered only when the user allowed building and testing under Settings > Agents (MCP).
+        tests_run is offered only when the user allowed building and testing under Settings > Agents.
         """;
 
     public IReadOnlyList<StudioMcpTool> CreateTools(StudioMcpOptions options) => StudioMcpTools.FromObject(new TestsTools(host, options));

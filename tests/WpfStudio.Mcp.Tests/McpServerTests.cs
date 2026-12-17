@@ -210,7 +210,7 @@ public sealed class McpServerTests
         Assert.Contains(await agent.ListToolsAsync(), t => t.Name == "trace_start");
         string refused = await agent.FailAsync("trace_start", new { program = typeof(McpServerTests).Assembly.Location });
         Assert.Contains("Starting programs is turned off", refused);
-        Assert.Contains("Settings > Agents (MCP) > Allow starting programs", refused);
+        Assert.Contains("Settings > Agents > Allow starting programs", refused);
         Assert.Contains("processId", refused);
     }
 

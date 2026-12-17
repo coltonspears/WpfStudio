@@ -269,7 +269,7 @@ internal sealed class DebugTools(IDebugHost host, IStudioHost studio, StudioMcpO
         {
             DebugRunState.NotRunning => "No program is being debugged. " + (options.Allows(McpAccess.Launch)
                 ? "debug_start builds and starts the startup project under the debugger."
-                : "The user starts one with F5; you could with debug_start once they allow starting programs under Settings > Agents (MCP)."),
+                : "The user starts one with F5; you could with debug_start once they allow starting programs under Settings > Agents."),
             DebugRunState.Running => "The program is running. debug_state says when it has stopped; debug_pause stops it where it is.",
             _ when state.Frames is not { Count: > 0 } => "The debugger gave no call stack for this stop.",
             _ => null,

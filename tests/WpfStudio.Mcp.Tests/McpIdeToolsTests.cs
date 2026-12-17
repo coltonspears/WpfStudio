@@ -26,7 +26,7 @@ public sealed class McpIdeToolsTests
             Assert.DoesNotContain("debug_start", names);
             Assert.IsType<McpProtocolException>(await Record.ExceptionAsync(async () => await agent.CallToolAsync("build_run")));
             // What the model reads says how the user turns it on.
-            Assert.Contains("Settings > Agents (MCP)", (await agent.CallAsync("build_status")).Str("note"));
+            Assert.Contains("Settings > Agents >", (await agent.CallAsync("build_status")).Str("note"));
             Assert.Contains("Settings > Agents", agent.ServerInstructions);
             Assert.DoesNotContain(ide.Calls, c => c.StartsWith("build ", StringComparison.Ordinal));
         }

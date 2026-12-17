@@ -66,7 +66,7 @@ public sealed class BuildToolProvider(IBuildHost host, IStudioHost studio) : IMc
         2. After editing, problems_list (or code_diagnostics for one file) says whether the code compiles, without building. It is the fast check: use it after every edit.
         3. build_run builds for real, through the IDE, and returns the errors and warnings. tests_run then runs the tests; tests_results has the failures in full.
         4. For a failure you cannot explain from the code: debug_set_breakpoint, debug_start, then debug_state and debug_evaluate where it stops.
-        build_run and tests_run run the user's code and build scripts, so they are offered only when the user allowed building and testing under Settings > Agents (MCP). Without them, problems_list is how you know your edit compiles, and the user builds.
+        build_run and tests_run run the user's code and build scripts, so they are offered only when the user allowed building and testing under Settings > Agents. Without them, problems_list is how you know your edit compiles, and the user builds.
         One build, test run or launch runs at a time, the user's included: build_status says whether one is running, and a refused call says so too. Wait for it or ask the user; build_cancel stops it.
         """;
 

@@ -6,13 +6,13 @@ The server is **off until you turn it on**, listens on this computer only, and a
 
 **Status: built on 2026-12-15 in a Linux container, then run on Windows by CI.** The server and its tools are tested through real HTTP requests, with a real profiling worker and a real recorded process behind them, on Linux and on `windows-latest`. The token store and the server inside the application's own composition are tested there too, and the shell smoke test shows the settings page. No third-party client has been connected to it yet. See [VALIDATION.md](../VALIDATION.md#performance-profiler-and-mcp-server-2026-12-15).
 
-![Settings, Agents (MCP): the server running, its address and token, what an agent may do, and the setup text for a client](images/mcp/agents-settings.png)
+![Settings, Agents: the server running, its address and token, what an agent may do, and the setup text for a client](images/mcp/agents-settings.png)
 
 The picture was drawn in a test harness that registers the tracing and workspace tools, hence 22 tools, and before the Build and test level existed. The application registers every tool set below: 55 tools at the default levels, 58 with every level on.
 
 ## Turn it on and connect a client
 
-1. Open **Tools > Agents (MCP server)…**, which is **Settings > Agents (MCP)**.
+1. Open **Tools > Agents (MCP server)…** (in the command palette, **Agents and MCP server settings**), which is **Settings > Agents**.
 2. Tick **Run the MCP server while WpfStudio is open**. The page shows **Running** and how many tools are offered. The choice is remembered, so the server starts with WpfStudio from then on.
 3. Under **Connect a client**, pick your client and press **Copy**. On screen the token is shown as dots until you choose **Reveal**, so use **Copy** rather than selecting the text: the copied text contains the real token.
 
@@ -144,7 +144,7 @@ The server's instructions tell a model how these fit together:
 3. `build_run` builds for real, and `tests_run` runs the tests; `tests_results` has the failures in full.
 4. For a failure the code does not explain: `debug_set_breakpoint`, `debug_start`, then `debug_state` and `debug_evaluate` where it stops.
 
-Without Build and test, an agent still knows from `problems_list` whether its edit compiles, and the tools tell it that you can allow building and testing under **Settings > Agents (MCP)**.
+Without Build and test, an agent still knows from `problems_list` whether its edit compiles, and the tools tell it that you can allow building and testing under **Settings > Agents**.
 
 ### An example
 
