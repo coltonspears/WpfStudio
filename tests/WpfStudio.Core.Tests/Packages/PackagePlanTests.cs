@@ -9,7 +9,8 @@ public sealed class PackagePlanTests
     private string? Read(string path) => _files.GetValueOrDefault(Path.GetFullPath(path));
     private string File(string relative, string text) { var path = Path.GetFullPath(Path.Combine(_root, relative)); _files[path] = text; return path; }
 
-    private const string CentralProps = """
+    // This file's line endings are CRLF in a Windows checkout. The fixture uses LF there too, as the expected text does.
+    private static readonly string CentralProps = """
         <Project>
           <PropertyGroup>
             <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
@@ -18,7 +19,7 @@ public sealed class PackagePlanTests
             <PackageVersion Include="Newtonsoft.Json" Version="12.0.1" />
           </ItemGroup>
         </Project>
-        """;
+        """.ReplaceLineEndings("\n");
 
     [Fact]
     public void ASharedCentralVersionIsChangedOnceForEveryProject()
@@ -65,6 +66,33 @@ public sealed class PackagePlanTests
         var plan = new PackageEditPlanner(Read).SetVersions([new(project, "StyleCop.Analyzers", "1.2.0-beta.556")]);
         Assert.Equal(build, Assert.Single(plan.Files).Path);
         Assert.Contains("Version=\"1.2.0-beta.556\"", plan.Files[0].After);
+    }
+
+    [Fact]
+    public void ADirectoryBuildPropsCountsOnlyWhenTheNearerOneImportsIt()
+    {
+        var outer = File("Directory.Build.props", "<Project><ItemGroup><PackageReference Update=\"StyleCop.Analyzers\" Version=\"1.1.118\" /></ItemGroup></Project>");
+        File("A/Directory.Build.props", "<Project />");
+        var shadowed = File("A/A.csproj", "<Project><ItemGroup><PackageReference Include=\"StyleCop.Analyzers\" /></ItemGroup></Project>");
+        var refused = new PackageEditPlanner(Read).SetVersions([new(shadowed, "StyleCop.Analyzers", "1.2.0")]);
+        Assert.True(refused.IsEmpty);
+        Assert.Contains("no version was found", Assert.Single(refused.Skipped));
+        File("B/Directory.Build.props", "<Project><Import Project=\"$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))\" /></Project>");
+        var imported = File("B/B.csproj", "<Project><ItemGroup><PackageReference Include=\"StyleCop.Analyzers\" /></ItemGroup></Project>");
+        Assert.Equal(outer, Assert.Single(new PackageEditPlanner(Read).SetVersions([new(imported, "StyleCop.Analyzers", "1.2.0")]).Files).Path);
+    }
+
+    [Fact]
+    public void EachFileIsReadOnceSoBeforeIsTheTextTheEditWasMadeFrom()
+    {
+        var project = File("A/A.csproj", "<Project><ItemGroup><PackageReference Include=\"A\" Version=\"1.0.0\" /></ItemGroup></Project>");
+        var reads = 0;
+        // A change on disk after the first read must not become the Before of the edit, or the write would not notice it.
+        var plan = new PackageEditPlanner(path => { var text = Read(path); if (text is not null && path == project && reads++ > 0) return text + "<!-- changed -->"; return text; })
+            .SetVersions([new(project, "A", "2.0.0")]);
+        var file = Assert.Single(plan.Files);
+        Assert.Equal(_files[project], file.Before);
+        Assert.Equal(1, reads);
     }
 
     [Fact]
@@ -123,6 +151,22 @@ public sealed class PackagePlanTests
         var shadowed = new PackageEditPlanner(Read).ConvertToCentral([File("E/E.csproj", "<Project><ItemGroup><PackageReference Include=\"Polly\" Version=\"8.4.0\" /></ItemGroup></Project>")], Path.Combine(_root, "Directory.Packages.props"));
         Assert.True(shadowed.IsEmpty);
         Assert.Contains(nearer, Assert.Single(shadowed.Skipped));
+        var outside = File("shared/Lib/Lib.csproj", "<Project><ItemGroup><PackageReference Include=\"Polly\" Version=\"8.4.0\" /></ItemGroup></Project>");
+        var away = new PackageEditPlanner(Read).ConvertToCentral([File("sln/App/App.csproj", "<Project />"), outside], Path.Combine(_root, "sln", "Directory.Packages.props"));
+        Assert.True(away.IsEmpty);
+        Assert.Contains("Lib.csproj is outside", Assert.Single(away.Skipped));
+        var lowercase = File("F/F.csproj", "<Project><ItemGroup><PackageReference Include=\"Polly\" version=\"8.4.0\" /><PackageReference Update=\"Polly\" Version=\"8.4.0\" /></ItemGroup></Project>");
+        var leftovers = new PackageEditPlanner(Read).ConvertToCentral([lowercase], Path.Combine(_root, "Directory.Packages.props"));
+        Assert.True(leftovers.IsEmpty);
+        Assert.Contains(leftovers.Skipped, reason => reason.Contains("Polly in F.csproj sets its version in an Update item", StringComparison.Ordinal));
+        var fromBuild = File("G/G.csproj", "<Project><ItemGroup><PackageReference Include=\"Polly\" Version=\"8.4.0\" /></ItemGroup></Project>");
+        var build = File("G/Directory.Build.props", "<Project><ItemGroup><PackageReference Include=\"StyleCop.Analyzers\" Version=\"1.1.118\" /></ItemGroup></Project>");
+        var refusedBuild = new PackageEditPlanner(Read).ConvertToCentral([fromBuild], Path.Combine(_root, "Directory.Packages.props"));
+        Assert.True(refusedBuild.IsEmpty);
+        Assert.Contains($"{build} sets the version of StyleCop.Analyzers", Assert.Single(refusedBuild.Skipped));
+        var moved = new PackageEditPlanner(Read).ConvertToCentral([File("H/H.csproj", "<Project><ItemGroup><PackageReference Include=\"Polly\" version=\"8.4.0\" /></ItemGroup></Project>")], Path.Combine(_root, "Directory.Packages.props"));
+        Assert.Empty(moved.Skipped);
+        Assert.Equal("<Project><ItemGroup><PackageReference Include=\"Polly\" /></ItemGroup></Project>", moved.Files.Single(f => f.Path.EndsWith("H.csproj", StringComparison.Ordinal)).After);
         File("Directory.Packages.props", CentralProps);
         Assert.Contains("already exists", Assert.Single(new PackageEditPlanner(Read).ConvertToCentral([a], Path.Combine(_root, "Directory.Packages.props")).Skipped));
     }
@@ -161,6 +205,38 @@ public sealed class PackageEditFileTests : IDisposable
         var error = await Assert.ThrowsAsync<IOException>(() => PackageEditFiles.WriteAsync(plan, default));
         Assert.Contains("B.csproj", error.Message);
         Assert.Equal("<Project />", await File.ReadAllTextAsync(first));
+    }
+
+    [Fact]
+    public async Task AWriteThatFailsPartWayPutsBackTheFilesAlreadyWrittenAndNamesTheOneThatFailed()
+    {
+        var first = Path.Combine(_root, "A.csproj");
+        await File.WriteAllTextAsync(first, "<Project />");
+        // A file where the new props file's folder should be: creating it fails after A.csproj is written.
+        var blocker = Path.Combine(_root, "blocked");
+        await File.WriteAllTextAsync(blocker, "");
+        var props = Path.Combine(blocker, "Directory.Packages.props");
+        var plan = new PackageEditPlan([new(first, "<Project />", "<Project></Project>", ""), new(props, "", "<Project />", "new")], []);
+        var error = await Assert.ThrowsAsync<IOException>(() => PackageEditFiles.WriteAsync(plan, default));
+        Assert.Contains(props, error.Message);
+        Assert.Contains("The 1 file already written was put back.", error.Message);
+        Assert.Equal("<Project />", await File.ReadAllTextAsync(first));
+    }
+
+    [Fact]
+    public async Task AReadOnlyFileStopsTheWholeWrite()
+    {
+        var first = Path.Combine(_root, "A.csproj"); var second = Path.Combine(_root, "B.csproj");
+        await File.WriteAllTextAsync(first, "<Project />"); await File.WriteAllTextAsync(second, "<Project />");
+        File.SetAttributes(second, FileAttributes.ReadOnly);
+        try
+        {
+            var plan = new PackageEditPlan([new(first, "<Project />", "<Project></Project>", ""), new(second, "<Project />", "<Project></Project>", "")], []);
+            var error = await Assert.ThrowsAsync<IOException>(() => PackageEditFiles.WriteAsync(plan, default));
+            Assert.Contains("B.csproj is read-only", error.Message);
+            Assert.Equal("<Project />", await File.ReadAllTextAsync(first));
+        }
+        finally { File.SetAttributes(second, FileAttributes.Normal); }
     }
 
     [Fact]

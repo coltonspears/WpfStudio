@@ -270,13 +270,15 @@ public sealed class PackageSolutionTests : IDisposable
         using var service = new NuGetPackageService(new HttpClient(new HttpStub()), runner, new WpfStudio.Core.Packages.PackageSettingsStore(settings));
         using var vm = new PackagesViewModel(service, _dialogs, () => Task.FromResult(true), () => Task.CompletedTask);
         var reported = new List<string>();
-        vm.StatusReported += reported.Add;
+        // The status line is raised last, once the whole check has finished, so it is what to wait for.
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.StatusReported += message => { lock (reported) reported.Add(message); finished.TrySetResult(); };
         WorkspaceProject[] projects = [new("app", "App", _app, "net10.0", null, true, [])];
         vm.SetWorkspace(new(_solution, "10.0.405", projects, [], Cached: true));
         await Task.Delay(500);
         Assert.Empty(runner.Calls);
         vm.SetWorkspace(new(_solution, "10.0.405", projects, []));
-        for (var i = 0; i < 100 && vm.Vulnerabilities.Count == 0; i++) await Task.Delay(100);
+        await finished.Task.WaitAsync(TimeSpan.FromSeconds(30));
         Assert.Single(vm.Vulnerabilities);
         Assert.True(vm.CheckVulnerabilitiesOnOpen);
         Assert.Equal(_solution, runner.Calls.Single(call => call.Args[0] == "list").Args[1]);

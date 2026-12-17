@@ -34,6 +34,10 @@ public static partial class PackageReferenceText
     public static IReadOnlyList<DeclaredPackage> ReadReferences(string text) => Scan(text).Items.Where(item => item.Name == "PackageReference" && !item.IsUpdate && item.Id.Length > 0)
         .Select(item => new DeclaredPackage(item.Id, VersionValue(item)?.Value, item.Condition, item.VersionElement is not null || item.VersionOverrideElement is not null)).ToArray();
 
+    /// <summary>The packages whose PackageReference (Include or Update) sets a version, which central package management refuses (NU1008).</summary>
+    public static IReadOnlyList<string> ReferencesWithVersions(string text) =>
+        Scan(text).Items.Where(item => item.Name == "PackageReference" && item.Id.Length > 0 && VersionValue(item) is not null).Select(item => item.Id).ToArray();
+
     /// <summary>Adds <c>&lt;PackageReference Include="id" Version="version" /&gt;</c> (no Version when null, for central management) next to the file's other references.</summary>
     public static string AddReference(string text, string packageId, string? version) =>
         Insert(text, "PackageReference", $"<PackageReference Include=\"{packageId}\"{(version is null ? "" : $" Version=\"{version}\"")} />");
@@ -52,8 +56,13 @@ public static partial class PackageReferenceText
         var skipped = new List<string>();
         var removals = new List<(int Start, int End)>();
         var found = 0;
-        foreach (var item in scan.Items.Where(item => item.Name == "PackageReference" && !item.IsUpdate && item.Id.Length > 0))
+        foreach (var item in scan.Items.Where(item => item.Name == "PackageReference" && item.Id.Length > 0))
         {
+            if (item.IsUpdate)
+            {
+                if (VersionValue(item) is not null) { found++; skipped.Add($"{item.Id} in {fileLabel} sets its version in an Update item; move it by hand."); }
+                continue;
+            }
             if (item.VersionElement is not null || item.VersionOverrideElement is not null || item.Attribute("VersionOverride") is not null)
             { found++; skipped.Add($"{item.Id} in {fileLabel} sets its version in a child element or VersionOverride; move it by hand."); continue; }
             if (item.Attribute("Version") is not { } attribute) continue;
@@ -147,7 +156,7 @@ public static partial class PackageReferenceText
         public string Id { get; set; } = "";
         public bool IsUpdate { get; set; }
         public string? Condition { get; set; }
-        public Dictionary<string, ScannedValue> Attributes { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, ScannedValue> Attributes { get; } = new(StringComparer.OrdinalIgnoreCase);
         public ScannedValue? VersionElement { get; set; }
         public ScannedValue? VersionOverrideElement { get; set; }
         public ScannedValue? Attribute(string name) => Attributes.GetValueOrDefault(name);
@@ -196,7 +205,8 @@ public static partial class PackageReferenceText
             var end = NameEnd(text, i + 1);
             var element = text[(i + 1)..end];
             if (element.Length == 0) { i++; continue; }
-            var attributes = new Dictionary<string, ScannedValue>(StringComparer.Ordinal);
+            // Metadata names are case-insensitive in MSBuild, so version="1.0" is a version too.
+            var attributes = new Dictionary<string, ScannedValue>(StringComparer.OrdinalIgnoreCase);
             var p = end;
             var selfClosing = false;
             while (p < text.Length)
@@ -237,7 +247,8 @@ public static partial class PackageReferenceText
                 item.Id = (include ?? attributes.GetValueOrDefault("Update"))?.Value ?? "";
                 items.Add(item); owner.Items.Add(item);
             }
-            else if (parent?.Item is { } owningItem && element is "Version" or "VersionOverride" && !selfClosing)
+            else if (parent?.Item is { } owningItem && !selfClosing
+                && (element.Equals("Version", StringComparison.OrdinalIgnoreCase) || element.Equals("VersionOverride", StringComparison.OrdinalIgnoreCase)))
             {
                 var valueEnd = text.IndexOf('<', i);
                 if (valueEnd >= 0)
@@ -245,7 +256,7 @@ public static partial class PackageReferenceText
                     var raw = text[i..valueEnd];
                     var leading = raw.Length - raw.TrimStart().Length;
                     var value = new ScannedValue(raw.Trim(), i + leading, raw.Trim().Length, tagStart, valueEnd);
-                    if (element == "Version") owningItem.VersionElement = value; else owningItem.VersionOverrideElement = value;
+                    if (element.Equals("Version", StringComparison.OrdinalIgnoreCase)) owningItem.VersionElement = value; else owningItem.VersionOverrideElement = value;
                 }
                 // A conditioned version element makes the whole reference conditional: refuse it like a condition on the item.
                 owningItem.Condition ??= condition;
