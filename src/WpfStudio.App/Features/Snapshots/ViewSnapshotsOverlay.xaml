@@ -1,0 +1,157 @@
+<UserControl x:Class="WpfStudio.App.Features.Snapshots.ViewSnapshotsOverlay"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:snapshots="clr-namespace:WpfStudio.App.Features.Snapshots"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:b="clr-namespace:WpfStudio.App.Behaviors">
+  <!-- Near full-window, like local history: results on the left, the selected one's pictures on the right.
+       DataContext: ViewSnapshotsViewModel. -->
+  <UserControl.Resources>
+    <!-- A picture at its own size when it fits, scaled down when it does not, with a thin frame to show its edge. -->
+    <Style x:Key="SnapshotPicture" TargetType="Image">
+      <Setter Property="Stretch" Value="Uniform" />
+      <Setter Property="StretchDirection" Value="DownOnly" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="RenderOptions.BitmapScalingMode" Value="HighQuality" />
+      <Setter Property="SnapsToDevicePixels" Value="True" />
+    </Style>
+    <Style x:Key="SnapshotFrame" TargetType="Border">
+      <Setter Property="BorderBrush" Value="{DynamicResource StrongBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Background" Value="White" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="Margin" Value="12,4,12,12" />
+    </Style>
+  </UserControl.Resources>
+  <Grid Background="{DynamicResource OverlayBrush}">
+    <Grid.InputBindings>
+      <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
+      <KeyBinding Key="Enter" Modifiers="Control" Command="{Binding ApproveSelectedCommand}" />
+      <KeyBinding Key="F5" Command="{Binding CompareAllCommand}" />
+    </Grid.InputBindings>
+    <Border Style="{StaticResource OverlayCard}" Margin="20,16" Padding="0" AutomationProperties.Name="View snapshots">
+      <DockPanel>
+        <Border DockPanel.Dock="Top" Padding="22,14,14,12" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" ToolTip="Close (Esc)" VerticalAlignment="Top"
+                    AutomationProperties.Name="Close view snapshots" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Cancel" c:Ui.Icon="Stop" Command="{Binding CancelCommand}" Margin="0,0,10,0" VerticalAlignment="Top"
+                    ToolTip="Stop rendering; the results so far stay listed" Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibility}}" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Compare all" c:Ui.Icon="Refresh" Command="{Binding CompareAllCommand}" Margin="0,0,10,0" VerticalAlignment="Top"
+                    ToolTip="Render every view that has approved snapshots and compare them (F5)" />
+            <c:Glyph DockPanel.Dock="Left" Kind="Image" Width="20" Height="20" Foreground="{DynamicResource AccentBrush}" Margin="0,0,10,0" VerticalAlignment="Center" />
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal" TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,2,0,0" ToolTip="{Binding Subtitle}" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+        <Border DockPanel.Dock="Bottom" Padding="22,10,16,10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button Content="Open XAML" c:Ui.Icon="Markup" Command="{Binding OpenXamlCommand}" ToolTip="Open the selected view's XAML in the editor" />
+              <Button Content="Approve as new snapshot" c:Ui.Icon="Check" Command="{Binding ApproveSelectedCommand}" Style="{StaticResource AccentButton}" Margin="8,2,0,2"
+                      ToolTip="Keep the current render as the approved look of this view and scenario (Ctrl+Enter)" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <TextBlock Text="Keep snapshots in" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource MutedBrush}" />
+              <ComboBox ItemsSource="{Binding Locations}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Location}" MinWidth="170"
+                        AutomationProperties.Name="Keep snapshots in" ToolTip="{Binding LocationDescription}" />
+              <Button Style="{StaticResource QuietButton}" Content="Open snapshot folder" c:Ui.Icon="FolderOpen" Command="{Binding OpenFolderCommand}" Margin="8,0,0,0"
+                      ToolTip="Show the selected result's snapshot folder in File Explorer" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="340" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
+            <DockPanel>
+              <DockPanel DockPanel.Dock="Top" Margin="14,10,12,4">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding ProgressText}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                <TextBlock Text="RESULTS" Style="{StaticResource SectionLabel}" Margin="0" VerticalAlignment="Center" />
+              </DockPanel>
+              <!-- Busy sweep, created only while busy. -->
+              <ContentControl DockPanel.Dock="Top" Margin="12,0,12,4" Height="2" Content="" Focusable="False" IsTabStop="False" IsHitTestVisible="False">
+                <ContentControl.Style><Style TargetType="ContentControl"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
+                  <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                    <Setter Property="ContentTemplate"><Setter.Value><DataTemplate><ProgressBar Style="{StaticResource ActivityBar}"/></DataTemplate></Setter.Value></Setter>
+                  </DataTrigger>
+                </Style.Triggers></Style></ContentControl.Style>
+              </ContentControl>
+              <Grid>
+                <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Caption}" Margin="14,4,14,0" Visibility="{Binding IsEmpty, Converter={StaticResource BooleanToVisibility}}" />
+                <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" AutomationProperties.Name="View snapshot results"
+                         VirtualizingPanel.IsVirtualizing="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled" b:Interaction.FocusWhenVisible="True"
+                         Visibility="{Binding IsEmpty, Converter={StaticResource Presence}, ConverterParameter=Invert}">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type snapshots:ViewSnapshotItem}">
+                      <DockPanel ToolTip="{Binding Message}" AutomationProperties.Name="{Binding View}">
+                        <TextBlock x:Name="State" DockPanel.Dock="Right" Text="{Binding StatusText}" FontSize="11" FontWeight="SemiBold" Margin="8,1,0,0" VerticalAlignment="Top"
+                                   Foreground="{DynamicResource MutedBrush}" />
+                        <StackPanel>
+                          <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding Scenario, Mode=OneWay}" Foreground="{DynamicResource AccentBrush}" /></TextBlock>
+                          <TextBlock Text="{Binding View}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                      </DockPanel>
+                      <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Status}" Value="Changed"><Setter TargetName="State" Property="Foreground" Value="{DynamicResource WarningBrush}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding Status}" Value="Failed"><Setter TargetName="State" Property="Foreground" Value="{DynamicResource DangerBrush}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding Status}" Value="New"><Setter TargetName="State" Property="Foreground" Value="{DynamicResource AccentBrush}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding Status}" Value="Unchanged"><Setter TargetName="State" Property="Foreground" Value="{DynamicResource SuccessBrush}" /></DataTrigger>
+                      </DataTemplate.Triggers>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </Grid>
+            </DockPanel>
+          </Border>
+
+          <!-- The selected result. Each tab's pictures are built only while that tab shows. -->
+          <DockPanel Grid.Column="1">
+            <TextBlock DockPanel.Dock="Top" Text="{Binding ViewerMessage}" TextWrapping="Wrap" Margin="16,10,16,4" Foreground="{DynamicResource MutedBrush}" />
+            <TabControl SelectedIndex="{Binding ViewerTab}" Margin="12,4,12,8" AutomationProperties.Name="Snapshot pictures">
+              <TabItem Header="Side by side">
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="APPROVED" Style="{StaticResource SectionLabel}" Margin="12,8,0,4" />
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Focusable="False">
+                      <Border Style="{StaticResource SnapshotFrame}" Visibility="{Binding ApprovedImage, Converter={StaticResource Presence}}">
+                        <Image Source="{Binding ApprovedImage}" Style="{StaticResource SnapshotPicture}" AutomationProperties.Name="Approved snapshot" />
+                      </Border>
+                    </ScrollViewer>
+                  </DockPanel>
+                  <DockPanel Grid.Column="1">
+                    <TextBlock DockPanel.Dock="Top" Text="CURRENT" Style="{StaticResource SectionLabel}" Margin="12,8,0,4" />
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Focusable="False">
+                      <Border Style="{StaticResource SnapshotFrame}" Visibility="{Binding CurrentImage, Converter={StaticResource Presence}}">
+                        <Image Source="{Binding CurrentImage}" Style="{StaticResource SnapshotPicture}" AutomationProperties.Name="Current render, changed regions outlined" />
+                      </Border>
+                    </ScrollViewer>
+                  </DockPanel>
+                </Grid>
+              </TabItem>
+              <TabItem Header="Differences">
+                <Grid>
+                  <TextBlock Text="Nothing to highlight: the pictures match, or one of them is missing or a different size." Style="{StaticResource Caption}" Margin="12,10"
+                             Visibility="{Binding DifferencesImage, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+                  <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <Border Style="{StaticResource SnapshotFrame}" Visibility="{Binding DifferencesImage, Converter={StaticResource Presence}}">
+                      <Image Source="{Binding DifferencesImage}" Style="{StaticResource SnapshotPicture}" AutomationProperties.Name="Changed pixels highlighted" />
+                    </Border>
+                  </ScrollViewer>
+                </Grid>
+              </TabItem>
+            </TabControl>
+          </DockPanel>
+        </Grid>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

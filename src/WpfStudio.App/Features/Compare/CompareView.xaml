@@ -1,0 +1,35 @@
+<UserControl x:Class="WpfStudio.App.Features.Compare.CompareView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:diff="clr-namespace:WpfStudio.App.Controls.Diff"
+             Background="{DynamicResource EditorBrush}">
+  <!-- A comparison of two sides in the shared diff view. DataContext: CompareSessionViewModel. -->
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Style="{StaticResource PaneToolbar}" Padding="12,6,8,6">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button x:Name="LeftChoiceButton" Style="{StaticResource ToolbarButton}" c:Ui.Icon="ChevronDown" Content="Left side" Click="ShowLeftChoices"
+                  ToolTip="Compare another open file or any file on the left" AutomationProperties.Name="Change the left side" />
+          <Button Style="{StaticResource IconButton}" c:Ui.Icon="Swap" Command="{Binding SwapCommand}" ToolTip="Swap sides" AutomationProperties.Name="Swap sides" />
+          <Button x:Name="RightChoiceButton" Style="{StaticResource ToolbarButton}" c:Ui.Icon="ChevronDown" Content="Right side" Click="ShowRightChoices"
+                  ToolTip="Compare another open file or any file on the right" AutomationProperties.Name="Change the right side" />
+          <Border Width="1" Height="16" Background="{DynamicResource BorderBrush}" Margin="6,0" />
+          <ToggleButton Style="{StaticResource ToolbarToggle}" Content="Ignore line endings" IsChecked="{Binding IgnoreLineEndings}"
+                        ToolTip="On: CRLF, LF and CR read alike. Off: each line break is shown and compared." AutomationProperties.Name="Ignore line endings" />
+          <Button Style="{StaticResource IconButton}" c:Ui.Icon="Refresh" Command="{Binding RefreshCommand}" ToolTip="Read both sides again" AutomationProperties.Name="Refresh comparison" />
+        </StackPanel>
+        <c:Glyph DockPanel.Dock="Left" Kind="Diff" Width="18" Height="18" Foreground="{DynamicResource AccentBrush}" Margin="0,0,10,0" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
+      </DockPanel>
+    </Border>
+    <Border DockPanel.Dock="Top" Background="{DynamicResource AccentSoftBrush}" Padding="12,6" Visibility="{Binding Note, Converter={StaticResource Presence}}">
+      <DockPanel>
+        <c:Glyph DockPanel.Dock="Left" Kind="Info" Width="16" Height="16" Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding Note}" TextWrapping="Wrap" VerticalAlignment="Center" />
+      </DockPanel>
+    </Border>
+    <diff:DiffView Before="{Binding Before}" After="{Binding After}" Message="{Binding Message}" FilePath="{Binding FilePath}"
+                   OldLabel="{Binding OldLabel}" NewLabel="{Binding NewLabel}" EmptyText="Comparing…" AutomationProperties.Name="Comparison" />
+  </DockPanel>
+</UserControl>

@@ -88,7 +88,7 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     }
 
     // ------------------------------------------------------------------ ICommandPaletteHost
-    IEnumerable<PaletteEntry> ICommandPaletteHost.CommandEntries() => CommandEntries();
+    IEnumerable<PaletteEntry> ICommandPaletteHost.CommandEntries() => WithKeymapShortcuts(CommandEntries());
     PaletteEntry ICommandPaletteHost.FileEntry(string path) => FileEntry(path);
     string ICommandPaletteHost.WorkspaceRoot => WorkspaceRoot;
     bool ICommandPaletteHost.IsSymbolSearchAvailable => _workspace.IsConnected;
@@ -153,6 +153,8 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     IUserDialogService IBreakpointEditingHost.Dialogs => _dialogs;
     Task IBreakpointEditingHost.GuardAsync(Func<Task> action) => GuardAsync(action);
     void IBreakpointEditingHost.ReportStatus(string status) => Status = status;
+    Task<IReadOnlyList<SymbolSearchResult>> IBreakpointEditingHost.SearchSymbolsAsync(string query, int limit, CancellationToken token) =>
+        _workspace.IsConnected ? _workspace.SearchSymbolsAsync(new(query, limit), token) : Task.FromResult<IReadOnlyList<SymbolSearchResult>>([]);
 
     // ------------------------------------------------------------------ ISolutionExplorerHost / IStudioToolsHost
     string? ISolutionExplorerHost.StartupProjectPath => StartupProject?.ProjectPath;

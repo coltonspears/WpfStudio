@@ -94,6 +94,21 @@ The keyword mask and level are needed: with `--providers WpfStudio` alone, dotne
 
 The IDE and the language worker are separate processes and each needs its own recording.
 
+## Measuring a start
+
+`tools/Smoke-Portable.ps1` starts the built application with an empty profile, waits for its main window, closes it, and reports two kinds of start time: its own, from starting the process until the main window answers a message, and the application's, read from the `startup` lines of the report the application writes as it closes. The application's are the ones to compare between two builds: the script finds its own by looking every 50 ms, and recognizes the window by its title, which the window gets when its bindings attach.
+
+To measure on a CI runner, run the **CI** workflow by hand with **profile_startup** checked (Actions > CI > Run workflow). In place of the tests, the **Profile startup** job builds the application, starts it six times, prints each start's times and the last start's report, then records one more start and prints where the UI thread's time went: a call tree of everything that took 20 ms or more, and the time under each method of ours. Everything is printed in the job's log; the recording itself is attached to the run as `startup-profile`. Give **code_ref** a commit or branch to measure that code with this run's tools, which is how a commit from before the job existed is measured.
+
+Two things to keep in mind when comparing runs:
+
+- **The runner's CPU differs from run to run**, and by more than most changes: the job prints it first. Compare runs on the same CPU, or measure both commits several times.
+- **The first start is not like the others.** It pays for a cold file cache and has taken 3 to 34 seconds. The recorded start is slower too, by the recording: its tree says where the time goes, and its total says nothing.
+
+`tools/Summarize-Trace.py` prints the same summary from any Speedscope file that `dotnet-trace convert --format Speedscope` writes. `--thread-with` chooses the thread by a method on its stack, `--ours` the namespace that counts as our code, and `--from` with `--for-ms` a part of the recording.
+
+What this found on 2026-12-17: the window was shown in the same dispatcher operation that gave it its data context. WPF attaches the bindings that wait for a data context in a later operation, so the first layout ran with none attached, and everything whose visibility is bound was measured, arranged and drawn once as if visible: every overlay and every page of Settings. On the slowest runners the window was shown 7.7 seconds after the process started. `MainWindow.ShowWhenBoundAsync` now lets the bindings attach first, and there the window is shown after 1.9 seconds.
+
 ## Cost
 
 Recording one measurement is two clock reads and a few interlocked additions: about 75 ns in all in a release build on a four-core Linux machine, of which the recording is 13 ns when the caller keeps its counter and 50 ns when it gives a name. Nothing is written or allocated for an operation that was fast, and the name of a dispatcher operation is looked up only when the operation took a millisecond or more. The two probes each wake a thread ten times a second. There is no switch to turn the tracing off.

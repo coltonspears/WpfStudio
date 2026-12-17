@@ -65,13 +65,16 @@ public sealed partial class EditorSurface : TextEditor
         EditorReplace.Attach(_search, TextArea, () => !IsReadOnly, status => { if (status.Length > 0 && ViewModel is { } vm) vm.LanguageStatus = status; });
         _margin = new DebugMargin(this); TextArea.LeftMargins.Insert(0, _margin);
         CoverageMargin.Install(this);
+        LightBulbMargin.Install(this);
         _bookmarkMargin = new BookmarkMargin(this); TextArea.LeftMargins.Insert(0, _bookmarkMargin);
         _diagnostics = new DiagnosticRenderer(this); TextArea.TextView.BackgroundRenderers.Add(_diagnostics);
         TextArea.TextView.LineTransformers.Add(_semantic);
         _hints = new InlayHintGenerator(this); TextArea.TextView.ElementGenerators.Add(_hints);
+        WpfStudio.App.Features.XamlColours.XamlColourAdorner.Install(this);
         _annotations = new EditorAnnotations(this);
         InitializePreferenceChrome();
         _folding = new EditorFolding(this);
+        GitBlameLineView.Install(this);
         _hover = new EditorHover(this);
         _typing = new EditorTyping(this);
         _signature = new EditorSignatureHelp(this);
@@ -103,6 +106,7 @@ public sealed partial class EditorSurface : TextEditor
         MouseHoverStopped += _hover.OnMouseHoverStopped;
         PreviewMouseWheel += (_, _) => _hover.Cancel();
         ContextMenuOpening += (_, _) => { if (ViewModel is { } vm) vm.RefreshQuickFixesAsync(CaretOffset).Forget(vm.ReportFault); };
+        InitializeStickyScroll();
     }
     public EditorViewModel? ViewModel { get => (EditorViewModel?)GetValue(ViewModelProperty); set => SetValue(ViewModelProperty, value); }
     /// <summary>The model this control is attached to. It differs from <see cref="ViewModel"/> while a change of tab is under way.</summary>

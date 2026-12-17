@@ -12,7 +12,8 @@ namespace WpfStudio.Shell.Tests;
 
 public sealed class CodeAssistEditorTests
 {
-    private static CodeAssistEngine NewEngine() => new(new AssistModelCatalog(AssistModelCatalog.DefaultDirectory));
+    // These tests check what the ranking says, not how fast it is: a busy machine must not turn them into tests of the budget.
+    private static CodeAssistEngine NewEngine() => new(new AssistModelCatalog(AssistModelCatalog.DefaultDirectory)) { RankingBudget = TimeSpan.FromSeconds(30) };
 
     [Fact]
     public async Task ASettingsFileOlderThanTheFeatureLeavesItOff()

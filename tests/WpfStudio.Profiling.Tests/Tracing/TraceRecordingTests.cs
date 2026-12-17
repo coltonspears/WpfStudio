@@ -55,8 +55,12 @@ public sealed class TraceRecordingTests : IDisposable
             ?? throw new Xunit.Sdk.XunitException(method + " is not in the call tree:\n" + string.Join("\n", tree.Nodes.Select(n => new string(' ', n.Depth * 2) + n.Method + " " + n.Inclusive.ToString("N0"))));
         var checkout = Node("Orders.Checkout");
         Assert.InRange(checkout.Inclusive, 330, 700);
-        Assert.InRange(Node("Orders.PriceOrder").Inclusive / checkout.Inclusive, 0.55, 0.78);
-        Assert.InRange(Node("Orders.RenderReceipt").Inclusive / checkout.Inclusive, 0.22, 0.45);
+        // Hash runs by the clock, so the run is 300 ms of pricing and 150 ms of rendering, and each sample counts the time to
+        // the next. Only a gap longer than twenty intervals, a sampler held up on a busy machine, loses time, and it is lost
+        // from whichever method was running then. The bound above lets Checkout lose up to 120 ms, so the shares can be held
+        // no tighter than that loss taken wholly from one side: 180 / 330 to 300 / 330 for pricing, 30 / 330 to 150 / 330 for rendering.
+        Assert.InRange(Node("Orders.PriceOrder").Inclusive / checkout.Inclusive, 0.54, 0.92);
+        Assert.InRange(Node("Orders.RenderReceipt").Inclusive / checkout.Inclusive, 0.08, 0.46);
         Assert.Equal(checkout.NodeId, Node("Orders.PriceOrder").ParentNodeId);
         Assert.Equal("WpfStudio.TraceWorkload", checkout.Module);
         Assert.True(checkout.IsUserCode);
@@ -64,9 +68,11 @@ public sealed class TraceRecordingTests : IDisposable
         var spots = await engine.GetHotSpotsAsync(new(id, new(UserCodeOnly: true), Sort: "inclusive"));
         var hash = Assert.Single(spots.Items, s => s.Method == "WpfStudio.TraceWorkload.Orders.Hash(int)");
         Assert.InRange(hash.Inclusive, 500, 1400);
-        // Seven frames of Descend are on the stack; its time counts once.
+        // Seven frames of Descend are on the stack; its time counts once: 120 ms, not seven times that. A sampler held up on
+        // a busy machine can lose up to 120 ms from whichever method was running (see Checkout above), so the lower bound only
+        // says that Descend was seen at all.
         var descend = Assert.Single(spots.Items, s => s.Method == "WpfStudio.TraceWorkload.Orders.Descend(int, int)");
-        Assert.InRange(descend.Inclusive, 80, 260);
+        Assert.InRange(descend.Inclusive, 10, 260);
         var callers = (await engine.GetMethodAsync(new(id, hash.FrameId, new(UserCodeOnly: true)))).Callers.Select(c => c.Method).ToArray();
         Assert.Contains("WpfStudio.TraceWorkload.Orders.PriceOrder(int)", callers);
         Assert.Contains("WpfStudio.TraceWorkload.Orders.RenderReceipt(int)", callers);

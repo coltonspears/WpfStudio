@@ -81,6 +81,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         InitializeWorkbench();
         InitializeSettings();
         InitializeProjectScope();
+        InitializeSession();
         RegisterMessages();
         InitializeExplorerFiles();
         _workspace.WorkerExited += WorkerExited;
@@ -288,7 +289,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRunWorkspaceOperation))] private Task RestoreAsync(CancellationToken cancel) => BuildAndLaunch.RunBuildAsync(BuildOperation.Restore, cancel);
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRunWorkspaceOperation))] private Task RebuildAsync(CancellationToken cancel) => BuildAndLaunch.RunBuildAsync(BuildOperation.Rebuild, cancel);
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRunWorkspaceOperation))] private Task CleanAsync(CancellationToken cancel) => BuildAndLaunch.RunBuildAsync(BuildOperation.Clean, cancel);
-    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRunWorkspaceOperation))] private Task RunAsync(CancellationToken cancel) => BuildAndLaunch.RunBuildAsync(BuildOperation.Run, cancel);
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRunWorkspaceOperation))] private async Task RunAsync(CancellationToken cancel) { if (await TryRunLaunchSetAsync(debug: false, cancel)) return; await BuildAndLaunch.RunBuildAsync(BuildOperation.Run, cancel); }
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRunWorkspaceOperation))] private Task TestAsync(CancellationToken cancel) => Tests.RunEverythingAsync(cancel);
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRunWorkspaceOperation))] private Task BuildSelectedAsync(CancellationToken cancel) => BuildAndLaunch.RunSelectedBuildAsync(BuildOperation.Build, cancel);
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRunWorkspaceOperation))] private Task RebuildSelectedAsync(CancellationToken cancel) => BuildAndLaunch.RunSelectedBuildAsync(BuildOperation.Rebuild, cancel);
@@ -298,7 +299,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand(CanExecute = nameof(IsBusy))] private void CancelOperation() { WorkspaceLifecycle.Cancel(); Status = "Cancelling…"; }
     // Continue is not a workspace operation, so F5 keeps working while, say, a build runs beside a paused session.
     private bool CanDebug() => !IsBusy || Debugger.IsStopped;
-    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanDebug))] private Task DebugAsync(CancellationToken cancel) => BuildAndLaunch.DebugAsync(cancel);
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanDebug))] private async Task DebugAsync(CancellationToken cancel) { if (await TryRunLaunchSetAsync(debug: true, cancel)) return; await BuildAndLaunch.DebugAsync(cancel); }
     private void RefreshEditorDiagnostics()
     {
         var live = CurrentEditorDiagnostics().ToList();

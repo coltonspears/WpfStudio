@@ -45,6 +45,7 @@ public sealed class RequestSnapshot
             ? new VariableResolver(collection?.Variables, environment?.Variables)
             : new VariableResolver(collection?.Variables.Where(variable => !variable.Secret), environment?.Variables.Where(variable => !variable.Secret));
         string Credential(string value, string label) => includeSecrets ? variables.Resolve(value) : ApiImporter.IsReference(value) && value.Trim().Length > 0 ? value.Trim() : "<" + label + ">";
+        if (GraphQLBody.SendsInAddress(request)) request = GraphQLBody.ForAddress(request, variables.Resolve);
         var auth = ApiRequestBuilder.EffectiveAuth(request, collection);
         // A key sent in the query string is part of the address: it is left out there too, as a placeholder that needs no encoding.
         var addressed = request;
@@ -93,7 +94,7 @@ public sealed class RequestSnapshot
             Basic = basic,
             ContentType = Typed("Content-Type") ? null : contentType,
             BodyMode = request.BodyMode,
-            Text = request.BodyMode == BodyMode.GraphQL ? GraphQLBody.Compose(request.Body, request.GraphQLVariables, variables.Resolve) : request.BodyMode is BodyMode.Json or BodyMode.Xml or BodyMode.Text ? variables.Resolve(request.Body) : "",
+            Text = request.BodyMode == BodyMode.GraphQL ? GraphQLBody.Compose(request.Body, request.GraphQLVariables, variables.Resolve, request.GraphQLOperation) : request.BodyMode is BodyMode.Json or BodyMode.Xml or BodyMode.Text ? variables.Resolve(request.Body) : "",
             Form = request.BodyMode is BodyMode.FormUrlEncoded or BodyMode.Multipart
                 ? request.Form.Where(row => row.Enabled && row.Key.Length > 0).Select(row => new KeyValue(variables.Resolve(row.Key), row.IsFile ? variables.Resolve(row.Value).Trim('"') : variables.Resolve(row.Value)) { IsFile = row.IsFile && request.BodyMode == BodyMode.Multipart }).ToList()
                 : [],

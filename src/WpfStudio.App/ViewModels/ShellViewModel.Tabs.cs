@@ -146,6 +146,7 @@ public sealed partial class ShellViewModel
     void IDocumentSessionHost.DocumentOpened(EditorViewModel editor)
     {
         ConnectNavigation(editor);
+        ConnectMemberRefactorings(editor);
         RestorePin(editor);
         _placeTexts[editor.State.Path] = editor.State.Content;
     }

@@ -1,4 +1,5 @@
 using WpfStudio.Contracts;
+using WpfStudio.Contracts.Diagnostics;
 
 namespace WpfStudio.CodeAssist.Tests;
 
@@ -9,7 +10,8 @@ public sealed class CodeAssistEngineTests : IDisposable
 
     public void Dispose() { if (Directory.Exists(_copy)) Directory.Delete(_copy, recursive: true); }
 
-    private static CodeAssistEngine NewEngine() => new(new AssistModelCatalog(AssistModelCatalog.DefaultDirectory));
+    // These tests check what the ranking says, not how fast it is: a busy machine must not turn them into tests of the budget.
+    private static CodeAssistEngine NewEngine() => new(new AssistModelCatalog(AssistModelCatalog.DefaultDirectory)) { RankingBudget = TimeSpan.FromSeconds(30) };
 
     private static CompletionResult Completions(string text, params string[] names) =>
         new(1, text.Length, 0, names.Select((name, index) => new CompletionEntry("id" + index, name, name, null, ["Method", "Public"])).ToArray());
@@ -76,6 +78,28 @@ public sealed class CodeAssistEngineTests : IDisposable
         await engine.ConfigureAsync(new CodeAssistOptions(true));
         var ranked = await RankOnceLoadedAsync(engine, "x.", Completions("x.", "Alpha", "Beta", "Gamma"));
         Assert.Equal(2, ranked.Items.Count(item => item.Recommended));
+    }
+
+    [Fact]
+    public async Task ARankingPastTheBudgetLeavesTheListAsItWasAndTheNextOneIsRanked()
+    {
+        // Every run is reported as slow, and the report holds the run until the test lets it go: it cannot finish within any budget.
+        using var release = new ManualResetEventSlim();
+        var perf = new PerfMonitor(slowAfter: _ => TimeSpan.Zero);
+        perf.Slow += operation => { if (operation.Name == nameof(CodeAssistEngine.RankMembersAsync)) release.Wait(); };
+        using var engine = new CodeAssistEngine(new AssistModelCatalog(AssistModelCatalog.DefaultDirectory), perf);
+        Assert.Equal(TimeSpan.FromMilliseconds(150), engine.RankingBudget);
+        await engine.ConfigureAsync(new CodeAssistOptions(true));
+        const string text = "// Clear out the array\nnames.";
+        var completions = Completions(text, ListMembers);
+        Assert.Same(completions, await engine.RankCompletionsAsync(text, completions));
+
+        // The model stayed loaded, and a request that is answered in time is ranked.
+        release.Set();
+        engine.RankingBudget = TimeSpan.FromSeconds(30);
+        var ranked = await engine.RankCompletionsAsync(text, completions);
+        Assert.Equal("Clear", ranked.Items[0].DisplayText);
+        Assert.Equal(CodeAssistEngine.MaxRecommendations, ranked.Items.Count(item => item.Recommended));
     }
 
     [Theory]

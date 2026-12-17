@@ -59,6 +59,7 @@ public static class ApiRequestBuilder
 
     public static PreparedRequest Build(ApiRequest request, ApiCollection? collection, VariableResolver variables)
     {
+        if (GraphQLBody.SendsInAddress(request)) request = GraphQLBody.ForAddress(request, variables.Resolve);
         var warnings = new List<string>();
         var address = ResolveAddress(request, collection, variables, warnings);
         var method = request.Method.Trim().ToUpperInvariant();
@@ -111,7 +112,7 @@ public static class ApiRequestBuilder
             case BodyMode.Json: return Text(request.Body, "application/json");
             case BodyMode.Xml: return Text(request.Body, "application/xml");
             case BodyMode.Text: return Text(request.Body, "text/plain");
-            case BodyMode.GraphQL: return new StringContent(GraphQLBody.Compose(request.Body, request.GraphQLVariables, variables.Resolve), new UTF8Encoding(false), "application/json");
+            case BodyMode.GraphQL: return new StringContent(GraphQLBody.Compose(request.Body, request.GraphQLVariables, variables.Resolve, request.GraphQLOperation), new UTF8Encoding(false), "application/json");
             case BodyMode.FormUrlEncoded:
                 return new FormUrlEncodedContent(request.Form.Where(row => row.Enabled && row.Key.Length > 0)
                     .Select(row => new KeyValuePair<string, string>(variables.Resolve(row.Key), variables.Resolve(row.Value))).ToList());

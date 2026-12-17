@@ -40,6 +40,7 @@
         <CheckBox Content="Show ignored" IsChecked="{Binding ShowIgnored}" VerticalAlignment="Center" Margin="8,0,0,0" />
       </WrapPanel>
     </StackPanel>
+    <local:XamlRepeatedValuesView xmlns:local="clr-namespace:WpfStudio.App.Features.WpfExplorer" DockPanel.Dock="Top" DataContext="{Binding Repeated}" />
     <Grid>
       <ListBox x:Name="Findings" ItemsSource="{Binding Source={StaticResource FindingsByKind}}" SelectionMode="Extended" b:Interaction.ActivateCommand="{Binding OpenCommand}"
                HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
