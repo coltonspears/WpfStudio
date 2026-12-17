@@ -9,8 +9,9 @@ namespace WpfStudio.Workspace.Xaml;
 
 internal static partial class XamlAccessibility
 {
+    // Where an element sits in its panel, and whether it shows and can be used: the Button that wraps it takes these over.
     private static readonly string[] Layout = ["Grid.Row", "Grid.Column", "Grid.RowSpan", "Grid.ColumnSpan", "DockPanel.Dock", "Canvas.Left", "Canvas.Top", "Canvas.Right",
-        "Canvas.Bottom", "HorizontalAlignment", "VerticalAlignment", "Margin"];
+        "Canvas.Bottom", "Panel.ZIndex", "HorizontalAlignment", "VerticalAlignment", "Margin", "Visibility", "IsEnabled"];
     private static readonly string[] TypeWords = ["button", "btn", "box", "textbox", "image", "img", "icon", "label", "lbl", "txt", "tb", "cb", "cmb", "combo", "chk",
         "check", "checkbox", "rb", "radio", "toggle", "link", "hyperlink", "menu", "item", "tab", "progress", "bar", "slider", "picker", "list", "part"];
 
@@ -95,8 +96,11 @@ internal static partial class XamlAccessibility
     {
         if (Prefixed(element, Presentation, "AutomationProperties.Name") is not { } attribute) return null;
         var name = SuggestedName(document, element);
-        return (name.Length == 0 ? "Add AutomationProperties.Name" : $"Add AutomationProperties.Name=\"{name}\"",
-            new(element.NameStart + element.NameLength, 0, $" {attribute}=\"{Escape(name)}\""));
+        var title = name.Length == 0 ? "Add AutomationProperties.Name" : $"Add AutomationProperties.Name=\"{name}\"";
+        // An empty name is reported as no name: fill it in, since a second attribute of the same name is not XAML.
+        if (Property(element, "AutomationProperties.Name") is { } existing)
+            return name.Length == 0 ? null : (title, new(existing.ValueStart, existing.ValueEnd - existing.ValueStart, Escape(name)));
+        return (title, new(element.NameStart + element.NameLength, 0, $" {attribute}=\"{Escape(name)}\""));
     }
 
     /// <summary>A name from what the markup already says: the tooltip, the x:Name in words, the command, or the click handler.</summary>
@@ -257,7 +261,11 @@ internal static partial class XamlAccessibility
     private static Fix? ButtonFix(Document document, Element element)
     {
         if (PrefixFor(element, Presentation) is not { } prefix) return null;
+        // Written as a property element, a layout value cannot follow to the Button as an attribute.
+        if (PropertyElements(element).Any(child => Layout.Contains(child.LocalName) || Layout.Contains(child.LocalName[(child.LocalName.IndexOf('.') + 1)..])
+            && child.LocalName.StartsWith(element.LocalName + ".", StringComparison.Ordinal))) return null;
         var text = document.Text;
+        var moved = new List<string>();
         var edits = new List<TextEdit>();
         var opening = new StringBuilder("<").Append(prefix.Length == 0 ? "" : prefix + ":").Append("Button");
         string title;
@@ -273,8 +281,17 @@ internal static partial class XamlAccessibility
         else if (PropertyElement(element, "InputBindings") is { } bindings && bindings.Children.FirstOrDefault(child => child.LocalName == "MouseBinding") is { } mouse
             && Property(mouse, "Command") is { } command)
         {
+            // Click is one left click with no modifier, and a Button is its own command target: anything else is a different action.
+            if (!IsLeftClick(mouse) || mouse.Children.Count > 0
+                || mouse.Attributes.Any(attribute => !attribute.Name.StartsWith("xmlns", StringComparison.Ordinal) && SplitName(attribute.Name).Local is not ("MouseAction" or "Gesture" or "Command" or "CommandParameter")))
+                return null;
+            moved.Add(command.Value.Text);
             opening.Append(" Command=\"").Append(Escape(command.Value.Text)).Append('"');
-            if (Property(mouse, "CommandParameter") is { } parameter) opening.Append(" CommandParameter=\"").Append(Escape(parameter.Value.Text)).Append('"');
+            if (Property(mouse, "CommandParameter") is { } parameter)
+            {
+                opening.Append(" CommandParameter=\"").Append(Escape(parameter.Value.Text)).Append('"');
+                moved.Add(parameter.Value.Text);
+            }
             edits.Add(Content(bindings).Count() == 1 && bindings.Children.Count == 1 ? Removal(text, bindings.Start, bindings.End) : Removal(text, mouse.Start, mouse.End));
             title = "Put it in a Button with the same command";
         }
@@ -283,13 +300,33 @@ internal static partial class XamlAccessibility
         // Where it sits in its panel moves to the button, which now sits there.
         foreach (var attribute in element.Attributes.Where(attribute => Layout.Contains(SplitName(attribute.Name).Local) && Property(element, SplitName(attribute.Name).Local) == attribute))
         {
+            moved.Add(attribute.Value.Text);
             opening.Append(' ').Append(attribute.Name).Append("=\"").Append(text[attribute.ValueStart..attribute.ValueEnd]).Append('"');
             edits.Add(Removal(text, attribute));
         }
+        if (!SameContext(element, moved)) return null;
         opening.Append('>');
         edits.Add(new(element.Start, 0, opening.ToString()));
         edits.Add(new(element.End, 0, "</" + (prefix.Length == 0 ? "" : prefix + ":") + "Button>"));
         return new(title, edits);
+    }
+
+    /// <summary>A MouseBinding for one left click without modifiers, which is what a Button's Click is.</summary>
+    private static bool IsLeftClick(Element mouse) =>
+        (Property(mouse, "MouseAction")?.Value.Text.Trim() ?? Property(mouse, "Gesture")?.Value.Text.Trim()) is { } action && action.Equals("LeftClick", StringComparison.OrdinalIgnoreCase)
+        && (Property(mouse, "MouseAction") is null || Property(mouse, "Gesture") is null);
+
+    /// <summary>
+    /// Whether markup values moved from the element to the Button around it still mean the same there. A binding reads the element's
+    /// DataContext and a resource reference starts at the element's resources, so neither may move past an element that sets its own; a
+    /// relative source starts somewhere else once moved. Literals and x:Static are the same anywhere.
+    /// </summary>
+    private static bool SameContext(Element element, IEnumerable<string> values)
+    {
+        var markup = values.Where(IsMarkup).Select(value => value.Trim()).Where(value => !value.StartsWith("{x:Static ", StringComparison.Ordinal)).ToArray();
+        if (markup.Length == 0) return true;
+        if (markup.Any(value => value.Contains("RelativeSource", StringComparison.Ordinal))) return false;
+        return Property(element, "DataContext") is null && PropertyElement(element, "DataContext") is null && PropertyElement(element, "Resources") is null;
     }
 
     /// <summary>Whether the code-behind handler's second parameter accepts RoutedEventArgs. Unknown handlers are not wired.</summary>

@@ -75,7 +75,6 @@ public sealed class XamlAccessibilityTests
     [InlineData("<TabControl><TabItem Header=\"General\"><Image/></TabItem></TabControl>")]
     [InlineData("<Button><x:Custom/></Button>")]
     [InlineData("<Button xmlns:c=\"clr-namespace:Shop\"><c:Glyph Kind=\"Save\"/></Button>")]
-    [InlineData("<StackPanel AutomationProperties.Name=\"Toolbar\"><Button><Image/></Button></StackPanel>")]
     [InlineData("<TextBlock><Hyperlink NavigateUri=\"https://example.com\">Help</Hyperlink></TextBlock>")]
     [InlineData("<TextBlock><Hyperlink><Run Text=\"Help\"/></Hyperlink></TextBlock>")]
     // Commented-out markup and design-time elements are not on screen.
@@ -464,6 +463,77 @@ public sealed class XamlAccessibilityTests
         Assert.Empty(Titles(Window("<$$Button><Image/></Button>"), settings: settings));
         Assert.Empty(Titles(Window("<$$Button><Image/></Button>"), settings: new() { Enabled = false }));
     }
+
+    [Fact]
+    public void AnEmptyNameIsFilledInRatherThanWrittenTwice()
+    {
+        Assert.Equal(Window("<Button AutomationProperties.Name=\"Save\" ToolTip=\"Save\"><Image/></Button>"),
+            Apply(Window("<$$Button AutomationProperties.Name=\"\" ToolTip=\"Save\"><Image/></Button>"), "Add AutomationProperties.Name=\"Save\""));
+        Assert.Equal(Window("<Button ToolTip=\"Save\" AutomationProperties.Name=\"Save\"><Image/></Button>"),
+            Apply(Window("<$$Button ToolTip=\"Save\" AutomationProperties.Name=\" \"><Image/></Button>"), "Add AutomationProperties.Name=\"Save\""));
+        Assert.Equal(Window("<TextBox x:Name=\"searchBox\" AutomationProperties.Name=\"Search\"/>"),
+            Apply(Window("<$$TextBox x:Name=\"searchBox\" AutomationProperties.Name=\"\"/>"), "Add AutomationProperties.Name=\"Search\""));
+        const string prefixed = "<p:Window xmlns:p=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"><p:Image$$ p:AutomationProperties.Name=\"\"/></p:Window>";
+        // Nothing to suggest and a name already written: there is nothing to add.
+        Assert.DoesNotContain("Add AutomationProperties.Name", Titles(prefixed));
+        Assert.Contains("Ignore WSA004 here", Titles(prefixed));
+    }
+
+    [Fact]
+    public void AMouseBindingStaysWhereItIsWhenMovingItCouldChangeWhatItDoes()
+    {
+        static bool Offered(string body) => Titles(Window(body)).Any(title => title.StartsWith("Put it in a Button", StringComparison.Ordinal));
+        const string open = "<MouseBinding MouseAction=\"LeftClick\" Command=\"{Binding Open}\"/>";
+        Assert.True(Offered($"<Grid><$$Border><Border.InputBindings>{open}</Border.InputBindings></Border></Grid>"));
+        // The element's own DataContext is what the command binds to; on a Button outside it, the binding would read the outer one.
+        Assert.False(Offered($"<Grid><$$Border DataContext=\"{{Binding SelectedItem}}\"><Border.InputBindings>{open}</Border.InputBindings></Border></Grid>"));
+        Assert.False(Offered($"<Grid><$$Border><Border.DataContext><Binding Path=\"SelectedItem\"/></Border.DataContext><Border.InputBindings>{open}</Border.InputBindings></Border></Grid>"));
+        // Its own resources: a resource reference would be looked up from the Button, outside them.
+        Assert.False(Offered("<Grid><$$Border><Border.Resources><RoutedUICommand x:Key=\"Go\"/></Border.Resources><Border.InputBindings><MouseBinding MouseAction=\"LeftClick\" Command=\"{StaticResource Go}\"/></Border.InputBindings></Border></Grid>"));
+        // A relative source starts from somewhere else once moved.
+        Assert.False(Offered("<Grid><$$Border><Border.InputBindings><MouseBinding MouseAction=\"LeftClick\" Command=\"{Binding DataContext.Open, RelativeSource={RelativeSource AncestorType=Grid}}\"/></Border.InputBindings></Border></Grid>"));
+        // A layout value moved to the Button is a binding too.
+        Assert.False(Offered($"<Grid><$$Border DataContext=\"{{Binding Row}}\" Grid.Row=\"{{Binding Index}}\" MouseLeftButtonUp=\"Open\"/></Grid>"));
+        // Click is one left click: a double click, another button, a modifier or a command target is a different action.
+        Assert.False(Offered("<Grid><$$Border><Border.InputBindings><MouseBinding MouseAction=\"LeftDoubleClick\" Command=\"{Binding Open}\"/></Border.InputBindings></Border></Grid>"));
+        Assert.False(Offered("<Grid><$$Border><Border.InputBindings><MouseBinding Gesture=\"Ctrl+LeftClick\" Command=\"{Binding Open}\"/></Border.InputBindings></Border></Grid>"));
+        Assert.False(Offered("<Grid><$$Border><Border.InputBindings><MouseBinding Command=\"{Binding Open}\"/></Border.InputBindings></Border></Grid>"));
+        Assert.False(Offered("<Grid><$$Border><Border.InputBindings><MouseBinding MouseAction=\"LeftClick\" Command=\"Open\" CommandTarget=\"{Binding ElementName=Editor}\"/></Border.InputBindings></Border></Grid>"));
+        Assert.True(Offered("<Grid><$$Border><Border.InputBindings><MouseBinding Gesture=\"LeftClick\" Command=\"{Binding Open}\"/></Border.InputBindings></Border></Grid>"));
+        // A literal DataContext with a static command is still the same command.
+        Assert.True(Offered("<Grid><$$Border DataContext=\"x\"><Border.InputBindings><MouseBinding MouseAction=\"LeftClick\" Command=\"{x:Static ApplicationCommands.Open}\"/></Border.InputBindings></Border></Grid>"));
+    }
+
+    [Fact]
+    public void WhereTheElementSitsAndWhetherItShowsMoveToTheButton()
+    {
+        const string root = " x:Class=\"Shop.Views.Card\"";
+        var marked = Window("<Grid><$$Border Panel.ZIndex=\"2\" DockPanel.Dock=\"Top\" Visibility=\"{Binding HasMore}\" IsEnabled=\"False\" HorizontalAlignment=\"Left\" Width=\"20\" MouseLeftButtonUp=\"Open\"/></Grid>", root);
+        Assert.Equal(Window("<Grid><Button Click=\"Open\" Panel.ZIndex=\"2\" DockPanel.Dock=\"Top\" Visibility=\"{Binding HasMore}\" IsEnabled=\"False\" HorizontalAlignment=\"Left\"><Border Width=\"20\"/></Button></Grid>", root),
+            Apply(marked, "Put it in a Button that calls Open on click", semantic: true));
+        // An attached layout property written as an element cannot follow as an attribute: no fix.
+        var element = Window("<Grid><$$Border MouseLeftButtonUp=\"Open\"><Grid.Row>1</Grid.Row></Border></Grid>", root);
+        Assert.DoesNotContain(Titles(element, semantic: true), title => title.StartsWith("Put it in a Button", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("<Window {0} AutomationProperties.Name=\"Editor\"><Button><Image/></Button></Window>", "WSA001")]
+    [InlineData("<Window {0}><Grid AutomationProperties.Name=\"Form\"><TextBox/></Grid></Window>", "WSA002")]
+    [InlineData("<Window {0}><StackPanel AutomationProperties.Name=\"Toolbar\"><Button><Image/></Button></StackPanel></Window>", "WSA001")]
+    [InlineData("<Window {0}><UserControl AutomationProperties.Name=\"Card\"><Image Source=\"a.png\"/></UserControl></Window>", "WSA004")]
+    [InlineData("<Window {0}><TabControl><TabItem Header=\"General\" AutomationProperties.Name=\"General\"><Button><Image/></Button></TabItem></TabControl></Window>", "WSA001")]
+    [InlineData("<Window {0}><Menu><MenuItem Header=\"_File\" AutomationProperties.Name=\"File\"><MenuItem><MenuItem.Icon><Image/></MenuItem.Icon></MenuItem></MenuItem></Menu></Window>", "WSA001")]
+    [InlineData("<Window {0}><Expander AutomationProperties.Name=\"More\"><TextBox/></Expander></Window>", "WSA002")]
+    public void ANameOnAContainerDoesNotHideWhatIsInsideIt(string format, string id) =>
+        Assert.Contains(id, Ids(string.Format(System.Globalization.CultureInfo.InvariantCulture, format, Ns)));
+
+    [Theory]
+    [InlineData("<Button AutomationProperties.Name=\"Save\"><StackPanel><Image Source=\"a.png\"/></StackPanel></Button>")]
+    [InlineData("<ToggleButton AutomationProperties.Name=\"Bold\"><Image Source=\"a.png\"/></ToggleButton>")]
+    [InlineData("<Menu><MenuItem AutomationProperties.Name=\"Open\"><MenuItem.Header><Image Source=\"a.png\"/></MenuItem.Header></MenuItem></Menu>")]
+    [InlineData("<Expander AutomationProperties.Name=\"More\"><Expander.Header><Image Source=\"a.png\"/></Expander.Header></Expander>")]
+    [InlineData("<Border AutomationProperties.AccessibilityView=\"Raw\"><Image Source=\"a.png\"/></Border>")]
+    public void WhatANamedControlIsReadAsIsCoveredByItsName(string body) => Assert.DoesNotContain("WSA004", Ids(Window(body)));
 
     // ------------------------------------------------------------------ Helpers
 

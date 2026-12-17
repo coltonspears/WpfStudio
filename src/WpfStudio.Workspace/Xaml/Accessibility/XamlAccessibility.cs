@@ -311,12 +311,20 @@ internal static partial class XamlAccessibility
         Property(element, "AutomationProperties.AccessibilityView")?.Value.Text.Trim() is "Raw" || IsFalse(Property(element, "IsHitTestVisible"));
 
     /// <summary>
-    /// Decoration: inside a control that has a name of its own, or below something hidden from automation. A screen reader reads the
+    /// Decoration: part of what a named control is read as, or below something hidden from automation. A screen reader reads the
     /// named control, not its parts.
     /// </summary>
     internal static bool IsDecorative(Element element) => IsHidden(element) || element.Parent is { } parent && Covers(parent);
 
-    /// <summary>Whether this element or one above it is named or hidden, so that what is inside it is read as part of it.</summary>
+    /// <summary>Controls read as one item: their whole content is what their name stands for.</summary>
+    private static readonly string[] ReadAsOne = ["Button", "ToggleButton", "RepeatButton", "CheckBox", "RadioButton", "Hyperlink", "ListBoxItem", "ComboBoxItem", "ListViewItem"];
+    /// <summary>Controls whose name stands for their header only: their content or submenu is read on its own.</summary>
+    private static readonly string[] HeaderedControls = ["MenuItem", "TabItem", "Expander", "GroupBox", "TreeViewItem", "HeaderedContentControl", "HeaderedItemsControl"];
+
+    /// <summary>
+    /// Whether what is inside this element is read as part of a named control, or is below something hidden. A name on a window, a
+    /// panel or a page does not: what is inside them is still read one by one.
+    /// </summary>
     private static bool Covers(Element element)
     {
         return Covers(TreeOf(element), element);
@@ -324,8 +332,11 @@ internal static partial class XamlAccessibility
         static bool Covers(Tree tree, Element element)
         {
             if (tree.Covering.TryGetValue(element, out var known)) return known;
-            return tree.Covering[element] = !element.LocalName.Contains('.') && (IsHidden(element) || HasAutomationName(element))
-                || element.Parent is { } parent && Covers(tree, parent);
+            var dot = element.LocalName.IndexOf('.');
+            bool covered = dot < 0
+                ? IsHidden(element) || ReadAsOne.Contains(element.LocalName) && HasAutomationName(element)
+                : element.Parent is { } owner && HeaderedControls.Contains(owner.LocalName) && element.LocalName[(dot + 1)..] is "Header" or "Icon" && HasAutomationName(owner);
+            return tree.Covering[element] = covered || element.Parent is { } parent && Covers(tree, parent);
         }
     }
 
