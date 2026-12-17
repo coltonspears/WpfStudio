@@ -75,12 +75,23 @@ public sealed class SvgImportOutputTests
         Assert.Equal("<Geometry x:Key=\"Logo\">F1 M0,0 L2,0 2,2 0,2 Z M10,10 L12,10 12,12 Z M5,6 A1,1 90 0 1 4,5 1,1 90 0 1 5,4 1,1 90 0 1 6,5 1,1 90 0 1 5,6 Z</Geometry>", xaml);
     }
 
+    [Fact]
+    public void PathDataStaysForShapesThatOnlyTouchOrAreOneElement()
+    {
+        const string svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 2'><rect width='2' height='2' fill-rule='evenodd'/>" +
+            "<path fill-rule='evenodd' d='M2 0h2v2h-2z M2.5 .5h1v1h-1z'/></svg>";
+        Assert.Equal("<Geometry x:Key=\"Icon\">M0,0 L2,0 2,2 0,2 Z M2,0 L4,0 4,2 2,2 Z M2.5,0.5 L3.5,0.5 3.5,1.5 2.5,1.5 Z</Geometry>", Write(svg, SvgImportOutput.PathData));
+    }
+
     [Theory]
     [InlineData("<rect width='1' height='1' stroke='red'/>", "it has strokes")]
     [InlineData("<rect width='1' height='1' fill='red'/><rect width='1' height='1' fill='blue'/>", "it has 2 fill colours")]
     [InlineData("<linearGradient id='g'><stop stop-color='red'/><stop offset='1' stop-color='blue'/></linearGradient><rect width='1' height='1' fill='url(#g)'/>", "it has gradients")]
     [InlineData("<rect width='1' height='1' opacity='.5'/>", "parts of it are clipped or partly transparent")]
     [InlineData("<rect width='1' height='1'/><path fill-rule='evenodd' d='M0 0h1v1z'/>", "its parts use different fill rules")]
+    [InlineData("<rect width='1' height='1' fill-rule='evenodd'/><rect width='1' height='1' fill-rule='evenodd'/>", "two of its shapes may overlap")]
+    [InlineData("<rect width='1' height='1'/><rect width='1' height='1' transform='matrix(-1 0 0 1 1 0)'/>", "two of its shapes may overlap")]
+    [InlineData("<path d='M0 0h1v1z'/><circle cx='.5' cy='.5' r='.3'/>", "two of its shapes may overlap")]
     [InlineData("", "the picture draws nothing")]
     public void PathDataIsOfferedOnlyForOneFillAndNoStroke(string body, string reason)
     {

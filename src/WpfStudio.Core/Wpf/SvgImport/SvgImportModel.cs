@@ -89,8 +89,13 @@ public sealed record SvgImportGradient(string Id, bool Radial, bool UserSpace, S
     public double Fy { get; init; }
 }
 
-/// <summary>A clip outline in the user space of the element it clips.</summary>
-public sealed record SvgImportClip(List<SvgImportSegment> Segments, bool EvenOdd);
+/// <summary>
+/// A clip path in the user space of the element it clips: the union of its parts, each the outline of one child element
+/// filled by that child's own clip-rule.
+/// </summary>
+public sealed record SvgImportClip(IReadOnlyList<SvgImportClipPart> Parts);
+
+public sealed record SvgImportClipPart(List<SvgImportSegment> Segments, bool EvenOdd);
 
 /// <summary>What was converted and what was left out, in the words the importer shows.</summary>
 public sealed class SvgImportReport

@@ -405,6 +405,32 @@ public sealed class SvgImportConverterTests
     }
 
     [Fact]
+    public void ClipChildrenThatOverlapOrDifferInRuleAreUnitedEachWithItsOwnRule()
+    {
+        // Two identical even-odd rectangles: filled together they cancel and hide everything; SVG unions them.
+        var same = Convert("<clipPath id='c' clip-rule='evenodd'><rect width='5' height='5'/><rect width='5' height='5'/></clipPath><g clip-path='url(#c)'><rect width='10' height='10'/></g>");
+        Assert.DoesNotContain(All(same.Xaml, "DrawingGroup"), group => group.Attribute("ClipGeometry") is { } clip && clip.Value.Contains("M0,0 L5,0", StringComparison.Ordinal));
+        var union = One(same.Xaml, "CombinedGeometry");
+        Assert.Equal("DrawingGroup.ClipGeometry", union.Parent!.Name.LocalName);
+        Assert.Equal("Union", (string?)union.Attribute("GeometryCombineMode"));
+        Assert.Equal("M0,0 L5,0 5,5 0,5 Z", (string?)union.Attribute("Geometry1"));
+        Assert.Equal("M0,0 L5,0 5,5 0,5 Z", (string?)union.Attribute("Geometry2"));
+
+        // Apart, but with different rules: each part keeps its own (the first child's rule used to apply to both).
+        var mixed = One(Xaml("<clipPath id='c'><path clip-rule='evenodd' d='M0 0h4v4H0z'/><rect x='6' width='4' height='4'/><rect x='12' width='4' height='4'/></clipPath>" +
+            "<rect width='20' height='10' clip-path='url(#c)'/>", SvgImportOutput.Viewbox), "Path");
+        var outer = mixed.Element(mixed.Name.Namespace + "Path.Clip")!.Element(mixed.Name.Namespace + "CombinedGeometry")!;
+        Assert.Equal("M0,0 L4,0 4,4 0,4 Z", (string?)outer.Attribute("Geometry1"));
+        var inner = outer.Element(outer.Name.Namespace + "CombinedGeometry.Geometry2")!.Element(outer.Name.Namespace + "CombinedGeometry")!;
+        Assert.Equal("F1 M6,0 L10,0 10,4 6,4 Z", (string?)inner.Attribute("Geometry1"));
+        Assert.Equal("F1 M12,0 L16,0 16,4 12,4 Z", (string?)inner.Attribute("Geometry2"));
+
+        // Apart and with one rule, the compact form is exact and stays.
+        var apart = One(Xaml("<clipPath id='c' clip-rule='evenodd'><rect width='4' height='4'/><rect x='4' width='4' height='4'/></clipPath><rect width='10' height='10' clip-path='url(#c)'/>", SvgImportOutput.Viewbox), "Path");
+        Assert.Equal("M0,0 L4,0 4,4 0,4 Z M4,0 L8,0 8,4 4,4 Z", (string?)apart.Attribute("Clip"));
+    }
+
+    [Fact]
     public void BoundingBoxClipsAreLeftOutWithANoteAndEmptyClipsHide()
     {
         var result = Convert("<clipPath id='c' clipPathUnits='objectBoundingBox'><rect width='.5' height='.5'/></clipPath><rect width='10' height='10' clip-path='url(#c)'/>" +

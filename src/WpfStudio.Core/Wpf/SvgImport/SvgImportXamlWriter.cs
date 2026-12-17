@@ -75,7 +75,7 @@ public static class SvgImportXamlWriter
             target = new Node("DrawingGroup");
             if (node.Opacity < 1) target.Set("Opacity", context.Ratio(node.Opacity));
             if (!node.Transform.IsIdentity) target.Set("Transform", context.Matrix(node.Transform));
-            if (node.Clip is { } clip) target.Set("ClipGeometry", SvgImportPathData.Write(clip.Segments, context.Decimals, clip.EvenOdd));
+            if (node.Clip is { } clip) Clip(target, "ClipGeometry", clip, context);
         }
         if (node is SvgImportGroup group)
             foreach (var child in group.Children) Drawing(child, target, context);
@@ -223,7 +223,45 @@ public static class SvgImportXamlWriter
     {
         if (node.Opacity < 1) element.Set("Opacity", context.Ratio(node.Opacity));
         if (!node.Transform.IsIdentity) element.Set("RenderTransform", context.Matrix(node.Transform));
-        if (node.Clip is { } clip) element.Set("Clip", SvgImportPathData.Write(clip.Segments, context.Decimals, clip.EvenOdd));
+        if (node.Clip is { } clip) Clip(element, "Clip", clip, context);
+    }
+
+    /// <summary>
+    /// A clip path as path markup when one geometry draws it exactly: a single part, or parts with one rule whose boxes are
+    /// apart. Otherwise a union of CombinedGeometry, each part with its own rule (parts that overlap would cancel under
+    /// even-odd, or under nonzero when wound opposite ways, if filled together).
+    /// </summary>
+    private static void Clip(Node element, string property, SvgImportClip clip, Context context)
+    {
+        var parts = clip.Parts;
+        bool oneRule = parts.All(part => part.EvenOdd == parts[0].EvenOdd);
+        if (parts.Count == 1 || oneRule && !Overlap(parts))
+        {
+            element.Set(property, SvgImportPathData.Write([.. parts.SelectMany(part => part.Segments)], context.Decimals, parts[0].EvenOdd));
+            return;
+        }
+        object Union(int start, int count)
+        {
+            if (count == 1) return SvgImportPathData.Write(parts[start].Segments, context.Decimals, parts[start].EvenOdd);
+            var half = count / 2;
+            var union = new Node("CombinedGeometry").Set("GeometryCombineMode", "Union");
+            foreach (var (name, operand) in new[] { ("Geometry1", Union(start, half)), ("Geometry2", Union(start + half, count - half)) })
+            {
+                if (operand is string markup) union.Set(name, markup);
+                else union.Add(new Node("CombinedGeometry." + name).Add((Node)operand));
+            }
+            return union;
+        }
+        element.Add(new Node(element.Name + "." + property).Add((Node)Union(0, parts.Count)));
+    }
+
+    private static bool Overlap(IReadOnlyList<SvgImportClipPart> parts)
+    {
+        var boxes = parts.Select(part => SvgImportPathData.Bounds(part.Segments, SvgImportMatrix.Identity)).OfType<SvgImportBounds>().ToList();
+        for (int i = 0; i < boxes.Count; i++)
+            for (int j = i + 1; j < boxes.Count; j++)
+                if (boxes[i].Overlaps(boxes[j])) return true;
+        return false;
     }
 
     // ------------------------------------------------------------------ Path data

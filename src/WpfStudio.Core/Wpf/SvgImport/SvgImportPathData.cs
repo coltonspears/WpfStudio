@@ -3,6 +3,20 @@ using System.Text;
 
 namespace WpfStudio.Core.Wpf.SvgImport;
 
+/// <summary>An axis-aligned box in user units.</summary>
+public readonly record struct SvgImportBounds(double MinX, double MinY, double MaxX, double MaxY)
+{
+    /// <summary>
+    /// True when the two boxes share some area. Boxes that only touch along an edge do not overlap; the slack keeps
+    /// shapes that meet at the same number from overlapping through rounding.
+    /// </summary>
+    public bool Overlaps(SvgImportBounds other)
+    {
+        var slack = 1e-9 * Math.Max(1, Math.Max(Math.Max(Math.Abs(MinX), Math.Abs(MaxX)), Math.Max(Math.Abs(MinY), Math.Abs(MaxY))));
+        return Math.Min(MaxX, other.MaxX) - Math.Max(MinX, other.MinX) > slack && Math.Min(MaxY, other.MaxY) - Math.Max(MinY, other.MinY) > slack;
+    }
+}
+
 /// <summary>
 /// One absolute path segment: <c>M</c> and <c>L</c> (x, y), <c>C</c> (x1, y1, x2, y2, x, y), <c>Q</c> (x1, y1, x, y),
 /// <c>A</c> (rx, ry, rotation, large-arc 0/1, sweep 0/1, x, y) or <c>Z</c>. Every SVG command reduces to these.
@@ -249,6 +263,42 @@ public static class SvgImportPathData
     {
         degrees %= 360;
         return degrees < 0 ? degrees + 360 : degrees;
+    }
+
+    /// <summary>
+    /// A box that holds the path after <paramref name="matrix"/>, or null for a path without points. It is the box of every
+    /// end and control point (arcs as their cubics), so it may be larger than the outline but never smaller.
+    /// </summary>
+    public static SvgImportBounds? Bounds(IReadOnlyList<SvgImportSegment> segments, SvgImportMatrix matrix)
+    {
+        double minX = double.PositiveInfinity, minY = double.PositiveInfinity, maxX = double.NegativeInfinity, maxY = double.NegativeInfinity;
+        double x = 0, y = 0, startX = 0, startY = 0;
+        void Add(double px, double py)
+        {
+            minX = Math.Min(minX, px); minY = Math.Min(minY, py);
+            maxX = Math.Max(maxX, px); maxY = Math.Max(maxY, py);
+        }
+        foreach (var segment in segments)
+        {
+            var v = segment.Values;
+            switch (segment.Command)
+            {
+                case 'M': (x, y, startX, startY) = (v[0], v[1], v[0], v[1]); Add(x, y); break;
+                case 'Z': (x, y) = (startX, startY); break;
+                case 'A':
+                    foreach (var cubic in ArcToCubics(x, y, v[0], v[1], v[2], v[3] != 0, v[4] != 0, v[5], v[6]))
+                        for (int i = 0; i < 6; i += 2) Add(cubic[i], cubic[i + 1]);
+                    (x, y) = (v[5], v[6]);
+                    break;
+                default: // L, C and Q: pairs of points, the last one the end
+                    for (int i = 0; i + 1 < v.Length; i += 2) Add(v[i], v[i + 1]);
+                    (x, y) = (v[^2], v[^1]);
+                    break;
+            }
+        }
+        if (minX > maxX) return null;
+        var corners = new[] { matrix.Apply(minX, minY), matrix.Apply(maxX, minY), matrix.Apply(minX, maxY), matrix.Apply(maxX, maxY) };
+        return new SvgImportBounds(corners.Min(c => c.X), corners.Min(c => c.Y), corners.Max(c => c.X), corners.Max(c => c.Y));
     }
 
     /// <summary>An elliptical arc as cubic Béziers of at most 90° each (SVG 1.1 F.6.5 centre parameterisation).</summary>

@@ -277,7 +277,7 @@ public sealed class SvgImportReader
             else
             {
                 clip = ResolveClip(clipId);
-                if (clip is { Segments.Count: 0 }) return null; // an empty clip path hides the element
+                if (clip is { Parts.Count: 0 }) return null; // an empty clip path hides the element
             }
         }
         var style = Inherit(parentStyle, specified);
@@ -565,11 +565,12 @@ public sealed class SvgImportReader
             return null;
         }
         var clipTransform = SvgImportMatrix.Parse(clipPath.Attribute("transform")) ?? SvgImportMatrix.Identity;
-        var segments = new List<SvgImportSegment>();
-        bool? evenOdd = null;
+        var parts = new List<SvgImportClipPart>();
+        var inheritedRule = Specified(clipPath).GetValueOrDefault("clip-rule") ?? "nonzero";
         foreach (var child in clipPath.Children)
         {
             var element = child;
+            var rule = Specified(child).GetValueOrDefault("clip-rule") ?? inheritedRule;
             var transform = clipTransform.Then(SvgImportMatrix.Parse(child.Attribute("transform")) ?? SvgImportMatrix.Identity);
             if (child.Name == "use" && child.Href is { Length: > 1 } href && href[0] == '#' && _ids.TryGetValue(href[1..], out var target) && IsShape(target.Name))
             {
@@ -588,11 +589,12 @@ public sealed class SvgImportReader
             (double, double, double, double, double, double) box = default;
             if (ShapeSegments(element, ref kind, ref box) is not { Count: > 0 } outline) continue;
             Count(outline.Count);
-            segments.AddRange(SvgImportPathData.Transform(outline, transform));
-            evenOdd ??= specified.GetValueOrDefault("clip-rule", clipPath.Attribute("clip-rule") ?? "nonzero").Trim() == "evenodd";
+            // Each child keeps its own rule: SVG unions the children's regions, it does not fill their outlines together.
+            rule = ReferenceEquals(element, child) ? rule : specified.GetValueOrDefault("clip-rule") ?? rule;
+            parts.Add(new SvgImportClipPart(SvgImportPathData.Transform(outline, transform), rule.Trim() == "evenodd"));
         }
-        var clip = new SvgImportClip(segments, evenOdd ?? false);
-        if (segments.Count > 0) _report.Converted("clipPath");
+        var clip = new SvgImportClip(parts);
+        if (parts.Count > 0) _report.Converted("clipPath");
         _clips[id] = clip;
         return clip;
     }
@@ -612,6 +614,25 @@ public sealed class SvgImportReader
 
     // ------------------------------------------------------------------ What the writers may offer
 
+    /// <summary>
+    /// True when two of the boxes may share area. SVG fills each element on its own, but one geometry fills its figures
+    /// together: where two overlap, even-odd leaves a hole and nonzero can cancel two outlines wound opposite ways (a mirror
+    /// reverses the winding). Shapes whose boxes are apart draw the same either way. Past a budget of comparisons the
+    /// answer is yes, which only withholds the path data.
+    /// </summary>
+    private static bool MayOverlap(List<SvgImportBounds> boxes)
+    {
+        if (boxes.Count < 2) return false;
+        boxes.Sort((a, b) => a.MinX.CompareTo(b.MinX));
+        var budget = 10_000_000;
+        for (int i = 0; i < boxes.Count; i++)
+            for (int j = i + 1; j < boxes.Count && boxes[j].MinX < boxes[i].MaxX; j++)
+            {
+                if (--budget < 0 || boxes[i].Overlaps(boxes[j])) return true;
+            }
+        return false;
+    }
+
     private static SvgImportPicture Analyze(SvgImportPicture picture)
     {
         var colors = new HashSet<SvgImportColor>();
@@ -619,11 +640,13 @@ public sealed class SvgImportReader
         var fillColors = new HashSet<SvgImportColor>();
         bool gradients = false, strokes = false, effects = false, any = false;
         var rules = new HashSet<bool>();
-        void Walk(SvgImportNode node)
+        var boxes = new List<SvgImportBounds>();
+        void Walk(SvgImportNode node, SvgImportMatrix outer)
         {
+            var matrix = outer.Then(node.Transform);
             // Transforms are applied to the numbers of a combined geometry; opacity and clips cannot be.
             effects |= node.Opacity < 1 || node.Clip is not null;
-            if (node is SvgImportGroup group) { foreach (var child in group.Children) Walk(child); return; }
+            if (node is SvgImportGroup group) { foreach (var child in group.Children) Walk(child, matrix); return; }
             var shape = (SvgImportShape)node;
             any = true;
             foreach (var paint in new[] { shape.Fill, shape.Stroke?.Paint })
@@ -633,15 +656,21 @@ public sealed class SvgImportReader
                 else if (colors.Add(paint.Color)) first ??= paint.Color;
             }
             if (shape.Stroke is not null) strokes = true;
-            if (shape.Fill is { Gradient: null } fill) { fillColors.Add(fill.Color); rules.Add(shape.EvenOdd); }
+            if (shape.Fill is { Gradient: null } fill)
+            {
+                fillColors.Add(fill.Color);
+                rules.Add(shape.EvenOdd);
+                if (SvgImportPathData.Bounds(shape.Segments, matrix) is { } box) boxes.Add(box);
+            }
         }
-        Walk(picture.Root);
+        Walk(picture.Root, SvgImportMatrix.Identity);
         string? pathData = !any ? "the picture draws nothing"
             : strokes ? "it has strokes"
             : gradients ? "it has gradients"
             : fillColors.Count > 1 ? $"it has {fillColors.Count} fill colours"
             : effects ? "parts of it are clipped or partly transparent"
             : rules.Count > 1 ? "its parts use different fill rules"
+            : MayOverlap(boxes) ? "two of its shapes may overlap"
             : null;
         string? foreground = !any ? "the picture draws nothing"
             : gradients ? "it has gradients"
