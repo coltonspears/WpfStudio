@@ -121,7 +121,7 @@ public sealed partial class WorkspaceEngine
                 throw new InvalidOperationException($"Linked C# contexts produce conflicting edits for {path}.");
             edits[path] = edit;
         }
-        await CheckRenameCompilerErrorsAsync(snapshot.Solution, changed, token).ConfigureAwait(false);
+        await CheckRenameCompilerErrorsAsync(snapshot.Solution, changed, token, IsLocalToABody(symbol) ? [] : [symbol.Name, request.NewName]).ConfigureAwait(false);
         if (supportsXaml)
         {
             var identities = new Dictionary<ISymbol, string?>(SymbolEqualityComparer.Default);
@@ -397,12 +397,9 @@ public sealed partial class WorkspaceEngine
         return result;
     }
 
-    private static async Task CheckRenameCompilerErrorsAsync(Solution before, Solution after, CancellationToken token)
+    internal static async Task CheckRenameCompilerErrorsAsync(Solution before, Solution after, CancellationToken token, IReadOnlyCollection<string>? names = null)
     {
-        var affected = after.GetChanges(before).GetProjectChanges().Select(change => change.NewProject.Id).ToHashSet();
-        var graph = after.GetProjectDependencyGraph();
-        foreach (var project in affected.ToArray()) affected.UnionWith(graph.GetProjectsThatTransitivelyDependOnThisProject(project));
-        foreach (var projectId in affected)
+        foreach (var projectId in await RenameCheckedProjectsAsync(before, after, names, token).ConfigureAwait(false))
         {
             var original = await before.GetProject(projectId)!.GetCompilationAsync(token).ConfigureAwait(false);
             var changed = await after.GetProject(projectId)!.GetCompilationAsync(token).ConfigureAwait(false);

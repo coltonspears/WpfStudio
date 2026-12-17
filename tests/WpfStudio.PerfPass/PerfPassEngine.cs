@@ -155,6 +155,7 @@ internal sealed class PerfPassEngine(PerfPassRecorder recorder, string solution,
     {
         int name = _open[service].Text.IndexOf("item.Name", StringComparison.Ordinal) + "item.".Length + 1;
         int field = _open[service].Text.IndexOf("_repository =", StringComparison.Ordinal) + 2;
+        int local = _open[service].Text.IndexOf("var names =", StringComparison.Ordinal) + "var ".Length + 1;
         // What each of them does first: compare every closed C# file with the disk.
         for (int rep = 0; rep <= reps; rep++)
             await recorder.TimeAsync("Verify every closed C# file against the disk", () => engine.RefreshAllDiskDocumentsAsync(CancellationToken.None),
@@ -166,6 +167,7 @@ internal sealed class PerfPassEngine(PerfPassRecorder recorder, string solution,
             // With more than 512 XAML files the worker refuses a rename that XAML may use; the refusal is what the user meets.
             await recorder.TimeAsync("Rename preview: EntityBase.Name", () => RenameAsync(engine, service, name, "DisplayName"), result => result);
             await recorder.TimeAsync("Rename preview: a private field", () => RenameAsync(engine, service, field, "_items"), result => result);
+            await recorder.TimeAsync("Rename preview: a local variable", () => RenameAsync(engine, service, local, "found"), result => result);
         }
         await SettleAsync();
     }
