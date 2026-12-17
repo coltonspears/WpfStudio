@@ -31,7 +31,10 @@ public sealed class MultiCaretEditorTests
         editor.TextArea.RaiseEvent(args);
     }
 
-    /// <summary>Carets at every | of <paramref name="source"/>; the first is the editor's own.</summary>
+    /// <summary>
+    /// Carets at every | of <paramref name="source"/>; the first is the editor's own. The editor is shown, off screen, so that it
+    /// has its template: keys and commands aimed at the text area reach the editor around it only through it.
+    /// </summary>
     private static Task WithEditorAsync(string name, string source, Func<EditorSurface, EditorViewModel, MultiCaretLayer, Task> test) => OnDispatcherAsync(async () =>
     {
         await using var workspace = new WorkspaceClient();
@@ -39,13 +42,21 @@ public sealed class MultiCaretEditorTests
         var preferences = new EditorPreferences(new FontCatalog());
         using var model = new EditorViewModel(state, workspace, new XamlCompletionService(), new InlineDispatcher(), _ => { }) { Preferences = preferences };
         var editor = new EditorSurface { ViewModel = model };
-        var layer = MultiCaretLayer.Of(editor);
-        var carets = new List<int>();
-        for (int i = source.IndexOf('|'); i >= 0; i = source.IndexOf('|', i + 1)) carets.Add(i - carets.Count);
-        if (carets.Count > 0) editor.CaretOffset = carets[0];
-        foreach (int caret in carets.Skip(1)) layer.Toggle(caret);
-        Assert.Equal(Math.Max(1, carets.Count), layer.Count);
-        await test(editor, model, layer);
+        var window = new Window { Content = editor, Width = 420, Height = 340, ShowInTaskbar = false, ShowActivated = false, WindowStyle = WindowStyle.None, Left = -4000, Top = -4000 };
+        window.Show();
+        try
+        {
+            window.UpdateLayout();
+            await Dispatcher.Yield(DispatcherPriority.ContextIdle);
+            var layer = MultiCaretLayer.Of(editor);
+            var carets = new List<int>();
+            for (int i = source.IndexOf('|'); i >= 0; i = source.IndexOf('|', i + 1)) carets.Add(i - carets.Count);
+            if (carets.Count > 0) editor.CaretOffset = carets[0];
+            foreach (int caret in carets.Skip(1)) layer.Toggle(caret);
+            Assert.Equal(Math.Max(1, carets.Count), layer.Count);
+            await test(editor, model, layer);
+        }
+        finally { window.Close(); }
     });
 
     [Fact]
@@ -157,34 +168,18 @@ public sealed class MultiCaretEditorTests
     });
 
     [Fact]
-    public Task EscapeReturnsToTheEditorsOwnCaretBeforeAnythingElse() => OnDispatcherAsync(async () =>
+    public Task EscapeReturnsToTheEditorsOwnCaretBeforeAnythingElse() => WithEditorAsync("Escape.txt", "al|pha\nbe|ta\nga|mma", async (editor, _, layer) =>
     {
-        await using var workspace = new WorkspaceClient();
-        var state = new DocumentState(Path.Combine(Path.GetTempPath(), "Escape.txt"), "alpha\nbeta\ngamma");
-        using var model = new EditorViewModel(state, workspace, new XamlCompletionService(), new InlineDispatcher(), _ => { });
-        var editor = new EditorSurface { ViewModel = model };
-        var window = new Window { ShowInTaskbar = false, ShowActivated = false, Opacity = 0, Width = 400, Height = 300, Content = editor };
-        window.Show();
-        try
-        {
-            await Dispatcher.Yield(DispatcherPriority.ContextIdle);
-            var layer = MultiCaretLayer.Of(editor);
-            editor.CaretOffset = 2;
-            layer.Toggle(8);
-            layer.Toggle(13);
-            Assert.Equal(3, layer.Count);
-            await Dispatcher.Yield(DispatcherPriority.ContextIdle); // the other carets are drawn
-            var escape = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(editor)!, Environment.TickCount, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
-            editor.TextArea.RaiseEvent(escape);
-            Assert.True(escape.Handled);
-            Assert.Equal(1, layer.Count);
-            Assert.Equal(2, editor.CaretOffset);
-            // With one caret Esc is the editor's again.
-            escape = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(editor)!, Environment.TickCount, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
-            editor.TextArea.RaiseEvent(escape);
-            Assert.False(escape.Handled);
-        }
-        finally { window.Close(); }
+        await Dispatcher.Yield(DispatcherPriority.ContextIdle); // the other carets are drawn
+        var escape = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(editor)!, Environment.TickCount, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+        editor.TextArea.RaiseEvent(escape);
+        Assert.True(escape.Handled);
+        Assert.Equal(1, layer.Count);
+        Assert.Equal(2, editor.CaretOffset);
+        // With one caret Esc is the editor's again.
+        escape = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(editor)!, Environment.TickCount, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+        editor.TextArea.RaiseEvent(escape);
+        Assert.False(escape.Handled);
     });
 
     [Fact]
