@@ -11,8 +11,8 @@ public sealed partial class WorkspaceEngine
     private const int DiskDocumentCharacters = 2_000_000;
     private const int DiskRefreshCharacters = 16_000_000;
 
-    private sealed record BatchCacheKey(ProjectId Project, string Path, string Hash, string Resources);
-    private sealed record BatchAnalysis(WorkspaceDiagnostic[] Diagnostics, bool Complete, string? Status);
+    internal sealed record BatchCacheKey(ProjectId Project, string Path, string Hash, string Resources);
+    internal sealed record BatchAnalysis(WorkspaceDiagnostic[] Diagnostics, bool Complete, string? Status);
     private sealed record DiskText(string? Text, string State, string? Status = null);
 
     private void ResetProjectAnalysis()
