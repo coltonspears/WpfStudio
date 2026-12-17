@@ -81,6 +81,23 @@ public static class ChangeSignature
                 }
         }
 
+        // A new or renamed parameter's name the body already uses for something else (a field, say) would quietly start meaning the parameter.
+        var newNames = plan.Renamed.Values.Concat(plan.Parameters.Where(parameter => parameter.Original is null).Select(parameter => parameter.Name)).Select(name => name.TrimStart('@')).ToArray();
+        if (newNames.Length > 0)
+            foreach (var (owner, node, member) in declarations)
+            {
+                var model = await owner.GetSemanticModelAsync(token).ConfigureAwait(false) ?? throw new InvalidOperationException("The C# semantic model is unavailable.");
+                var uses = ParameterUses(node, member, model, token).Select(use => use.Node).ToHashSet();
+                // Introduce parameter replaces its selection with the new name, so the selection's own names are not in the way.
+                bool Replaced(SyntaxNode identifier) => extension?.Replaced is { } selection && selection.SyntaxTree == identifier.SyntaxTree && selection.Span.Contains(identifier.Span);
+                foreach (var name in newNames)
+                    if (UnqualifiedNames(node).FirstOrDefault(identifier => identifier.Identifier.ValueText == name && !uses.Contains(identifier) && !Replaced(identifier)) is { } clash)
+                    {
+                        var line = clash.GetLocation().GetLineSpan();
+                        throw new InvalidOperationException($"'{name}' already means something else in {member.Name} ({Path.GetFileName(line.Path)}, line {line.StartLinePosition.Line + 1}). Choose another name.");
+                    }
+            }
+
         var edits = new Dictionary<DocumentId, DocumentEdit>();
         DocumentEdit EditOf(Document owner) => edits.TryGetValue(owner.Id, out var edit) ? edit : edits[owner.Id] = new(owner);
         foreach (var (owner, node, member) in declarations)
@@ -96,7 +113,8 @@ public static class ChangeSignature
             foreach (var use in ParameterUses(node, member, model, token))
                 if (plan.Renamed.TryGetValue(use.Ordinal, out var name) && use.Node is IdentifierNameSyntax identifier && identifier.Parent is not NameColonSyntax)
                     edit.Nodes[identifier] = (_, rewritten) => ((IdentifierNameSyntax)rewritten).WithIdentifier(SyntaxFactory.Identifier(name).WithTriviaFrom(identifier.Identifier));
-            if (DocumentationOf(node) is { } documentation) edit.Documentation(documentation).Parameters = plan;
+            // Its param tags carry this declaration's own names, which an override or implementation may choose differently.
+            if (DocumentationOf(node) is { } documentation) edit.Documentation(documentation).Parameters = plan.WithOldNames(list.Parameters);
         }
         if (extension?.Replaced is { } replaced && solution.GetDocument(replaced.SyntaxTree) is { } replacedOwner)
             EditOf(replacedOwner).Nodes[replaced] = (_, _) => extension.Replacement!.WithTriviaFrom(replaced);
@@ -418,17 +436,46 @@ public static class ChangeSignature
     private static bool IsNameOf(InvocationExpressionSyntax invocation) =>
         invocation.Expression is IdentifierNameSyntax { Identifier.ValueText: "nameof" } && invocation.ArgumentList.Arguments.Count == 1;
 
-    /// <summary>Invocations of a delegate's instances, found in the documents that name the delegate's type.</summary>
+    /// <summary>The most members whose declared type names the delegate that are followed to the documents using them.</summary>
+    internal const int DelegateCarrierLimit = 500;
+
+    /// <summary>
+    /// Invocations of a delegate's instances, bound by the compiler to its <c>Invoke</c>. An instance can be called in a document that never
+    /// names the delegate's type (<c>var</c>, a factory's return value, a lambda's parameter, another type's field), but it always comes
+    /// from a member whose declaration does: the documents searched are those naming the type and those using any such member.
+    /// That is one step: past <see cref="DelegateCarrierLimit"/> such members the rest are not followed, and the result says so.
+    /// </summary>
     private static async Task<IReadOnlyList<CallSite>> FindDelegateCallsAsync(IMethodSymbol invoke, Solution solution, CancellationToken token)
     {
         var sites = new List<CallSite>();
         var documents = new HashSet<DocumentId>();
+        var carriers = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
         foreach (var referenced in await SymbolFinder.FindReferencesAsync(invoke.ContainingType, solution, token).ConfigureAwait(false))
-            foreach (var location in referenced.Locations) documents.Add(location.Document.Id);
+            foreach (var location in referenced.Locations)
+            {
+                documents.Add(location.Document.Id);
+                if (await location.Document.GetSyntaxRootAsync(token).ConfigureAwait(false) is not { } root
+                    || await location.Document.GetSemanticModelAsync(token).ConfigureAwait(false) is not { } model) continue;
+                foreach (var carrier in CarriersAt(root.FindNode(location.Location.SourceSpan, getInnermostNodeForTie: true), model, token))
+                    if (!SymbolEqualityComparer.Default.Equals(carrier, invoke.ContainingType)) carriers.Add(carrier);
+            }
+        var followed = 0;
+        foreach (var carrier in carriers)
+        {
+            if (++followed > DelegateCarrierLimit)
+            {
+                if (invoke.ContainingType.DeclaringSyntaxReferences.FirstOrDefault() is { } declaration && solution.GetDocument(declaration.SyntaxTree) is { } owner)
+                    sites.Add(new(owner, await declaration.GetSyntaxAsync(token).ConfigureAwait(false), CallKind.ByHand,
+                        $"{carriers.Count} members hold, return or take this delegate; calls through those past the first {DelegateCarrierLimit} were not searched"));
+                break;
+            }
+            foreach (var referenced in await SymbolFinder.FindReferencesAsync(carrier, solution, token).ConfigureAwait(false))
+                foreach (var location in referenced.Locations) documents.Add(location.Document.Id);
+        }
         foreach (var id in documents)
         {
             var document = solution.GetDocument(id);
-            if (document is null || await document.GetSyntaxRootAsync(token).ConfigureAwait(false) is not { } root
+            if (document is null || document.FilePath is { } path && IsGenerated(path) || await document.GetSyntaxRootAsync(token).ConfigureAwait(false) is not { } root
                 || await document.GetSemanticModelAsync(token).ConfigureAwait(false) is not { } model) continue;
             foreach (var node in root.DescendantNodes())
             {
@@ -440,6 +487,29 @@ public static class ChangeSignature
             }
         }
         return sites;
+    }
+
+    /// <summary>
+    /// The members whose declaration (not body) names a type at <paramref name="node"/>: a field, property, event or method that
+    /// holds, returns or takes the type, or a type that derives from or wraps it.
+    /// </summary>
+    private static IEnumerable<ISymbol> CarriersAt(SyntaxNode node, SemanticModel model, CancellationToken token)
+    {
+        for (var current = node; current is not null; current = current.Parent)
+        {
+            switch (current)
+            {
+                case BlockSyntax or ArrowExpressionClauseSyntax or EqualsValueClauseSyntax or AttributeListSyntax:
+                    yield break;
+                case BaseFieldDeclarationSyntax field:
+                    foreach (var variable in field.Declaration.Variables)
+                        if (model.GetDeclaredSymbol(variable, token) is { } symbol) yield return symbol;
+                    yield break;
+                case MemberDeclarationSyntax member and not BaseNamespaceDeclarationSyntax:
+                    if (model.GetDeclaredSymbol(member, token) is { } declared) yield return declared;
+                    yield break;
+            }
+        }
     }
 
     private static ISymbol? BoundSymbol(SyntaxNode call, SemanticModel model, CancellationToken token) => call switch
@@ -460,6 +530,13 @@ public static class ChangeSignature
         public bool Unchanged { get; init; }
         /// <summary>The extension method's <c>this</c> parameter, which stays first and is the receiver of a reduced call.</summary>
         public bool HasThis { get; init; }
+
+        /// <summary>The same plan read against another declaration of the family, whose parameters may have other names.</summary>
+        public Plan WithOldNames(SeparatedSyntaxList<ParameterSyntax> declared) => declared.Count != OldNames.Count ? this : new()
+        {
+            Parameters = Parameters, Removed = Removed, Renamed = Renamed, Unchanged = Unchanged, HasThis = HasThis,
+            OldNames = [.. declared.Select(parameter => parameter.Identifier.ValueText)]
+        };
     }
 
     internal static Plan Validate(Target target, SeparatedSyntaxList<ParameterSyntax> original, IReadOnlyList<ChangeSignatureParameterEdit> parameters)
@@ -632,20 +709,23 @@ public static class ChangeSignature
             if (parameter.Original is int at)
             {
                 if (!site.ByParameter.TryGetValue(at, out var given)) { gap = true; continue; }
+                // An override or implementation may name its parameters differently: a named argument takes the name of the member
+                // the call binds to, which keeps it unless this change renames it.
+                var argumentName = plan.Renamed.TryGetValue(at, out var renamed) ? renamed : site.Parameters.ElementAtOrDefault(at)?.Name ?? parameter.Name;
                 var expandedHere = site.ExpandedParameter == at;
                 if (expandedHere && gap)
                 {
                     // A params list given element by element cannot be named; it becomes an array.
                     var element = site.Parameters.ElementAtOrDefault(at)?.Type is IArrayTypeSymbol array
                         ? array.ElementType.ToMinimalDisplayString(site.Model, site.Call.Node.SpanStart) : "object";
-                    slots.Add(new(null, null, parameter.Name, element, given));
+                    slots.Add(new(null, null, argumentName, element, given));
                     continue;
                 }
                 if (expandedHere) { foreach (var element in given) slots.Add(new(element, null, null)); continue; }
                 var existing = site.Arguments[given[0]];
                 var asNamed = gap || NameOf(existing) is not null;
                 named |= asNamed;
-                slots.Add(new(given[0], null, asNamed ? parameter.Name : null));
+                slots.Add(new(given[0], null, asNamed ? argumentName : null));
             }
             else
             {
@@ -676,7 +756,7 @@ public static class ChangeSignature
         _ => null
     };
 
-    private static bool HasSideEffects(SyntaxNode argument) => argument.DescendantNodesAndSelf(node => node is not AnonymousFunctionExpressionSyntax).Any(node => node switch
+    internal static bool HasSideEffects(SyntaxNode argument) => argument.DescendantNodesAndSelf(node => node is not AnonymousFunctionExpressionSyntax).Any(node => node switch
     {
         InvocationExpressionSyntax invocation => !IsNameOf(invocation),
         BaseObjectCreationExpressionSyntax or AssignmentExpressionSyntax or AwaitExpressionSyntax or ThrowExpressionSyntax => true,
@@ -776,6 +856,15 @@ public static class ChangeSignature
         }
         return [.. predefined, .. names];
     }
+
+    /// <summary>Simple names in <paramref name="node"/> that the compiler looks up by scope: not after a dot, and not argument or member names.</summary>
+    internal static IEnumerable<IdentifierNameSyntax> UnqualifiedNames(SyntaxNode node) => node.DescendantNodes(descendIntoTrivia: false).OfType<IdentifierNameSyntax>().Where(name => name.Parent switch
+    {
+        MemberAccessExpressionSyntax access => access.Name != name,
+        MemberBindingExpressionSyntax or NameColonSyntax or NameEqualsSyntax => false,
+        QualifiedNameSyntax qualified => qualified.Right != name,
+        _ => true
+    });
 
     internal readonly record struct ParameterUse(SyntaxNode Node, int Ordinal);
 

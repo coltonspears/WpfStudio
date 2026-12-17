@@ -274,6 +274,43 @@ public sealed class ChangeSignatureTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ChangeSignature.ApplyAsync(fixture.Document, fixture.Position, [Keep(1, "b"), Keep(0, "a")], cancel.Token));
     }
 
+    [Fact]
+    public async Task NamedArgumentsTakeTheNamesOfTheMemberTheCallBindsTo()
+    {
+        // The implementation names its parameters the other way round from the interface it implements.
+        var (text, outcome) = await ApplyAsync("interface I { int $$M(int x, int y); }\nclass C : I { public int M(int y, int x) => y - x; }\nclass U { int Use(C c, I i) => c.M(y: 1, x: 2) + i.M(y: 3, x: 4); }",
+            Keep(1, "y"), Keep(0, "x"));
+        Assert.Contains("interface I { int M(int y, int x); }", text);
+        Assert.Contains("public int M(int x, int y) => y - x;", text);
+        // c.M binds to C.M, whose first parameter was y: y must still get 1.
+        Assert.True(text.Contains("c.M(x: 2, y: 1)", StringComparison.Ordinal), text);
+        Assert.True(text.Contains("i.M(y: 3, x: 4)", StringComparison.Ordinal), text);
+        AssertNoNewErrors(outcome);
+    }
+
+    [Fact]
+    public async Task DelegateCallsAreFoundWhereTheDelegateTypeIsNotNamed()
+    {
+        using var fixture = RoslynFixture.Create(
+            "public delegate int $$Op(int a, int b);\npublic static class Factory { public static Op Create() => (a, b) => a - b; }\npublic static class Runner { public static int Run(System.Func<Op, int> f) => f(Factory.Create()); }\npublic class Holder { public Op Field = Factory.Create(); }",
+            "class U { int Use(Holder h) { var made = Factory.Create(); return Factory.Create()(1, 2) + made(3, 4) + Runner.Run(op => op(5, 6)) + h.Field(7, 8); } }");
+        var outcome = await ChangeSignature.ApplyAsync(fixture.Document, fixture.Position, [Keep(1, "b"), Keep(0, "a")]);
+        var use = outcome.Solution.Projects.Single().Documents.Single(document => document.Name == "Source1.cs");
+        var text = (await use.GetTextAsync()).ToString();
+        Assert.True(text.Contains("Factory.Create()(2, 1) + made(4, 3) + Runner.Run(op => op(6, 5)) + h.Field(8, 7)", StringComparison.Ordinal), text);
+        AssertNoNewErrors(outcome);
+    }
+
+    [Fact]
+    public async Task RenamingToANameTheBodyAlreadyUsesIsRefused()
+    {
+        using var fixture = RoslynFixture.Create("class C { int value; int $$M(int a) => a + value; int Use() => M(1); }");
+        var problem = await Assert.ThrowsAsync<InvalidOperationException>(() => ChangeSignature.ApplyAsync(fixture.Document, fixture.Position, [Keep(0, "value")]));
+        Assert.Contains("'value'", problem.Message);
+        var added = await Assert.ThrowsAsync<InvalidOperationException>(() => ChangeSignature.ApplyAsync(fixture.Document, fixture.Position, [Keep(0, "a"), new(null, "value", "int", CallSiteValue: "0")]));
+        Assert.Contains("'value'", added.Message);
+    }
+
     private static async Task<(string Text, SignatureChangeOutcome Outcome)> ApplyAsync(string source, params ChangeSignatureParameterEdit[] parameters)
     {
         using var fixture = RoslynFixture.Create(source);
