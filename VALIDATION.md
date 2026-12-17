@@ -766,6 +766,24 @@ The tests found two faults an ordinary port would have shipped. The engine bound
 
 Not exercised: clicking through a Framework preview by hand in the running application (native interaction is covered by process tests only), and data-bound DevExpress grids through a scenario factory.
 
+## Git daily work: discard, partial staging, amend, stash, branches and history actions (2026-12-17)
+
+Checked in a Linux container with .NET SDK 10.0.405 and git 2.43.0, building with `-p:EnableWindowsTargeting=true`. WPF cannot run there, so no window, pane, dialog or diff selection was shown or clicked.
+
+| Check | Result |
+| --- | --- |
+| `src/WpfStudio.App` build | 0 warnings, 0 errors |
+| `tests/WpfStudio.Core.Tests` build | 0 warnings, 0 errors |
+| `tests/WpfStudio.Shell.Tests` build | 0 warnings, 0 errors (compiled only; this project cannot run on Linux) |
+| `GitParityTests` in Core (patch building, discard plans, ref names, stash and ref parsing, workflow commands, each against real repositories) | 47 passed |
+| `GitDailyWorkTests` in Shell (12 service and 12 view-model tests against real repositories) | 24 passed, twice, in a scratch net10.0 project that compiles the App's Git sources and these test files unchanged, since the Shell project itself cannot run here |
+
+The tests found one fault: deleting a branch never listed the commits only that branch had, because `--exclude` before `--branches` takes a name relative to `refs/heads/`. They also showed that the new refusal type for local changes would have broken two existing tests that expect exactly `InvalidOperationException` saying "Commit or stash"; the refusal stays that type and wording, marked so Stash and retry can recognise it.
+
+Checked by reading only: every new binding path, command, resource key, converter and glyph in `GitPane.xaml` and the new `GitStashesView`, `GitBranchesView`, `GitCompareView`, `GitCommitOptions`, `GitLineActions` and `GitRefForm` controls; the diff view's line selection (`DiffView.Selection.cs`); the Recycle Bin call (`GitRecycleBin.cs`, Windows only).
+
+Not validated: anything on screen or by keyboard, selecting lines in split and inline diffs, multi-select in the change lists, the Recycle Bin itself, Windows paths and line endings in the new tests, and pull, fetch and prune against a real hosted remote with credentials (the tests use local bare repositories).
+
 ## Code Assist line model 4.0.0 (2026-11-05)
 
 Line model 4.0.0 read exactly what 3.0.0 read, by dataset hash. It is a 6-layer transformer with a copy head instead of a GRU, and a learned gate scores each finished line. The aim was more whole lines and fewer lone words and accessors.

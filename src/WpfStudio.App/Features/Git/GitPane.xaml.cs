@@ -7,6 +7,17 @@ public partial class GitPane : UserControl
 {
     public GitPane() => InitializeComponent();
 
+    // ListBox.SelectedItems cannot be bound; discard acts on every selected file when the clicked one is among them.
+    private void WorkingSelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (DataContext is GitViewModel git) git.SelectedWorkingChanges = ((ListBox)sender).SelectedItems;
+    }
+
+    private void StagedSelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (DataContext is GitViewModel git) git.SelectedStagedChanges = ((ListBox)sender).SelectedItems;
+    }
+
     private double _commitFilesWidth = -1;
 
     /// <summary>

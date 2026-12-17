@@ -100,6 +100,7 @@ public partial class DiffView : UserControl
         _left.VerticalScrollBarVisibility = ScrollBarVisibility.Hidden;
         _left.HorizontalScrollBarVisibility = _right.HorizontalScrollBarVisibility = ScrollBarVisibility.Visible;
         LeftHost.Child = _left; RightHost.Child = _right; InlineEditorHost.Child = _inline;
+        HookSelection();
         SplitRulerHost.Child = _splitRuler; InlineRulerHost.Child = _inlineRuler;
         _left.TextArea.TextView.ScrollOffsetChanged += (_, _) => Sync(_left, _right);
         _right.TextArea.TextView.ScrollOffsetChanged += (_, _) => Sync(_right, _left);
@@ -375,6 +376,7 @@ public partial class DiffView : UserControl
             : $"{Math.Max(1, _current + 1)} of {count} change{(count == 1 ? "" : "s")}";
         NextChangeCommand.NotifyCanExecuteChanged();
         PreviousChangeCommand.NotifyCanExecuteChanged();
+        UpdateChangeLines();
     }
 
     /// <summary>Fits the toolbar and the presentation to the available width.</summary>
