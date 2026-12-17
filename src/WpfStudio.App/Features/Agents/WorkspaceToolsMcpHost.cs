@@ -30,7 +30,7 @@ public interface IAgentWorkspaceShell
     Task<IReadOnlyList<StudioGitCommit>> GitLogForAgentAsync(int skip, int count, CancellationToken token);
 
     Task<StudioApiCatalog> ApiRequestsForAgentAsync();
-    Task<StudioApiResponse> SendApiRequestForAgentAsync(string requestId, string? environment, CancellationToken token);
+    Task<StudioApiResponse> SendApiRequestForAgentAsync(string requestId, string? environment, Func<string, string?> refusal, CancellationToken token);
 }
 
 /// <summary>
@@ -66,7 +66,8 @@ public sealed class WorkspaceToolsMcpHost(IUiDispatcher dispatcher, StudioMcpHos
     public Task<IReadOnlyList<StudioGitCommit>> GetLogAsync(int skip, int count, CancellationToken cancellationToken) => OnUiAsync(() => Shell.GitLogForAgentAsync(skip, count, cancellationToken), cancellationToken);
 
     public Task<StudioApiCatalog> GetRequestsAsync(CancellationToken cancellationToken) => OnUiAsync(() => Shell.ApiRequestsForAgentAsync(), cancellationToken);
-    public Task<StudioApiResponse> SendAsync(string requestId, string? environment, CancellationToken cancellationToken) => OnUiAsync(() => Shell.SendApiRequestForAgentAsync(requestId, environment, cancellationToken), cancellationToken);
+    public Task<StudioApiResponse> SendAsync(string requestId, string? environment, Func<string, string?> refusal, CancellationToken cancellationToken) =>
+        OnUiAsync(() => Shell.SendApiRequestForAgentAsync(requestId, environment, refusal, cancellationToken), cancellationToken);
 
     /// <summary>
     /// Starts <paramref name="action"/> on the UI thread and waits for what it started. A failure the shell did not put into words for the

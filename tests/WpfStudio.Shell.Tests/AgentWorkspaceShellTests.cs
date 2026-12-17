@@ -59,7 +59,7 @@ public sealed class AgentWorkspaceShellTests
         var catalog = await host.GetRequestsAsync(default);
         Assert.Empty(catalog.Requests);
         Assert.Null(catalog.Active);
-        Assert.Contains("No saved request has the id", (await Assert.ThrowsAsync<InvalidOperationException>(() => host.SendAsync("nope", null, default))).Message);
+        Assert.Contains("No saved request has the id", (await Assert.ThrowsAsync<InvalidOperationException>(() => host.SendAsync("nope", null, _ => null, default))).Message);
     }
 
     [Fact]

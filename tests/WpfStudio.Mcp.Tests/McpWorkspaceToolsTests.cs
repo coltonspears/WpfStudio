@@ -41,7 +41,10 @@ public sealed class McpWorkspaceToolsTests
             Assert.Equal(JsonValueKind.Object, t.ProtocolTool.InputSchema.ValueKind);
             Assert.NotNull(t.ProtocolTool.OutputSchema);
         });
-        Assert.True(all.Single(t => t.Name == "api_send").ProtocolTool.Annotations!.DestructiveHint);
+        // api_send is listed at Control so that reads can be sent; its description says what else other methods need.
+        var send = all.Single(t => t.Name == "api_send");
+        Assert.True(send.ProtocolTool.Annotations!.DestructiveHint);
+        Assert.Contains("Start programs", send.Description, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -327,6 +330,44 @@ public sealed class McpWorkspaceToolsTests
     }
 
     [Theory]
+    [InlineData("r1", "GET", true)]
+    [InlineData("r6", "HEAD", true)]
+    [InlineData("r7", "OPTIONS", true)]
+    [InlineData("r8", "GET", true)]
+    [InlineData("r2", "POST", false)]
+    [InlineData("r3", "PUT", false)]
+    [InlineData("r4", "PATCH", false)]
+    [InlineData("r5", "DELETE", false)]
+    [InlineData("r9", "DELETE", false)]
+    public async Task OnlyRequestsThatReadAreSentWithoutStartPrograms(string requestId, string method, bool reads)
+    {
+        using var ide = new FakeIde();
+        var hosts = new FakeWorkspaceHosts(ide);
+        await using (var control = await McpTestServer.StartAsync(hosts.Providers()))
+        {
+            var agent = await control.ConnectAsync();
+            if (reads)
+            {
+                Assert.Equal(method, (await agent.CallAsync("api_send", new { requestId })).Str("method"));
+                Assert.Equal($"send {requestId} env=(active)", Assert.Single(hosts.Calls));
+            }
+            else
+            {
+                string error = await agent.FailAsync("api_send", new { requestId });
+                Assert.Contains($"This request is a {method} and can change data on its server", error, StringComparison.Ordinal);
+                Assert.Contains("Settings > Agents by turning on Start programs", error, StringComparison.Ordinal);
+                Assert.DoesNotContain(hosts.Calls, c => c.StartsWith("send", StringComparison.Ordinal));
+            }
+        }
+
+        hosts.Calls.Clear();
+        await using var launch = await McpTestServer.StartAsync(hosts.Providers(), allowLaunch: true);
+        var trusted = await launch.ConnectAsync();
+        Assert.Equal(method, (await trusted.CallAsync("api_send", new { requestId })).Str("method"));
+        Assert.Equal($"send {requestId} env=(active)", Assert.Single(hosts.Calls));
+    }
+
+    [Theory]
     [InlineData("Authorization", true)]
     [InlineData("set-cookie", true)]
     [InlineData("X-Api-Key", true)]
@@ -470,11 +511,18 @@ internal sealed class FakeWorkspaceHosts(FakeIde ide) : ICodeActionsHost, ICover
         [new("r1", "List orders", "GET", "{{base}}/orders", "Shop API", null, 2), new("r2", "Log in", "POST", "{{base}}/login", "Shop API", "Auth", 0)],
         ["Local", "Staging"], "Local"));
 
-    public Task<StudioApiResponse> SendAsync(string requestId, string? environment, CancellationToken cancellationToken)
+    /// <summary>The method each saved request has, as saved: the host judges it, not anything the agent passes.</summary>
+    private static readonly Dictionary<string, string> SavedMethods = new()
     {
+        ["r1"] = "GET", ["r2"] = "POST", ["r3"] = "put", ["r4"] = "Patch", ["r5"] = "DELETE", ["r6"] = "head", ["r7"] = "Options", ["r8"] = "gEt", ["r9"] = "delete",
+    };
+
+    public Task<StudioApiResponse> SendAsync(string requestId, string? environment, Func<string, string?> refusal, CancellationToken cancellationToken)
+    {
+        if (!SavedMethods.TryGetValue(requestId, out var method)) throw new InvalidOperationException($"No saved request has the id '{requestId}'.");
+        if (refusal(method) is { } refused) throw new InvalidOperationException(refused);
         Note($"send {requestId} env={environment ?? "(active)"}");
-        if (requestId != "r1") throw new InvalidOperationException($"No saved request has the id '{requestId}'.");
-        return Task.FromResult(new StudioApiResponse("GET", "https://staging.example.test/orders", 200, "OK", 41,
+        return Task.FromResult(new StudioApiResponse(method.ToUpperInvariant(), "https://staging.example.test/orders", 200, "OK", 41,
             [new("Content-Type", "application/json"), new("Set-Cookie", "session=s3cr3t"), new("X-Api-Key", "s3cr3t"), new("Authorization", "Bearer s3cr3t")],
             "application/json", "[{\"id\":1},{\"id\":2}]", false, [new("status is 200", true, null), new("has three", false, "Expected 3, got 2")], ["token"], [], null));
     }

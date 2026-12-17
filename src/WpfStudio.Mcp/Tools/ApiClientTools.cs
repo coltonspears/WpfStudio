@@ -28,10 +28,12 @@ public interface IApiClientHost
     Task<StudioApiCatalog> GetRequestsAsync(CancellationToken cancellationToken);
     /// <summary>
     /// Sends a saved request as the API client's Send does, with the named environment (null for the active one, an empty name for none),
-    /// runs its tests, stores what its captures set, and records it in the history.
+    /// runs its tests, stores what its captures set, and records it in the history. Before anything is sent, the host passes the saved
+    /// request's method to <paramref name="refusal"/>; when that returns a sentence, nothing is sent and the host throws it.
     /// </summary>
-    /// <exception cref="InvalidOperationException">No saved request has that id, or no environment that name; the message says which.</exception>
-    Task<StudioApiResponse> SendAsync(string requestId, string? environment, CancellationToken cancellationToken);
+    /// <param name="refusal">Given the saved request's method as saved, why it may not be sent, or null when it may.</param>
+    /// <exception cref="InvalidOperationException">No saved request has that id, no environment that name, or <paramref name="refusal"/> refused it; the message says which.</exception>
+    Task<StudioApiResponse> SendAsync(string requestId, string? environment, Func<string, string?> refusal, CancellationToken cancellationToken);
 }
 
 public sealed record ApiRequestRow(string Id, string Name, string Method, string Url, string Collection, string? Folder = null, int? Tests = null);
@@ -55,15 +57,26 @@ public sealed class ApiClientToolProvider(IApiClientHost host) : IMcpToolProvide
     public string Summary => "List the saved requests and environments of the IDE's API client, and send one to see its status, headers, body and test results, with secrets left out.";
     public string Instructions =>
         """
-        api_requests_list lists the API client's saved requests with their ids, and its environments. api_send sends one by id with an environment, runs its tests and returns the response. Secret variable values and credential headers are never returned: they show as {{name}} or as redacted. Sending is offered only when the user lets agents control WpfStudio, since a request can change data on a server.
+        api_requests_list lists the API client's saved requests with their ids, and its environments. api_send sends one by id with an environment, runs its tests and returns the response. Secret variable values and credential headers are never returned: they show as {{name}} or as redacted. api_send is offered when the user lets agents control WpfStudio, but only a GET, HEAD or OPTIONS request is sent at that level: any other method can change data on its server and needs the Start programs level as well. An agent cannot name a server or set a variable: the saved request and the user's environment decide where a request goes.
         """;
 
-    public IReadOnlyList<StudioMcpTool> CreateTools(StudioMcpOptions options) => StudioMcpTools.FromObject(new ApiClientTools(host));
+    public IReadOnlyList<StudioMcpTool> CreateTools(StudioMcpOptions options) => StudioMcpTools.FromObject(new ApiClientTools(host, options));
 }
 
-internal sealed class ApiClientTools(IApiClientHost host)
+internal sealed class ApiClientTools(IApiClientHost host, StudioMcpOptions options)
 {
     internal const string Redacted = "(redacted)";
+
+    /// <summary>
+    /// Why a saved request with this method may not be sent with the current levels, or null when it may. GET, HEAD and OPTIONS only read and
+    /// are sent at Control, the level the tool is listed at; any other method can change data on its server and needs Start programs as well.
+    /// </summary>
+    internal static string? Refusal(string method, bool allowsLaunch)
+    {
+        string verb = (method ?? "").Trim().ToUpperInvariant();
+        if (verb is "GET" or "HEAD" or "OPTIONS" || allowsLaunch) return null;
+        return $"This request is a {(verb.Length == 0 ? "(no method)" : verb)} and can change data on its server, so it was not sent. Only GET, HEAD and OPTIONS requests are sent at the Control level; the user can allow other methods under Settings > Agents by turning on Start programs.";
+    }
 
     [McpServerTool(Name = "api_requests_list", Title = "List the saved API requests", ReadOnly = true, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
     [Description("Lists the saved requests of the IDE's API client: id, name, method, URL as saved (with its {{variables}}), collection, folder and how many tests it has, and the names of the environments with the active one. Pass an id and an environment to api_send.")]
@@ -85,7 +98,7 @@ internal sealed class ApiClientTools(IApiClientHost host)
 
     [McpServerTool(Name = "api_send", Title = "Send a saved API request", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = true, UseStructuredContent = true)]
     [McpToolAccess(McpAccess.Control)]
-    [Description("Sends a saved request of the IDE's API client, as its Send button does, with the variables of the named environment: the request goes to its server, and a POST, PUT or DELETE can change data there. Returns the status, the response headers, the body as text cut to maxBodyChars, the results of the request's tests and the names of the variables its captures set; the request is added to the API client's history. Secret variable values and credential headers (Authorization, cookies, API keys, tokens) are never returned: they show as {{name}} or (redacted).")]
+    [Description("Sends a saved request of the IDE's API client, as its Send button does, with the variables of the named environment: the request goes to the server its saved URL and the environment point to. A GET, HEAD or OPTIONS request is sent at the Control level; any other method (POST, PUT, PATCH, DELETE…) can change data on its server and is sent only when the user has also turned on Start programs, otherwise it is refused before anything is sent. Returns the status, the response headers, the body as text cut to maxBodyChars, the results of the request's tests and the names of the variables its captures set; the request is added to the API client's history. Secret variable values and credential headers (Authorization, cookies, API keys, tokens) are never returned: they show as {{name}} or (redacted).")]
     public async Task<ApiSendResult> Send(
         [Description("The request's id, as api_requests_list prints it.")] string requestId,
         [Description("The environment to resolve {{variables}} with, by name. Omit for the API client's active one; 'none' for no environment.")] string? environment = null,
@@ -95,7 +108,7 @@ internal sealed class ApiClientTools(IApiClientHost host)
         string id = (requestId ?? "").Trim();
         if (id.Length == 0) throw new McpException("Give the request's id; api_requests_list lists them.");
         string? named = string.IsNullOrWhiteSpace(environment) ? null : environment.Trim().Equals("none", StringComparison.OrdinalIgnoreCase) ? "" : environment.Trim();
-        var response = await host.SendAsync(id, named, cancellationToken).ConfigureAwait(false);
+        var response = await host.SendAsync(id, named, method => Refusal(method, options.Allows(McpAccess.Launch)), cancellationToken).ConfigureAwait(false);
         maxBodyChars = Math.Clamp(maxBodyChars, 0, 100_000);
         string? body = response.Body is null ? null : maxBodyChars == 0 ? null : ToolInput.Clip(response.Body, maxBodyChars);
         int failed = response.Tests.Count(t => !t.Passed);

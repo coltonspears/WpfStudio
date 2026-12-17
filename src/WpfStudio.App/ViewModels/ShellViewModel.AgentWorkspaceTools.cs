@@ -204,6 +204,6 @@ public sealed partial class ShellViewModel : IAgentWorkspaceShell
     // ------------------------------------------------------------------ API client
 
     Task<StudioApiCatalog> IAgentWorkspaceShell.ApiRequestsForAgentAsync() => Features.ApiClient.CatalogForAgentAsync();
-    Task<StudioApiResponse> IAgentWorkspaceShell.SendApiRequestForAgentAsync(string requestId, string? environment, CancellationToken token) =>
-        Features.ApiClient.SendForAgentAsync(requestId, environment, token);
+    Task<StudioApiResponse> IAgentWorkspaceShell.SendApiRequestForAgentAsync(string requestId, string? environment, Func<string, string?> refusal, CancellationToken token) =>
+        Features.ApiClient.SendForAgentAsync(requestId, environment, refusal, token);
 }

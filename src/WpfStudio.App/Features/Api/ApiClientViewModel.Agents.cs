@@ -27,12 +27,14 @@ public sealed partial class ApiClientViewModel
     }
 
     /// <param name="environmentName">Null for the active environment, empty for none.</param>
-    public async Task<StudioApiResponse> SendForAgentAsync(string requestId, string? environmentName, CancellationToken cancellationToken)
+    /// <param name="refusal">Given the saved request's method, why it may not be sent; asked before anything else is done with it.</param>
+    public async Task<StudioApiResponse> SendForAgentAsync(string requestId, string? environmentName, Func<string, string?> refusal, CancellationToken cancellationToken)
     {
         await InitializeAsync();
         var (collection, saved) = _collections.SelectMany(collection => collection.AllRequests().Select(entry => (Collection: collection, entry.Request)))
             .FirstOrDefault(entry => entry.Request.Id == requestId);
         if (collection is null || saved is null) throw new InvalidOperationException($"No saved request has the id '{requestId}'. api_requests_list lists them.");
+        if (refusal(saved.Method) is { } refused) throw new InvalidOperationException(refused);
         var environment = environmentName is null ? CurrentEnvironment
             : environmentName.Length == 0 ? null
             : Environments.FirstOrDefault(e => e.Id.Length > 0 && e.Name.Equals(environmentName, StringComparison.OrdinalIgnoreCase))

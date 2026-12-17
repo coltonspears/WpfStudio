@@ -394,12 +394,12 @@ Fourteen tools were added to the MCP server: `code_actions` and `code_apply_acti
 
 | Suite | Filter | Result |
 | --- | --- | --- |
-| `WpfStudio.Mcp.Tests` | `McpWorkspaceToolsTests` | 18 of 18. A real server over HTTP with fake hosts: each tool's access level, input and output schema, paging and cuts, the errors a model reads, action ids carrying the document version, coverage ranges, the Git diff budget, and that credential headers never come back from `api_send` |
+| `WpfStudio.Mcp.Tests` | `McpWorkspaceToolsTests` | 27 of 27. A real server over HTTP with fake hosts: each tool's access level, input and output schema, paging and cuts, the errors a model reads, action ids carrying the document version, coverage ranges, the Git diff budget, that credential headers never come back from `api_send`, and that `api_send` sends a GET, HEAD or OPTIONS request at Control but refuses a POST, PUT, PATCH or DELETE, whatever its case, before anything is sent unless Start programs is on |
 | `WpfStudio.Core.Tests` | `TaskOutputTailTests` | 2 of 2. The task output tail drops escape sequences, keeps only the newest lines and is read while it is written |
 
 **Compiled only.** `WpfStudio.App` and `WpfStudio.Shell.Tests` build with 0 warnings and 0 errors. The new `AgentWorkspaceShellTests` (the host before the shell exists, each tool without a workspace, the API client's empty catalog, personal tasks) and the new case in `TasksViewModelTests` (an agent's run of a cmd.exe task, its output tail, and its refusals) run only on Windows CI.
 
-**Checked by reading.** That an agent's search builds the same file list as the Search pane and leaves the pane alone; that `code_apply_action` goes through the same unloaded-project question and change review as Ctrl+., and lists the action again at the same place when the editor's own Ctrl+. replaced the language service's list; that the one-line change to `TasksViewModel` only adds the tail beside the problem matcher; that `packages_list` runs only the local `dotnet list package` the consolidation check runs, never `--outdated` or `--vulnerable`.
+**Checked by reading.** That an agent's search builds the same file list as the Search pane and leaves the pane alone; that `code_apply_action` goes through the same unloaded-project question and change review as Ctrl+., and lists the action again at the same place when the editor's own Ctrl+. replaced the language service's list; that the API client judges the method of the saved request it found, before it resolves the environment or sends anything; that the one-line change to `TasksViewModel` only adds the tail beside the problem matcher; that `packages_list` runs only the local `dotnet list package` the consolidation check runs, never `--outdated` or `--vulnerable`.
 
 **Not validated.**
 
