@@ -236,6 +236,24 @@ public sealed class XamlRefactoringTests
     }
 
     [Fact]
+    public void ANewStyleKeepsTheImplicitStyleTheElementHadOrIsRefused()
+    {
+        var before = $"<Window {Ns}><Window.Resources><Style TargetType=\"Button\"><Setter Property=\"Padding\" Value=\"8\" /></Style></Window.Resources><StackPanel><|Button Background=\"Red\" /></StackPanel></Window>";
+        Assert.Equal($"<Window {Ns}><Window.Resources><Style TargetType=\"Button\"><Setter Property=\"Padding\" Value=\"8\" /></Style>\n    <Style x:Key=\"Danger\" TargetType=\"Button\" BasedOn=\"{{StaticResource {{x:Type Button}}}}\">\n        <Setter Property=\"Background\" Value=\"Red\" />\n    </Style></Window.Resources><StackPanel><Button Style=\"{{StaticResource Danger}}\" /></StackPanel></Window>",
+            Apply(before, Kinds.ExtractStyle, new(Key: "Danger", Target: "root", Properties: ["Background"])));
+
+        var nearer = $"<Window {Ns}><StackPanel><StackPanel.Resources><Style TargetType=\"Button\" /></StackPanel.Resources><|Button Background=\"Red\" /></StackPanel></Window>";
+        Assert.Equal("This Button takes the implicit Button style from the StackPanel's resources, which Window.Resources in this file cannot see, so a style there could not keep it. Choose a place nearer the Button.",
+            Result(nearer, Kinds.ExtractStyle, new(Key: "Danger", Target: "root", Properties: ["Background"])).Error);
+
+        var app = $"<Application {Ns}><Application.Resources><Style TargetType=\"Button\" /></Application.Resources></Application>";
+        XamlResourceFile[] files = [new("/work/App/App.xaml", app, 3, "App.xaml", true)];
+        var plain = $"<Window {Ns}><StackPanel><|Button FontSize=\"14\" Content=\"A\" /></StackPanel></Window>";
+        Assert.Equal($"<Window {Ns}><Window.Resources>\n    <Style TargetType=\"Button\" BasedOn=\"{{StaticResource {{x:Type Button}}}}\">\n        <Setter Property=\"FontSize\" Value=\"14\" />\n    </Style>\n</Window.Resources><StackPanel><Button Content=\"A\" /></StackPanel></Window>",
+            Applied(plain, Result(plain, Kinds.ExtractStyle, new(Key: "", Target: "root", Properties: ["FontSize"]), files), ViewPath));
+    }
+
+    [Fact]
     public void AStyleStaysWhereTheResourcesItsValuesUseCanBeSeen()
     {
         var before = $"<Window {Ns}><Grid><Grid.Resources><SolidColorBrush x:Key=\"Panel\" Color=\"Red\" /></Grid.Resources><|Button Background=\"{{StaticResource Panel}}\" FontSize=\"14\" /></Grid></Window>";
