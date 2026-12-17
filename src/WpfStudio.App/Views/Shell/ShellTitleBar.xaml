@@ -221,6 +221,7 @@
           <Separator />
           <MenuItem Header="Format document" c:Ui.Icon="Braces" Command="{Binding FormatCommand}" InputGestureText="Ctrl+Shift+F" />
           <MenuItem Header="Add .editorconfig…" Command="{Binding AddEditorConfigCommand}" ToolTip="Writes one in the solution's folder from the editor settings and how the files are laid out" />
+          <MenuItem Header="Find unused code…" c:Ui.Icon="Search" Command="{Binding FindUnusedCodeCommand}" ToolTip="Types and members nothing in the solution's C# or XAML uses, with a reviewed removal" />
           <Separator />
           <MenuItem Header="Find callers" Command="{Binding FindCallersCommand}" InputGestureText="Ctrl+Alt+H" ToolTip="Calls to the method, property, constructor or event at the caret, listed in Search results" />
           <MenuItem Header="Find calls from here" Command="{Binding FindCallsFromHereCommand}" ToolTip="What the member at the caret calls, listed in Search results" />
