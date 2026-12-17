@@ -27,10 +27,10 @@ namespace WpfStudio.App.Controls;
 public sealed class EditorNavigationBar : Border
 {
     public static readonly DependencyProperty EditorProperty = DependencyProperty.Register(nameof(Editor), typeof(EditorSurface), typeof(EditorNavigationBar), new PropertyMetadata(null, EditorChanged));
-    private const int MostShown = 400;
+    private const int MostShown = 400, DeepestShown = 6;
     private readonly DockPanel _csharp = new();
     private readonly Button _typeButton, _memberButton;
-    private readonly WrapPanel _path = new() { VerticalAlignment = VerticalAlignment.Center, ClipToBounds = true };
+    private readonly StackPanel _path = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, ClipToBounds = true };
     private readonly Popup _list = new() { StaysOpen = false, AllowsTransparency = true, Placement = PlacementMode.Bottom, PopupAnimation = PopupAnimation.None };
     private readonly TextBox _filter = new() { BorderThickness = new Thickness(0), Padding = new Thickness(4, 3, 4, 3), VerticalContentAlignment = VerticalAlignment.Center };
     private readonly ToggleButton _byName = new() { Content = "A–Z", ToolTip = "Sort by name instead of by position", Focusable = false, Height = 24 };
@@ -187,7 +187,12 @@ public sealed class EditorNavigationBar : Border
             _path.Children.Add(new TextBlock { Text = "No element at the caret", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) }.WithResource(TextBlock.ForegroundProperty, "SubtleBrush"));
             return;
         }
-        for (int i = 0; i < path.Segments.Count; i++)
+        // A deep path keeps the elements nearest the caret; the outer ones are named in the tooltip of the ellipsis before them.
+        int first = Math.Max(0, path.Segments.Count - DeepestShown);
+        if (first > 0)
+            _path.Children.Add(new TextBlock { Text = "…", Margin = new Thickness(6, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = string.Join(" › ", path.Segments.Take(first).Select(segment => segment.Element.Display)) }.WithResource(TextBlock.ForegroundProperty, "SubtleBrush"));
+        for (int i = first; i < path.Segments.Count; i++)
         {
             var segment = path.Segments[i];
             var element = BarButton("Select this element's start tag");
@@ -267,7 +272,7 @@ public sealed class EditorNavigationBar : Border
         {
             var item = Row(choice);
             _choices.Items.Add(item);
-            if (choice.IsCurrent) current = item;
+            if (choice.IsCurrent && query.Length == 0) current = item; // With a filter, the best match comes first.
         }
         if (_choices.Items.Count == 0)
             _choices.Items.Add(new ListBoxItem { IsEnabled = false, Content = _choices.Tag as string ?? (query.Length > 0 ? "Nothing matches" : "Nothing here") });
@@ -361,6 +366,7 @@ public sealed class EditorNavigationBar : Border
         _card = new PeekCard(editor, peek, editor.TextArea.TextView.ActualWidth - 16) { Tag = peek };
         _peek.Child = _card;
         _peek.PlacementTarget = editor.TextArea.TextView;
+        MakeRoomForPeek(editor, peek);
         PlacePeek();
         _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, () => { if (ReferenceEquals(_card?.Tag, peek) && _peek.IsOpen) _card.FocusContent(); });
     }
@@ -374,6 +380,16 @@ public sealed class EditorNavigationBar : Border
         _card = null;
         // Closing the card puts the keyboard back where the caret was.
         if (hadFocus) Editor?.Focus();
+    }
+
+    /// <summary>Scrolls a line near the bottom up, so that the card under it fits in the editor.</summary>
+    private static void MakeRoomForPeek(EditorSurface editor, PeekViewModel peek)
+    {
+        var view = editor.TextArea.TextView;
+        var location = editor.Document.GetLocation(Math.Clamp(peek.AnchorOffset, 0, editor.Document.TextLength));
+        double top = view.GetVisualPosition(new ICSharpCode.AvalonEdit.TextViewPosition(location), VisualYPosition.LineTop).Y;
+        double card = view.DefaultLineHeight * 18 + 60;
+        if (top - view.VerticalOffset + view.DefaultLineHeight + card > view.ActualHeight) editor.ScrollToVerticalOffset(Math.Max(0, top - view.ActualHeight / 4));
     }
 
     /// <summary>Under the line the card was opened at, while that line is in view.</summary>

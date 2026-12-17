@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
+using System.Windows.Threading;
 using ICSharpCode.AvalonEdit;
 using ICSharpCode.AvalonEdit.Document;
 using WpfStudio.App.ViewModels;
@@ -129,7 +130,11 @@ internal sealed class PeekCard : Border
         int end = offset;
         while (end < place.EndOffset && (char.IsLetterOrDigit(text[end]) || text[end] == '_')) end++;
         _code.Select(offset, end - offset);
-        _code.ScrollTo(line, 1);
-        _code.ScrollToVerticalOffset(Math.Max(0, (line - 3) * _code.TextArea.TextView.DefaultLineHeight));
+        // Once the card is laid out: before that the code has no height to scroll in.
+        var document = _code.Document;
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            if (ReferenceEquals(_code.Document, document)) _code.ScrollToVerticalOffset(Math.Max(0, (line - 3) * _code.TextArea.TextView.DefaultLineHeight));
+        });
     }
 }
