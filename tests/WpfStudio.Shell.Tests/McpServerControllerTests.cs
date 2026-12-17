@@ -116,13 +116,16 @@ public sealed class McpServerControllerTests : IDisposable
         {
             await first.InitializeAsync();
             Assert.False(first.Configuration.AllowBuild);
+            Assert.False(first.Configuration.AllowSaveDocuments);
             Assert.True(first.Configuration.AllowLaunch);
-            await first.ApplyAsync(configuration => configuration with { AllowBuild = true });
+            await first.ApplyAsync(configuration => configuration with { AllowBuild = true, AllowSaveDocuments = true });
         }
         Assert.Contains("\"AllowBuild\": true", await File.ReadAllTextAsync(SettingsFile));
+        Assert.Contains("\"AllowSaveDocuments\": true", await File.ReadAllTextAsync(SettingsFile));
         await using var second = Controller();
         await second.InitializeAsync();
         Assert.True(second.Configuration.AllowBuild);
+        Assert.True(second.Configuration.AllowSaveDocuments);
     }
 
     [Fact]

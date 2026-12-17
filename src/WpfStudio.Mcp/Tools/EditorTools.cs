@@ -55,15 +55,15 @@ public sealed class EditorToolProvider(IEditorHost host, IStudioHost studio) : I
     public string Summary => "See which files are open, where the caret and selection are, read a document with its unsaved edits, and save all.";
     public string Instructions =>
         """
-        The user edits in the IDE while you edit files on disk. A document that editor_state lists as dirty holds text that is not on disk: read it with editor_read, not from the file, and do not overwrite that file before editor_save_all wrote it, or the user is asked which version to keep.
+        The user edits in the IDE while you edit files on disk. A document that editor_state lists as dirty holds text that is not on disk: read it with editor_read, not from the file, and do not overwrite that file while it is dirty, or the user is asked which version to keep. Saving is the user's: editor_save_all works only when they turned on 'Agents may save open documents' under Settings > Agents (MCP); otherwise ask them to save.
         A file you change on disk that is open without unsaved edits is reloaded by the IDE by itself.
         "This", "here" or "the selected code" in what the user says usually means the active document, its caret and its selection: editor_state has them.
         """;
 
-    public IReadOnlyList<StudioMcpTool> CreateTools(StudioMcpOptions options) => StudioMcpTools.FromObject(new EditorTools(host, studio));
+    public IReadOnlyList<StudioMcpTool> CreateTools(StudioMcpOptions options) => StudioMcpTools.FromObject(new EditorTools(host, studio, options));
 }
 
-internal sealed class EditorTools(IEditorHost host, IStudioHost studio)
+internal sealed class EditorTools(IEditorHost host, IStudioHost studio, StudioMcpOptions options)
 {
     private const int MostLines = 2000, MostCharacters = 100_000, MostSelection = 8000;
     private const long MostFileBytes = 16 * 1024 * 1024;
@@ -79,7 +79,7 @@ internal sealed class EditorTools(IEditorHost host, IStudioHost studio)
             ? new EditorSelection(s.StartLine, s.StartColumn, s.EndLine, s.EndColumn, s.Text.Length, ToolInput.Clip(s.Text, MostSelection)!) : null;
         string? note = state.Documents.Count == 0 ? "No document is open in the editor."
             : state.Documents.Count > documents.Length ? $"{state.Documents.Count - documents.Length} more documents are open and not listed."
-            : dirty > 0 ? "Dirty documents hold edits that are not on disk: editor_read shows their text, editor_save_all writes them."
+            : dirty > 0 ? "Dirty documents hold edits that are not on disk: editor_read shows their text. Ask the user to save them" + (options.AllowSaveDocuments ? ", or call editor_save_all." : ". " + DocumentSaving.Hint)
             : null;
         return new(documents, dirty, state.ActivePath, state.ActivePath is null ? null : state.CaretLine, state.ActivePath is null ? null : state.CaretColumn, selection, note);
     }
@@ -124,9 +124,10 @@ internal sealed class EditorTools(IEditorHost host, IStudioHost studio)
 
     [McpServerTool(Name = "editor_save_all", Title = "Save all open documents", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
     [McpToolAccess(McpAccess.Control)]
-    [Description("Saves every document that has unsaved edits in the IDE's editor, the same as the IDE's Save all, and returns which files were written. Use it before you edit files the user has changed in the editor, and before a build you run yourself outside the IDE, so that the disk has what the user sees. When a file also changed on disk, the IDE asks the user which version to keep and this call waits for the answer.")]
+    [Description("Saves every document that has unsaved edits in the IDE's editor, the same as the IDE's Save all, and returns which files were written. It works only when the user turned on 'Agents may save open documents' under Settings > Agents (MCP), because saving replaces what was on disk with text the user may not have meant to keep; otherwise it is refused and changes nothing. Use it before you edit files the user has changed in the editor, and before a build you run yourself outside the IDE, so that the disk has what the user sees. When a file also changed on disk, the IDE asks the user which version to keep and this call waits for the answer.")]
     public async Task<SaveAllResult> SaveAll(CancellationToken cancellationToken)
     {
+        if (!options.AllowSaveDocuments) throw new McpException("Saving the user's open documents is not allowed, so nothing was saved. Ask the user to save the documents editor_state lists as dirty. " + DocumentSaving.Hint);
         var result = await host.SaveAllAsync(cancellationToken).ConfigureAwait(false);
         string? note = result.Unsaved.Count > 0 ? "Some documents could not be saved, or the user declined: they still hold unsaved edits. The IDE's status bar says why."
             : result.Saved.Count == 0 ? "Nothing had unsaved edits."

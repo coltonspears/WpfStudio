@@ -231,7 +231,7 @@ public sealed class McpIdeToolsTests
         Assert.Contains("apply", plan.Str("note"));
         var made = await agent.CallAsync("code_rename", new { symbol = "Total", newName = "Sum", apply = true });
         Assert.Contains($"rename {ide.Cart}:4:16 to Sum apply", ide.Calls);
-        Assert.Contains("editor_save_all", made.Str("note"));
+        Assert.Contains(DocumentSaving.Setting, made.Str("note"));
         Assert.Contains("not a name", await agent.FailAsync("code_rename", new { symbol = "Total", newName = "two words" }));
     }
 
@@ -263,7 +263,8 @@ public sealed class McpIdeToolsTests
         Assert.Contains("outside the folder", await agent.FailAsync("editor_read", new { path = "/etc/hostname" }));
 
         ide.Saved = new([ide.Cart], [ide.View]);
-        var saved = await agent.CallAsync("editor_save_all");
+        await using var saving = await McpTestServer.StartAsync(ide.Providers(), allowSave: true);
+        var saved = await (await saving.ConnectAsync()).CallAsync("editor_save_all");
         Assert.Equal(1, saved.GetProperty("savedCount").GetInt32());
         Assert.Contains("still hold unsaved edits", saved.Str("note"));
     }
@@ -277,8 +278,9 @@ public sealed class McpIdeToolsTests
 
         Assert.Contains("debug_start", (await agent.CallAsync("debug_state")).Str("note"));
         var set = await agent.CallAsync("debug_set_breakpoint", new { path = "src/Shop/Cart.cs", line = 4, condition = "x > 1", hitCount = ">=2" });
-        Assert.Equal("Pending", set.Str("status"));
-        Assert.Equal(5, set.GetProperty("boundLine").GetInt32());
+        Assert.False(set.GetProperty("alreadyThere").GetBoolean());
+        Assert.Equal("Pending", set.GetProperty("breakpoint").Str("status"));
+        Assert.Equal(5, set.GetProperty("breakpoint").GetProperty("boundLine").GetInt32());
         Assert.Contains("not understood", await agent.FailAsync("debug_set_breakpoint", new { path = "src/Shop/Cart.cs", line = 4, hitCount = "often" }));
         Assert.Contains("C# files", await agent.FailAsync("debug_set_breakpoint", new { path = "src/Shop/CartView.xaml", line = 1 }));
         Assert.Equal(1, (await agent.CallAsync("debug_breakpoints", new { file = "src/Shop/Cart.cs" })).GetProperty("total").GetInt32());
@@ -299,5 +301,121 @@ public sealed class McpIdeToolsTests
         Assert.Contains("no frame 5", await agent.FailAsync("debug_state", new { frame = 5 }));
         Assert.Contains("is ended", (await agent.CallAsync("debug_stop")).Str("message"));
         Assert.Contains("Nothing was being debugged", (await agent.CallAsync("debug_stop")).Str("message"));
+    }
+
+    [Fact]
+    public async Task NoToolWritesTheUsersUnsavedTextUnlessTheyAllowedIt()
+    {
+        Assert.False(new StudioMcpOptions { Token = "t", TraceDirectory = "d" }.AllowSaveDocuments);
+        DocumentSaving.Require(false, "build_run", []);
+        using var ide = new FakeIde();
+        ide.Unsaved.Add(ide.Cart);
+        ide.Tests = new([ide.Test("Shop.Tests.CartTests", "Adds", StudioTestOutcome.Passed)], false, "");
+        await using (var test = await McpTestServer.StartAsync(ide.Providers(), allowBuild: true, allowLaunch: true))
+        {
+            var agent = await test.ConnectAsync();
+            foreach (var (tool, arguments) in new (string, object?)[] { ("build_run", null), ("tests_run", null), ("debug_start", new { waitMs = 0 }) })
+            {
+                string refused = await agent.FailAsync(tool, arguments);
+                Assert.Contains(ide.Cart, refused);
+                Assert.Contains(DocumentSaving.Setting, refused);
+                Assert.Contains("nothing was done", refused);
+            }
+            string saveAll = await agent.FailAsync("editor_save_all");
+            Assert.Contains(DocumentSaving.Setting, saveAll);
+            Assert.DoesNotContain("save all", ide.Calls);
+
+            var formatted = await agent.CallAsync("code_format", new { path = "src/Shop/Cart.cs" });
+            Assert.Contains("format " + ide.Cart, ide.Calls);
+            Assert.False(formatted.GetProperty("saved").GetBoolean());
+            Assert.Contains(DocumentSaving.Setting, formatted.Str("message"));
+            ide.Format = new(false, false, "the language service is not running.");
+            Assert.Contains("was not formatted: the language service is not running", await agent.FailAsync("code_format", new { path = "src/Shop/Cart.cs" }));
+            ide.Format = new(true, true);
+        }
+
+        await using var allowed = await McpTestServer.StartAsync(ide.Providers(), allowBuild: true, allowSave: true);
+        var trusted = await allowed.ConnectAsync();
+        Assert.True((await trusted.CallAsync("build_run")).GetProperty("succeeded").GetBoolean());
+        Assert.True((await trusted.CallAsync("code_format", new { path = "src/Shop/Cart.cs" })).GetProperty("saved").GetBoolean());
+        Assert.Contains("format " + ide.Cart + " save", ide.Calls);
+    }
+
+    [Fact]
+    public async Task ARenameListsEveryFileWithWhatHappenedToIt()
+    {
+        using var ide = new FakeIde();
+        ide.Symbol("Total", "Method", "Shop.Cart", ide.Cart, 4, 16);
+        string third = ide.Write("src/Shop/Checkout.cs", "namespace Shop; class Checkout { }");
+        ide.Rename = new([new(ide.Cart, 3, Saved: true), new(ide.View, 1, Saved: false, SaveError: "The file changed on disk."), new(third, 2, Saved: true)], [], false);
+        await using var test = await McpTestServer.StartAsync(ide.Providers(), allowSave: true);
+        var made = await (await test.ConnectAsync()).CallAsync("code_rename", new { symbol = "Total", newName = "Sum", apply = true });
+        Assert.Contains($"rename {ide.Cart}:4:16 to Sum apply save", ide.Calls);
+        Assert.True(made.GetProperty("applied").GetBoolean());
+        var changes = made.Items("changes").ToArray();
+        Assert.Equal(3, changes.Length);
+        var failed = Assert.Single(changes, c => c.TryGetProperty("saveError", out _));
+        Assert.Equal(ide.View, failed.Str("path"));
+        Assert.False(failed.GetProperty("saved").GetBoolean());
+        Assert.Equal(2, changes.Count(c => c.GetProperty("saved").GetBoolean()));
+        Assert.Contains("could not be saved", made.Str("note"));
+    }
+
+    [Fact]
+    public async Task TheUsersBreakpointsAreChangedOnlyAsAskedAndNeverRemovedUnasked()
+    {
+        var users = new StudioBreakpoint("Cart.cs", 10, false, "Pending", "total > 1000", ">=3", "Total is {total}", 11, 2);
+        Assert.Equal(users, new BreakpointChange("Cart.cs", 10).AppliedTo(users));
+        Assert.Equal(users with { Condition = "" }, new BreakpointChange("Cart.cs", 10, Condition: "").AppliedTo(users));
+        Assert.Equal(new StudioBreakpoint("Cart.cs", 12, true, "", "", "", ""), new BreakpointChange("Cart.cs", 12).AppliedTo(null));
+
+        using var ide = new FakeIde();
+        ide.Breakpoints.Add(users with { Path = ide.Cart });
+        await using var test = await McpTestServer.StartAsync(ide.Providers());
+        var agent = await test.ConnectAsync();
+
+        var again = await agent.CallAsync("debug_set_breakpoint", new { path = "src/Shop/Cart.cs", line = 10 });
+        Assert.True(again.GetProperty("alreadyThere").GetBoolean());
+        Assert.Contains("set by the user", again.Str("note"));
+        var kept = Assert.Single(ide.Breakpoints);
+        Assert.Equal(("total > 1000", ">=3", "Total is {total}", false), (kept.Condition, kept.HitCount, kept.LogMessage, kept.Enabled));
+        await agent.CallAsync("debug_set_breakpoint", new { path = "src/Shop/Cart.cs", line = 10, condition = "" });
+        Assert.Equal(("", ">=3", "Total is {total}", false), (ide.Breakpoints[0].Condition, ide.Breakpoints[0].HitCount, ide.Breakpoints[0].LogMessage, ide.Breakpoints[0].Enabled));
+
+        Assert.Contains("left in place", await agent.FailAsync("debug_remove_breakpoint", new { path = "src/Shop/Cart.cs", line = 10 }));
+        Assert.Single(ide.Breakpoints);
+        Assert.False((await agent.CallAsync("debug_set_breakpoint", new { path = "src/Shop/Cart.cs", line = 4 })).GetProperty("alreadyThere").GetBoolean());
+        Assert.Contains("is removed", (await agent.CallAsync("debug_remove_breakpoint", new { path = "src/Shop/Cart.cs", line = 4 })).Str("message"));
+        Assert.Contains("is removed", (await agent.CallAsync("debug_remove_breakpoint", new { path = "src/Shop/Cart.cs", line = 10, force = true })).Str("message"));
+        Assert.Empty(ide.Breakpoints);
+    }
+
+    [Fact]
+    public async Task StoppingAnAttachedProcessDetachesFromIt()
+    {
+        using var ide = new FakeIde { Attached = true };
+        ide.Debug = new(DebugRunState.Running, "Running");
+        await using var test = await McpTestServer.StartAsync(ide.Providers());
+        Assert.Contains("keeps running", (await (await test.ConnectAsync()).CallAsync("debug_stop")).Str("message"));
+    }
+
+    [Fact]
+    public async Task ALinkInsideTheSolutionCannotLeadOutOfIt()
+    {
+        using var ide = new FakeIde();
+        string outside = Directory.CreateTempSubdirectory("wpfstudio-outside-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(outside, "secret.txt"), "not the solution's");
+            Directory.CreateSymbolicLink(Path.Combine(ide.Folder, "linked"), outside);
+            File.CreateSymbolicLink(Path.Combine(ide.Folder, "secret.txt"), Path.Combine(outside, "secret.txt"));
+            Directory.CreateSymbolicLink(Path.Combine(ide.Folder, "inside"), Path.Combine(ide.Folder, "src"));
+            await using var test = await McpTestServer.StartAsync(ide.Providers());
+            var agent = await test.ConnectAsync();
+            Assert.Contains("is a link that leads to", await agent.FailAsync("editor_read", new { path = "linked/secret.txt" }));
+            Assert.Contains("is a link that leads to", await agent.FailAsync("editor_read", new { path = "secret.txt" }));
+            Assert.Equal("disk", (await agent.CallAsync("editor_read", new { path = "inside/Shop/Cart.cs" })).Str("source"));
+        }
+        finally { Directory.Delete(outside, true); }
     }
 }

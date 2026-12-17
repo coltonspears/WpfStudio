@@ -17,7 +17,7 @@ public interface IAgentIdeShell
     Task<StudioFileDiagnostics> AnalyzeFileForAgentAsync(string path, CancellationToken token);
 
     Task<StudioTestCatalog> TestsForAgentAsync(CancellationToken token);
-    Task<StudioTestRun> RunTestsForAgentAsync(IReadOnlyList<StudioTestChoice> choices, bool failedOnly, IProgress<StudioProgress> progress, CancellationToken token);
+    Task<StudioTestRun> RunTestsForAgentAsync(IReadOnlyList<StudioTestChoice> choices, bool failedOnly, bool saveDocuments, IProgress<StudioProgress> progress, CancellationToken token);
     bool CancelTestsForAgent();
 
     Task<IReadOnlyList<SymbolSearchResult>> FindSymbolsForAgentAsync(string name, int limit, CancellationToken token);
@@ -26,8 +26,8 @@ public interface IAgentIdeShell
     Task<SymbolReferenceResult> ReferencesForAgentAsync(CodePosition position, CancellationToken token);
     Task<IReadOnlyList<SourceLocation>> ImplementationsForAgentAsync(CodePosition position, CancellationToken token);
     Task<QuickInfoResult?> SymbolInfoForAgentAsync(CodePosition position, CancellationToken token);
-    Task<CodeRename> RenameForAgentAsync(CodePosition position, string newName, bool apply, CancellationToken token);
-    Task<CodeFormat> FormatForAgentAsync(string path, CancellationToken token);
+    Task<CodeRename> RenameForAgentAsync(CodePosition position, string newName, bool apply, bool saveDocuments, CancellationToken token);
+    Task<CodeFormat> FormatForAgentAsync(string path, bool save, CancellationToken token);
 
     StudioEditorState EditorStateForAgent();
     StudioEditorText? EditorTextForAgent(string path);
@@ -36,14 +36,14 @@ public interface IAgentIdeShell
     Task<StudioDebugState> DebugStateForAgentAsync(int frame, int maxFrames, int maxLocals, CancellationToken token);
     Task<IReadOnlyList<StudioVariable>> DebugVariablesForAgentAsync(int reference, int start, int count, CancellationToken token);
     IReadOnlyList<StudioBreakpoint> BreakpointsForAgent();
-    Task<StudioBreakpoint> SetBreakpointForAgentAsync(StudioBreakpoint breakpoint);
+    Task<BreakpointSet> SetBreakpointForAgentAsync(BreakpointChange change);
     Task<bool> RemoveBreakpointForAgentAsync(string path, int line);
     Task ContinueForAgentAsync();
     Task StepForAgentAsync(DebugStepKind kind);
     Task PauseForAgentAsync();
-    Task<bool> StopDebuggingForAgentAsync();
+    Task<DebugStopOutcome> StopDebuggingForAgentAsync();
     Task<StudioEvaluation> EvaluateForAgentAsync(string expression, int frame, CancellationToken token);
-    Task StartDebuggingForAgentAsync(IProgress<StudioProgress> progress, CancellationToken token);
+    Task StartDebuggingForAgentAsync(bool saveDocuments, IProgress<StudioProgress> progress, CancellationToken token);
     Task WaitForDebugStopForAgentAsync(TimeSpan wait, CancellationToken token);
 }
 
@@ -67,8 +67,8 @@ public sealed class IdeMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio) :
 
     // ------------------------------------------------------------------ Tests
     public Task<StudioTestCatalog> GetTestsAsync(CancellationToken cancellationToken) => OnUiAsync(() => Shell.TestsForAgentAsync(cancellationToken), cancellationToken);
-    public Task<StudioTestRun> RunAsync(IReadOnlyList<StudioTestChoice> choices, bool failedOnly, IProgress<StudioProgress> progress, CancellationToken cancellationToken) =>
-        OnUiAsync(() => Shell.RunTestsForAgentAsync(choices, failedOnly, progress, cancellationToken), cancellationToken);
+    public Task<StudioTestRun> RunAsync(IReadOnlyList<StudioTestChoice> choices, bool failedOnly, bool saveDocuments, IProgress<StudioProgress> progress, CancellationToken cancellationToken) =>
+        OnUiAsync(() => Shell.RunTestsForAgentAsync(choices, failedOnly, saveDocuments, progress, cancellationToken), cancellationToken);
     Task<bool> ITestsHost.CancelAsync(CancellationToken cancellationToken) => OnUiAsync(() => Task.FromResult(Shell.CancelTestsForAgent()), cancellationToken);
 
     // ------------------------------------------------------------------ Code
@@ -78,8 +78,8 @@ public sealed class IdeMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio) :
     public Task<SymbolReferenceResult> FindReferencesAsync(CodePosition position, CancellationToken cancellationToken) => OnUiAsync(() => Shell.ReferencesForAgentAsync(position, cancellationToken), cancellationToken);
     public Task<IReadOnlyList<SourceLocation>> FindImplementationsAsync(CodePosition position, CancellationToken cancellationToken) => OnUiAsync(() => Shell.ImplementationsForAgentAsync(position, cancellationToken), cancellationToken);
     public Task<QuickInfoResult?> GetSymbolInfoAsync(CodePosition position, CancellationToken cancellationToken) => OnUiAsync(() => Shell.SymbolInfoForAgentAsync(position, cancellationToken), cancellationToken);
-    public Task<CodeRename> RenameAsync(CodePosition position, string newName, bool apply, CancellationToken cancellationToken) => OnUiAsync(() => Shell.RenameForAgentAsync(position, newName, apply, cancellationToken), cancellationToken);
-    public Task<CodeFormat> FormatAsync(string path, CancellationToken cancellationToken) => OnUiAsync(() => Shell.FormatForAgentAsync(path, cancellationToken), cancellationToken);
+    public Task<CodeRename> RenameAsync(CodePosition position, string newName, bool apply, bool saveDocuments, CancellationToken cancellationToken) => OnUiAsync(() => Shell.RenameForAgentAsync(position, newName, apply, saveDocuments, cancellationToken), cancellationToken);
+    public Task<CodeFormat> FormatAsync(string path, bool save, CancellationToken cancellationToken) => OnUiAsync(() => Shell.FormatForAgentAsync(path, save, cancellationToken), cancellationToken);
 
     // ------------------------------------------------------------------ Editor
     public Task<StudioEditorState> GetStateAsync(CancellationToken cancellationToken) => OnUiAsync(() => Task.FromResult(Shell.EditorStateForAgent()), cancellationToken);
@@ -90,14 +90,14 @@ public sealed class IdeMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio) :
     public Task<StudioDebugState> GetStateAsync(int frame, int maxFrames, int maxLocals, CancellationToken cancellationToken) => OnUiAsync(() => Shell.DebugStateForAgentAsync(frame, maxFrames, maxLocals, cancellationToken), cancellationToken);
     public Task<IReadOnlyList<StudioVariable>> GetVariablesAsync(int reference, int start, int count, CancellationToken cancellationToken) => OnUiAsync(() => Shell.DebugVariablesForAgentAsync(reference, start, count, cancellationToken), cancellationToken);
     public Task<IReadOnlyList<StudioBreakpoint>> GetBreakpointsAsync(CancellationToken cancellationToken) => OnUiAsync(() => Task.FromResult(Shell.BreakpointsForAgent()), cancellationToken);
-    public Task<StudioBreakpoint> SetBreakpointAsync(StudioBreakpoint breakpoint, CancellationToken cancellationToken) => OnUiAsync(() => Shell.SetBreakpointForAgentAsync(breakpoint), cancellationToken);
+    public Task<BreakpointSet> SetBreakpointAsync(BreakpointChange change, CancellationToken cancellationToken) => OnUiAsync(() => Shell.SetBreakpointForAgentAsync(change), cancellationToken);
     public Task<bool> RemoveBreakpointAsync(string path, int line, CancellationToken cancellationToken) => OnUiAsync(() => Shell.RemoveBreakpointForAgentAsync(path, line), cancellationToken);
     public Task ContinueAsync(CancellationToken cancellationToken) => OnUiAsync(async () => { await Shell.ContinueForAgentAsync(); return true; }, cancellationToken);
     public Task StepAsync(DebugStepKind kind, CancellationToken cancellationToken) => OnUiAsync(async () => { await Shell.StepForAgentAsync(kind); return true; }, cancellationToken);
     public Task PauseAsync(CancellationToken cancellationToken) => OnUiAsync(async () => { await Shell.PauseForAgentAsync(); return true; }, cancellationToken);
-    public Task<bool> StopAsync(CancellationToken cancellationToken) => OnUiAsync(() => Shell.StopDebuggingForAgentAsync(), cancellationToken);
+    public Task<DebugStopOutcome> StopAsync(CancellationToken cancellationToken) => OnUiAsync(() => Shell.StopDebuggingForAgentAsync(), cancellationToken);
     public Task<StudioEvaluation> EvaluateAsync(string expression, int frame, CancellationToken cancellationToken) => OnUiAsync(() => Shell.EvaluateForAgentAsync(expression, frame, cancellationToken), cancellationToken);
-    public Task StartAsync(IProgress<StudioProgress> progress, CancellationToken cancellationToken) => OnUiAsync(async () => { await Shell.StartDebuggingForAgentAsync(progress, cancellationToken); return true; }, cancellationToken);
+    public Task StartAsync(bool saveDocuments, IProgress<StudioProgress> progress, CancellationToken cancellationToken) => OnUiAsync(async () => { await Shell.StartDebuggingForAgentAsync(saveDocuments, progress, cancellationToken); return true; }, cancellationToken);
     public Task WaitForStopAsync(TimeSpan wait, CancellationToken cancellationToken) => OnUiAsync(async () => { await Shell.WaitForDebugStopForAgentAsync(wait, cancellationToken); return true; }, cancellationToken);
 
     /// <summary>

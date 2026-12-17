@@ -24,6 +24,7 @@ public static class ReleaseNoteCatalog
             "An agent connected under Settings > Agents (MCP) can now read the Problems list, the tests and their results, your open documents with their unsaved edits, and the language service's references, implementations and hover text.",
             "It can rename across C# and XAML, which you accept in the change review, format a file, and set breakpoints, step and evaluate in the debugger. You see each of these where you would have done it yourself.",
             "Building and running tests is a new level, Build and test, which is off until you turn it on. Starting the program under the debugger needs Start programs.",
+            "An agent saves your unsaved edits only if you turn on Agents may save open documents. Until then it asks you to save, and leaves your own breakpoints as they are.",
         ]),
         new("Unreleased", "Faster ways through code",
         [
