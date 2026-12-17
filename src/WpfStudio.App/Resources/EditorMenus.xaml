@@ -3,6 +3,7 @@
   <MenuItem Header="Go to definition" c:Ui.Icon="Target" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.Definition}" InputGestureText="F12"/>
   <MenuItem Header="Go to implementation" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.Implementation}" InputGestureText="Ctrl+F12" IsEnabled="{Binding IsCSharp}"/>
   <MenuItem Header="Find references" c:Ui.Icon="Search" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.References}" InputGestureText="Shift+F12"/>
+  <MenuItem Header="Find callers" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.Callers}" InputGestureText="Ctrl+Alt+H" IsEnabled="{Binding IsCSharp}"/>
   <MenuItem Header="Switch view ⇄ view model" c:Ui.Icon="Swap" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.SwitchRelated}" InputGestureText="F7"/>
   <MenuItem Header="Open XAML designer" c:Ui.Icon="Layers" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.OpenDesigner}" IsEnabled="{Binding IsXaml}"/>
   <MenuItem Header="Quick fixes" InputGestureText="Ctrl+." ItemsSource="{Binding QuickFixes}" IsEnabled="{Binding HasItems, RelativeSource={RelativeSource Self}}">

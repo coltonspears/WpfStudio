@@ -135,6 +135,15 @@
           <MenuItem Header="Insert snippet…" c:Ui.Icon="Braces" Command="{Binding InsertSnippetCommand}" />
           <Separator />
           <MenuItem Header="Undo last workspace edit" Command="{Binding UndoWorkspaceEditCommand}" />
+          <Separator />
+          <MenuItem Header="Go to line…" c:Ui.Icon="ArrowRight" Command="{Binding GoToLineCommand}" InputGestureText="Ctrl+G" />
+          <MenuItem Header="Replace in files…" c:Ui.Icon="Swap" Command="{Binding ReplaceInFilesCommand}" InputGestureText="Ctrl+Shift+H" />
+          <Separator />
+          <MenuItem Header="Toggle bookmark" c:Ui.Icon="Pin" Command="{Binding ToggleBookmarkCommand}" InputGestureText="Ctrl+F2" />
+          <MenuItem Header="Next bookmark" Command="{Binding NextBookmarkCommand}" InputGestureText="F8" />
+          <MenuItem Header="Previous bookmark" Command="{Binding PreviousBookmarkCommand}" InputGestureText="Shift+F8" />
+          <MenuItem Header="Show bookmarks" Command="{Binding ShowBookmarksCommand}" />
+          <MenuItem Header="Clear all bookmarks" Command="{Binding ClearBookmarksCommand}" />
         </MenuItem>
         <MenuItem Header="_View">
           <MenuItem Header="Command palette…" c:Ui.Icon="Command" Command="{Binding CommandPaletteCommand}" InputGestureText="Ctrl+Shift+P" />
@@ -200,6 +209,9 @@
           <MenuItem Header="Use explicit type…" Command="{Binding RefactorCommand}" CommandParameter="UseExplicitType" />
           <Separator />
           <MenuItem Header="Format document" c:Ui.Icon="Braces" Command="{Binding FormatCommand}" InputGestureText="Ctrl+Shift+F" />
+          <Separator />
+          <MenuItem Header="Find callers" Command="{Binding FindCallersCommand}" InputGestureText="Ctrl+Alt+H" ToolTip="Calls to the method, property, constructor or event at the caret, listed in Search results" />
+          <MenuItem Header="Find calls from here" Command="{Binding FindCallsFromHereCommand}" ToolTip="What the member at the caret calls, listed in Search results" />
         </MenuItem>
         <MenuItem Header="_WPF">
           <MenuItem Header="New WPF item…" c:Ui.Icon="NewFile" Command="{Binding NewWpfItemCommand}" InputGestureText="Ctrl+Shift+N" />

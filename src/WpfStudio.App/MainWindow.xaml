@@ -50,6 +50,12 @@
     <KeyBinding Key="OemMinus" Modifiers="Control" Command="{Binding NavigateBackCommand}" />
     <KeyBinding Key="OemMinus" Modifiers="Control+Shift" Command="{Binding NavigateForwardCommand}" />
     <KeyBinding Key="E" Modifiers="Control" Command="{Binding ShowRecentFilesCommand}" />
+    <KeyBinding Key="G" Modifiers="Control" Command="{Binding GoToLineCommand}" />
+    <KeyBinding Key="H" Modifiers="Control+Shift" Command="{Binding ReplaceInFilesCommand}" />
+    <KeyBinding Key="F2" Modifiers="Control" Command="{Binding ToggleBookmarkCommand}" />
+    <KeyBinding Key="F8" Command="{Binding NextBookmarkCommand}" />
+    <KeyBinding Key="F8" Modifiers="Shift" Command="{Binding PreviousBookmarkCommand}" />
+    <KeyBinding Key="H" Modifiers="Control+Alt" Command="{Binding FindCallersCommand}" />
     <KeyBinding Key="Oem5" Modifiers="Alt" Command="{Binding ShowFileStructureCommand}" />
     <KeyBinding Key="Back" Modifiers="Control+Shift" Command="{Binding LastEditCommand}" />
     <KeyBinding Key="H" Modifiers="Alt+Shift" Command="{Binding LocalHistoryForFileCommand}" />

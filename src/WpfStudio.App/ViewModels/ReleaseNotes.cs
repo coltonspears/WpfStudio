@@ -91,6 +91,14 @@ public static class ReleaseNoteCatalog
             "In these traces the time a thread spent on a processor and the time it waited are both measured. Code outside .NET is shown by its module, as [native code in clr.dll].",
             "Settings > Agents (MCP) shows the setup text for Cursor and VS Code as it should be pasted, instead of escaped characters.",
         ]),
+        new("Unreleased", "Go to line, replace in files, bookmarks and callers",
+        [
+            "Ctrl+G goes to a line, line:column, or a number of lines up or down, and shows each line as you type its number. Escape puts the caret back.",
+            "Find in workspace searches files in parallel and shows matches as they are found, marks every match on a line, and can be narrowed to the project, the folder or the open files, or by file patterns such as *.xaml.",
+            "Ctrl+Shift+H replaces across the listed matches, all of them, one line or one file, after showing every change for review. Generated files are left alone, and a file changed since the search is skipped.",
+            "Ctrl+F2 bookmarks a line, F8 and Shift+F8 go to the next and previous bookmark, and the Task List has a Bookmarks tab. Bookmarks follow edits and are kept with the workspace.",
+            "Ctrl+Alt+H lists the calls to the C# method, property, constructor or event at the caret, including calls through interfaces and base classes. From a call, the same key goes one caller further up, and a trail above the list leads back.",
+        ]),
         new("Unreleased", "Performance profiler, and tools for coding agents",
         [
             "Tools > Performance profiler records a running .NET application, or starts one to capture its startup, and shows where the time went. The process is not paused, and recordings are standard .nettrace files.",

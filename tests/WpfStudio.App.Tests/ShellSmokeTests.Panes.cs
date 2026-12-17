@@ -2,7 +2,6 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
-using System.Windows.Input;
 using AvalonDock;
 using AvalonDock.Layout;
 using CommunityToolkit.Mvvm.Input;
@@ -118,10 +117,11 @@ public sealed partial class ShellSmokeTests
         node.IsSelected = true; await Idle();
         Assert.Same(node, shell.Explorer.SelectedNode);
 
-        var search = (TextBox)window.FindName("SearchBox");
+        // An editable box with the workspace's earlier searches; focusing it puts the caret in its text.
+        var search = (ComboBox)window.FindName("SearchBox");
         shell.FindInWorkspaceCommand.Execute(null); await Idle();
         Assert.True(search.IsVisible);
-        Assert.Same(search, FocusManager.GetFocusedElement(FocusManager.GetFocusScope(search)));
+        Assert.True(search.IsKeyboardFocusWithin);
         Assert.False(shell.IsSearchFocusRequested);
     }
 
