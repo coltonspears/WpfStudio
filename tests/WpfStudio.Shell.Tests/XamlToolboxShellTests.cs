@@ -44,8 +44,11 @@ public sealed class XamlToolboxShellTests
         // Without an editor on screen there is no snippet session: the first value is selected to type over.
         Assert.Equal("Vertical", editor.State.Content.Substring(editor.SelectionStart, editor.SelectionLength));
 
-        // The entry used last leads the list the next time, and the list is kept for the user.
+        // The entry used last leads the list the next time, and the list is kept for the user. The caret was left in the new
+        // element's tag, where no element can go and the palette does not open: it moves to the empty line inside the element.
+        editor.State.CaretOffset = editor.State.Content.IndexOf("            \r\n        </StackPanel>", StringComparison.Ordinal) + 12;
         await test.Shell.InsertControlCommand.ExecuteAsync(null);
+        Assert.True(palette.IsOpen);
         Assert.Equal(XamlToolboxSearch.RecentGroup, palette.Rows[0].Group);
         Assert.Equal("StackPanel", palette.Rows[0].Control.Id);
         palette.CloseCommand.Execute(null);
