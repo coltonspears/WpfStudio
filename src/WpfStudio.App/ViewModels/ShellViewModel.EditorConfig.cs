@@ -47,6 +47,7 @@ public sealed partial class ShellViewModel
         {
             editor.EditorConfig = _editorConfig.Resolve(editor.State.Path);
             editor.CleanupRequested += () => _ = GuardAsync(() => CleanupDocumentAsync(editor));
+            AttachMemberRefactorings(editor);
         }
     }
 

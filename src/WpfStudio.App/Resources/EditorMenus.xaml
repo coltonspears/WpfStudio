@@ -43,6 +43,11 @@
    <MenuItem Header="Organize usings…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.OrganizeUsings}"/>
    <MenuItem Header="Use var…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.UseVar}"/>
    <MenuItem Header="Use explicit type…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.UseExplicitType}"/>
+   <MenuItem Header="Change signature…" Command="{Binding MemberRefactoringCommand}" CommandParameter="ChangeSignature" InputGestureText="Ctrl+F6" IsEnabled="{Binding IsCSharp, Mode=OneWay}" ToolTip="Reorder, rename, remove or add parameters, and fix every call"/>
+   <MenuItem Header="Introduce parameter…" Command="{Binding MemberRefactoringCommand}" CommandParameter="IntroduceParameter" IsEnabled="{Binding IsCSharp, Mode=OneWay}" ToolTip="Make the selected expression a parameter that every call passes"/>
+   <MenuItem Header="Use expression body" Command="{Binding MemberRefactoringCommand}" CommandParameter="ExpressionBody" IsEnabled="{Binding IsCSharp, Mode=OneWay}"/>
+   <MenuItem Header="Use block body" Command="{Binding MemberRefactoringCommand}" CommandParameter="BlockBody" IsEnabled="{Binding IsCSharp, Mode=OneWay}"/>
+   <MenuItem Header="Invert if" Command="{Binding MemberRefactoringCommand}" CommandParameter="InvertIf" IsEnabled="{Binding IsCSharp, Mode=OneWay}"/>
    <MenuItem Header="Move to resource…" Command="{Binding MoveToResourceCommand}" IsEnabled="{Binding CanMoveToResource, Mode=OneWay}" ToolTip="Move the string at the caret to a .resx and use the generated property"/>
    <Separator/><MenuItem Header="Format document" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.Format}" InputGestureText="Ctrl+Shift+F"/>
    <MenuItem Header="Code cleanup" Command="{Binding CleanupCommand}" InputGestureText="Ctrl+K, Ctrl+E"/>

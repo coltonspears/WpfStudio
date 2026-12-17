@@ -141,6 +141,11 @@ public sealed partial class ShellViewModel
         yield return Command("Code", "Navigate back", NavigateBackCommand, shortcut: "Ctrl+-", icon: "ArrowLeft");
         yield return Command("Code", "Navigate forward", NavigateForwardCommand, shortcut: "Ctrl+Shift+-", icon: "ArrowRight");
         yield return Command("Code", "Rename symbol…", RenameSymbolCommand, shortcut: "F2");
+        yield return Command("Code", "Change signature…", ChangeSignatureCommand, shortcut: "Ctrl+F6", detail: "Reorder, rename, remove or add parameters, and fix every call");
+        yield return Command("Code", "Use expression body", MemberRefactoringCommand, WpfStudio.Contracts.MemberRefactoringKinds.ExpressionBody, detail: "Turn the member or accessor at the caret into => form");
+        yield return Command("Code", "Use block body", MemberRefactoringCommand, WpfStudio.Contracts.MemberRefactoringKinds.BlockBody, detail: "Turn the => member or accessor at the caret into a { } body");
+        yield return Command("Code", "Introduce parameter…", MemberRefactoringCommand, WpfStudio.Contracts.MemberRefactoringKinds.IntroduceParameter, detail: "Make the selected expression a parameter that every call passes");
+        yield return Command("Code", "Invert if", MemberRefactoringCommand, WpfStudio.Contracts.MemberRefactoringKinds.InvertIf, detail: "Negate the condition of the if at the caret and swap its branches");
         yield return Command("Code", "Format document", FormatCommand, icon: "Braces");
         yield return Command("Code", "Code cleanup", CleanupActiveDocumentCommand, shortcut: "Ctrl+K, Ctrl+E", icon: "Braces", detail: "The cleanup profile from Settings, on this document");
         yield return Command("Code", "Code cleanup of this project…", CleanupProjectCommand, icon: "Braces", detail: "Every C# file of the active document's project, through the change review");
