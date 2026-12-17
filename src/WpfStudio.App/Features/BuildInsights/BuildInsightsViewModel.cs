@@ -55,9 +55,9 @@ public sealed record BuildInsightTimingRow(BuildInsightTiming Timing, double Sha
 public sealed record BuildInsightChangeRow(BuildInsightChange Change)
 {
     public string Name => Change.Name;
-    public string BeforeText => BuildInsightFormat.Duration(Change.Before);
-    public string NowText => BuildInsightFormat.Duration(Change.Now);
-    public string ChangeText => BuildInsightFormat.Change(Change.Difference);
+    public string BeforeText => BuildInsightFormat.Duration(Change.Before, Change.BeforeAtMost);
+    public string NowText => BuildInsightFormat.Duration(Change.Now, Change.NowAtMost);
+    public string ChangeText => BuildInsightFormat.Change(Change);
     public bool IsSlower => Change.Difference > TimeSpan.Zero;
 }
 

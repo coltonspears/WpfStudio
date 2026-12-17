@@ -14,12 +14,17 @@ namespace WpfStudio.Core.Build.Insights;
 public sealed class BuildInsightHistory(string directory)
 {
     public const int Limit = 20;
-    /// <summary>Targets and tasks kept per stored run; the slowest ones, which are all a comparison looks at.</summary>
+    /// <summary>
+    /// Targets and tasks kept per stored run: the slowest ones, with the time under which the rest were dropped. A
+    /// comparison cuts both runs to this many, so a report compares the same right after its build and from history.
+    /// </summary>
     public const int StoredTimings = 60;
+    /// <summary>1: runs say where their lists were cut. Files without a version were written before that.</summary>
+    private const int FormatVersion = 1;
 
     private static readonly JsonSerializerOptions Json = new() { Converters = { new JsonStringEnumConverter() }, WriteIndented = false };
 
-    private sealed record Stored(string Workspace, IReadOnlyList<BuildInsightReport> Runs);
+    private sealed record Stored(string Workspace, IReadOnlyList<BuildInsightReport> Runs, int Version = 0);
 
     /// <summary>The file of <paramref name="workspace"/>: named by a hash of its full path, so any path makes a valid file name.</summary>
     public string FileFor(string workspace)
@@ -37,7 +42,7 @@ public sealed class BuildInsightHistory(string directory)
             await using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.Asynchronous);
             var stored = await JsonSerializer.DeserializeAsync<Stored>(stream, Json, cancellationToken).ConfigureAwait(false);
             return stored is { Runs: { } runs } && string.Equals(stored.Workspace, Path.GetFullPath(workspace), StringComparison.OrdinalIgnoreCase)
-                ? [.. runs.Where(run => run is { Projects: not null, Targets: not null, Tasks: not null }).Take(Limit)] : [];
+                ? [.. runs.Where(run => run is { Projects: not null, Targets: not null, Tasks: not null }).Take(Limit).Select(run => stored.Version < FormatVersion ? Unmarked(run) : run)] : [];
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or NotSupportedException) { return []; }
     }
@@ -48,7 +53,7 @@ public sealed class BuildInsightHistory(string directory)
         var workspace = Path.GetFullPath(report.Workspace);
         var runs = (IReadOnlyList<BuildInsightReport>)[Trim(report), .. (await LoadAsync(workspace, cancellationToken).ConfigureAwait(false)).Take(Limit - 1)];
         Directory.CreateDirectory(directory);
-        await AtomicFile.WriteAsync(FileFor(workspace), JsonSerializer.SerializeToUtf8Bytes(new Stored(workspace, runs), Json), cancellationToken).ConfigureAwait(false);
+        await AtomicFile.WriteAsync(FileFor(workspace), JsonSerializer.SerializeToUtf8Bytes(new Stored(workspace, runs, FormatVersion), Json), cancellationToken).ConfigureAwait(false);
         return runs;
     }
 
@@ -63,9 +68,20 @@ public sealed class BuildInsightHistory(string directory)
             && string.Equals(run.ScopeKey, current.ScopeKey, StringComparison.Ordinal)
             && string.Equals(run.Configuration, current.Configuration, StringComparison.OrdinalIgnoreCase) && run.Operation == current.Operation);
 
-    private static BuildInsightReport Trim(BuildInsightReport report) => report with
+    private static BuildInsightReport Trim(BuildInsightReport report)
     {
-        Targets = [.. report.Targets.Take(StoredTimings)],
-        Tasks = [.. report.Tasks.Take(StoredTimings)],
+        var (targets, targetsCut) = BuildInsightTimings.Keep(report.Targets, StoredTimings, report.TargetsCutAt);
+        var (tasks, tasksCut) = BuildInsightTimings.Keep(report.Tasks, StoredTimings, report.TasksCutAt);
+        return report with { Targets = targets, TargetsCutAt = targetsCut, Tasks = tasks, TasksCutAt = tasksCut };
+    }
+
+    /// <summary>
+    /// A run stored before cuts were recorded: a full list of <see cref="StoredTimings"/> may have been cut there, and
+    /// anything dropped took at most its last (fastest) entry's time.
+    /// </summary>
+    private static BuildInsightReport Unmarked(BuildInsightReport run) => run with
+    {
+        TargetsCutAt = run.TargetsCutAt ?? (run.Targets.Count >= StoredTimings ? run.Targets.Min(timing => timing.Time) : null),
+        TasksCutAt = run.TasksCutAt ?? (run.Tasks.Count >= StoredTimings ? run.Tasks.Min(timing => timing.Time) : null),
     };
 }

@@ -43,7 +43,9 @@ public sealed record BuildInsightProject(string Path, TimeSpan Time, int Calls, 
 /// What one timed build measured. <paramref name="Scope"/> and <paramref name="Configuration"/> say what was built, and
 /// with <paramref name="Operation"/> and <paramref name="ScopeKey"/> (which projects were loaded, see
 /// <see cref="BuildInsightScopeKey"/>) they decide which earlier run it is compared with; a run without a key (stored
-/// before there was one) is compared with none. <paramref name="HasTimings"/> is
+/// before there was one) is compared with none. <paramref name="TargetsCutAt"/> and <paramref name="TasksCutAt"/> are set
+/// when only the slowest targets or tasks are listed: a name not listed took at most that time (see
+/// <see cref="BuildInsightTimings"/>); without them the lists are complete. <paramref name="HasTimings"/> is
 /// false when MSBuild wrote no performance summary (a cancelled or broken-off build): the projects and diagnostics seen
 /// until then are still listed, without times.
 /// </summary>
@@ -51,7 +53,7 @@ public sealed record BuildInsightReport(
     string Workspace, string Scope, string Configuration, string Operation, DateTimeOffset StartedAt, TimeSpan Total,
     BuildInsightOutcome Outcome, bool HasTimings, TimeSpan? Restore,
     IReadOnlyList<BuildInsightProject> Projects, IReadOnlyList<BuildInsightTiming> Targets, IReadOnlyList<BuildInsightTiming> Tasks,
-    int Warnings, int Errors, string? ScopeKey = null)
+    int Warnings, int Errors, string? ScopeKey = null, TimeSpan? TargetsCutAt = null, TimeSpan? TasksCutAt = null)
 {
     [JsonIgnore] public int BuiltCount => Projects.Count(project => project.State == BuildInsightProjectState.Built);
     [JsonIgnore] public int UpToDateCount => Projects.Count(project => project.State == BuildInsightProjectState.UpToDate);
@@ -75,10 +77,18 @@ public sealed record BuildInsightRun(string Workspace, string Scope, string Conf
 /// <summary>One plain statement about a build, with the number behind it and, where one is well established, one safe suggestion.</summary>
 public sealed record BuildInsightFinding(string Rule, string Text, string? Suggestion = null);
 
-/// <summary>How the time of a project or target changed from one run to the next.</summary>
-public sealed record BuildInsightChange(string Name, TimeSpan Before, TimeSpan Now)
+/// <summary>
+/// How the time of a project or target changed from one run to the next. When a run's list was cut and no longer holds
+/// the name, its time is only known to be at most the cut's: <paramref name="BeforeAtMost"/> or <paramref name="NowAtMost"/>
+/// says so, and <see cref="Before"/> or <see cref="Now"/> holds that bound.
+/// </summary>
+public sealed record BuildInsightChange(string Name, TimeSpan Before, TimeSpan Now, bool BeforeAtMost = false, bool NowAtMost = false)
 {
-    public TimeSpan Difference => Now - Before;
+    /// <summary>The change; with a bound on one side, the least it can be (zero when even its direction is unknown).</summary>
+    public TimeSpan Difference => BeforeAtMost ? Max(Now - Before, TimeSpan.Zero) : NowAtMost ? Min(Now - Before, TimeSpan.Zero) : Now - Before;
+
+    private static TimeSpan Max(TimeSpan a, TimeSpan b) => a > b ? a : b;
+    private static TimeSpan Min(TimeSpan a, TimeSpan b) => a < b ? a : b;
 }
 
 /// <summary>A timed build next to the previous timed build of the same scope, configuration and operation.</summary>

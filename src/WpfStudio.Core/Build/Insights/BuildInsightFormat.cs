@@ -20,6 +20,13 @@ public static class BuildInsightFormat
     public static string Change(TimeSpan difference, IFormatProvider? culture = null) =>
         (difference >= TimeSpan.Zero ? "+" : "") + Duration(difference, culture);
 
+    /// <summary>A time that may be only a bound: "≤ 90 ms" for a name a cut list no longer holds.</summary>
+    public static string Duration(TimeSpan time, bool atMost, IFormatProvider? culture = null) => (atMost ? "≤ " : "") + Duration(time, culture);
+
+    /// <summary>A change, with "or more" when one side is only a bound and the change shown is the least it can be.</summary>
+    public static string Change(BuildInsightChange change, IFormatProvider? culture = null) =>
+        Change(change.Difference, culture) + (change.BeforeAtMost || change.NowAtMost ? " or more" : "");
+
     /// <summary>"64%", rounded; a share below one percent that is not zero reads "&lt;1%".</summary>
     public static string Percent(double share, IFormatProvider? culture = null) =>
         share > 0 && share < 0.005 ? "<1%" : string.Format(culture ?? CultureInfo.CurrentCulture, "{0:0}%", share * 100);

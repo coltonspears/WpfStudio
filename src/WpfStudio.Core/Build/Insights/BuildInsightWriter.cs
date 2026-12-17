@@ -71,7 +71,7 @@ public static class BuildInsightWriter
             foreach (var (title, changes) in new[] { ("Projects", comparison.Projects), ("Targets", comparison.Targets) })
                 if (changes.Count > 0)
                     Table(text, title + " that changed most", ["Name", "Then", "Now", "Change"],
-                        changes.Select(change => new[] { change.Name, Time(change.Before), Time(change.Now), BuildInsightFormat.Change(change.Difference, culture) }));
+                        changes.Select(change => new[] { change.Name, BuildInsightFormat.Duration(change.Before, change.BeforeAtMost, culture), BuildInsightFormat.Duration(change.Now, change.NowAtMost, culture), BuildInsightFormat.Change(change, culture) }));
         }
         return text.ToString().TrimEnd() + Environment.NewLine;
     }

@@ -56,8 +56,8 @@ public static partial class BuildInsightLogReader
             return new BuildInsightProject(path, time.Time, time.Calls, warnings, errors, state, references);
         }).OrderByDescending(project => project.Time).ToArray();
 
-        var targets = Merge(summary?.Targets);
-        var tasks = Merge(summary?.Tasks);
+        var (targets, targetsCut) = BuildInsightTimings.Keep(Merge(summary?.Targets), MaxTimings, null);
+        var (tasks, tasksCut) = BuildInsightTimings.Keep(Merge(summary?.Tasks), MaxTimings, null);
         var restore = summary?.RestorePhase ?? targets.FirstOrDefault(target => target.Name == "Restore")?.Time;
         var outcome = run.Cancelled ? BuildInsightOutcome.Cancelled
             : trailer.Succeeded is { } succeeded ? (succeeded ? BuildInsightOutcome.Succeeded : BuildInsightOutcome.Failed)
@@ -65,13 +65,13 @@ public static partial class BuildInsightLogReader
             : summary is not null ? (body.Errors.Count > 0 ? BuildInsightOutcome.Failed : BuildInsightOutcome.Succeeded)
             : BuildInsightOutcome.Unfinished;
         return new BuildInsightReport(run.Workspace, run.Scope, run.Configuration, run.Operation, run.StartedAt, trailer.Elapsed ?? run.Measured,
-            outcome, summary is not null, restore, projects, targets, tasks, body.Warnings.Count, body.Errors.Count, run.ScopeKey);
+            outcome, summary is not null, restore, projects, targets, tasks, body.Warnings.Count, body.Errors.Count, run.ScopeKey, targetsCut, tasksCut);
     }
 
     private static BuildInsightTiming[] Merge(IReadOnlyList<Row>? rows) => rows is null ? [] :
         [.. rows.GroupBy(row => row.Name, StringComparer.Ordinal)
             .Select(group => new BuildInsightTiming(group.Key, TimeSpan.FromTicks(group.Sum(row => row.Time.Ticks)), group.Sum(row => row.Calls)))
-            .OrderByDescending(timing => timing.Time).ThenBy(timing => timing.Name, StringComparer.Ordinal).Take(MaxTimings)];
+            .OrderByDescending(timing => timing.Time).ThenBy(timing => timing.Name, StringComparer.Ordinal)];
 
     /// <summary>A file MSBuild builds as a project: a project file, not a solution or the metaproject made from one.</summary>
     private static bool IsProject(string path) =>
