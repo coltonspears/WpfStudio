@@ -4,9 +4,10 @@ namespace WpfStudio.Workspace;
 
 /// <summary>
 /// A type a C# file declares, as the navigation bar lists it. <paramref name="Depth"/> is how deeply it is nested in other types,
-/// and <paramref name="FullName"/> names it with those types, as the members of its file name their container.
+/// and <paramref name="FullName"/> names it with those types, as the members of its file name their container. <paramref name="Namespace"/>
+/// tells apart types of one name in different namespaces of the file.
 /// </summary>
-public sealed record NavigationType(string Name, string Kind, string FullName, int Depth, int Start, int End, int Line, int Column)
+public sealed record NavigationType(string Name, string Kind, string FullName, int Depth, int Start, int End, int Line, int Column, string? Namespace = null)
 {
     /// <summary>Stands for a program's top-level statements, whose members are the local functions among them.</summary>
     public bool IsTopLevel => Kind == NavigationBar.TopLevelKind;
@@ -41,7 +42,7 @@ public static class NavigationBar
             if (!IsTypeKind(entry.Kind)) continue;
             var simple = SimpleName(entry.Name);
             types.Add(new(entry.Name, entry.Kind, entry.Kind == TopLevelKind ? "" : entry.Container is null ? simple : entry.Container + "." + simple,
-                entry.Container is null ? 0 : entry.Container.Count(c => c == '.') + 1, entry.Start, entry.End, entry.Line, entry.Column));
+                entry.Container is null ? 0 : entry.Container.Count(c => c == '.') + 1, entry.Start, entry.End, entry.Line, entry.Column, entry.Namespace));
         }
         return types;
     }
@@ -63,7 +64,7 @@ public static class NavigationBar
     {
         if (type is null || type.Kind is "Delegate") return [];
         string? owner = type.IsTopLevel ? null : type.FullName;
-        var members = outline.Where(entry => !IsTypeKind(entry.Kind) && entry.Container == owner)
+        var members = outline.Where(entry => !IsTypeKind(entry.Kind) && entry.Container == owner && (type.IsTopLevel || entry.Namespace == type.Namespace))
             .Select(entry => new NavigationMember(entry.Name, entry.Kind, entry.Type, entry.Start, entry.End, entry.Line, entry.Column));
         return Order(members, byName);
     }
