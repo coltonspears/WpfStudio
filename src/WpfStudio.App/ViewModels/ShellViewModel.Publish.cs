@@ -95,7 +95,8 @@ public sealed partial class ShellViewModel : IPublishHost
 
     async Task<BuildResult?> IPublishHost.PublishAsync(PublishRunRequest request, CancellationToken cancel)
     {
-        if (Workspace is null || WorkspaceLifecycle.TryEnter(cancel) is not { } lease) { Status = "Wait for the current workspace operation to finish, then publish"; return null; }
+        if (Workspace is null) { Status = "Open a solution or project to publish it"; return null; }
+        if (WorkspaceLifecycle.TryEnter(cancel) is not { } lease) { Status = "Wait for the current workspace operation to finish, then publish"; return null; }
         try
         {
             if (!await DocumentSessions.SaveAllDocumentsAsync()) return null;

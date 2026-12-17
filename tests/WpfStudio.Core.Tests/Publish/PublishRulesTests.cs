@@ -167,6 +167,9 @@ public sealed class PublishRulesTests
             PublishPaths.Resolve("bin\\$(Configuration)\\$(TargetFramework)/$(RuntimeIdentifier)\\publish\\", project, settings));
         var elsewhere = Path.Combine(Root, "Out Folder");
         Assert.Equal(elsewhere, PublishPaths.Resolve(elsewhere + Path.DirectorySeparatorChar, project));
+        Assert.Null(PublishRules.OutputFolderProblem("bin\\$(Configuration)\\$(RuntimeIdentifier)\\", project, settings));
+        Assert.NotNull(PublishRules.OutputFolderProblem("bin\\$(Configuration)\\", project));
+        Assert.Null(PublishRules.OutputFolderProblem("$(MSBuildThisFileDirectory)..\\..\\bin\\ship\\", project, settings, Path.Combine(project, "Properties", "PublishProfiles")));
         var root = Path.GetPathRoot(Root)!;
         Assert.Equal(root, PublishPaths.Trim(root));
     }

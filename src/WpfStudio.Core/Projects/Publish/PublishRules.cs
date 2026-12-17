@@ -75,7 +75,7 @@ public static class PublishRules
     }
 
     /// <summary>Everything that keeps these settings from being published, each with the control it is about. Empty when they can be.</summary>
-    public static IReadOnlyList<PublishProblem> Check(PublishSettings settings, PublishProjectFacts facts)
+    public static IReadOnlyList<PublishProblem> Check(PublishSettings settings, PublishProjectFacts facts, string? profileDirectory = null)
     {
         var problems = new List<PublishProblem>();
         void Add(PublishField field, string reason) => problems.Add(new(field, reason));
@@ -95,17 +95,18 @@ public static class PublishRules
             (PublishField.Trim, settings.Trimmed), (PublishField.NativeLibraries, settings.IncludeNativeLibraries),
         })
             if (on && Unavailable(field, settings, facts) is { } reason) Add(field, reason);
-        if (OutputFolderProblem(settings.OutputFolder, facts.ProjectDirectory) is { } folder) Add(PublishField.OutputFolder, folder);
+        if (OutputFolderProblem(settings.OutputFolder, facts.ProjectDirectory, settings, profileDirectory) is { } folder) Add(PublishField.OutputFolder, folder);
         return problems;
     }
 
-    /// <summary>Null when <paramref name="folder"/> can receive the output, otherwise why not.</summary>
-    public static string? OutputFolderProblem(string folder, string projectDirectory)
+    /// <summary>Null when <paramref name="folder"/> can receive the output, otherwise why not. <paramref name="settings"/> and
+    /// <paramref name="profileDirectory"/> fill in the MSBuild properties a profile's folder may use.</summary>
+    public static string? OutputFolderProblem(string folder, string projectDirectory, PublishSettings? settings = null, string? profileDirectory = null)
     {
         if (string.IsNullOrWhiteSpace(folder)) return "Choose an output folder";
         if (folder.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || folder.Contains('"', StringComparison.Ordinal)) return "The output folder holds characters a path cannot have";
         string full;
-        try { full = PublishPaths.Resolve(folder, projectDirectory); }
+        try { full = PublishPaths.Resolve(folder, projectDirectory, settings, profileDirectory); }
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return "The output folder is not a valid path"; }
         if (full.Contains("$(", StringComparison.Ordinal)) return "The output folder uses an MSBuild property this dialog cannot work out: write the folder in full";
         if (PublishPaths.Same(full, projectDirectory)) return "Publishing into the project folder would mix the output with your sources: choose a folder under it, such as bin\\publish";

@@ -50,10 +50,6 @@ public static partial class PublishPaths
         return child.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary><paramref name="path"/> relative to <paramref name="folder"/> when it is inside it, otherwise the full path.</summary>
-    public static string Display(string path, string folder) =>
-        IsInside(path, folder) && !Same(path, folder) ? Path.GetRelativePath(folder, path) + Path.DirectorySeparatorChar : Trim(path) + (Path.GetPathRoot(path) == Trim(path) ? "" : Path.DirectorySeparatorChar.ToString());
-
     [GeneratedRegex(@"\$\(([A-Za-z_][A-Za-z0-9_\-]*)\)")]
     private static partial Regex Property();
 }

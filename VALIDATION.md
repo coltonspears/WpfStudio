@@ -521,6 +521,24 @@ Not validated:
 - Applying a change to a real project and building it afterwards, and the run toolbar picking up changed launch profiles.
 - Publish in the terminal, the SDK and reference-assembly discovery (`dotnet --list-sdks` and the Reference Assemblies folder) and the startup-object search.
 
+## Publish and publish profiles (2026-12-17)
+
+Written in a Linux container with .NET SDK 10.0.405, building with `-p:EnableWindowsTargeting=true`. No WPF code ran, no window was opened, and no real `dotnet publish` ran: every test that publishes uses a fake runner.
+
+| Check | Result |
+| --- | --- |
+| `WpfStudio.Core`, `WpfStudio.Workspace`, `WpfStudio.App`, `WpfStudio.Core.Tests` and `WpfStudio.Shell.Tests` build | 0 warnings, 0 errors |
+| Core: `PublishRulesTests`, `PublishCommandLineTests`, `PublishProfilesTests`, `PublishFolderSafetyTests`, `PublishSummaryTests` (every refused combination with its control, single file picking win-x64, WPF and Windows Forms trimming, .NET Framework limits, arguments with and without a profile, quoting of paths with spaces, a Visual Studio folder profile written back with a comment, an unknown element, the declaration, CRLF and the byte order mark kept, LF kept, new profiles read back, unsupported publish methods, each delete-first refusal: project folder, a folder holding it, a drive root, the user's profile, `.git`, links, files no publish wrote; deleting only confirmed files and stopping when the folder changed) | 58 passed |
+| Shell: `PublishViewModelTests` (12 cases against a fake host and runner: single file picks a runtime, a WPF project cannot be trimmed, the command shown is the one run, a profile used and saved back, Save as, an unsupported profile, a failed publish with its errors and Show in Problems, no publish while a build runs, delete-first listing and waiting, refusing, and keeping the files) | Builds. Also ran on Linux by compiling the same file against the built `WpfStudio.dll` in a scratch net10.0 test project: 12 passed. Not run in `WpfStudio.Shell.Tests` itself, which needs Windows |
+
+Checked by reading: every style, brush, converter and glyph the overlay uses exists in `StudioTheme.xaml` and `Glyph.cs`; every binding names a public member of `PublishViewModel`, with read-only values bound one way; the overlay host in `MainWindow.xaml` is built only when first opened, like its neighbours; the busy bar is created only while publishing.
+
+Not validated:
+- Any of it on Windows: the overlay's layout, its combo boxes and checks, Escape, the busy bar, and Open folder.
+- A real `dotnet publish` of a WPF project from the dialog: framework-dependent, self-contained, single file with compression, ReadyToRun, a Visual Studio-written profile, and Cancel part-way.
+- Visual Studio opening a profile saved here, and the SDK honouring a profile's runtime and self-contained settings with `-p:PublishProfile=`.
+- Delete-first against a real earlier publish, a junction inside the folder, and a folder on another drive.
+
 ## Versions, releases and Check for updates (2026-11-23)
 
 WpfStudio has a version, `Version.props` (0.1.0 to start), which every project under `src/` takes and **Help > About** shows. Three workflows were added: **CI** builds and tests every pull request on `windows-latest`; **Version** raises the version each time a pull request merges into `main` (patch, or minor or major by label); **Release**, run by hand, publishes both portable packages and their SHA-256 hashes as a GitHub release. **Help > Check for updates** opens a new **Updates** page of the About overlay, which offers the newest release, downloads and verifies it, closes WpfStudio after asking about unsaved work, and lets the downloaded package replace the installed files and start it again; a failure undoes every change. See [Versions, releases and updates](docs/releasing.md).

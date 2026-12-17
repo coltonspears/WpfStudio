@@ -115,8 +115,16 @@ public sealed partial class PublishViewModel : ObservableObject
     /// <summary>The settings as they stand, made valid; null until a project is loaded.</summary>
     public PublishSettings? Settings => _current;
     /// <summary>The arguments Publish runs now: the command line shown is made from these.</summary>
-    public IReadOnlyList<string> Arguments => _facts is { } facts && _current is { } current && _baseline is { } baseline
-        ? PublishCommandLine.Arguments(facts, current, baseline, ProfileFile?.Name, ProfileFile?.Directory) : [];
+    public IReadOnlyList<string> Arguments
+    {
+        get
+        {
+            if (_facts is not { } facts || _current is not { } current || _baseline is not { } baseline) return [];
+            try { return PublishCommandLine.Arguments(facts, current, baseline, ProfileFile?.Name, ProfileFile?.Directory); }
+            // A folder that is not a path yet, while it is being typed; the folder's problem says so.
+            catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return []; }
+        }
+    }
 
     private PublishProfileFile? ProfileFile => SelectedProfile?.File;
     public bool IsSelfContained => Deployment == SelfContainedText;
@@ -143,7 +151,7 @@ public sealed partial class PublishViewModel : ObservableObject
     public string FolderHint => _facts is null ? "" : "Relative to the project folder. Without a profile, the default is " + PublishSettings.DefaultOutputFolder(Configuration, TargetFramework, Runtime?.Id ?? "") + ".";
 
     private string? Unavailable(PublishField field) => _facts is { } facts && _current is { } current ? PublishRules.Unavailable(field, current, facts) : null;
-    private IReadOnlyList<PublishProblem> Problems => _facts is { } facts && _current is { } current ? PublishRules.Check(current, facts) : [];
+    private IReadOnlyList<PublishProblem> Problems => _facts is { } facts && _current is { } current ? PublishRules.Check(current, facts, ProfileFile?.Directory) : [];
     private string Problem(PublishField field) => string.Join(" ", Problems.Where(problem => problem.Field == field).Select(problem => problem.Reason));
 
     /// <summary>Opens the dialog for <paramref name="projectPath"/>, else the startup project, else the first that builds a program.</summary>
@@ -471,7 +479,9 @@ public sealed partial class PublishViewModel : ObservableObject
     private async Task BrowseAsync()
     {
         if (_facts is not { } facts) return;
-        var current = _current is { } settings ? PublishPaths.Resolve(settings.OutputFolder, facts.ProjectDirectory, settings, ProfileFile?.Directory) : facts.ProjectDirectory;
+        var current = facts.ProjectDirectory;
+        if (_current is { } settings && PublishRules.OutputFolderProblem(settings.OutputFolder, facts.ProjectDirectory, settings, ProfileFile?.Directory) is null)
+            current = PublishPaths.Resolve(settings.OutputFolder, facts.ProjectDirectory, settings, ProfileFile?.Directory);
         var chosen = await _files.OpenFolderAsync("Publish to", Directory.Exists(current) ? current : facts.ProjectDirectory);
         if (chosen is null) return;
         // A folder inside the project is written relative to it, as Visual Studio writes PublishDir.
