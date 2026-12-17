@@ -12,6 +12,8 @@
         xmlns:shell="clr-namespace:WpfStudio.App.Views.Shell"
         xmlns:debugging="clr-namespace:WpfStudio.App.Features.Debugging"
         xmlns:history="clr-namespace:WpfStudio.App.Features.History"
+        xmlns:a11y="clr-namespace:WpfStudio.App.Features.Accessibility"
+        xmlns:pp="clr-namespace:WpfStudio.App.Features.ProjectProperties"
         xmlns:resources="clr-namespace:WpfStudio.App.Features.Resources"
         Title="{Binding WindowTitle}" Icon="/WpfStudio;component/Resources/WpfStudio.ico"
         Width="1480" Height="940" MinWidth="1000" MinHeight="680" WindowStartupLocation="CenterScreen"
@@ -163,27 +165,54 @@
 
     <shell:ShellStatusBar Grid.Row="3" />
 
-    <shell:CommandPaletteOverlay Grid.RowSpan="4" Panel.ZIndex="20" Visibility="{Binding Palette.IsOpen, Converter={StaticResource BooleanToVisibility}}" />
+    <!-- ============================================================ Overlays
+         Each is built the first time it opens, not with the window: a collapsed ContentControl is never measured,
+         so its template stays unbuilt. Startup then does not pay for forms that may never be opened. -->
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="20" Focusable="False" IsTabStop="False" Content="{Binding}" Visibility="{Binding Palette.IsOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><shell:CommandPaletteOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
 
-    <shell:NewItemOverlay Grid.RowSpan="4" Panel.ZIndex="30" Visibility="{Binding IsScaffoldOpen, Converter={StaticResource BooleanToVisibility}}" />
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="30" Focusable="False" IsTabStop="False" Content="{Binding}" Visibility="{Binding IsScaffoldOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><shell:NewItemOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
 
-    <shell:SolutionExplorerFormOverlay Grid.RowSpan="4" Panel.ZIndex="30" DataContext="{Binding Explorer}" Visibility="{Binding IsFormOpen, Converter={StaticResource BooleanToVisibility}}" />
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="30" Focusable="False" IsTabStop="False" DataContext="{Binding Explorer}" Content="{Binding}" Visibility="{Binding IsFormOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><shell:SolutionExplorerFormOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
 
-    <shell:FileGroupPickerOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding FileGroups.Picker}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
-    <shell:XamlRefactoringOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding XamlRefactoringForm}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding FileGroups.Picker}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><shell:FileGroupPickerOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding XamlRefactoringForm}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><shell:XamlRefactoringOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
 
-    <shell:ProjectLoadPickerOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding ProjectPicker}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding ProjectPicker}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><shell:ProjectLoadPickerOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
 
-    <resources:MoveToResourceOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding ResxEditing.MoveToResource}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding ResxEditing.MoveToResource}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><resources:MoveToResourceOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
 
-    <debugging:BreakpointSettingsOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding Breakpoints.Settings}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
-    <a11y:XamlAccessibilityOverlay xmlns:a11y="clr-namespace:WpfStudio.App.Features.Accessibility" Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding Accessibility}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding Breakpoints.Settings}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><debugging:BreakpointSettingsOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding Accessibility}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><a11y:XamlAccessibilityOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
 
-    <shell:ChangeReviewOverlay Grid.RowSpan="4" Panel.ZIndex="40" Visibility="{Binding IsPreviewOpen, Converter={StaticResource BooleanToVisibility}}" />
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="40" Focusable="False" IsTabStop="False" Content="{Binding}" Visibility="{Binding IsPreviewOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><shell:ChangeReviewOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
 
-    <history:LocalHistoryOverlay Grid.RowSpan="4" Panel.ZIndex="38" DataContext="{Binding History}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="38" Focusable="False" IsTabStop="False" DataContext="{Binding History}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><history:LocalHistoryOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
 
-    <shell:AboutOverlay Grid.RowSpan="4" Panel.ZIndex="55" Visibility="{Binding IsAboutOpen, Converter={StaticResource BooleanToVisibility}}" />
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="55" Focusable="False" IsTabStop="False" Content="{Binding}" Visibility="{Binding IsAboutOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><shell:AboutOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
 
     <!-- ============================================================ Settings -->
     <Grid Grid.RowSpan="4" Panel.ZIndex="60" Background="{DynamicResource OverlayBrush}" Visibility="{Binding IsSettingsOpen, Converter={StaticResource BooleanToVisibility}}">
@@ -191,7 +220,9 @@
         <KeyBinding Key="Escape" Command="{Binding CloseSettingsCommand}" />
       </Grid.InputBindings>
       <Border Style="{StaticResource OverlayCard}" Width="1000" Height="740" MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}" MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Grid}}" Margin="24" VerticalAlignment="Center" Padding="0">
-        <views:SettingsView />
+        <ContentControl Focusable="False" IsTabStop="False" Content="{Binding}">
+          <ContentControl.ContentTemplate><DataTemplate><views:SettingsView /></DataTemplate></ContentControl.ContentTemplate>
+        </ContentControl>
       </Border>
     </Grid>
 
@@ -201,7 +232,9 @@
         <KeyBinding Key="Escape" Command="{Binding CloseOverlayCommand}" />
       </Grid.InputBindings>
       <Border Style="{StaticResource OverlayCard}" Width="1060" Height="760" MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}" MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Grid}}" Margin="24" VerticalAlignment="Center" Padding="0">
-        <pp:ProjectPropertiesView xmlns:pp="clr-namespace:WpfStudio.App.Features.ProjectProperties" />
+        <ContentControl Focusable="False" IsTabStop="False" Content="{Binding}">
+          <ContentControl.ContentTemplate><DataTemplate><pp:ProjectPropertiesView /></DataTemplate></ContentControl.ContentTemplate>
+        </ContentControl>
       </Border>
     </Grid>
   </Grid>
