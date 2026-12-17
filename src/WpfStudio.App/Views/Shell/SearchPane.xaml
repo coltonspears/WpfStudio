@@ -15,8 +15,11 @@
     <DockPanel DockPanel.Dock="Top" Margin="10,4,8,6">
       <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Cancel" Command="{Binding SearchCancelCommand}" />
       <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" c:Ui.Icon="Search" Content="Search" Command="{Binding SearchCommand}" />
+      <!-- The scope and the include and exclude boxes, in a second row shown on demand. -->
+      <ToggleButton DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Filter" Width="26" Height="26" Margin="0,0,6,0" IsChecked="{Binding IsSearchFiltersShown}"
+                    ToolTip="Choose where to search: scope, files to include and files to exclude" AutomationProperties.Name="Where to search" />
       <!-- The same three switches, with the same marks, as Find in the editor. -->
-      <ToggleButton DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="26" Height="26" Margin="0,0,6,0" IsChecked="{Binding SearchUseRegex}" ToolTip="Use a regular expression" AutomationProperties.Name="Use a regular expression">
+      <ToggleButton DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="26" Height="26" Margin="0,0,2,0" IsChecked="{Binding SearchUseRegex}" ToolTip="Use a regular expression" AutomationProperties.Name="Use a regular expression">
         <TextBlock Text=".*" FontSize="12" FontWeight="SemiBold" FontFamily="{StaticResource CodeFont}" />
       </ToggleButton>
       <ToggleButton DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="26" Height="26" IsChecked="{Binding SearchWholeWord}" ToolTip="Match whole words only" AutomationProperties.Name="Match whole words only">
@@ -25,12 +28,53 @@
       <ToggleButton DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="26" Height="26" Margin="4,0,0,0" IsChecked="{Binding SearchMatchCase}" ToolTip="Match case" AutomationProperties.Name="Match case">
         <TextBlock Text="Aa" FontSize="11.5" FontWeight="SemiBold" />
       </ToggleButton>
-      <TextBox x:Name="SearchBox" b:Interaction.FocusWhenTrue="{Binding IsSearchFocusRequested}" Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="Find text in workspace files" ToolTip="Find text across source files (Enter)">
-        <TextBox.InputBindings>
+      <!-- Editable, with this workspace's earlier queries in its list, most recent first. -->
+      <Grid>
+        <ComboBox x:Name="SearchBox" IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding SearchHistory}" b:Interaction.FocusWhenTrue="{Binding IsSearchFocusRequested}"
+                Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}" ToolTip="Find text across source files (Enter). The list holds earlier searches." AutomationProperties.Name="Find text in workspace files">
+        <ComboBox.InputBindings>
           <KeyBinding Key="Enter" Command="{Binding SearchCommand}" />
-        </TextBox.InputBindings>
-      </TextBox>
+        </ComboBox.InputBindings>
+      </ComboBox>
+        <TextBlock Text="Find text in workspace files" Margin="9,0,28,0" VerticalAlignment="Center" Foreground="{DynamicResource SubtleBrush}" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"
+                   Visibility="{Binding SearchQuery, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+      </Grid>
     </DockPanel>
+    <Grid DockPanel.Dock="Top" Margin="10,0,8,6" Visibility="{Binding IsSearchFiltersShown, Converter={StaticResource BooleanToVisibility}}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <ComboBox Width="150" ItemsSource="{Binding SearchScopes}" SelectedValuePath="Scope" SelectedValue="{Binding SearchScope}" AutomationProperties.Name="Where to search"
+                ToolTip="Search the whole workspace, the project or folder of the file in front, or the open files">
+        <ComboBox.ItemTemplate>
+          <DataTemplate>
+            <TextBlock Text="{Binding Label}" ToolTip="{Binding Detail}" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <Grid Grid.Column="1" Margin="6,0,0,0">
+        <ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding SearchIncludeChoices}" Text="{Binding SearchInclude, UpdateSourceTrigger=PropertyChanged}"
+                  AutomationProperties.Name="Files to include" ToolTip="Files to include, such as *.xaml, ViewModels/** (commas between). Empty searches the usual source files.">
+          <ComboBox.InputBindings>
+            <KeyBinding Key="Enter" Command="{Binding SearchCommand}" />
+          </ComboBox.InputBindings>
+        </ComboBox>
+        <TextBlock Text="Files to include" Margin="9,0,28,0" VerticalAlignment="Center" Foreground="{DynamicResource SubtleBrush}" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"
+                   Visibility="{Binding SearchInclude, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+      </Grid>
+      <Grid Grid.Column="2" Margin="6,0,0,0">
+        <ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding SearchExcludeChoices}" Text="{Binding SearchExclude, UpdateSourceTrigger=PropertyChanged}"
+                  AutomationProperties.Name="Files to exclude" ToolTip="Files to leave out, such as **/Generated/** (commas between). bin and obj are never searched.">
+          <ComboBox.InputBindings>
+            <KeyBinding Key="Enter" Command="{Binding SearchCommand}" />
+          </ComboBox.InputBindings>
+        </ComboBox>
+        <TextBlock Text="Files to exclude" Margin="9,0,28,0" VerticalAlignment="Center" Foreground="{DynamicResource SubtleBrush}" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"
+                   Visibility="{Binding SearchExclude, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+      </Grid>
+    </Grid>
     <!-- What the list below is: a search's matches, a symbol's references, a type's implementations. -->
     <TextBlock DockPanel.Dock="Top" Text="{Binding SearchResultsTitle}" Margin="12,0,10,6" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"
                ToolTip="{Binding SearchResultsTitle}" Visibility="{Binding SearchResultsTitle, Converter={StaticResource Presence}}" />
