@@ -22,6 +22,12 @@ public static class ReleaseNoteCatalog
             "Select a test to read its message, output and stack trace. A click on a call opens the line.",
             "Run test and Debug stand above every test in the editor, beside what it did last. Ctrl+Shift+T runs the test around the caret.",
         ]),
+        new("Unreleased", "Visual Studio shortcuts, and your own",
+        [
+            "Visual Studio's two-key shortcuts work: Ctrl+K, Ctrl+C and Ctrl+K, Ctrl+U comment and uncomment, Ctrl+K, Ctrl+D formats, Ctrl+R, Ctrl+R renames, Ctrl+K, Ctrl+K toggles a bookmark, and Ctrl+M, Ctrl+M and Ctrl+M, Ctrl+O fold code. The status bar shows the first key while it waits for the second.",
+            "Settings > Keyboard shortcuts can change any shortcut there. Record one key, or two in a row; a shortcut another command has is named, and Reassign takes it. Reset puts back one command or all of them.",
+            "Your shortcuts are kept in keymap.json in the data folder. The command palette shows them; the menus still show the defaults.",
+        ]),
         new("Unreleased", "Coding agents in the IDE",
         [
             "View > Agents runs Claude Code, Codex, Cursor, Gemini, GitHub Copilot, Aider, opencode or an agent of your own in a terminal tab, in the solution's folder. It takes the place of ColtonGPT.",

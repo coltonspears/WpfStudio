@@ -90,7 +90,7 @@ The IDE opens `WpfStudio.App.MainWindow`, resolved and shown by `App.OnStartup` 
 - **Code intelligence**: Quick Info, inline hints, reference counts and Git history above members.
 - **Files and saving**: save automatically after a pause in typing, trim trailing whitespace and end files with a line break when you save, and whether files without unsaved edits follow changes made by other programs.
 - **Network**: the proxy for WpfStudio's own HTTP requests (the API client, the DevOps workbench and .NET runtime downloads): the system proxy, no proxy, or a manual `http`, `https` or `socks5` proxy with hosts that skip it, and sign-in as the Windows user or with a user name and password protected for your Windows account. Changes apply to the next request without a restart, and **Test connection** fetches an address through the proxy to check it. NuGet and Git keep their own proxy settings.
-- **Keyboard shortcuts**: every command with a shortcut, searchable by name, menu or keys.
+- **Keyboard shortcuts**: every command with a shortcut, searchable by name, menu or keys, and each one can be changed. **Record** adds a shortcut: press it, or two keys in a row for a two-key shortcut such as Ctrl+K, Ctrl+C. A shortcut another command already has is shown with that command's name, and **Reassign** takes it from there. Remove a shortcut with the × beside it, put one command back with its reset button, or every command with **Reset all**. Changes apply at once and are kept in `keymap.json` in the data folder; when that file cannot be read, the defaults are used, the page says why, and the file is kept as `keymap.json.bak` before the next change replaces it. Visual Studio's two-key shortcuts work from the start for the commands WpfStudio has (see the table below), and the status bar shows the first key while it waits for the second. In text boxes and the terminal, Ctrl+K, Ctrl+R and Ctrl+M keep their own meaning. The command palette shows changed shortcuts; the menus still show the defaults. Keys the code editor handles itself, such as Ctrl+D and Ctrl+/, are listed but cannot be changed.
 
 **Format and type XAML.** **Ctrl+Shift+F**, **Code > Format document**, and the editor menu format C# or XAML while preserving the current selection and unsaved edits. XAML formatting keeps quoted values, entity spelling, comments, inline text and `xml:space` content intact; it indents structural containers when their content model is known. Standalone files without project context use conservative rules for known framework containers. When project metadata is unavailable, local fallback preserves content spacing; unavailable or ambiguous owning-project contexts can also cause formatting to be skipped with an explanation. Malformed markup is left in place with an explanation. Typing assistance closes tags, pairs attribute quotes, completes a closing tag after `</`, and indents between matching tags. Generated text stays in the same typing undo step.
 
@@ -278,6 +278,14 @@ Closing a modified SQL script prompts to save, discard, or cancel. Saving an ope
 | Execute SQL when focus is in SQL pane | F5 |
 | Show terminal | Ctrl+` |
 | Settings | Ctrl+, |
+| Comment / uncomment the selected lines | Ctrl+K, Ctrl+C / Ctrl+K, Ctrl+U |
+| Format document (also Ctrl+Shift+F) | Ctrl+K, Ctrl+D |
+| Rename symbol (also F2) | Ctrl+R, Ctrl+R |
+| Remove and sort usings | Ctrl+R, Ctrl+G |
+| Toggle bookmark (also Ctrl+F2) / next / previous | Ctrl+K, Ctrl+K / Ctrl+K, Ctrl+N / Ctrl+K, Ctrl+P |
+| Fold or unfold the block at the caret | Ctrl+M, Ctrl+M |
+| Collapse / expand all regions | Ctrl+M, Ctrl+O / Ctrl+M, Ctrl+L |
+| Run / debug the test at the caret | Ctrl+R, T / Ctrl+R, Ctrl+T |
 | Project properties | Alt+Enter |
 | Zoom the editor font | Ctrl+Mouse wheel |
 | Search terminal scrollback | Ctrl+Shift+F |

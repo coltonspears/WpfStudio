@@ -534,6 +534,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             Screenshot((FrameworkElement)window.Content, Path.Combine(root, $"artifacts/screenshots/settings-{page.ToLowerInvariant()}.png"));
         }
         Assert.NotEmpty(shell.Shortcuts);
+        Assert.Contains(shell.KeyboardShortcuts.Rows, row => row.Name == "Comment selection" && row.Shortcuts.Any(chip => chip.Text == "Ctrl+K, Ctrl+C"));
         shell.ShowSettingsPageCommand.Execute(ShellViewModel.AppearancePage);
         shell.CloseSettingsCommand.Execute(null);
         await VerifyProjectPropertiesAsync(root, window, shell);

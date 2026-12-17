@@ -85,7 +85,7 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
         Documents.FirstOrDefault(d => d.State.Path.Equals(path, StringComparison.OrdinalIgnoreCase)) is { } document ? CloseDocumentAsync(document) : Task.FromResult(true);
 
     // ------------------------------------------------------------------ ICommandPaletteHost
-    IEnumerable<PaletteEntry> ICommandPaletteHost.CommandEntries() => CommandEntries();
+    IEnumerable<PaletteEntry> ICommandPaletteHost.CommandEntries() => WithKeymapShortcuts(CommandEntries());
     PaletteEntry ICommandPaletteHost.FileEntry(string path) => FileEntry(path);
     string ICommandPaletteHost.WorkspaceRoot => WorkspaceRoot;
     bool ICommandPaletteHost.IsSymbolSearchAvailable => _workspace.IsConnected;

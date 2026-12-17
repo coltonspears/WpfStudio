@@ -887,26 +887,7 @@
       </ContentControl>
 
       <!-- ================================================== Keyboard shortcuts -->
-      <DockPanel Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Shortcuts}" Margin="28,22,28,0">
-        <StackPanel DockPanel.Dock="Top">
-          <TextBlock Text="Keyboard shortcuts" Style="{StaticResource PageTitle}" />
-          <TextBlock Text="Every command with a shortcut. Search by name, menu or keys." Style="{StaticResource PageIntro}" Margin="0,0,0,12" />
-          <TextBox Text="{Binding ShortcutFilter, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="Search shortcuts, such as 'build' or 'Ctrl+Shift'" Margin="0,0,0,12" AutomationProperties.Name="Search shortcuts" />
-        </StackPanel>
-        <ListBox ItemsSource="{Binding Shortcuts}" Focusable="False" Margin="-4,0,-4,16">
-          <ListBox.ItemTemplate>
-            <DataTemplate>
-              <DockPanel>
-                <ItemsControl DockPanel.Dock="Right" Style="{StaticResource KeyCaps}" ItemsSource="{Binding Shortcut, Converter={StaticResource ToKeyCaps}}" />
-                <Border DockPanel.Dock="Left" Style="{StaticResource Badge}" Width="62" Margin="0,0,12,0">
-                  <TextBlock Text="{Binding Category}" FontSize="11" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" />
-                </Border>
-                <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-              </DockPanel>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-      </DockPanel>
+      <keymap:KeyboardShortcutsHost xmlns:keymap="clr-namespace:WpfStudio.App.Features.Keymap" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Shortcuts, FallbackValue=Collapsed}" />
     </Grid>
   </DockPanel>
 </UserControl>
