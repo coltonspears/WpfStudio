@@ -1,0 +1,339 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using WpfStudio.Api.Models;
+using WpfStudio.Api.Storage;
+using WpfStudio.App.Features.Api;
+using WpfStudio.Core.Net;
+
+namespace WpfStudio.Shell.Tests;
+
+public sealed class GraphQLApiClientTests : IAsyncLifetime
+{
+    private const string Introspection = """
+        {"data":{"__schema":{
+          "queryType":{"name":"Query"},"mutationType":null,"subscriptionType":null,
+          "types":[
+            {"kind":"OBJECT","name":"Query","description":"Entry points.","fields":[
+              {"name":"hero","description":"A hero by id.","args":[{"name":"id","description":"","type":{"kind":"NON_NULL","name":null,"ofType":{"kind":"SCALAR","name":"ID","ofType":null}},"defaultValue":null}],
+               "type":{"kind":"OBJECT","name":"Character","ofType":null},"isDeprecated":false,"deprecationReason":null},
+              {"name":"version","description":"The server's version.","args":[],"type":{"kind":"SCALAR","name":"String","ofType":null},"isDeprecated":false,"deprecationReason":null}],
+             "inputFields":null,"interfaces":[],"enumValues":null,"possibleTypes":null},
+            {"kind":"OBJECT","name":"Character","description":"Someone in the story.","fields":[
+              {"name":"id","description":"","args":[],"type":{"kind":"NON_NULL","name":null,"ofType":{"kind":"SCALAR","name":"ID","ofType":null}},"isDeprecated":false,"deprecationReason":null},
+              {"name":"name","description":"What everyone calls them.","args":[],"type":{"kind":"SCALAR","name":"String","ofType":null},"isDeprecated":false,"deprecationReason":null}],
+             "inputFields":null,"interfaces":[],"enumValues":null,"possibleTypes":null},
+            {"kind":"SCALAR","name":"ID","description":"","fields":null,"inputFields":null,"interfaces":null,"enumValues":null,"possibleTypes":null},
+            {"kind":"SCALAR","name":"String","description":"","fields":null,"inputFields":null,"interfaces":null,"enumValues":null,"possibleTypes":null}],
+          "directives":[]}}}
+        """;
+
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "WpfStudio-GraphQLApiClientTests-" + Guid.NewGuid().ToString("N"));
+    private readonly FakeDialogs _dialogs = new();
+    private readonly FakeDesktop _desktop = new();
+    private readonly StudioWebProxy _proxy = new(ProxyConfiguration.Direct);
+    private readonly List<ApiClientViewModel> _clients = [];
+
+    private async Task<ApiClientViewModel> ClientAsync()
+    {
+        var client = new ApiClientViewModel(new ApiStore(_root, PlainSecretProtector.Instance), _proxy, _dialogs, _dialogs, _desktop, _desktop);
+        _clients.Add(client);
+        await client.InitializeAsync();
+        return client;
+    }
+
+    private async Task<ApiRequestTabViewModel> GraphQLTabAsync(ApiClientViewModel client, string address)
+    {
+        client.NewRequestCommand.Execute(null);
+        var tab = client.SelectedTab!;
+        tab.BodyMode = BodyMode.GraphQL;
+        tab.UrlText = address;
+        tab.GraphQL.Activate();
+        await tab.GraphQL.AnalyzeNowAsync();
+        return tab;
+    }
+
+    [Fact]
+    public async Task FetchingTheSchemaSendsTheRequestsHeadersAndKeepsItForTheEndpointWithoutThem()
+    {
+        await using var server = new GraphQLTestServer(Introspection);
+        var client = await ClientAsync();
+        var tab = await GraphQLTabAsync(client, server.Address + "/graphql?key=1");
+        tab.Headers.Rows[0].Key = "Authorization";
+        tab.Headers.Rows[0].Value = "Bearer s3cret-token";
+        Assert.False(tab.GraphQL.HasSchema);
+        tab.Body = "{ version }";
+
+        await tab.GraphQL.FetchSchemaCommand.ExecuteAsync(null);
+
+        Assert.True(tab.GraphQL.HasSchema, tab.GraphQL.SchemaStatus);
+        Assert.Contains("fetched", tab.GraphQL.SchemaStatus, StringComparison.Ordinal);
+        var (head, body) = Assert.Single(server.Requests);
+        Assert.StartsWith("POST /graphql?key=1 ", head, StringComparison.Ordinal);
+        Assert.Contains("Authorization: Bearer s3cret-token", head, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("\"operationName\":\"IntrospectionQuery\"", body, StringComparison.Ordinal);
+        Assert.Contains("__schema", body, StringComparison.Ordinal);
+        // The request itself is unchanged by the fetch.
+        Assert.Equal(BodyMode.GraphQL, tab.BodyMode);
+        Assert.Equal("{ version }", tab.Body);
+
+        var kept = Directory.GetFiles(Path.Combine(_root, "graphql-schemas"));
+        Assert.Single(kept);
+        var keptText = await File.ReadAllTextAsync(kept[0]);
+        Assert.DoesNotContain("s3cret-token", keptText, StringComparison.Ordinal);
+        Assert.DoesNotContain("key=1", keptText, StringComparison.Ordinal);
+
+        // Another session finds the schema for the same endpoint without asking the server.
+        await client.DisposeAsync();
+        var again = await ClientAsync();
+        var other = await GraphQLTabAsync(again, server.Address + "/graphql");
+        await WaitForAsync(() => other.GraphQL.HasSchema);
+        Assert.Single(server.Requests);
+        Assert.Equal("Query", Assert.IsType<GraphQLExplorerViewModel>(other.GraphQL.Explorer).Roots[0].Label);
+    }
+
+    [Fact]
+    public async Task AServerWithIntrospectionTurnedOffSaysWhatToDoInstead()
+    {
+        await using var server = new GraphQLTestServer("""{"errors":[{"message":"GraphQL introspection is not allowed"}]}""");
+        var client = await ClientAsync();
+        var tab = await GraphQLTabAsync(client, server.Address + "/graphql");
+
+        await tab.GraphQL.FetchSchemaCommand.ExecuteAsync(null);
+
+        Assert.False(tab.GraphQL.HasSchema);
+        Assert.Contains("introspection is not allowed", tab.GraphQL.SchemaStatus, StringComparison.Ordinal);
+        Assert.Contains("Load schema file", tab.GraphQL.SchemaStatus, StringComparison.Ordinal);
+        Assert.Contains("not fetched", client.Status, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheQueryIsCheckedAgainstTheSchemaWithPositions()
+    {
+        await using var server = new GraphQLTestServer(Introspection);
+        var client = await ClientAsync();
+        var tab = await GraphQLTabAsync(client, server.Address + "/graphql");
+        tab.Body = "{ version(";
+        await tab.GraphQL.AnalyzeNowAsync();
+        Assert.NotEmpty(tab.GraphQL.Diagnostics);
+        Assert.Contains("problem", tab.GraphQL.ProblemSummary, StringComparison.Ordinal);
+
+        await tab.GraphQL.FetchSchemaCommand.ExecuteAsync(null);
+        tab.Body = "{ hero(id: 1) { nmae } }";
+        await tab.GraphQL.AnalyzeNowAsync();
+
+        var problem = Assert.Single(tab.GraphQL.Diagnostics);
+        Assert.Contains("name", problem.Message, StringComparison.Ordinal);
+        Assert.Equal(tab.Body.IndexOf("nmae", StringComparison.Ordinal), problem.Start);
+        Assert.Contains("line 1", tab.GraphQL.ProblemSummary, StringComparison.Ordinal);
+
+        var completion = tab.GraphQL.Complete("{ hero(id: 1) { n } }", "{ hero(id: 1) { n".Length);
+        Assert.Contains(completion.Items, item => item.Label == "name");
+        Assert.DoesNotContain(completion.Items, item => item.Label == "version");
+    }
+
+    [Fact]
+    public async Task TickingAFieldBuildsTheQueryAndARequiredArgumentBecomesAVariable()
+    {
+        await using var server = new GraphQLTestServer(Introspection);
+        var client = await ClientAsync();
+        var tab = await GraphQLTabAsync(client, server.Address + "/graphql");
+        await tab.GraphQL.FetchSchemaCommand.ExecuteAsync(null);
+        var explorer = tab.GraphQL.Explorer!;
+        var query = explorer.Roots[0];
+        Assert.True(query.IsExpanded);
+        var hero = query.Children.Single(node => node.Label == "hero");
+        Assert.True(Assert.Single(hero.Children).IsPlaceholder);
+
+        hero.IsChecked = true;
+
+        Assert.Contains("$id: ID!", tab.Body, StringComparison.Ordinal);
+        Assert.Contains("hero(id: $id)", tab.Body, StringComparison.Ordinal);
+        Assert.Contains("\"id\"", tab.GraphQLVariables, StringComparison.Ordinal);
+        Assert.Contains("$id", client.Status, StringComparison.Ordinal);
+
+        await tab.GraphQL.AnalyzeNowAsync();
+        Assert.Empty(tab.GraphQL.Diagnostics);
+        hero.IsExpanded = true;
+        var name = hero.Children.Single(node => node.Label == "name");
+        Assert.False(name.IsChecked);
+        name.IsChecked = true;
+        await tab.GraphQL.AnalyzeNowAsync();
+        Assert.Contains("name", tab.Body, StringComparison.Ordinal);
+        Assert.True(name.IsChecked);
+
+        // Typing in the query moves the ticks with it, and unticking takes the field and its variable away.
+        tab.Body = tab.Body.Replace("name", "", StringComparison.Ordinal);
+        await tab.GraphQL.AnalyzeNowAsync();
+        Assert.False(name.IsChecked);
+        Assert.True(hero.IsChecked);
+        hero.IsChecked = false;
+        Assert.DoesNotContain("hero", tab.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("$id", tab.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheChosenOperationIsSentAsOperationNameAndKept()
+    {
+        await using var server = new GraphQLTestServer("""{"data":{"version":"1"}}""");
+        var client = await ClientAsync();
+        var tab = await GraphQLTabAsync(client, server.Address + "/graphql");
+        tab.Body = "query First { version }\nquery Second { version }";
+        await tab.GraphQL.AnalyzeNowAsync();
+
+        Assert.Equal(["First", "Second"], tab.GraphQL.Operations);
+        Assert.True(tab.GraphQL.HasOperationChoice);
+        Assert.Equal("First", tab.GraphQL.SelectedOperation);
+        tab.GraphQL.SelectedOperation = "Second";
+        Assert.Equal("Second", tab.GraphQLOperation);
+
+        await tab.SendCommand.ExecuteAsync(null);
+        var (_, body) = Assert.Single(server.Requests);
+        Assert.Contains("\"operationName\":\"Second\"", body, StringComparison.Ordinal);
+
+        await client.DisposeAsync();
+        var reopened = Assert.Single((await ClientAsync()).Tabs);
+        Assert.Equal("Second", reopened.GraphQLOperation);
+        Assert.Equal("Second", reopened.ToModel().GraphQLOperation);
+    }
+
+    [Fact]
+    public async Task ASubscriptionSaysItIsNotSentFromHereAndPrettifyLaysTheQueryOut()
+    {
+        var client = await ClientAsync();
+        var tab = await GraphQLTabAsync(client, "https://api.example.com/graphql");
+        tab.Body = "subscription Ticks { tick }";
+        await tab.GraphQL.AnalyzeNowAsync();
+        Assert.Contains("Subscriptions are not sent", tab.GraphQL.SubscriptionNote, StringComparison.Ordinal);
+
+        tab.Body = "query Q { me { id name } }";
+        await tab.GraphQL.AnalyzeNowAsync();
+        Assert.Equal("", tab.GraphQL.SubscriptionNote);
+        tab.GraphQL.PrettifyCommand.Execute(null);
+        Assert.Equal("query Q {\n  me {\n    id\n    name\n  }\n}", tab.Body.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public async Task TheExplorerSearchFindsFieldsAndDescribesWhatIsSelected()
+    {
+        var previous = GraphQLExplorerViewModel.SearchDelay;
+        GraphQLExplorerViewModel.SearchDelay = TimeSpan.Zero;
+        try
+        {
+            await using var server = new GraphQLTestServer(Introspection);
+            var client = await ClientAsync();
+            var tab = await GraphQLTabAsync(client, server.Address + "/graphql");
+            await tab.GraphQL.FetchSchemaCommand.ExecuteAsync(null);
+            var explorer = tab.GraphQL.Explorer!;
+
+            explorer.Search = "NAME";
+            Assert.True(explorer.IsSearching);
+            await WaitForAsync(() => explorer.Results.Count > 0);
+            var result = Assert.Single(explorer.Results);
+            Assert.Equal("Character.name", result.Label);
+            explorer.Selected = result;
+            Assert.Equal("Character.name", explorer.DetailsTitle);
+            Assert.Contains("What everyone calls them.", explorer.Details, StringComparison.Ordinal);
+
+            explorer.Search = "zzz";
+            await WaitForAsync(() => explorer.ResultNote.Length > 0);
+            Assert.Empty(explorer.Results);
+
+            explorer.Search = "";
+            Assert.False(explorer.IsSearching);
+            explorer.Selected = explorer.Roots[0].Children.Single(node => node.Label == "hero");
+            Assert.Contains("required", explorer.Details, StringComparison.Ordinal);
+        }
+        finally { GraphQLExplorerViewModel.SearchDelay = previous; }
+    }
+
+    private static async Task WaitForAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (!condition())
+        {
+            if (DateTime.UtcNow > deadline) throw new TimeoutException("The condition did not become true.");
+            await Task.Delay(20);
+        }
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        foreach (var client in _clients) await client.DisposeAsync();
+        try { if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true); }
+        catch (IOException) { }
+    }
+
+    /// <summary>Answers every request on the loopback interface with the same JSON, keeping each request's head and body.</summary>
+    private sealed class GraphQLTestServer : IAsyncDisposable
+    {
+        private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+        private readonly CancellationTokenSource _stop = new();
+        private readonly Task _loop;
+        private readonly string _answer;
+
+        public GraphQLTestServer(string answer)
+        {
+            _answer = answer;
+            _listener.Start();
+            _loop = ServeAsync();
+        }
+
+        public System.Collections.Concurrent.ConcurrentQueue<(string Head, string Body)> Requests { get; } = new();
+        public string Address => "http://127.0.0.1:" + ((IPEndPoint)_listener.LocalEndpoint).Port;
+
+        private async Task ServeAsync()
+        {
+            while (!_stop.IsCancellationRequested)
+            {
+                TcpClient client;
+                try { client = await _listener.AcceptTcpClientAsync(_stop.Token); }
+                catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException) { return; }
+                using (client)
+                {
+                    var stream = client.GetStream();
+                    var received = new List<byte>();
+                    var buffer = new byte[8192];
+                    int headEnd;
+                    while ((headEnd = IndexOfBlankLine(received)) < 0)
+                    {
+                        var read = await stream.ReadAsync(buffer, _stop.Token);
+                        if (read == 0) break;
+                        received.AddRange(buffer.AsSpan(0, read));
+                    }
+                    if (headEnd < 0) continue;
+                    var head = Encoding.ASCII.GetString([.. received.Take(headEnd)]);
+                    var length = head.Split("\r\n").Select(line => line.Split(':', 2)).Where(parts => parts.Length == 2 && parts[0].Trim().Equals("Content-Length", StringComparison.OrdinalIgnoreCase))
+                        .Select(parts => int.Parse(parts[1].Trim(), System.Globalization.CultureInfo.InvariantCulture)).FirstOrDefault();
+                    while (received.Count < headEnd + 4 + length)
+                    {
+                        var read = await stream.ReadAsync(buffer, _stop.Token);
+                        if (read == 0) break;
+                        received.AddRange(buffer.AsSpan(0, read));
+                    }
+                    Requests.Enqueue((head, Encoding.UTF8.GetString([.. received.Skip(headEnd + 4)])));
+                    var response = $"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {Encoding.UTF8.GetByteCount(_answer)}\r\nConnection: close\r\n\r\n{_answer}";
+                    await stream.WriteAsync(Encoding.UTF8.GetBytes(response), _stop.Token);
+                }
+            }
+        }
+
+        private static int IndexOfBlankLine(List<byte> bytes)
+        {
+            for (var i = 0; i + 3 < bytes.Count; i++)
+                if (bytes[i] == '\r' && bytes[i + 1] == '\n' && bytes[i + 2] == '\r' && bytes[i + 3] == '\n') return i;
+            return -1;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await _stop.CancelAsync();
+            _listener.Stop();
+            try { await _loop; }
+            catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException or IOException) { }
+            _stop.Dispose();
+        }
+    }
+}

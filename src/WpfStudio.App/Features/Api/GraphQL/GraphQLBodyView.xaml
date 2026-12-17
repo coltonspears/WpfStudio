@@ -107,7 +107,7 @@
     <Border Grid.Column="2" Style="{StaticResource EditorFrame}" Background="{DynamicResource SurfaceBrush}">
       <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="8,6,6,2">
-          <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="FolderOpen" Command="{Binding GraphQL.LoadSchemaFileCommand}"
+          <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="FolderOpen" Command="{Binding GraphQL.LoadSchemaFileCommand}" AutomationProperties.Name="Load schema file"
                   ToolTip="Load the schema from a file: SDL (.graphql) or an introspection result (.json), for servers that do not allow introspection" />
           <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Cancel" c:Ui.Icon="Stop" Command="{Binding GraphQL.FetchSchemaCancelCommand}"
                   Visibility="{Binding GraphQL.FetchSchemaCommand.IsRunning, Converter={StaticResource BooleanToVisibility}}" />

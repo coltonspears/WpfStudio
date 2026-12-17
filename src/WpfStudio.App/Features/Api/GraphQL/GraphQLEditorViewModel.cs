@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.Api.GraphQL;
@@ -210,7 +211,7 @@ public sealed partial class GraphQLEditorViewModel : ObservableObject
             Use(entry);
             _owner.Report($"Fetched the schema of {entry.Endpoint}: {entry.Schema.TypeCount:N0} types.");
         }
-        catch (Exception exception) when (exception is ApiRequestException or GraphQLSchemaException)
+        catch (Exception exception) when (exception is ApiRequestException or GraphQLSchemaException or IOException or InvalidOperationException or UnauthorizedAccessException)
         {
             SchemaStatus = exception.Message;
             _owner.Report("The schema was not fetched: " + exception.Message);
