@@ -24,6 +24,8 @@ public sealed partial class ShellSmokeTests
     private static async Task VerifyCodeAssistAsync(string root, MainWindow window, DockingManager manager, ShellViewModel shell)
     {
         var engine = shell.CodeAssist.Engine;
+        // The popup is checked for the stars the ranking gives, which a busy machine must not miss by running past the budget.
+        engine.RankingBudget = TimeSpan.FromSeconds(30);
         string shots = Path.Combine(root, "artifacts/screenshots");
         Assert.False(shell.CodeAssist.Enabled);
         Assert.False(engine.RanksMembers);
