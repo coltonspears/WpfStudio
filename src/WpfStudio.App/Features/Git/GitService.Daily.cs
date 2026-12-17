@@ -185,6 +185,13 @@ public sealed partial class GitService
         if (!status.Any(x => x.IsStaged)) throw new InvalidOperationException("Stage the changes to fold in first.");
         if ((await RunAsync(root, ["merge-base", "--is-ancestor", commit, "HEAD"], cancellationToken, allowFailure: true)).ExitCode != 0)
             throw new InvalidOperationException("That commit is not on the current branch.");
+        // The rebase would drop merge commits after the target, and with them any change made only in the merge itself.
+        if ((await RunAsync(root, ["rev-list", "--merges", "--max-count=1", commit + "..HEAD"], cancellationToken, readOnly: true)).Output.Trim().Length > 0)
+            throw new InvalidOperationException("A merge commit comes after that commit. Fixing it up would rewrite the merge and could lose changes made in it, so choose a commit after the last merge, or amend in the terminal.");
+        // Every commit the rebase rewrites must be local only: rewriting a published one duplicates it under a new ID.
+        var rewritten = (await RunAsync(root, ["rev-list", "--count", "HEAD", "--not", commit + "^@"], cancellationToken, readOnly: true)).Output.Trim();
+        var local = (await RunAsync(root, ["rev-list", "--count", "HEAD", "--not", commit + "^@", "--remotes"], cancellationToken, readOnly: true)).Output.Trim();
+        if (rewritten != local) throw new InvalidOperationException("A commit after that one is already on a remote. Folding changes in would rewrite published history.");
         var isRoot = (await RunAsync(root, ["rev-parse", "--verify", "--quiet", commit + "^"], cancellationToken, allowFailure: true)).ExitCode != 0;
         var (commitArguments, rebaseArguments) = GitWorkflow.Fixup(commit, isRoot);
         var output = new StringBuilder((await RunAsync(root, commitArguments, cancellationToken, noEditor: true)).Display).AppendLine();
@@ -199,12 +206,15 @@ public sealed partial class GitService
         return output.ToString().Trim();
     }
 
-    /// <summary>Commits on the current branch that no remote has, newest first, as fixup targets.</summary>
+    /// <summary>
+    /// Commits on the current branch that no remote has, newest first, as fixup targets: only those after the last merge, since a
+    /// fixup rebase cannot keep a merge commit.
+    /// </summary>
     public async Task<IReadOnlyList<GitCommit>> GetUnpushedCommitsAsync(string root, int limit, CancellationToken cancellationToken = default)
     {
-        var log = await RunAsync(root, ["log", $"-{Math.Max(1, limit)}", "--no-merges", "--no-show-signature", "--decorate=full", HistoryFormat, "HEAD", "--not", "--remotes", "--"],
+        var log = await RunAsync(root, ["log", $"-{Math.Max(1, limit)}", "--first-parent", "--no-show-signature", "--decorate=full", HistoryFormat, "HEAD", "--not", "--remotes", "--"],
             cancellationToken, allowFailure: true, readOnly: true);
-        return log.ExitCode == 0 ? GitOutput.ParseHistory(log.Output) : [];
+        return log.ExitCode == 0 ? [.. GitOutput.ParseHistory(log.Output).TakeWhile(commit => commit.ParentCount <= 1)] : [];
     }
 
     // ------------------------------------------------------------------ Stash

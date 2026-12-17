@@ -101,6 +101,64 @@ public sealed partial class GitDailyWorkTests
         Assert.Equal("new work\n", await File.ReadAllTextAsync(f.File("file.cs")));
     }
 
+    [Fact]
+    public async Task FixupRefusesToRewriteAcrossAMergeCommit()
+    {
+        using var f = await Fixture.CreateAsync();
+        await f.InitialCommitAsync();
+        await File.WriteAllTextAsync(f.File("a.txt"), "a\n");
+        await f.RunAsync("add", "a.txt");
+        await f.RunAsync("commit", "-q", "-m", "Add a");
+        var target = (await f.RunAsync("rev-parse", "HEAD")).Trim();
+        await f.RunAsync("switch", "-q", "-c", "side", "HEAD~1");
+        await f.RunAsync("commit", "-q", "--allow-empty", "-m", "Side");
+        await f.RunAsync("switch", "-q", "main");
+        // A file added only in the merge commit itself: a rebase that drops the merge would lose it.
+        await f.RunAsync("merge", "-q", "--no-ff", "--no-commit", "side");
+        await File.WriteAllTextAsync(f.File("merge-only.txt"), "merge\n");
+        await f.RunAsync("add", "merge-only.txt");
+        await f.RunAsync("commit", "-q", "--no-edit");
+        await File.WriteAllTextAsync(f.File("a.txt"), "a fixed\n");
+        await f.RunAsync("add", "a.txt");
+        var head = (await f.RunAsync("rev-parse", "HEAD")).Trim();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => f.Service.FixupAsync(f.Root, target));
+        Assert.Contains("merge", error.Message);
+        Assert.Equal(head, (await f.RunAsync("rev-parse", "HEAD")).Trim());
+        Assert.Equal("merge\n", await File.ReadAllTextAsync(f.File("merge-only.txt")));
+        Assert.Equal("a fixed\n", await f.RunAsync("show", ":a.txt"));
+        // The fix-up list offers only commits with no merge after them.
+        Assert.DoesNotContain((await f.Service.GetUnpushedCommitsAsync(f.Root, 30)), c => c.Id == target);
+    }
+
+    [Fact]
+    public async Task FixupRefusesWhenAPublishedMergeComesAfterTheTarget()
+    {
+        using var f = await Fixture.CreateAsync();
+        await f.InitialCommitAsync();
+        await f.AddRemoteAsync();
+        await f.RunAsync("switch", "-q", "-c", "feature");
+        await File.WriteAllTextAsync(f.File("a.txt"), "a\n");
+        await f.RunAsync("add", "a.txt");
+        await f.RunAsync("commit", "-q", "-m", "Local A");
+        var target = (await f.RunAsync("rev-parse", "HEAD")).Trim();
+        await f.RunAsync("switch", "-q", "main");
+        await f.RunAsync("commit", "-q", "--allow-empty", "-m", "Main work (pushed)");
+        await f.RunAsync("push", "-q");
+        await f.RunAsync("switch", "-q", "feature");
+        await f.RunAsync("merge", "-q", "--no-ff", "--no-commit", "main");
+        await File.WriteAllTextAsync(f.File("merge-only.txt"), "merge\n");
+        await f.RunAsync("add", "merge-only.txt");
+        await f.RunAsync("commit", "-q", "--no-edit");
+        await File.WriteAllTextAsync(f.File("a.txt"), "a fixed\n");
+        await f.RunAsync("add", "a.txt");
+        var head = (await f.RunAsync("rev-parse", "HEAD")).Trim();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Service.FixupAsync(f.Root, target));
+        Assert.Equal(head, (await f.RunAsync("rev-parse", "HEAD")).Trim());
+        Assert.True(File.Exists(f.File("merge-only.txt")));
+        Assert.Empty(await f.Service.GetUnpushedCommitsAsync(f.Root, 30));
+    }
+
     // ------------------------------------------------------------------ Neighbouring actions and ignored files
 
     /// <summary>A repository where branch "side" tracks build.log, which main ignores and has an ignored local copy of.</summary>
