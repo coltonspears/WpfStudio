@@ -378,10 +378,9 @@ internal static partial class UnusedCodeFinder
             var symbols = Symbols(model.GetSymbolInfo(node, cancel)).ToArray();
             if (symbols.Length == 0)
             {
-                if (model.GetTypeInfo(node, cancel).Type is { TypeKind: not TypeKind.Error } type) symbols = [type];
                 // An anonymous type's member or a named argument declares a name rather than using one.
-                else if (node.Parent is NameEqualsSyntax or NameColonSyntax) return;
-                else if (!generated)
+                if (node.Parent is NameEqualsSyntax or NameColonSyntax) return;
+                if (!generated)
                 {
                     string where = Where(model.SyntaxTree, token.SpanStart);
                     foreach (var candidate in named) candidate.Note("Its name is used where the compiler could not tell what it refers to", where);
@@ -512,6 +511,12 @@ internal static partial class UnusedCodeFinder
             var xamlIncomplete = input.XamlLimits.Count > 0 || input.Xaml.Any(file => file.Text is null);
             if (input.XamlLimits.Count > 0) Limits.AddRange(input.XamlLimits);
             if (input.Xaml.Any(file => file.Text is null)) Limits.Add("Some XAML files could not be read");
+            // A member whose name may be used somewhere hidden makes its type probably used too.
+            foreach (var member in Candidates.Where(candidate => candidate.Hint is not null && candidate.Symbol is not INamedTypeSymbol))
+                for (var type = member.Symbol.ContainingType; type is not null; type = type.ContainingType)
+                    foreach (var location in type.Locations)
+                        if (location.IsInSource && _byKey.TryGetValue(LocationKey(location), out var targets))
+                            foreach (var (owner, _) in targets) owner.Note(member.Hint! + $" (its member {member.Symbol.Name})", member.HintWhere);
             var reported = new Dictionary<Candidate, (string Group, string Reason, string? Where, bool CanRemove)>();
             foreach (var candidate in Candidates)
             {

@@ -85,9 +85,8 @@ internal static class UnusedCodeRemoval
             var changed = text.WithChanges(changes);
             foreach (var id in solution.GetDocumentIdsWithFilePath(document.FilePath!)) after = after.WithDocumentText(id, changed);
             if (await after.GetDocument(document.Id)!.GetSyntaxRootAsync(token).ConfigureAwait(false) is CompilationUnitSyntax unit
-                && !unit.DescendantNodes(node => node is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax).Any(node => node is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax)
-                && unit.Members.Count + unit.Usings.Count > 0)
-                warnings.Add($"{document.Name} now declares no types. The change review cannot delete files: its usings and namespace are left, so delete the file in Solution Explorer if nothing else needs it.");
+                && !unit.DescendantNodes(node => node is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax).Any(node => node is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax))
+                warnings.Add($"{document.Name} now declares no types. The change review cannot delete files, so the file stays with whatever usings and namespace it had: delete it in Solution Explorer if nothing else needs it.");
         }
         warnings.AddRange(await NewErrorsAsync(solution, after, token).ConfigureAwait(false));
         return new(files, warnings);
@@ -147,14 +146,14 @@ internal static class UnusedCodeRemoval
         else return TextSpan.FromBounds(start, end);
         if (start != first.Start) return TextSpan.FromBounds(start, end);
         int lineNumber = first.LineNumber;
-        bool blankBefore = lineNumber > 0 && IsBlank(text, text.Lines[lineNumber - 1].Start, text.Lines[lineNumber - 1].End);
-        if (blankBefore && end < text.Length)
-        {
-            var next = text.Lines.GetLineFromPosition(end);
-            string following = text.ToString(next.Span).Trim();
-            if (following.Length == 0) end = next.EndIncludingLineBreak;
-            else if (following.StartsWith('}')) start = text.Lines[lineNumber - 1].Start;
-        }
+        if (lineNumber == 0 || end >= text.Length) return TextSpan.FromBounds(start, end);
+        var previous = text.Lines[lineNumber - 1];
+        string before = text.ToString(previous.Span).Trim();
+        var next = text.Lines.GetLineFromPosition(end);
+        string following = text.ToString(next.Span).Trim();
+        // Between two blank lines, or first after an opening brace with a blank line below: one blank line goes too.
+        if (before.Length == 0 && following.Length == 0 || before.EndsWith('{') && following.Length == 0) end = next.EndIncludingLineBreak;
+        else if (before.Length == 0 && following.StartsWith('}')) start = previous.Start;
         return TextSpan.FromBounds(start, end);
     }
 
