@@ -155,6 +155,18 @@ public sealed class PackagePlanTests
         var away = new PackageEditPlanner(Read).ConvertToCentral([File("sln/App/App.csproj", "<Project />"), outside], Path.Combine(_root, "sln", "Directory.Packages.props"));
         Assert.True(away.IsEmpty);
         Assert.Contains("Lib.csproj is outside", Assert.Single(away.Skipped));
+        var lowercase = File("F/F.csproj", "<Project><ItemGroup><PackageReference Include=\"Polly\" version=\"8.4.0\" /><PackageReference Update=\"Polly\" Version=\"8.4.0\" /></ItemGroup></Project>");
+        var leftovers = new PackageEditPlanner(Read).ConvertToCentral([lowercase], Path.Combine(_root, "Directory.Packages.props"));
+        Assert.True(leftovers.IsEmpty);
+        Assert.Contains(leftovers.Skipped, reason => reason.Contains("Polly in F.csproj sets its version in an Update item", StringComparison.Ordinal));
+        var fromBuild = File("G/G.csproj", "<Project><ItemGroup><PackageReference Include=\"Polly\" Version=\"8.4.0\" /></ItemGroup></Project>");
+        var build = File("G/Directory.Build.props", "<Project><ItemGroup><PackageReference Include=\"StyleCop.Analyzers\" Version=\"1.1.118\" /></ItemGroup></Project>");
+        var refusedBuild = new PackageEditPlanner(Read).ConvertToCentral([fromBuild], Path.Combine(_root, "Directory.Packages.props"));
+        Assert.True(refusedBuild.IsEmpty);
+        Assert.Contains($"{build} sets the version of StyleCop.Analyzers", Assert.Single(refusedBuild.Skipped));
+        var moved = new PackageEditPlanner(Read).ConvertToCentral([File("H/H.csproj", "<Project><ItemGroup><PackageReference Include=\"Polly\" version=\"8.4.0\" /></ItemGroup></Project>")], Path.Combine(_root, "Directory.Packages.props"));
+        Assert.Empty(moved.Skipped);
+        Assert.Equal("<Project><ItemGroup><PackageReference Include=\"Polly\" /></ItemGroup></Project>", moved.Files.Single(f => f.Path.EndsWith("H.csproj", StringComparison.Ordinal)).After);
         File("Directory.Packages.props", CentralProps);
         Assert.Contains("already exists", Assert.Single(new PackageEditPlanner(Read).ConvertToCentral([a], Path.Combine(_root, "Directory.Packages.props")).Skipped));
     }

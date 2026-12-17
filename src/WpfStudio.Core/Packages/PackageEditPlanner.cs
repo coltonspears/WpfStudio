@@ -137,6 +137,10 @@ public sealed class PackageEditPlanner(Func<string, string?> readText)
                 return Refuse($"{Path.GetFileName(project)} turns central package management off itself. Remove its ManagePackageVersionsCentrally setting, then convert again.");
             if (central.PropsPath is { } nearer && !string.Equals(Path.GetFullPath(nearer), Path.GetFullPath(propsPath), StringComparison.OrdinalIgnoreCase))
                 return Refuse($"{Path.GetFileName(project)} would use {nearer} instead of the new file. Convert from that folder instead.");
+            // A version on a reference in a Directory.Build.props would stop every restore (NU1008); conversion does not move those.
+            foreach (var build in CentralPackageManagement.ImportedAbove(Path.GetDirectoryName(Path.GetFullPath(project))!, "Directory.Build.props", Read))
+                if (PackageReferenceText.ReferencesWithVersions(Read(build)!) is { Count: > 0 } ids)
+                    return Refuse($"{build} sets the version of {string.Join(", ", ids)} on a PackageReference. Move it to a PackageVersion by hand, then convert again.");
             if (text.Contains("\r\n", StringComparison.Ordinal)) newLine = "\r\n";
             foreach (var package in PackageReferenceText.ReadReferences(text).Where(p => p.Version is not null && p.Condition is null && !p.HasVersionElement && PackageVersions.IsExact(p.Version)))
             {
