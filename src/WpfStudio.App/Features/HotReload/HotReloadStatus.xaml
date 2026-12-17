@@ -9,6 +9,9 @@
             ToolTip="{Binding HotReload.ChipToolTip}" AutomationProperties.Name="Hot Reload status">
       <TextBlock Text="{Binding HotReload.Chip}" Foreground="{DynamicResource AccentBrush}" FontSize="11.5" VerticalAlignment="Center" />
     </Border>
+    <!-- Always offered while running: a XAML edit, which dotnet watch neither sees nor applies, shows after a restart. -->
+    <Button Style="{StaticResource IconButton}" c:Ui.Icon="Restart" Command="{Binding HotReload.RestartCommand}" Margin="2,0,0,0" AutomationProperties.Name="Restart with Hot Reload"
+            ToolTip="Restart: stop the app and dotnet watch, then build and start them again. XAML edits show after a restart." />
     <Border Height="30" CornerRadius="6" BorderThickness="1" Padding="8,0,2,0" Margin="6,0,0,0"
             Background="{DynamicResource RaisedBrush}" BorderBrush="{DynamicResource WarningBrush}" AutomationProperties.Name="Hot Reload restart"
             Visibility="{Binding HotReload.HasBanner, Converter={StaticResource BooleanToVisibility}}">

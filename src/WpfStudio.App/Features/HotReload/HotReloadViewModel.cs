@@ -69,7 +69,7 @@ public sealed partial class HotReloadViewModel(EditorPreferences editor) : Obser
     private void Restart()
     {
         if (_restart is not { } restart) return;
-        Banner = null; Chip = "Hot Reload: restarting";
+        _session.Dismiss(); Banner = null; Chip = "Hot Reload: restarting";
         restart.Cancel();
     }
 
