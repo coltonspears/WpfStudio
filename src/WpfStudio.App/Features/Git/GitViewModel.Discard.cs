@@ -145,6 +145,7 @@ public sealed partial class GitViewModel
     private Task ApplyLinesAsync(PatchSelection lines, bool staged, bool discard, CancellationToken cancel)
     {
         var change = SelectedChange!;
+        var shown = CurrentDiff!;
         var label = (discard ? "Discard" : staged ? "Unstage" : "Stage") + " lines of " + change.Path;
         // Staging only reads the working file, so documents are saved first; a discard asks before anything happens, then saves.
         return MutateAsync(label, async token =>
@@ -159,6 +160,11 @@ public sealed partial class GitViewModel
                 await BeforeDiscardAsync([change.Path], token);
             }
             else if (!staged && !await ((IGitOperationHost)this).SaveOpenDocumentsAsync(token)) throw new InvalidOperationException("Nothing was staged because open documents could not be saved.");
+            // The selection holds line numbers in the diff on screen. If saving (or anything else) changed either side since, the same
+            // numbers could pick other lines, even ones with the same text, so both whole versions must still be what was shown.
+            var now = await _service.GetDiffAsync(RepositoryRoot!, change, staged, token);
+            if (!string.Equals(now.Before, shown.Before, StringComparison.Ordinal) || !string.Equals(now.After, shown.After, StringComparison.Ordinal))
+                throw new InvalidOperationException($"{change.Path} changed since the diff was shown (saving open documents can change it), so nothing was {(discard ? "discarded" : staged ? "unstaged" : "staged")}. Look at the diff again and select the lines anew.");
             return await _service.ApplyLinesAsync(RepositoryRoot!, change, lines, staged, discard, token);
         }, cancel, changesWorkspaceFiles: discard);
     }

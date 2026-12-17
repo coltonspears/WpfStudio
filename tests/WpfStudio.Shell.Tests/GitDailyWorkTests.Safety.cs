@@ -347,4 +347,32 @@ public sealed partial class GitDailyWorkTests
             inner.Recycle(path);
         }
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LinesAreRefusedWhenSavingChangedTheFileSinceTheDiffWasShown(bool discard)
+    {
+        using var f = await Fixture.CreateAsync();
+        const string committed = "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\n";
+        await File.WriteAllTextAsync(f.File("file.cs"), committed);
+        await f.RunAsync("add", "file.cs");
+        await f.RunAsync("commit", "-q", "-m", "init");
+        await File.WriteAllTextAsync(f.File("file.cs"), "A\nb\nc\nd\ne\nf\ng\nh\ni\nj\n");
+        var dialogs = new Answers();
+        var save = false;
+        // The editor holds a different, unsaved edit of the same line: the diff on screen does not show it.
+        Task<bool> Save(CancellationToken _) { if (save) File.WriteAllText(f.File("file.cs"), "Z\nb\nc\nd\ne\nf\ng\nh\ni\nj\n"); return Task.FromResult(true); }
+        using var model = new GitViewModel(f.Service, new NoDesktop(), Save) { Dialogs = dialogs };
+        await model.SetWorkspaceAsync(f.Root);
+        model.SelectedUnstaged = model.Unstaged.Single();
+        await model.WhenLoadedAsync();
+        save = true;
+        model.DiffSelection = PatchSelection.Of([1], [1]);
+        dialogs.Confirmations.Enqueue(true);
+        await (discard ? model.DiscardSelectedLinesCommand : model.StageSelectedLinesCommand).ExecuteAsync(null);
+        Assert.Contains("changed since the diff was shown", model.Error);
+        Assert.Equal("Z\nb\nc\nd\ne\nf\ng\nh\ni\nj\n", await File.ReadAllTextAsync(f.File("file.cs")));
+        Assert.Equal(committed, await f.RunAsync("show", ":file.cs"));
+    }
 }
