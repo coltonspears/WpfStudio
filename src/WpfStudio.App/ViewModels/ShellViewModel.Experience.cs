@@ -230,6 +230,8 @@ public sealed partial class ShellViewModel
         yield return Command("View", ShowCodeLens ? "Hide reference counts (CodeLens)" : "Show reference counts (CodeLens)", ToggleCodeLensCommand, icon: "Search", detail: "C# references and XAML bindings above each declaration");
         yield return Command("View", ShowInlineBlame ? "Hide Git history above members" : "Show Git history above members", ToggleInlineBlameCommand, icon: "Git", detail: "Who last changed each C# type and member, with the commits behind it");
         yield return Command("View", "Collapse all regions", CollapseAllCommand, icon: "Collapse");
+        yield return Command("Edit", "Convert line endings to CRLF", ConvertActiveLineEndingsCommand, "\r\n", detail: "Every line break in the active file, as one step that Undo reverses");
+        yield return Command("Edit", "Convert line endings to LF", ConvertActiveLineEndingsCommand, "\n", detail: "Every line break in the active file, as one step that Undo reverses");
         yield return Command("View", "Expand all regions", ExpandAllCommand, icon: "Expand");
         yield return Command("View", "Dark theme", SetThemeCommand, "Dark", icon: "Moon");
         yield return Command("View", "Light theme", SetThemeCommand, "Light", icon: "Sun");
