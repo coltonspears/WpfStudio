@@ -118,8 +118,9 @@ public sealed class TasksViewModelTests
     [Fact]
     public Task AnAgentReadsTheLastLineOfARunThatEndedWithoutALineBreak() => WithTasksAsync(async (tasks, host, _) =>
     {
+        // The personal file has its own options: without them its tasks run in PowerShell, the default shell, which cannot read this cmd.exe line.
         // "set /p" leaves the error level at 1 when it reads nothing, so the command ends with its own exit code.
-        host.Buffers[host.PersonalFile] = """{ "tasks": [ { "label": "unfinished", "command": "<nul set /p =Done without a line break& exit /b 0" } ] }""";
+        host.Buffers[host.PersonalFile] = """{ "options": { "shell": { "executable": "cmd.exe" } }, "tasks": [ { "label": "unfinished", "command": "<nul set /p =Done without a line break& exit /b 0" } ] }""";
         var run = await tasks.RunForAgentAsync("unfinished", wait: true, tail: 10, CancellationToken.None);
         Assert.Equal(WpfStudio.Mcp.Tools.StudioTaskState.Succeeded, run.Task.State);
         var deadline = DateTime.UtcNow.AddSeconds(10);
