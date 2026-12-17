@@ -295,7 +295,7 @@ internal sealed partial class XamlCleanupAnalyzer
                     if (_nameWords.Contains(name) || _input.CSharp.MentionsName(name)) continue;
                     Add(document, XamlCleanupKinds.UnusedName, Likely, name, attribute.ValueStart, attribute.ValueEnd - attribute.ValueStart,
                         WithLimits($"Nothing in the solution's XAML or C# refers to '{Short(name)}'. UI automation, tests or reflection may still find the element by this name."),
-                        "Remove the name.", _incomplete is null ? XamlCleanupRemovals.Attribute(document.Text, attribute) : null);
+                        _incomplete is null ? "Remove the name." : "Check the reasons above before removing the name by hand.", _incomplete is null ? XamlCleanupRemovals.Attribute(document.Text, attribute) : null);
                 }
         }
     }
