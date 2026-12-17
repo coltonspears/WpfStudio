@@ -1031,6 +1031,19 @@ The worker adds bounded queries for dominator pages, retained composition, reten
 
 The WPF check covers real capture, every view in both themes, the static-cache and static-event Sankey branches, collection expansion in the field tree, graph expansion and focus, both cleanup estimates, baseline growth and a 460-DIP docked height. Screenshots are `artifacts/screenshots/memory-*.png`. These automated rendering and command checks do not establish physical pointer or keyboard gesture acceptance. Large-heap layout and inspection timings have not been measured yet.
 
+## Structural search and replace (2026-12-17)
+
+**Edit > Structural search and replace…** finds C# code by its shape, such as `$x$ == null`, in the current file, the current project or the whole solution, and rewrites every match, or the chosen ones, through the change review. The language worker reads the pattern, matches syntax trees and computes the edit; the overlay lists the matches by file and keeps up to 20 named searches for each workspace.
+
+Checked in a Linux container (.NET SDK 10.0.405, `EnableWindowsTargeting=true`), not on Windows. No WPF code ran: no window, overlay, menu or change review was seen.
+
+- Workspace tests of this change pass: `StructuralSearchTests`, 113 of 113, on in-memory solutions. They cover how a pattern is read and where its errors are, the kind each placeholder may take, every example the overlay offers, a placeholder that appears twice, runs of arguments, parameters and statements, several statements in a row, nested and overlapping matches, modifiers and attributes, text, literal and type constraints, code under a false `#if`, scope, generated files, the limit, cancellation, comments kept in a replacement, parentheses added only where precedence needs them, formatting of the replaced code, chosen matches, files changed or matches gone since the search, and the hash each edit expects.
+- Seen failing without the code they test: with the parentheses rule turned off and the guard for `\u` escapes removed from the quick text check, 9 of those tests failed; they passed again with the code restored.
+- Compiled only, not run: `WpfStudio.App` (0 warnings, 0 errors) and `WpfStudio.Shell.Tests` with 18 new tests in `StructuralSearchViewModelTests` against a fake host: the placeholder table as a pattern is typed, a changed kind, text and type constraints, a replacement that names an unknown placeholder, the examples, results grouped by file with one request per project, the limit, the current-file scope, opening a match, a replace that goes to the change review and writes nothing before it is accepted, a pattern changed since the search, a worker error, saved searches across two view models on a real store, the limit of 20, and the palette entry with the designer's native preview.
+- Checked by reading: every resource key, converter, icon name and binding path in the new XAML, and that the shared files only gain lines at their anchors.
+
+Not validated: any of it on Windows or in the window; the shell tests above; the worker over a real MSBuild solution (the engine entry points were only compiled); **Ctrl+Enter** inside the multi-line pattern box; a replace large enough to open many files; timings on a large solution.
+
 ## Memory investigations (2026-10-02)
 
 The first profiling update adds an independent **Tools > Memory profiler** workbench: full Windows dump loading, immutable live snapshots, type/baseline comparison, captured fields and delegate targets, GC-root paths, dominating owners, a draggable/zoomable object map, exact-slot and all-removable-owner cleanup simulations, and JSON investigation export. The [memory guide](docs/memory-profiler.md) records the supported inputs, semantics and budgets; the [suite design](docs/profiling-suite-design.md) keeps counters, CPU, async, database, File I/O and Windows-event collectors in the remaining roadmap.
