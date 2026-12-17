@@ -285,6 +285,19 @@ public sealed class XamlColourTests
     }
 
     [Fact]
+    public async Task ABrushOpacityAppliesToTheColourItReferences()
+    {
+        var index = await IndexAsync(new()
+        {
+            ["Theme.xaml"] = $"<ResourceDictionary {Namespaces}><Color x:Key=\"BaseColor\">#FF2D7DD2</Color><SolidColorBrush x:Key=\"Accent\" Color=\"{{StaticResource BaseColor}}\" Opacity=\"0.5\"/></ResourceDictionary>",
+        });
+        var resources = XamlColourResources.For(index);
+        Assert.Equal(Argb(0x802D7DD2), resources.Resolve("Accent")!.Colour);
+        Assert.Empty(resources.KeysWith(Argb(0xFF2D7DD2), colorTyped: false));
+        Assert.Equal(["Accent"], resources.KeysWith(Argb(0x802D7DD2), colorTyped: false));
+    }
+
+    [Fact]
     public async Task ResourcesResolveThroughTheIndexWithEveryThemeListed()
     {
         var index = await IndexAsync(new()

@@ -47,7 +47,7 @@ public sealed class XamlColourResources
     private XamlColourResources(WpfIndexSnapshot index, CancellationToken token)
     {
         _index = index;
-        var pending = new List<(XamlColourDefinition Definition, string Key)>();
+        var pending = new List<(XamlColourDefinition Definition, string Key, double Opacity)>();
         foreach (var declaration in index.Resources)
         {
             token.ThrowIfCancellationRequested();
@@ -73,19 +73,19 @@ public sealed class XamlColourResources
             {
                 string via = reference.Key;
                 definition = definition with { Via = via };
-                pending.Add((definition, via));
+                pending.Add((definition, via, opacity));
             }
             Add(definition);
         }
         // One level of indirection: a brush whose Color names a colour resource with a literal value.
-        foreach (var (definition, via) in pending)
+        foreach (var (definition, via, opacity) in pending)
         {
             if (!_byKey.TryGetValue(via, out var targets)) continue;
             var target = targets.Where(candidate => candidate.Via is null && candidate.Colour is not null)
                 .OrderBy(candidate => string.Equals(candidate.Path, definition.Path, StringComparison.OrdinalIgnoreCase) ? 0 : 1).FirstOrDefault();
             if (target is null) continue;
             var list = _byKey[definition.Key];
-            list[list.IndexOf(definition)] = definition with { Colour = target.Colour };
+            list[list.IndexOf(definition)] = definition with { Colour = WithOpacity(target.Colour!.Value, opacity) };
         }
     }
 
