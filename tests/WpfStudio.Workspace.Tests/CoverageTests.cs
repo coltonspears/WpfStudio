@@ -125,21 +125,71 @@ public sealed class CoverageTests
         Assert.Equal(200, result.Files.Count);
     }
 
+    [Fact]
+    public void GenericTypesOfOneNameStayApartInBothDialects()
+    {
+        static string Line(int number, int hits) => $"""<lines><line number="{number}" hits="{hits}" /></lines>""";
+        var coverlet = Merge(Report($"""
+            <class name="Shop.Box" filename="C:\src\Shop\Lib\Calc.cs">{Line(1, 1)}</class>
+            <class name="Shop.Box`1" filename="C:\src\Shop\Lib\Calc.cs">{Line(2, 0)}</class>
+            <class name="Shop.Box`2" filename="C:\src\Shop\Lib\Calc.cs">{Line(3, 1)}</class>
+            <class name="Shop.Box`1/&lt;&gt;c" filename="C:\src\Shop\Lib\Calc.cs">{Line(4, 0)}</class>
+            """));
+        Assert.Equal(["Shop.Box", "Shop.Box<,>", "Shop.Box<>"], coverlet.Assemblies.Single().Types.Select(type => type.FullName));
+        Assert.Equal(new CoverageCounts(0, 2, 0, 0), Type(coverlet, "Lib", "Shop.Box<>").Counts);
+
+        // The Microsoft collector writes the outer type of a lambda's class without its parameters, which the class carries instead.
+        var microsoft = Merge(Report($"""
+            <class name="Shop.Box.&lt;&gt;c&lt;T&gt;" filename="C:\src\Shop\Lib\Calc.cs">{Line(4, 0)}</class>
+            <class name="Shop.Box" filename="C:\src\Shop\Lib\Calc.cs">{Line(1, 1)}</class>
+            <class name="Shop.Box&lt;T&gt;" filename="C:\src\Shop\Lib\Calc.cs">{Line(2, 0)}</class>
+            <class name="Shop.Box&lt;T1, T2&gt;" filename="C:\src\Shop\Lib\Calc.cs">{Line(3, 1)}</class>
+            """));
+        Assert.Equal(["Shop.Box", "Shop.Box<T1, T2>", "Shop.Box<T>"], microsoft.Assemblies.Single().Types.Select(type => type.FullName));
+        Assert.Equal(new CoverageCounts(0, 2, 0, 0), Type(microsoft, "Lib", "Shop.Box<T>").Counts);
+        Assert.Equal(new CoverageCounts(1, 1, 0, 0), Type(microsoft, "Lib", "Shop.Box").Counts);
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData(".")]
+    public void OverloadsWhoseBodiesTheCompilerMovedKeepTheirOwnLines(string nesting)
+    {
+        string Class(string name, string method, int first, int count, int hits)
+        {
+            var lines = string.Concat(Enumerable.Range(first, count).Select(line => $"""<line number="{line}" hits="{hits}" />"""));
+            return $"""<class name="Shop.Calc{nesting}{name}" filename="C:\src\Shop\Lib\Calc.cs"><methods><method name="{method}" signature="()"><lines>{lines}</lines></method></methods></class>""";
+        }
+        var body = Class("&lt;RunAsync&gt;d__1", "MoveNext", 10, 2, 1) + Class("&lt;RunAsync&gt;d__2", "MoveNext", 20, 2, 0) + Class("&lt;Upto&gt;d__4", "MoveNext", 30, 2, 1)
+            // A lambda in the second overload, and an ordinary overload of Upto before the iterator.
+            + Class("&lt;&gt;c", "&lt;RunAsync&gt;b__2_0", 22, 1, 0)
+            + """<class name="Shop.Calc" filename="C:\src\Shop\Lib\Calc.cs"><methods><method name="Upto" signature="()"><lines><line number="5" hits="1" /></lines></method></methods></class>""";
+        var methods = Type(Merge(Report(body)), "Lib", "Shop.Calc").Methods;
+        Assert.Equal(["Upto", "RunAsync", "RunAsync", "Upto"], methods.Select(method => method.Name));
+        Assert.Equal([5, 10, 20, 30], methods.Select(method => method.FirstLine));
+        Assert.Equal(new CoverageCounts(2, 2, 0, 0), methods[1].Counts);
+        Assert.Equal(new CoverageCounts(0, 3, 0, 0), methods[2].Counts);
+        Assert.Equal(new CoverageCounts(1, 1, 0, 0), methods[0].Counts);
+    }
+
     // ------------------------------------------------------------------ Names
 
     [Theory]
-    [InlineData("Shop.Calc", "Shop", "Calc", "Shop.Calc", null)]
-    [InlineData("Shop.Calc/Inner", "Shop", "Calc.Inner", "Shop.Calc.Inner", null)]
-    [InlineData("Shop.Calc+Inner", "Shop", "Calc.Inner", "Shop.Calc.Inner", null)]
-    [InlineData("Shop.Calc/<TwiceAsync>d__2", "Shop", "Calc", "Shop.Calc", "TwiceAsync")]
-    [InlineData("Shop.Calc.<Upto>d__3", "Shop", "Calc", "Shop.Calc", "Upto")]
-    [InlineData("Shop.Box`2", "Shop", "Box<,>", "Shop.Box", null)]
-    [InlineData("Shop.Box<System.String>", "Shop", "Box<System.String>", "Shop.Box", null)]
-    [InlineData("Shop.Box.<>c<T>", "Shop", "Box", "Shop.Box", "")]
-    [InlineData("Shop.Calc/<>c__DisplayClass4_0", "Shop", "Calc", "Shop.Calc", "")]
-    [InlineData("Program", "", "Program", "Program", null)]
-    public void ATypeIsNamedAsItIsWritten(string reported, string ns, string name, string key, string? generatedFor) =>
-        Assert.Equal(new CoverageNames.TypeName(ns, name, key, generatedFor), CoverageNames.ParseType(reported));
+    [InlineData("Shop.Calc", "Shop", "Calc", "Shop.Calc", null, null)]
+    [InlineData("Shop.Calc/Inner", "Shop", "Calc.Inner", "Shop.Calc.Inner", null, null)]
+    [InlineData("Shop.Calc+Inner", "Shop", "Calc.Inner", "Shop.Calc.Inner", null, null)]
+    [InlineData("Shop.Calc/<TwiceAsync>d__2", "Shop", "Calc", "Shop.Calc", "TwiceAsync", null)]
+    [InlineData("Shop.Calc.<Upto>d__3", "Shop", "Calc", "Shop.Calc", "Upto", null)]
+    [InlineData("Shop.Box`2", "Shop", "Box<,>", "Shop.Box`2", null, null)]
+    [InlineData("Shop.Box<System.String>", "Shop", "Box<System.String>", "Shop.Box`1", null, null)]
+    [InlineData("Shop.Box<System.Collections.Generic.Dictionary<System.String, System.Int32>, T>", "Shop", "Box<System.Collections.Generic.Dictionary<System.String, System.Int32>, T>", "Shop.Box`2", null, null)]
+    [InlineData("Shop.Box.<>c<T>", "Shop", "Box", "Shop.Box", "", 1)]
+    [InlineData("Shop.Box`1/<>c", "Shop", "Box<>", "Shop.Box`1", "", null)]
+    [InlineData("Shop.Box<T>.<Run>d__1", "Shop", "Box<T>", "Shop.Box`1", "Run", null)]
+    [InlineData("Shop.Calc/<>c__DisplayClass4_0", "Shop", "Calc", "Shop.Calc", "", null)]
+    [InlineData("Program", "", "Program", "Program", null, null)]
+    public void ATypeIsNamedAsItIsWritten(string reported, string ns, string name, string key, string? generatedFor, int? outerArityAtMost) =>
+        Assert.Equal(new CoverageNames.TypeName(ns, name, key, generatedFor, outerArityAtMost), CoverageNames.ParseType(reported));
 
     [Theory]
     [InlineData("Add", null, "Add", false)]
