@@ -198,6 +198,24 @@ public sealed class ResxFileTests
         Assert.Equal("<root>\n\t<resheader name=\"version\">\n\t\t<value>2.0</value>\n\t</resheader>\n\t<data name=\"A\" xml:space=\"preserve\">\n\t\t<value>a</value>\n\t</data>\n</root>", edited);
     }
 
+    [Theory]
+    [InlineData("<root />", "<root>\r\n  <data name=\"A\" xml:space=\"preserve\">\r\n    <value>a</value>\r\n  </data>\r\n</root>")]
+    [InlineData("<?xml version=\"1.0\"?>\n<root/>\n", "<?xml version=\"1.0\"?>\n<root>\n  <data name=\"A\" xml:space=\"preserve\">\n    <value>a</value>\n  </data>\n</root>\n")]
+    public void AddingToASelfClosingRootOpensIt(string text, string expected)
+    {
+        var edited = ResxEdits.Add(ResxFile.Parse(text), "A", "a");
+        Assert.Equal(expected, edited);
+        Assert.Equal("a", ResxFile.Parse(edited).Find("A")!.Value);
+        System.Xml.Linq.XDocument.Parse(edited);
+    }
+
+    [Fact]
+    public void AnEmptyRootThatIsNotSelfClosingIsNotMistakenForOne()
+    {
+        Assert.Equal("<root><x/>\n  <data name=\"A\" xml:space=\"preserve\">\n    <value>a</value>\n  </data>\n</root>",
+            ResxEdits.Add(ResxFile.Parse("<root><x/></root>"), "A", "a").Replace("\r\n", "\n"));
+    }
+
     [Fact]
     public void RemovingAnEntryTakesItsLinesAndNothingElse()
     {

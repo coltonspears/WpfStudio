@@ -177,6 +177,14 @@ public static class ResxEdits
         }
         // No entries: before </root>, on a line of its own.
         int rootEnd = file.RootContentEnd;
+        // <root /> has no inside to put the entry in: it becomes <root> and </root> around it.
+        if (file.RootContentStart == rootEnd && rootEnd >= 2 && text[rootEnd - 1] == '>' && text[rootEnd - 2] == '/')
+        {
+            int slash = rootEnd - 2;
+            while (slash > 0 && text[slash - 1] is ' ' or '\t' or '\r' or '\n') slash--;
+            var rootIndent = IndentOf(text, text.LastIndexOf("<root", slash, StringComparison.Ordinal));
+            return Replace(text, new(slash, rootEnd - slash), ">" + nl + element + nl + rootIndent + "</root>");
+        }
         int lineStart = rootEnd;
         while (lineStart > 0 && text[lineStart - 1] is ' ' or '\t') lineStart--;
         if (lineStart > 0 && text[lineStart - 1] == '\n') return Replace(text, new(lineStart, 0), element + nl);
