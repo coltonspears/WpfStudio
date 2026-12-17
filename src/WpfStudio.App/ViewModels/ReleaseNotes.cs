@@ -139,6 +139,12 @@ public static class ReleaseNoteCatalog
             "WpfStudio, the designer's preview host and the profiling worker are now compiled ahead of time, as the language worker already was, so they no longer compile their own code each time they start. A published package shows its window about a tenth sooner.",
             "The download is about 21 MB larger for it.",
         ]),
+        new("Unreleased", "Change signature, and three everyday C# refactorings",
+        [
+            "Ctrl+F6, or Code > Change signature…, lists the parameters of the method, constructor, delegate, indexer or local function at the caret. Move, rename, remove and add parameters, with a live preview of the new signature, then review the change to the declaration, its overrides and implementations, every call, the param tags and the crefs.",
+            "A parameter that is still used is not removed, and calls that need a closer look, such as a method passed as a delegate, are listed in the review.",
+            "The Refactor menu also converts a member or accessor to an expression body or a block body, inverts an if, and introduces a parameter from the selected expression, passing it from every call.",
+        ]),
         new("Unreleased", "Files and projects in Solution Explorer",
         [
             "Right-click a project or folder to add a class, interface, record, enum, struct, folder or empty file, or to copy in an existing file. The name is checked as you type, the new type gets the folder's namespace, and it opens with the caret inside it.",

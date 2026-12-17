@@ -346,6 +346,21 @@ Chosen by comparing what Rider 2024.3 offers with what WpfStudio had. Only Rider
 
 Roslyn already offered a few of the same templates after a dot (`for`, `forr`). Where both exist only WpfStudio's is listed, because its names can be tabbed through. Turning postfix templates off brings Roslyn's back.
 
+## Change signature and three everyday C# refactorings (2026-12-17)
+
+**Code > Change signature…** (Ctrl+F6) reorders, removes, renames and adds parameters of a C# method, constructor, indexer, delegate or local function, and changes its declarations, overrides, implementations, calls, `<param>` tags and crefs across the solution. Introduce parameter, expression or block body, and Invert if sit beside it in the Code menu and the editor's Refactor menu.
+
+**Where this was checked.** A Linux container with .NET SDK 10.0.405, building with `EnableWindowsTargeting=true`. No WPF code ran: nothing here was seen on screen.
+
+- `WpfStudio.Workspace` built with 0 warnings and 0 errors, and `WpfStudio.Workspace.Tests` ran `ChangeSignatureTests` (25) and `BodyRefactoringTests` (46): 71 passed, none failed. They run the real Roslyn workspace over in-memory projects: reorder with positional, named, `params` and extension calls in both forms, a hierarchy of interface, base and overrides, a delegate with its invocations, removal refused while the body still reads the parameter, new parameters with a call-site value or a default, named arguments after a gap, `<param>` tags, crefs and `nameof`, generic methods, local functions and indexers, named arguments to an implementation that names its parameters the other way round, delegate calls in a file that never names the delegate (through `var`, a factory, a lambda's parameter and another type's field), and the refusals (records and primary constructors, unchanged lists, reserved, duplicate and missing names, a new or renamed parameter taking a name the body already uses, bad types, a new parameter with no value). For the companions: expression and block bodies of methods, constructors, accessors, properties and local functions; Invert if in its else, early return and continue forms with comparisons, `&&`, `||`, `and`/`or`/`not` patterns, conditional and assignment conditions, and user-defined and tuple equality negated; Introduce parameter with values worked out per call, and its refusals (an argument that would be computed twice, a call whose other arguments do something first, a name that means something else at the call, a parameter the body changes, a name the body already reads).
+- `WpfStudio.Core.Tests` built with 0 warnings and 0 errors, and `SignatureTextTests` ran: 32 passed, none failed (names, types, the preview line and suggested names).
+- `WpfStudio.App` built with 0 warnings and 0 errors.
+- `WpfStudio.Shell.Tests` built with 0 warnings and 0 errors. Its 5 new cases in `ChangeSignatureFormTests` were compiled, not run.
+- `WpfStudio.App.Tests` built with 0 warnings and 0 errors. The smoke test step that opens the overlay, adds a parameter and writes `change-signature.png` was compiled, not run.
+- The XAML of the overlay, the menus and the key binding was checked by reading: resource keys, binding paths, converters and icons.
+
+Not validated, and to be checked on Windows: the overlay as drawn and with the keyboard (Alt+Up and Alt+Down, Esc, the type list); Ctrl+F6 in the real window; the review and apply flow end to end through the worker; a real MSBuild solution with several projects; linked files; XAML event handlers named in markup (only warned about); and how long finding every call takes in a large solution.
+
 ## Files and projects in Solution Explorer (2026-12-17)
 
 Solution Explorer adds, renames, deletes, cuts, copies, pastes, duplicates and drags files and folders, edits project references, and adds projects to the solution or removes them.
