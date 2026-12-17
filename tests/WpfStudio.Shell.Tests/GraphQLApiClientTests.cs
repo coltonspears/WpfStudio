@@ -230,6 +230,43 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ChoosingTheGraphQLBodyMakesAGetRequestAPostAndGetStillSendsInTheAddress()
+    {
+        await using var server = new GraphQLTestServer("""{"data":{"version":"1"}}""");
+        var client = await ClientAsync();
+        client.NewRequestCommand.Execute(null);
+        var tab = client.SelectedTab!;
+        Assert.Equal("GET", tab.Method);
+
+        // A new request is a GET; the GraphQL body makes it a POST and says so.
+        tab.BodyMode = BodyMode.GraphQL;
+        Assert.Equal("POST", tab.Method);
+        Assert.Contains("POST", client.Status, StringComparison.Ordinal);
+
+        tab.UrlText = server.Address + "/graphql";
+        tab.Body = "query Version { version }";
+        await tab.SendCommand.ExecuteAsync(null);
+        var (postHead, postBody) = Assert.Single(server.Requests);
+        Assert.StartsWith("POST /graphql ", postHead, StringComparison.Ordinal);
+        Assert.Contains("\"query\":\"query Version { version }\"", postBody, StringComparison.Ordinal);
+
+        // GET chosen afterwards stays, and puts the query in the address with no body.
+        tab.Method = "GET";
+        Assert.Equal(BodyMode.GraphQL, tab.BodyMode);
+        await tab.SendCommand.ExecuteAsync(null);
+        Assert.Equal(2, server.Requests.Count);
+        var (getHead, getBody) = server.Requests.Last();
+        Assert.StartsWith("GET /graphql?query=", getHead, StringComparison.Ordinal);
+        Assert.Equal("", getBody);
+
+        // A request saved as a GET is loaded as a GET.
+        await client.DisposeAsync();
+        var reopened = Assert.Single((await ClientAsync()).Tabs);
+        Assert.Equal(BodyMode.GraphQL, reopened.BodyMode);
+        Assert.Equal("GET", reopened.Method);
+    }
+
+    [Fact]
     public async Task ASubscriptionSaysItIsNotSentFromHereAndPrettifyLaysTheQueryOut()
     {
         var client = await ClientAsync();
