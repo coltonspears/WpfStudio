@@ -31,6 +31,7 @@
     <KeyBinding Key="S" Modifiers="Control+Shift" Command="{Binding SaveAllCommand}" />
     <KeyBinding Key="W" Modifiers="Control" Command="{Binding CloseActiveCommand}" />
     <KeyBinding Key="B" Modifiers="Control+Shift" Command="{Binding BuildCommand}" />
+    <KeyBinding Key="B" Modifiers="Control" Command="{Binding BuildCurrentProjectCommand}" />
     <KeyBinding Key="T" Modifiers="Control+Shift" Command="{Binding RunTestAtCaretCommand}" />
     <KeyBinding Key="PageDown" Modifiers="Alt+Shift" Command="{Binding NextUncoveredCommand}" />
     <KeyBinding Key="PageUp" Modifiers="Alt+Shift" Command="{Binding PreviousUncoveredCommand}" />
@@ -151,6 +152,8 @@
     <shell:SolutionExplorerFormOverlay Grid.RowSpan="4" Panel.ZIndex="30" DataContext="{Binding Explorer}" Visibility="{Binding IsFormOpen, Converter={StaticResource BooleanToVisibility}}" />
 
     <shell:FileGroupPickerOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding FileGroups.Picker}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
+
+    <shell:ProjectLoadPickerOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding ProjectPicker}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
 
     <debugging:BreakpointSettingsOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding Breakpoints.Settings}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
 

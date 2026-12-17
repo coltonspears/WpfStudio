@@ -24,7 +24,7 @@ Status for each item on the wants list, ordered roughly by how much it gives for
 | Smarter auto-indent for braces | ✅ Done | `Services/CSharpTypingService.cs` |
 | Task List | ✅ Done | View > Task List: TODO-style comments plus your own items |
 | Pinned File Groups | ✅ Done | File Groups tab beside Solution Explorer |
-| Build/Rebuild/Clean solution or project | 🟢 Existing | Build menu (solution) and Solution Explorer context menu (project) |
+| Build/Rebuild/Clean solution or project | ✅ Done | Build menu: solution, the project you are in (Ctrl+B), startup project; Solution Explorer: project, Project only, which projects load; `.slnf` files; `ShellViewModel.ProjectScope.cs` |
 | Formatting | 🟢 Existing | Code > Format document (C# and XAML) |
 | Custom design-time DataContexts | ✅ Done | `d:DataContext` with generated sample data, and preview scenarios (`wpfstudio.preview.json`) |
 | Global/scoped tools and tasks (like VS Code) | ✅ Done | View > Tasks; `Core/Tasks`, `Features/Tasks` |
@@ -99,7 +99,8 @@ On every workspace load (and after a project-model refresh) the shell asks the `
 ## Existing
 
 ### Build/Rebuild/Clean solution or project
-This was already in WpfStudio: the Build menu acts on the solution, and right-clicking a solution or project node offers Build, Rebuild, Clean and Restore. Small additions worth having: **Build startup project**, and a keyboard shortcut for building the project of the active file.
+The Build menu acts on the solution, and right-clicking a solution or project node offers Build, Rebuild, Clean and Restore. **Build *project*** (Ctrl+B) builds the project of the active file, **Build startup project** the startup project, and **Project only** a project without its references. **Settings > Debugging > Before running, build** decides what F5 and Ctrl+F5 build. **Choose projects to load…**, **Unload project** and **Load project** load part of a solution, kept per solution in the profile; `.slnf` solution filters open like solutions and **Save as solution filter…** writes one.
+*Follow-ups:* run the tests of a partly loaded solution without the language service through its loaded projects only (today that case tests the whole solution); show a project that only a filter leaves out differently from one the user unloaded.
 
 ### Formatting
 Code > Format document (Ctrl+Shift+F) formats C# through Roslyn and XAML through the XAML formatter. Missing pieces, cheapest first:

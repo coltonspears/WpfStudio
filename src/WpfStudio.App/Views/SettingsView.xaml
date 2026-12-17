@@ -454,6 +454,16 @@
               </CheckBox>
             </StackPanel>
           </Border>
+          <TextBlock Text="BEFORE RUNNING" Style="{StaticResource GroupLabel}" />
+          <Border Style="{StaticResource Group}">
+            <DockPanel>
+              <ComboBox DockPanel.Dock="Right" VerticalAlignment="Center" Width="290" Margin="12,0,0,0" ItemsSource="{x:Static vm:ShellViewModel.BuildBeforeRunChoices}" SelectedValuePath="Value" SelectedValue="{Binding BuildBeforeRun}" DisplayMemberPath="Label" AutomationProperties.Name="Before running, build" />
+              <StackPanel>
+                <TextBlock Text="Before running, build" Style="{StaticResource RowName}" />
+                <TextBlock Text="What Start debugging (F5) and Run without debugging (Ctrl+F5) build first. Building only the startup project is faster when its references have not changed; running the last build starts at once and says so when there is none. Run and debug with XAML inspection always rebuild the startup project and what it references, because they need XAML source information in the build." Style="{StaticResource RowNote}" />
+              </StackPanel>
+            </DockPanel>
+          </Border>
           <TextBlock Text="Which assemblies loaded with symbols is listed on the Modules tab of the Debugger pane while a program runs. The bundled debugger reads symbols from next to each assembly, so it has no symbol search paths to set." Style="{StaticResource RowNote}" TextWrapping="Wrap" Margin="2,10,0,0" />
         </StackPanel>
       </ScrollViewer>

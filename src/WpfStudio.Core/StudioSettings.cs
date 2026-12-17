@@ -34,4 +34,6 @@ public sealed record DebuggingSettings
     public bool StepFiltering { get; init; } = true;
     /// <summary>Pause on the program's first line.</summary>
     public bool StopAtEntry { get; init; }
+    /// <summary>What Run without debugging and F5 build first. The launches with XAML inspection always rebuild the startup project and its references.</summary>
+    public Contracts.BuildBeforeRun BuildBeforeRun { get; init; }
 }

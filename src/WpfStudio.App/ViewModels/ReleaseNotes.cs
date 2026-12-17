@@ -8,6 +8,13 @@ public static class ReleaseNoteCatalog
 {
     public static IReadOnlyList<ReleaseNote> All { get; } =
     [
+        new("Unreleased", "Work on one project of a large solution",
+        [
+            "Build > Build project (Ctrl+B) builds the project of the file you are editing with the projects it references. Right-click a project and choose Project only to build it without them.",
+            "Settings > Debugging > Before running, build chooses whether F5 and Ctrl+F5 build the startup project and its references, only the startup project, or nothing.",
+            "Choose projects to load, on the solution's context menu, loads only the projects you pick and what they reference, so a large solution opens faster. Unload project and Load project change it one project at a time, and the choice is kept for the next time.",
+            "Visual Studio solution filters (.slnf) open like solutions, and Save as solution filter writes one of the loaded projects.",
+        ]),
         new("Unreleased", "A list of your tests",
         [
             "View > Tests lists the xUnit, NUnit and MSTest tests of the solution. Run or debug one, a class, a project or all of them, run only those that failed, or the same ones again.",
