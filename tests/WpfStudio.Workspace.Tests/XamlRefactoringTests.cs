@@ -404,6 +404,19 @@ public sealed class XamlRefactoringTests
     public void NothingIsOfferedThatWouldDropAComment(string markup, string kind) =>
         Assert.DoesNotContain(Offers($"<Window {Ns}>{markup}</Window>"), offer => offer.Kind == kind);
 
+    [Theory]
+    [InlineData("<StackPanel><|TextBlock xml:space=\"preserve\">first\n        second</TextBlock></StackPanel>", Kinds.Wrap)]
+    [InlineData("<TextBlock>a<|Run xml:space=\"preserve\"> </Run>b</TextBlock>", Kinds.CollapseElement)]
+    [InlineData("<StackPanel xml:space=\"preserve\"><|Border><TextBlock /></Border></StackPanel>", Kinds.RemoveWrapper)]
+    [InlineData("<StackPanel xml:space=\"preserve\"><|Border><TextBlock /></Border></StackPanel>", Kinds.Wrap)]
+    [InlineData("<StackPanel><|Border xml:lang=\"de-DE\"><TextBlock Text=\"{Binding Price, StringFormat=C}\" /></Border></StackPanel>", Kinds.RemoveWrapper)]
+    public void NothingIsOfferedThatWouldChangePreservedSpaceOrDropXmlAttributes(string markup, string kind)
+    {
+        var before = $"<Window {Ns}>{markup}</Window>";
+        Assert.DoesNotContain(Offers(before), offer => offer.Kind == kind);
+        Assert.NotNull(Result(before, kind, new(Container: "Border")).Error);
+    }
+
     [Fact]
     public void ABindingBecomesABindingElementAndBack()
     {

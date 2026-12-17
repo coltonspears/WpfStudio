@@ -151,8 +151,10 @@ internal static partial class XamlRefactorings
     {
         if (document.Element is not { Parent: not null } wrapper || !document.OnTag || IsPropertyElement(wrapper) || IsIgnored(wrapper)) return null;
         if (!wrapper.IsClosed || wrapper.EndTagStart is null || wrapper.HasSignificantText || wrapper.Children.Count != 1) return null;
-        // Its namespace declarations would go with it; its resources too.
-        if (wrapper.Attributes.Any(attribute => attribute.Name == "xmlns" || attribute.Name.StartsWith("xmlns:", StringComparison.Ordinal))) return null;
+        // Its namespace declarations would go with it; its resources too. Its xml:lang sets the culture of the bindings inside, and
+        // its xml:space how their text is read.
+        if (wrapper.Attributes.Any(attribute => attribute.Name == "xmlns" || attribute.Name.StartsWith("xmlns:", StringComparison.Ordinal)
+            || attribute.Name.StartsWith("xml:", StringComparison.Ordinal))) return null;
         var child = wrapper.Children[0];
         if (IsPropertyElement(child) || IsIgnored(child) || !child.IsClosed || !NothingBesideChildren(document, wrapper)) return null;
         var parent = wrapper.Parent;
