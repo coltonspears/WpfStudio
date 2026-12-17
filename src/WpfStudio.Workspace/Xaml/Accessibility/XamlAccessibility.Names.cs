@@ -85,7 +85,7 @@ internal static partial class XamlAccessibility
     private static Naming ChildNaming(Document document, Element child, int depth)
     {
         if (HasAutomationName(child)) return Naming.Named;
-        if (child.Namespace != Presentation) return Naming.Unknown;
+        if (NamespaceOf(child) != Presentation) return Naming.Unknown;
         switch (child.LocalName)
         {
             case "Run":
@@ -231,7 +231,7 @@ internal static partial class XamlAccessibility
         var attribute = kind is "MenuItem" or "TabItem" or "Expander" or "GroupBox" ? Property(element, "Header") : Property(element, "Content");
         if (attribute is not null)
             return IsMarkup(attribute.Value.Text) ? null : new(attribute.Value.Text, attribute.ValueStart, attribute.Value.Text.Length == attribute.ValueEnd - attribute.ValueStart, attribute);
-        if (Content(element).FirstOrDefault() is { } first && first.LocalName == "AccessText" && first.Namespace == Presentation && Content(element).Count() == 1)
+        if (Content(element).FirstOrDefault() is { } first && first.LocalName == "AccessText" && NamespaceOf(first) == Presentation && Content(element).Count() == 1)
         {
             if (Property(first, "Text") is { } accessText)
                 return IsMarkup(accessText.Value.Text) ? null : new(accessText.Value.Text, accessText.ValueStart, accessText.Value.Text.Length == accessText.ValueEnd - accessText.ValueStart, accessText);

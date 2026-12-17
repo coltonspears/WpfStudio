@@ -21,18 +21,18 @@ internal static partial class XamlAccessibility
     {
         foreach (var element in document.OfKind([.. TextShowing, .. ButtonLike]))
         {
-            if (IsResource(element) || InTemplate(element) || IsHidden(element)) continue;
-            var kind = document.Kind(element)!;
             // The text is drawn in the element's own foreground. Implicit styles may set one where none is written, so only a written one is judged.
             var foreground = Brush(document, element, "Foreground");
-            if (foreground is null || !ShowsText(document, element, kind)) continue;
+            if (foreground is null || IsResource(element) || InTemplate(element) || IsHidden(element)) continue;
+            var kind = document.Kind(element)!;
+            if (!ShowsText(document, element, kind)) continue;
             // A button's template paints its own background unless one is written on the button.
             var background = ButtonLike.Contains(kind) ? Brush(document, element, "Background") is { } own ? new Written(element, own) : null : Background(document, element);
             if (background is not { } found || Translucent(element)) continue;
             var fore = Shades(document, element, foreground.Value);
             var back = Shades(document, found.Owner, found.Value);
             if (fore is null || back is null || fore.Count == 0 || back.Count == 0) continue;
-            if (Worst(fore, back) is not { } worst) continue;
+            if (Worst(fore, back) is not { } worst || worst.Ratio >= WcagContrast.TextMinimum) continue;
             var (size, bold) = Font(element);
             double minimum = WcagContrast.Minimum(size, bold);
             if (worst.Ratio >= minimum) continue;
@@ -180,7 +180,7 @@ internal static partial class XamlAccessibility
     /// <summary>A brush or colour declaration: a SolidColorBrush with a known, opaque colour, or a Color.</summary>
     private static List<Shade>? BrushElement(Document document, Element element, string text, string? theme, int depth)
     {
-        if (element.Namespace != Presentation) return null;
+        if (NamespaceOf(element) != Presentation) return null;
         switch (element.LocalName)
         {
             case "SolidColorBrush":
@@ -220,7 +220,7 @@ internal static partial class XamlAccessibility
             document.Context.Token.ThrowIfCancellationRequested();
             if (candidate.Text is not { } text || text.Length > 1_000_000 || !text.Contains(key, StringComparison.Ordinal)) continue;
             var elements = ReadDictionaries.GetValue(text, value => Read(value, CancellationToken.None));
-            if (elements.Count == 0 || elements[0].LocalName != "ResourceDictionary" || elements[0].Namespace != Presentation) continue;
+            if (elements.Count == 0 || elements[0].LocalName != "ResourceDictionary" || NamespaceOf(elements[0]) != Presentation) continue;
             var entry = elements[0].Children.FirstOrDefault(child => child.Attribute(Language, "Key")?.Value.Text == key);
             if (entry is null) continue;
             themes.Add((candidate.Path, BrushElement(document, entry, text, candidate.Path, depth: 1)));

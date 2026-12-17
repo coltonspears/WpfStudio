@@ -18,7 +18,14 @@ internal static partial class XamlAccessibility
     /// The fixes for what is reported on the element whose start tag holds the caret. Each is one edit of this text, applied as one
     /// undo step. A rule the settings switch off offers nothing.
     /// </summary>
-    public static IEnumerable<XamlCodeAction> GetCodeActions(IReadOnlyList<Element> elements, string path, string text, int position, long version,
+    public static IReadOnlyList<XamlCodeAction> GetCodeActions(IReadOnlyList<Element> elements, string path, string text, int position, long version,
+        XamlAccessibilityContext context, CancellationToken token)
+    {
+        try { return [.. Actions(elements, path, text, position, version, context, token)]; }
+        finally { Forget(); }
+    }
+
+    private static IEnumerable<XamlCodeAction> Actions(IReadOnlyList<Element> elements, string path, string text, int position, long version,
         XamlAccessibilityContext context, CancellationToken token)
     {
         if (!context.Settings.Enabled || elements.Count == 0) yield break;
@@ -193,7 +200,7 @@ internal static partial class XamlAccessibility
         if (NameOf(element) is { } existing) return (existing, []);
         if (element.Attribute(Language, "Name") is not null || element.Attribute("Name") is not null) return (null, []);
         var prefix = PrefixFor(element, Language);
-        var attribute = prefix is null ? element.Namespace == Presentation ? "Name" : null : (prefix.Length == 0 ? "" : prefix + ":") + "Name";
+        var attribute = prefix is null ? NamespaceOf(element) == Presentation ? "Name" : null : (prefix.Length == 0 ? "" : prefix + ":") + "Name";
         if (attribute is null) return (null, []);
         var name = wanted.Length == 0 || !char.IsLetter(wanted[0]) ? "element" : char.ToLowerInvariant(wanted[0]) + wanted[1..];
         var unique = name;
@@ -302,7 +309,7 @@ internal static partial class XamlAccessibility
         var candidates = new List<string>();
         void Collect(IEnumerable<Element> elements, Document owner)
         {
-            foreach (var style in elements.Where(candidate => candidate.LocalName == "Style" && candidate.Namespace == Presentation))
+            foreach (var style in elements.Where(candidate => candidate.LocalName == "Style" && NamespaceOf(candidate) == Presentation))
                 if (style.Attribute(Language, "Key")?.Value.Text.Trim() is { Length: > 0 } key && !IsMarkup(key) && StyleKind(owner, style) is "Button"
                     && FlatWords.Any(word => key.Contains(word, StringComparison.OrdinalIgnoreCase))) candidates.Add(key);
         }

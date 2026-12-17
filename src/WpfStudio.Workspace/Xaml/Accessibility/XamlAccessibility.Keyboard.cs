@@ -175,7 +175,7 @@ internal static partial class XamlAccessibility
     {
         foreach (var setter in document.Elements)
         {
-            if (setter.LocalName != "Setter" || setter.Namespace != Presentation || setter.Parent is not { } style || style.LocalName != "Style") continue;
+            if (setter.LocalName != "Setter" || NamespaceOf(setter) != Presentation || setter.Parent is not { } style || style.LocalName != "Style") continue;
             if (Property(setter, "Property")?.Value.Text.Trim() is not { } name || (name != property && !name.EndsWith("." + property, StringComparison.Ordinal))) continue;
             if (Property(setter, "TargetName") is not null || Property(setter, "Value")?.Value.Text is not { } written) continue;
             if (value is not null && !written.Trim().Equals(value, StringComparison.OrdinalIgnoreCase)) continue;

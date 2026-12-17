@@ -18,8 +18,12 @@ internal static partial class XamlAccessibility
     public static IEnumerable<Finding> Inspect(IReadOnlyList<Element> elements, string text, XamlAccessibilityContext context, CancellationToken token)
     {
         if (!context.Settings.Enabled || elements.Count == 0) return [];
-        var document = new Document(elements, text, context);
-        return Findings(document, token).Select(found => found.Finding).OrderBy(finding => finding.Start).ToArray();
+        try
+        {
+            var document = new Document(elements, text, context);
+            return Findings(document, token).Select(found => found.Finding).OrderBy(finding => finding.Start).ToArray();
+        }
+        finally { Forget(); }
     }
 
     private static readonly (string Rule, Func<Document, IEnumerable<(Element, Finding)>> Inspect)[] Rules =
@@ -39,37 +43,141 @@ internal static partial class XamlAccessibility
     // ------------------------------------------------------------------ The document as the rules see it
 
     /// <summary>One analysis of one document: its elements, what each one is, and which findings comments silence.</summary>
-    internal sealed class Document(IReadOnlyList<Element> elements, string text, XamlAccessibilityContext context)
+    internal sealed class Document
     {
-        private readonly Dictionary<Element, string?> _kinds = [];
-        public IReadOnlyList<Element> Elements => elements;
-        public string Text => text;
-        public XamlAccessibilityContext Context => context;
-        public Suppressions Suppressions { get; } = Suppressions.Read(text, elements);
+        private readonly Dictionary<Element, string?> _kinds;
+        private readonly Dictionary<string, List<Element>> _byKind = new(StringComparer.Ordinal);
+        private readonly List<Element> _kinded = [];
+
+        public Document(IReadOnlyList<Element> elements, string text, XamlAccessibilityContext context)
+        {
+            Elements = elements;
+            Text = text;
+            Context = context;
+            Suppressions = Suppressions.Read(text, elements);
+            _kinds = new(elements.Count);
+            // Every element's kind once, so that each rule walks only the elements it is about.
+            foreach (var element in elements)
+            {
+                var kind = KindOf(element);
+                _kinds[element] = kind;
+                if (kind is null) continue;
+                _kinded.Add(element);
+                if (!_byKind.TryGetValue(kind, out var list)) _byKind[kind] = list = [];
+                list.Add(element);
+            }
+        }
+
+        public IReadOnlyList<Element> Elements { get; }
+        public string Text { get; }
+        public XamlAccessibilityContext Context { get; }
+        public Suppressions Suppressions { get; }
 
         /// <summary>
         /// The WPF type an element is, by its local name: a presentation element as written, and a custom element as the framework
         /// control it derives from when the project's compilation knows it. Null for property elements and unknown types.
         /// </summary>
-        public string? Kind(Element element)
+        public string? Kind(Element element) => _kinds.TryGetValue(element, out var known) ? known : _kinds[element] = KindOf(element);
+
+        private string? KindOf(Element element)
         {
-            if (_kinds.TryGetValue(element, out var known)) return known;
-            string? kind = null;
-            if (!element.LocalName.Contains('.') && !XamlSchemaService.IgnoredElement(element))
-            {
-                if (element.Namespace == Presentation) kind = element.LocalName;
-                else if (element.Namespace is { } ns && ns != Language && context.Types?.Resolve(element, element.Name) is { } type)
-                    for (var current = type.BaseType; current is not null && kind is null; current = current.BaseType)
-                        if (IsFramework(current) && Derivable.Contains(current.Name)) kind = current.Name;
-            }
-            return _kinds[element] = kind;
+            if (element.LocalName.Contains('.') || IsIgnored(element)) return null;
+            var ns = NamespaceOf(element);
+            if (ns == Presentation) return element.LocalName;
+            if (ns is null || ns == Language || Context.Types?.Resolve(element, element.Name) is not { } type) return null;
+            for (var current = type.BaseType; current is not null; current = current.BaseType)
+                if (IsFramework(current) && Derivable.Contains(current.Name)) return current.Name;
+            return null;
         }
 
         /// <summary>True for a custom element whose kind came from its base type: its own style may supply what the base lacks.</summary>
-        public bool IsCustom(Element element) => Kind(element) is not null && element.Namespace != Presentation;
+        public bool IsCustom(Element element) => Kind(element) is not null && NamespaceOf(element) != Presentation;
 
-        public IEnumerable<Element> OfKind(params string[] kinds) => elements.Where(element => Kind(element) is { } kind && kinds.Contains(kind));
+        /// <summary>The elements of these kinds, in document order.</summary>
+        public IEnumerable<Element> OfKind(params string[] kinds) => kinds.Length == 1
+            ? _byKind.GetValueOrDefault(kinds[0]) ?? []
+            : _kinded.Where(element => kinds.Contains(_kinds[element]));
     }
+
+    // ------------------------------------------------------------------ Namespaces, worked out once per element
+
+    private const string Compatibility = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+
+    /// <summary>What an element's namespace is and whether it is ignorable; the parser's own lookups walk to the root every time.</summary>
+    private sealed class Facts(string? ns, bool ignored, string[] ignorable)
+    {
+        public string? Namespace { get; } = ns;
+        public bool Ignored { get; } = ignored;
+        /// <summary>The namespaces mc:Ignorable makes ignorable here and below.</summary>
+        public string[] Ignorable { get; } = ignorable;
+    }
+
+    /// <summary>
+    /// What has been worked out about the elements of one parsed document during one analysis. The few documents an analysis
+    /// looks at (the file, and theme dictionaries for contrast) are kept per thread, so nothing is shared or locked, and are
+    /// forgotten when the analysis ends.
+    /// </summary>
+    private sealed class Tree(Element root)
+    {
+        public Element Root { get; } = root;
+        /// <summary>Whether anything in the document can be ignorable: most documents have no design-time markup at all.</summary>
+        public readonly bool AnyIgnorable = Mentions(root);
+        public readonly Dictionary<Element, Facts> Facts = [];
+        public readonly Dictionary<Element, Element[]> PropertyChildren = [];
+        public readonly Dictionary<Element, bool> Covering = [];
+    }
+
+    [ThreadStatic] private static List<Tree>? t_trees;
+
+    private static Tree TreeOf(Element element)
+    {
+        var root = element;
+        while (root.Parent is { } parent) root = parent;
+        var trees = t_trees ??= [];
+        for (int index = trees.Count - 1; index >= 0; index--)
+            if (ReferenceEquals(trees[index].Root, root)) return trees[index];
+        if (trees.Count == 8) trees.RemoveAt(0);
+        var tree = new Tree(root);
+        trees.Add(tree);
+        return tree;
+    }
+
+    /// <summary>Lets go of what this thread worked out, so that no parsed document outlives its analysis.</summary>
+    private static void Forget() => t_trees?.Clear();
+
+    private static bool Mentions(Element root)
+    {
+        var pending = new Stack<Element>();
+        pending.Push(root);
+        while (pending.Count > 0)
+        {
+            var element = pending.Pop();
+            foreach (var attribute in element.Attributes)
+                if (attribute.Value.Text is Design or Compatibility || attribute.Name.EndsWith(":Ignorable", StringComparison.Ordinal)) return true;
+            foreach (var child in element.Children) pending.Push(child);
+        }
+        return false;
+    }
+
+    private static Facts FactsOf(Element element) => FactsOf(TreeOf(element), element);
+
+    private static Facts FactsOf(Tree tree, Element element)
+    {
+        if (tree.Facts.TryGetValue(element, out var known)) return known;
+        var parent = element.Parent is { } owner ? FactsOf(tree, owner) : null;
+        var ignorable = parent?.Ignorable ?? [];
+        if (element.Attribute(Compatibility, "Ignorable") is { } declared)
+            ignorable = [.. ignorable, .. declared.Value.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(element.LookupNamespace).OfType<string>()];
+        var ns = element.Namespace;
+        bool ignored = parent?.Ignored == true || ns is Design or Compatibility || ns is not null && ignorable.Contains(ns);
+        return tree.Facts[element] = new(ns, ignored, ignorable);
+    }
+
+    /// <summary>The element's namespace URI.</summary>
+    internal static string? NamespaceOf(Element element) => TreeOf(element).AnyIgnorable ? FactsOf(element).Namespace : element.Namespace;
+
+    /// <summary>In a design-time or mc:Ignorable namespace, or inside such an element: not part of the running UI.</summary>
+    internal static bool IsIgnored(Element element) => TreeOf(element).AnyIgnorable && FactsOf(element).Ignored;
 
     private static bool IsFramework(INamedTypeSymbol type) => type.ContainingNamespace?.ToDisplayString() is { } ns && ns.StartsWith("System.Windows", StringComparison.Ordinal)
         && type.ContainingAssembly?.Name is "PresentationFramework" or "PresentationCore";
@@ -156,13 +264,30 @@ internal static partial class XamlAccessibility
     }
 
     /// <summary>A property element of <paramref name="element"/> named <c>Owner.Name</c> for any owner, such as Button.Content.</summary>
-    internal static Element? PropertyElement(Element element, string name) => element.Children.FirstOrDefault(child =>
-        child.LocalName.EndsWith("." + name, StringComparison.Ordinal) && child.LocalName.IndexOf('.') == child.LocalName.Length - name.Length - 1);
+    internal static Element? PropertyElement(Element element, string name)
+    {
+        foreach (var child in PropertyElements(element))
+        {
+            var local = child.LocalName;
+            if (local.Length == local.IndexOf('.') + 1 + name.Length && local.EndsWith(name, StringComparison.Ordinal)) return child;
+        }
+        return null;
+    }
+
+    /// <summary>The property elements among an element's children, found once: a panel may have hundreds of other children.</summary>
+    internal static Element[] PropertyElements(Element element)
+    {
+        if (element.Children.Count == 0) return [];
+        var tree = TreeOf(element);
+        if (!tree.PropertyChildren.TryGetValue(element, out var found))
+            tree.PropertyChildren[element] = found = [.. element.Children.Where(child => child.LocalName.Contains('.'))];
+        return found;
+    }
 
     /// <summary>The x:Name or Name of an element, when written as a literal.</summary>
     internal static string? NameOf(Element element)
     {
-        var value = (element.Attribute(Language, "Name") ?? element.Attribute("Name"))?.Value.Text.Trim();
+        var value = (LanguageAttribute(element, "Name") ?? element.Attribute("Name"))?.Value.Text.Trim();
         return string.IsNullOrEmpty(value) || value.StartsWith('{') ? null : value;
     }
 
@@ -178,7 +303,7 @@ internal static partial class XamlAccessibility
     {
         if (Property(element, "AutomationProperties.Name") is { } name && name.Value.Text.Trim().Length > 0) return true;
         if (Property(element, "AutomationProperties.LabeledBy") is not null) return true;
-        return element.Children.Any(child => child.LocalName is "AutomationProperties.Name" or "AutomationProperties.LabeledBy");
+        return PropertyElements(element).Any(child => child.LocalName is "AutomationProperties.Name" or "AutomationProperties.LabeledBy");
     }
 
     /// <summary>Taken out of the automation tree, or declared not to be seen: it needs no name.</summary>
@@ -189,12 +314,19 @@ internal static partial class XamlAccessibility
     /// Decoration: inside a control that has a name of its own, or below something hidden from automation. A screen reader reads the
     /// named control, not its parts.
     /// </summary>
-    internal static bool IsDecorative(Element element)
+    internal static bool IsDecorative(Element element) => IsHidden(element) || element.Parent is { } parent && Covers(parent);
+
+    /// <summary>Whether this element or one above it is named or hidden, so that what is inside it is read as part of it.</summary>
+    private static bool Covers(Element element)
     {
-        if (IsHidden(element)) return true;
-        for (var parent = element.Parent; parent is not null; parent = parent.Parent)
-            if (!parent.LocalName.Contains('.') && (IsHidden(parent) || HasAutomationName(parent))) return true;
-        return false;
+        return Covers(TreeOf(element), element);
+
+        static bool Covers(Tree tree, Element element)
+        {
+            if (tree.Covering.TryGetValue(element, out var known)) return known;
+            return tree.Covering[element] = !element.LocalName.Contains('.') && (IsHidden(element) || HasAutomationName(element))
+                || element.Parent is { } parent && Covers(tree, parent);
+        }
     }
 
     private static readonly string[] TemplateKinds = ["ControlTemplate", "DataTemplate", "HierarchicalDataTemplate", "ItemsPanelTemplate"];
@@ -216,11 +348,24 @@ internal static partial class XamlAccessibility
     }
 
     /// <summary>A keyed resource is not on screen where it is written.</summary>
-    internal static bool IsResource(Element element) => element.Attribute(Language, "Key") is not null
+    internal static bool IsResource(Element element) => LanguageAttribute(element, "Key") is not null
         || element.Parent is { } parent && (parent.LocalName.EndsWith(".Resources", StringComparison.Ordinal) || parent.LocalName == "ResourceDictionary");
 
+    /// <summary>An x: attribute such as x:Key, without resolving the prefix of every other attribute on the way.</summary>
+    internal static XamlSyntax.Attribute? LanguageAttribute(Element element, string local)
+    {
+        foreach (var attribute in element.Attributes)
+        {
+            var name = attribute.Name;
+            int colon = name.IndexOf(':');
+            if (colon > 0 && name.Length - colon - 1 == local.Length && name.EndsWith(local, StringComparison.Ordinal)
+                && !name.StartsWith("xmlns:", StringComparison.Ordinal) && element.LookupNamespace(name[..colon]) == Language) return attribute;
+        }
+        return null;
+    }
+
     /// <summary>The children that are content: not property elements, and not in an ignorable namespace.</summary>
-    internal static IEnumerable<Element> Content(Element element) => element.Children.Where(child => !child.LocalName.Contains('.') && !XamlSchemaService.IgnoredElement(child));
+    internal static IEnumerable<Element> Content(Element element) => element.Children.Where(child => !child.LocalName.Contains('.') && !IsIgnored(child));
 
     /// <summary>The text written directly inside an element, decoded; null when it has child elements too or none at all.</summary>
     internal static string? InnerText(Element element, string text)
