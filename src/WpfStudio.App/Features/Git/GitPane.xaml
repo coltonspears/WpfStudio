@@ -219,8 +219,12 @@
        <TextBlock Text="NEW BRANCH" Style="{StaticResource SectionLabel}" Margin="0,16,0,8"/>
        <DockPanel>
         <Button DockPanel.Dock="Right" Content="Create" c:Ui.Icon="Plus" Command="{Binding CreateBranchCommand}" Style="{StaticResource AccentButton}" Margin="8,0,0,0"/>
-        <TextBox Text="{Binding NewBranchName, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="feature/my-change" AutomationProperties.Name="New branch name"/>
+        <TextBox Text="{Binding NewBranchName, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="feature/my-change" AutomationProperties.Name="New branch name"
+                 ToolTip="The new branch starts at the current commit and becomes the current branch"/>
        </DockPanel>
+       <!-- Git's naming rules, checked as the name is typed, so Create is only offered for a name Git will take. -->
+       <TextBlock Text="{Binding NewBranchProblem, Mode=OneWay}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0"
+                  Visibility="{Binding NewBranchProblem, Converter={StaticResource Presence}}"/>
        <TextBlock Text="MERGE INTO CURRENT BRANCH" Style="{StaticResource SectionLabel}" Margin="0,16,0,8"/>
        <DockPanel>
         <Button DockPanel.Dock="Right" Content="Merge" Command="{Binding MergeBranchCommand}" Margin="8,0,0,0"

@@ -15,6 +15,7 @@ public sealed partial class ShellViewModel : ITaskHost
     string ITaskHost.FallbackDirectory => Directory.Exists(Terminal.WorkingDirectory) ? Terminal.WorkingDirectory : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     void ITaskHost.ShowTerminal() => ToolRequested?.Invoke(Workbenches.Terminal);
     void ITaskHost.TaskDiagnosticsChanged() => RefreshEditorDiagnostics();
+    IReadOnlyList<string> ITaskHost.ProjectDirectories => [.. Projects.Select(project => Path.GetDirectoryName(project.ProjectPath)).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)];
 
     TaskVariableContext ITaskHost.VariableContext()
     {
