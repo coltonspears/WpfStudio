@@ -325,7 +325,7 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
         }
         if (!await _host.ReplaceEditorTextAsync(item.FullPath, text)) return;
         Close();
-        _host.ReportStatus($"Restored {name} to its version of {item.Time}. Ctrl+Z undoes it; save to keep it.");
+        _host.ReportStatus($"Restored {name} to its version of {item.Time}. Ctrl+Z undoes it; the text it replaced is kept in the local history.");
     });
 
     [RelayCommand(CanExecute = nameof(CanUseSelection))]

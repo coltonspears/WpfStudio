@@ -17,7 +17,10 @@ namespace WpfStudio.Core.History;
 /// </summary>
 public sealed class LocalHistoryStore
 {
-    /// <summary>Saves of one file this close together keep only the last, so automatic saving does not fill the list.</summary>
+    /// <summary>
+    /// Saves of one file within this time of the first save of their burst keep only the last, so automatic saving does
+    /// not fill the list. The window does not slide: saving without pause keeps a version at least this often.
+    /// </summary>
     public static readonly TimeSpan CoalesceWindow = TimeSpan.FromSeconds(10);
     private const string IndexFile = "index.jsonl", LockFile = "index.lock", SettingsFile = "settings.json", WorkspaceFile = "workspace.txt", ObjectsFolder = "objects";
     private static readonly JsonSerializerOptions Json = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, Converters = { new JsonStringEnumConverter() } };
@@ -74,7 +77,9 @@ public sealed class LocalHistoryStore
     /// <summary>
     /// Keeps <paramref name="text"/> as the newest version of <paramref name="fullPath"/>. Returns the new entry, or null when
     /// nothing was added: the file is outside the workspace, excluded, too large or binary, or the text equals its newest
-    /// version. With <paramref name="coalesce"/>, a save that follows a save of the same file within <see cref="CoalesceWindow"/> replaces it.
+    /// version. With <paramref name="coalesce"/>, a save that follows a save of the same file replaces it while both are within
+    /// <see cref="CoalesceWindow"/> of the first save of that burst. A version kept before a restore, refactoring, discard or outside
+    /// change is listed even when it is the text just saved: the save that follows must not replace that save.
     /// </summary>
     public async Task<LocalHistoryEntry?> AddAsync(string fullPath, string text, LocalHistoryReason reason, string? label = null, bool coalesce = false, CancellationToken cancellationToken = default)
     {
@@ -91,13 +96,19 @@ public sealed class LocalHistoryStore
             await RefreshCoreAsync(cancellationToken).ConfigureAwait(false);
             var history = LiveEntries().Where(line => line.Path!.Equals(relative, PathComparison)).ToList();
             var previous = history.LastOrDefault();
-            // The same text again says nothing new, except a deletion, which the workspace view lists.
-            if (previous is not null && previous.Hash == hash && !(reason == LocalHistoryReason.Deleted && previous.Reason != LocalHistoryReason.Deleted)) return null;
+            // The same text again says nothing new, except a deletion, which the workspace view lists, and a snapshot taken
+            // before the text is replaced: listed after a save, it keeps the next save from replacing that save.
+            if (previous is not null && previous.Hash == hash && !(reason == LocalHistoryReason.Deleted && previous.Reason != LocalHistoryReason.Deleted)
+                && !(IsBeforeReplacing(reason) && previous.Reason == LocalHistoryReason.Saved)) return null;
             var now = _time.GetUtcNow();
             string? supersedes = null;
-            if (coalesce && reason == LocalHistoryReason.Saved && previous is { Reason: LocalHistoryReason.Saved, Label: null } && now - previous.Time < CoalesceWindow)
+            DateTimeOffset? burstStart = null;
+            // The burst is timed from its first save, so a save every few seconds cannot chain one version along for an hour.
+            if (coalesce && reason == LocalHistoryReason.Saved && previous is { Reason: LocalHistoryReason.Saved, Label: null }
+                && now - (previous.BurstStart ?? previous.Time) < CoalesceWindow)
             {
                 supersedes = previous.Id;
+                burstStart = previous.BurstStart ?? previous.Time;
                 previous = history.Count > 1 ? history[^2] : null;
             }
             int? added = null, removed = null;
@@ -110,7 +121,7 @@ public sealed class LocalHistoryStore
             var line = new IndexLine
             {
                 Kind = IndexLine.EntryKind, Id = Guid.NewGuid().ToString("N")[..16], Path = relative, Time = now, Reason = reason,
-                Size = bytes.Length, Hash = hash, Label = label, Added = added, Removed = removed, Supersedes = supersedes,
+                Size = bytes.Length, Hash = hash, Label = label, Added = added, Removed = removed, Supersedes = supersedes, BurstStart = burstStart,
             };
             await AppendCoreAsync(line, cancellationToken).ConfigureAwait(false);
             return line.ToEntry();
@@ -275,6 +286,10 @@ public sealed class LocalHistoryStore
         if (!File.Exists(marker)) await File.WriteAllTextAsync(marker, WorkspacePath, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>A version kept because the text is about to be replaced by something other than the user's typing.</summary>
+    private static bool IsBeforeReplacing(LocalHistoryReason reason) => reason is LocalHistoryReason.BeforeRestore or LocalHistoryReason.BeforeRefactor
+        or LocalHistoryReason.BeforeDiscard or LocalHistoryReason.BeforeExternalChange;
+
     private IEnumerable<IndexLine> LiveEntries()
     {
         var superseded = _lines.Where(line => line.Supersedes is not null).Select(line => line.Supersedes!).ToHashSet(StringComparer.Ordinal);
@@ -411,6 +426,8 @@ public sealed class LocalHistoryStore
         public int? Removed { get; set; }
         /// <summary>The save this one replaced, as several automatic saves in a row become one version.</summary>
         public string? Supersedes { get; set; }
+        /// <summary>When the first save of the burst this save replaced was made; null for a save that replaced none.</summary>
+        public DateTimeOffset? BurstStart { get; set; }
         public LocalHistoryEntry ToEntry() => new(Id!, Path!, Time, Reason, Size, Hash!, Label, Added, Removed);
     }
 }

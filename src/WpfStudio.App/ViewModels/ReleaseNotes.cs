@@ -59,7 +59,7 @@ public static class ReleaseNoteCatalog
         new("Unreleased", "Local history",
         [
             "WpfStudio keeps a version of the workspace's files each time you open, save or reload them, before a refactoring or another program changes them, and when unsaved edits are discarded, so what Git never saw can still be brought back.",
-            "File > Local history… (Alt+Shift+H) shows a file's versions by day and compares the selected one with the current text or the version before. Restoring puts it in the editor as one change that Ctrl+Z undoes, and nothing is saved until you save.",
+            "File > Local history… (Alt+Shift+H) shows a file's versions by day and compares the selected one with the current text or the version before. Restoring puts it in the editor as one change that Ctrl+Z undoes, without saving it, and keeps the text it replaced.",
             "The workspace history lists recent versions of every file, deleted files included, and what changed since a label you put on it.",
             "History stays on this computer in WpfStudio's data folder, never in the repository, for 30 days unless you choose otherwise. Files that usually hold secrets, build output and binary files are not kept.",
         ]),

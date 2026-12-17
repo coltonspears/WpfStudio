@@ -74,7 +74,7 @@ public sealed class LocalHistoryStoreTests
     }
 
     [Fact]
-    public async Task SavesInQuickSuccessionBecomeOneVersion()
+    public async Task SavesWithinTenSecondsOfTheFirstSaveOfABurstBecomeOneVersion()
     {
         var setup = Create();
         var store = setup.Store();
@@ -93,9 +93,10 @@ public sealed class LocalHistoryStoreTests
         Assert.Equal(3, last.Added);
         Assert.Equal("one\ntwo\nthree\nfour\n", await store.ReadTextAsync(entries[0]));
 
-        setup.Time.Advance(TimeSpan.FromSeconds(11));
-        await store.AddAsync(path, "five\n", LocalHistoryReason.Saved, coalesce: true);
-        Assert.Equal(3, (await store.EntriesForAsync(path)).Count);
+        // Only 4 s after the previous save, but 12 s after the first of the burst: a version of its own.
+        setup.Time.Advance(TimeSpan.FromSeconds(4));
+        var next = await store.AddAsync(path, "five\n", LocalHistoryReason.Saved, coalesce: true);
+        Assert.Equal([next!.Id, last.Id, opened.Id], (await store.EntriesForAsync(path)).Select(e => e.Id));
         // Without coalescing every save stays.
         await store.AddAsync(path, "six\n", LocalHistoryReason.Saved);
         Assert.Equal(4, (await store.EntriesForAsync(path)).Count);
@@ -104,6 +105,56 @@ public sealed class LocalHistoryStoreTests
         await store.PruneAsync();
         Assert.Equal(4, (await setup.Store().EntriesForAsync(path)).Count);
         Assert.Equal(4, ObjectCount(store));
+    }
+
+    [Fact]
+    public async Task AnHourOfSavingEveryFiveSecondsKeepsAVersionEveryTenSeconds()
+    {
+        var setup = Create();
+        var store = setup.Store();
+        var path = setup.File("A.cs");
+        await store.AddAsync(path, "v0", LocalHistoryReason.Opened);
+        for (var i = 1; i <= 720; i++)
+        {
+            setup.Time.Advance(TimeSpan.FromSeconds(5));
+            await store.AddAsync(path, "v" + i, LocalHistoryReason.Saved, coalesce: true);
+        }
+
+        var saves = (await store.EntriesForAsync(path)).Where(e => e.Reason == LocalHistoryReason.Saved).ToArray();
+        Assert.Equal(360, saves.Length);
+        // No stretch of the hour is lost: kept saves are never more than one window apart.
+        Assert.All(saves.Zip(saves.Skip(1)), pair => Assert.True(pair.First.Time - pair.Second.Time <= LocalHistoryStore.CoalesceWindow));
+        Assert.Equal("v720", await store.ReadTextAsync(saves[0]));
+        Assert.Equal("v360", await store.ReadTextAsync(saves[180]));
+    }
+
+    [Theory]
+    [InlineData(LocalHistoryReason.BeforeRestore)]
+    [InlineData(LocalHistoryReason.BeforeRefactor)]
+    [InlineData(LocalHistoryReason.BeforeDiscard)]
+    [InlineData(LocalHistoryReason.BeforeExternalChange)]
+    public async Task ASnapshotOfTheSavedTextSurvivesTheSaveThatFollows(LocalHistoryReason reason)
+    {
+        var setup = Create();
+        var store = setup.Store();
+        var path = setup.File("A.cs");
+        await store.AddAsync(path, "old\n", LocalHistoryReason.Opened);
+        setup.Time.Advance(TimeSpan.FromMinutes(5));
+        var saved = await store.AddAsync(path, "newer work\n", LocalHistoryReason.Saved, coalesce: true);
+        // Restored or refactored seconds later: the text it replaces is the text just saved.
+        setup.Time.Advance(TimeSpan.FromSeconds(2));
+        var snapshot = await store.AddAsync(path, "newer work\n", reason);
+        Assert.NotNull(snapshot);
+        // Autosave writes the result inside the window of the earlier save.
+        setup.Time.Advance(TimeSpan.FromSeconds(2));
+        await store.AddAsync(path, "old\n", LocalHistoryReason.Saved, coalesce: true);
+
+        var entries = await setup.Store().EntriesForAsync(path);
+        Assert.Equal([LocalHistoryReason.Saved, reason, LocalHistoryReason.Saved, LocalHistoryReason.Opened], entries.Select(e => e.Reason));
+        Assert.Contains(saved!.Id, entries.Select(e => e.Id));
+        Assert.Equal("newer work\n", await store.ReadTextAsync(entries[1]));
+        // The two versions of one text share one stored copy.
+        Assert.Equal(2, ObjectCount(store));
     }
 
     [Fact]
