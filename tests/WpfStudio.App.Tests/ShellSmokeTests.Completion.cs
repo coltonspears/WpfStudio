@@ -22,7 +22,7 @@ public sealed partial class ShellSmokeTests
     private static async Task VerifyCompletionPopupAsync(string root, MainWindow window, DockingManager manager, ShellViewModel shell)
     {
         string shots = Path.Combine(root, "artifacts/screenshots");
-        await shell.LoadWorkspaceAsync(Path.Combine(root, "samples/CounterApp/CounterApp.csproj"));
+        await LoadSettledWorkspaceAsync(shell, Path.Combine(root, "samples/CounterApp/CounterApp.csproj"));
         await shell.OpenDocumentAsync(Path.Combine(root, "samples/CounterApp/CounterViewModel.cs"));
         await Idle();
         var document = shell.ActiveDocument!;
