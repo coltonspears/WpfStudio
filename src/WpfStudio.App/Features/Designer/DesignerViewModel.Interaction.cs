@@ -115,11 +115,13 @@ public sealed partial class DesignerViewModel
         if (value) LayoutGesture.Clear();
         LayoutGesture.NotifyStatus();
         NotifyInteractionState();
+        NotifyInteractionHosts();
     }
     private void NotifyInteractionState()
     {
         OnPropertyChanged(nameof(CanInteract));
         EnterInteractionCommand.NotifyCanExecuteChanged();
+        EnterSplitInteractionCommand.NotifyCanExecuteChanged();
         ExitInteractionCommand.NotifyCanExecuteChanged();
     }
 }

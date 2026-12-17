@@ -35,6 +35,7 @@
     <KeyBinding Key="F5" Modifiers="Control" Command="{Binding RunCommand}" />
     <KeyBinding Key="F5" Modifiers="Shift" Command="{Binding Debugger.StopCommand}" />
     <KeyBinding Key="F7" Command="{Binding SwitchRelatedCommand}" />
+    <KeyBinding Key="F7" Modifiers="Shift" Command="{Binding ToggleSplitCommand}" />
     <KeyBinding Key="F9" Command="{Binding Breakpoints.ToggleCommand}" />
     <KeyBinding Key="F10" Command="{Binding Debugger.StepOverCommand}" />
     <KeyBinding Key="F11" Command="{Binding Debugger.StepIntoCommand}" />

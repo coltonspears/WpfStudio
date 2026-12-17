@@ -51,6 +51,9 @@
             <Button Style="{StaticResource ContextChip}" c:Ui.Icon="Plus" Content="Property" ToolTip="Insert an [ObservableProperty]" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.InsertProperty}" Visibility="{Binding IsViewModel, Converter={StaticResource BooleanToVisibility}}" />
             <Button Style="{StaticResource ContextChip}" c:Ui.Icon="Plus" Content="Command" ToolTip="Insert a [RelayCommand]" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.InsertCommand}" Visibility="{Binding IsViewModel, Converter={StaticResource BooleanToVisibility}}" />
             <Button Style="{StaticResource ContextChip}" Content="Preview" ToolTip="Open XAML Designer" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.OpenDesigner}" Visibility="{Binding IsXaml, Converter={StaticResource BooleanToVisibility}}" />
+            <CheckBox Content="Split" IsChecked="{Binding Split.IsSplit}" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="SplitView" Height="22" FontSize="11.5" Padding="5,0,7,0" Margin="2,0"
+                      Visibility="{Binding Split.CanSplit, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}"
+                      AutomationProperties.Name="Split XAML and preview" ToolTip="Show the live preview beside the XAML in this tab (Shift+F7)" />
           </StackPanel>
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <TextBlock Text="{Binding Location}" Foreground="{DynamicResource SubtleBrush}" FontSize="11.5" VerticalAlignment="Center" />
@@ -63,8 +66,13 @@
           </StackPanel>
         </DockPanel>
       </Border>
-      <controls:EditorMarkerBar DockPanel.Dock="Right" Editor="{Binding ElementName=Surface}" AutomationProperties.Name="Problems, changes and occurrences in this file" />
-      <controls:EditorSurface x:Name="Surface" ContextMenu="{StaticResource EditorContextMenu}" ViewModel="{Binding}" Background="{DynamicResource EditorBrush}" Foreground="{DynamicResource TextBrush}" LineNumbersForeground="{DynamicResource GutterTextBrush}" FontFamily="Cascadia Code, Cascadia Mono, Consolas" FontSize="13" />
+      <!-- A XAML tab can show its live preview beside the markup; the editor stays the same element when the split opens or closes. -->
+      <designer:XamlSplitHost Split="{Binding Split}">
+        <DockPanel>
+          <controls:EditorMarkerBar DockPanel.Dock="Right" Editor="{Binding ElementName=Surface}" AutomationProperties.Name="Problems, changes and occurrences in this file" />
+          <controls:EditorSurface x:Name="Surface" ContextMenu="{StaticResource EditorContextMenu}" ViewModel="{Binding}" Background="{DynamicResource EditorBrush}" Foreground="{DynamicResource TextBrush}" LineNumbersForeground="{DynamicResource GutterTextBrush}" FontFamily="Cascadia Code, Cascadia Mono, Consolas" FontSize="13" />
+        </DockPanel>
+      </designer:XamlSplitHost>
     </DockPanel>
   </DataTemplate>
   <!-- Retained panes: DockingBehavior instantiates each once and keeps the view across layout changes. -->

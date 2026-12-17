@@ -31,6 +31,7 @@ public sealed partial class EditorPreferences(FontCatalog fonts) : ObservableObj
     [ObservableProperty] public partial bool ShowColumnRuler { get; set; }
     [ObservableProperty] public partial int ColumnRulerPosition { get; set; } = 120;
     [ObservableProperty] public partial bool ShowFolding { get; set; } = true;
+    [ObservableProperty] public partial bool SplitEveryXamlFile { get; set; }
     [ObservableProperty] public partial bool ScrollBelowDocument { get; set; }
     [ObservableProperty] public partial bool CutCopyWholeLine { get; set; } = true;
     [ObservableProperty] public partial bool EnableTextDragDrop { get; set; } = true;
@@ -71,6 +72,7 @@ public sealed partial class EditorPreferences(FontCatalog fonts) : ObservableObj
         ShowLineNumbers = settings.ShowLineNumbers; HighlightCurrentLine = settings.HighlightCurrentLine; WordWrap = settings.WordWrap;
         ShowWhitespace = settings.ShowWhitespace; ShowLineEndings = settings.ShowLineEndings; ShowColumnRuler = settings.ShowColumnRuler;
         ColumnRulerPosition = settings.ColumnRulerPosition; ShowFolding = settings.ShowFolding; ScrollBelowDocument = settings.ScrollBelowDocument;
+        SplitEveryXamlFile = settings.SplitEveryXamlFile;
         CutCopyWholeLine = settings.CutCopyWholeLine; EnableTextDragDrop = settings.EnableTextDragDrop; HideCursorWhileTyping = settings.HideCursorWhileTyping;
         TrimTrailingWhitespace = settings.TrimTrailingWhitespace; EnsureFinalNewline = settings.EnsureFinalNewline;
         AutoSave = settings.AutoSave; AutoSaveDelaySeconds = settings.AutoSaveDelaySeconds;
@@ -86,6 +88,7 @@ public sealed partial class EditorPreferences(FontCatalog fonts) : ObservableObj
         FontFamily = FontFamily, FontSize = FontSize, TabSize = TabSize, InsertSpaces = InsertSpaces, ShowLineNumbers = ShowLineNumbers,
         HighlightCurrentLine = HighlightCurrentLine, WordWrap = WordWrap, ShowWhitespace = ShowWhitespace, ShowLineEndings = ShowLineEndings,
         ShowColumnRuler = ShowColumnRuler, ColumnRulerPosition = ColumnRulerPosition, ShowFolding = ShowFolding, ScrollBelowDocument = ScrollBelowDocument,
+        SplitEveryXamlFile = SplitEveryXamlFile,
         CutCopyWholeLine = CutCopyWholeLine, EnableTextDragDrop = EnableTextDragDrop, HideCursorWhileTyping = HideCursorWhileTyping,
         TrimTrailingWhitespace = TrimTrailingWhitespace, EnsureFinalNewline = EnsureFinalNewline, AutoSave = AutoSave, AutoSaveDelaySeconds = AutoSaveDelaySeconds,
         AutoCloseBrackets = AutoCloseBrackets, SmartBackspace = SmartBackspace, IndentPastedLines = IndentPastedLines,

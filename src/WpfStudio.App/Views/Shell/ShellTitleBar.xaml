@@ -141,6 +141,7 @@
           <MenuItem Header="File Groups" c:Ui.Icon="Pin" Command="{Binding ShowToolCommand}" CommandParameter="FileGroups" />
           <MenuItem Header="WPF Explorer" c:Ui.Icon="Layers" Command="{Binding ShowToolCommand}" CommandParameter="WpfTools" />
           <MenuItem Header="XAML Designer" c:Ui.Icon="Layers" Command="{Binding OpenDesignerCommand}" />
+          <MenuItem Header="Split XAML and preview" c:Ui.Icon="SplitView" Command="{Binding ToggleSplitCommand}" InputGestureText="Shift+F7" />
           <MenuItem Header="Live XAML" c:Ui.Icon="Layers" Command="{Binding ShowToolCommand}" CommandParameter="LiveInspection" />
           <MenuItem Header="ColtonGPT" c:Ui.Icon="Chat" Command="{Binding OpenAssistantCommand}" />
           <Separator />

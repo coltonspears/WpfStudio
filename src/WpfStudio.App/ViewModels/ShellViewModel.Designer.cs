@@ -79,19 +79,26 @@ public sealed partial class ShellViewModel
     }
     [RelayCommand] private Task OpenDesignerAsync() => GuardAsync(async () =>
     {
+        if (await OpenDesignerForAsync(null, showTool: true, () => true) is { } problem) Status = problem;
+    });
+
+    /// <summary>
+    /// Opens the designer for <paramref name="requested"/>, or else the active XAML editor. A split tab passes
+    /// <paramref name="showTool"/> false, since its preview is beside the markup, and <paramref name="isWanted"/>, which
+    /// is asked again after an earlier close has finished. Returns why the preview could not open, or null.
+    /// </summary>
+    private async Task<string?> OpenDesignerForAsync(EditorViewModel? requested, bool showTool, Func<bool> isWanted)
+    {
         await DesignerContext.PendingClose;
-        var document = ActiveDocument ?? Documents.FirstOrDefault(d => d.State.Path == Designer.SourcePath);
-        ToolRequested?.Invoke(Workbenches.Designer);
-        if (document?.State.Extension != ".xaml") { Status = "Open a XAML document to preview it"; return; }
+        if (!isWanted() || (requested is not null && !Documents.Contains(requested))) return null;
+        var document = requested ?? ActiveDocument ?? Documents.FirstOrDefault(d => d.State.Path == Designer.SourcePath);
+        if (showTool) ToolRequested?.Invoke(Workbenches.Designer);
+        if (document?.State.Extension != ".xaml") return "Open a XAML document to preview it";
         var owners = Projects.Where(p => p.Files.Any(f => f.Path.Equals(document.State.Path, StringComparison.OrdinalIgnoreCase))).ToArray();
         var selectedOwners = owners.Where(owner => owner.ProjectPath.Equals(document.XamlProjectPath, StringComparison.OrdinalIgnoreCase)
             && owner.TargetFramework == document.XamlProject?.TargetFramework).ToArray();
         var project = selectedOwners.Length == 1 ? selectedOwners[0] : owners.Length == 1 ? owners[0] : null;
-        if (owners.Length > 1 && project is null)
-        {
-            Status = "Select the XAML project's context before opening its preview scenarios.";
-            return;
-        }
+        if (owners.Length > 1 && project is null) return "Select the XAML project's context before opening its preview scenarios.";
         var assembly = project is null ? null : ProjectDiscovery.FindBuiltAssembly(project, Configuration);
         if (assembly != null && Directory.Exists(assembly)) assembly = Path.Combine(assembly, (project!.AssemblyName ?? project.Name) + ".dll");
         // Keep the evaluated output path even before the first build. Refresh can
@@ -100,5 +107,6 @@ public sealed partial class ShellViewModel
         await Designer.OpenAsync(document.State, assembly,
             project == null ? Path.GetDirectoryName(document.State.Path) : Path.GetDirectoryName(project.ProjectPath), project?.AssemblyName, project?.ProjectAssetsPath,
             project is null ? null : token => _build.ResolvePreviewReferencesAsync(project.ProjectPath, Configuration, project.TargetFramework, token));
-    });
+        return null;
+    }
 }
