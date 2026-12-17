@@ -1299,6 +1299,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             await shell.LoadWorkspaceAsync(projectPath);
             shell.LaunchProfile = "Inspection";
             shell.LiveInspection.AutoRefresh = false;
+            // This scenario edits and saves the inspected XAML on purpose and checks the binding it leaves alone; XAML Hot Reload would apply those edits.
+            shell.LiveInspection.XamlHotReload = false;
             await shell.RunWithInspectionCommand.ExecuteAsync(null);
             using var readyDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             using var ready = await ReadWhenWrittenAsync(Path.Combine(folder, "ready.json"), readyDeadline.Token);
