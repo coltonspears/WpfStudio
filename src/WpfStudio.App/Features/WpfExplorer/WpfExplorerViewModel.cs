@@ -112,4 +112,7 @@ public sealed partial class WpfExplorerViewModel : ObservableObject
         }
         foreach (var name in new[] { nameof(HasSelection), nameof(HasAssetSelection), nameof(CanRenameResource), nameof(SelectedDescription), nameof(UsageSummary) }) OnPropertyChanged(name);
     }
+
+    /// <summary>The Cleanup tab: XAML nobody uses, found on request.</summary>
+    public XamlCleanupViewModel Cleanup { get; } = new();
 }

@@ -69,6 +69,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         InspectionSources = new(this, store); DesignerContext = new(Designer, this);
         LiveInspection = new(dispatcher);
         LiveInspection.AttachHost(this);
+        InitializeXamlCleanup();
         WorkspaceLifecycle = new(this, busy => IsBusy = busy);
         DocumentSessions = new(this);
         BuildAndLaunch = new(this, WorkspaceLifecycle, DocumentSessions);
