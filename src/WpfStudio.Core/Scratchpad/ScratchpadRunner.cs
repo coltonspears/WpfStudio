@@ -56,7 +56,13 @@ public sealed class ScratchpadRunner : IScratchpadRunner
     {
         Task<ScratchpadSdkCheck> check;
         lock (_sdkGate) check = _sdk ??= ReadSdkAsync(directory);
-        var result = await check.WaitAsync(cancellationToken).ConfigureAwait(false);
+        ScratchpadSdkCheck result;
+        try { result = await check.WaitAsync(cancellationToken).ConfigureAwait(false); }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            lock (_sdkGate) if (ReferenceEquals(_sdk, check)) _sdk = null;
+            return new(false, null, "WpfStudio could not ask dotnet for its version: " + exception.Message);
+        }
         // Only a usable SDK is remembered: after installing one, the next run should see it without a restart.
         if (!result.CanRun) lock (_sdkGate) if (ReferenceEquals(_sdk, check)) _sdk = null;
         return result;
