@@ -177,7 +177,9 @@ public sealed partial class SessionCoordinator : ObservableObject
                 before.Insert(Math.Clamp(change.OldStartingIndex, 0, before.Count), removed);
                 _frozen = true;
                 CancelPendingSave();
-                SaveAsync(_workspace!, KeyBranch, Snapshot(before, _host.ActiveDocument ?? removed)).Forget(_host.ReportBackgroundFault);
+                // While a branch's tabs are offered, the tabs open were saved for the branch left at the switch, and the offered ones
+                // stay as they are, as at exit and when the workspace changes.
+                if (!HasOffer) SaveAsync(_workspace!, KeyBranch, Snapshot(before, _host.ActiveDocument ?? removed)).Forget(_host.ReportBackgroundFault);
                 return;
             }
         }

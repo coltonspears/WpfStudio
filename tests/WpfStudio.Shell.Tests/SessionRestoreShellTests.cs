@@ -204,6 +204,31 @@ public sealed class SessionRestoreShellTests
     });
 
     [Fact]
+    public Task ClosingTheWorkspaceWithoutAnsweringKeepsTheOfferedBranchTabs() => ShellTestContext.OnUiThreadAsync(async test =>
+    {
+        var shell = test.Shell;
+        var workspace = await OpenWorkspaceAsync(test, branch: "main");
+        await OpenAsync(test, "A.cs", "B.cs");
+        await SwitchBranchAsync(test, "feature");
+        await CloseAllAsync(test);
+        await OpenAsync(test, "C.cs");
+        await shell.Session.SaveNowAsync();
+        await SwitchBranchAsync(test, "main");
+        Assert.True(shell.Session.HasOffer);
+
+        // Closing the solution closes its tabs with it, before the workspace changes, as a load of another solution does.
+        Assert.True(await shell.DocumentSessions.CloseAllDocumentsForWorkspaceAsync());
+        await shell.Session.Saving;
+        shell.Workspace = null;
+        await shell.Session.Saving;
+        shell.Workspace = Snapshot(workspace);
+        await shell.Session.Restoring;
+
+        Assert.Equal(["A.cs", "B.cs"], Names(test));
+        CloseWorkspace(test);
+    });
+
+    [Fact]
     public Task ForgettingTheSavedTabsLeavesNothingToReopen() => ShellTestContext.OnUiThreadAsync(async test =>
     {
         var workspace = await OpenWorkspaceAsync(test);
