@@ -41,6 +41,9 @@ internal sealed class GitBlameLineMargin : AbstractMargin
         if (IsLoaded) _view.Bind(_owner.ViewModel);
     }
 
+    /// <summary>The note, margin and card this margin belongs to.</summary>
+    internal GitBlameLineView View => _view;
+
     public void Refresh()
     {
         _layoutOf = null;

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -32,6 +33,8 @@ internal sealed class GitBlameLineView
     // What the open card is anchored to: the note, or a margin line.
     private bool _cardOnNote;
     private int _cardLine = -1, _hoverLine = -1;
+    // The card is a popup that stays open by itself, so it closes with its window's activation, as the editor's other popups do.
+    private Window? _window;
 
     private GitBlameLineView(EditorSurface owner)
     {
@@ -52,7 +55,40 @@ internal sealed class GitBlameLineView
         view.QueryCursor += NoteCursor;
         view.ScrollOffsetChanged += (_, _) => CloseCard();
         _popup.MouseLeave += (_, _) => _close.Start();
+        owner.Loaded += (_, _) => AttachWindow();
+        owner.Unloaded += (_, _) => { DetachWindow(); CloseCard(); };
+        owner.LostKeyboardFocus += FocusLeft;
+        // Escape is only looked at while a card is open.
+        owner.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && _popup.Child is not null) CloseCard(); };
+        _popup.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { CloseCard(); _owner.Focus(); e.Handled = true; } };
     }
+
+    private void AttachWindow()
+    {
+        var window = Window.GetWindow(_owner);
+        if (ReferenceEquals(window, _window)) return;
+        DetachWindow();
+        _window = window;
+        if (_window is not null) _window.Deactivated += WindowDeactivated;
+    }
+
+    private void DetachWindow()
+    {
+        if (_window is not null) _window.Deactivated -= WindowDeactivated;
+        _window = null;
+    }
+
+    internal void WindowDeactivated(object? sender, EventArgs e) => CloseCard();
+
+    // Focus moving into the card (its buttons) keeps it; focus going anywhere else, including another window, closes it.
+    internal void FocusLeft(object? sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (_popup.Child is { } card && e.NewFocus is DependencyObject target && (ReferenceEquals(card, target) || card.IsAncestorOf(target))) return;
+        CloseCard();
+    }
+
+    /// <summary>Whether a line's card is shown (or being placed).</summary>
+    internal bool HasCard => _popup.Child is not null;
 
     /// <summary>Adds the note and the margin to an editor; they follow whichever model the editor shows.</summary>
     public static void Install(EditorSurface owner) => _ = new GitBlameLineView(owner);
@@ -233,7 +269,7 @@ internal sealed class GitBlameLineView
         if (_hoverLine >= 1 && _margin.IsMouseOver) OpenCard(_hoverLine, onNote: false);
     }
 
-    private void OpenCard(int line, bool onNote)
+    internal void OpenCard(int line, bool onNote)
     {
         _close.Stop();
         if (_popup.IsOpen && _cardOnNote == onNote && _cardLine == line) return;

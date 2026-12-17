@@ -1,4 +1,7 @@
 using System.Diagnostics;
+using System.Windows.Input;
+using System.Windows.Threading;
+using WpfStudio.App.Controls;
 using WpfStudio.App.Controls.Editor;
 using WpfStudio.App.Features.Git;
 using WpfStudio.App.Services;
@@ -43,6 +46,53 @@ public sealed class GitBlameLineTests
         Assert.Equal([(1, 1, "Add notes"), (2, 2, "Revise the second line"), (3, 3, "")],
             runs.Select(run => (run.FirstLine, run.LastLine, run.Commit.IsUncommitted ? "" : run.Commit.Summary)));
         Assert.Equal([1, 0, 0], GitBlameLineText.AgeBuckets(model.Blame).Take(3).Select(age => age == 0 ? 0 : 1));
+    }
+
+    [Fact]
+    public Task CardClosesWhenTheWindowIsDeactivatedOrFocusLeavesTheEditor()
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            var dispatcher = Dispatcher.CurrentDispatcher;
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
+            dispatcher.BeginInvoke(async () =>
+            {
+                try
+                {
+                    using var fixture = await Fixture.CreateAsync();
+                    await fixture.CommitAsync("notes.txt", "first\nsecond\n", "Add notes");
+                    await using var workspace = new WorkspaceClient();
+                    var state = new DocumentState(fixture.File("notes.txt"), "first\nsecond\n");
+                    using var model = new EditorViewModel(state, workspace, new XamlCompletionService(), new UiDispatcher(dispatcher), _ => { });
+                    var editor = new EditorSurface { ViewModel = model };
+                    var view = editor.TextArea.LeftMargins.OfType<GitBlameLineMargin>().Single().View;
+                    var blamed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    model.GitChanged += () => { if (model.Blame.Count > 0 && model.BlameVersion == model.State.Version) blamed.TrySetResult(); };
+                    view.Bind(model); // As the margin does when the editor is loaded; there is no window here.
+                    await model.RefreshGitAsync(fixture.Service);
+                    await blamed.Task.WaitAsync(TimeSpan.FromSeconds(60));
+
+                    view.OpenCard(1, onNote: true);
+                    Assert.True(view.HasCard);
+                    view.WindowDeactivated(null, EventArgs.Empty);
+                    Assert.False(view.HasCard);
+
+                    view.OpenCard(1, onNote: true);
+                    Assert.True(view.HasCard);
+                    view.FocusLeft(editor, new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, editor, null));
+                    Assert.False(view.HasCard);
+                    view.Bind(null);
+                    completion.SetResult();
+                }
+                catch (Exception exception) { completion.SetException(exception); }
+                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+            });
+            Dispatcher.Run();
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return completion.Task;
     }
 
     [Fact]
