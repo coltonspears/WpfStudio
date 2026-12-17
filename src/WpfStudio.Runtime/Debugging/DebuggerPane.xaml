@@ -60,7 +60,16 @@
   </StackPanel>
   <TabControl SelectedIndex="{Binding SelectedTab}">
    <TabItem Header="Stack &amp; locals"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
-    <DockPanel><ComboBox DockPanel.Dock="Top" ItemsSource="{Binding Threads}" SelectedItem="{Binding SelectedThread}" DisplayMemberPath="Name"/><ListBox ItemsSource="{Binding Frames}" SelectedItem="{Binding SelectedFrame}" DisplayMemberPath="Name"/></DockPanel>
+    <DockPanel>
+     <ComboBox DockPanel.Dock="Top" ItemsSource="{Binding Threads}" SelectedItem="{Binding SelectedThread}" AutomationProperties.Name="Thread" ToolTip="The thread whose call stack is shown. Stepping and continuing act on it.">
+      <ComboBox.ItemTemplate><DataTemplate DataType="{x:Type local:DebugThread}"><StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Name}"/><TextBlock Text="{Binding Id}" Foreground="{DynamicResource SubtleBrush}" Margin="8,0,0,0"/></StackPanel></DataTemplate></ComboBox.ItemTemplate>
+     </ComboBox>
+     <ListBox ItemsSource="{Binding Frames}" SelectedItem="{Binding SelectedFrame}" AutomationProperties.Name="Call stack" ToolTip="Choose a frame to see its locals, evaluate watches and the Immediate window in it, and show its line">
+      <ListBox.ItemTemplate><DataTemplate DataType="{x:Type local:DebugFrame}"><StackPanel><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Location, Mode=OneWay}" ToolTip="{Binding Path, Mode=OneWay}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" TextTrimming="CharacterEllipsis">
+        <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Location}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+       </TextBlock></StackPanel></DataTemplate></ListBox.ItemTemplate>
+     </ListBox>
+    </DockPanel>
     <TreeView Grid.Column="1" ItemsSource="{Binding Locals}" KeyDown="VariablesKeyDown" AutomationProperties.Name="Locals"/></Grid></TabItem>
    <TabItem Header="Watches"><DockPanel><StackPanel DockPanel.Dock="Top" Orientation="Horizontal"><TextBox Text="{Binding WatchExpression, UpdateSourceTrigger=PropertyChanged}" Width="250"/><Button Content="Add" Command="{Binding AddWatchCommand}"/><Button Content="Clear" Command="{Binding ClearWatchesCommand}"/></StackPanel><TreeView ItemsSource="{Binding Watches}" KeyDown="VariablesKeyDown" AutomationProperties.Name="Watches"/></DockPanel></TabItem>
    <TabItem Header="Breakpoints"><DockPanel>
