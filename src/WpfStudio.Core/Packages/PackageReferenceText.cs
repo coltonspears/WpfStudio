@@ -247,6 +247,8 @@ public static partial class PackageReferenceText
                     var value = new ScannedValue(raw.Trim(), i + leading, raw.Trim().Length, tagStart, valueEnd);
                     if (element == "Version") owningItem.VersionElement = value; else owningItem.VersionOverrideElement = value;
                 }
+                // A conditioned version element makes the whole reference conditional: refuse it like a condition on the item.
+                owningItem.Condition ??= condition;
             }
             if (!selfClosing) stack.Add(new(element, condition, item, group));
         }

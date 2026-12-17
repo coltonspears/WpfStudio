@@ -63,6 +63,21 @@ public sealed class PackageEditTests
     }
 
     [Fact]
+    public void AConditionOnAVersionElementLeavesTheReferenceAlone()
+    {
+        const string text = """
+            <Project><ItemGroup><PackageReference Include="A">
+              <Version Condition="'$(TargetFramework)' == 'net8.0'">1.0.0</Version>
+              <Version Condition="'$(TargetFramework)' == 'net10.0'">2.0.0</Version>
+            </PackageReference></ItemGroup></Project>
+            """;
+        var edit = PackageReferenceText.SetReferenceVersion(text, "P.csproj", "A", "3.0.0");
+        Assert.Equal((text, 0, 1), (edit.Text, edit.Changes, edit.Found));
+        Assert.Contains("condition Condition=\"'$(TargetFramework)' == 'net8.0'\"", Assert.Single(edit.Skipped));
+        Assert.NotNull(Assert.Single(PackageReferenceText.ReadReferences(text)).Condition);
+    }
+
+    [Fact]
     public void AnAlreadyCurrentOrMissingPackageChangesNothing()
     {
         var same = PackageReferenceText.SetReferenceVersion(Project, "A.csproj", "Newtonsoft.Json", "12.0.1");
