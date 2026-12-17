@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Xml;
 using System.Xml.Linq;
+using WpfStudio.Contracts;
 
 namespace WpfStudio.Workspace;
 
@@ -203,5 +204,31 @@ public static partial class ProjectDiscovery
             if (closure.Add(project) && references.TryGetValue(project, out var referenced))
                 foreach (var next in referenced) pending.Push(next);
         return closure;
+    }
+
+    /// <summary>
+    /// The projects among <paramref name="roots"/> that need <paramref name="project"/> because they reference it, directly or
+    /// through another: while one of them is loaded, so is it.
+    /// </summary>
+    public static IReadOnlyList<string> Dependents(string project, IEnumerable<string> roots, IReadOnlyDictionary<string, IReadOnlyList<string>> references) =>
+        roots.Where(root => !string.Equals(root, project, StringComparison.OrdinalIgnoreCase) && ReferenceClosure([root], references).Contains(project)).ToArray();
+
+    /// <summary>
+    /// The project a file belongs to: the one that lists it, and of several that do (a linked or shared file) the one whose own
+    /// folder holds it. A file no project lists, such as a new one or a note, goes to the project whose folder is nearest above it.
+    /// </summary>
+    public static WorkspaceProject? OwningProject(IEnumerable<WorkspaceProject> projects, string? filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath)) return null;
+        var all = projects as IReadOnlyCollection<WorkspaceProject> ?? projects.ToArray();
+        // How deep the project's folder is when the file lies in it, otherwise -1.
+        int Depth(WorkspaceProject project)
+        {
+            var folder = System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetDirectoryName(project.ProjectPath) ?? "") + System.IO.Path.DirectorySeparatorChar;
+            return filePath.StartsWith(folder, StringComparison.OrdinalIgnoreCase) ? folder.Length : -1;
+        }
+        var listing = all.Where(project => string.Equals(project.ProjectPath, filePath, StringComparison.OrdinalIgnoreCase)
+            || project.Files.Any(file => string.Equals(file.Path, filePath, StringComparison.OrdinalIgnoreCase))).ToArray();
+        return listing.Length > 0 ? listing.MaxBy(Depth) : all.Where(project => Depth(project) >= 0).MaxBy(Depth);
     }
 }
