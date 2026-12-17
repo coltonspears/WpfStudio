@@ -9,7 +9,8 @@ public sealed class PackagePlanTests
     private string? Read(string path) => _files.GetValueOrDefault(Path.GetFullPath(path));
     private string File(string relative, string text) { var path = Path.GetFullPath(Path.Combine(_root, relative)); _files[path] = text; return path; }
 
-    private const string CentralProps = """
+    // This file's line endings are CRLF in a Windows checkout. The fixture uses LF there too, as the expected text does.
+    private static readonly string CentralProps = """
         <Project>
           <PropertyGroup>
             <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
@@ -18,7 +19,7 @@ public sealed class PackagePlanTests
             <PackageVersion Include="Newtonsoft.Json" Version="12.0.1" />
           </ItemGroup>
         </Project>
-        """;
+        """.ReplaceLineEndings("\n");
 
     [Fact]
     public void ASharedCentralVersionIsChangedOnceForEveryProject()
