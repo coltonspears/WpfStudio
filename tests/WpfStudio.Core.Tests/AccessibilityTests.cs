@@ -124,6 +124,39 @@ public sealed class AccessibilityTests
     }
 
     [Fact]
+    public async Task AnUnreadableSettingsFileIsReportedAndKeptBeforeSaveReplacesIt()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "WpfStudioTests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(folder);
+            var path = XamlAccessibilitySettings.PathIn(folder);
+            const string damaged = """{ "Enabled": false, "Levels": { "WSA004": "Off", """;
+            await File.WriteAllTextAsync(path, damaged);
+            var loaded = XamlAccessibilitySettings.Load(path, out var problem);
+            Assert.NotNull(problem);
+            Assert.True(loaded.Enabled);
+
+            var kept = await new XamlAccessibilitySettings().SaveAsync(path);
+            Assert.Equal(Path.Combine(folder, "xaml-accessibility.unreadable.json"), kept);
+            Assert.Equal(damaged, await File.ReadAllTextAsync(kept!));
+            // A second damaged file does not replace the first copy.
+            await File.WriteAllTextAsync(path, "null");
+            XamlAccessibilitySettings.Load(path, out problem);
+            Assert.NotNull(problem);
+            Assert.Equal(Path.Combine(folder, "xaml-accessibility.unreadable-2.json"), await new XamlAccessibilitySettings().SaveAsync(path));
+            Assert.Equal(damaged, await File.ReadAllTextAsync(kept!));
+            // A file that reads is replaced without a copy, and a missing one reports nothing.
+            Assert.Null(await new XamlAccessibilitySettings { Enabled = false }.SaveAsync(path));
+            XamlAccessibilitySettings.Load(path, out problem);
+            Assert.Null(problem);
+            XamlAccessibilitySettings.Load(Path.Combine(folder, "missing.json"), out problem);
+            Assert.Null(problem);
+        }
+        finally { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
+    }
+
+    [Fact]
     public void TheReportCountsByRuleAndProjectAndListsWarningsFirst()
     {
         var root = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "Shop"));

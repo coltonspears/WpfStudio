@@ -93,10 +93,12 @@ public sealed partial class XamlAccessibilityViewModel : ObservableObject
     private void OpenSettings()
     {
         if (IsReportRunning) { IsSettingsPage = false; IsOpen = true; return; }
-        var settings = XamlAccessibilitySettings.Load(SettingsPath);
+        var settings = XamlAccessibilitySettings.Load(SettingsPath, out var problem);
         Enabled = settings.Enabled;
         foreach (var rule in Rules) rule.Selected = rule.Choices.First(choice => choice.Level == settings.LevelOf(rule.Id));
-        Error = null;
+        // The defaults stand in for a file that could not be read; Save keeps that file beside the new one.
+        Error = problem is null ? null
+            : $"{XamlAccessibilitySettings.FileName} could not be read ({problem}), so the defaults are shown. Save keeps a copy of that file beside it before replacing it.";
         IsSettingsPage = true;
         IsOpen = true;
     }
@@ -113,7 +115,8 @@ public sealed partial class XamlAccessibilityViewModel : ObservableObject
     {
         var settings = new XamlAccessibilitySettings { Enabled = Enabled };
         foreach (var rule in Rules.Where(rule => rule.Selected.Level != AccessibilityLevel.Default)) settings.Levels[rule.Id] = rule.Selected.Level;
-        try { await settings.SaveAsync(SettingsPath); }
+        string? kept;
+        try { kept = await settings.SaveAsync(SettingsPath); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             Error = "The settings could not be saved: " + exception.Message;
@@ -121,7 +124,8 @@ public sealed partial class XamlAccessibilityViewModel : ObservableObject
         }
         IsOpen = false;
         _host.AccessibilitySettingsChanged();
-        _host.ShowStatus(Enabled ? "XAML accessibility checks updated" : "XAML accessibility checks are off");
+        _host.ShowStatus(kept is not null ? $"XAML accessibility checks updated; the unreadable settings were kept as {Path.GetFileName(kept)}"
+            : Enabled ? "XAML accessibility checks updated" : "XAML accessibility checks are off");
     }
 
     // ------------------------------------------------------------------ The report

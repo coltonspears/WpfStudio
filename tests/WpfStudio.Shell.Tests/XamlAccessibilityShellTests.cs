@@ -51,6 +51,25 @@ public sealed class XamlAccessibilityShellTests
     }
 
     [Fact]
+    public async Task AnUnreadableSettingsFileIsNamedOnThePageAndKeptWhenSaved()
+    {
+        await using var test = new ShellTestContext();
+        var path = Path.GetFullPath(XamlAccessibilitySettings.PathIn(test.Shell.DataFolder));
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, "{ \"Levels\": ");
+        var accessibility = test.Shell.Accessibility;
+        accessibility.OpenSettingsCommand.Execute(null);
+        Assert.StartsWith("xaml-accessibility.json could not be read", accessibility.Error, StringComparison.Ordinal);
+
+        await accessibility.SaveSettingsCommand.ExecuteAsync(null);
+        Assert.False(accessibility.IsOpen);
+        Assert.Equal("{ \"Levels\": ", await File.ReadAllTextAsync(Path.Combine(Path.GetDirectoryName(path)!, "xaml-accessibility.unreadable.json")));
+        Assert.Contains("xaml-accessibility.unreadable.json", test.Shell.Status, StringComparison.Ordinal);
+        accessibility.OpenSettingsCommand.Execute(null);
+        Assert.Null(accessibility.Error);
+    }
+
+    [Fact]
     public async Task TheReportNeedsASolution()
     {
         await using var test = new ShellTestContext();
