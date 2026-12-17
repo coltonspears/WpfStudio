@@ -162,13 +162,19 @@ public static class CodeActionCatalog
             && (d.Location.SourceSpan.IntersectsWith(span) || d.Location.SourceSpan.End == span.Start)).Distinct()];
     }
 
-    /// <summary>The files an action changes. Actions that delete files or only open dialogs return null.</summary>
-    public static async Task<IReadOnlyList<CodeActionFileChange>?> GetChangesAsync(CodeAction action, Solution original, CancellationToken cancellationToken)
+    /// <summary>
+    /// The files an action changes. Actions that delete files or only open dialogs return null. <paramref name="apiChanges"/>, when
+    /// given, receives the declarations other projects can use that the action renames, removes or changes.
+    /// </summary>
+    public static async Task<IReadOnlyList<CodeActionFileChange>?> GetChangesAsync(CodeAction action, Solution original, CancellationToken cancellationToken,
+        ICollection<WpfStudio.Contracts.ApiChange>? apiChanges = null)
     {
         var operations = await action.GetOperationsAsync(original, new Progress<CodeAnalysisProgress>(), cancellationToken).ConfigureAwait(false);
         var apply = operations.OfType<ApplyChangesOperation>().FirstOrDefault();
         if (apply is null) return null;
         var changed = apply.ChangedSolution;
+        if (apiChanges is not null)
+            foreach (var change in await PublicSurface.ChangedAsync(original, changed, cancellationToken).ConfigureAwait(false)) apiChanges.Add(change);
         var files = new Dictionary<string, CodeActionFileChange>(StringComparer.OrdinalIgnoreCase);
         foreach (var project in changed.GetChanges(original).GetProjectChanges())
         {

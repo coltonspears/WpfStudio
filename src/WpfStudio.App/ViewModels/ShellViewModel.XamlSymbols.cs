@@ -87,6 +87,8 @@ public sealed partial class ShellViewModel
                 : "Project files changed on disk; files added or removed since the workspace was loaded are not covered until it is reloaded.");
             ScheduleProjectModelRefresh();
         }
+        if (Workspace is { } loaded && LoadedProjects.Unloaded(loaded) is { Count: > 0 } unloaded)
+            notes.Add($"{LoadedProjects.Names(unloaded)} {(unloaded.Count == 1 ? "is" : "are")} not loaded, so uses there are not listed.");
         SymbolReferenceResult? result = null;
         // A file read from disk while the search ran outdates it. That settles by itself, so look again rather than hand the retry to the user.
         for (int attempt = 0; attempt < 3 && result is null; attempt++)
@@ -186,6 +188,9 @@ public sealed partial class ShellViewModel
         var result = await _workspace.RenameAsync(new(state.Path, state.CaretOffset, state.Version, name,
             state.Content, editor.XamlProjectPath, overlays), _lifetime.Token);
         if (!current()) throw new InvalidOperationException("The document or its types changed. Request rename again.");
+        // Projects that are not loaded keep the old name: the user decides, and the preview and the status say so.
+        if (await ConfirmUnloadedProjectsAsync("Rename symbol", result) is not { } note) return;
+        if (note.Length > 0) result = result with { Warnings = [note, .. result.Warnings] };
         await PreviewSymbolRenameAsync(editor, result, current);
     }
 

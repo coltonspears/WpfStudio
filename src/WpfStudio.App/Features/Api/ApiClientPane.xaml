@@ -10,7 +10,7 @@
   <UserControl.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="ApiStyles.xaml" />
+        <ResourceDictionary Source="ApiRequestSections.xaml" />
       </ResourceDictionary.MergedDictionaries>
 
       <!-- A request: name and location, the address bar, its sections, and the response below. -->
@@ -27,7 +27,12 @@
               <Button Content="Save" c:Ui.Icon="Save" Command="{Binding SaveCommand}" ToolTip="Save to its collection (Ctrl+S)" />
               <Button Style="{StaticResource ToolbarButton}" Content="Save as…" Command="{Binding SaveAsCommand}" ToolTip="Save a copy to a collection or folder (Ctrl+Shift+S)" />
               <Button Style="{StaticResource ToolbarButton}" c:Ui.Icon="Braces" Content="Generate C#" Command="{Binding GenerateModelsCommand}" ToolTip="Generate C# models from the response, the body or the request's OpenAPI schemas" />
-              <Button Style="{StaticResource IconButton}" c:Ui.Icon="Terminal" Command="{Binding CopyCurlCommand}" ToolTip="Copy as a curl command, with variables filled in" />
+              <Border Width="1" Margin="6,4" Background="{DynamicResource BorderBrush}" />
+              <ComboBox Style="{StaticResource ToolbarCombo}" ItemsSource="{Binding SnippetTargets}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding CopyTarget}" Width="150"
+                        AutomationProperties.Name="Copy as" ToolTip="The language Copy as writes the request in" />
+              <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Eye" IsChecked="{Binding CopyWithCredentials}" AutomationProperties.Name="Include credentials"
+                            ToolTip="Include credentials and secret variables in what is copied. Off: they are left as placeholders such as &lt;token&gt; and {{name}}." />
+              <Button Style="{StaticResource IconButton}" c:Ui.Icon="Copy" Command="{Binding CopyAsCommand}" ToolTip="Copy as the chosen language, with variables filled in" />
             </StackPanel>
             <StackPanel>
               <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TitleBox}" AutomationProperties.Name="Request name" />
@@ -54,6 +59,14 @@
             </DockPanel>
           </Border>
 
+          <!-- What the address resolves to with the active environment, secrets masked. -->
+          <StackPanel DockPanel.Dock="Top" Margin="20,-4,12,8" Visibility="{Binding UrlPreview, Converter={StaticResource Presence}}">
+            <TextBlock Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" ToolTip="{Binding UrlPreview}">
+              <Run Text="Resolves to: " /><Run Text="{Binding UrlPreview, Mode=OneWay}" FontFamily="{StaticResource CodeFont}" />
+            </TextBlock>
+            <TextBlock Text="{Binding MissingVariables}" FontSize="11.5" Foreground="{DynamicResource WarningBrush}" Visibility="{Binding MissingVariables, Converter={StaticResource Presence}}" />
+          </StackPanel>
+
           <!-- Request sections. -->
           <Border DockPanel.Dock="Top" Margin="16,0,12,0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" HorizontalAlignment="Left">
             <StackPanel Orientation="Horizontal">
@@ -61,6 +74,7 @@
               <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding Section, Converter={StaticResource Choice}, ConverterParameter=Headers}" Tag="{Binding Headers.CountLabel}" Content="Headers" />
               <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding Section, Converter={StaticResource Choice}, ConverterParameter=Body}" Tag="{Binding BodyLabel}" Content="Body" />
               <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding Section, Converter={StaticResource Choice}, ConverterParameter=Auth}" Content="Auth" />
+              <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding Section, Converter={StaticResource Choice}, ConverterParameter=Tests}" Tag="{Binding Checks.CountLabel}" Content="Tests" />
               <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding Section, Converter={StaticResource Choice}, ConverterParameter=Proxy}" Content="Proxy" />
               <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding Section, Converter={StaticResource Choice}, ConverterParameter=Settings}" Content="Settings" />
               <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding Section, Converter={StaticResource Choice}, ConverterParameter=Docs}" Content="Docs" />
@@ -90,7 +104,7 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding Section, Converter={StaticResource EqualsVisibility}, ConverterParameter=Headers}">
               <StackPanel>
                 <TextBlock Text="HEADERS" Style="{StaticResource SectionLabel}" />
-                <ContentControl Content="{Binding Headers}" ContentTemplate="{StaticResource KeyValueTable}" Focusable="False" />
+                <ContentControl Content="{Binding Headers}" ContentTemplate="{StaticResource HeaderTable}" Focusable="False" />
                 <TextBlock Text="User-Agent and Accept are added when not set here. Authorization comes from the Auth section unless you type it here." Style="{StaticResource Caption}" Margin="2,8,0,0" />
               </StackPanel>
             </ScrollViewer>
@@ -99,6 +113,8 @@
               <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
                 <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Format JSON" c:Ui.Icon="Braces" Command="{Binding FormatBodyCommand}"
                         Visibility="{Binding BodyMode, Converter={StaticResource EqualsVisibility}, ConverterParameter=Json}" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Format variables" c:Ui.Icon="Braces" Command="{Binding FormatBodyCommand}"
+                        Visibility="{Binding HasGraphQLBody, Converter={StaticResource BooleanToVisibility}}" />
                 <ComboBox ItemsSource="{Binding BodyModes}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding BodyMode}" Width="220" HorizontalAlignment="Left" AutomationProperties.Name="Body type" />
               </DockPanel>
               <Grid>
@@ -108,6 +124,18 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasFormBody, Converter={StaticResource BooleanToVisibility}}">
                   <ContentControl Content="{Binding Form}" ContentTemplate="{StaticResource KeyValueTable}" Focusable="False" />
                 </ScrollViewer>
+                <!-- GraphQL: the query, and its variables as JSON, sent together as one JSON body. -->
+                <Grid Visibility="{Binding HasGraphQLBody, Converter={StaticResource BooleanToVisibility}}">
+                  <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="2*" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                  <TextBlock Text="Query" Style="{StaticResource Caption}" Margin="2,0,0,3" />
+                  <Border Grid.Row="1" Style="{StaticResource EditorFrame}">
+                    <editor:TextEditor api:ApiEditor.Text="{Binding Body}" Style="{StaticResource CodeEditor}" AutomationProperties.Name="GraphQL query" />
+                  </Border>
+                  <TextBlock Grid.Row="2" Text="Variables (JSON)" Style="{StaticResource Caption}" Margin="2,8,0,3" />
+                  <Border Grid.Row="3" Style="{StaticResource EditorFrame}">
+                    <editor:TextEditor api:ApiEditor.Text="{Binding GraphQLVariables}" api:ApiEditor.Language="json" Style="{StaticResource CodeEditor}" AutomationProperties.Name="GraphQL variables" />
+                  </Border>
+                </Grid>
                 <StackPanel Visibility="{Binding HasFileBody, Converter={StaticResource BooleanToVisibility}}">
                   <TextBlock Text="The file's bytes are sent as the body." Style="{StaticResource Caption}" Margin="0,0,0,6" />
                   <DockPanel>
@@ -124,6 +152,10 @@
               <ContentControl Content="{Binding Auth}" ContentTemplate="{StaticResource AuthEditor}" Focusable="False" HorizontalAlignment="Left" Width="560" />
             </ScrollViewer>
 
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding Section, Converter={StaticResource EqualsVisibility}, ConverterParameter=Tests}">
+              <ContentControl Content="{Binding Checks}" ContentTemplate="{StaticResource ChecksEditor}" Focusable="False" />
+            </ScrollViewer>
+
             <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding Section, Converter={StaticResource EqualsVisibility}, ConverterParameter=Proxy}">
               <ContentControl Content="{Binding Proxy}" ContentTemplate="{StaticResource ProxyEditor}" Focusable="False" HorizontalAlignment="Left" Width="560" />
             </ScrollViewer>
@@ -131,7 +163,7 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding Section, Converter={StaticResource EqualsVisibility}, ConverterParameter=Settings}">
               <StackPanel Width="560" HorizontalAlignment="Left">
                 <DockPanel Margin="0,4">
-                  <TextBox DockPanel.Dock="Right" Width="80" Text="{Binding TimeoutSeconds, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Timeout in seconds" />
+                  <c:NumberBox DockPanel.Dock="Right" Width="96" Value="{Binding TimeoutSeconds}" Minimum="0" Maximum="86400" AutomationProperties.Name="Timeout in seconds" />
                   <StackPanel><TextBlock Text="Timeout in seconds" Style="{StaticResource RowName}" /><TextBlock Text="How long to wait for the whole response. 0 waits as long as it takes." Style="{StaticResource Caption}" /></StackPanel>
                 </DockPanel>
                 <CheckBox IsChecked="{Binding FollowRedirects}" Margin="0,8">
@@ -166,6 +198,8 @@
                   <Border DockPanel.Dock="Top" Padding="12,8" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
                     <DockPanel>
                       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Style="{StaticResource IconButton}" c:Ui.Icon="Search" Command="{x:Static ApplicationCommands.Find}" CommandTarget="{Binding TextArea, ElementName=ResponseEditor}" ToolTip="Find in the body (Ctrl+F)"
+                                Visibility="{Binding ResponseSection, Converter={StaticResource EqualsVisibility}, ConverterParameter=Body}" />
                         <ToggleButton Style="{StaticResource ToolbarToggle}" Content="Raw" IsChecked="{Binding Response.ShowRaw}" ToolTip="Show the body as received instead of indented" Visibility="{Binding Response.HasResponse, Converter={StaticResource BooleanToVisibility}}" />
                         <Button Style="{StaticResource IconButton}" c:Ui.Icon="Copy" Command="{Binding DataContext.CopyResponseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Copy the body" />
                         <Button Style="{StaticResource IconButton}" c:Ui.Icon="Save" Command="{Binding DataContext.SaveResponseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Save the body to a file" />
@@ -177,8 +211,15 @@
                         </Border>
                         <TextBlock Text="{Binding Response.TimeText}" ToolTip="{Binding Response.TimeDetail}" Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
                         <TextBlock Text="{Binding Response.SizeText}" Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
+                        <Border CornerRadius="4" Padding="8,2" Margin="12,0,0,0" Background="{Binding Response.ChecksTone, Converter={StaticResource ToneBrush}}" Visibility="{Binding Response.HasChecks, Converter={StaticResource BooleanToVisibility}}"
+                                ToolTip="The request's tests and captures. Open Tests to see each one.">
+                          <TextBlock Text="{Binding Response.ChecksSummary}" Foreground="{DynamicResource OnAccentBrush}" FontWeight="SemiBold" />
+                        </Border>
                         <Border Width="1" Margin="12,2" Background="{DynamicResource BorderBrush}" />
                         <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding ResponseSection, Converter={StaticResource Choice}, ConverterParameter=Body}" Content="Body" />
+                        <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding ResponseSection, Converter={StaticResource Choice}, ConverterParameter=Tree}" Content="Tree" Visibility="{Binding Response.IsJson, Converter={StaticResource BooleanToVisibility}}" />
+                        <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding ResponseSection, Converter={StaticResource Choice}, ConverterParameter=Preview}" Content="Preview" Visibility="{Binding Response.IsImage, Converter={StaticResource BooleanToVisibility}}" />
+                        <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding ResponseSection, Converter={StaticResource Choice}, ConverterParameter=Tests}" Tag="{Binding Response.ChecksLabel}" Content="Tests" />
                         <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding ResponseSection, Converter={StaticResource Choice}, ConverterParameter=Headers}" Tag="{Binding Response.HeadersLabel}" Content="Headers" />
                         <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding ResponseSection, Converter={StaticResource Choice}, ConverterParameter=Cookies}" Tag="{Binding Response.CookiesLabel}" Content="Cookies" />
                         <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding ResponseSection, Converter={StaticResource Choice}, ConverterParameter=Details}" Content="Details" />
@@ -196,8 +237,13 @@
                       </DockPanel>
                     </Border>
                     <Grid Visibility="{Binding Response.HasResponse, Converter={StaticResource BooleanToVisibility}}">
-                      <editor:TextEditor IsReadOnly="True" api:ApiEditor.Text="{Binding Response.Body, Mode=OneWay}" api:ApiEditor.Language="{Binding Response.Language}" Style="{StaticResource CodeEditor}"
+                      <editor:TextEditor x:Name="ResponseEditor" IsReadOnly="True" api:ApiEditor.Text="{Binding Response.Body, Mode=OneWay}" api:ApiEditor.Language="{Binding Response.Language}" api:ApiEditor.Searchable="True" Style="{StaticResource CodeEditor}"
                                          Visibility="{Binding ResponseSection, Converter={StaticResource EqualsVisibility}, ConverterParameter=Body}" AutomationProperties.Name="Response body" />
+                      <ContentControl Content="{Binding}" ContentTemplate="{StaticResource JsonTreeView}" Focusable="False"
+                                      Visibility="{Binding ResponseSection, Converter={StaticResource EqualsVisibility}, ConverterParameter=Tree}" />
+                      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Visibility="{Binding ResponseSection, Converter={StaticResource EqualsVisibility}, ConverterParameter=Preview}">
+                        <Image Source="{Binding Response.ImageBytes, Converter={StaticResource ImageBytes}}" Stretch="None" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12" AutomationProperties.Name="Response as a picture" />
+                      </ScrollViewer>
                       <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding ResponseSection, Converter={StaticResource EqualsVisibility}, ConverterParameter=Headers}">
                         <ItemsControl ItemsSource="{Binding Response.Headers}" ItemTemplate="{StaticResource ReadOnlyPair}" Margin="12,8" />
                       </ScrollViewer>
@@ -209,6 +255,9 @@
                       </ScrollViewer>
                       <TextBox Text="{Binding Response.Details, Mode=OneWay}" Style="{StaticResource SelectableText}" Margin="12,8" Visibility="{Binding ResponseSection, Converter={StaticResource EqualsVisibility}, ConverterParameter=Details}" />
                     </Grid>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding ResponseSection, Converter={StaticResource EqualsVisibility}, ConverterParameter=Tests}">
+                      <ContentControl Content="{Binding Response}" ContentTemplate="{StaticResource ResponseChecks}" Focusable="False" />
+                    </ScrollViewer>
                   </Grid>
                 </DockPanel>
               </Grid>
@@ -232,8 +281,9 @@
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button Style="{StaticResource IconButton}" c:Ui.Icon="Plus" Command="{Binding NewRequestCommand}" ToolTip="New request" />
           <Button Style="{StaticResource IconButton}" c:Ui.Icon="Folder" Command="{Binding NewCollectionCommand}" ToolTip="New collection" />
-          <Button Style="{StaticResource IconButton}" c:Ui.Icon="ArrowDown" Command="{Binding ImportFileCommand}" ToolTip="Import an OpenAPI or Swagger file (JSON or YAML), a Postman collection or environment, or an exported collection" />
+          <Button Style="{StaticResource IconButton}" c:Ui.Icon="ArrowDown" Command="{Binding ImportFileCommand}" ToolTip="Import an OpenAPI or Swagger file (JSON or YAML), a Postman collection or environment, an .http file, or an exported collection" />
           <Button Style="{StaticResource IconButton}" c:Ui.Icon="Link" Command="{Binding ImportUrlCommand}" ToolTip="Import an OpenAPI document from a URL" />
+          <Button Style="{StaticResource IconButton}" c:Ui.Icon="Terminal" Command="{Binding ImportCurlCommand}" ToolTip="Open a curl command as a new request: the one on the clipboard, or one you paste. It is read, never run." />
         </StackPanel>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
           <c:Glyph Kind="Request" Width="16" Height="16" Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0" />
@@ -323,6 +373,7 @@
             <Button Style="{StaticResource IconButton}" c:Ui.Icon="Settings" Command="{Binding ManageEnvironmentsCommand}" ToolTip="Edit environments" />
           </StackPanel>
           <StackPanel Orientation="Horizontal">
+            <Button Style="{StaticResource ToolbarButton}" c:Ui.Icon="Play" Content="Run" Command="{Binding RunCollectionCommand}" CommandParameter="{x:Null}" ToolTip="Run the collection or folder chosen in the sidebar: every request in order, with its tests" />
             <Button Style="{StaticResource ToolbarButton}" c:Ui.Icon="Braces" Content="Generate C# models" Command="{Binding GenerateFromCollectionCommand}" CommandParameter="{x:Null}" ToolTip="Generate C# classes for System.Text.Json or Newtonsoft.Json from OpenAPI schemas, a JSON sample or a JSON Schema" />
           </StackPanel>
         </DockPanel>
@@ -462,6 +513,10 @@
           </Grid>
         </DockPanel>
       </Border>
+    </Grid>
+
+    <Grid Grid.ColumnSpan="3" Visibility="{Binding Runner, Converter={StaticResource Presence}}">
+      <api:ApiRunnerView DataContext="{Binding Runner}" />
     </Grid>
 
     <api:ApiCodeGeneratorView Grid.ColumnSpan="3" DataContext="{Binding CodeGenerator}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />

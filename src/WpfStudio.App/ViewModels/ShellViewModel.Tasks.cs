@@ -15,11 +15,12 @@ public sealed partial class ShellViewModel : ITaskHost
     string ITaskHost.FallbackDirectory => Directory.Exists(Terminal.WorkingDirectory) ? Terminal.WorkingDirectory : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     void ITaskHost.ShowTerminal() => ToolRequested?.Invoke(Workbenches.Terminal);
     void ITaskHost.TaskDiagnosticsChanged() => RefreshEditorDiagnostics();
+    IReadOnlyList<string> ITaskHost.ProjectDirectories => [.. Projects.Select(project => Path.GetDirectoryName(project.ProjectPath)).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)];
 
     TaskVariableContext ITaskHost.VariableContext()
     {
         // A tool pane takes the focus from the editor, so the editor last used still counts as the active file.
-        var editor = ActiveDocument ?? (Documents.Contains(_assistantContextDocument!) ? _assistantContextDocument : null);
+        var editor = CurrentEditor;
         var path = editor?.State.Path;
         var owner = path is null ? null : Projects.FirstOrDefault(project => project.Files.Any(file => file.Path.Equals(path, StringComparison.OrdinalIgnoreCase)));
         var project = owner ?? StartupProject;

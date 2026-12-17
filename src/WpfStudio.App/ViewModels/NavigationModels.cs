@@ -24,9 +24,15 @@ public sealed partial class ExplorerNode : ObservableObject
     /// <summary>Muted text after the name, such as a package version.</summary>
     public string Detail { get; }
     public ProjectDependency? Dependency { get; }
+    /// <summary>A project of the solution that is not loaded: shown greyed, without children, so that it can be loaded again.</summary>
+    public bool IsUnloaded { get; private init; }
+    public bool IsLoadedProject => Kind == ExplorerNodeKind.Project && !IsUnloaded;
+    public bool IsSolution => Kind == ExplorerNodeKind.Solution;
+    /// <summary>The name for a menu header, where a single underscore would mark the access key instead of showing.</summary>
+    public string MenuName => Name.Replace("_", "__", StringComparison.Ordinal);
     public bool IsFolder => Kind is not (ExplorerNodeKind.File or ExplorerNodeKind.Dependency);
-    /// <summary>Solutions and projects can be built, rebuilt, cleaned and restored from their context menu.</summary>
-    public bool CanBuild => Kind is ExplorerNodeKind.Solution or ExplorerNodeKind.Project;
+    /// <summary>Solutions and loaded projects can be built, rebuilt, cleaned and restored from their context menu.</summary>
+    public bool CanBuild => Kind is ExplorerNodeKind.Solution || IsLoadedProject;
     public string ToolTip => Path.Length > 0 ? Path : Detail.Length > 0 ? $"{Name} {Detail}" : Name;
     public string IconKind => _iconKind ?? Kind switch
     {
@@ -34,7 +40,7 @@ public sealed partial class ExplorerNode : ObservableObject
         ExplorerNodeKind.Dependencies => "Dependencies",
         _ => System.IO.Path.GetExtension(Path).ToLowerInvariant() switch
         {
-            ".csproj" or ".sln" or ".slnx" => "Project",
+            ".csproj" or ".sln" or ".slnx" or ".slnf" => "Project",
             _ when IsFolder => "Folder",
             ".cs" => "CSharp", ".xaml" => "Xaml", ".sql" => "Sql",
             ".png" or ".jpg" or ".jpeg" or ".ico" or ".svg" or ".ttf" or ".otf" => "Asset", _ => "File"
@@ -52,13 +58,20 @@ public sealed partial class ExplorerNode : ObservableObject
         Children.Clear(); foreach (var item in factory()) Children.Add(item);
     }
 
-    public static ExplorerNode ForSolution(string solutionPath, IReadOnlyList<ExplorerNode> projects)
+    /// <param name="solutionPath">The workspace file: the solution, or a solution filter, which a build of the node builds.</param>
+    /// <param name="name">The solution the node is named after, when it is not <paramref name="solutionPath"/>, such as the one a filter points at.</param>
+    /// <param name="detail">Says how many of the solution's projects are loaded, in place of the count of the nodes below it.</param>
+    public static ExplorerNode ForSolution(string solutionPath, IReadOnlyList<ExplorerNode> projects, string? name = null, string? detail = null)
     {
-        var node = new ExplorerNode($"Solution '{System.IO.Path.GetFileNameWithoutExtension(solutionPath)}'", solutionPath, ExplorerNodeKind.Solution,
-            () => projects, detail: projects.Count == 1 ? "1 project" : $"{projects.Count} projects");
+        var node = new ExplorerNode($"Solution '{System.IO.Path.GetFileNameWithoutExtension(name ?? solutionPath)}'", solutionPath, ExplorerNodeKind.Solution,
+            () => projects, detail: detail ?? (projects.Count == 1 ? "1 project" : $"{projects.Count} projects"));
         node.IsExpanded = true;
         return node;
     }
+
+    /// <summary>A project of the solution that is not loaded: no files or dependencies are known for it.</summary>
+    public static ExplorerNode ForUnloadedProject(string projectPath) =>
+        new(System.IO.Path.GetFileNameWithoutExtension(projectPath), projectPath, ExplorerNodeKind.Project, projectPath: projectPath, detail: "not loaded") { IsUnloaded = true };
 
     public static ExplorerNode ForProject(WorkspaceProject project, bool nestRelated = true)
     {
@@ -223,9 +236,11 @@ public sealed record NavigationResult(string Path, int Line, int Column, string 
     }
 }
 /// <summary>A quick-open file or command-palette entry.</summary>
-public sealed record PaletteEntry(string Label, string Detail, Func<Task> Execute, string Category = "", string Shortcut = "", string Icon = "", string IconKind = "")
+public sealed record PaletteEntry(string Label, string Detail, Func<Task> Execute, string Category = "", string Shortcut = "", string Icon = "", string IconKind = "", string Preview = "")
 {
     public bool HasShortcut => Shortcut.Length > 0;
+    /// <summary>Lines of code shown under the entry, as Recent locations shows them.</summary>
+    public bool HasPreview => Preview.Length > 0;
     public bool IsFile => IconKind.Length > 0;
 }
 /// <summary>A file related to the active document, such as its code-behind or view model.</summary>

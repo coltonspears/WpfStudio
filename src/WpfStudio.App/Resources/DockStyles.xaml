@@ -9,6 +9,7 @@
  <c:FileIconKindConverter x:Key="DockFileIcon"/>
  <c:FileNameVisibilityConverter x:Key="DockFileVisibility"/>
  <c:ContentGlyphConverter x:Key="DockContentGlyph"/>
+ <c:PresenceVisibilityConverter x:Key="DockPresence"/>
 
  <!-- Small square glyph button used on tabs and captions. -->
  <Style x:Key="DockGlyphButton" TargetType="ButtonBase">
@@ -347,8 +348,33 @@
     <c:Glyph Kind="{Binding ContentId, Converter={StaticResource DockContentGlyph}}" Width="15" Height="15"/>
    </Grid>
    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+   <c:Glyph Kind="Pin" Width="12" Height="12" Margin="6,0,0,0" VerticalAlignment="Center" ToolTip="Pinned" Visibility="{Binding Content.IsPinned, Converter={StaticResource DockBoolVisibility}, FallbackValue=Collapsed}"/>
   </StackPanel>
  </DataTemplate>
+ <!-- The menu of a document tab. Its DataContext is the tab's LayoutItem: Model is the document, and LayoutElement.Root.Manager.DataContext
+      the shell, whose tab commands take the document so they act on this tab and not on the active one. -->
+ <ContextMenu x:Key="StudioDocumentContextMenu">
+  <MenuItem Header="Close" c:Ui.Icon="Close" Command="{Binding CloseCommand}"/>
+  <MenuItem Header="Close other tabs" Command="{Binding LayoutElement.Root.Manager.DataContext.CloseOtherDocumentsCommand}" CommandParameter="{Binding Model}"/>
+  <MenuItem Header="Close tabs to the right" Command="{Binding LayoutElement.Root.Manager.DataContext.CloseDocumentsToRightCommand}" CommandParameter="{Binding Model}"/>
+  <MenuItem Header="Close saved tabs" Command="{Binding LayoutElement.Root.Manager.DataContext.CloseSavedDocumentsCommand}" CommandParameter="{Binding Model}" ToolTip="Close every tab without unsaved edits"/>
+  <MenuItem Header="Close all tabs" Command="{Binding LayoutElement.Root.Manager.DataContext.CloseAllDocumentsCommand}" CommandParameter="{Binding Model}" ToolTip="Pinned tabs stay open"/>
+  <Separator/>
+  <MenuItem Header="Pin tab" c:Ui.Icon="Pin" Command="{Binding LayoutElement.Root.Manager.DataContext.TogglePinTabCommand}" CommandParameter="{Binding Model}" Visibility="{Binding Model.IsPinned, Converter={StaticResource DockPresence}, ConverterParameter=Invert, FallbackValue=Collapsed}"/>
+  <MenuItem Header="Unpin tab" c:Ui.Icon="Pin" Command="{Binding LayoutElement.Root.Manager.DataContext.TogglePinTabCommand}" CommandParameter="{Binding Model}" Visibility="{Binding Model.IsPinned, Converter={StaticResource DockPresence}, FallbackValue=Collapsed}"/>
+  <MenuItem Header="Reopen closed tab" Command="{Binding LayoutElement.Root.Manager.DataContext.ReopenClosedTabCommand}" InputGestureText="Alt+Shift+T"/>
+  <Separator/>
+  <MenuItem Header="Copy full path" c:Ui.Icon="Copy" Command="{Binding LayoutElement.Root.Manager.DataContext.CopyTabPathCommand}" CommandParameter="{Binding Model}"/>
+  <MenuItem Header="Copy relative path" Command="{Binding LayoutElement.Root.Manager.DataContext.CopyTabRelativePathCommand}" CommandParameter="{Binding Model}"/>
+  <MenuItem Header="Open containing folder" c:Ui.Icon="FolderOpen" Command="{Binding LayoutElement.Root.Manager.DataContext.RevealTabCommand}" CommandParameter="{Binding Model}"/>
+  <Separator/>
+  <MenuItem Header="Float" Command="{Binding FloatCommand}" Visibility="{Binding IsEnabled, RelativeSource={RelativeSource Self}, Converter={StaticResource DockBoolVisibility}}"/>
+  <MenuItem Header="Dock as tabbed document" Command="{Binding DockAsDocumentCommand}" Visibility="{Binding IsEnabled, RelativeSource={RelativeSource Self}, Converter={StaticResource DockBoolVisibility}}"/>
+  <MenuItem Header="New vertical tab group" Command="{Binding NewVerticalTabGroupCommand}" Visibility="{Binding IsEnabled, RelativeSource={RelativeSource Self}, Converter={StaticResource DockBoolVisibility}}"/>
+  <MenuItem Header="New horizontal tab group" Command="{Binding NewHorizontalTabGroupCommand}" Visibility="{Binding IsEnabled, RelativeSource={RelativeSource Self}, Converter={StaticResource DockBoolVisibility}}"/>
+  <MenuItem Header="Move to next tab group" Command="{Binding MoveToNextTabGroupCommand}" Visibility="{Binding IsEnabled, RelativeSource={RelativeSource Self}, Converter={StaticResource DockBoolVisibility}}"/>
+  <MenuItem Header="Move to previous tab group" Command="{Binding MoveToPreviousTabGroupCommand}" Visibility="{Binding IsEnabled, RelativeSource={RelativeSource Self}, Converter={StaticResource DockBoolVisibility}}"/>
+ </ContextMenu>
  <DataTemplate x:Key="StudioAnchorableHeaderTemplate">
   <StackPanel Orientation="Horizontal">
    <c:Glyph Kind="{Binding ContentId, Converter={StaticResource DockContentGlyph}}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>

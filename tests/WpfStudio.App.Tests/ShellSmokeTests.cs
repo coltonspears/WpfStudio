@@ -57,7 +57,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             Dispatcher.Run();
         }) { IsBackground = true, Name = "WpfStudio UI smoke" };
         thread.SetApartmentState(ApartmentState.STA); thread.Start();
-        await completion.Task.WaitAsync(TimeSpan.FromMinutes(5));
+        // A guard against a hang, not a time budget. The checks take about four minutes on CI's faster runners and over five on its slowest.
+        await completion.Task.WaitAsync(TimeSpan.FromMinutes(10));
     }
 
     private async Task VerifyAsync()
@@ -90,12 +91,15 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         {
             var clock = Stopwatch.StartNew();
             window = new MainWindow { DataContext = shell, ShowInTaskbar = false, ShowActivated = false, Opacity = 0 };
+            var constructed = clock.Elapsed;
             var manager = (DockingManager)window.FindName("DockManager");
             Assert.True(System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome((Button)window.FindName("MaximizeButton")));
-            window.Show(); await Idle();
+            window.Show(); var shown = clock.Elapsed; await Idle();
             var startup = clock.Elapsed;
-            output.WriteLine($"Shell construction to rendered idle: {startup.TotalMilliseconds:N0} ms");
-            Assert.True(startup < TimeSpan.FromSeconds(5), "Shell render exceeded 5-second regression budget");
+            output.WriteLine($"Shell construction to rendered idle: {startup.TotalMilliseconds:N0} ms (constructed at {constructed.TotalMilliseconds:N0} ms, shown at {shown.TotalMilliseconds:N0} ms)");
+            // Five seconds, unless the workflow sets another limit for CI's runners.
+            var budget = double.TryParse(Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_STARTUP_BUDGET_SECONDS"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var seconds) && seconds > 0 ? seconds : 5;
+            Assert.True(startup < TimeSpan.FromSeconds(budget), $"Shell render exceeded {budget:0.#}-second regression budget");
             // Windows caps a window at the desktop's size, and the checks below are about the default layout's.
             Assert.True(window.ActualWidth >= window.Width - 0.5 && window.ActualHeight >= window.Height - 0.5,
                 $"The shell is laid out at {window.Width}x{window.Height}, but a {SystemParameters.PrimaryScreenWidth}x{SystemParameters.PrimaryScreenHeight} desktop capped it at {window.ActualWidth}x{window.ActualHeight}. CI sets a larger one with tools/Set-DesktopSize.ps1.");
@@ -284,7 +288,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             }
             shell.ShowToolCommand.Execute("Database"); await Idle();
             var database = manager.Layout.Descendents().OfType<LayoutAnchorable>().Single(t => t.ContentId == "Database");
-            var databaseView = (DatabasePane)database.Content;
+            var databaseView = Descendants<DatabasePane>((DependencyObject)database.Content).Single();
             Assert.Same(shell.Database, databaseView.DataContext);
             Assert.Same(shell.Database.Queries.ExecuteCommand, databaseView.InputBindings.OfType<KeyBinding>().Single(k => k.Key == Key.F5).Command);
             shell.Database.Queries.SelectedDocument!.SqlText = "";
@@ -379,7 +383,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
                 await File.WriteAllTextAsync(Path.Combine(root, "artifacts/performance/ui-measurements.json"), json);
                 output.WriteLine(json);
             }
-            await VerifyColtonGptViewsAsync(root, shell.Theme, shell.ThemeName);
+            await VerifyAgentsAsync(root, window, manager, shell);
             await VerifyMemoryProfilerAsync(root, window, manager, shell);
             await VerifyPerformanceProfilerAsync(root, window, manager, shell);
             await VerifyProjectXamlAnalysisAsync(root, data, window, shell);
@@ -397,6 +401,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             await VerifyCodeAssistAsync(root, window, manager, shell);
             await VerifyCompletionPopupAsync(root, window, manager, shell);
             await VerifyTestsPaneAsync(root, data, window, manager, shell);
+            await VerifySplitDesignerAsync(root, window, shell);
             Assert.Contains(nameof(WorkspaceChangedMessage), messages.Seen);
             Assert.Contains(nameof(ThemeChangedMessage), messages.Seen);
             await VerifySaveMessagesAsync(data, shell, messages);
@@ -530,6 +535,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         Assert.NotEmpty(shell.Shortcuts);
         shell.ShowSettingsPageCommand.Execute(ShellViewModel.AppearancePage);
         shell.CloseSettingsCommand.Execute(null);
+        await VerifyProjectPropertiesAsync(root, window, shell);
         await shell.CloseActiveCommand.ExecuteAsync(null); await Idle();
         Assert.DoesNotContain(manager.Layout.Descendents().OfType<LayoutDocument>(), d => d.ContentId == "Git");
         Assert.Equal(editorCount, shell.Documents.Count);
@@ -864,7 +870,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         await shell.OpenDocumentAsync(view);
         var editor = shell.ActiveDocument!;
         await editor.RefreshAnalysisAsync();
-        var issue = Assert.Single(editor.Diagnostics);
+        var issue = Assert.Single(WithoutAccessibility(editor.Diagnostics));
         Assert.StartsWith("XAMLNAME", issue.Id);
         Assert.Equal("CustmerName", markup.Substring(issue.Start, issue.Length));
         editor.Navigate(issue.Start + 4);
@@ -884,7 +890,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         Assert.Equal(corrected, editor.State.Content);
         Assert.Equal(markup, await File.ReadAllTextAsync(view));
         await editor.RefreshAnalysisAsync();
-        Assert.Empty(editor.Diagnostics);
+        Assert.Empty(WithoutAccessibility(editor.Diagnostics));
         int reference = corrected.IndexOf("ElementName=CustomerName", StringComparison.Ordinal) + "ElementName=".Length;
         var hover = await editor.HoverAsync(reference + 2);
         Assert.NotNull(hover);
@@ -903,8 +909,15 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         // before awaiting an explicit analysis, just as the editor dispatcher does.
         await Idle();
         await editor.RefreshAnalysisAsync();
-        Assert.StartsWith("XAMLNAME", Assert.Single(editor.Diagnostics).Id);
+        Assert.StartsWith("XAMLNAME", Assert.Single(WithoutAccessibility(editor.Diagnostics)).Id);
     }
+
+    /// <summary>
+    /// Everything but the accessibility checker's suggestions, for steps about other features: the fixture's unlabelled text boxes draw
+    /// them, and they have tests of their own.
+    /// </summary>
+    private static IEnumerable<WpfStudio.Contracts.WorkspaceDiagnostic> WithoutAccessibility(IEnumerable<WpfStudio.Contracts.WorkspaceDiagnostic> diagnostics) =>
+        diagnostics.Where(diagnostic => !WpfStudio.Core.Accessibility.AccessibilityRules.IsAccessibilityDiagnostic(diagnostic.Id));
 
     private static async Task VerifyXamlNameRefactoringAsync(string root, string data, MainWindow window, ShellViewModel shell, TestDialogs dialogs)
     {
@@ -1243,6 +1256,24 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         }, IndentedJson));
     }
 
+    /// <summary>
+    /// The JSON another process writes to say it is ready. The file exists from the moment that process creates it, which is
+    /// before it has written and closed it, so a read that finds it in use or half written waits and tries again.
+    /// </summary>
+    private static async Task<JsonDocument> ReadWhenWrittenAsync(string path, CancellationToken token)
+    {
+        while (true)
+        {
+            try
+            {
+                if (File.Exists(path)) return JsonDocument.Parse(await File.ReadAllTextAsync(path, token));
+            }
+            catch (IOException) { }
+            catch (JsonException) { }
+            await Task.Delay(25, token);
+        }
+    }
+
     private static async Task VerifyRuntimeInspectionAsync(string root, string data, MainWindow window, DockingManager manager, ShellViewModel shell)
     {
         var folder = Path.Combine(data, "runtime-inspection");
@@ -1269,8 +1300,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             shell.LiveInspection.AutoRefresh = false;
             await shell.RunWithInspectionCommand.ExecuteAsync(null);
             using var readyDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            while (!File.Exists(Path.Combine(folder, "ready.json"))) await Task.Delay(25, readyDeadline.Token);
-            using var ready = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(folder, "ready.json")));
+            using var ready = await ReadWhenWrittenAsync(Path.Combine(folder, "ready.json"), readyDeadline.Token);
             process = Process.GetProcessById(ready.RootElement.GetProperty("ProcessId").GetInt32());
             Assert.True(shell.LiveInspection.IsConnected, shell.Status + " " + shell.LiveInspection.Status);
             Assert.Equal(originalProject, await File.ReadAllTextAsync(projectPath));
@@ -2084,53 +2114,6 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         pane.Hide();
     }
 
-    private static async Task VerifyColtonGptViewsAsync(string root, IThemeService themes, string restoreTheme)
-    {
-        using var http = new System.Net.Http.HttpClient();
-        var client = new WpfStudio.App.Features.ColtonGpt.OpenRouterClient(http);
-        var settings = new WpfStudio.App.Features.ColtonGpt.AssistantSettingsViewModel(
-            new WpfStudio.App.Features.ColtonGpt.AssistantSettingsStore(Path.Combine(Path.GetTempPath(), "ColtonGpt-View-" + Guid.NewGuid().ToString("N"))), client, new WeakReferenceMessenger());
-        using var assistant = new WpfStudio.App.Features.ColtonGpt.AssistantViewModel(client, settings);
-        await assistant.InitializeAsync();
-        settings.Models.Add(new("example/wpf-model", "Example coding model", 128_000));
-        settings.ModelId = "example/wpf-model";
-        assistant.SetEditorContext("CounterViewModel.cs", "public partial class CounterViewModel : ObservableObject { }", "[ObservableProperty] public partial int Count { get; set; }");
-        assistant.ContextMode = "Selected text";
-        assistant.Prompt = "Explain when I should use ObservableProperty.";
-        assistant.Messages.Add(new("You", "Why is my binding not updating?") { Detail = "CounterViewModel.cs · selected text" });
-        assistant.Messages.Add(new("ColtonGPT", "Check that your view's DataContext is the intended view model, and that the property raises PropertyChanged. CommunityToolkit's ObservableProperty generator handles the notification for you.") { Detail = "Example response · no network request" });
-        var pane = new WpfStudio.App.Features.ColtonGpt.AssistantPane { DataContext = assistant };
-        var settingsView = new WpfStudio.App.Features.ColtonGpt.AssistantSettingsView { DataContext = settings, Margin = new Thickness(24) };
-        var content = new Grid();
-        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(440) });
-        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        content.Children.Add(pane); Grid.SetColumn(settingsView, 1); content.Children.Add(settingsView);
-        var window = new Window { Width = 1100, Height = 940, Content = content, ShowInTaskbar = false, ShowActivated = false, Opacity = 0 };
-        try
-        {
-            window.Show(); await Idle();
-            var password = Assert.Single(Descendants<PasswordBox>(settingsView));
-            password.Password = "not-a-real-key";
-            await Idle(); Assert.Equal("not-a-real-key", settings.PendingApiKey);
-            settings.PendingApiKey = "";
-            await Idle(); Assert.Equal("", password.Password);
-            Assert.False(assistant.SendCommand.CanExecute(null));
-            foreach (var theme in new[] { "Dark", "Light" })
-            {
-                themes.Apply(theme); await Idle();
-                Assert.True(pane.ActualWidth >= 280);
-                Assert.True(settingsView.ActualWidth >= 320);
-                foreach (var text in Descendants<TextBox>(content))
-                {
-                    if (text.Foreground is SolidColorBrush foreground && text.Background is SolidColorBrush background && background.Color.A > 0)
-                        Assert.NotEqual(foreground.Color, background.Color);
-                }
-                Screenshot(content, Path.Combine(root, "artifacts/screenshots/coltongpt-" + theme.ToLowerInvariant() + ".png"));
-            }
-        }
-        finally { window.Close(); themes.Apply(restoreTheme); }
-    }
-
     private static async Task VerifyBindingExplanationAsync(FrameworkElement pane,
         WpfStudio.App.Features.BindingDiagnostics.BindingExplanationViewModel explanation)
     {
@@ -2229,7 +2212,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         public MessageProbe(IMessenger messenger)
         {
             Listen<WorkspaceChangedMessage>(messenger); Listen<ShowToolMessage>(messenger); Listen<DocumentSavedMessage>(messenger); Listen<ThemeChangedMessage>(messenger);
-            Listen<AssistantSettingsSavedMessage>(messenger); Listen<DebuggerStateMessage>(messenger); Listen<DebuggerSourceMessage>(messenger);
+            Listen<DebuggerStateMessage>(messenger); Listen<DebuggerSourceMessage>(messenger);
         }
         private void Listen<TMessage>(IMessenger messenger) where TMessage : class => messenger.Register<TMessage>(this, (_, _) =>
         {

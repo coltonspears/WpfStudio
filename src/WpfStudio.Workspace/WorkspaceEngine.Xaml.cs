@@ -23,11 +23,13 @@ public sealed partial class WorkspaceEngine
         try { resources = await CaptureXamlResourcesAsync(project.Solution, [project.Id], request.XamlOverlays, cancellationToken,
             request.Path, request.Text, request.Version).ConfigureAwait(false); }
         catch (InvalidOperationException exception) { return new(request.Version, false, [], exception.Message); }
+        var context = resources.Context(project, request.Path);
         var events = _xamlEvents.AnalyzeDetailed(request.Path, request.Text, request.Version, compilation, token: cancellationToken);
         var names = _xamlNames.AnalyzeDetailed(request.Path, request.Text, request.Version, compilation, token: cancellationToken);
         var diagnostics = _xamlSchema.Analyze(request.Path, request.Text, request.Version, compilation, cancellationToken)
-            .Concat(_xamlLanguage.Analyze(request.Path, request.Text, request.Version, compilation, cancellationToken, resources.Context(project, request.Path)))
-            .Concat(events.Diagnostics).Concat(names.Diagnostics).Concat(XamlInspections.Analyze(request.Path, request.Text, token: cancellationToken)).Distinct().ToArray();
+            .Concat(_xamlLanguage.Analyze(request.Path, request.Text, request.Version, compilation, cancellationToken, context))
+            .Concat(events.Diagnostics).Concat(names.Diagnostics).Concat(XamlInspections.Analyze(request.Path, request.Text, token: cancellationToken,
+                accessibility: new(XamlAccessibilityOptions.Current, compilation, context, cancellationToken))).Distinct().ToArray();
         lock (_gate)
             return IsCurrentXamlProject(project)
                 ? new(request.Version, true, diagnostics, JoinResourceStatus(JoinResourceStatus(JoinResourceStatus(events.Status, names.Status), resources.Status),
@@ -113,11 +115,12 @@ public sealed partial class WorkspaceEngine
         catch (InvalidOperationException) { return []; }
         // The semantic resolver attaches guards for dictionaries consulted by
         // this binding only; unrelated unavailable markup cannot disable a fix.
-        var actions = _xamlLanguage.GetCodeActions(request.Path, request.Text, request.Position, request.Version, compilation, cancellationToken,
-            resources.Context(project, request.Path)).ToList();
+        var context = resources.Context(project, request.Path);
+        var actions = _xamlLanguage.GetCodeActions(request.Path, request.Text, request.Position, request.Version, compilation, cancellationToken, context).ToList();
         actions.AddRange(_xamlNames.GetCodeActions(request.Path, request.Text, request.Position, request.Version, compilation, cancellationToken));
         actions.AddRange(XamlTypeImports.GetCodeActions(request.Path, request.Text, request.Position, request.Version, compilation, cancellationToken));
-        actions.AddRange(XamlInspections.GetCodeActions(request.Path, request.Text, request.Position, request.Version, cancellationToken));
+        actions.AddRange(XamlInspections.GetCodeActions(request.Path, request.Text, request.Position, request.Version, cancellationToken,
+            new(XamlAccessibilityOptions.Current, compilation, context, cancellationToken)));
         var eventTarget = _xamlEvents.GetTarget(request.Text, request.Position, compilation, cancellationToken);
         if (eventTarget is not null && await CreateXamlEventHandlerActionAsync(project, request, compilation, eventTarget, cancellationToken).ConfigureAwait(false) is { } action)
             actions.Add(action);

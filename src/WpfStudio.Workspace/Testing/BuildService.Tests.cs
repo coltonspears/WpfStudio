@@ -1,5 +1,6 @@
 using System.Xml;
 using WpfStudio.Contracts;
+using WpfStudio.Workspace.Coverage;
 using WpfStudio.Workspace.Testing;
 
 namespace WpfStudio.Workspace;
@@ -13,9 +14,12 @@ public sealed partial class BuildService
         if (!File.Exists(path)) throw new FileNotFoundException("Test project does not exist.", path);
         var directory = Path.GetDirectoryName(path)!;
         var written = Path.Combine(Path.GetTempPath(), "WpfStudio-Tests-" + Guid.NewGuid().ToString("N"));
+        // The collector depends on the project's packages; one that cannot collect leaves a run without coverage, and says why.
+        var coverage = request.Coverage is { Collector: CoverageCollector.Automatic } ? await Task.Run(() => CoverageCollectors.Choose(path), cancellationToken).ConfigureAwait(false)
+            : request.Coverage is { } options ? new CoverageChoice(options.Collector) : null;
         try
         {
-            var start = ProcessRunner.DotNet(directory, CreateTestArguments(request with { Path = path }, written).ToArray());
+            var start = ProcessRunner.DotNet(directory, CreateTestArguments(request with { Path = path, Coverage = coverage?.Collector is { } collector ? new(collector) : null }, written).ToArray());
             // The lines that report a test are only read in English.
             start.Environment["DOTNET_CLI_UI_LANGUAGE"] = "en";
             if (request.Debug)
@@ -28,7 +32,9 @@ public sealed partial class BuildService
             var result = await RunProcessAsync(start, output, cancellationToken).ConfigureAwait(false);
             var files = Directory.Exists(written) ? Directory.GetFiles(written, "*.trx", SearchOption.AllDirectories) : [];
             var results = await Task.Run(() => Merge(files.Select(ReadResults)), CancellationToken.None).ConfigureAwait(false);
-            return new(result.ExitCode, result.Cancelled, files.Length > 0, results);
+            // Read before the folder is deleted. Each test project and framework writes a report of its own.
+            var reports = coverage?.Collector is null || !Directory.Exists(written) ? [] : await Task.Run(() => ReadCoverage(written), CancellationToken.None).ConfigureAwait(false);
+            return new(result.ExitCode, result.Cancelled, files.Length > 0, results, coverage is null ? null : new(coverage, reports));
         }
         finally
         {
@@ -53,11 +59,27 @@ public sealed partial class BuildService
         yield return "trx;LogFilePrefix=results";
         yield return "--logger";
         yield return "console;verbosity=normal";
+        if (request.Coverage is { Collector: not CoverageCollector.Automatic } coverage)
+        {
+            yield return "--collect";
+            yield return CoverageCollectors.CollectArgument(coverage.Collector);
+        }
         yield return "--results-directory";
         yield return resultsDirectory;
         if (request.Filter is not { } filter) yield break;
         yield return "--filter";
         yield return filter;
+    }
+
+    private static IReadOnlyList<CoberturaReport> ReadCoverage(string directory)
+    {
+        var reports = new List<CoberturaReport>();
+        foreach (var path in Directory.GetFiles(directory, "*.cobertura.xml", SearchOption.AllDirectories))
+        {
+            try { reports.Add(CoberturaReader.Read(path)); }
+            catch (Exception exception) when (exception is IOException or XmlException or UnauthorizedAccessException) { } // A report cut short by a cancelled run.
+        }
+        return reports;
     }
 
     private static IReadOnlyList<TestResult> ReadResults(string path)

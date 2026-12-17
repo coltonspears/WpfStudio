@@ -30,6 +30,8 @@ public sealed class StudioMcpHost(IUiDispatcher dispatcher, IOptions<StudioPaths
     /// <summary>The shell calls this once it exists; until then the tools say the IDE is still starting.</summary>
     public void Attach(IAgentShell shell) => _shell = shell;
     private IAgentShell Shell => _shell ?? throw new InvalidOperationException("WpfStudio is still starting. Try again in a moment.");
+    /// <summary>The shell once it exists, for the other hosts the tools talk to.</summary>
+    internal IAgentShell? AttachedShell => _shell;
     private string TraceFolder => Path.Combine(paths.Value.DataDirectory, "traces");
     private static string Version => typeof(StudioMcpHost).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "development build";
 

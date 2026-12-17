@@ -41,7 +41,8 @@ public sealed partial class WorkspaceEngine
         var original = entry.Document.Project.Solution;
         lock (_gate)
             if (!ReferenceEquals(original, CurrentSolution)) throw new InvalidOperationException("The workspace changed after the quick actions were listed. Press Ctrl+. again.");
-        var changes = await CodeActionCatalog.GetChangesAsync(entry.Item, original, cancellationToken).ConfigureAwait(false)
+        var apiChanges = new List<ApiChange>();
+        var changes = await CodeActionCatalog.GetChangesAsync(entry.Item, original, cancellationToken, apiChanges).ConfigureAwait(false)
             ?? throw new InvalidOperationException("This action needs an options dialog or deletes files, which WpfStudio does not support yet.");
         var documents = new List<DocumentEdits>();
         var warnings = new List<string>();
@@ -56,6 +57,6 @@ public sealed partial class WorkspaceEngine
                 : new DocumentEdits(change.Path, versions.GetValueOrDefault(Path.GetFullPath(change.Path)), change.Changes.Select(ToEdit).ToArray(), TextHash(change.Before.ToString())));
         }
         if (documents.Count == 0) throw new InvalidOperationException("This action does not change any source file.");
-        return new(documents, warnings);
+        return new(documents, warnings, ApiChanges: apiChanges);
     }
 }

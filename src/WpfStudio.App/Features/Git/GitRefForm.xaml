@@ -1,0 +1,28 @@
+<UserControl x:Class="WpfStudio.App.Features.Git.GitRefForm"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:c="clr-namespace:WpfStudio.App.Controls">
+ <!-- DataContext: GitViewModel.CommitHistory. Shown while Create branch here or Create tag here is open. -->
+ <Border Padding="10" Margin="0,0,0,8" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource StrongBorderBrush}" Background="{DynamicResource EditorBrush}"
+         Visibility="{Binding IsRefFormOpen, Converter={StaticResource BooleanToVisibility}}">
+  <StackPanel>
+   <DockPanel>
+    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Width="22" Height="22" Command="{Binding CancelRefCommand}" ToolTip="Cancel" AutomationProperties.Name="Cancel"/>
+    <TextBlock Text="{Binding RefFormTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding RefFormTitle}"/>
+   </DockPanel>
+   <TextBox Text="{Binding RefName, UpdateSourceTrigger=PropertyChanged}" Margin="0,8,0,0" c:Ui.Placeholder="Name" AutomationProperties.Name="Name">
+    <TextBox.InputBindings><KeyBinding Key="Return" Command="{Binding CreateRefCommand}"/></TextBox.InputBindings>
+   </TextBox>
+   <DockPanel Margin="0,4,0,0" Visibility="{Binding RefProblem, Converter={StaticResource Presence}}">
+    <c:Glyph DockPanel.Dock="Left" Kind="Warning" Width="13" Height="13" Margin="0,1,6,0" VerticalAlignment="Top" Foreground="{DynamicResource WarningBrush}"/>
+    <TextBlock Text="{Binding RefProblem}" Foreground="{DynamicResource WarningBrush}" FontSize="11" TextWrapping="Wrap"/>
+   </DockPanel>
+   <TextBox Text="{Binding RefMessage, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,0" c:Ui.Placeholder="Message (optional: makes an annotated tag)" AutomationProperties.Name="Tag message"
+            Visibility="{Binding IsTagForm, Converter={StaticResource BooleanToVisibility}}"/>
+   <DockPanel Margin="0,8,0,0">
+    <Button DockPanel.Dock="Right" Content="Create" c:Ui.Icon="Plus" Style="{StaticResource AccentButton}" Command="{Binding CreateRefCommand}"/>
+    <CheckBox Content="Switch to it" IsChecked="{Binding SwitchToNewRef}" VerticalAlignment="Center" Visibility="{Binding IsTagForm, Converter={StaticResource Presence}, ConverterParameter=Invert}"
+              ToolTip="Switch to the new branch once it is created. Needs no uncommitted changes to tracked files."/>
+   </DockPanel>
+  </StackPanel>
+ </Border>
+</UserControl>

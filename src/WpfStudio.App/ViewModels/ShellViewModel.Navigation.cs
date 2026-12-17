@@ -17,6 +17,7 @@ public sealed partial class ShellViewModel
     private void RecordNavigationOrigin()
     {
         if (_historyReplays == 0 && CurrentLocation() is { } origin) _history.Record(origin);
+        RecordJumpPlace();
     }
 
     [RelayCommand] private Task NavigateBackAsync() => GuardAsync(async () =>

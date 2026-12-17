@@ -69,14 +69,19 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         InspectionSources = new(this, store); DesignerContext = new(Designer, this);
         LiveInspection = new(dispatcher);
         LiveInspection.AttachHost(this);
+        InitializeXamlCleanup();
         WorkspaceLifecycle = new(this, busy => IsBusy = busy);
         DocumentSessions = new(this);
         BuildAndLaunch = new(this, WorkspaceLifecycle, DocumentSessions);
         features.Attach(this);
+        InitializeHistory();
         InitializeExperience();
+        InitializeResources();
         InitializeWorkbench();
         InitializeSettings();
+        InitializeProjectScope();
         RegisterMessages();
+        InitializeExplorerFiles();
         _workspace.WorkerExited += WorkerExited;
     }
     /// <summary>The application's message bus, for views that reach the rest of the application through the shell.</summary>
@@ -123,7 +128,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty] public partial string SearchQuery { get; set; } = "";
     [ObservableProperty] public partial bool IsScaffoldOpen { get; set; }
     partial void OnIsScaffoldOpenChanged(bool value) => UpdateDesignerOverlay();
-    private void UpdateDesignerOverlay() => Designer.IsOverlayOpen = Palette.IsOpen || IsScaffoldOpen || IsPreviewOpen || IsSettingsOpen || IsAboutOpen || FileGroups.Picker.IsOpen || Breakpoints.Settings.IsOpen;
+    private void UpdateDesignerOverlay() => Designer.IsOverlayOpen = Palette.IsOpen || IsScaffoldOpen || IsPreviewOpen || IsSettingsOpen || IsAboutOpen || FileGroups.Picker.IsOpen || Breakpoints.Settings.IsOpen || ProjectPicker.IsOpen;
     private void OverlayFormChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) { if (e.PropertyName == nameof(FileGroupPickerViewModel.IsOpen)) UpdateDesignerOverlay(); }
     [ObservableProperty] public partial ScaffoldKind SelectedScaffoldKind { get; set; } = ScaffoldKind.ViewAndViewModel;
     [ObservableProperty] public partial string ScaffoldName { get; set; } = "CustomerView";
@@ -163,9 +168,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     public async Task InitializeAsync(string[] arguments)
     {
         var updated = Updates.Start(arguments);
-        var assistant = Features.Assistant.InitializeAsync();
         var settings = await _settings.LoadAsync();
-        await assistant;
         ThemeName = settings.Theme;
         ShowInlayHints = settings.ShowInlayHints;
         ShowInlineBlame = settings.ShowInlineBlame;
@@ -183,9 +186,11 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         _initialized = true; AutoSave.IsEnabled = true;
         // The MCP server starts only if Settings › Agents left it on; why it could not start is shown on that page.
         _agents.Server.InitializeAsync(_lifetime.Token).Forget(ReportBackgroundFault);
+        // Reads agents.json and looks for each coding agent's program off the UI thread, for the Agents pane and the Start page.
+        CodingAgents.InitializeAsync().Forget(ReportBackgroundFault);
         // Personal tasks are there before any workspace opens; a workspace load reads its own tasks again.
         await GuardAsync(Tasks.ReloadAsync);
-        var requested = arguments.FirstOrDefault(a => File.Exists(a) && Path.GetExtension(a).ToLowerInvariant() is ".sln" or ".slnx" or ".csproj");
+        var requested = arguments.FirstOrDefault(a => File.Exists(a) && ProjectDiscovery.IsWorkspaceFile(a));
         var restoring = requested == null && settings.WorkspacePath != null && File.Exists(settings.WorkspacePath);
         // Read the previous session's files while the language worker loads; tabs still open in their saved order afterwards.
         var prefetched = restoring ? settings.OpenDocuments.Where(File.Exists).Select(path => DocumentSessions.PrefetchDocumentAsync(path, _lifetime.Token)).ToArray() : [];
@@ -205,7 +210,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         // Last, so that loading the workspace does not replace it.
         if (updated != null) { Status = updated; AppendOutput(updated + "."); }
     }
-    [RelayCommand] private Task OpenWorkspaceAsync() => GuardAsync(async () => { var path = await _files.OpenFileAsync("Open solution or project", "Solutions and projects|*.sln;*.slnx;*.csproj"); if (path != null) await LoadWorkspaceAsync(path); });
+    [RelayCommand] private Task OpenWorkspaceAsync() => GuardAsync(async () => { var path = await _files.OpenFileAsync("Open solution or project", "Solutions, solution filters and projects|*.sln;*.slnx;*.slnf;*.csproj"); if (path != null) await LoadWorkspaceAsync(path); });
     [RelayCommand] private Task OpenRecentAsync(string? path) => path == null ? Task.CompletedTask : GuardAsync(() => LoadWorkspaceAsync(path));
     [RelayCommand] private Task OpenFileAsync() => GuardAsync(async () => { var path = await _files.OpenFileAsync("Open file", "Source files|*.cs;*.xaml;*.sql;*.json;*.xml;*.props;*.targets;*.csproj;*.md;*.txt|All files|*.*"); if (path != null) await OpenDocumentAsync(path); });
     public Task LoadWorkspaceAsync(string path) => WorkspaceLifecycle.LoadWorkspaceAsync(path);
@@ -214,7 +219,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     partial void OnStatusChanged(string value) => _statusShowsModelRefresh = false;
     private void ShowWorkspaceStatus(WorkspaceSnapshot snapshot, bool refreshingModel)
     {
-        Status = $"{Projects.Count} projects · SDK {snapshot.SdkVersion}" + (refreshingModel ? " · refreshing project model…" : "");
+        Status = $"{LoadedProjects.Summary(snapshot)} · SDK {snapshot.SdkVersion}" + (refreshingModel ? " · refreshing project model…" : "");
         _statusShowsModelRefresh = refreshingModel;
     }
     // A cached start is replaced by a full MSBuild load while the editor stays usable.
@@ -224,7 +229,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         _projectRefreshRunning = true;
         try
         {
-            var snapshot = await _workspace.RefreshAsync(new(path, configuration), _lifetime.Token);
+            var snapshot = await _workspace.RefreshAsync(new(path, configuration, Projects: ChosenProjects), _lifetime.Token);
             // A workspace opened or reloaded meanwhile restarted the worker and supersedes this result.
             if (WorkspaceLifecycle.IsLoading || Workspace?.Path != snapshot.Path || Configuration != configuration) return;
             Workspace = snapshot;
@@ -241,7 +246,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         {
             AppendOutput("Project model refresh: " + exception.Message);
             // The saved model stays in use, so the status must stop promising a refresh.
-            if (_statusShowsModelRefresh && Workspace is { } current) Status = $"{Projects.Count} projects · SDK {current.SdkVersion} · project model refresh failed; see Output";
+            if (_statusShowsModelRefresh && Workspace is { } current) Status = $"{LoadedProjects.Summary(current)} · SDK {current.SdkVersion} · project model refresh failed; see Output";
         }
         finally
         {
@@ -553,7 +558,6 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         else if (name == Workbenches.Git) OpenGitCommand.ExecuteAsync(null).Forget(ReportBackgroundFault);
         else if (name == Workbenches.DevOps) OpenDevOpsCommand.ExecuteAsync(null).Forget(ReportBackgroundFault);
         else if (name == Workbenches.ApiClient) OpenApiClientCommand.ExecuteAsync(null).Forget(ReportBackgroundFault);
-        else if (name == Workbenches.Assistant) OpenAssistantCommand.ExecuteAsync(null).Forget(ReportBackgroundFault);
         else if (name == Workbenches.Designer) OpenDesignerCommand.ExecuteAsync(null).Forget(ReportBackgroundFault);
         else if (name != null) ToolRequested?.Invoke(name);
     }
@@ -571,6 +575,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         if (IsPreviewOpen) { Status = "Apply or cancel the open change preview before closing"; return false; }
         using var holdAutoSave = await AutoSave.SuspendAsync();
         if (!await Database.ConfirmCloseAllAsync()) return false;
+        if (!await CodingAgents.ConfirmEndSessionsAsync(null, exiting: true)) return false;
         foreach (var doc in Documents.Where(d => d.State.IsDirty).ToArray())
         {
             var decision = await _dialogs.AskSaveAsync(doc.State.Name);
@@ -583,6 +588,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         LayoutSaveRequested?.Invoke(); await SaveSettingsAsync();
         await Database.CompleteCloseAsync();
         _lifetime.Cancel(); await DocumentSessions.StopRecoveryLoopAsync();
+        await FinishHistoryAsync();
         foreach (var doc in Documents) await _store.DeleteRecoveryAsync(doc.State.Path);
         return true;
     }
@@ -610,6 +616,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         Features.Dispose();
         Updates.Dispose();
         WorkspaceLifecycle.Cancel(); _lifetime.Cancel(); await DocumentSessions.StopRecoveryLoopAsync();
+        await FinishHistoryAsync();
         DocumentSessions.DisposeAllDocuments();
         // Dispose UI-bound commands while the shell still owns its dispatcher
         // context; DI may continue its remaining asynchronous disposal off-thread.

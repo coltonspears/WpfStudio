@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using WpfStudio.Contracts;
+using WpfStudio.Core.Accessibility;
+using WorkspaceDiagnostic = WpfStudio.Contracts.WorkspaceDiagnostic;
 
 namespace WpfStudio.Workspace.Tests;
 
@@ -50,7 +52,7 @@ public sealed class XamlNameIntegrationTests
 
             var analysis = await client.AnalyzeXamlAsync(new(view, text, 11, project));
             Assert.True(analysis.Accepted, analysis.Status);
-            var diagnostic = Assert.Single(analysis.Diagnostics);
+            var diagnostic = Assert.Single(WithoutAccessibility(analysis.Diagnostics));
             Assert.StartsWith("XAMLNAME", diagnostic.Id);
             Assert.Equal("CustmerName", text.Substring(diagnostic.Start, diagnostic.Length));
             Assert.Equal("Warning", diagnostic.Severity);
@@ -69,7 +71,7 @@ public sealed class XamlNameIntegrationTests
             var edit = Assert.Single(action.Edit.Edits);
             Assert.Equal("CustomerName", edit.NewText);
             string corrected = text.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.NewText);
-            Assert.Empty((await client.AnalyzeXamlAsync(new(view, corrected, 12, project))).Diagnostics);
+            Assert.Empty(WithoutAccessibility((await client.AnalyzeXamlAsync(new(view, corrected, 12, project))).Diagnostics));
             int reference = corrected.IndexOf("ElementName=CustomerName", StringComparison.Ordinal) + "ElementName=".Length;
             var definition = Assert.Single(await client.GetXamlDefinitionAsync(new(view, corrected, reference + 2, 12, project)));
             Assert.Equal(view, definition.Path);
@@ -82,7 +84,7 @@ public sealed class XamlNameIntegrationTests
 
             // The Name alias is proven by the framework's RuntimeNameProperty metadata.
             string alias = corrected.Replace("x:Name=", "Name=", StringComparison.Ordinal);
-            Assert.Empty((await client.AnalyzeXamlAsync(new(view, alias, 13, project))).Diagnostics);
+            Assert.Empty(WithoutAccessibility((await client.AnalyzeXamlAsync(new(view, alias, 13, project))).Diagnostics));
             int pathStart = alias.IndexOf("Path=Text", StringComparison.Ordinal) + "Path=".Length;
             var pathCompletion = await client.GetXamlCompletionsAsync(new(view, alias, pathStart + 2, 13, project));
             Assert.NotNull(pathCompletion.Completion);
@@ -93,20 +95,20 @@ public sealed class XamlNameIntegrationTests
             var disk = Assert.Single(diskBatch.Files);
             Assert.Null(disk.Version);
             Assert.Equal(Hash(text), disk.TextHash);
-            Assert.Equal(diagnostic.Id, Assert.Single(disk.Diagnostics).Id);
+            Assert.Equal(diagnostic.Id, Assert.Single(WithoutAccessibility(disk.Diagnostics)).Id);
             var openBatch = await client.AnalyzeXamlProjectAsync(new(22, [new(view, corrected, 12)], project));
             Assert.True(openBatch.Accepted, openBatch.Status);
             var open = Assert.Single(openBatch.Files);
             Assert.Equal(12, open.Version);
             Assert.Equal(Hash(corrected), open.TextHash);
-            Assert.Empty(open.Diagnostics);
+            Assert.Empty(WithoutAccessibility(open.Diagnostics));
             Assert.Equal(text, await File.ReadAllTextAsync(view));
 
             // Renaming only the declaration in an unsaved buffer must invalidate the old lookup.
             string changed = corrected.Replace("x:Name=\"CustomerName\"", "x:Name=\"OrderName\"", StringComparison.Ordinal);
             var changedAnalysis = await client.AnalyzeXamlAsync(new(view, changed, 14, project));
             Assert.True(changedAnalysis.Accepted, changedAnalysis.Status);
-            Assert.StartsWith("XAMLNAME", Assert.Single(changedAnalysis.Diagnostics).Id);
+            Assert.StartsWith("XAMLNAME", Assert.Single(WithoutAccessibility(changedAnalysis.Diagnostics)).Id);
             int changedReference = changed.IndexOf("ElementName=CustomerName", StringComparison.Ordinal) + "ElementName=".Length;
             Assert.Empty(await client.GetXamlDefinitionAsync(new(view, changed, changedReference + 2, 14, project)));
             Assert.NotEmpty(await client.GetXamlDefinitionAsync(new(view, corrected, reference + 2, 12, project)));
@@ -114,7 +116,7 @@ public sealed class XamlNameIntegrationTests
             await client.RestartAsync();
             var replay = await client.AnalyzeXamlProjectAsync(new(23, [new(view, corrected, 12)], project));
             Assert.True(replay.Accepted, replay.Status);
-            Assert.Empty(Assert.Single(replay.Files).Diagnostics);
+            Assert.Empty(WithoutAccessibility(Assert.Single(replay.Files).Diagnostics));
 
             // The proposed fix remains ordinary authored XAML accepted by the real markup compiler.
             await File.WriteAllTextAsync(view, corrected);
@@ -123,6 +125,13 @@ public sealed class XamlNameIntegrationTests
         }
         finally { Directory.Delete(directory, true); }
     }
+
+    /// <summary>
+    /// What this test is about: everything but the accessibility checker's suggestions, which the fixture's unlabelled text box draws
+    /// and which have tests of their own.
+    /// </summary>
+    private static IEnumerable<WorkspaceDiagnostic> WithoutAccessibility(IEnumerable<WorkspaceDiagnostic> diagnostics) =>
+        diagnostics.Where(diagnostic => !AccessibilityRules.IsAccessibilityDiagnostic(diagnostic.Id));
 
     private static string Hash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 }

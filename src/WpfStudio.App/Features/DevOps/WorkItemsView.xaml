@@ -72,7 +72,7 @@
        <Button Style="{StaticResource ActionButton}" Content="Assign to me" Command="{Binding AssignToMeCommand}"/>
        <Button Style="{StaticResource ActionButton}" Content="Unassign" Command="{Binding UnassignCommand}"/>
        <Button Style="{StaticResource ActionButton}" Content="Create branch" c:Ui.Icon="Git" Command="{Binding CreateBranchCommand}" ToolTip="{Binding BranchPreview}" ToolTipService.ShowOnDisabled="True"/>
-       <Button Style="{StaticResource ActionButton}" Content="Copy as Markdown" c:Ui.Icon="Copy" Command="{Binding CopyMarkdownCommand}" ToolTip="The item, its description and recent comments, to paste into ColtonGPT, a commit or a chat"/>
+       <Button Style="{StaticResource ActionButton}" Content="Copy as Markdown" c:Ui.Icon="Copy" Command="{Binding CopyMarkdownCommand}" ToolTip="The item, its description and recent comments, to paste into an agent, a commit or a chat"/>
        <Button Style="{StaticResource IconButton}" c:Ui.Icon="Link" Command="{Binding OpenInBrowserCommand}" ToolTip="Open on the web" AutomationProperties.Name="Open on the web" Margin="0,0,4,4"/>
        <Button Style="{StaticResource IconButton}" c:Ui.Icon="Copy" Command="{Binding CopyLinkCommand}" ToolTip="Copy link" AutomationProperties.Name="Copy link" Margin="0,0,4,4"/>
       </WrapPanel>

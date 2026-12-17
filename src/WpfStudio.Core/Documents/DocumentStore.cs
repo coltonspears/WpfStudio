@@ -66,8 +66,13 @@ public sealed class DocumentStore
                 throw new IOException($"{document.Name} is locked while the inspection build reads it. Your edits are kept; save again when the build finishes.");
             if (File.Exists(document.Path))
             {
-                var current = Hash(await ReadSharedAsync(document.Path, cancellationToken));
-                if (!overwriteExternal && current != document.DiskHash) throw new ExternalFileChangedException(document.Path);
+                var disk = await ReadSharedAsync(document.Path, cancellationToken);
+                if (Hash(disk) != document.DiskHash)
+                {
+                    if (!overwriteExternal) throw new ExternalFileChangedException(document.Path);
+                    var (diskText, diskEncoding) = TextEncoding.Decode(disk, document.Encoding);
+                    Overwriting?.Invoke(document, diskText, diskEncoding);
+                }
             }
             else if (document.DiskHash != null && !overwriteExternal) throw new ExternalFileChangedException(document.Path);
             var content = document.Content;
@@ -100,12 +105,20 @@ public sealed class DocumentStore
         var (text, encoding) = TextEncoding.Decode(bytes, document.Encoding);
         return (text, Hash(bytes), encoding);
     }
+    /// <summary>
+    /// Raised when a save the user allowed to overwrite outside changes is about to replace them, with the text and encoding
+    /// of the file on disk at that moment, which the save then replaces. Handlers must not throw: the save goes on.
+    /// </summary>
+    public event Action<DocumentState, string, Encoding>? Overwriting;
+    /// <summary>Raised just before a reload replaces the editor text with the disk text (the second argument), while the document still holds the old.</summary>
+    public event Action<DocumentState, string>? Reloading;
     public async Task ReloadAsync(DocumentState document, CancellationToken cancellationToken = default)
     {
         var version = document.Version;
         var bytes = await ReadSharedAsync(document.Path, cancellationToken);
         var (content, encoding) = TextEncoding.Decode(bytes, document.Encoding);
         if (document.Version != version) throw new InvalidOperationException("The document was edited while reloading. Retry the reload.");
+        Reloading?.Invoke(document, content);
         document.Encoding = encoding;
         document.Content = content;
         document.MarkSaved(Hash(bytes));

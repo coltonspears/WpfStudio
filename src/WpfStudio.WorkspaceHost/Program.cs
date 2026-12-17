@@ -6,7 +6,7 @@ var pipeIndex = Array.IndexOf(args, "--pipe");
 var workspaceIndex = Array.IndexOf(args, "--workspace");
 if (pipeIndex < 0 || pipeIndex + 1 >= args.Length || workspaceIndex < 0 || workspaceIndex + 1 >= args.Length)
 {
-    Console.Error.WriteLine("Usage: WpfStudio.WorkspaceHost --pipe <name> --workspace <sln|slnx|csproj>");
+    Console.Error.WriteLine("Usage: WpfStudio.WorkspaceHost --pipe <name> --workspace <sln|slnx|slnf|csproj>");
     return 2;
 }
 using var cancellation = new CancellationTokenSource();

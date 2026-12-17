@@ -154,7 +154,7 @@ public sealed class KnownSourceFileWatcher : IKnownSourceWatcher
         var prefix = DirectoryPrefix(path);
         return _paths.Any(source => source.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
     }
-    private static bool IsProjectShape(string path) => Path.GetExtension(path).ToLowerInvariant() is ".csproj" or ".props" or ".targets" or ".sln" or ".slnx";
+    private static bool IsProjectShape(string path) => Path.GetExtension(path).ToLowerInvariant() is ".csproj" or ".props" or ".targets" or ".sln" or ".slnx" or ".slnf";
     internal bool Ignored(string path)
     {
         if (_paths.Contains(path)) return false;

@@ -62,7 +62,7 @@ public sealed partial class CollectionSettingsViewModel : ObservableObject
     private readonly ApiCollection _collection;
     private readonly ProxyConfiguration _application;
 
-    public CollectionSettingsViewModel(ApiCollection collection, ProxyConfiguration application)
+    public CollectionSettingsViewModel(ApiCollection collection, ProxyConfiguration application, OAuthTokenRequester? requestToken = null)
     {
         _collection = collection;
         _application = application;
@@ -70,7 +70,7 @@ public sealed partial class CollectionSettingsViewModel : ObservableObject
         Description = collection.Description;
         Variables = new("Variable", "Value", allowSecrets: true);
         Variables.Load(collection.Variables);
-        Auth = new(allowInherit: false);
+        Auth = new(allowInherit: false, requestToken);
         Auth.Load(collection.Auth);
         Proxy = new(forRequest: false);
         Proxy.Load(collection.Proxy);

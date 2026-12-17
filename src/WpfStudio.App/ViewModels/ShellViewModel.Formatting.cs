@@ -67,10 +67,11 @@ public sealed partial class ShellViewModel
             useProjectTypes = false;
             fallbackReason = "Project types are unavailable; conservative XAML formatting was used.";
         }
-        XamlFormattingOptions? options = null;
+        // Indentation and line endings follow the document's .editorconfig, as the Tab key does.
+        var options = XamlFormattingOptionsFor(editor, _editorConfig.Resolve(editor.State.Path));
         if (!useProjectTypes && hadProjectContext)
         {
-            options = new(UseKnownFrameworkContent: false);
+            options = options with { UseKnownFrameworkContent = false };
             fallbackReason = "Project content metadata unavailable; content spacing preserved.";
         }
         var xamlRequest = new XamlFormattingRequest(editor.State.Path, editor.State.Content, editor.State.Version, editor.XamlProjectPath, options);

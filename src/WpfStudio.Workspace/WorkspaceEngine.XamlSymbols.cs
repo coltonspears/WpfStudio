@@ -200,8 +200,9 @@ public sealed partial class WorkspaceEngine
             snapshot.Warnings.Add("Only verified XAML binding property segments and event handler values are updated. Review dynamic bindings, resource keys, x:Class, generated markup and reflection/string references.");
         }
         else snapshot.Warnings.Add("This symbol uses C# rename only. XAML type names, x:Class, namescopes, resource keys and reflection/string references are not updated.");
+        var apiChanges = await PublicSurface.ChangedAsync(snapshot.Solution, changed, token).ConfigureAwait(false);
         EnsureSymbolSnapshotCurrent(snapshot);
-        return new(edits.Values.ToArray(), BoundedWarnings(snapshot.Warnings));
+        return new(edits.Values.ToArray(), BoundedWarnings(snapshot.Warnings), ApiChanges: apiChanges);
     }
 
     private Task<SymbolSnapshot> CaptureSymbolSnapshotAsync(SymbolReferenceRequest request, CancellationToken token) =>

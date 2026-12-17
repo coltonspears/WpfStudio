@@ -30,6 +30,7 @@ public sealed partial class EditorSurface : TextEditor
     private EditorViewModel? _attached;
     private bool _syncing;
     private readonly DebugMargin _margin;
+    private readonly BookmarkMargin _bookmarkMargin;
     private readonly DiagnosticRenderer _diagnostics;
     private readonly SemanticColorizer _semantic = new();
     private readonly InlayHintGenerator _hints;
@@ -63,6 +64,8 @@ public sealed partial class EditorSurface : TextEditor
         if (TryFindResource("FindMatchBrush") is Brush findMatch) _search.MarkerBrush = findMatch;
         EditorReplace.Attach(_search, TextArea, () => !IsReadOnly, status => { if (status.Length > 0 && ViewModel is { } vm) vm.LanguageStatus = status; });
         _margin = new DebugMargin(this); TextArea.LeftMargins.Insert(0, _margin);
+        CoverageMargin.Install(this);
+        _bookmarkMargin = new BookmarkMargin(this); TextArea.LeftMargins.Insert(0, _bookmarkMargin);
         _diagnostics = new DiagnosticRenderer(this); TextArea.TextView.BackgroundRenderers.Add(_diagnostics);
         TextArea.TextView.LineTransformers.Add(_semantic);
         _hints = new InlayHintGenerator(this); TextArea.TextView.ElementGenerators.Add(_hints);
@@ -138,6 +141,7 @@ public sealed partial class EditorSurface : TextEditor
         ViewModel.GitChanged += _annotations.OnGitChanged; ViewModel.GitChanged += RaiseMarkersChanged;
         ViewModel.CodeLensChanged += _annotations.ApplyCodeLens;
         ViewModel.ApplyReplacements = ApplyReplacements;
+        AttachEditorConfig(ViewModel);
         ViewModel.MemberSnippetInserter = InsertRequestedMember;
         _trackedDocument = Document; Document.Changed += OnDocumentChanged;
         _hints.Enabled = ViewModel.ShowInlayHints;
@@ -146,6 +150,7 @@ public sealed partial class EditorSurface : TextEditor
         _annotations.UpdateChangeMargin(); _annotations.ReserveCodeLens();
         _guides.Refresh();
         _syncing = false; Navigate();
+        _bookmarkMargin.Refresh();
         RaiseMarkersChanged();
     }
     private void Detach()
@@ -169,6 +174,7 @@ public sealed partial class EditorSurface : TextEditor
             _attached.GitChanged -= _annotations.OnGitChanged; _attached.GitChanged -= RaiseMarkersChanged;
             _attached.CodeLensChanged -= _annotations.ApplyCodeLens;
             if (_attached.ApplyReplacements == ApplyReplacements) _attached.ApplyReplacements = null;
+            DetachEditorConfig(_attached);
             if (_attached.MemberSnippetInserter == InsertRequestedMember) _attached.MemberSnippetInserter = null;
             _folding.Uninstall(_attached.State);
         }
@@ -185,6 +191,7 @@ public sealed partial class EditorSurface : TextEditor
     private void ModelChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName == nameof(EditorViewModel.ExecutionLine)) { _margin.InvalidateVisual(); TextArea.TextView.InvalidateLayer(KnownLayer.Background); }
+        if (args.PropertyName == nameof(EditorViewModel.BookmarkLines)) { _bookmarkMargin.Refresh(); RaiseMarkersChanged(); }
         if (args.PropertyName == nameof(EditorViewModel.ShowInlayHints) && ViewModel is { } model) { _hints.Enabled = model.ShowInlayHints; TextArea.TextView.Redraw(); }
         if (args.PropertyName is nameof(EditorViewModel.ShowInlineBlame) or nameof(EditorViewModel.ShowCodeLens)) _annotations.ReserveCodeLens();
         if (args.PropertyName == nameof(EditorViewModel.XamlContextRevision))
@@ -207,6 +214,7 @@ public sealed partial class EditorSurface : TextEditor
         .. EditorMarks.Changes(vm.LineChanges, Document.LineCount, line => Document.GetLineByNumber(line).Offset),
         .. _guides.Occurrences().Select(offset => EditorMarks.Occurrence(Document.GetLineByOffset(offset), offset, Document)),
         .. EditorMarks.Problems(vm.Diagnostics, Document.TextLength, offset => Document.GetLineByOffset(offset).LineNumber),
+        .. EditorMarks.Bookmarks(vm.BookmarkLines, Document),
     ];
     private void BreakpointsChanged(object? sender, NotifyCollectionChangedEventArgs args) => _margin.InvalidateVisual();
     private void SyncText()
@@ -262,9 +270,9 @@ public sealed partial class EditorSurface : TextEditor
         if (e.Key == Key.Space && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) { e.Handled = true; _signature.Trigger(); return; }
         if (e.Key == Key.Tab && Keyboard.Modifiers == ModifierKeys.None && (TryExpandSnippet() || (!_completion.IsWindowOpen && _lineSuggestion.TryAccept()))) e.Handled = true;
         else if (e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; _completion.Show(); }
-        else if (e.Key == Key.OemPeriod && Keyboard.Modifiers == ModifierKeys.Control && ViewModel is { IsCSharp: true } csharp)
+        else if (e.Key == Key.OemPeriod && Keyboard.Modifiers == ModifierKeys.Control && ViewModel is { } actions && (actions.IsCSharp || actions.IsXaml))
         {
-            e.Handled = true; ShowQuickActionsAsync(csharp).Forget(csharp.ReportFault);
+            e.Handled = true; ShowQuickActionsAsync(actions).Forget(actions.ReportFault);
         }
         else if (e.Key == Key.OemPeriod && Keyboard.Modifiers == ModifierKeys.Control && ContextMenu != null)
         {

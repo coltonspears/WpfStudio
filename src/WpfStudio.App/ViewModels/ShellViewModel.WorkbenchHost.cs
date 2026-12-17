@@ -1,3 +1,4 @@
+using System.IO;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using WpfStudio.App.Features.Debugging;
@@ -50,7 +51,6 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     {
         Messenger.Register<ShellViewModel, ShowToolMessage>(this, static (shell, message) => shell.ShowToolCommand.Execute(message.ToolId));
         Messenger.Register<ShellViewModel, DocumentSavedMessage>(this, static (shell, message) => { if (message.Document.Extension == ".xaml") shell._xamlResources.Invalidate(); });
-        Messenger.Register<ShellViewModel, AssistantSettingsSavedMessage>(this, static (shell, _) => shell.OnPropertyChanged(nameof(IsColtonGptReady)));
         Messenger.Register<ShellViewModel, DebuggerSourceMessage>(this, static (shell, message) => shell.GuardAsync(() => shell.NavigateAsync(message.Path, message.Line, 1, true)).Forget(shell.ReportBackgroundFault));
         Messenger.Register<ShellViewModel, DebuggerStateMessage>(this, static (shell, message) =>
         {
@@ -166,8 +166,6 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     void IStudioToolsHost.GitRepositoryChanged() => RefreshEditorGit();
     void IStudioToolsHost.GitWorkspaceFilesChanged() => GuardAsync(WorkspaceMutatedAsync).Forget(ReportBackgroundFault);
     void IStudioToolsHost.ShowDevOps() => OpenDevOpsCommand.ExecuteAsync(null).Forget(ReportBackgroundFault);
-    void IStudioToolsHost.OpenAssistantSettings() => OpenSettingsCommand.ExecuteAsync(AssistantPage).Forget(ReportBackgroundFault);
-    void IStudioToolsHost.RefreshAssistantContext() => UpdateAssistantContext();
     private void RefreshEditorGit()
     {
         // Every save, window activation and Git pane action comes here for every open file.
@@ -183,6 +181,15 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     Task<bool> IDesignerSourceHost.ReviewDesignDataEditAsync(XamlPropertyEditResult proposal, Func<bool> isCurrent) => ReviewDesignerEditAsync(proposal, isCurrent, "Declare design-time DataContext");
     Task<string> IDesignerSourceHost.NavigateBindingSourceAsync(PreviewBindingSourceNavigation navigation, CancellationToken cancellationToken) => NavigatePreviewBindingSourceAsync(navigation, cancellationToken);
     void IDesignerSourceHost.RevealSelection(SourceLocation source) => RevealDesignerSelection(source);
+    DesignerCompiledChoices IDesignerSourceHost.CompiledChoices(string projectDirectory)
+    {
+        if (WpfExplorer.Index is not { } index) return DesignerCompiledChoices.None;
+        // Every evaluation of the project file counts: a multi-targeted project is listed once per framework.
+        var files = Projects.Where(project => string.Equals(Path.GetDirectoryName(project.ProjectPath), projectDirectory, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(project => project.Files).Select(file => file.Path).ToArray();
+        return files.Length == 0 ? DesignerCompiledChoices.None
+            : new(CompiledPreviewChoices.ViewTypes(index, files), CompiledPreviewChoices.ApplicationResources(index, files, projectDirectory));
+    }
 
     // ------------------------------------------------------------------ IInspectionRequestHost
     Task IInspectionRequestHost.LaunchAsync(bool debug) => ExecuteWhenAvailableAsync(debug ? DebugWithInspectionCommand : RunWithInspectionCommand);
@@ -250,14 +257,13 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     Task IDocumentSessionHost.ApplyCSharpCodeActionAsync(EditorViewModel editor, CodeActionEntry action) => ApplyCSharpCodeActionAsync(editor, action);
     void IDocumentSessionHost.ConfigureXamlContext(EditorViewModel editor) => ConfigureXamlContext(editor);
     Task IDocumentSessionHost.HandleEditorActionAsync(EditorViewModel editor, EditorAction action) => HandleEditorActionAsync(editor, action);
-    void IDocumentSessionHost.UpdateAssistantContext() => UpdateAssistantContext();
     void IDocumentSessionHost.RefreshEditorDiagnostics() => RefreshEditorDiagnostics();
     void IDocumentSessionHost.RefreshRelated(EditorViewModel editor) => RefreshRelated(editor);
     void IDocumentSessionHost.NotifyWelcomeVisibleChanged() => OnPropertyChanged(nameof(IsWelcomeVisible));
     Task IDocumentSessionHost.RefreshWpfAsync() => RefreshWpfAsync();
-    void IDocumentSessionHost.TidyBeforeSave(EditorViewModel document) => TidyBeforeSave(document);
     bool IDocumentSessionHost.IsInWorkspace(string path) => WorkspaceLifecycle.IsLoading
         || Workspace?.Projects.Any(project => project.Files.Any(file => !file.IsGenerated && file.Path.Equals(path, StringComparison.OrdinalIgnoreCase))) == true;
+    Task<string> IDocumentSessionHost.PrepareSaveAsync(EditorViewModel document) => PrepareSaveAsync(document);
 
     // ------------------------------------------------------------------ IBuildAndLaunchHost
     BuildService IBuildAndLaunchHost.Build => _build;

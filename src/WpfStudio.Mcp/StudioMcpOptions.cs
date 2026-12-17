@@ -9,8 +9,10 @@ public enum McpAccess
     Read = 0,
     /// <summary>Changes what the IDE is doing: starts and stops recordings of running processes, opens and closes traces, moves the UI.</summary>
     Control = 1,
+    /// <summary>Builds the solution and runs its tests. That runs the user's own code and build scripts, and nothing else.</summary>
+    Build = 2,
     /// <summary>Starts a program. That is running code as the user.</summary>
-    Launch = 2,
+    Launch = 3,
 }
 
 /// <summary>How the server listens and what it lets a client do.</summary>
@@ -26,8 +28,15 @@ public sealed record StudioMcpOptions
     /// <summary>The application's version, reported to clients.</summary>
     public string Version { get; init; } = "0.0.0";
     public bool AllowControl { get; init; } = true;
+    /// <summary>Off unless the user turned it on: a build runs the solution's build scripts, and a test run its tests.</summary>
+    public bool AllowBuild { get; init; }
     /// <summary>Off unless the user turned it on: an agent that can start programs can run anything the user can.</summary>
     public bool AllowLaunch { get; init; }
+    /// <summary>
+    /// Off unless the user turned it on: whether a tool may write the editor's unsaved text to disk, which replaces what was
+    /// saved before. Without it, tools that need saved files refuse while a document has unsaved edits, and name them.
+    /// </summary>
+    public bool AllowSaveDocuments { get; init; }
     /// <summary>Where recordings and exports are written. Tools write nowhere else.</summary>
     public required string TraceDirectory { get; init; }
 
@@ -35,6 +44,7 @@ public sealed record StudioMcpOptions
     {
         McpAccess.Read => true,
         McpAccess.Control => AllowControl,
+        McpAccess.Build => AllowControl && AllowBuild,
         McpAccess.Launch => AllowControl && AllowLaunch,
         _ => false,
     };

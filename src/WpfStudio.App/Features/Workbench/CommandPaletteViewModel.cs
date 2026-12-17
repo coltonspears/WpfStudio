@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
+using WpfStudio.Core.Text;
 
 namespace WpfStudio.App.Features.Workbench;
 
@@ -20,19 +21,29 @@ public interface ICommandPaletteHost : IWorkbenchHost
     Task<IReadOnlyList<SymbolSearchResult>> SearchSymbolsAsync(string query, CancellationToken token);
     /// <summary>Files that were in front, the latest first, without the one that is now.</summary>
     IReadOnlyList<string> RecentFiles { get; }
+    /// <summary>Places edited or jumped from lately, the latest first, each with its code.</summary>
+    IReadOnlyList<PaletteEntry> RecentLocationEntries() => [];
     /// <summary>What the active file declares, or null when there is no file whose structure is known.</summary>
     Task<DocumentOutline?> GetOutlineAsync(CancellationToken token);
     void PaletteOpenChanged();
+    /// <summary>The line the active file's caret is on and how many lines the file has, for "go to line"; null when no file is in front.</summary>
+    (int Line, int Count)? ActiveLines => null;
+    /// <summary>Shows a place in the active file while the palette stays open, so a line is seen before it is accepted.</summary>
+    void PreviewLine(LineTarget target) { }
+    /// <summary>The preview is over: the caret returns to where it was, unless the place was accepted and <see cref="GoToLineAsync"/> follows.</summary>
+    void EndLinePreview(bool accepted) { }
+    Task GoToLineAsync(LineTarget target) => Task.CompletedTask;
 }
 
 /// <summary>The declarations of the file at <paramref name="Path"/> and where its caret is.</summary>
 public sealed record DocumentOutline(string Path, int Caret, IReadOnlyList<OutlineEntry> Entries);
 
-public enum PaletteMode { Files, Recent, Commands, Symbols, Outline }
+public enum PaletteMode { Files, Recent, Commands, Symbols, Outline, Line, Locations }
 
 /// <summary>
 /// The unified palette: files by name, <c>#</c> for types and members across the solution, <c>@</c> for those of the active
-/// file, <c>&gt;</c> for commands. It also opens on the files used last.
+/// file, <c>&gt;</c> for commands, <c>:</c> for a line of the active file. A file name may end in a line, as in
+/// <c>Order.cs:120</c>. It also opens on the files used last.
 /// </summary>
 public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposable
 {
@@ -44,25 +55,31 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
     private DocumentOutline? _outline;
     private bool _outlineKnown;
     private bool _recentOnly, _opening;
+    // Go to line moves the editor behind the palette as a number is typed; closing without accepting moves it back.
+    private bool _previewingLine, _lineAccepted;
+    // Recent locations is a list of its own: no prefix leads to it, and typing filters it.
+    private bool _locationsOnly;
 
     public CommandPaletteViewModel(ICommandPaletteHost host) => _host = host;
 
     public ObservableCollection<PaletteEntry> Results { get; } = [];
     [ObservableProperty] public partial string Query { get; set; } = "";
     [ObservableProperty] public partial bool IsOpen { get; set; }
-    partial void OnIsOpenChanged(bool value) => _host.PaletteOpenChanged();
+    partial void OnIsOpenChanged(bool value) { if (!value) EndLinePreview(); _host.PaletteOpenChanged(); }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsCommandMode), nameof(ModeLabel), nameof(Placeholder))] public partial PaletteMode Mode { get; set; }
     public bool IsCommandMode => Mode == PaletteMode.Commands;
     public string ModeLabel => Mode switch
     {
-        PaletteMode.Commands => "Commands", PaletteMode.Symbols => "Symbols", PaletteMode.Outline => "File structure", PaletteMode.Recent => "Recent files", _ => "Files"
+        PaletteMode.Commands => "Commands", PaletteMode.Symbols => "Symbols", PaletteMode.Outline => "File structure", PaletteMode.Recent => "Recent files", PaletteMode.Line => "Go to line", PaletteMode.Locations => "Recent locations", _ => "Files"
     };
     [ObservableProperty] public partial PaletteEntry? Selected { get; set; }
     public string Placeholder => Mode switch
     {
         PaletteMode.Commands => "Type a command name",
         PaletteMode.Recent => "Go to a file used recently",
-        _ => "Go to file by name — # for a type or member, @ for this file's members, > to run a command"
+        PaletteMode.Line => "A line, line:column, or +n and -n lines from here",
+        PaletteMode.Locations => "Go to a place edited or visited recently",
+        _ => "Go to file by name — # for a type or member, @ for this file's members, : for a line, > to run a command"
     };
     partial void OnQueryChanged(string value) { if (!_opening) Refresh(); }
 
@@ -72,10 +89,14 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
     public void OpenSymbols() => Open("#");
     public void OpenOutline() => Open("@");
     public void OpenRecent() => Open("", recentOnly: true);
-    private void Open(string query, bool recentOnly = false)
+    /// <summary>Opens on "go to line" for the active file.</summary>
+    public void OpenLine() => Open(":");
+    public void OpenLocations() => Open("", locationsOnly: true);
+    private void Open(string query, bool recentOnly = false, bool locationsOnly = false)
     {
-        _recentOnly = recentOnly;
+        _recentOnly = recentOnly; _locationsOnly = locationsOnly;
         (_outline, _outlineKnown) = (null, false);
+        _lineAccepted = false;
         // The list is made once, when both the query and the mode are set.
         _opening = true;
         try { Query = query; IsOpen = true; }
@@ -84,7 +105,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
     }
 
     [RelayCommand] private void Close() => IsOpen = false;
-    [RelayCommand] private Task ExecuteAsync() => _host.GuardAsync(async () => { var entry = Selected; if (entry == null) return; IsOpen = false; await entry.Execute(); });
+    [RelayCommand] private Task ExecuteAsync() => _host.GuardAsync(async () => { var entry = Selected; if (entry == null) return; _lineAccepted = Mode == PaletteMode.Line; IsOpen = false; await entry.Execute(); });
     [RelayCommand] private void Next() => Move(1);
     [RelayCommand] private void Previous() => Move(-1);
     private void Move(int delta)
@@ -98,14 +119,21 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
     {
         Results.Clear();
         var query = Query.TrimStart();
+        if (_locationsOnly) { EndLinePreview(); Mode = PaletteMode.Locations; RefreshLocations(query.Trim()); return; }
         Mode = query.Length == 0 ? _recentOnly ? PaletteMode.Recent : PaletteMode.Files : query[0] switch
         {
-            '>' => PaletteMode.Commands, '#' => PaletteMode.Symbols, '@' => PaletteMode.Outline, _ => _recentOnly ? PaletteMode.Recent : PaletteMode.Files
+            '>' => PaletteMode.Commands, '#' => PaletteMode.Symbols, '@' => PaletteMode.Outline, ':' => PaletteMode.Line, _ => _recentOnly ? PaletteMode.Recent : PaletteMode.Files
         };
-        if (Mode is PaletteMode.Commands or PaletteMode.Symbols or PaletteMode.Outline) query = query[1..].Trim();
+        if (Mode is PaletteMode.Commands or PaletteMode.Symbols or PaletteMode.Outline or PaletteMode.Line) query = query[1..].Trim();
+        if (Mode != PaletteMode.Line) EndLinePreview();
         if (Mode == PaletteMode.Symbols) { RefreshSymbols(query); return; }
         _symbolSearch?.Cancel();
         if (Mode == PaletteMode.Outline) { RefreshOutline(query); return; }
+        if (Mode == PaletteMode.Line) { RefreshLine(query); return; }
+        // "Order.cs:120" is the file and a line of it.
+        var place = Mode == PaletteMode.Commands ? null : LineTarget.SplitFile(query);
+        if (place is { } named) query = named.File;
+        PaletteEntry FileAt(string path) => place is { Line: > 0 } at ? AtLine(_host.FileEntry(path), path, at.Line, at.Column) : _host.FileEntry(path);
         IEnumerable<PaletteEntry> results;
         if (Mode == PaletteMode.Commands)
         {
@@ -119,20 +147,57 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
             var root = _host.WorkspaceRoot;
             results = _host.RecentFiles.Select(path => Names(path, root))
                 .Select(file => (path: file.Path, score: query.Length == 0 ? 0 : Best(FuzzyScore(file.Name, query), FuzzyScore(file.Relative, query) - 20)))
-                .Where(x => x.score != null).OrderByDescending(x => x.score).Select(x => _host.FileEntry(x.path));
+                .Where(x => x.score != null).OrderByDescending(x => x.score).Select(x => FileAt(x.path));
         }
         else
         {
             var root = _host.WorkspaceRoot;
             results = query.Length == 0
-                ? _host.OpenDocumentPaths.Reverse().Concat(_host.WorkspaceFiles).Distinct(StringComparer.OrdinalIgnoreCase).Select(_host.FileEntry)
+                ? _host.OpenDocumentPaths.Reverse().Concat(_host.WorkspaceFiles).Distinct(StringComparer.OrdinalIgnoreCase).Select(FileAt)
                 : _host.OpenDocumentPaths.Reverse().Select(path => Names(path, root)).Concat(WorkspaceFileNames(root))
                 .DistinctBy(file => file.Path, StringComparer.OrdinalIgnoreCase)
                 .Select(file => (path: file.Path, score: Best(FuzzyScore(file.Name, query), FuzzyScore(file.Relative, query) - 20)))
-                .Where(x => x.score != null).OrderByDescending(x => x.score).ThenBy(x => x.path.Length).Select(x => _host.FileEntry(x.path));
+                .Where(x => x.score != null).OrderByDescending(x => x.score).ThenBy(x => x.path.Length).Select(x => FileAt(x.path));
         }
         foreach (var entry in results.Take(MaximumResults)) Results.Add(entry);
         Selected = Results.FirstOrDefault();
+    }
+
+    /// <summary>A file entry that opens its file at a line, and says so.</summary>
+    private PaletteEntry AtLine(PaletteEntry entry, string path, int line, int column) => entry with
+    {
+        Detail = (entry.Detail.Length > 0 ? entry.Detail + " · " : "") + "line " + line + (column > 1 ? ", column " + column : ""),
+        Execute = () => _host.NavigateAsync(path, line, column)
+    };
+
+    /// <summary>
+    /// ':' mode: one entry saying where Enter goes, while the editor behind shows that place. Without a place yet, the
+    /// entry says what can be typed and nothing is selected, so Enter does nothing.
+    /// </summary>
+    private void RefreshLine(string query)
+    {
+        Selected = null;
+        if (_host.ActiveLines is not { } lines) { Results.Add(Hint("Open a file to go to a line in it", "")); return; }
+        var range = lines.Count == 1 ? "This file has one line" : $"Lines 1 – {lines.Count}";
+        if (LineTarget.Parse(query, lines.Line, lines.Count) is not { } target)
+        {
+            EndLinePreview();
+            Results.Add(Hint(query.Length == 0 ? "Type a line number" : "That is not a line number", $"{range} · the caret is on line {lines.Line} · 120:8 for a column · +5 or -5 from here"));
+            return;
+        }
+        var entry = new PaletteEntry("Go to line " + target.Line + (target.Column > 1 ? ", column " + target.Column : ""),
+            target.Clamped ? (target.Line == 1 ? "The first line" : $"The last line: this file has {lines.Count}") : $"{range} · the caret is on line {lines.Line}",
+            () => _host.GoToLineAsync(target), Icon: "ArrowRight");
+        Results.Add(entry); Selected = entry;
+        _previewingLine = true;
+        _host.PreviewLine(target);
+    }
+    private static PaletteEntry Hint(string label, string detail) => new(label, detail, () => Task.CompletedTask, Icon: "ArrowRight");
+    private void EndLinePreview()
+    {
+        if (!_previewingLine) return;
+        _previewingLine = false;
+        _host.EndLinePreview(_lineAccepted);
     }
 
     // Each workspace file's name and workspace-relative path, the two texts a query is scored against. Worked out once for a list
@@ -178,6 +243,17 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
         var where = $"{Path.GetFileName(location.Path)}:{location.Line}";
         return new(result.Name, result.Container is { Length: > 0 } container ? container + " · " + where : where,
             () => _host.NavigateAsync(location.Path, location.Line, location.Column), result.Kind, Icon: "Braces");
+    }
+
+    /// <summary>Recent locations: the latest first, or those a query matches by file name or code, best first.</summary>
+    private void RefreshLocations(string query)
+    {
+        var places = _host.RecentLocationEntries();
+        var results = query.Length == 0 ? places : places
+            .Select(entry => (entry, score: Best(FuzzyScore(entry.Label, query), entry.Preview.Contains(query, IgnoreCase) ? 40 : null)))
+            .Where(x => x.score != null).OrderByDescending(x => x.score).Select(x => x.entry);
+        foreach (var entry in results.Take(MaximumResults)) Results.Add(entry);
+        Selected = Results.FirstOrDefault();
     }
 
     /// <summary>'@' mode: the active file's declarations in order, or the ones a query matches, best first.</summary>

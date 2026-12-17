@@ -53,6 +53,7 @@ internal interface IDocumentSessionHost
     Task GuardAsync(Func<Task> action);
     void AppendOutput(string line);
     Task ApplyXamlCodeActionAsync(EditorViewModel editor, XamlCodeAction action);
+    Task ApplyXamlRefactoringAsync(EditorViewModel editor, XamlRefactoringItem item);
     Task ApplyCSharpCodeActionAsync(EditorViewModel editor, CodeActionEntry action);
     void ConfigureXamlContext(EditorViewModel editor);
     Task HandleEditorActionAsync(EditorViewModel editor, EditorAction action);
@@ -61,12 +62,16 @@ internal interface IDocumentSessionHost
     Task RunTestOfLensAsync(CodeLensEntry entry, bool debug);
     /// <summary>Whether the open projects hold the file, or may: which files they hold is only known once they have loaded.</summary>
     bool IsInWorkspace(string path);
-    void UpdateAssistantContext();
     void RefreshEditorDiagnostics();
     void RefreshRelated(EditorViewModel editor);
+    /// <summary>An editor joined the tabs: its navigation bar, pin and places are wired to the shell.</summary>
+    void DocumentOpened(EditorViewModel editor);
+    /// <summary>An editor's tab is about to close by itself, not with its workspace; it can be reopened.</summary>
+    void DocumentClosing(EditorViewModel editor);
     void NotifyWelcomeVisibleChanged();
     Task RefreshWpfAsync();
-    void TidyBeforeSave(EditorViewModel document);
+    /// <summary>Formats and tidies a document before an explicit save; returns a note for the status bar, or an empty string.</summary>
+    Task<string> PrepareSaveAsync(EditorViewModel document);
 }
 
 /// <summary>
@@ -95,7 +100,10 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
             Performance = host.Performance.Monitor,
             CodeAssist = host.CodeAssist.Engine,
             DataTipEvaluator = (expression, token) => host.Debugger.IsStopped ? host.Debugger.EvaluateDataTipAsync(expression, token) : Task.FromResult<string?>(null),
+            DataTipValueEvaluator = (expression, token) => host.Debugger.IsStopped ? host.Debugger.EvaluateDataTipValueAsync(expression, token) : Task.FromResult<DebugVariableViewModel?>(null),
+            DataTipWatch = expression => host.GuardAsync(async () => { await host.Debugger.AddWatchAsync(expression); host.Debugger.SelectedTab = 1; }),
             XamlCodeActionApplier = host.ApplyXamlCodeActionAsync,
+            XamlRefactoringApplier = (editor, item) => host.GuardAsync(() => host.ApplyXamlRefactoringAsync(editor, item)),
             CSharpCodeActionApplier = (editor, action) => host.GuardAsync(() => host.ApplyCSharpCodeActionAsync(editor, action)),
             ShowInlayHints = host.ShowInlayHints,
             ShowInlineBlame = host.ShowInlineBlame,
@@ -121,7 +129,6 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         {
             if (ReferenceEquals(vm, host.ActiveDocument))
             {
-                host.UpdateAssistantContext();
                 if (!host.IsNavigatingBindingSource && !host.IsRevealingDesignerSelection) host.Designer.SelectSource(vm.State.Path, vm.State.CaretOffset);
             }
         };
@@ -129,6 +136,7 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         vm.OpenRequested += path => _ = host.GuardAsync(() => OpenDocumentAsync(path));
         host.RefreshRelated(vm);
         host.Documents.Add(vm); host.ActiveDocument = vm; host.Breakpoints.RefreshMarkers();
+        host.DocumentOpened(vm);
         host.XamlAnalysis.TrackDocument(state);
         host.NotifyWelcomeVisibleChanged();
     }
@@ -148,10 +156,11 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         }
         if (host.Designer.SourcePath == document.State.Path) await host.Designer.CloseAsync();
         document.State.ContentChanged -= OnDocumentContentChanged;
+        host.DocumentClosing(document);
         document.Dispose(); host.Documents.Remove(document); host.Store.Close(document.State);
         // Update ActiveDocument immediately before awaiting worker close / WPF refresh so no disposed document remains active.
         if (ReferenceEquals(host.ActiveDocument, document)) host.ActiveDocument = host.Documents.LastOrDefault();
-        host.UpdateAssistantContext(); host.NotifyWelcomeVisibleChanged();
+        host.NotifyWelcomeVisibleChanged();
         // Reconcile saved/discarded text before exposing closed-file index issues again. The watcher may not have reported the save yet.
         bool indexIsBehind = document.State.Extension == ".xaml" && host.WpfExplorer.Index?.Texts.TryGetValue(document.State.Path, out var indexedText) == true && indexedText != document.State.Content;
         if (indexIsBehind) host.XamlAnalysis.MarkIndexStale(document.State.Path);
@@ -219,25 +228,31 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
     public async Task<bool> SaveDocumentAsync(EditorViewModel doc)
     {
         if (doc.IsReadOnly) { host.Status = "Generated source snapshots are read-only"; return !doc.State.IsDirty; }
+        // Preparing may switch the encoding to the .editorconfig charset; it only sticks once the file is written in it.
+        var encoding = doc.State.Encoding;
+        var written = false;
         try
         {
-            host.TidyBeforeSave(doc);
+            var note = await host.PrepareSaveAsync(doc);
             await host.Store.SaveAsync(doc.State);
+            written = true;
             host.Messenger.Send(new DocumentSavedMessage(doc.State));
             host.XamlAnalysis.RequestKeepingResults();
-            host.Status = doc.State.IsDirty ? "The document changed while saving. Save again to include the latest edits." : "Saved " + doc.State.Name;
+            host.Status = doc.State.IsDirty ? "The document changed while saving. Save again to include the latest edits." : "Saved " + doc.State.Name + (note.Length == 0 ? "" : ". " + note);
             return !doc.State.IsDirty;
         }
         catch (ExternalFileChangedException)
         {
             if (!await host.Dialogs.ConfirmAsync("File changed outside WpfStudio", $"Overwrite the external changes to {doc.State.Name} with the editor content?")) return false;
             await host.Store.SaveAsync(doc.State, true);
+            written = true;
             host.Messenger.Send(new DocumentSavedMessage(doc.State));
             host.XamlAnalysis.RequestKeepingResults();
             if (doc.State.IsDirty) host.Status = "The document changed while saving. Save again to include the latest edits.";
             return !doc.State.IsDirty;
         }
         catch (Exception ex) { await host.Dialogs.ShowErrorAsync("Save failed", ex.Message); return false; }
+        finally { if (!written) doc.State.Encoding = encoding; }
     }
 
     public async Task<bool> SaveAllDocumentsAsync()

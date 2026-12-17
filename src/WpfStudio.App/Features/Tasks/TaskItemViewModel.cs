@@ -81,6 +81,11 @@ public sealed partial class TaskEditorViewModel : ObservableObject
     [ObservableProperty] public partial string Command { get; set; } = "";
     [ObservableProperty] public partial string Arguments { get; set; } = "";
     [ObservableProperty] public partial string WorkingDirectory { get; set; } = "";
+    /// <summary>
+    /// What the working folder usually is: the folder variables, then each project's folder under <c>${workspaceFolder}</c>.
+    /// Filled when the form opens and not while it is open, so a chosen item is never taken from under the dropdown; any other folder can be typed.
+    /// </summary>
+    [ObservableProperty] public partial IReadOnlyList<string> WorkingDirectories { get; set; } = [];
     /// <summary>Variables set for the task only, one row each.</summary>
     public ObservableCollection<EnvironmentVariableRow> EnvironmentVariables { get; } = [];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasGroup))] public partial TaskGroup Group { get; set; }

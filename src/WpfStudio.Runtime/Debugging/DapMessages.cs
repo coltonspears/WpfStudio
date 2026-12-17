@@ -3,7 +3,11 @@ using System.Text.Json;
 namespace WpfStudio.Runtime.Debugging;
 
 public sealed record DebugThread(int Id, string Name);
-public sealed record DebugFrame(int Id, string Name, string? Path, int Line);
+public sealed record DebugFrame(int Id, string Name, string? Path, int Line)
+{
+    /// <summary>The file name and line, as the call stack shows them; empty for a frame without source, such as external code.</summary>
+    public string Location => string.IsNullOrEmpty(Path) || Line <= 0 ? "" : $"{System.IO.Path.GetFileName(Path)}:{Line}";
+}
 public sealed record DapScope(string Name, int VariablesReference);
 public sealed record DapVariable(string Name, string Value, string Type, int VariablesReference);
 public sealed record DapEvaluation(string Result, string Type, int VariablesReference);

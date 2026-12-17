@@ -19,6 +19,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Real dotnet list package output and restore assets, captured with SDK 10.0.405 (see VALIDATION.md). -->
+    <None Include="Packages\Data\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\WpfStudio.Core\WpfStudio.Core.csproj" />
     <ProjectReference Include="..\..\src\WpfStudio.Workspace\WpfStudio.Workspace.csproj" />
   </ItemGroup>

@@ -115,11 +115,19 @@ internal static class SyntaxOutline
     // ------------------------------------------------------------------ Declarations
 
     private const int MaximumDeclarations = 5000;
+    /// <summary>The name and kind of the entry that stands for a program's top-level statements.</summary>
+    public const string TopLevelStatements = "Top-level statements", TopLevelKind = "Top-level";
 
     public static IReadOnlyList<OutlineEntry> Declarations(SyntaxNode root, CancellationToken cancellationToken)
     {
         var entries = new List<OutlineEntry>();
-        foreach (var node in root.DescendantNodes(node => node is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax or BaseTypeDeclarationSyntax))
+        // A program's top-level statements are one place in it, and the local functions among them its members.
+        if (root is CompilationUnitSyntax unit && unit.Members.OfType<GlobalStatementSyntax>().ToArray() is { Length: > 0 } statements)
+        {
+            var first = statements[0].GetLocation().GetLineSpan().StartLinePosition;
+            entries.Add(new(TopLevelStatements, TopLevelKind, null, null, statements[0].SpanStart, statements[^1].Span.End, first.Line + 1, first.Character + 1));
+        }
+        foreach (var node in root.DescendantNodes(node => node is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax or BaseTypeDeclarationSyntax or GlobalStatementSyntax))
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (entries.Count >= MaximumDeclarations) break;
@@ -131,6 +139,8 @@ internal static class SyntaxOutline
                 case EnumMemberDeclarationSyntax member: Add(member.Identifier, member.Identifier.Text, "Enum member", null); break;
                 case MethodDeclarationSyntax member: Add(member.Identifier, member.Identifier.Text + member.TypeParameterList + Parameters(member.ParameterList), "Method", member.ReturnType); break;
                 case ConstructorDeclarationSyntax member: Add(member.Identifier, member.Identifier.Text + Parameters(member.ParameterList), "Constructor", null); break;
+                case LocalFunctionStatementSyntax member when member.Parent is GlobalStatementSyntax:
+                    Add(member.Identifier, member.Identifier.Text + member.TypeParameterList + Parameters(member.ParameterList), "Method", member.ReturnType); break;
                 case DestructorDeclarationSyntax member: Add(member.Identifier, "~" + member.Identifier.Text + "()", "Method", null); break;
                 case PropertyDeclarationSyntax member: Add(member.Identifier, member.Identifier.Text, "Property", member.Type); break;
                 case IndexerDeclarationSyntax member: Add(member.ThisKeyword, "this" + Parameters(member.ParameterList), "Property", member.Type); break;
@@ -146,7 +156,9 @@ internal static class SyntaxOutline
             {
                 var place = name.GetLocation().GetLineSpan().StartLinePosition;
                 var containers = node.Ancestors().OfType<BaseTypeDeclarationSyntax>().Select(container => container.Identifier.Text).Reverse().ToArray();
-                entries.Add(new(display, kind, type is null ? null : Compact(type), containers.Length == 0 ? null : string.Join('.', containers), node.SpanStart, node.Span.End, place.Line + 1, place.Character + 1));
+                var namespaces = node.Ancestors().OfType<BaseNamespaceDeclarationSyntax>().Select(container => container.Name.ToString()).Reverse().ToArray();
+                entries.Add(new(display, kind, type is null ? null : Compact(type), containers.Length == 0 ? null : string.Join('.', containers), node.SpanStart, node.Span.End, place.Line + 1, place.Character + 1,
+                    namespaces.Length == 0 ? null : string.Join('.', namespaces)));
             }
         }
         return entries;

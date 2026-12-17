@@ -15,6 +15,23 @@ An edit that replaced a member's name, or the first word of its declaration, use
 
 The code can still move once in three cases. Which branch of an `#if` applies is guessed, since the project's symbols are known only to the worker. A new file the project model does not list yet gets no room. With the reference counts turned off, a file outside Git gives its room back when Git has answered.
 
+## Work on one project of a large solution (2026-12-17)
+
+**Build > Build project** (Ctrl+B) builds the project of the active file, the selected project or the startup project, and the projects it references. **Project only** in Solution Explorer builds it without them. **Choose projects to load…**, **Unload project** and **Load project** decide which of a solution's projects load. The choice is kept for each solution, and a `.slnf` file opens like a solution. A setting decides what Run and Start debugging build first.
+
+Checked in a Linux container (.NET SDK 10.0.405, `EnableWindowsTargeting=true`), not on Windows. No WPF code ran: no window, menu, overlay or keyboard shortcut was seen.
+
+- Workspace tests of this change pass: `SolutionFilterTests`, `PartialSolutionTests`, `ProjectBuildsTests` and `PublicSurfaceTests`, 38 of 38. They cover reading `.sln`, `.slnx` and `.slnf`, writing a filter, the reference closure, a load of chosen projects on real MSBuild, the cache kept apart for each choice, a filtered build that leaves a broken project alone, a project-only build after its references were built once, and the messages for a build that misses a reference.
+- A test fixture solution without configuration sections built nothing, alone or through a filter, and so did MSBuild run by hand on the same file. That is MSBuild's behaviour, not the filter's. The fixture now has the sections, as Visual Studio and `dotnet sln` write them.
+- Load time of this repository's `WpfStudio.sln`, cold, each load in a new worker with an empty cache, measured once with a throwaway test that is not part of the change: all 47 projects in 29.9 s and 30.5 s; `WpfStudio.Core` chosen, which loads 3 projects with what it references, in 8.8 s and 8.3 s. The full load reported 19 errors that the filtered load did not. They were not looked into: they come from projects the filter leaves out, and this machine cannot build the Windows ones.
+- A `.slnx` solution loads and builds only the chosen project and what it references, through the same temporary filter.
+- A review found that Save as solution filter, over an existing filter, dropped its projects in other languages and the ones that had not loaded. `SolutionFilterTests` now saves over a filter with a C++ project, a database project and a project the solution lacks, and only the C# projects loaded or unloaded since change. A filter listing a project of the solution in another language is no longer reported as missing it; that test failed before the fix.
+- The same review found that a rename with a project unloaded changed only the loaded projects and reported success. `PublicSurfaceTests` checks which edits change what another project can use: public, protected, and internal with `InternalsVisibleTo`, parameter names and a record's parameters count; private, local and added declarations, and a declaration moved to another file, do not. A real rename of a public property reports it and one of a private handler does not (`XamlSymbolIntegrationTests`), and an added `using` reports nothing (`LanguageFeatureWorkerTests`). The three cases of `PropertyAndEventRenameProduceMarkupThatBuildsAsRealWpf` in that class fail here before any rename, because restoring a WPF project on Linux needs `EnableWindowsTargeting` (NETSDK1100).
+- Compiled only, not run: `WpfStudio.App` (0 warnings, 0 errors), `WpfStudio.Shell.Tests` with 8 new tests in `ProjectScopeTests` (the question before an edit that an unloaded project could miss, the picker, explorer nodes of unloaded projects, which project Build project picks, the setting saved and restored, and unload and load on a real solution). `WpfStudio.App.Tests` is not changed and was not built.
+- Checked by reading: every resource key, converter, icon name and binding path in the new and changed XAML; that the existing palette entries "Build", "Rebuild" and "Clean" keep their labels, which other tests look for.
+
+Not validated: any of it on Windows or in the window; a filter saved over keeps its entries but not its comments; quick actions that only open a dialog or delete files are refused as before, so they were not checked for unloaded projects; the shell tests above; Visual Studio's MSBuild, where a project-only build uses `BuildProjectReferences=false` instead of `--no-dependencies`; debugging with "Nothing" chosen before running; large solutions other than this one. With a partly loaded solution and no language service, **Run all tests** runs `dotnet test` on the whole solution. Find in workspace and quick open still search every file in the folder.
+
 ## Language requests while the project model is replaced (2026-12-16)
 
 A workspace opened before starts from its saved model, and the model MSBuild then loads replaces it seconds later. The worker forgets the open buffers at that moment, until the client replays them. A request in between was refused with "Document version is stale; synchronize the buffer and retry.", and a completion list asked for just before came back empty. In the editor that was a popup that never opened, with the message in the status bar. `WorkspaceClient` now holds such requests until the buffers are replayed, and asks again when the model was replaced under one. Requests about syntax alone carry their text and do not wait.
@@ -23,6 +40,26 @@ A workspace opened before starts from its saved model, and the model MSBuild the
 - The window test (`ShellSmokeTests`) failed for the same reason in three places, depending on when the refresh landed: the refusal, a XAML check that started again while its status was compared (also on CI), and a popup that closed. With the refresh delayed on purpose, the old test code failed at 3 and at 4 seconds. The sections that check popups and statuses now wait until the refresh is done; the others still run through it.
 - Not explained: with both changes, the completion section failed once in 42 runs, waiting for a popup after the refresh had ended. The test now says where the keyboard was when that happens.
 
+## Coding agents in the IDE (2026-12-17)
+
+The Agents pane takes ColtonGPT's place. It runs a coding agent's own program in a pseudoconsole tab, hands it the current file, problems or a failed test, and connects Claude Code and Codex to WpfStudio's MCP server. ColtonGPT, its OpenRouter client, its settings page and its tests are removed, and its saved key file is deleted at startup.
+
+Everything here was done in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting=true`. No WPF ran, no pseudoconsole started and no agent's program was installed.
+
+- Ran: `CodingAgentTests` in Core.Tests, 34 passed (the catalog, finding a program on the search path, command lines with `.cmd` shims, placeholders, the token kept off the command line, file references, problem and test prompts, bracketed paste, which lines a selection covers, deleting the retired key file, a settings file that cannot be read kept as `agents.json.bak` before the first save replaces it, the MCP variables given only to Codex, an agent of the user's own or one whose command line names them, one connection file per process and which leftovers are deleted). `McpClientFileTests` in Mcp.Tests, 19 passed (adding WpfStudio to Cursor's `mcp.json` and removing it, keeping everything else, refusing a file that is not JSON).
+- Compiled only, with 0 warnings and 0 errors: the application, `WpfStudio.Shell.Tests` and `WpfStudio.App.Tests`. Shell.Tests has new `CodingAgentsViewModelTests` with a fake program: starting, stopping, restarting and closing a session; an agent that is not installed; a hand-over that saves an edited file and types without Enter; problems; typing on one line without bracketed paste; a connected Claude Code session whose token is only in its own process's data-folder file, deleted on exit, and not in its environment; Turn on; settings kept and the old key deleted; closing a solution ending its sessions, also one still starting; a hand-over starting a session in the open solution rather than typing into one in the home folder; a damaged `agents.json` reported in the pane and kept before a change replaces it; closing or switching the solution, or closing WpfStudio, asking first with the number of sessions it ends. `CompositionTests` and `WorkbenchIdTests` cover the registrations, the pane id and a saved layout that still names ColtonGPT. App.Tests shows the pane and its Settings page and writes `agents.png` and `settings-coding-agents.png`. None of these ran.
+- Checked by reading: the XAML of the pane, the Settings page, the Problems and Tests menus, the Start page step and the window (resource keys, binding paths, converters, icons, existing styles), and a search for ColtonGPT, Assistant and OpenRouter. The ones left are history in the release notes, this file and CODE-REVIEW.md, and the code that deletes the old key and maps the old pane id.
+- Command lines and keys were taken from the vendors' documentation and source on github.com: Claude Code's `--mcp-config` and `winget install Anthropic.ClaudeCode`; Codex's `mcp_servers.<name>.url` and `bearer_token_env_var` in `codex-rs/config/src/mcp_types.rs` and how `-c` parses its value; the install commands of Gemini CLI, GitHub Copilot CLI, Aider and opencode.
+
+Not validated:
+
+- Anything on Windows: the pane, a real agent in a pseudoconsole, the keyboard in its terminal after a hand-over, Ctrl+Shift+A, the context menus of Problems and Tests, the Settings page, and an old layout with the ColtonGPT pane opening with Agents in its place.
+- Starting a `.cmd` shim, such as an npm-installed agent, through `cmd.exe /d /s /c` in a pseudoconsole.
+- Cursor: its documentation could not be reached, so the program name `cursor-agent` and its reading `~/.cursor/mcp.json` are unconfirmed. Both can be changed under Settings > Agents.
+- Whether each agent asks for bracketed paste at its prompt. Without it the first hand-over to a new session waits up to 20 seconds, then types on one line.
+- Claude Code's `@file#start-end` reference is documented for its VS Code extension; the command-line program may read only `@file`.
+- The questions before closing or switching a solution and before closing WpfStudio, in the real window; and two WpfStudio windows, each with its own connection file, running Claude Code at once.
+
 ## The Version workflow starts again (2026-12-16)
 
 Every run of **Version** since 2026-12-15 ended before its first step (`startup_failure`), so merges left `Version.props` at 0.1.6; the last run that worked was on 2026-11-24. GitHub stopped it for its trigger, `pull_request_target`. It now uses `pull_request`, and skips pull requests from forks, whose token cannot push. All 64 pull requests merged so far came from this repository.
@@ -30,6 +67,30 @@ Every run of **Version** since 2026-12-15 ended before its first step (`startup_
 Checked here: the step's script as the workflow file holds it, wrapped as GitHub wraps `pwsh`, against a local bare repository. No label gave 0.1.7, `version:minor` 0.2.0 and `version:major` 1.0.0; with another merge pushed between clone and push, the push was refused, the second try raised the version and the other merge was kept.
 
 Not checked: the trigger, the condition and the token's right to push, which only GitHub can run. The first merge with this change shows them.
+
+## Coding agents work through the IDE (2026-12-17)
+
+The MCP server offers 30 more tools: build, Problems, tests, code analysis, open documents and the debugger, carried to the shell's own commands on the UI thread. A new access level, Build and test, sits between Control and Start programs, is off by default and is off for settings saved before it existed. The new tools take only paths inside the folder of the open solution, also when a link inside it leads elsewhere. A separate setting, Agents may save open documents, off by default, decides whether a tool may write the editor's unsaved edits to disk.
+
+Written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran.
+
+- Ran natively: the 12 tests of `McpIdeToolsTests` and `McpServerTests.WhatTheUserDidNotAllowIsNotOffered`, 13 of 13 passed, against a real server over HTTP with a fake IDE behind it. They cover which tools each level offers (an old options object has no Build, and Build needs Control), the refusal of a call above the allowed level, errors first and the cut when a build has many diagnostics, progress and cancellation of a build and a test run, filters and paging of Problems, `analysisComplete`, paths outside the solution, symbol names that match several declarations, a rename plan and its apply, unsaved text, line bounds, and the debugger's breakpoints, start, variables, evaluate and stop. Since review they also cover:
+  - The save setting: off by default; with it off and a document unsaved, `build_run`, `tests_run` and `debug_start` are refused and name the document and the setting; `editor_save_all` is refused; `code_format` leaves its file unsaved.
+  - A format that could not run fails with the reason.
+  - A rename that lists every file with what happened to it when one save fails.
+  - A user's breakpoint that keeps its condition, hit count, log message and enabled state when an agent sets it again without them, and that is not removed without `force`.
+  - `debug_stop` detaching from an attached process.
+  - Links, by file and by folder, that lead out of the solution folder. Without the link check that test fails.
+- Compiled only: `AgentIdeShellTests` (the shell's answers with no solution open and before it is ready, the editor's state, selection and unsaved text, Save all, breakpoints set through the debugger reaching the editor and changed only in the fields named, and `debug_start` refusing without writing an unsaved document) and `McpServerControllerTests.BuildingAndTestingStayOffForOldSettingsAndComeBackOnceAllowed`, which also checks that old settings load the save setting off, both in `WpfStudio.Shell.Tests`, which needs Windows. Also `DebuggerReadTests` in `WpfStudio.Runtime.Tests` (4 tests against a scripted adapter): the stack and locals `debug_state` returns are read from the debugger and complete only once every scope has answered, a program that runs on during the read is refused, and members past the first 200 are read by page. The application builds with 0 warnings and 0 errors.
+- Checked by reading: the new toggle on the Agents page uses the `Toggle`, `RowName`, `RowNote` and `Divider` styles of the rows beside it, binds to `AllowBuild` on `McpSettingsViewModel`, and is disabled while Control is off, as Start programs is. The same holds for the Agents may save open documents toggle and `AllowSaveDocuments`.
+
+Not validated:
+
+- Everything in `ShellViewModel.AgentTools.cs`, `TestsViewModel.Agents.cs` and `IdeMcpHost.cs` against a real solution. On Windows try first: `build_run` while you type (refused while a document is unsaved and saving is off; with saving on it saves; Output and Problems show it; a second call is refused while it runs), `problems_list` right after an agent edits a closed file, `tests_run` with a failing test, `code_rename` with apply (the change review opens, declining changes nothing, accepting saves the files that were clean only when saving is on), `code_format` on a file while you type in another (that tab comes back to the front; whether keyboard focus follows the tab switch was not checked), and `debug_start`, a breakpoint hit, `debug_variables` on an object and `debug_evaluate`.
+- `debug_state` takes the reason for a stop from the pane's status text ("Paused · …"); a change to that text loses the reason without a compile error.
+- `problems_list` waits by polling until analysis is idle twice in a row, at most the time asked for; how long that takes on a large solution was not measured.
+- `tests_run` and `debug_start` check for unsaved documents and then hand over to the IDE's own run, which saves first. For tests, nothing in between waits, so nothing typed meanwhile can be saved. For `debug_start`, a prompt to install the debugger, if one is shown, lets you type before that save.
+- `debug_evaluate` returns no reference for members, and `code_diagnostics` on a closed C# file lists only its compile errors.
 
 ## Test list (2026-12-16)
 
@@ -47,6 +108,16 @@ Not checked: the trigger, the condition and the token's right to push, which onl
 - Two CI runs of this change failed in one such test each: `UiThreadMonitorTests.ABusyUiThreadIsReportedWithWhatKeptItBusy` measured 394 ms where it asks for 400, and `TasksViewModelTests.VariablesComeFromTheHostAndReachTheEnvironment` found its task failed after 148 ms. The second did not come back in 45 runs of its class on a busy machine; the assertion now says the exit code or what kept the program from starting.
 
 Not validated: NUnit and MSTest are covered by hand-written results files and by the names of their attributes, not by real projects; the filter for NUnit fixtures with arguments was only checked for its syntax. Projects for several frameworks are covered by how their tests are found and by a unit test of how their results are merged, not by a run. Tests on .NET Framework and legacy projects were not tried.
+
+## API client tests, runner, OAuth 2.0, imports and Copy as (2026-12-17)
+
+Checked in a Linux container with the .NET SDK 10.0.405 and `EnableWindowsTargeting`; WPF did not run, so no window of this feature has been seen.
+
+- `WpfStudio.App` and `WpfStudio.Shell.Tests` build with 0 warnings and 0 errors. The new Shell tests (tests and captures with results beside each row and the captured token in the environment, Copy as in every language with and without credentials, a curl command from the clipboard, a two-iteration run that hands a captured token on and saves JUnit XML, and OAuth, GraphQL and header suggestions kept across a restart) were compiled, not run.
+- 121 new tests in `WpfStudio.Api.Tests` pass: JSON paths, each test operator and capture source, the JSON tree's limits, GraphQL bodies, the runner (order, iterations, stop on failure, cancelling, captures handed on, tokens renewed for requests with their own sign-in, JSON and JUnit output), OAuth 2.0 against a loopback server (client credentials, password, authorization code with PKCE, a wrong `state`, a browser that cannot open, a sign-in that times out, refresh), curl in bash, cmd and PowerShell quoting, `.http` import and export, Postman test scripts and v2.1 export, the six Copy as languages, header suggestions, the variable preview, and that OAuth secrets, tokens and captured secrets are protected on disk and absent from every export, that Copy as without credentials leaves typed Authorization, cookie and key headers out in all six languages, and that test results and run reports show a secret variable as its `{{name}}`, also when a long one is cut short. Store safety: a session, history or environments file this build cannot read is set aside under another name, named in the status and not replaced; fields this build does not know survive a load and a save; a captured value or renewed token is written into the collection or environments file as it is on disk now, keeping what another window saved there; a deleted or unreadable collection is not written back; an editor saved after a send keeps the value and token the send stored. Exports: every check and capture the Postman writer emits, turned-off ones included, reads back the same; an `.http` export keeps request names and captures when imported again; the Postman and `.http` exports list what they did not carry over; names such as `jwt`, `auth`, `bearer`, `key` and `signature` look secret. The 31 existing import, security, request and store tests still pass; one `.http` test now expects the request name "Find pet" where it expected "Findpet". All 242 tests in `WpfStudio.Api.Tests` pass.
+- Read, not run: every binding path, command, converter and resource key in `ApiClientPane.xaml`, `ApiRequestSections.xaml`, `ApiRunnerView.xaml` and the OAuth part of `ApiStyles.xaml` was checked against the view models and the theme.
+
+Not validated: any of the new UI on screen, including the editable header combo boxes, the Find button on the response and the image preview; real OAuth providers (Entra ID, Auth0, Google) and a real browser sign-in; curl commands copied from real browsers beyond the cases in the tests; files written by VS Code REST Client or Visual Studio, and Postman collections exported by Postman itself, other than the samples in the tests; runs of thousands of requests; the one-second limit on regular expressions in tests and captures, which no test reaches; HAR import, Digest and AWS Signature sign-in, which were not built.
 
 ## Errors in files that are not open (2026-12-16)
 
@@ -76,6 +147,39 @@ The new worker tests made `CodeActionCatalogTests` fail in 3 of 13 runs of the s
 
 Not validated: a machine with few processors; a solution whose compilations do not all fit in memory; multi-targeted projects, whose errors are listed once by construction only; warnings and analyzer rules in closed files, which are not reported at all.
 
+## Dropdowns and checks wherever the valid values are known (2026-12-17)
+
+A second pass over the editable boxes after the structured inputs of 2026-11-17. Every editable `TextBox`, editable `ComboBox` and text prompt under `src/` outside the areas other changes were working on (the API client, the assistant and agents, MCP, the settings page, Solution Explorer, building and launching) was listed and asked two questions: are the valid values known when the value is typed, and what happens when a wrong one is typed. Where a list exists and a wrong value was possible, the box now offers the list and still takes typing, or says what is wrong beside it while it is typed:
+
+| Input | Before | Now |
+| --- | --- | --- |
+| Property value in the designer and in Live XAML | Text for every type | An editable dropdown for a bool or nullable bool, an enumeration (its names, sent by the preview host or the inspection agent in a new optional field: 128 names and 4,096 characters at most, so `Key` is left to typing), a colour or brush (the named colours, with a swatch), and font weight, style and stretch; other types keep the text box. Validating and applying are unchanged, and **Null** stays separate from empty text |
+| Designer, Compiled mode: view type and application resources | Text | Editable dropdowns of the project's views by `x:Class` and its application XAML by project-relative path, from the WPF index, read again when either list is opened |
+| Designer artboard width and height | Text bound to a number | Number boxes from 32 to 4096, the range the preview host accepts |
+| SQL Server connection: server | Text | Editable dropdown: saved connections' servers, `localhost`, `.\SQLEXPRESS`, `(localdb)\MSSQLLocalDB` and this user's LocalDB instances from `SqlLocalDB info` (run once, off the UI thread, when the list is first opened, 5 s limit, a missing tool gives no instances) |
+| SQL Server connection: database | Text | Editable dropdown that lists the server's databases when it is opened: off the UI thread, once per server and sign-in, cancelled when either changes or the pane closes, given up after 10 s; loading and failures, with their reason, show under the box |
+| Git: new branch name | Text; Git refused a bad name afterwards | Git's `check-ref-format` rules and the existing local branches (a repeat, or a name nested under one) checked as it is typed, the reason under the box, **Create** offered only for a name Git takes |
+| New task: working folder | Text | Editable dropdown: `${workspaceFolder}`, `${projectDir}`, `${fileDirname}` and each project's folder written from `${workspaceFolder}`; tasks.json is written as before |
+| New WPF item: name | Text; refused when previewed | The same rule, said under the box while typed (space, leading digit, other characters, C# keyword), with the name without spaces suggested |
+| Profiler: more providers | Text in `dotnet-trace` syntax | A checklist of eight well-known providers with a level each, over the text box, which stays what is recorded; checking one edits the text and typing a listed one checks it. The runtime, counter and activity providers every recording has are left out, since naming one again is refused |
+| DevOps: pipeline refresh interval | Text, refused on save outside 0 to 3600 | A number box from 0 to 3600, step 5 |
+
+Left as they were, with the reason: the debugger's process ID box (attach by ID is still needed, it is bound to a number and selects the process in the list; the number box lives in the App and the pane in Runtime); DevOps hidden work item states and a pull request's linked work items (the workbench does not hold the project's states or a list of the user's items to offer without new queries); the Packages pane (projects, sources and versions are already lists, and the package ID is checked before `dotnet add` runs); search boxes, filters, names, messages, commit text, SQL, task commands and arguments, the branch template, and the prompts that ask for a new name, which are free text.
+
+**This entry was not produced on the Windows workstation the rest of this record describes.** The change was written and checked in a Linux container with no Windows machine and no Wine. It was compiled there with .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran: not the application, not a changed view, and not the Shell, Database, Preview or Inspection suites.
+
+| Check | Result |
+| --- | --- |
+| `WpfStudio.App`, `WpfStudio.PreviewHost` (net10.0-windows and net48) and `WpfStudio.Inspection.Agent` | 0 warnings, 0 errors |
+| Test projects changed or affected: Core, Shell, Database, Preview, Inspection | Compile with 0 warnings, 0 errors |
+| `StructuredInputTests` in the Core suite, natively on Linux | 58 of 58 passed: Git's branch name rules and their reasons, the editable dropdown dropping the empty text a ComboBox writes while its list is replaced, task working folders, the compiled-mode lists from an index, property values for WPF types and nullable types from .NET and .NET Framework, the server list and `SqlLocalDB info` output, the provider text edited entry by entry with typed keywords and arguments kept and every checklist entry read back the same way, provider levels read as the profiler reads them, and new item names |
+| `ScaffoldingTests` and `ScaffoldingRegressionTests`, natively on Linux, because the name check moved | 6 passed; the 7 others build scaffolded Windows projects with `dotnet` and fail here with NETSDK1100, as in earlier entries |
+| New Shell and Database cases | Compiled, not run: the Tasks form's working folders, the profiler checklist editing and following the text, and the connection form's server list, database list once per server and sign-in, a failure's reason, no attempt without a SQL login, and a list read for another server not shown |
+
+Checked by reading: each new binding names a public member of its DataContext and read-only sources are bound one way; `Presence`, `BooleanToVisibility`, `DesignerBoolVisibility`, `CodeFont`, `DangerBrush`, `StrongBorderBrush` and the new `ColorChoice` template exist; the Database pane uses no App resource it did not use before, since its view test builds it without the App's resources; the editable ComboBox template gained a placeholder trigger for an empty, unfocused editable combo, in the shared template, so both themes get it.
+
+Not validated, and to be checked on Windows: every changed control as drawn and with the keyboard (arrows, type-ahead, Enter, Esc, typing past the list); that the property dropdown keeps the typed text and caret while the inspection refreshes, and that choosing an item applies nothing until **Try value**; the colour swatches; the compiled-mode lists on a real project; the server list with LocalDB installed and without it; the database list against a real server, a wrong password and an unreachable host (the 10 s limit); the Microsoft.Data.SqlClient keyword `0x1` and the logging keyword `0x4` actually producing events; the DevOps number box bound to the setting's text; both themes; and the Shell and Database suites.
+
 ## Editor navigation, postfix templates and XAML Grid edits (2026-12-16)
 
 Chosen by comparing what Rider 2024.3 offers with what WpfStudio had. Only Rider's menus and messages were read, to learn what its features do; its code was not decompiled, and everything here was written for this project.
@@ -85,6 +189,19 @@ Chosen by comparing what Rider 2024.3 offers with what WpfStudio had. Only Rider
 - The XAML checks ran over the 91 XAML files in this repository and reported two unused aliases, both real, and nothing else.
 
 Roslyn already offered a few of the same templates after a dot (`for`, `forr`). Where both exist only WpfStudio's is listed, because its names can be tabbed through. Turning postfix templates off brings Roslyn's back.
+
+## Files and projects in Solution Explorer (2026-12-17)
+
+Solution Explorer adds, renames, deletes, cuts, copies, pastes, duplicates and drags files and folders, edits project references, and adds projects to the solution or removes them.
+
+**Where this was checked.** A Linux container with .NET SDK 10.0.405, building with `EnableWindowsTargeting=true`. No WPF code ran: nothing here was seen on screen.
+
+- `WpfStudio.App` built with 0 warnings and 0 errors.
+- `WpfStudio.Core.Tests` built with 0 warnings and 0 errors, and the cases for this change ran: `FileTransferTests`, `ProjectCommandTests`, `FileMoveTests`, `ItemNameTests`, `ProjectItemEditTests`, `ProjectScopeTests` and the undo depth case in `WorkspaceEditUndoTests`, 129 passed, none failed. They cover file names and type names, the containment check of every write, renames with companion files, refusing to overwrite and the "keep both" names, folder copies that skip `bin` and `obj`, undoing completed steps when one fails, removing a half-made folder when a copy fails part way, putting a transfer back after a later step fails, knowing which files arrive before anything moves, which items are a project's own and which are linked from outside its folder, case-only renames, the questions a delete asks, project file item edits, `dotnet new list` parsing, the `dotnet` command lines, and project reference circles.
+- `WpfStudio.Shell.Tests` built with 0 warnings and 0 errors. Its 16 new cases were compiled, not run: 14 in `SolutionExplorerFileOperationsTests`, one in `ExplorerProjectFileSaveTests` and one in `ExplorerFollowMovesTests`. Beyond the everyday commands they cover a linked file that can only be removed from its project, a delete the Recycle Bin refuses or stops part way through, a rename or move whose project file cannot be read, is declined or cannot be saved (the files, tabs, copies and type rename are put back), a project file buffer put back when saving fails, a tab that keeps its unsaved text when its moved file cannot be opened, and `dotnet` waiting for an unsaved solution file.
+- The XAML of the context menu, the key bindings and the form overlay was checked by reading: resource keys, binding paths, converters and icons.
+
+Not validated: moving to the Recycle Bin (including Windows stopping part way), drag and drop, the form overlay, a type rename through the language worker, `dotnet new` and `dotnet sln` against a real solution (newer SDKs may rewrite the layout of a `.sln` they change), the `x:Class` offer, and open tabs following a moved file.
 
 ## Symbol directories for the designer (2026-12-16)
 
@@ -113,6 +230,31 @@ Before that, in the Linux container it was written in, where WPF does not run: t
 - Showing the page twice in quick succession could let the earlier, slower look at the folders overwrite what the later one found. Each look is numbered and a late result is dropped. No test makes the two overlap.
 
 Not validated: everything a person would see or do on the page; a preview on .NET Framework with a folder listed, for managed libraries, for native DLLs found on the process search path and for the report of them; a library found through `[XmlnsDefinition]` in a listed folder, and a native DLL loaded from one, on either runtime; a folder with thousands of DLLs, whose files are read on every render; and a folder on a drive that stops answering.
+
+## Go to line, replace in files, bookmarks and callers (2026-12-17)
+
+Written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting` set. WPF does not run there, so no WPF code ran: nothing a person would see or click was looked at.
+
+- `WpfStudio.App` built with 0 warnings and 0 errors. `WpfStudio.App.Tests`, `WpfStudio.Shell.Tests`, `WpfStudio.Core.Tests` and `WpfStudio.Workspace.Tests` built with 0 warnings and 0 errors.
+- Only the tests this change adds were run, in the suites that run on Linux. All passed:
+
+| Suite | Cases run | What they cover |
+| --- | --- | --- |
+| `WpfStudio.Core.Tests` | 100 of 100 | `LineTargetTests` (43): line, `line:column`, `+n` and `-n`, out-of-range and malformed input, file paths with a line. `WorkspaceSearchTests` (24): include and exclude patterns, every match on a line, results in path order, the line limit, binary, large and unsaved files, a cancelled search, the literal prefilter. `ReplaceInFilesTests` (25): `$1`, `${name}` and `$$`, plain text, preserving case, only the chosen lines, a file changed since the search, CRLF line ends, generated files, a UTF-16 file with a byte order mark written back intact, a buffer edited after review refusing the edit, and the review's note that files not open are saved at once and are outside Undo last workspace edit. `BookmarkAnchorTests` (8): a bookmark's line through inserts, deletes and edits above, below and on it, and through several separate edits made in one update, as a replace across a file makes |
+| `WpfStudio.Workspace.Tests` | 7 of 7 | `CallHierarchyTests` (6) against an in-memory solution: callers of an implementation through its interface and base member, callers of an interface member straight to its implementations, a property's callers from its getter and setter, calls from a member including inside a lambda, a member found again by its id, and a field refused. One case in `LanguageFeatureWorkerTests` asks the real worker process over its connection and follows a caller by id |
+
+- Compiled and not run: `CommandPaletteLineTests` (4) and `BookmarksViewModelTests` (4) in `WpfStudio.Shell.Tests`, and the updated Search pane assertions in the `WpfStudio.App.Tests` smoke test.
+- Checked by reading: every binding path in the changed Search pane, Task List, editor menu, title bar menus and key bindings exists on its view model; every `StaticResource` key and converter used is defined app-wide (`IconButton`, `QuietButton`, `AccentButton`, `Presence`, `BooleanToVisibility`); the XAML files are well-formed.
+
+**Search speed.** A scratch program outside the repository compared the old one-file-at-a-time search with the new one over 5,000 generated `.cs` files of 120 lines, with the files in the disk cache, on 4 cores that other builds kept busy (load average 25 to 33), so the ranges are wide.
+
+| Query | Old search | New search |
+| --- | --- | --- |
+| A rare text, every file read | 179–319 ms | first results 4–31 ms, finished 91–132 ms |
+| A common word, stopped at 2,000 lines | 33–82 ms | first results 3–40 ms, finished 58–104 ms |
+| The same word, no limit (15,020 lines) | not measured | 284–438 ms |
+
+Not validated: anything on screen, including the palette's line mode, the Replace row, the bookmark margin and marker bar colours, the Bookmarks tab and the call trail; the change review with hundreds of files; Replace in a file open in a tab with unsaved edits, outside the unit cases; bookmarks after a file is changed on disk while closed, which they do not follow; callers in XAML (event handlers and bound commands), which are not looked for; callers in a large solution, and how long they take; the search on a slow or network drive.
 
 ## Application and hosts compiled ahead of time (2026-12-16)
 
@@ -145,6 +287,23 @@ That is 0.3 s, about a tenth, and the two ranges do not overlap. Most of the sta
 **The hosts work compiled.** In the same run the whole preview suite passed against the published preview host (`WPFSTUDIO_PREVIEW_HOST_UNDER_TEST`, **329 of 329**), and the profiler client tests passed against the published profiling worker (`WPFSTUDIO_TEST_PROFILING_HOST`, new with this change, **4 of 4**): they record a .NET process through the worker and read the recording back.
 
 Not validated: a start on a desktop machine, where the times and perhaps the share will differ; the first start after the machine restarts, where larger files take longer to read and compiled code could cost as well as save; how long the preview host and the profiling worker take to start, which was not timed; opening a solution; the self-contained package on Windows, which was built in the container only and never started; the release workflow itself; and an update from a package built before this change to one built after it.
+
+## Local history (2026-12-17)
+
+WpfStudio keeps versions of the open workspace's files in its data folder (`history/<workspace key>/`: one compressed copy of each distinct text under `objects/`, and an append-only `index.jsonl`) and shows them in an overlay opened from **File > Local history…** (**Alt+Shift+H**), **File > Local history of the workspace…** and the command palette. The store, its queue and its wording are in `WpfStudio.Core/History`; capturing is `Features/History/LocalHistoryCapture.cs`, the overlay `Features/History/LocalHistoryViewModel.cs` and `LocalHistoryOverlay.xaml`, and the shell's part `ShellViewModel.History.cs`. Three events were added so text can be kept before it is replaced: `DocumentStore.Reloading`, `DocumentStore.Overwriting` (a save told to overwrite outside changes, with the disk text it read) and `WorkspaceEditTransaction.Applying`; `DocumentState.SavedText` became readable, so a save keeps the text it wrote. `DocumentSessionManager` is not changed; saves are seen through the existing `DocumentSavedMessage`, which manual and automatic saves both send.
+
+**Where this was checked.** Written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran: the overlay, the menu items, the key binding and the restore in a real editor have not been seen.
+
+| Check | Result |
+| --- | --- |
+| `WpfStudio.App`, `WpfStudio.Core`, `WpfStudio.Core.Tests`, `WpfStudio.Shell.Tests` built | 0 warnings, 0 errors |
+| `LocalHistoryStoreTests` (Core), natively on Linux | 43 of 43: round trip and the folder it is kept in, one copy per distinct text, saves within ten seconds of the first save of their burst kept as one (and the replaced ones pruned), an hour of saves five seconds apart keeping 360 versions none more than ten seconds apart, a version kept before a restore, refactoring, discard or outside change surviving the save that follows even when it is the text just saved, what a shorter retention would remove (versions, files, deleted files) said without removing it, the encoding and byte order mark of UTF-8 with and without a mark, UTF-16 in both byte orders, UTF-32 and a code page coming back as the same bytes, the same text in another encoding kept as a new version, lines with an unknown reason, kind or property written back unchanged by a prune with the text they name, a stop giving up a prune so the edits queued behind it are written, retention, 200 per file and the workspace size limit with their texts deleted, the 11 excluded kinds of path, files over the size limit and binary text, paths outside the workspace and other spellings of one path, a last index line cut short by a crash and a damaged line in the middle, a version whose text is gone, two stores on one folder appending 40 versions at once, an index replaced by another store's prune, clearing, labels and the "changed since" filter, the wording of times and line counts, the background queue reporting a failure once, and a flush and a queued operation answered when a stop gives up on a queue held by another window's lock. Time is injected through `TimeProvider` |
+| Core tests of the changed classes, natively on Linux | `WorkspaceEditUndoTests`, `WorkspaceEditGuardTests`, `DocumentTests`: 31 of 31; `DocumentTests` again after `SavedText` became readable: 20 of 20; after `Overwriting` was added: 21 of 21, the new case being a save told to overwrite outside changes showing them first, and not an ordinary save |
+| `LocalHistoryShellTests` (Shell) | Compiled only; CI is their first run. Ten cases: a save keeps a version under the data folder and nothing is written next to the source; restore replaces the editor text in one change (the document's version rises by exactly one), leaves it unsaved and keeps the text it replaced; edits discarded on close are listed for a file deleted afterwards and **Restore file** writes them back; a label keeps unsaved text and filters the workspace view; edits discarded on exit are on disk before the shell has closed; a save keeps the text it wrote when the editor and the file have both changed again before it is recorded; a file never saved keeps its text when its tab is discarded, and an empty one keeps nothing; a shorter retention asks first, keeps everything when declined and prunes when accepted, and a longer one asks nothing; a deleted file saved with a byte order mark comes back with it; overwriting outside changes keeps the disk version first |
+
+**Checked by reading.** Every `StaticResource` in `LocalHistoryOverlay.xaml` (`OverlayCard`, `IconButton`, `QuietButton`, `AccentButton`, `Caption`, `SectionLabel`, `Badge`, `ActivityBar`, `BooleanToVisibility`, `Presence`) exists in `Resources/StudioTheme.xaml`; every `DynamicResource` brush is in `Services/Palette.cs` for both themes; every icon (`Clock`, `Close`, `Layers`, `Tag`, `Copy`, `Restart`, `FolderOpen`, `Trash`) is in `Controls/Glyph.cs`; every binding names a public member of `LocalHistoryViewModel` or `LocalHistoryItem`, and the two-way ones (`SelectedItem`, `CompareIndex`, `RetentionDays`, `Since`, `Filter`, `OnlyDeleted`) have public setters. The overlay is hosted in `MainWindow.xaml` like the file group picker, with its own `DataContext`, and hides the designer's native preview while open as the other overlays do.
+
+Not validated: everything a person would see or do in the overlay, including the question before a shorter retention, including the grouping by day, the diff and its labels, keyboard focus and Esc; **Alt+Shift+H** reaching the command from an editor; that **Ctrl+Z** in a real editor takes back a restore in one step (the code path is the one every outside change to the text takes, a single replacement of the part that differs); two WpfStudio windows on one workspace on Windows, where the lock file is a real exclusive lock rather than the advisory one tested on Linux; an antivirus scanner holding the index while it is replaced; histories with tens of thousands of versions; pruning 30 seconds after a workspace opens; and the versions kept on exit for edits the user chose not to save, which depend on the shell cancelling its lifetime after the last question, as it does today.
 
 ## Performance profiler for .NET Framework (2026-12-15)
 
@@ -208,6 +367,36 @@ Nothing here could be tried before CI, so the first runs were for finding out. R
 - **A lock recognized by where the thread blocks** is a deduction. Waiting for one of the runtime's own locks looks the same, and so may a wait method the compiler folded into its caller; the event says how it was recognized.
 - **A recording another tool made.** A whole-machine `.etl` from PerfView or `xperf` is read with the busiest .NET process chosen; none was opened.
 
+## Debugger parity with Visual Studio (2026-12-17)
+
+Run to cursor (Ctrl+F10), Restart debugging (Ctrl+Shift+F5), changing a local's or a watch's value while paused, an Immediate tab, exception settings by type with a fuller exception report, breakpoints on a function by name, Delete all breakpoints (Ctrl+Shift+F9), frame locations and thread ids in the call stack, DataTips that expand with Add to watch and Copy value, and Just My Code and step filtering in the Debug menu.
+
+**Where this was checked.** The change was written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`, with no Windows machine and no Wine. No WPF code ran: no window, pane, menu or DataTip was drawn, and no program was debugged with netcoredbg.
+
+| Check | Result |
+| --- | --- |
+| `src/WpfStudio.App`, Debug, after each commit | 0 warnings, 0 errors |
+| `tests/WpfStudio.Core.Tests` and `tests/WpfStudio.Runtime.Tests`, compiled | 0 warnings, 0 errors |
+| New Core cases, run on Linux | 73 of 73: `RunToCursorTests` 4, `DebugRequestsTests` 10 (each request is refused without its capability and sent with it, against a scripted adapter answering with netcoredbg's capabilities), `ImmediateWindowTests` 39 (parsing of expressions, assignments and compound assignments, a compound assignment whose target has a call or an index left to the adapter as typed, history), `ExceptionBreakSettingsTests` 20 (the `setExceptionBreakpoints` arguments for each choice, with and without filter options, and type names) |
+| New Runtime cases | Compiled only, not run: Runtime tests need Windows. 6 in `DebuggerFlowTests` against the fake adapter's new `debug-parity` scenario (setVariable, the Immediate tab, an Immediate result from an earlier stop that does not open, Run to cursor's own breakpoint and its removal, function breakpoints and exception types sent before `configurationDone`, and an adapter without `supportsSetVariable` never asked to change a value) and 2 in `BreakpointStoreTests` (exception settings and function breakpoints saved and loaded) |
+
+No other suite was run. `WpfStudio.Shell.Tests` and `WpfStudio.App.Tests` were not changed; both compiled against the change with 0 warnings and 0 errors.
+
+**Checked by reading.** Every XAML binding and resource key the change adds (`DebuggerPane.xaml`, `ShellTitleBar.xaml`, `RunToolbar.xaml`, `MainWindow.xaml`, `EditorMenus.xaml`) against the view model members and the theme's brushes, styles and icons; the Debug menu's new items against the shell's commands; and that a capability absent from `initialize` leaves the earlier behaviour: values read-only with a tooltip, function breakpoints marked unsupported, exception settings reduced to the two filters.
+
+**What netcoredbg supports.** Read from `src/protocols/vscodeprotocol.cpp` and `src/debugger/evaluator.cpp` at tag 3.2.0-1092, the pinned version, which match `master`. It advertises `supportsSetVariable`, `supportsSetExpression`, `supportsFunctionBreakpoints`, `supportsConditionalBreakpoints`, `supportsExceptionInfoRequest`, `supportsExceptionFilterOptions` and the filters `all` and `user-unhandled`, but not `supportsExceptionOptions`. Filter options take a condition of type names separated by spaces or commas, and a leading `!` excludes them. `setVariable` and `setExpression` evaluate the new value as an expression. `evaluate` ignores its context. `exceptionInfo` details carry the full type name, message, stack and one inner exception at each level. It sends a `capabilities` event before answering `initialize`. It does not implement `gotoTargets`/`goto`, `restart`, `stepInTargets` or `dataBreakpoints`, so Set next statement and data breakpoints are not offered, and Restart stops and launches again. `attach` reads neither `justMyCode` nor `enableStepFiltering`.
+
+**Not validated**, and to be checked by hand on Windows with netcoredbg:
+
+- Any of these features in the running application: the pane, the menus, the toolbar button, the shortcuts and the editor's context menu.
+- Run to cursor against a real program, above all into a line in a file with no breakpoints yet, a line with no code, and a stop elsewhere first.
+- Restart's save, build and launch, and its refusal for an attached process.
+- Editing a value in the tree: focus, Enter, Escape, F2, losing focus, and a refused value.
+- Exception filter options with real type names, inner exceptions in the report, and an exception thrown before `configurationDone`.
+- Function breakpoints with a module prefix, with parameter types, and with a condition.
+- The DataTip tree in the hover card, its buttons, and Copy value through the clipboard service.
+- Keyboard and screen-reader access to the new controls, and both themes.
+
 ## Performance profiler and MCP server (2026-12-15)
 
 Two features were added together. The **performance profiler** records a modern .NET process over EventPipe, or starts one so that its startup is recorded, and shows a thread timeline, a flame graph, a call tree, hot spots, events with their stacks, automatic findings and a comparison of two recordings. The **MCP server** offers the IDE's own tools to coding agents over Streamable HTTP on the loopback interface: the trace tools, the memory profiler's, and the workspace's. It is off by default. See [performance profiler](docs/performance-profiler.md) and [MCP server](docs/mcp.md).
@@ -260,6 +449,23 @@ Checking, CI and a review found these, all fixed in this change:
 - **CI run 27** failed two cases, both races in test code. The smoke test's Live XAML step, which this change does not touch, asserted a picked element's layout before the inspected application had answered whenever the view model's own 250 ms refresh was the one that saw the pick; it now waits for the read. And the MCP test helper cached a client's tool schemas with a check, an await and an add, which the new concurrent case tripped; with the helper as it was that case fails ten runs of ten here.
 
 One decision to know about: hosting the server in the IDE makes WpfStudio itself depend on the ASP.NET Core 10 runtime. The .NET 10 SDK, which WpfStudio already requires, installs it, and the self-contained package carries it. The alternative, a separate server process that talks to the IDE over a pipe, was not built.
+
+## Code coverage (2026-12-17)
+
+The Tests pane runs tests with code coverage, shows a summary by assembly, namespace, type and method, and the editor gets a margin of covered, partly covered and uncovered lines. Written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`; no WPF code ran.
+
+- **Ran here, natively:** the 48 new cases of `CoverageTests` in `WpfStudio.Workspace.Tests` (reader, names, generic types of one name, overloads whose bodies are in classes of their own, path mapping, exclusions, merging, the next uncovered stretch, staleness, changed lines, export, HTML, keeping a result per workspace, collector choice and the run's arguments), all passing, and the 28 existing cases of `TestRunReadingTests`, whose argument building this change extends, all passing.
+- **Real reports:** coverlet.collector 6.0.4 and Microsoft.CodeCoverage 17.14.1 (the Microsoft collector, `--collect "Code Coverage;Format=cobertura"`) both ran here, on Linux, against a small library with a partial class in two files, a nested class, a generic class, an async method, an iterator, a lambda and a local function. Both reports are pinned in the tests with the folder renamed to `C:\src\Shop`, so Windows paths are read on Linux. They differ as expected: coverlet writes paths relative to a source and nests with a slash, the Microsoft collector writes absolute paths, nests with a dot, includes the test assembly, and counts a line twice when a lambda on it has a class of its own (its header says 30 of 32 lines where there are 30 lines; the merge counts each once).
+- **Only compiled:** the App (view models, the coverage margin, `CoveragePane.xaml`, the Tests pane, menu and key bindings) and `WpfStudio.Shell.Tests` with the new `CoverageViewModelTests`, which runs a real xUnit project with coverage through the shell, checks the line states, the editor's coverage and **Next uncovered code**, the kept result and **Clear**. CI is its first run.
+- **Checked by reading:** every `StaticResource` and `DynamicResource` key in `CoveragePane.xaml` and the two lines added to `TestsPane.xaml` (`CoverageBar` and `RowGlyph` are the view's own), every binding path against `CoverageViewModel` and `CoverageNode`, the glyph names (`Gauge`, `Eye`, `Export`, `Trash`, `Diff`, `Filter`, `Close`, `Package`, `Symbol*`), and that read-only sources are bound one way. Alt+Shift+PageDown and Alt+Shift+PageUp were not bound before.
+- A plain run is unchanged: without coverage the request carries none and `CreateTestArguments` yields the same arguments as before (a test compares them). The margin is zero wide and has no handlers on the text until a file has coverage.
+
+Not validated, for a Windows machine:
+
+- A coverage run in the real application, the coverage view and the margin as they look in both themes, the badge over the test details, tooltips, and the margin's position beside the Git change bars.
+- The Microsoft collector on .NET Framework test projects; SDK-style ones get the same `--collect` argument, non-SDK-style ones run without coverage and say so. Microsoft.Testing.Platform projects were not tried.
+- Changed-lines coverage against a real repository: it uses the Git pane's own status and committed text, which were not run here.
+- A report of tens of megabytes in the application; the reader streams, and 200,000 lines were read in a test.
 
 ## CI passes on windows-latest (2026-11-23)
 
@@ -314,6 +520,20 @@ Not validated:
 - `DebuggerWatchTests.OverlappingRefreshesOfOneFrame…` still waits a fixed 150 ms before checking the refreshed values. It never failed, but it could fail the way `DebuggerOutputTests` did.
 - `XamlLiveFieldShellTests` and the ConPTY teardown were not run on a workstation. No case was run outside GitHub's runners except the CodeAssist suite and the two WorkspaceClient cases.
 
+## Project properties and launch profiles (2026-12-17)
+
+**Run in a Linux container with the .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran: the properties overlay was not opened, clicked or looked at.**
+
+- `WpfStudio.Core.Tests`: the 73 new cases in `ProjectPropertyDocumentTests`, `LaunchSettingsDocumentTests` and `ProjectPropertyRulesTests` ran natively and passed. They cover editing an SDK-style and a legacy project file as text (a value updated in place, added to the right group with the file's indentation and newline, removed with its line, escaped), leaving conditioned, `Choose`, multi-line and commented declarations alone, a byte order mark and CRLF kept, `Directory.Build.props` values reported as inherited, `TargetFramework` and `TargetFrameworks` swapped as one change, `Verify` catching a change outside the intended properties, a `TargetFrameworks` from `Directory.Build.props` shown read-only, and launchSettings.json profiles added, copied, renamed, deleted, reordered and edited with comments and unknown keys kept, while a profile nobody changed, and each unchanged value of a changed one, keeps its bytes. They also cover the value rules, the framework and language-version lists, and the publish command line.
+- `VerifiedFileWriter` (refusing a file changed on disk since it was read, writing atomically, reading back and restoring the previous bytes) is covered through the view-model tests only, which were compiled and not run.
+- `WpfStudio.App`, `WpfStudio.Shell.Tests` (9 new view-model cases with a fake host and a temporary project) and `WpfStudio.App.Tests` (the shell smoke test now opens CounterApp's properties, screenshots each page as `project-properties-<page>.png`, closes and checks the project file is unchanged) build with 0 warnings and 0 errors. Neither test project was run.
+- The XAML was checked by reading it: every style, glyph, converter and attached property it uses exists in the app's resources.
+
+Not validated:
+- Any of it on Windows: the overlay's layout, the framework checklist popup, editable combo boxes, Alt+Enter from the editor and Solution Explorer, the change review over the overlay, and the designer preview staying hidden while it is open.
+- Applying a change to a real project and building it afterwards, and the run toolbar picking up changed launch profiles.
+- Publish in the terminal, the SDK and reference-assembly discovery (`dotnet --list-sdks` and the Reference Assemblies folder) and the startup-object search.
+
 ## Versions, releases and Check for updates (2026-11-23)
 
 WpfStudio has a version, `Version.props` (0.1.0 to start), which every project under `src/` takes and **Help > About** shows. Three workflows were added: **CI** builds and tests every pull request on `windows-latest`; **Version** raises the version each time a pull request merges into `main` (patch, or minor or major by label); **Release**, run by hand, publishes both portable packages and their SHA-256 hashes as a GitHub release. **Help > Check for updates** opens a new **Updates** page of the About overlay, which offers the newest release, downloads and verifies it, closes WpfStudio after asking about unsaved work, and lets the downloaded package replace the installed files and start it again; a failure undoes every change. See [Versions, releases and updates](docs/releasing.md).
@@ -349,6 +569,25 @@ The first CI run on `windows-latest` (image windows-2025-vs2026, .NET SDK 10.0.4
 - **About 36 cases: preview, worker, inspection, LocalDB, terminal and file-watcher timeouts, and the shell render budget (6.8 s against 5 s).** All twelve suites ran at once on four cores. CI now runs them one at a time (`-m:1`).
 - **1 CodeAssist case.** `GoldenParityTests.TransformerLinesAndTheirGateMatchTraining` matched every line, but the gate's `log_probability` came out as -1.9620 where training recorded -1.9290, against a tolerance of 0.001. The 4.0.0 line model is int8-quantized (`MatMulInteger`, `DynamicQuantizeLinear`), and ONNX Runtime's integer kernels give different sums on CPUs with and without AVX-512 VNNI. Left as it is: whether to widen the tolerance or record goldens per CPU is a decision about the gate.
 
+## Find unused XAML (2026-12-17)
+
+**WPF > Find unused XAML…** opens a new **Cleanup** tab in WPF Explorer. The language worker reads every evaluated XAML file of the solution (open editors first, then disk) and the C# of every project, follows merged dictionaries across projects by pack URI and relative `Source`, and reports six kinds of finding: StaticResource lookups that will fail at run time, unused resources, dictionaries nothing merges, keys hidden by another declaration in the same set of merged dictionaries, unused `x:Name` values, and unused namespace aliases (the same rule as XAMLNS001). Each is Certain or Likely with its reason. **Remove…** goes through the existing change review, **Ignore** is kept per workspace, and **Copy report** and **Export…** write Markdown and JSON. Hard-coded values that could be resources and view model members no binding uses were not built.
+
+**This entry was not produced on the Windows workstation the rest of this record describes.** The change was written and checked in a Linux container with no Windows machine and no Wine. It was compiled there with .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran: not the application, not the new tab, and not the Shell suite.
+
+| Check | Result |
+| --- | --- |
+| `WpfStudio.App`, with the projects it references | 0 warnings, 0 errors. The new view compiles to BAML, which checks its types, members and bindable properties but not its resource keys |
+| `WpfStudio.Workspace.Tests` and `WpfStudio.Shell.Tests` | Both compile with 0 warnings, 0 errors |
+| The 28 new Workspace cases, natively on Linux (only these; the rest of the suite was not run) | 28 of 28. `XamlCleanupIntegrationTests` (2): the request through a real language worker on restored SDK projects, with an unused brush Certain, an unused name, an unused alias, a key declared nowhere Likely, a key and a name C# mentions left alone, the removal span applied, an unsaved buffer used in place of the file, and an unknown project refused; and a XAML file in the project folder that no item includes making every unused resource and name Likely with no removal. `XamlCleanupAnalyzerTests` (23): unused keys with shadowing, uses through pack URIs into another project, libraries no project references and theme dictionaries only Likely, an unmerged dictionary reported once instead of each of its keys, forward references, keys only in a dictionary merged later and keys declared nowhere, hidden duplicates and when an identical copy may be removed (never every copy, when two scopes merge the same dictionaries in opposite orders), whitespace inside values and text making copies different, a hidden copy Likely and not removable when a project was not evaluated, a file does not parse, or C# names the key or the dictionary, a key C# reaches through `nameof` or a constant left alone, Likely unused resources and names in an incomplete analysis offered with no removal, names inside a control template left alone, unused names, unused aliases, an unreadable file making every finding Likely, a project scope that still counts uses from other projects, and removals that keep the formatting around them. `XamlCleanupReportTests` (3): the Markdown and JSON reports and the ignore key |
+| New Shell cases | Compiled, not run: 6 in `XamlCleanupViewModelTests` against a fake shell (the summary and what was not read, ignored findings hidden and remembered, one reviewed edit for the selection, refusal of a file that changed since the analysis, a declined review keeping the findings, a workspace change stopping a run under way; and, within those, every read and review of a Remove run inside the release that closes files nobody kept open, applied, declined or refused, with the review's warning always naming what no analysis can see) |
+| 2,000 files | A generated solution of 2,001 XAML files (an application merging 50 theme dictionaries of 80 resources each, and 1,950 windows with 20 named buttons each) and 1,950 C# files, analyzed in memory on 4 cores: 2.2 s and 2.9 s in two runs, including the first JIT compilation, for 5,000 findings (the cap; about 37,000 names are unused). Reading the files from disk and the request to the worker are not included |
+| XAML, checked by reading | Every resource key the new view uses (`IconButton`, `QuietButton`, `AccentButton`, `Caption`, `Badge`, `CodeFont`, `BooleanToVisibility`, `Presence`, `FileIconKind` and the theme brushes) exists in the application's dictionaries; every binding path exists on the view model, and none binds TwoWay to a read-only property |
+
+What the analysis does not see, and says so in the tab and in every removal's review: resources used only from another solution, keys built by joining strings, and lookups by reflection. A file it could not read or parse, a project it could not evaluate, and a XAML file in a project folder that no item includes make every unused resource and name Likely, and Likely findings of these kinds offer no removal. A key or name that any C# file mentions, in a string or as an identifier, is not reported. Names inside a control template are not reported. `BasedOn` chains, `ComponentResourceKey`, `x:Type` keys and dictionaries with code-behind are not judged.
+
+Not validated, and to be checked on Windows before this is relied on: the Cleanup tab as drawn, in both themes, with its grouping and virtualization; the menu item selecting the tab; **Remove…** through the real change review and the editor; ignore lists surviving a restart; the export file picker and the clipboard; the 6 Shell cases; and the analysis on a real solution, including how long reading 2,000 files from disk takes in the worker.
+
 ## Structured inputs in place of free-text prompts (2026-11-17)
 
 Several settings were typed into one-line prompts or plain text boxes whose syntax lived in the prompt's message. Breakpoint conditions, hit counts (`5`, `>=5`, `%5`) and tracepoint messages were three separate prompts; adding files to a file group asked for a name with the existing groups listed in the message; a task's environment was a multi-line `NAME=value` box; numbers were text boxes; attaching the debugger asked for a process ID. They are now a breakpoint settings form (a comparison list and a number for the hit count, insert buttons and a preview for the message, a sentence saying what the breakpoint will do), a file group picker that lists the groups, name and value rows, a number box with spin buttons that keeps a value inside its range, and a process list.
@@ -363,6 +602,20 @@ Several settings were typed into one-line prompts or plain text boxes whose synt
 | New and changed Shell and Runtime cases | Compiled, not run: the form through the shell from the editor commands and from the debugger's list, the picker through the workbench host, environment rows into a task draft, the designer's native preview hidden while either new form is open, and the process list on Windows |
 
 Not validated, and to be checked on Windows before this is relied on: every new view as drawn (the settings form, the group picker, the environment rows, the debugger's process list and breakpoint columns), the number box (typing, spin buttons, arrow keys, the wheel, commit on Enter and on leaving it, clamping), focus moving into each form when it opens and Enter and Esc there, the insert buttons placing text at the caret, both themes, and the Shell and Runtime suites.
+
+## XAML and its preview in one tab (2026-12-17)
+
+A XAML file of a project in the workspace can show its live preview beside its markup in the same tab (**Split** on the editor's toolbar, **View > Split XAML and preview** or Shift+F7). The editor stays the same element while the preview is added and removed; which files are split, and how, is kept per workspace in the profile.
+
+This was built in a Linux container with .NET SDK 10.0.405 and `-p:EnableWindowsTargeting=true`; no WPF code ran.
+
+- `SplitViewBookTests` (Core) checks how splits are remembered: the last layout used for new splits, ratios kept between 0.15 and 0.85, files trimmed to 300, a split folded side not carried to the next file, and "split every XAML file". 18 of 18 cases passed.
+- `SplitDesignerTests` (Shell) toggles a split, reopens a workspace and finds it split again, checks that only the split on screen renders, that interacting in one view leaves the other alone, that the designer pane taking another file releases the split, and that a C# tab or a XAML file outside the workspace's projects cannot split, and that a folded or hidden split stops rendering edits while a preview the designer pane opened goes on. The seven tests compile here; they were not run.
+- `ShellSmokeTests` opens MainWindow.xaml of CounterApp split side by side and stacked, writes `split-designer-side-by-side.png` and `split-designer-stacked.png` to `artifacts/screenshots`, and checks that the editor keeps its text and fills the tab when the split is closed. It compiles here; it was not run.
+- The XAML was checked by reading: every resource key it uses exists in the theme.
+- The App, Core, Shell and App test projects built with 0 warnings and 0 errors.
+
+Not validated: nothing was seen on screen. The splitter, folded sides, the toolbar's menu, interaction inside the split and the zoom and pan of its canvas have not been tried by hand, and the Shell and window tests have not run.
 
 ## DevOps workbench for Azure DevOps and GitHub (2026-11-17)
 
@@ -389,6 +642,21 @@ Review of the pull request found four more, each reproduced on Wine before it wa
 
 After `main` gained the API client and **Settings > Network**, the branch was merged with it, and the DevOps workbench's requests now go through that proxy as the API client's do. On the merged code the whole solution built with 0 warnings and 0 errors, the Core suite gave the same 574 of 594, the Api suite passed 104 of 104, and the 40 view checks on Wine passed again with no binding or resource errors. No request went through a proxy: the DevOps requests going through a real one is not validated. Reading `main`'s smoke test for the merge showed that the App suite's list of retained panes had never been given the DevOps pane, so that case would have failed on Windows; it now lists it, and a shell case checks the pane's view model and title.
 
+## .resx table editor and Move to resource (2026-12-17)
+
+A `.resx` opens as a table of its names, neutral text, one column per culture file and comments, editing the open documents' text so undo, saving and autosave keep working. Saving regenerates the strongly typed `Designer.cs` in Visual Studio's format (without asking only when the project names the generator or the class is the editor's own untouched output; otherwise after a review), a `.resx` without one can get a class, and **Move to resource** turns a C# string literal or XAML attribute text into a resource and a reference to its property.
+
+**This entry was not produced on the Windows workstation the rest of this record describes.** The change was written and checked in a Linux container with no Windows machine and no Wine. The App and test projects were compiled there with .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran: not the application, the table, the form or the Shell suite.
+
+| Check | Result |
+| --- | --- |
+| `WpfStudio.App`, `WpfStudio.Core.Tests` and `WpfStudio.Shell.Tests` | 0 warnings, 0 errors |
+| New Core cases, natively on Linux | 77 of 77 passed: reading `.resx` files (comments, CDATA, entities, `xml:space`, empty elements, file references, types), splicing values, comments, new, renamed, duplicated and removed entries without touching other text, culture discovery, name checks and suggestions, the generated class compared byte for byte with whole internal and public files in Visual Studio's format (written by hand from that format, not produced by Visual Studio here), regenerating unchanged text, keeping a file's header, long strings cut as Visual Studio cuts them, string literals and attribute text found at the caret (and interpolated, raw and markup extension text refused), the C# and XAML rewrites, reading a project's generator items, when a save may replace the class without asking (a hand-edited class, another generator's output, the editor's own untouched output, a project that names the generator), XAML attribute text read as the XML parser reads it, control characters and lone surrogates refused, and the prefix for a new xmlns kept clear of prefixes nested elements declare. The rest of the Core suite was not run |
+| New Shell cases | Compiled, not run: a table edit changing the document and undo restoring it, adding a language, saving the `.resx` regenerating `Designer.cs`, a hand-edited `Designer.cs` shown for review and kept when the review is declined, and moving a C# string to a resource through the form and the change review |
+| The new XAML (table, form, context bar chip, menu items) | Read: every resource key, icon, converter and binding path exists, and no two-way binding goes to a read-only property |
+
+Not validated, and to be checked on Windows before this is relied on: the table as drawn and edited (cell editing, the larger box, Alt+Enter, the missing-translation colour, both themes, scrolling a large file), the culture list, culture files opening as background tabs, the regenerated class on a real project build, the C# rename offered after renaming a resource, Ctrl+. in C#, the XAML path end to end, and the Shell suite.
+
 ## API client, network proxy and C# model generation (2026-11-17)
 
 **Tools > API client** sends HTTP requests Postman-style, keeps them in collections with environments and history, imports OpenAPI 3.0/3.1 and Swagger 2.0 (JSON or YAML) and Postman collections, and generates C# models for System.Text.Json or Newtonsoft.Json with quicktype's options. **Settings > Network** sets the proxy for the API client, ColtonGPT and runtime downloads; a collection or request can choose another.
@@ -406,6 +674,42 @@ After `main` gained the API client and **Settings > Network**, the branch was me
 Review of the pull request found three faults, each now covered by a case that fails without its fix. Numbers and booleans written as strings inside a list or dictionary were given types their converters could not reach, so the generated code could not read its own sample; they now stay strings there. A `required` list in one part of an `allOf` did not reach properties another part declared. And an imported export kept its folders' and requests' ids, so renaming or deleting a request in the copy also changed a tab of the original; imports get new ids, and tabs are matched to requests within their collection. A secret scanner also read two of the tests' stand-in credentials as leaked ones; the tests now make theirs at run time.
 
 Not validated, and to be checked on Windows before this is relied on: the application starting (the API client pane is built when the window loads, as every retained pane is, so a fault in its XAML would show at startup), how the pane, its dialogs, the model generator and the Network page look and behave, data protection of secrets with a real Windows account, the system proxy with automatic configuration scripts, signing in to a proxy as the Windows user, a SOCKS proxy, and large OpenAPI documents.
+
+## Language service latency (2026-12-17)
+
+`LanguageLatencyBenchmark` (in the Workspace tests, off unless `WPFSTUDIO_BENCH=1`) opens a solution in a real language worker and sends it what the editor sends while someone types: a buffer synchronization and a completion or signature help request per keystroke, then diagnostics, colouring and hints and CodeLens counts after each pause, plus navigation, XAML requests, project errors after a declaration change in another project, and one large reply. It was run on this repository's own solution (47 projects, 94 XAML files) and profiled with a temporary probe in the worker. Three causes were fixed:
+
+- **XAML member lookup.** `SchemaMembers.Find` listed every member of a type's whole hierarchy to find one name. One scan of the solution's XAML, which every Find References and every CodeLens count makes, called it about 38,000 times for 0.4–0.8 s. It now asks each type for that name only, with the same rules in the same order.
+- **Event-handler references in XAML.** Reading them compiles a probe into each file's `x:Class`, which was most of the rest of that scan. The result depends only on the text and the compilation, so it is now kept per compilation, and a file is read again only when its text or its project changes.
+- **CodeLens on a file with a `Dispose` method.** A declaration whose reference search does not fit in the 12 s budget was searched for again after every pause, for the whole budget. `EditorViewModel.Dispose` is one: as an implementation of `IDisposable.Dispose` its references are every `Dispose` call in the solution (1,921 locations through 579 symbols; the search took 93 s here). The worker now remembers how long such a search ran and does not start it again with no more time than it had, unless an edit touches the name. The pass stops at that declaration as before, so the lenses, the status and the number counted are the same.
+
+**This entry was not produced on the Windows workstation the rest of this record describes.** It was measured in a Linux container with 4 cores and .NET SDK 10.0.405, with `EnableWindowsTargeting`. No WPF code ran: the worker, Roslyn and MSBuild did. The machine was shared with other jobs that were building at the same time (load average between 2 and 36 over the session), so every figure below is a median, before and after were run back to back in the order before, after, after, before, and both runs of each are shown. Each request ran 6 times; the first is the cold one, and the medians are of the other 5.
+
+| Request | Before (2 runs) | After (2 runs) | Spread after (min–max) | Worker CPU p50, before → after |
+| --- | --- | --- | --- | --- |
+| Find references, a private method | 1,181 / 1,215 ms | 362 / 346 ms | 336–408 ms | 1,330–1,390 → 460–520 ms |
+| Find references, a property used 885 times | 1,205 / 1,186 ms | 375 / 348 ms | 307–385 ms | 1,300–1,320 → 460–480 ms |
+| CodeLens counts after an edit, `EditorViewModel.cs` | 13,564 / 13,349 ms | 1,228 / 1,231 ms | 1,016–13,154 ms | 47,360–47,500 → 2,210–2,230 ms |
+| XAML diagnostics after an edit, `MainWindow.xaml` binding | 18.0 / 16.8 ms | 12.1 / 12.6 ms | 11.0–16.9 ms | about 20 → 10–20 ms |
+| XAML diagnostics after an edit, theme dictionary | 61.3 / 60.6 ms | 52.3 / 54.4 ms | 49.7–63.9 ms | 60 → 50–60 ms |
+
+The Find References figures are for searches with no edit between them. After an edit to a C# file, the XAML of that file's project is read again (67 of the 94 files here belong to the application project) and the rest is not. CodeLens's highest after-figure is the first request after an edit that resets the file's counts: that one still runs the search out, as before. Every result was compared with the unchanged code's, request by request, and was the same apart from the order Roslyn returns references and analyzers return diagnostics in. Earlier pairs on a busier machine gave the same picture: Find References 1,980 → 1,390 ms for the member lookup alone and 785–1,232 → 386–455 ms for the event-handler cache on top of it; CodeLens 13,184–13,211 → 1,709–1,866 ms.
+
+Already fast, unchanged: synchronizing the buffer (1–20 ms), completion resolve (6–8 ms), quick info, go to definition and find implementations (1–2 ms), the outline (6–9 ms), extend selection (4 ms), go to symbol (13–60 ms), formatting (22–31 ms), every XAML request (2–60 ms), checking every project's XAML again (17–19 ms once it has run; about 2.5 s the first time), and serializing a 720 KB colouring reply for a 5,000-line file (18–23 ms).
+
+Measured and left as they are, because the time goes to Roslyn compiling and running analyzers rather than to the worker's own code: completion and signature help in the application project (210–310 ms; most of it is producing the project's compilation after the edit, source generators included), diagnostics after a pause (0.7–0.8 s for the view model, 2.1–2.3 s for a 2,260-line test file, most of it the 520–560 analyzers), colouring and hints for that test file (0.6 s), code actions at the caret (0.3 s), and checking every dependent project after a declaration changes in Contracts (12–17 s).
+
+To run it again: build the Workspace tests, then run `dotnet test tests/WpfStudio.Workspace.Tests --no-build --filter FullyQualifiedName~LanguageLatencyBenchmark` with `WPFSTUDIO_BENCH=1`. `WPFSTUDIO_BENCH_SOLUTION` chooses the solution (by default this repository's; a copy keeps the benchmark's temporary edits out of the working tree), `WPFSTUDIO_BENCH_OUT` the Markdown table (a `.results.json` beside it holds each request's last result, for comparing two builds), `WPFSTUDIO_BENCH_REPS` the repetitions and `WPFSTUDIO_BENCH_ONLY` the blocks (typing, navigation, xaml, errors, payload).
+
+| Check | Result |
+| --- | --- |
+| Application project and Workspace test project | 0 warnings, 0 errors |
+| Test classes of the changed code, natively on Linux, with the Windows Desktop reference pack linked into a copy of the SDK | 560 of 567 passed. The 7 others restore a WPF fixture project with `dotnet` and fail at that step; the same 7 fail on the unchanged code. The classes: the 17 XAML service classes the member lookup reaches, `XamlSymbolIntegrationTests`, `CodeLensIntegrationTests`, `LanguageFeatureWorkerTests` and the new ones |
+| New cases | 6. `SchemaMembersFindTests` compares the new lookup with the old listing for every name of every public type in PresentationFramework, PresentationCore and WindowsBase, and for hiding, overloaded adders, getter-only attached members and generic setters. `XamlEventServiceTests` shows that the same text and compilation give the same result object, and that an edited text or a C# edit is read again. `CodeLensBudgetTests` covers when a search that ran out is started again |
+
+Not validated: typing-to-paint, scrolling and editor rendering (no WPF ran), the IDE process's side of each request other than reading one large reply, Windows and its file system, a machine to itself, and solutions other than this one.
+
+Found and not changed: a CodeLens pass stops at the first declaration whose search runs out of the budget, so declarations after it in the same file never get a count. In `EditorViewModel.cs` `Dispose` is the last declaration, so nothing is lost there; in a file with such a member earlier, the lenses after it stay empty. Counting past it would change what the lenses show, so it is left for a change of its own.
 
 ## Performance tracing (2026-11-11)
 
@@ -433,6 +737,31 @@ Checking found three things. The method of the JSON-RPC library that the worker'
 
 Review of the pull request found a fourth. A reset cleared a counter in place, field by field, so a measurement recorded at that moment could leave its count in the new period and its duration in the old one. A counter's period is now replaced whole. The case for it, three threads recording through 200 resets, failed on the first version with a count of 77 against a total of 75 ms, and passes now. The cost of recording was measured again afterwards, and the first figures, taken from a debug build of the library, were replaced.
 
+## XAML refactorings (2026-12-17)
+
+Ctrl+. in a XAML file listed only the quick fixes, in the editor's context menu. It now opens the list C# uses, with refactorings after the fixes: extract to resource, extract to style, wrap in and remove wrapper, attribute and property element, StackPanel and Grid, self-closing and open tags, binding options, Add d:DataContext, and creating the property or command a binding names. The editor's Refactor menu lists them too. Refactorings that need choices open an overlay form, and every edit goes through the change review.
+
+**This entry was not produced on Windows.** The change was written and checked in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran: not the form, the overlay, the menu, the Ctrl+. list or the change review.
+
+| Check | Result |
+| --- | --- |
+| `WpfStudio.App`, `WpfStudio.Workspace.Tests` and `WpfStudio.Shell.Tests` built one after another with `-m:2` | 0 warnings, 0 errors each |
+| `XamlRefactoringTests`, natively on Linux | 48 of 48 passed. Each pins the text before and after: tabs and spaces, CRLF, comments between elements, attributes on several lines, one-line documents, a resource written after the content, App.xaml and merged dictionaries, entities and quotes in values, and the cases that must not be offered (the root, a brush, an undeclared prefix, markup that is not well formed, literals with no resource spelling). Four were added after review: binding options removed and added together, the `{}` escape of a literal, a style whose values use a nearer dictionary's resource, and a style that keeps the implicit style the element had. A second review added the cases that must not be offered because they would change shown text or lose markup: values whose spaces element text would trim or collapse, element text WPF had collapsed, comments beside what an action keeps, `xml:space="preserve"` around or inside the selection, a wrapper's `xml:lang`, and a relative path going to a dictionary in another folder |
+| `XamlBindingMemberTests`, natively on Linux | 5 of 5 passed: a CommunityToolkit view model gets a partial `[ObservableProperty]` after its last one and a `[RelayCommand]` method, a hand-written one the same `OnPropertyChanged` setter, a plain class an auto-property, and nothing is offered for a middle step, a member that exists or an unknown DataContext; a comment that ends the last member's line stays on it |
+| `XamlRefactoringFormTests` in the shell suite | Compiles. Its 4 cases did not run: the suite needs the Windows desktop runtime, which the container does not have |
+
+Checked by reading: every `StaticResource` key the overlay and menu use (`OverlayCard`, `IconButton`, `AccentButton`, `SectionLabel`, `Caption`, `BooleanToVisibility`, `Presence`, `Not`), the `DynamicResource` brushes in both themes (`OverlayBrush`, `AccentBrush`, `DangerBrush`), the `Braces`, `Close` and `Check` icons, each binding path against the form view model, and that every two-way binding has a public setter.
+
+Not validated, and to be checked on Windows before this is relied on:
+
+- The overlay's layout, focus and keyboard (Enter applies, Esc cancels), and the Ctrl+. list in a XAML editor.
+- The change review and undo for a refactoring that changes App.xaml or a merged dictionary that is not open, and for a created member in a view model that is not open.
+- Going to a created member after the review is applied.
+- Add d:DataContext from Ctrl+., which reuses the designer's edit and was not exercised from the editor.
+- The XAML language suite as a whole: most of it reads the Windows SDK's WPF reference assemblies, so only the new classes ran.
+
+Extract to UserControl was not built.
+
 ## Design-time data in the designer (2026-11-10)
 
 The designer reported `d:DataContext="{d:DesignInstance …}"`, `d:DesignData`, `CreateList` and every markup extension in a `d:` attribute as unsupported and dropped them, so a view that depends on its view model previewed empty. The preview host now resolves those declarations, generates sample values for a declared type without running its constructor, pairs a view that declares no DataContext with the view model named for it, and repeats a render without design-time values when one fails on them. The designer names the data in use and can write a matched view model into the view; the language service types a `d:DataContext` declared with `x:Static`, `StaticResource` or `Binding`. See [design-time data](docs/xaml-preview-scenarios.md#design-time-data).
@@ -452,6 +781,21 @@ The designer reported `d:DataContext="{d:DesignInstance …}"`, `d:DesignData`, 
 Not validated, and to be checked on Windows before this is relied on: the .NET Framework host running the new code (it compiles for net48 and uses only `FormatterServices`, reflection and `DynamicObject` there, but no case executed it), the loaded-application UI suite, Interact mode against generated sample data, publishing, and real solutions. `Directory.Build.props` now recognizes a fixture folder by either path separator, which is what lets the solution compile on Linux at all; on Windows the condition reads as before.
 
 The tests found one fault in the first version: `d:DesignSource` on a `CollectionViewSource` was refused, because the host's quick type lookup does not know `System.Windows.Data`. Review found another before any test did: a design data declaration was recorded as applied before a conflicting second declaration for the same property could cancel it. Review of the pull request found a third: a collection type that holds itself, such as `class Nodes : List<Nodes>` or Json.NET's `JToken`, nested without end in the sample generator, because only a model counted as a level and against the object budget. Its test did not finish on the first version and passes in 0.2 s now.
+
+## Packages for the whole solution (2026-12-17)
+
+**Tools > NuGet packages** gained a scope dropdown that starts with the entire solution, and Updates, Vulnerabilities and Consolidate tabs; Installed can show transitive packages and deprecation marks. The readers, the version order, the text edits, the central-management detection and the why-graph are in `WpfStudio.Core.Packages`.
+
+**This entry was not produced on the Windows workstation the rest of this record describes.** It was written in a Linux container with .NET SDK 10.0.405, compiling with `EnableWindowsTargeting`. No WPF code ran: the pane's XAML was checked by reading only.
+
+- **Real command output as test data.** Two throwaway solutions were restored from nuget.org with SDK 10.0.405: one with a project targeting net8.0 and net10.0 that references Newtonsoft.Json 12.0.1 (GHSA-5crp-9r3c-p9vr), System.Net.Http 4.3.0 (GHSA-7jgj-8wvc-jh57) and the deprecated WindowsAzure.Storage 9.3.3, a project with Newtonsoft.Json 13.0.1 and Humanizer.Core 2.14.1, and a project whose only reference, WindowsAzure.Storage, brings in Newtonsoft.Json 10.0.2; the other under central package management with a `VersionOverride`. The output of `dotnet list package` with `--outdated` (also `--highest-minor`, and `--highest-patch --include-prerelease`), `--vulnerable --include-transitive`, `--deprecated`, `--include-transitive`, the plain list, the "no vulnerable packages" and "no deprecated packages" shapes, and the failure of an unrestored project with `--no-restore`, plus two `project.assets.json` files, are pinned in `tests/WpfStudio.Core.Tests/Packages/Data` with the folder paths replaced.
+- `dotnet nuget why` prints nothing when its output is redirected (SDK 10.0.405 writes its tree only to a terminal), so "brought in by" is read from `project.assets.json` instead, for every SDK.
+- **Core, run natively:** 68 tests in `WpfStudio.Core.Tests.Packages` passed: the readers on the pinned output (multi-framework merge, the offer per project under `--highest-minor`, empty and error shapes, a notice line before the JSON, an SDK without `--format`), version order with prereleases and four-part versions, edits to `.csproj` and `Directory.Packages.props` byte-identical outside the version (CRLF, comments, odd spacing, single quotes, Version elements), property-valued, conditioned (on the item, its group or a Version element) and range versions refused with the property or condition named, central-management detection through the project, `Directory.Packages.props` and `Directory.Build.props` (a props file further up counts only while the nearer one imports it), each file read once so the write's check sees any outside change, consolidation, conversion to central management and its refusals (including a project that turns it off itself, sits under a nearer props file or outside the new file's folder, a version on an `Update` item or in a `Directory.Build.props`; lowercase `version` metadata is moved), the why-graph on both assets files, writing with the byte order mark kept, a read-only file stopping the write before anything is written, a write that fails part-way putting back the files already written, and undo, and the settings file.
+- **Shell tests, compile only here:** `PackageSolutionTests` (12 cases) against the real `NuGetPackageService` with a fake `dotnet`. The pane's view model and service do not use WPF, so to run them on Linux they were also compiled into a scratch net10.0 test project that links the files of `Features/Packages` with these tests and the existing `PackageManagementTests`: all 12 new and all 34 existing cases passed, the existing ones including the real CLI install, update and removal from a local feed.
+- Built with 0 warnings and 0 errors: `WpfStudio.App`, `WpfStudio.Core`, `WpfStudio.Core.Tests`, `WpfStudio.Shell.Tests`.
+- Checked by reading: every `StaticResource` and `DynamicResource` the new XAML uses exists (`Badge`, `Caption`, `SectionLabel`, the implicit `ListBox` style, `BooleanToVisibility`, `DangerSoftBrush`, `WarningSoftBrush` and the other brushes in both palettes), every binding path is a public member of its data context, and the only two-way bindings are to settable properties.
+
+Not validated, and to be checked on Windows: the pane drawn and used in the real window (the new tabs, the badge on Vulnerabilities, the version dropdowns that load when opened, advisory links); the change review showing a package edit and the shell's reload after it; the check after a solution opens in the real application, and that it does not slow the load; SDKs older than 7.0.200 (the message is tested with their reported error text, not run); authenticated or offline feeds; a solution with a `.slnf` filter; very large solutions, whose lists stop at 500 rows.
 
 ## .NET Framework preview host (2026-11-05)
 
@@ -481,6 +825,37 @@ The tests found two faults an ordinary port would have shipped. The engine bound
 
 Not exercised: clicking through a Framework preview by hand in the running application (native interaction is covered by process tests only), and data-bound DevExpress grids through a scenario factory.
 
+## Git daily work: discard, partial staging, amend, stash, branches and history actions (2026-12-17)
+
+Checked in a Linux container with .NET SDK 10.0.405 and git 2.43.0, building with `-p:EnableWindowsTargeting=true`. WPF cannot run there, so no window, pane, dialog or diff selection was shown or clicked.
+
+| Check | Result |
+| --- | --- |
+| `src/WpfStudio.App` build | 0 warnings, 0 errors |
+| `tests/WpfStudio.Core.Tests` build | 0 warnings, 0 errors |
+| `tests/WpfStudio.Shell.Tests` build | 0 warnings, 0 errors (compiled only; this project cannot run on Linux) |
+| `GitParityTests` in Core (patch building, discard plans, ref names, stash and ref parsing, workflow commands, each against real repositories) | 47 passed |
+| `GitDailyWorkTests` in Shell (12 service, 12 view-model and 20 safety cases against real repositories) | 44 passed, together with copies of three `GitIntegrationTests` (notification and untracked-file tests), in a scratch net10.0 project that compiles the App's Git sources and these test files unchanged, since the Shell project itself cannot run here |
+
+The tests found one fault: deleting a branch never listed the commits only that branch had, because `--exclude` before `--branches` takes a name relative to `refs/heads/`. They also showed that the new refusal type for local changes would have broken two existing tests that expect exactly `InvalidOperationException` saying "Commit or stash"; the refusal stays that type and wording, marked so Stash and retry can recognise it.
+
+After review, a failing test came first for each of these faults, and every one of those tests now passes (`GitDailyWorkTests.Safety.cs`):
+- A hard reset read the files it names before saving open documents. Discard did the same for the size of the change it describes.
+- Git writes over ignored files without asking. Hard reset, switch, merge, cherry-pick, revert, checking out a remote branch, creating a branch and switching to it, and pull in every mode wrote over an ignored file, or an untracked one, that the incoming commit tracks. Each now refuses and names the files.
+- Fix up rewrote across merge commits and dropped what only the merge changed. It now refuses when a merge comes after the target, or when any rewritten commit is on a remote.
+- Discard all, or discarding a staged deletion, wrote over a file re-created at that path.
+- A failed Stash and retry did not say where the changes were.
+- A discard that stopped part way did not name what was already in the Recycle Bin.
+- Line operations acted on lines that saving open documents had changed since the diff was shown.
+- A line discard in a file with mixed line endings, under `core.autocrlf`, rewrote the endings of the whole file.
+- A branch delete said nothing is lost when only a stale remote-tracking branch held its commits.
+
+The pane now refreshes after a failed action too; editors reload then only when the action had already changed files (a stash, or files moved to the Recycle Bin). Outside hard reset, WpfStudio checks only for ignored files, since Git itself refuses, with its own message, to write over untracked ones. Stash with untracked files was tested and keeps ignored files, and applying a stash never writes over an untracked file.
+
+Checked by reading only: every new binding path, command, resource key, converter and glyph in `GitPane.xaml` and the new `GitStashesView`, `GitBranchesView`, `GitCompareView`, `GitCommitOptions`, `GitLineActions` and `GitRefForm` controls; the diff view's line selection (`DiffView.Selection.cs`); the Recycle Bin call (`GitRecycleBin.cs`, Windows only).
+
+Not validated: anything on screen or by keyboard, selecting lines in split and inline diffs, multi-select in the change lists, the Recycle Bin itself, Windows paths and line endings in the new tests, and pull, fetch and prune against a real hosted remote with credentials (the tests use local bare repositories).
+
 ## Code Assist line model 4.0.0 (2026-11-05)
 
 Line model 4.0.0 read exactly what 3.0.0 read, by dataset hash. It is a 6-layer transformer with a copy head instead of a GRU, and a learned gate scores each finished line. The aim was more whole lines and fewer lone words and accessors.
@@ -506,6 +881,29 @@ Candidates, on those 2 public repositories, with next-token loss on the same tok
 Through the shipped C#, 129 requests on 8 KB of context, one thread: 4.0.0 takes 114 ms median, 263 ms at the 95th percentile and 300 ms at worst; 3.0.0 takes 19, 25 and 28 ms. The C# decoder and gate match the Python reference on 129 replayed cases, with every gate input within 0.001 on each line the model finished. The real window shows and accepts `Type targetType, object parameter, CultureInfo culture)` after `public object Convert(object value, `, and `artifacts/screenshots/code-assist-whole-line.png` records it. That window is driven by scripted typing: **nobody has used 4.0.0 at a real keyboard yet.**
 
 The settings page now lists every installed version with its training date, size, scores, what it learned from and its network, read from the manifests. That list is checked in the real window with the feature off, and reading it selects nothing.
+
+## Format on save, code cleanup and .editorconfig (2026-12-17)
+
+Checked in a Linux container with .NET SDK 10.0.405, building with `-p:EnableWindowsTargeting=true`. WPF cannot run there, so no window was opened.
+
+| Check | Result |
+| --- | --- |
+| App, Core, Workspace and Shell test projects build | 0 warnings, 0 errors |
+| Core: `EditorConfigTests`, `FormatOnSaveTests` and `SaveProtectionTests` (globs, cascade, `root`, `unset`, indentation, save whitespace, changed lines, generated files, the template, XAML preserve content, CDATA, comments and attribute values kept, unknown literals, formatter edits only for the exact text they came from) | 138 passed |
+| Workspace: `CSharpCodeCleanupTests` (an `.editorconfig` changes the formatter's braces and indent size, usings, accessibility only at suggestion or above, syntax errors and generated files refused, changed-line spans) | 8 passed |
+| Workspace: `SaveTextProtectionTests` (verbatim, raw, interpolated raw and UTF-8 literals with trailing spaces and tabs, CRLF inside a verbatim literal in an LF repository, a literal ending at the line end, comments trimmed but their line breaks kept, disabled `#if` code, syntax errors, a file type without a reader) | 6 passed |
+| Workspace: `WorkspaceClientNotificationTests`, `XamlProjectAnalysisIntegrationTests` (the RPC interface gained two members) | 15 passed |
+| Shell: `FormatOnSaveShellTests` (13 cases: changed lines, whole file, off, per-language switch, `.editorconfig` tabs, CRLF and final line break, editor settings fallback, a plain save that trims outside literals only and converts no line breaks, the trim setting with literals, syntax errors and an unreadable file type, generated files untouched, a charset that changes only once the file is written, solution cleanup that leaves out a read-only file and opens a file it could not write in a tab, cleanup of the active file, unsaved C# synchronized before XAML trusts project types, indentation conversion, settings round trip) | Builds; not run, because the shell tests need Windows |
+
+Before this change the language worker's C# formatter already read `.editorconfig`, because MSBuildWorkspace loads it as an analyzer config document; the editor, the XAML formatter and saving did not. A workspace test now proves the C# part, and the shell reads `.editorconfig` itself for the rest.
+
+A data-safety review ran the first version and found that a plain save with `trim_trailing_whitespace = true` and `end_of_line = lf` changed the text of a verbatim string literal, and rewrote every line break of a CRLF file. A save now reads where the file's literals, comments and preserved content are (C# with the Roslyn parser in the app's own process, XML and XAML with a small reader in Core), trims only outside them, converts no line breaks (Code cleanup does, outside them), trims nothing in a file it cannot read and says so, and writes generated files exactly as they are.
+
+Review found that formatting XAML during a save or cleanup trusted the worker's project types without first sending it unsaved C# edits, so a just-added content attribute could be missed. It now synchronizes the open buffers within the save's time limit, as **Format document** does, and falls back to conservative formatting when that cannot finish.
+
+The XAML formatter only reflows content it knows. A view without the WPF namespace is left as it is, which the first draft of the shell tests assumed otherwise; save formatting of a loose XAML file now uses the same framework rules as **Format document**.
+
+Not checked: typing with an `.editorconfig` in the real editor, the status bar indicator and its menu, the settings page layout, **Ctrl+K, Ctrl+E** in the running window, and project or solution cleanup on a real solution.
 
 ## Code Assist line model 3.0.0 (2026-11-05)
 
@@ -540,6 +938,32 @@ Through the shipped C#, on 26 stops in freshly written code: 3.0.0 offered 7 and
 | Workspace, Database, NativeView, Preview, Profiling | All passed |
 
 Not checked: use by a person at a keyboard, and whether the two newly seen Shell timeouts also occur on an untouched `main`.
+
+## Know where you are: navigation bar, peek definition, tab commands and recent locations (2026-12-17)
+
+Checked in a Linux container with .NET SDK 10.0.405, building with `EnableWindowsTargeting`. No WPF code ran: the bar, the peek card, the tab menu, the pin glyph and the Recent locations list were never shown.
+
+| Suite | Result |
+| --- | --- |
+| Workspace, `NavigationBarTests`, `XamlElementPathTests`, `TypeMembersTests` and the existing `SyntaxOutlineTests` | 29 passed, natively |
+| Core, `TabsAndLocationsTests` | 7 passed, natively |
+| Shell, `NavigationAndTabsTests` (9 tests) | Compiles; not run, because Shell tests need Windows |
+| App and App.Tests, including `PeekCardTests` (1 test: the card follows its model after its popup closes and reopens) | Compile with 0 warnings and 0 errors; not run |
+
+What the native tests cover: the type and member lists of nested and partial types, of types of one name in different namespaces, records, top-level statements, `#region` and `#if`, a file with syntax errors and a caret outside every type; members other partial parts and base types declare, from a real compilation; the XAML element path on well-formed, unsaved and broken markup, falling back to the last good tree; which tabs each close command closes around pinned ones; the closed-tab stack; and how recent places merge, shift with edits and are forgotten.
+
+Checked by reading: every `StaticResource` and `DynamicResource` key the new XAML and code use exists (`DockBoolVisibility`, `DockPresence`, `BooleanToVisibility`, `ToolbarButton`, `ToolbarToggle`, `IconButton`, and the brushes `EditorBrush`, `RaisedBrush`, `BorderBrush`, `StrongBorderBrush`, `AccentBrush`, `TextBrush`, `MutedBrush`, `SubtleBrush`, `GutterTextBrush`, `EditorSelectionBrush`); every glyph named exists; every binding path is a real property; no binding is two-way to a read-only property; the tab menu binds through the tab's `LayoutItem` (`Model`, `LayoutElement.Root.Manager.DataContext`) as the dock's own tab template does; and the four new shortcuts are bound nowhere else in the window, the editor or a menu access key.
+
+Not validated, to do on Windows:
+
+- The navigation bar: that it shows above C# and XAML editors only, follows the caret after a pause without asking the worker while typing, lists dimmed members of other parts and base types after a separator, opens their files, and hides with its setting.
+- **Alt+M** opening the member list with its filter focused, and the arrow keys, Enter and Esc in that list.
+- The XAML path: selecting a start tag, the children lists, and the faded path while the markup is broken.
+- **Alt+F12**: where the card sits under the line, that it moves with scrolling and hides when its line leaves the view, highlighting and the selected name, the list of several definitions with Alt+Up and Alt+Down, Enter, double-click and Esc, the card for a name declared in an assembly, and that typing in the file closes it.
+- The tab menu on a real tab, the pin glyph, pinned tabs moving before the others in each tab group, and pins coming back when the solution is opened again.
+- **Alt+Shift+T** restoring the scroll position as well as the caret.
+- **Ctrl+Shift+,**: the two lines of code under each place in the palette, and filtering them.
+- The 9 Shell tests and `PeekCardTests`.
 
 ## Code Assist, experimental and off by default (2026-11-03)
 
@@ -577,6 +1001,19 @@ Line model 1.0.0 suggested gibberish in the editor: for `public string Title { g
 | 1.0.0 as first shipped | 82.2% | 1.5% | 81.0 | 1.1% | 0.4% |
 
 An earlier run on these repositories, before the second bug was found and using the older stopping points, was seen before this one. It changed nothing except prompting the search for that bug; the gate was chosen on the public repositories alone. On 19 places in freshly written code, through the shipped C#, 2.0.0 offered 3 suggestions and all 3 were right, at about 20 ms; 1.0.0 offered 15 and 2 were right. `GoldenParityTests` compares C# with Python on 66 line contexts for 2.0.0. The real-window scenario failed once, right after a rebuild, with its message not captured, then passed 8 runs in a row and in the full smoke test.
+
+## XAML accessibility checker (2026-12-17)
+
+Written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran here: the rules run in the language worker, which needs no desktop runtime, and everything else only compiled.
+
+- `XamlAccessibilityTests` (Workspace tests): 147 passed. Each rule WSA001–WSA010 is checked on markup that should report and on markup that should stay silent (templates, styles, resources, collapsed or covered elements, `mc:Ignorable` content), every fix is applied and its result compared, and turning a rule off or changing its level is honoured. Expected contrast ratios were computed by hand from the WCAG formula.
+- `XamlAccessibilityTimingTests`: the rules alone, on a fresh parse each run, take a median of about 0.4 ms for a 300-element view and 5–6 ms for 3,000 elements in Release (about 1 ms and 11–14 ms in Debug under xUnit). The test fails above 3–5 ms and 40–50 ms. `XamlInspectionTests` and `XamlProjectAnalysisIntegrationTests` still pass.
+- `AccessibilityTests` and `AccessibilityReportRunnerTests` (Core tests): 35 passed — contrast, colour parsing, settings round trip, an unreadable settings file kept before Save replaces it, the report text, retries, a project that fails, and Stop.
+- The checker was run once over the application's own XAML, before the review fixes: 58 findings, among them Alt+W given twice in the title bar menu and caption buttons with only a glyph. The new overlay has none.
+- Review of the pull request found faults in the fixes and in one rule, each now covered by a case that fails without its fix. A name that was present but empty was written a second time. "Put it in a Button" could change what the application does: a handler that reads its sender, other mouse buttons or a press, the wrong one of two handlers, a binding that read the element's own DataContext, and the default Button's chrome, size and foreground. It is now offered only for one left click on release whose handler ignores its sender, on an element without a DataContext of its own, and writes a Button that draws nothing of its own. A name on a window or a panel no longer hid the findings inside it. The ignore comment adds no text under `xml:space="preserve"`.
+- Compile only: the App, the Shell tests (palette entries, settings saved and read back, an unreadable settings file named on the page and kept on Save, designer preview hidden while the overlay is open, the report without a solution) and the App tests. Checked by reading: every resource key, style and glyph the overlay uses exists, and every binding path names a member of its view model.
+
+Not validated, and to be checked on Windows: the overlay's look, focus and keyboard order; the palette commands in a real window; the native designer preview hiding and returning; a report over a real solution, its progress and Stop; the report opening as a read-only document; and Copy as Markdown reaching the clipboard.
 
 ## Memory profiler: snapshots, grouping and sunburst (2026-10-04)
 

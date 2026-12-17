@@ -50,7 +50,7 @@ internal sealed class TraceTools(ITraceProfiler profiler, StudioMcpOptions optio
     [Description("Starts recording a performance trace: stack samples of every managed thread about once a millisecond, plus garbage collections, exceptions, lock contention, JIT, and optionally allocations and Activity spans. Give either processId (attach to a running process; it is not paused and keeps running when recording stops) or program (start it under the profiler so the trace covers startup). The recording runs until trace_stop. Overhead is a few percent; allocation sampling adds a little more. A .NET Framework process or program is recorded with Windows event tracing instead, which is refused with the reason unless WpfStudio runs as administrator; while it records, Windows samples every process of the machine, so its file is tens of megabytes even for a few seconds.")]
     public async Task<RecordingRow> Start(
         [Description("The process to attach to, from trace_list_processes. Omit when giving program.")] int? processId = null,
-        [Description("Full path of a program to start and record from its first instruction: an .exe (modern .NET or .NET Framework), or a .dll that is run with dotnet. Needs 'Allow starting programs' in WpfStudio's settings.")] string? program = null,
+        [Description("Full path of a program to start and record from its first instruction: an .exe (modern .NET or .NET Framework), or a .dll that is run with dotnet. Needs 'Start programs' under Settings > Agents in WpfStudio.")] string? program = null,
         [Description("Command-line arguments for program.")] string[]? arguments = null,
         [Description("Working directory for program. Defaults to the program's own folder.")] string? workingDirectory = null,
         [Description("Sample allocations with their stacks, for the allocations metric and allocation events.")] bool allocations = true,
@@ -63,7 +63,7 @@ internal sealed class TraceTools(ITraceProfiler profiler, StudioMcpOptions optio
         if (program is not null)
         {
             if (!options.Allows(McpAccess.Launch))
-                throw new McpException("Starting programs is turned off. The user can allow it in WpfStudio under Settings > Agents (MCP) > Allow starting programs. Without it, ask the user to start the application and attach with processId; startup itself cannot be recorded that way.");
+                throw new McpException("Starting programs is turned off. The user can allow it in WpfStudio under Settings > Agents > Start programs. Without it, ask the user to start the application and attach with processId; startup itself cannot be recorded that way.");
             string path = Path.GetFullPath(program);
             if (!File.Exists(path)) throw new McpException($"There is no file at {path}. Give the full path of the built .exe or .dll; studio_get_workspace lists each project's output.");
             launch = path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)

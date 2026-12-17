@@ -13,7 +13,8 @@ public static class ToolchainResolver
     /// <summary>The CLI resolves global.json including its roll-forward policy, exactly as a command-line build does.</summary>
     public static async Task<string> RegisterAsync(string workspacePath, CancellationToken cancellationToken)
     {
-        var directory = Path.GetDirectoryName(Path.GetFullPath(workspacePath))!;
+        // A solution filter can be kept anywhere; global.json is looked for from the solution it points at, as a build of it does.
+        var directory = Path.GetDirectoryName(Path.GetFullPath(ProjectDiscovery.SolutionOf(workspacePath)))!;
 #pragma warning disable VSTHRD011 // AsyncLazy guards against a factory that needs a blocked main thread; this worker has none.
         var resolution = Resolutions.GetOrAdd(directory, key => new(() => ResolveAsync(key)));
 #pragma warning restore VSTHRD011

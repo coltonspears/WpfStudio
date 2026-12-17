@@ -46,6 +46,7 @@
       <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Refresh" Command="{Binding Tests.RefreshCommand}" Width="26" Height="26" ToolTip="Look for tests again" AutomationProperties.Name="Look for tests again" />
       <ToggleButton DockPanel.Dock="Right" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Error" Content="Failed" IsChecked="{Binding Tests.FailedOnly}" ToolTip="List only the tests that failed" AutomationProperties.Name="List only failed tests" />
       <Button DockPanel.Dock="Left" Style="{StaticResource QuietButton}" c:Ui.Icon="Flask" Content="Run all" Command="{Binding Tests.RunAllCommand}" ToolTip="Build the solution and run every test" Margin="0,0,4,0" />
+      <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" c:Ui.Icon="Gauge" Command="{Binding Coverage.RunCommand}" Width="26" Height="26" ToolTip="Run with coverage: the selected tests, or all of them when none is selected" AutomationProperties.Name="Run with coverage" />
       <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" c:Ui.Icon="Play" Command="{Binding Tests.RunCommand}" Width="26" Height="26" ToolTip="Run the selected tests" AutomationProperties.Name="Run the selected tests" />
       <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" c:Ui.Icon="Bug" Command="{Binding Tests.DebugCommand}" Width="26" Height="26" ToolTip="Debug the selected tests" AutomationProperties.Name="Debug the selected tests" />
       <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" c:Ui.Icon="Error" Command="{Binding Tests.RunFailedCommand}" Width="26" Height="26" ToolTip="Run the tests that failed" AutomationProperties.Name="Run the tests that failed" />
@@ -71,6 +72,8 @@
             <MenuItem Header="Run" c:Ui.Icon="Play" Command="{Binding Tests.RunCommand}" CommandParameter="{Binding Tests.Selected}" />
             <MenuItem Header="Debug" c:Ui.Icon="Bug" Command="{Binding Tests.DebugCommand}" CommandParameter="{Binding Tests.Selected}" />
             <MenuItem Header="Go to test" c:Ui.Icon="Target" Command="{Binding Tests.OpenCommand}" CommandParameter="{Binding Tests.Selected}" />
+            <MenuItem Header="Ask the agent about this failure" c:Ui.Icon="Chat" Command="{Binding AskAgentAboutTestCommand}" CommandParameter="{Binding Tests.Details}"
+                      ToolTip="Type the test, its message and the top of its stack trace into the coding agent's prompt; you press Enter" />
             <Separator />
             <MenuItem Header="Copy name" c:Ui.Icon="Copy" Command="{x:Static b:Interaction.CopyCommand}" CommandParameter="{Binding Tests.Selected.ToolTip}" />
             <MenuItem Header="Copy result" Command="{x:Static b:Interaction.CopyCommand}" CommandParameter="{Binding Tests.Details.Text}" ToolTip="The message, stack trace and output, for a bug report" />
@@ -131,5 +134,8 @@
         </Grid>
       </Border>
     </Grid>
+
+    <!-- Code coverage, over the tests when it is open. -->
+    <testing:CoveragePane Grid.Row="1" DataContext="{Binding Coverage}" />
   </Grid>
 </UserControl>

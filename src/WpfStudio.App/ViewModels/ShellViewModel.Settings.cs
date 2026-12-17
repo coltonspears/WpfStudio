@@ -13,12 +13,12 @@ namespace WpfStudio.App.ViewModels;
 public sealed partial class ShellViewModel
 {
     public const string AppearancePage = "Appearance", EditorPage = "Editor", IntelligencePage = "Intelligence",
-        FilesPage = "Files", DebuggingPage = "Debugging", SymbolsPage = "Symbols", NetworkPage = "Network", AssistantPage = "Assistant", AgentsPage = "Agents", ExperimentalPage = "Experimental", ShortcutsPage = "Shortcuts";
+        FilesPage = "Files", DebuggingPage = "Debugging", SymbolsPage = "Symbols", NetworkPage = "Network", AgentsPage = "Agents", ExperimentalPage = "Experimental", ShortcutsPage = "Shortcuts";
     private SerialDebouncedWork? _settingsSave;
 
     public EditorPreferences Editor { get; }
     public CodeAssistPreferences CodeAssist { get; }
-    /// <summary>The proxy for the API client, the DevOps workbench, ColtonGPT and runtime downloads.</summary>
+    /// <summary>The proxy for the API client, the DevOps workbench and runtime downloads.</summary>
     public NetworkPreferences Network { get; }
     /// <summary>The folders searched for assemblies a project's own output and references do not provide; the XAML designer searches them.</summary>
     public SymbolPreferences Symbols { get; }
@@ -77,6 +77,7 @@ public sealed partial class ShellViewModel
         Network.Changed += ScheduleSettingsSave;
         Symbols.Changed += ScheduleSettingsSave;
         Debugger.PropertyChanged += DebuggerPreferenceChanged;
+        InitializeFormatting();
     }
     private void DisposeSettings()
     {
@@ -85,6 +86,7 @@ public sealed partial class ShellViewModel
         Network.Changed -= ScheduleSettingsSave;
         Symbols.Changed -= ScheduleSettingsSave;
         Debugger.PropertyChanged -= DebuggerPreferenceChanged;
+        DisposeFormatting();
         _settingsSave?.Dispose(); _settingsSave = null;
     }
     private void CodeAssistPreferenceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
@@ -100,8 +102,9 @@ public sealed partial class ShellViewModel
         Debugger.JustMyCode = settings.JustMyCode;
         Debugger.StepFiltering = settings.StepFiltering;
         Debugger.StopAtEntry = settings.StopAtEntry;
+        BuildBeforeRun = Enum.IsDefined(settings.BuildBeforeRun) ? settings.BuildBeforeRun : default;
     }
-    private WpfStudio.Core.DebuggingSettings DebuggingSettings() => new() { JustMyCode = Debugger.JustMyCode, StepFiltering = Debugger.StepFiltering, StopAtEntry = Debugger.StopAtEntry };
+    private WpfStudio.Core.DebuggingSettings DebuggingSettings() => new() { JustMyCode = Debugger.JustMyCode, StepFiltering = Debugger.StepFiltering, StopAtEntry = Debugger.StopAtEntry, BuildBeforeRun = BuildBeforeRun };
     private void EditorPreferenceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
     {
         ScheduleSettingsSave();
@@ -123,7 +126,4 @@ public sealed partial class ShellViewModel
             _ = GuardAsync(SaveSettingsAsync);
         })).Forget();
     }
-
-    /// <summary>Applies the whitespace settings to a document before an explicit save.</summary>
-    private void TidyBeforeSave(EditorViewModel document) => document.TidyForSave(Editor.TrimTrailingWhitespace, Editor.EnsureFinalNewline);
 }

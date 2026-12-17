@@ -1,0 +1,104 @@
+<UserControl x:Class="WpfStudio.App.Features.Api.ApiRunnerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:api="clr-namespace:WpfStudio.App.Features.Api">
+  <!-- The collection runner: how to run, then each request's result as it arrives. DataContext is ApiRunnerViewModel. -->
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="ApiStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </UserControl.Resources>
+
+  <Grid Background="{DynamicResource OverlayBrush}">
+    <Border Style="{StaticResource OverlayCard}" Width="920" Margin="24" Padding="0">
+      <DockPanel>
+        <DockPanel.InputBindings>
+          <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
+        </DockPanel.InputBindings>
+
+        <!-- Header -->
+        <Border DockPanel.Dock="Top" Padding="20,14,14,12" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" ToolTip="Close (Esc). A run in progress is stopped." VerticalAlignment="Top" />
+            <c:Glyph DockPanel.Dock="Left" Kind="Play" Width="18" Height="18" Foreground="{DynamicResource AccentBrush}" Margin="0,2,10,0" VerticalAlignment="Top" />
+            <StackPanel>
+              <TextBlock Text="{Binding Title}" Style="{StaticResource DialogTitle}" Margin="0" />
+              <TextBlock Text="{Binding Scope}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <!-- Options and Run -->
+        <Border DockPanel.Dock="Top" Padding="20,10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button Style="{StaticResource AccentButton}" Content="Run" c:Ui.Icon="Play" MinWidth="88" Command="{Binding RunCommand}" Visibility="{Binding RunCommand.IsRunning, Converter={StaticResource Hidden}}" />
+              <Button Content="Stop" c:Ui.Icon="Stop" MinWidth="88" Command="{Binding RunCancelCommand}" Visibility="{Binding RunCommand.IsRunning, Converter={StaticResource BooleanToVisibility}}" />
+            </StackPanel>
+            <WrapPanel IsEnabled="{Binding RunCommand.IsRunning, Converter={StaticResource Not}}" VerticalAlignment="Center">
+              <TextBlock Text="Iterations" VerticalAlignment="Center" Margin="0,0,8,0" />
+              <c:NumberBox Value="{Binding Iterations}" Minimum="1" Maximum="1000" Width="84" AutomationProperties.Name="Iterations" ToolTip="How many times the whole list is sent" />
+              <TextBlock Text="Delay (ms)" VerticalAlignment="Center" Margin="18,0,8,0" />
+              <c:NumberBox Value="{Binding DelayMilliseconds}" Minimum="0" Maximum="600000" Step="100" Width="96" AutomationProperties.Name="Delay between requests in milliseconds" ToolTip="Waited between one request and the next" />
+              <CheckBox IsChecked="{Binding StopOnFailure}" Content="Stop at the first failure" Margin="18,0,0,0" VerticalAlignment="Center" ToolTip="Stops when a test fails or a request gets no response" />
+            </WrapPanel>
+          </DockPanel>
+        </Border>
+
+        <!-- Totals and export -->
+        <Border DockPanel.Dock="Bottom" Padding="20,10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <Button Content="Save as JSON…" c:Ui.Icon="Export" Command="{Binding ExportJsonCommand}" ToolTip="The results with each test, for your records" />
+              <Button Content="Save as JUnit XML…" c:Ui.Icon="Export" Command="{Binding ExportJUnitCommand}" ToolTip="The format build servers read test results in" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Border CornerRadius="4" Padding="8,2" Background="{Binding SummaryTone, Converter={StaticResource ToneBrush}}" Visibility="{Binding HasReport, Converter={StaticResource BooleanToVisibility}}">
+                <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource OnAccentBrush}" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="560" />
+              </Border>
+              <StackPanel Orientation="Horizontal" Visibility="{Binding RunCommand.IsRunning, Converter={StaticResource BooleanToVisibility}}">
+                <ProgressBar Width="160" Height="6" Minimum="0" Maximum="{Binding ProgressMaximum}" Value="{Binding ProgressValue}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Progress}" Style="{StaticResource Caption}" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="420" />
+              </StackPanel>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <!-- Results -->
+        <Grid>
+          <ListBox ItemsSource="{Binding Results}" BorderThickness="0" Background="Transparent" Margin="8,6" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                   VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Run results">
+            <ListBox.ItemTemplate>
+              <DataTemplate DataType="{x:Type api:RunResultViewModel}">
+                <StackPanel Margin="4,4">
+                  <DockPanel>
+                    <Border DockPanel.Dock="Left" CornerRadius="4" Padding="6,1" Width="58" Background="{Binding Tone, Converter={StaticResource ToneBrush}}" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Outcome}" Foreground="{DynamicResource OnAccentBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                    </Border>
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding Method}" Width="56" Margin="10,0,0,0" FontSize="10.5" FontWeight="Bold" Foreground="{Binding Method, Converter={StaticResource MethodBrush}}" VerticalAlignment="Center" />
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding TestsText}" Width="80" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" TextAlignment="Right" />
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding TimeText}" Width="80" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" TextAlignment="Right" />
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" Width="150" Margin="8,0,0,0" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Result.Url}" />
+                  </DockPanel>
+                  <ItemsControl ItemsSource="{Binding Problems}" Margin="68,3,0,0" Visibility="{Binding HasProblems, Converter={StaticResource BooleanToVisibility}}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <TextBox Text="{Binding Mode=OneWay}" Style="{StaticResource SelectableText}" Foreground="{DynamicResource DangerBrush}" FontSize="11.5" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock Text="Choose how to run, then Run. Each request's result appears here as it arrives." Style="{StaticResource Caption}" Margin="22,16" HorizontalAlignment="Left" VerticalAlignment="Top"
+                     Visibility="{Binding Results.Count, Converter={StaticResource EqualsVisibility}, ConverterParameter=0}" />
+        </Grid>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

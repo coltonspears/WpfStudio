@@ -394,7 +394,7 @@ public sealed partial class TestsViewModel : ObservableObject
         }
         TestRunResult result;
         using (var output = new BufferedBuildProgress(_dispatcher, batch => _host.AppendOutput(string.Join(Environment.NewLine, batch.Select(line => line.Text)))))
-            result = await _build.RunTestsAsync(new(target.Path, configuration, target.Filter, debug), step =>
+            result = await _build.RunTestsAsync(new(target.Path, configuration, target.Filter, debug, CoverageFor()), step =>
             {
                 output.Report(new(step.Text, step.IsError));
                 if (step.Finished is { } test)
@@ -408,6 +408,7 @@ public sealed partial class TestsViewModel : ObservableObject
         ShowFinished();
         if (notAttached is not null) throw new InvalidOperationException("The test was not debugged. " + notAttached.Message, notAttached);
         Record(target, result);
+        Collect(target, result);
         return result;
     }
 

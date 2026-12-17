@@ -31,7 +31,8 @@ public sealed class TerminalRenderingTests
                     var startup = Stopwatch.StartNew();
                     session = new ConPtySession(Environment.GetEnvironmentVariable("COMSPEC")!, "/Q", Path.GetTempPath());
                     var first = new TerminalSurface { Session = session }; window.Content = first;
-                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+                    // A guard against a hang, not a time budget: on a loaded CI runner the browser's cold start alone has taken 25 seconds.
+                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(120));
                     WebView2? browser = null;
                     while (!timeout.IsCancellationRequested)
                     {
@@ -96,7 +97,7 @@ public sealed class TerminalRenderingTests
             window.Show(); Dispatcher.Run();
         }) { IsBackground = true, Name = "Terminal renderer integration test" };
         thread.SetApartmentState(ApartmentState.STA); thread.Start();
-        await completion.Task.WaitAsync(TimeSpan.FromSeconds(50));
+        await completion.Task.WaitAsync(TimeSpan.FromSeconds(150));
     }
 
     // Shares this class with the other WebView2 test because the override is process-wide: xunit runs a class's tests one at a time.

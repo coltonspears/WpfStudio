@@ -28,12 +28,14 @@ public sealed partial class WorkspaceEngine
         CodeLensCounts.File known;
         Dictionary<string, CountedReferences> counts;
         HashSet<string> changedNames;
+        Dictionary<string, TimeSpan> outOfBudget;
         long edits;
         lock (_gate)
         {
             known = _codeLensCounts.For(path);
             counts = new(known.Counts, StringComparer.Ordinal);
             changedNames = new(known.ChangedNames, StringComparer.Ordinal);
+            outOfBudget = new(known.OutOfBudget, StringComparer.Ordinal);
             edits = known.Edits;
             if (declarations.Take(CodeLensDeclarations).All(found => IsCounted(found.Symbol, counts, changedNames)) && counts.Count > 0)
                 return new(request.Version, Entries(declarations, counts, document), known.Complete, known.Status);
@@ -56,6 +58,8 @@ public sealed partial class WorkspaceEngine
         var complete = declarations.Length <= CodeLensDeclarations && snapshot.Complete;
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         budget.CancelAfter(CodeLensBudget);
+        long budgetStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+        var exhausted = new Dictionary<string, TimeSpan>(StringComparer.Ordinal);
         int counted = 0;
         // Whether every declaration this pass set out to count was counted. The result can still be incomplete for other reasons,
         // such as a multi-targeted project or more declarations than are counted at all.
@@ -64,6 +68,13 @@ public sealed partial class WorkspaceEngine
         {
             if (IsCounted(symbol, counts, changedNames)) continue;
             if (budget.IsCancellationRequested) { complete = false; countedAll = false; break; }
+            var key = CountKey(symbol);
+            // Searching again with no more time than the last search ran out of ends the same way, a full budget of work later.
+            // An implementation of IDisposable.Dispose is one: its references are every Dispose call in the solution.
+            if (!SearchAgain(outOfBudget.TryGetValue(key, out var ran) ? ran : null, Related(symbol).Any(related => Touched(related, changedNames)),
+                CodeLensBudget - System.Diagnostics.Stopwatch.GetElapsedTime(budgetStarted)))
+            { complete = false; countedAll = false; break; }
+            long searchStarted = System.Diagnostics.Stopwatch.GetTimestamp();
             try
             {
                 int references = 0, xamlReferences = 0;
@@ -78,10 +89,14 @@ public sealed partial class WorkspaceEngine
                     xamlReferences += uses;
                     if (uses > 0 && !SymbolEqualityComparer.Default.Equals(related, symbol)) xamlName = related.Name;
                 }
-                counts[CountKey(symbol)] = new(references, xamlReferences, xamlName);
+                counts[key] = new(references, xamlReferences, xamlName);
                 counted++;
             }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { complete = false; countedAll = false; break; }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                exhausted[key] = System.Diagnostics.Stopwatch.GetElapsedTime(searchStarted);
+                complete = false; countedAll = false; break;
+            }
         }
         EnsureSymbolSnapshotCurrent(snapshot);
         var status = complete ? null : "Some counts are missing: " + string.Join(" ", BoundedWarnings(snapshot.Warnings).DefaultIfEmpty("the analysis budget was reached."));
@@ -89,7 +104,8 @@ public sealed partial class WorkspaceEngine
         {
             if (_codeLensCounts.IsCurrent(path, known))
             {
-                foreach (var (key, count) in counts) known.Counts[key] = count;
+                foreach (var (key, count) in counts) { known.Counts[key] = count; known.OutOfBudget.Remove(key); }
+                foreach (var (key, ran) in exhausted) known.OutOfBudget[key] = ran;
                 // Names touched while this counted may have been missed, so they stay for next time. Cleared once they have been counted,
                 // even when the result is incomplete for another reason: kept, they would have every later pause count them again.
                 if (known.Edits == edits && countedAll) known.ChangedNames.Clear();
@@ -126,6 +142,14 @@ public sealed partial class WorkspaceEngine
         }
         return entries;
     }
+
+    /// <summary>
+    /// Whether to search for a declaration's references that are not counted. One whose last search ran out of the budget after
+    /// <paramref name="ran"/> is searched again once an edit touches its name, as a counted one is, or when over a second more
+    /// than it had remains: with less, it would run out the same way.
+    /// </summary>
+    internal static bool SearchAgain(TimeSpan? ran, bool touched, TimeSpan remaining) =>
+        ran is not { } before || touched || remaining > before + TimeSpan.FromSeconds(1);
 
     private static string CountKey(ISymbol symbol) => symbol.GetDocumentationCommentId() ?? symbol.ToDisplayString();
 

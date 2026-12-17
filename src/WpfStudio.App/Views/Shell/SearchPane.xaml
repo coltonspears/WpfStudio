@@ -13,10 +13,26 @@
   </UserControl.Resources>
   <DockPanel Background="{DynamicResource SurfaceBrush}">
     <DockPanel DockPanel.Dock="Top" Margin="10,4,8,6">
+      <!-- Shows the Replace row, as Ctrl+Shift+H does. -->
+      <ToggleButton DockPanel.Dock="Left" Width="20" Height="26" Margin="-6,0,2,0" IsChecked="{Binding IsReplaceShown}" ToolTip="Replace in files (Ctrl+Shift+H)" AutomationProperties.Name="Show replace">
+        <ToggleButton.Style>
+          <Style TargetType="ToggleButton" BasedOn="{StaticResource IconButton}">
+            <Setter Property="c:Ui.Icon" Value="ChevronRight" />
+            <Style.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter Property="c:Ui.Icon" Value="ChevronDown" />
+              </Trigger>
+            </Style.Triggers>
+          </Style>
+        </ToggleButton.Style>
+      </ToggleButton>
       <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Cancel" Command="{Binding SearchCancelCommand}" />
       <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" c:Ui.Icon="Search" Content="Search" Command="{Binding SearchCommand}" />
+      <!-- The scope and the include and exclude boxes, in a second row shown on demand. -->
+      <ToggleButton DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Filter" Width="26" Height="26" Margin="0,0,6,0" IsChecked="{Binding IsSearchFiltersShown}"
+                    ToolTip="Choose where to search: scope, files to include and files to exclude" AutomationProperties.Name="Where to search" />
       <!-- The same three switches, with the same marks, as Find in the editor. -->
-      <ToggleButton DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="26" Height="26" Margin="0,0,6,0" IsChecked="{Binding SearchUseRegex}" ToolTip="Use a regular expression" AutomationProperties.Name="Use a regular expression">
+      <ToggleButton DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="26" Height="26" Margin="0,0,2,0" IsChecked="{Binding SearchUseRegex}" ToolTip="Use a regular expression" AutomationProperties.Name="Use a regular expression">
         <TextBlock Text=".*" FontSize="12" FontWeight="SemiBold" FontFamily="{StaticResource CodeFont}" />
       </ToggleButton>
       <ToggleButton DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="26" Height="26" IsChecked="{Binding SearchWholeWord}" ToolTip="Match whole words only" AutomationProperties.Name="Match whole words only">
@@ -25,18 +41,116 @@
       <ToggleButton DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="26" Height="26" Margin="4,0,0,0" IsChecked="{Binding SearchMatchCase}" ToolTip="Match case" AutomationProperties.Name="Match case">
         <TextBlock Text="Aa" FontSize="11.5" FontWeight="SemiBold" />
       </ToggleButton>
-      <TextBox x:Name="SearchBox" b:Interaction.FocusWhenTrue="{Binding IsSearchFocusRequested}" Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="Find text in workspace files" ToolTip="Find text across source files (Enter)">
-        <TextBox.InputBindings>
+      <!-- Editable, with this workspace's earlier queries in its list, most recent first. -->
+      <Grid>
+        <ComboBox x:Name="SearchBox" IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding SearchHistory}" b:Interaction.FocusWhenTrue="{Binding IsSearchFocusRequested}"
+                Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}" ToolTip="Find text across source files (Enter). The list holds earlier searches." AutomationProperties.Name="Find text in workspace files">
+        <ComboBox.InputBindings>
           <KeyBinding Key="Enter" Command="{Binding SearchCommand}" />
+        </ComboBox.InputBindings>
+      </ComboBox>
+        <TextBlock Text="Find text in workspace files" Margin="9,0,28,0" VerticalAlignment="Center" Foreground="{DynamicResource SubtleBrush}" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"
+                   Visibility="{Binding SearchQuery, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+      </Grid>
+    </DockPanel>
+    <!-- Replace: every change is shown in the change review before anything is written. -->
+    <DockPanel DockPanel.Dock="Top" Margin="24,0,8,6" Visibility="{Binding IsReplaceShown, Converter={StaticResource BooleanToVisibility}}">
+      <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" c:Ui.Icon="Swap" Content="Replace all…" Command="{Binding ReplaceAllCommand}"
+              ToolTip="Review every replacement in the listed matches, then apply them (Ctrl+Alt+Enter)" />
+      <ToggleButton DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="26" Height="26" Margin="0,0,6,0" IsChecked="{Binding ReplacePreserveCase}"
+                    ToolTip="Preserve case: a match in capitals, lower case or with a capital first letter gets the new text in the same case" AutomationProperties.Name="Preserve case">
+        <TextBlock Text="AB" FontSize="11" FontWeight="SemiBold" />
+      </ToggleButton>
+      <TextBox Text="{Binding ReplaceText, UpdateSourceTrigger=PropertyChanged}" b:Interaction.FocusWhenTrue="{Binding IsReplaceFocusRequested}"
+               c:Ui.Placeholder="Replace with ($1 or ${name} for a group, with a regular expression)" AutomationProperties.Name="Replace with"
+               ToolTip="The text that replaces each match. With a regular expression, $1 or ${name} put in a group of the match, and $$ a dollar sign.">
+        <TextBox.InputBindings>
+          <KeyBinding Key="Enter" Modifiers="Control+Alt" Command="{Binding ReplaceAllCommand}" />
         </TextBox.InputBindings>
       </TextBox>
     </DockPanel>
+    <Grid DockPanel.Dock="Top" Margin="10,0,8,6" Visibility="{Binding IsSearchFiltersShown, Converter={StaticResource BooleanToVisibility}}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <ComboBox Width="150" ItemsSource="{Binding SearchScopes}" SelectedValuePath="Scope" SelectedValue="{Binding SearchScope}" AutomationProperties.Name="Where to search"
+                ToolTip="Search the whole workspace, the project or folder of the file in front, or the open files">
+        <ComboBox.ItemTemplate>
+          <DataTemplate>
+            <TextBlock Text="{Binding Label}" ToolTip="{Binding Detail}" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <Grid Grid.Column="1" Margin="6,0,0,0">
+        <ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding SearchIncludeChoices}" Text="{Binding SearchInclude, UpdateSourceTrigger=PropertyChanged}"
+                  AutomationProperties.Name="Files to include" ToolTip="Files to include, such as *.xaml, ViewModels/** (commas between). Empty searches the usual source files.">
+          <ComboBox.InputBindings>
+            <KeyBinding Key="Enter" Command="{Binding SearchCommand}" />
+          </ComboBox.InputBindings>
+        </ComboBox>
+        <TextBlock Text="Files to include" Margin="9,0,28,0" VerticalAlignment="Center" Foreground="{DynamicResource SubtleBrush}" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"
+                   Visibility="{Binding SearchInclude, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+      </Grid>
+      <Grid Grid.Column="2" Margin="6,0,0,0">
+        <ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding SearchExcludeChoices}" Text="{Binding SearchExclude, UpdateSourceTrigger=PropertyChanged}"
+                  AutomationProperties.Name="Files to exclude" ToolTip="Files to leave out, such as **/Generated/** (commas between). bin and obj are never searched.">
+          <ComboBox.InputBindings>
+            <KeyBinding Key="Enter" Command="{Binding SearchCommand}" />
+          </ComboBox.InputBindings>
+        </ComboBox>
+        <TextBlock Text="Files to exclude" Margin="9,0,28,0" VerticalAlignment="Center" Foreground="{DynamicResource SubtleBrush}" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"
+                   Visibility="{Binding SearchExclude, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+      </Grid>
+    </Grid>
+    <!-- A walk through callers: each list taken so far, the current one last; a click goes back to an earlier one. -->
+    <ItemsControl DockPanel.Dock="Top" Margin="8,0,10,4" ItemsSource="{Binding CallChain}" Visibility="{Binding HasCallChain, Converter={StaticResource BooleanToVisibility}}"
+                  AutomationProperties.Name="Call chain" Focusable="False">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <WrapPanel />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <StackPanel Orientation="Horizontal">
+            <c:Glyph x:Name="Sep" Kind="ChevronRight" Width="11" Height="11" Foreground="{DynamicResource SubtleBrush}" VerticalAlignment="Center" />
+            <Button x:Name="Crumb" Style="{StaticResource QuietButton}" Padding="4,1" Content="{Binding Label}" Foreground="{DynamicResource MutedBrush}" FontSize="11.5"
+                    Command="{Binding DataContext.BackToCallStepCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" ToolTip="{Binding Title}" />
+          </StackPanel>
+          <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+              <Setter TargetName="Crumb" Property="Foreground" Value="{DynamicResource TextBrush}" />
+              <Setter TargetName="Crumb" Property="FontWeight" Value="SemiBold" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding RelativeSource={RelativeSource PreviousData}}" Value="{x:Null}">
+              <Setter TargetName="Sep" Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+          </DataTemplate.Triggers>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
     <!-- What the list below is: a search's matches, a symbol's references, a type's implementations. -->
     <TextBlock DockPanel.Dock="Top" Text="{Binding SearchResultsTitle}" Margin="12,0,10,6" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"
                ToolTip="{Binding SearchResultsTitle}" Visibility="{Binding SearchResultsTitle, Converter={StaticResource Presence}}" />
     <ListBox ItemsSource="{Binding Source={StaticResource ResultsByFile}}" SelectedItem="{Binding SelectedSearchResult}" b:Interaction.ActivateCommand="{Binding NavigateSearchCommand}"
              HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Search results">
+      <ListBox.ContextMenu>
+        <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+          <MenuItem Header="Replace on this line" c:Ui.Icon="Swap" Command="{Binding ReplaceLineCommand}" CommandParameter="{Binding SelectedSearchResult}" />
+          <MenuItem Header="Replace in this file" Command="{Binding ReplaceInFileCommand}" CommandParameter="{Binding SelectedSearchResult}" />
+          <Separator Visibility="{Binding HasCallChain, Converter={StaticResource BooleanToVisibility}}" />
+          <MenuItem Header="Find callers of this member" Command="{Binding FindCallersOfRowCommand}" CommandParameter="{Binding SelectedSearchResult}" InputGestureText="Ctrl+Alt+H"
+                    Visibility="{Binding HasCallChain, Converter={StaticResource BooleanToVisibility}}" />
+          <MenuItem Header="Find calls from this member" Command="{Binding FindCallsFromRowCommand}" CommandParameter="{Binding SelectedSearchResult}"
+                    Visibility="{Binding HasCallChain, Converter={StaticResource BooleanToVisibility}}" />
+        </ContextMenu>
+      </ListBox.ContextMenu>
+      <ListBox.InputBindings>
+        <KeyBinding Key="H" Modifiers="Control+Alt" Command="{Binding FindCallersOfRowCommand}" CommandParameter="{Binding SelectedSearchResult}" />
+      </ListBox.InputBindings>
       <ListBox.GroupStyle>
         <GroupStyle>
           <GroupStyle.HeaderTemplate>
@@ -61,11 +175,25 @@
               <ColumnDefinition Width="46" />
               <ColumnDefinition Width="*" />
               <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock Text="{Binding Line}" HorizontalAlignment="Right" Margin="0,0,12,0" VerticalAlignment="Center" FontFamily="{StaticResource CodeFont}" FontSize="11.5" Foreground="{DynamicResource SubtleBrush}" />
             <c:MatchTextBlock Grid.Column="1" Line="{Binding Text}" MatchStart="{Binding MatchStart}" MatchLength="{Binding MatchLength}" ToolTip="{Binding Text}" TextTrimming="CharacterEllipsis" FontFamily="{StaticResource CodeFont}" VerticalAlignment="Center" />
             <TextBlock Grid.Column="2" Text="{Binding ProjectName}" Margin="12,0,2,0" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource SubtleBrush}" />
+            <!-- With the Replace row open, a pointed-at row offers to replace its line. -->
+            <Button x:Name="ReplaceLine" Grid.Column="3" Style="{StaticResource IconButton}" c:Ui.Icon="Swap" Width="22" Height="20" Margin="4,0,2,0" Visibility="Collapsed"
+                    Command="{Binding DataContext.ReplaceLineCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"
+                    ToolTip="Replace on this line" AutomationProperties.Name="Replace on this line" />
           </Grid>
+          <DataTemplate.Triggers>
+            <MultiDataTrigger>
+              <MultiDataTrigger.Conditions>
+                <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                <Condition Binding="{Binding DataContext.IsReplaceShown, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True" />
+              </MultiDataTrigger.Conditions>
+              <Setter TargetName="ReplaceLine" Property="Visibility" Value="Visible" />
+            </MultiDataTrigger>
+          </DataTemplate.Triggers>
         </DataTemplate>
       </ListBox.ItemTemplate>
     </ListBox>
