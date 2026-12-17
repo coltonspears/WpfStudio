@@ -32,7 +32,11 @@ public sealed class SvgImportTests
             "<line x1='0' y1='49' x2='100' y2='49' stroke='red'/><polyline points='0,0 50,10 100,0' fill='none' stroke='blue' transform='skewX(10)'/>" +
             "<rect x='5' y='5' width='10' height='10' rx='2' ry='4' fill='none' stroke='green' stroke-width='2' clip-path='url(#c)'/></svg>",
         "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill-rule='evenodd' d='M8 0a8 8 0 100 16A8 8 0 008 0zm0 3a5 5 0 110 10A5 5 0 018 3z'/></svg>",
-        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M3 3h18v2H3z'/><path d='M3 9h18v2H3z' transform='rotate(10 12 10)'/><circle cx='12' cy='18' r='3' transform='scale(1 .8)'/></svg>",
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M3 3h18v2H3z'/><path d='M3 9h18v2H3z' transform='rotate(10 12 10)'/><circle cx='12' cy='22' r='2' transform='scale(1 .8)'/></svg>",
+        // Clip children that overlap and differ in rule are written as a union of CombinedGeometry.
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><clipPath id='u' clip-rule='evenodd'><rect width='12' height='12'/><rect x='6' y='6' width='12' height='12'/>" +
+            "<circle cx='18' cy='18' r='4' clip-rule='nonzero'/></clipPath><g clip-path='url(#u)'><rect width='24' height='24' fill='teal'/></g>" +
+            "<rect x='1' y='1' width='22' height='22' fill='none' stroke='red' clip-path='url(#u)'/></svg>",
     ];
 
     [Fact]
@@ -254,6 +258,48 @@ public sealed class SvgImportTests
 
             model.CopyCommand.Execute(null);
             Assert.Equal(model.Xaml, clipboard.Copied.Single());
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    });
+
+    [Fact]
+    public Task NothingIsSavedCopiedOrInsertedUntilAChangedFormHasConverted() => OnDispatcherAsync(async () =>
+    {
+        var (model, host, files, clipboard) = Create();
+        var folder = Path.Combine(Path.GetTempPath(), "svg import " + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            model.Source = Triangle;
+            model.SelectedOutput = model.Outputs.Single(choice => choice.Kind == SvgImportOutput.Viewbox);
+            await model.LastConversion;
+            Assert.StartsWith("<Viewbox>", model.Xaml, StringComparison.Ordinal);
+            Assert.False(model.SaveAsDictionaryCommand.CanExecute(null));
+
+            // The conversion of the new form finishes on this thread, so until it is awaited the old Viewbox is still shown.
+            model.SelectedOutput = model.Outputs.Single(choice => choice.Kind == SvgImportOutput.DrawingImage);
+            model.ResourceKey = "Triangle";
+            Assert.True(model.IsConverting);
+            Assert.StartsWith("<Viewbox>", model.Xaml, StringComparison.Ordinal);
+            Assert.False(model.SaveAsDictionaryCommand.CanExecute(null));
+            Assert.False(model.CopyCommand.CanExecute(null));
+            Assert.False(model.InsertAtCaretCommand.CanExecute(null));
+            await model.SaveAsDictionaryCommand.ExecuteAsync(null);
+            model.CopyCommand.Execute(null);
+            Assert.Empty(files.SuggestedNames);
+            Assert.Empty(clipboard.Copied);
+
+            await model.LastConversion;
+            Assert.False(model.IsConverting);
+            Assert.True(model.SaveAsDictionaryCommand.CanExecute(null));
+            var target = Path.Combine(folder, "Triangle.xaml");
+            files.SavePaths.Enqueue(target);
+            await model.SaveAsDictionaryCommand.ExecuteAsync(null);
+            Assert.Equal("Triangle.xaml", files.SuggestedNames.Single());
+            var resource = XElement.Parse(await File.ReadAllTextAsync(target)).Elements().Single();
+            Assert.Equal("DrawingImage", resource.Name.LocalName);
+            Assert.Equal("Triangle", (string?)resource.Attribute(XName.Get("Key", SvgImportConverter.XamlNamespace)));
+            Assert.Equal([target], host.Opened);
         }
         finally { Directory.Delete(folder, recursive: true); }
     });

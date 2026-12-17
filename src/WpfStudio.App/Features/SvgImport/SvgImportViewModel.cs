@@ -181,7 +181,9 @@ public sealed partial class SvgImportViewModel : ObservableObject
     [ObservableProperty] public partial string Summary { get; private set; } = "";
     [ObservableProperty] public partial string Notes { get; private set; } = "";
     [ObservableProperty] public partial string? Error { get; private set; }
-    [ObservableProperty] public partial bool IsConverting { get; private set; }
+    /// <summary>True from a change of the source or an option until its conversion lands; the result is stale meanwhile.</summary>
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(InsertAtCaretCommand), nameof(CopyCommand), nameof(SaveAsDictionaryCommand))]
+    public partial bool IsConverting { get; private set; }
     /// <summary>The output form the current <see cref="Xaml"/> was written in, for the preview.</summary>
     [ObservableProperty] public partial SvgImportOutput XamlOutput { get; private set; }
 
@@ -216,7 +218,7 @@ public sealed partial class SvgImportViewModel : ObservableObject
             }, token);
             if (!ReferenceEquals(_conversion, cancellation)) return; // a newer change owns the result
             _read = read;
-            Apply(read, conversion, settings.Output);
+            Apply(read, conversion, settings);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex)
@@ -238,8 +240,10 @@ public sealed partial class SvgImportViewModel : ObservableObject
         catch (InvalidDataException ex) { return new(source, null, ex.Message); }
     }
 
-    private void Apply(SvgImportRead read, SvgImportConversion? conversion, SvgImportOutput output)
+    private void Apply(SvgImportRead read, SvgImportConversion? conversion, SvgImportSettings settings)
     {
+        var output = settings.Output;
+        _xamlKey = settings.ResourceKey;
         var pathData = Outputs.First(choice => choice.Kind == SvgImportOutput.PathData);
         if (read.Picture is { } picture)
         {
@@ -263,13 +267,13 @@ public sealed partial class SvgImportViewModel : ObservableObject
     private EditorViewModel? Target => _host.ActiveDocument is { IsXaml: true, IsReadOnly: false } editor ? editor : null;
     public string InsertTarget => Target is { } editor ? "Insert into " + Path.GetFileName(editor.State.Path) + " at the caret" : "Open a XAML file to insert at its caret";
 
-    private bool CanInsert() => Target is not null && Xaml.Length > 0;
+    private bool CanInsert() => Target is not null && HasXaml();
 
     /// <summary>Inserts the XAML at the caret (over the selection) as one undo step, each line indented like the caret's line.</summary>
     [RelayCommand(CanExecute = nameof(CanInsert))]
     private void InsertAtCaret()
     {
-        if (Target is not { } editor || Xaml.Length == 0) return;
+        if (Target is not { } editor || !HasXaml()) return;
         var content = editor.State.Content;
         int start = Math.Clamp(editor.SelectionLength > 0 ? editor.SelectionStart : editor.State.CaretOffset, 0, content.Length);
         int length = editor.SelectionLength > 0 ? Math.Clamp(editor.SelectionLength, 0, content.Length - start) : 0;
@@ -280,13 +284,24 @@ public sealed partial class SvgImportViewModel : ObservableObject
         _host.ShowStatus("Inserted the imported SVG into " + Path.GetFileName(editor.State.Path));
     }
 
-    private bool HasXaml() => Xaml.Length > 0;
+    /// <summary>
+    /// True when there is a result and it was written from the source and options on screen: while a change is converting,
+    /// the XAML shown is the previous form or key, which must not be inserted, copied or saved as the new one.
+    /// </summary>
+    private bool HasXaml() => Xaml.Length > 0 && !IsConverting;
 
     [RelayCommand(CanExecute = nameof(HasXaml))]
-    private void Copy() =>
+    private void Copy()
+    {
+        if (!HasXaml()) return;
         _host.ShowStatus(_clipboard.TrySetText(Xaml) ? "Copied the XAML" : "The clipboard is in use by another application. Try again.");
+    }
 
-    private bool CanSave() => Xaml.Length > 0 && SelectedOutput.Kind != SvgImportOutput.Viewbox;
+    /// <summary>The resource key the current <see cref="Xaml"/> was written with.</summary>
+    private string _xamlKey = "";
+
+    // The form of the result, not the one chosen: the two differ until a change of form has converted.
+    private bool CanSave() => HasXaml() && XamlOutput != SvgImportOutput.Viewbox;
     /// <summary>What saving writes, for the button's tooltip.</summary>
     public string SaveHint => "A new .xaml file with a ResourceDictionary holding the resource. A Viewbox goes in a layout, so it is not offered for that form.";
 
@@ -296,7 +311,7 @@ public sealed partial class SvgImportViewModel : ObservableObject
     {
         if (!CanSave()) return;
         var xaml = Xaml;
-        var path = await _files.SaveFileAsync("Save as resource dictionary", "XAML files|*.xaml", ResourceKey + ".xaml");
+        var path = await _files.SaveFileAsync("Save as resource dictionary", "XAML files|*.xaml", _xamlKey + ".xaml");
         if (path is null) return;
         try { await AtomicFile.WriteAsync(path, Encoding.UTF8.GetBytes(SvgImportConverter.ResourceDictionary(xaml))); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
