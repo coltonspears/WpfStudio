@@ -16,6 +16,7 @@ public sealed partial class ShellViewModel
 {
     private const string MemberRefactoringStale = "The document changed while the refactoring was computed. Request it again.";
     private ChangeSignatureFormViewModel? _changeSignatureForm;
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<EditorViewModel, EditorViewModel> _memberRefactoringEditors = new();
 
     /// <summary>The change signature overlay's form, made when it is first opened.</summary>
     public ChangeSignatureFormViewModel ChangeSignatureForm => _changeSignatureForm ??= new(SubmitChangeSignatureAsync);
@@ -139,11 +140,18 @@ public sealed partial class ShellViewModel
         }
     }
 
-    /// <summary>The editor's Refactor menu asks for these through its own command; they run on the editor it was opened on.</summary>
-    private void AttachMemberRefactorings(EditorViewModel editor) =>
+    /// <summary>
+    /// The editor's Refactor menu asks for these through its own command; they run on the editor it was opened on. Moving a tab
+    /// reports the editor as added again, so each editor is attached once.
+    /// </summary>
+    private void AttachMemberRefactorings(EditorViewModel editor)
+    {
+        if (_memberRefactoringEditors.TryGetValue(editor, out _)) return;
+        _memberRefactoringEditors.Add(editor, editor);
         editor.MemberRefactoringRequested += kind =>
         {
             ActiveDocument = editor;
             MemberRefactoringCommand.ExecuteAsync(kind).Forget(ReportBackgroundFault);
         };
+    }
 }
