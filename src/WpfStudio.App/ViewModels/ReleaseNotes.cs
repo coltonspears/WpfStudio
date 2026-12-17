@@ -102,6 +102,12 @@ public static class ReleaseNoteCatalog
             "Ctrl+F2 bookmarks a line, F8 and Shift+F8 go to the next and previous bookmark, and the Task List has a Bookmarks tab. Bookmarks follow edits and are kept with the workspace.",
             "Ctrl+Alt+H lists the calls to the C# method, property, constructor or event at the caret, including calls through interfaces and base classes. From a call, the same key goes one caller further up, and a trail above the list leads back.",
         ]),
+        new("Unreleased", "Sticky scroll",
+        [
+            "While you scroll a C# or XAML file, the lines that open the namespace, type, member and blocks, or the XAML elements, around the top of the editor stay pinned above the text. Click one to go to it.",
+            "The end of a block pushes its pinned line up and out. At most five lines are pinned, the innermost kept; choose 1 to 10 in Settings > Text editor, or turn it off with View > Sticky scroll.",
+            "The XAML path above the editor names elements by x:Name, as DataGrid#Items, or by their Header, Content, Text or x:Key, as TabItem[Header=Build].",
+        ]),
         new("Unreleased", "Performance profiler, and tools for coding agents",
         [
             "Tools > Performance profiler records a running .NET application, or starts one to capture its startup, and shows where the time went. The process is not paused, and recordings are standard .nettrace files.",

@@ -57,7 +57,8 @@ public sealed partial class StickyScrollPreferences : ObservableObject
     private async Task LoadAsync()
     {
         if (_store is not { } store || _dispatcher is not { } dispatcher) return;
-        var settings = await store.LoadAsync().ConfigureAwait(false);
+        // Read on the thread pool: the shell asks for this while the window is being built.
+        var settings = await Task.Run(() => store.LoadAsync()).ConfigureAwait(false);
         await dispatcher.InvokeAsync(() =>
         {
             if (_changed) return; // Changed before the file was read: the change wins, and is saved.
