@@ -396,7 +396,7 @@ internal sealed partial class XamlCleanupAnalyzer
             }
             // From a dictionary file, or from content loaded later, the lookup continues wherever that markup ends up at run time.
             if (!foundInApplication || reference.Document.IsDictionaryFile || reference.IsDeferred) _usedEverywhere.Add(reference.Key);
-            if (!foundInApplication) ReportFailure(reference, local, uncertain);
+            ReportFailure(reference, local, uncertain, foundInApplication);
         }
     }
 

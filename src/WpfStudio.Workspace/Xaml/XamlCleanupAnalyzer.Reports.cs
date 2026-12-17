@@ -7,6 +7,8 @@ namespace WpfStudio.Workspace.Xaml;
 internal sealed partial class XamlCleanupAnalyzer
 {
     private readonly HashSet<XamlCleanupDocument> _unmerged = [];
+    /// <summary>Dictionaries no Source resolves to but something names, such as theme files code swaps in.</summary>
+    private readonly HashSet<XamlCleanupDocument> _loadedByName = [];
     private Dictionary<XamlCleanupDocument, List<(XamlCleanupDictionary Scope, int Index)>>? _mergedInto;
 
     // ------------------------------------------------------------------ Will fail at run time
@@ -16,8 +18,10 @@ internal sealed partial class XamlCleanupAnalyzer
     /// stops at a forward reference or a later merge without saying anything, so the cases reported here are new. Uses whose
     /// lookup passes through something this analysis cannot read are not reported at all.
     /// </summary>
-    private void ReportFailure(XamlCleanupReference reference, Search local, bool uncertain)
+    private void ReportFailure(XamlCleanupReference reference, Search local, bool uncertain, bool foundInApplication)
     {
+        // The application's resources serve a merged dictionary's lookup only once the dictionary is part of them.
+        if (foundInApplication && !reference.Document.IsDictionaryFile) return;
         var document = reference.Document;
         if (!document.WellFormed || XamlSchemaService.IgnoredElement(reference.Element) || local.Uncertain) return;
         var key = reference.Key;
@@ -27,6 +31,7 @@ internal sealed partial class XamlCleanupAnalyzer
         const string fix = "Move the declaration above this use, or use DynamicResource.";
         if (local.Forward.Count > 0)
         {
+            if (foundInApplication) return;
             if (declared != local.Forward.Distinct().Count()) return;
             var first = local.Forward.OrderBy(declaration => declaration.Element.Start).First();
             int line = document.Position(first.Element.Start).Line;
@@ -47,7 +52,7 @@ internal sealed partial class XamlCleanupAnalyzer
                 $"Merge {FileName(later.Declaring)} before {FileName(document)}, or use DynamicResource.", related: later.Declaring, relatedOffset: later.Offset);
             return;
         }
-        if (declared == 0 && !uncertain && !_unresolvedSourceAnywhere)
+        if (declared == 0 && !foundInApplication && !uncertain && !_unresolvedSourceAnywhere)
             Add(document, XamlCleanupKinds.WillFail, Likely, key, reference.Position, reference.Length,
                 WithLimits($"No XAML in this solution declares '{Short(key)}'. A theme or library outside the solution, or code, could still add it."),
                 "Declare the resource where this file can reach it, or correct the key.");
@@ -96,7 +101,7 @@ internal sealed partial class XamlCleanupAnalyzer
             if (_sourceTargets.Contains(document) || document.Root!.Attribute(Language, "Class") is not null) continue;
             var name = FileName(document);
             bool namesItself = document.Elements.SelectMany(element => element.Attributes).Any(attribute => FileWords(attribute.Value.Text).Contains(name, StringComparer.OrdinalIgnoreCase));
-            if (_fileWords.GetValueOrDefault(name) > (namesItself ? 1 : 0) || _input.CSharp.MentionsFile(name)) continue;
+            if (_fileWords.GetValueOrDefault(name) > (namesItself ? 1 : 0) || _input.CSharp.MentionsFile(name)) { _loadedByName.Add(document); continue; }
             _unmerged.Add(document);
             var root = document.Root!;
             Add(document, XamlCleanupKinds.UnmergedDictionary, Likely, name, root.NameStart, root.NameLength,
@@ -118,6 +123,7 @@ internal sealed partial class XamlCleanupAnalyzer
                     var reasons = new List<string>();
                     if (outside) reasons.Add("its library is referenced by no project in this solution, so it may be used by consumers outside it");
                     if (document.IsTheme) reasons.Add("controls can look theme resources up by key from code this analysis cannot see");
+                    if (_loadedByName.Contains(document)) reasons.Add($"{FileName(document)} is loaded by a path this analysis does not follow");
                     if (_incomplete is not null) reasons.Add(_incomplete);
                     var type = declaration.Element.LocalName;
                     var reason = $"Nothing uses this {type}: no StaticResource or DynamicResource in the solution's XAML reaches it, and no C# names '{Short(declaration.Key)}'.";
@@ -166,9 +172,10 @@ internal sealed partial class XamlCleanupAnalyzer
     private void ReportDuplicates()
     {
         var roots = _documents.Where(document => document.WellFormed).SelectMany(document => document.Dictionaries.Values).Distinct()
-            .Where(dictionary => !dictionary.IsMergedChild && dictionary.Source is null).ToArray();
+            .Where(dictionary => !dictionary.IsMergedChild).ToArray();
+        // Where lookups start: a merged file is entered through the dictionaries that merge it, not on its own.
         var reachers = new Dictionary<XamlCleanupDeclaration, List<XamlCleanupDictionary>>();
-        foreach (var root in roots)
+        foreach (var root in roots.Where(root => !(ReferenceEquals(root, root.Document.RootDictionary) && _sourceTargets.Contains(root.Document))))
             foreach (var declaration in Flatten(root).Declarations.Distinct())
                 (reachers.TryGetValue(declaration, out var list) ? list : reachers[declaration] = []).Add(root);
         var reported = new HashSet<XamlCleanupDeclaration>();
@@ -189,8 +196,10 @@ internal sealed partial class XamlCleanupAnalyzer
                     if (!loser.Document.WellFormed || !reported.Add(loser)) continue;
                     bool identical = Normal(loser) == Normal(winner);
                     // Removing the hidden copy is only safe when every dictionary that can see it also sees an identical one.
-                    bool removable = identical && reachers.GetValueOrDefault(loser, []).All(scope => Flatten(scope).Declarations
-                        .Any(other => !ReferenceEquals(other, loser) && other.Key == loser.Key && Normal(other) == Normal(loser)));
+                    // Its own file's lookups find it first, so a use there also keeps it.
+                    bool removable = identical && !_references.Any(reference => ReferenceEquals(reference.Document, loser.Document) && reference.Key == loser.Key)
+                        && reachers.GetValueOrDefault(loser, []).All(scope => Flatten(scope).Declarations
+                            .Any(other => !ReferenceEquals(other, loser) && other.Key == loser.Key && Normal(other) == Normal(loser)));
                     var where = winner.Document.Position(winner.Element.Start).Line;
                     var reason = $"'{Short(loser.Key)}' is also declared in {FileName(winner.Document)} at line {where}; in {root.Describe()} that one wins, so this one is hidden there.";
                     if (identical) reason += " Identical: one can go.";
