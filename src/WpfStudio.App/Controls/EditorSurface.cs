@@ -103,6 +103,7 @@ public sealed partial class EditorSurface : TextEditor
         MouseHoverStopped += _hover.OnMouseHoverStopped;
         PreviewMouseWheel += (_, _) => _hover.Cancel();
         ContextMenuOpening += (_, _) => { if (ViewModel is { } vm) vm.RefreshQuickFixesAsync(CaretOffset).Forget(vm.ReportFault); };
+        InitializeStickyScroll();
     }
     public EditorViewModel? ViewModel { get => (EditorViewModel?)GetValue(ViewModelProperty); set => SetValue(ViewModelProperty, value); }
     /// <summary>The model this control is attached to. It differs from <see cref="ViewModel"/> while a change of tab is under way.</summary>
