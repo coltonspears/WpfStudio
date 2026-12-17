@@ -47,7 +47,8 @@ public sealed partial class DebugVisualiserTableViewModel(DebugVisualiserCollect
             if (reader.Unsupported is { } reason) { Unsupported = reason; return; }
             var page = await reader.ReadPageAsync(cancellation);
             if (cancellation.IsCancellationRequested) return;
-            if (Columns.Count == 0) Columns = DebugVisualiserTable.Columns(page, reader.IsDictionary);
+            // A page of only removed slots says nothing about the items' members: take the columns from the first page with items.
+            if (Columns.Count == 0 && (page.Count > 0 || !reader.HasMore)) Columns = DebugVisualiserTable.Columns(page, reader.IsDictionary);
             foreach (var item in page) loaded.Add(DebugVisualiserTable.Row(item, Columns));
             Notice = "";
         }

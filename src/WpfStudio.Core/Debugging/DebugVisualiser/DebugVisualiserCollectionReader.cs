@@ -78,6 +78,8 @@ public sealed class DebugVisualiserCollectionReader(IDebugVisualiserSource sourc
                 layout = Layout.Entries; store = entries.Reference;
                 limit = IntOf(children, "_count", "count") ?? ArrayLength(entries.Value) ?? -1;
                 Count = count ?? (limit >= 0 ? limit - (IntOf(children, "_freeCount", "freeCount") ?? 0) : null);
+                // Known before any page is read: the table fixes its columns from the first page, which may be all removed slots.
+                IsDictionary = await HasKeysAsync(entries, cancellationToken);
                 opened = true; finished = limit == 0 || Count == 0;
                 return;
             }
@@ -164,10 +166,22 @@ public sealed class DebugVisualiserCollectionReader(IDebugVisualiserSource sourc
             var key = Find(parts, ["key", "Key"]);
             var value = Find(parts, ["value", "Value"]);
             if (value is null) continue;
-            if (key is not null) IsDictionary = true;
-            items.Add(new(Loaded + items.Count, value, key, []));
+            // A set's items are objects as often as a list's; a dictionary's table has only Key and Value.
+            var members = IsDictionary || value.IsPrimitive ? [] : await source.ReadChildrenAsync(value.Reference, 0, MemberLimit, cancellationToken);
+            items.Add(new(Loaded + items.Count, value, key, members));
         }
         return items;
+    }
+
+    /// <summary>
+    /// Whether the slots hold keys: every slot has the key field, used or removed, so the first one tells. With no slot
+    /// to read, the array's type does.
+    /// </summary>
+    private async Task<bool> HasKeysAsync(DebugVisualiserValue entries, CancellationToken cancellationToken)
+    {
+        if (await source.ReadChildrenAsync(entries.Reference, 0, 1, cancellationToken) is [{ Reference: > 0 } slot])
+            return Find(await source.ReadChildrenAsync(slot.Reference, 0, 8, cancellationToken), ["key", "Key"]) is not null;
+        return entries.Type.Contains("Dictionary<", StringComparison.Ordinal);
     }
 
     /// <summary>Reads the members of each item that is an object, one request each; strings, numbers and nulls have none.</summary>

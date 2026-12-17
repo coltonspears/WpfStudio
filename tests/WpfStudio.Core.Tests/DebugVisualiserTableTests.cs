@@ -82,7 +82,7 @@ public sealed class DebugVisualiserTableTests
         Assert.Empty(page[2].Members);
         var columns = DebugVisualiserTable.Columns(page, reader.IsDictionary);
         // Index, then Value because one item is null, then the public members in the order the debugger gave them.
-        Assert.Equal(["Index", "Value", "Id", "Customer", "Total", "Lines"], columns);
+        Assert.Equal(["#", "Value", "Id", "Customer", "Total", "Lines"], columns);
         var rows = page.Select(item => DebugVisualiserTable.Row(item, columns)).ToArray();
         Assert.Equal(["0", "{Shop.Order}", "1", "Ann", "9.5", ""], rows[0].Cells.Select(cell => cell.Text));
         Assert.Equal(["1", "{Shop.Order}", "2", "Bob \"B\"", "12", "{System.Collections.Generic.List<Shop.Line>}"], rows[1].Cells.Select(cell => cell.Text));
@@ -105,7 +105,7 @@ public sealed class DebugVisualiserTableTests
 
         var page = await reader.ReadPageAsync(CancellationToken.None);
         var columns = DebugVisualiserTable.Columns(page, false);
-        Assert.Equal(["Index", "Value"], columns);
+        Assert.Equal(["#", "Value"], columns);
         Assert.Equal(["a", "b\nc"], page.Select(item => DebugVisualiserTable.Row(item, columns).Cells[1].Text));
         Assert.Equal("b c", DebugVisualiserTable.Row(page[1], columns).Cells[1].Display);
         Assert.Equal(2, reader.Count);
@@ -162,8 +162,63 @@ public sealed class DebugVisualiserTableTests
 
         var page = await reader.ReadPageAsync(CancellationToken.None);
         Assert.False(reader.IsDictionary);
-        Assert.Equal(["Index", "Value"], DebugVisualiserTable.Columns(page, false));
-        Assert.Equal("x", DebugVisualiserTable.Row(Assert.Single(page), ["Index", "Value"]).Cells[1].Text);
+        Assert.Equal(["#", "Value"], DebugVisualiserTable.Columns(page, false));
+        Assert.Equal("x", DebugVisualiserTable.Row(Assert.Single(page), ["#", "Value"]).Cells[1].Text);
+    }
+
+    [Fact]
+    public async Task ADictionaryWhoseFirstHundredSlotsWereRemovedIsStillReadAsKeysAndValues()
+    {
+        var source = new FakeSource();
+        var slots = Enumerable.Range(0, 100).Select(i => source.Add($"[{i}]", "Entry", Value("next", (-3 - i - 1).ToString(System.Globalization.CultureInfo.InvariantCulture), "int"), Value("key", "null", "string"), Value("value", "0", "int")))
+            .Append(source.Add("[100]", "Entry", Value("next", "-1", "int"), Value("key", "\"kept\"", "string"), Value("value", "7", "int"))).ToArray();
+        var entries = source.Add("_entries", "System.Collections.Generic.Dictionary<string, int>.Entry[]", slots);
+        var dictionary = source.Add("map", "System.Collections.Generic.Dictionary<string, int>",
+            entries with { Value = "{System.Collections.Generic.Dictionary<string, int>.Entry[101]}" }, Value("_count", "101", "int"), Value("_freeCount", "100", "int"), Value("Count", "1", "int"));
+        var reader = new DebugVisualiserCollectionReader(source, dictionary);
+
+        // The first page is all removed slots, yet the table it fixes the columns from must be a dictionary's.
+        Assert.Empty(await reader.ReadPageAsync(CancellationToken.None));
+        Assert.True(reader.IsDictionary);
+        var columns = DebugVisualiserTable.Columns([], reader.IsDictionary);
+        Assert.Equal(["Key", "Value"], columns);
+        var kept = Assert.Single(await reader.ReadPageAsync(CancellationToken.None));
+        Assert.Equal(["kept", "7"], DebugVisualiserTable.Row(kept, columns).Cells.Select(cell => cell.Text));
+    }
+
+    [Fact]
+    public async Task AHashSetOfObjectsShowsTheirMembers()
+    {
+        var source = new FakeSource();
+        var order = source.Add("Value", "Shop.Order", Value("Id", "4", "int"), Value("Customer", "\"Ann\"", "string"));
+        var entry = source.Add("[0]", "Entry", Value("HashCode", "5", "int"), Value("Next", "-1", "int"), order with { Value = "{Shop.Order}" });
+        var entries = source.Add("_entries", "System.Collections.Generic.HashSet<Shop.Order>.Entry[]", entry);
+        var set = source.Add("orders", "System.Collections.Generic.HashSet<Shop.Order>", entries with { Value = "{…Entry[1]}" }, Value("_count", "1", "int"));
+        var reader = new DebugVisualiserCollectionReader(source, set);
+
+        var page = await reader.ReadPageAsync(CancellationToken.None);
+        var columns = DebugVisualiserTable.Columns(page, reader.IsDictionary);
+        Assert.Equal(["#", "Id", "Customer"], columns);
+        Assert.Equal(["0", "4", "Ann"], DebugVisualiserTable.Row(Assert.Single(page), columns).Cells.Select(cell => cell.Text));
+    }
+
+    [Fact]
+    public void MembersNamedValueOrIndexShowTheMembersNotTheItem()
+    {
+        // A List<KeyValuePair<string, int>>: netcoredbg lists the fields key and value, then the properties Key and Value.
+        DebugVisualiserItem Pair(int index, string key, string value) => new(index, Value($"[{index}]", $"{{[{key}, {value}]}}", "System.Collections.Generic.KeyValuePair<string, int>", 40 + index), null,
+            [Value("key", $"\"{key}\"", "string"), Value("value", value, "int"), Value("Key", $"\"{key}\"", "string"), Value("Value", value, "int")]);
+        var pairs = new[] { Pair(0, "a", "1"), Pair(1, "b", "2") };
+        var columns = DebugVisualiserTable.Columns(pairs, false);
+        Assert.Equal(["#", "Key", "Value"], columns);
+        Assert.Equal(["1", "b", "2"], DebugVisualiserTable.Row(pairs[1], columns).Cells.Select(cell => cell.Text));
+        Assert.Contains("\"#\",\"Key\",\"Value\"\r\n\"0\",\"a\",\"1\"", DebugVisualiserDelimited.ToCsv(columns, pairs.Select(pair => DebugVisualiserTable.Row(pair, columns).Cells.Select(cell => cell.Text).ToArray()).ToArray()), StringComparison.Ordinal);
+
+        // A member called Index is a column of its own beside the position.
+        var step = new DebugVisualiserItem(0, Value("[0]", "{Step}", "Shop.Step", 60), null, [Value("Index", "7", "int"), Value("Name", "\"pack\"", "string")]);
+        var stepColumns = DebugVisualiserTable.Columns([step], false);
+        Assert.Equal(["#", "Index", "Name"], stepColumns);
+        Assert.Equal(["0", "7", "pack"], DebugVisualiserTable.Row(step, stepColumns).Cells.Select(cell => cell.Text));
     }
 
     [Fact]
@@ -185,7 +240,7 @@ public sealed class DebugVisualiserTableTests
         var item = new DebugVisualiserItem(0, Value("[0]", "{T}", "T", 5), null, members);
         var columns = DebugVisualiserTable.Columns([item], false);
         Assert.Equal(31, columns.Count);
-        Assert.Equal("Index", columns[0]);
+        Assert.Equal("#", columns[0]);
         Assert.Equal("P29", columns[^1]);
     }
 

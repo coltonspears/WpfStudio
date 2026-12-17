@@ -26,7 +26,11 @@ public static class DebugVisualiserTable
 {
     /// <summary>At most this many columns of values besides the index: a wider table is not readable, and every column costs a read per row.</summary>
     public const int MaxColumns = 30;
-    public const string IndexColumn = "Index", ValueColumn = "Value", KeyColumn = "Key";
+    /// <summary>
+    /// The position column is "#", a name no member can have, so a member called Index keeps its own column. A member
+    /// called Value or Key shares the column of that name, and an object item shows its member there, not itself.
+    /// </summary>
+    public const string IndexColumn = "#", ValueColumn = "Value", KeyColumn = "Key";
     /// <summary>A cell shows at most this many characters; double-click a string to see all of it.</summary>
     public const int DisplayLength = 200;
 
@@ -61,8 +65,8 @@ public static class DebugVisualiserTable
             {
                 IndexColumn => Index(item.Index),
                 KeyColumn when item.Key is { } key => Cell(key),
-                ValueColumn => Cell(item.Value),
-                var name => members.TryGetValue(name, out var member) ? Cell(member) : DebugVisualiserCell.Empty
+                ValueColumn => members.TryGetValue(ValueColumn, out var member) ? Cell(member) : Cell(item.Value),
+                var name => members.TryGetValue(name, out var other) ? Cell(other) : DebugVisualiserCell.Empty
             };
         }
         return new(item.Index, cells);

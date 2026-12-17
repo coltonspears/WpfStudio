@@ -118,7 +118,7 @@ public sealed class DebugVisualiserViewModelTests
         var table = visualiser.Table!;
         Assert.True(visualiser.IsTableShown);
         Assert.False(visualiser.IsLoading);
-        Assert.Equal(["Index", "Value"], table.Columns);
+        Assert.Equal(["#", "Value"], table.Columns);
         Assert.Equal(100, table.Rows.Count);
         Assert.True(table.HasMore);
         Assert.True(table.LoadMoreCommand.CanExecute(null));
@@ -142,7 +142,7 @@ public sealed class DebugVisualiserViewModelTests
         var orders = source.Orders("orders", ("Ann", 30, "=HYPERLINK(\"x\")"), ("bob", 5, "fine"), ("Cy", 120, "long\nnote"));
         await visualiser.OpenAsync(orders, DebugVisualiserKind.Table, source);
         var table = visualiser.Table!;
-        Assert.Equal(["Index", "Name", "Total", "Note"], table.Columns);
+        Assert.Equal(["#", "Name", "Total", "Note"], table.Columns);
 
         table.SortBy(2);
         Assert.Equal(["5", "30", "120"], table.Rows.Select(row => row.Cells[2].Text));
@@ -154,7 +154,7 @@ public sealed class DebugVisualiserViewModelTests
         Assert.Equal(["Cy", "bob"], table.Rows.Select(row => row.Cells[1].Text));
         Assert.Contains("2 match the filter", table.Summary);
         table.CopyCommand.Execute(null);
-        Assert.Equal("Index\tName\tTotal\tNote\r\n2\tCy\t120\tlong note\r\n1\tbob\t5\tfine\r\n", host.Desktop.Copied[^1]);
+        Assert.Equal("#\tName\tTotal\tNote\r\n2\tCy\t120\tlong note\r\n1\tbob\t5\tfine\r\n", host.Desktop.Copied[^1]);
         Assert.Equal("Copied 2 rows.", table.Notice);
 
         table.Filter = "";
@@ -164,11 +164,33 @@ public sealed class DebugVisualiserViewModelTests
         {
             await table.ExportCommand.ExecuteAsync(null);
             var csv = await File.ReadAllTextAsync(path);
-            Assert.Equal("\"Index\",\"Name\",\"Total\",\"Note\"\r\n\"2\",\"Cy\",\"120\",\"long\nnote\"\r\n\"0\",\"Ann\",\"30\",\"'=HYPERLINK(\"\"x\"\")\"\r\n\"1\",\"bob\",\"5\",\"fine\"\r\n", csv);
+            Assert.Equal("\"#\",\"Name\",\"Total\",\"Note\"\r\n\"2\",\"Cy\",\"120\",\"long\nnote\"\r\n\"0\",\"Ann\",\"30\",\"'=HYPERLINK(\"\"x\"\")\"\r\n\"1\",\"bob\",\"5\",\"fine\"\r\n", csv);
             Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, (await File.ReadAllBytesAsync(path))[..3]);
             Assert.StartsWith("Exported 3 rows to ", table.Notice);
         }
         finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public async Task ASetWhoseFirstPageIsAllRemovedSlotsTakesItsColumnsFromTheItemsAfter()
+    {
+        var (visualiser, _, _) = Create();
+        var source = new FakeSource();
+        var removed = Enumerable.Range(0, 100).Select(i => source.Add($"[{i}]", "Entry", new("Next", "-5", "int", 0), new("Value", "null", "Shop.Order", 0))).ToList();
+        var order = source.Add("Value", "Shop.Order", new("Name", "\"Ann\"", "string", 0), new("Total", "30", "int", 0)) with { Value = "{Shop.Order}" };
+        removed.Add(source.Add("[100]", "Entry", new("Next", "-1", "int", 0), order));
+        var entries = source.Add("_entries", "System.Collections.Generic.HashSet<Shop.Order>.Entry[]", [.. removed]) with { Value = "{System.Collections.Generic.HashSet<Shop.Order>.Entry[101]}" };
+        var set = source.Add("orders", "System.Collections.Generic.HashSet<Shop.Order>", entries, new("_count", "101", "int", 0), new("_freeCount", "100", "int", 0));
+
+        await visualiser.OpenAsync(set, DebugVisualiserKind.Table, source);
+        var table = visualiser.Table!;
+        // The first hundred slots held nothing to show, so they say nothing about the columns yet.
+        Assert.Empty(table.Rows);
+        Assert.Empty(table.Columns);
+        Assert.True(table.HasMore);
+        await table.LoadMoreCommand.ExecuteAsync(null);
+        Assert.Equal(["#", "Name", "Total"], table.Columns);
+        Assert.Equal(["0", "Ann", "30"], Assert.Single(table.Rows).Cells.Select(cell => cell.Text));
     }
 
     [Fact]
