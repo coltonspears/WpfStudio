@@ -413,7 +413,7 @@ public sealed partial class GitService
     {
         if (await GetOperationAsync(root, cancellationToken) != GitOperation.None) throw new InvalidOperationException("Finish or abort the operation in progress first.");
         // git reset --hard writes over untracked and ignored files the commit tracks, without asking.
-        if (mode == GitResetMode.Hard) await RequireTreeUnobstructedAsync(root, commit, "A hard reset", cancellationToken);
+        if (mode == GitResetMode.Hard) await RequireTreeUnobstructedAsync(root, commit, "A hard reset", cancellationToken, untrackedToo: true);
         var output = (await RunAsync(root, GitWorkflow.Reset(mode, commit), cancellationToken)).Display;
         return output.Length > 0 ? output : $"The branch now points at {commit[..8]}.";
     }
@@ -483,10 +483,12 @@ public sealed partial class GitService
     /// path, a folder where a file comes in, or a file where a folder comes in. Git refuses for an untracked file on its own, but a hard
     /// reset writes over both, and a switch, merge, pull, cherry-pick or revert writes over an ignored file without asking.
     /// </summary>
-    public static async Task<IReadOnlyList<string>> GetObstructionsAsync(string root, IReadOnlyCollection<string> incoming, CancellationToken cancellationToken = default)
+    /// <param name="ignoredOnly">Only ignored files: for commands where Git itself refuses, with its own message, to write over an untracked one.</param>
+    public static async Task<IReadOnlyList<string>> GetObstructionsAsync(string root, IReadOnlyCollection<string> incoming, CancellationToken cancellationToken = default, bool ignoredOnly = false)
     {
         if (incoming.Count == 0) return [];
-        var others = (await RunAsync(root, ["ls-files", "--others", "-z"], cancellationToken, readOnly: true)).Output.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+        string[] list = ignoredOnly ? ["ls-files", "--others", "--ignored", "--exclude-standard", "-z"] : ["ls-files", "--others", "-z"];
+        var others = (await RunAsync(root, list, cancellationToken, readOnly: true)).Output.Split('\0', StringSplitOptions.RemoveEmptyEntries);
         if (others.Length == 0) return [];
         var files = new HashSet<string>(incoming, StringComparer.Ordinal);
         var folders = new HashSet<string>(incoming.SelectMany(Folders), StringComparer.Ordinal);
@@ -498,18 +500,23 @@ public sealed partial class GitService
         for (var index = path.IndexOf('/', StringComparison.Ordinal); index > 0; index = path.IndexOf('/', index + 1)) yield return path[..index];
     }
 
-    /// <summary>Refuses <paramref name="action"/> when it would write over untracked or ignored files, naming them.</summary>
-    private static async Task RequireUnobstructedAsync(string root, IReadOnlyCollection<string> incoming, string action, CancellationToken cancellationToken)
+    /// <summary>
+    /// Refuses <paramref name="action"/> when it would write over ignored files, or, with <paramref name="untrackedToo"/>, untracked
+    /// ones as well, naming them. Switch, merge, pull, cherry-pick and revert need only the ignored check: Git refuses for untracked
+    /// files itself, with its own message, but silently replaces ignored ones. A hard reset replaces both.
+    /// </summary>
+    private static async Task RequireUnobstructedAsync(string root, IReadOnlyCollection<string> incoming, string action, CancellationToken cancellationToken, bool untrackedToo = false)
     {
-        var obstructions = await GetObstructionsAsync(root, incoming, cancellationToken);
+        var obstructions = await GetObstructionsAsync(root, incoming, cancellationToken, ignoredOnly: !untrackedToo);
         if (obstructions.Count == 0) return;
         var names = string.Join("\n", obstructions.Take(8).Select(path => "  • " + path)) + (obstructions.Count > 8 ? $"\n  … and {obstructions.Count - 8} more" : "");
-        throw new InvalidOperationException($"{action} would write over {(obstructions.Count == 1 ? "a file" : "files")} Git does not track (untracked or ignored):\n{names}\nMove or rename {(obstructions.Count == 1 ? "it" : "them")} first. WpfStudio never replaces them.");
+        var kind = untrackedToo ? "Git does not track (untracked or ignored)" : "Git ignores";
+        throw new InvalidOperationException($"{action} would write over {(obstructions.Count == 1 ? "a file" : "files")} {kind}:\n{names}\nMove or rename {(obstructions.Count == 1 ? "it" : "them")} first. WpfStudio never replaces them.");
     }
 
     /// <summary>As <see cref="RequireUnobstructedAsync"/> for taking everything <paramref name="commit"/> tracks.</summary>
-    private static async Task RequireTreeUnobstructedAsync(string root, string commit, string action, CancellationToken cancellationToken) =>
-        await RequireUnobstructedAsync(root, await TreePathsAsync(root, commit, cancellationToken), action, cancellationToken);
+    private static async Task RequireTreeUnobstructedAsync(string root, string commit, string action, CancellationToken cancellationToken, bool untrackedToo = false) =>
+        await RequireUnobstructedAsync(root, await TreePathsAsync(root, commit, cancellationToken), action, cancellationToken, untrackedToo);
 
     /// <summary>The files <paramref name="commit"/> changed relative to its first parent (everything, for a root commit).</summary>
     private static async Task<IReadOnlyList<string>> ChangedPathsAsync(string root, string commit, CancellationToken cancellationToken)
@@ -520,7 +527,7 @@ public sealed partial class GitService
     }
 
     /// <summary>
-    /// Fetches what a pull would bring in, then refuses when it would write over untracked or ignored files. The pull's own fetch
+    /// Fetches what a pull would bring in, then refuses when it would write over ignored files (Git refuses for untracked ones). The pull's own fetch
     /// that follows finds nothing new unless the remote moved in between.
     /// </summary>
     private static async Task RequirePullUnobstructedAsync(string root, bool signIn, CancellationToken cancellationToken)
