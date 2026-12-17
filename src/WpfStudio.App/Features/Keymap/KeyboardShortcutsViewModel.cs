@@ -33,7 +33,7 @@ public sealed partial class KeymapRowViewModel(string id, string name, string ca
     public bool IsIdle => !IsRecording;
     /// <summary>What the recorder says: press keys, the first key of a chord waiting, or why a shortcut cannot be used.</summary>
     [ObservableProperty] public partial string RecordingText { get; set; } = "";
-    /// <summary>A recorded shortcut that another command already has, waiting for Reassign or Cancel.</summary>
+    /// <summary>A recorded shortcut that another command already has, or that would end one of this command's own, waiting for Reassign (or Replace) or Cancel.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasCandidate))] public partial Shortcut? Candidate { get; set; }
     public bool HasCandidate => Candidate is not null;
     [ObservableProperty] public partial string AcceptText { get; set; } = "Reassign";
@@ -114,15 +114,21 @@ public sealed partial class KeyboardShortcutsViewModel : ObservableObject
         Rows = [.. _all.Where(row => row.Matches(filter))];
     }
 
-    // "Ctrl+S is also Save (File)." for every shortcut of the row another command has, the editor's own keys included.
-    private string ConflictText(string id, IEnumerable<Shortcut> shortcuts)
+    // "Ctrl+S is also Save (File)." for every shortcut of the row another command has, the editor's own keys included,
+    // and "Ctrl+K and Ctrl+K, Ctrl+C start with the same key." for two of the row's own that cannot both work.
+    private string ConflictText(string id, IReadOnlyList<Shortcut> shortcuts)
     {
-        var parts = shortcuts.SelectMany(shortcut => Conflicts(id, shortcut).Select(name => $"{shortcut} is also {name}")).Distinct().ToList();
+        var parts = shortcuts.SelectMany(shortcut => Conflicts(id, shortcut).Select(name => $"{shortcut} is also {name}"))
+            .Concat(shortcuts.Where(shortcut => !shortcut.IsChord).SelectMany(shortcut => OwnConflicts(id, shortcut).Select(own => $"{shortcut} and {own} start with the same key")))
+            .Distinct().ToList();
         return parts.Count == 0 ? "" : string.Join("; ", parts) + ".";
     }
 
+    // Other commands and the editor's keys; the command's own colliding shortcuts are named apart, by their keys.
     private IEnumerable<string> Conflicts(string id, Shortcut shortcut) =>
-        KeymapConflicts(id, shortcut).Select(conflict => Describe(conflict.CommandId)).Concat(FixedConflicts(shortcut).Select(key => key.Name + " (code editor)"));
+        KeymapConflicts(id, shortcut).Where(conflict => conflict.CommandId != id).Select(conflict => Describe(conflict.CommandId)).Concat(FixedConflicts(shortcut).Select(key => key.Name + " (code editor)"));
+
+    private IEnumerable<Shortcut> OwnConflicts(string id, Shortcut shortcut) => KeymapConflicts(id, shortcut).Where(conflict => conflict.CommandId == id).Select(conflict => conflict.Shortcut);
 
     private IEnumerable<ShortcutConflict> KeymapConflicts(string id, Shortcut shortcut) => _keymap.Map.ConflictsWith(id, shortcut);
     private IEnumerable<(string Name, string Category, Shortcut Shortcut)> FixedConflicts(Shortcut shortcut) => _editorKeys.Where(key => ShortcutMap.Collide(key.Shortcut, shortcut));
@@ -155,9 +161,11 @@ public sealed partial class KeyboardShortcutsViewModel : ObservableObject
     /// A key pressed while recording. A stroke with Ctrl or Alt may start a chord, so it waits for a second stroke
     /// (or the pause); any other stroke, or the second one, makes the shortcut. Esc on its own cancels.
     /// </summary>
-    public void RecordStroke(KeyStroke stroke)
+    /// <param name="isRepeat">The key is held down and repeats: ignored, or holding Ctrl+Alt+S past the keyboard's repeat
+    /// delay would record Ctrl+Alt+S, Ctrl+Alt+S. The view still keeps the repeat from the window.</param>
+    public void RecordStroke(KeyStroke stroke, bool isRepeat = false)
     {
-        if (Recording is not { } row || stroke.IsModifierKey) return;
+        if (Recording is not { } row || stroke.IsModifierKey || isRepeat) return;
         if (stroke.Key == "Escape" && stroke.Modifiers == KeyModifiers.None) { CancelRecording(); return; }
         if (row.HasCandidate) return;
         if (_pendingFirst is { } first) { Propose(row, new Shortcut(first, stroke)); return; }
@@ -187,14 +195,18 @@ public sealed partial class KeyboardShortcutsViewModel : ObservableObject
         if (shortcut.Problem() is { } problem) { row.RecordingText = problem + " Try again, or press Esc."; return; }
         if (_keymap.Map.Current(row.Id).Contains(shortcut)) { CancelRecording(); return; }
         var others = Conflicts(row.Id, shortcut).ToList();
-        if (others.Count == 0) { CancelRecording(); ChangeAsync(map => map.Add(row.Id, shortcut)).Forget(ReportFault); return; }
+        var own = OwnConflicts(row.Id, shortcut).ToList();
+        if (others.Count == 0 && own.Count == 0) { CancelRecording(); ChangeAsync(map => map.Add(row.Id, shortcut)).Forget(ReportFault); return; }
         row.Candidate = shortcut;
-        bool takesFromCommands = KeymapConflicts(row.Id, shortcut).Any();
-        row.AcceptText = takesFromCommands ? "Reassign" : "Use anyway";
-        row.RecordingText = $"{shortcut} is already {string.Join(" and ", others)}. " + (takesFromCommands ? $"Reassign it to {row.Name}?" : "The code editor keeps its own key where it has focus.");
+        bool takesFromCommands = KeymapConflicts(row.Id, shortcut).Any(conflict => conflict.CommandId != row.Id);
+        row.AcceptText = takesFromCommands ? "Reassign" : own.Count > 0 ? "Replace" : "Use anyway";
+        // Its own shortcuts that share the first key go when this one comes: one would wait for a second key, the other never run.
+        var loses = own.Count == 0 ? "" : $"{row.Name} would lose its {string.Join(" and ", own)}, {(own.Count == 1 ? "which starts" : "which start")} with the same key. ";
+        row.RecordingText = (others.Count == 0 ? "" : $"{shortcut} is already {string.Join(" and ", others)}. ") + loses
+            + (takesFromCommands ? $"Reassign it to {row.Name}?" : own.Count > 0 ? $"Use {shortcut} instead?" : "The code editor keeps its own key where it has focus.");
     }
 
-    /// <summary>Gives the recorded shortcut to the recording row, taking it from the commands it conflicts with.</summary>
+    /// <summary>Gives the recorded shortcut to the recording row, taking it from the commands it conflicts with, the row's own included.</summary>
     [RelayCommand]
     private Task AcceptAsync()
     {

@@ -1,8 +1,8 @@
 namespace WpfStudio.Core.Keymap;
 
-/// <summary>Another command that already answers to a shortcut, or to its first key.</summary>
-/// <param name="CommandId">The other command.</param>
-/// <param name="Shortcut">The other command's shortcut that collides.</param>
+/// <summary>A command that already answers to a shortcut, or to its first key: another one, or the command itself through another of its shortcuts.</summary>
+/// <param name="CommandId">The command that has the shortcut.</param>
+/// <param name="Shortcut">That command's shortcut that collides.</param>
 public sealed record ShortcutConflict(string CommandId, Shortcut Shortcut);
 
 /// <summary>
@@ -62,14 +62,17 @@ public sealed class ShortcutMap
     /// </summary>
     public static bool Collide(Shortcut a, Shortcut b) => a == b || (a.IsChord != b.IsChord && a.First == b.First);
 
-    /// <summary>The other commands that would compete with <paramref name="id"/> for <paramref name="shortcut"/>.</summary>
+    /// <summary>
+    /// The shortcuts that would compete with <paramref name="id"/> for <paramref name="shortcut"/>: other commands', and the
+    /// command's own other shortcuts that share its first key (its own Ctrl+K, Ctrl+C would swallow a Ctrl+K given to it).
+    /// </summary>
     public IReadOnlyList<ShortcutConflict> ConflictsWith(string id, Shortcut shortcut) =>
-        [.. _order.Where(other => other != id).SelectMany(other => Current(other).Where(existing => Collide(existing, shortcut)).Select(existing => new ShortcutConflict(other, existing)))];
+        [.. _order.SelectMany(other => Current(other).Where(existing => Collide(existing, shortcut) && (other != id || existing != shortcut)).Select(existing => new ShortcutConflict(other, existing)))];
 
     /// <summary>The conflicts of every shortcut the command has now.</summary>
     public IReadOnlyList<ShortcutConflict> Conflicts(string id) => [.. Current(id).SelectMany(shortcut => ConflictsWith(id, shortcut)).Distinct()];
 
-    /// <summary>Gives the shortcut to <paramref name="id"/>, taking it (and any shortcut it collides with) from the other commands.</summary>
+    /// <summary>Gives the shortcut to <paramref name="id"/>, taking it (and any shortcut it collides with) from the other commands and from the command itself.</summary>
     public void Reassign(string id, Shortcut shortcut)
     {
         foreach (var conflict in ConflictsWith(id, shortcut)) Remove(conflict.CommandId, conflict.Shortcut);

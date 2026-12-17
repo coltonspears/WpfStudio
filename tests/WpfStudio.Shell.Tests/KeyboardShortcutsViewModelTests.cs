@@ -121,6 +121,54 @@ public sealed class KeyboardShortcutsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task AHeldKeyThatRepeatsIsNotASecondKey()
+    {
+        var (_, page) = await CreateAsync();
+        var save = Row(page, "Save");
+        page.RecordCommand.Execute(save);
+        page.RecordStroke(K("Ctrl+Alt+S"));
+        page.RecordStroke(K("Ctrl+Alt+S"), isRepeat: true);
+        page.RecordStroke(K("Ctrl+Alt+S"), isRepeat: true);
+        Assert.True(save.IsRecording);
+        Assert.Contains("Ctrl+Alt+S, …", save.RecordingText);
+        page.CommitPending();
+        Assert.False(save.IsRecording);
+        Assert.Equal(["Ctrl+S", "Ctrl+Alt+S"], save.Shortcuts.Select(chip => chip.Text));
+    }
+
+    [Fact]
+    public async Task AShortcutThatWouldEndOneOfTheCommandsOwnIsNamedAndReplacesIt()
+    {
+        var (keymap, page) = await CreateAsync();
+        var comment = Row(page, "Comment selection");
+        var format = Row(page, "Format document");
+        page.RecordCommand.Execute(comment);
+        page.RecordStroke(K("Ctrl+K"));
+        page.CommitPending();
+        Assert.Equal(S("Ctrl+K"), comment.Candidate);
+        Assert.Contains("Format document (Code)", comment.RecordingText);
+        Assert.Contains("Comment selection would lose its Ctrl+K, Ctrl+C", comment.RecordingText);
+        Assert.Equal("Reassign", comment.AcceptText);
+        await page.AcceptCommand.ExecuteAsync(null);
+        Assert.Equal(["Ctrl+K"], comment.Shortcuts.Select(chip => chip.Text));
+        Assert.Equal(["Ctrl+Shift+F"], format.Shortcuts.Select(chip => chip.Text));
+        Assert.Empty(keymap.Map.Conflicts(ShortcutCatalog.CommentSelection));
+
+        // Only the command's own shortcut is in the way: it is named, and Replace swaps it.
+        var save = Row(page, "Save");
+        page.RecordCommand.Execute(save);
+        page.RecordStroke(K("Ctrl+S"));
+        page.RecordStroke(K("Ctrl+D"));
+        Assert.Equal(S("Ctrl+S, Ctrl+D"), save.Candidate);
+        Assert.Equal("Replace", save.AcceptText);
+        Assert.Contains("Save would lose its Ctrl+S", save.RecordingText);
+        await page.AcceptCommand.ExecuteAsync(null);
+        Assert.Equal(["Ctrl+S, Ctrl+D"], save.Shortcuts.Select(chip => chip.Text));
+        await page.ResetCommand.ExecuteAsync(save);
+        Assert.Equal(["Ctrl+S"], save.Shortcuts.Select(chip => chip.Text));
+    }
+
+    [Fact]
     public async Task AShortcutThatWouldTypeIsRefusedAndEscCancels()
     {
         var (keymap, page) = await CreateAsync();

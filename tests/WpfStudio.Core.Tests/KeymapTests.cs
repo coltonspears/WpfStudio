@@ -174,6 +174,31 @@ public sealed class KeymapTests
     }
 
     [Fact]
+    public void ReassignTakesACollidingShortcutFromTheCommandItselfToo()
+    {
+        var map = Map(("CommentSelection", "Ctrl+K, Ctrl+C"), ("BookmarkCommand", "Ctrl+K, Ctrl+K"), ("SaveCommand", "Ctrl+S"));
+
+        // The command's own chord is named too: it would swallow Ctrl+K and the new one-key shortcut would never run.
+        Assert.Equal([new ShortcutConflict("CommentSelection", S("Ctrl+K, Ctrl+C")), new ShortcutConflict("BookmarkCommand", S("Ctrl+K, Ctrl+K"))], map.ConflictsWith("CommentSelection", S("Ctrl+K")));
+        map.Reassign("CommentSelection", S("Ctrl+K"));
+        Assert.Equal([S("Ctrl+K")], map.Current("CommentSelection"));
+        Assert.Empty(map.Current("BookmarkCommand"));
+        Assert.Empty(map.Conflicts("CommentSelection"));
+
+        // The other way round: a chord whose first key is the command's own one-key shortcut.
+        Assert.Equal([new ShortcutConflict("SaveCommand", S("Ctrl+S"))], map.ConflictsWith("SaveCommand", S("Ctrl+S, Ctrl+D")));
+        map.Reassign("SaveCommand", S("Ctrl+S, Ctrl+D"));
+        Assert.Equal([S("Ctrl+S, Ctrl+D")], map.Current("SaveCommand"));
+
+        // The same shortcut again is no conflict, and a command whose shortcuts collide with each other reports it.
+        Assert.Empty(map.ConflictsWith("SaveCommand", S("Ctrl+S, Ctrl+D")));
+        map.Set("SaveCommand", [S("Ctrl+S"), S("Ctrl+S, Ctrl+D")]);
+        Assert.Equal([new ShortcutConflict("SaveCommand", S("Ctrl+S, Ctrl+D")), new ShortcutConflict("SaveCommand", S("Ctrl+S"))], map.Conflicts("SaveCommand"));
+        map.Reset("SaveCommand");
+        Assert.Empty(map.Conflicts("SaveCommand"));
+    }
+
+    [Fact]
     public void ChangesForCommandsThisBuildLacksAreKeptButNotUsed()
     {
         var map = new ShortcutMap([KeyValuePair.Create("SaveCommand", (IReadOnlyList<Shortcut>)[S("Ctrl+S")])],
