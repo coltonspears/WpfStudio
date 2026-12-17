@@ -84,7 +84,8 @@ public sealed partial class ApiHistoryViewModel : ObservableObject
     {
         var store = _owner.ResponseHistory;
         var key = _tab.SavedRequestId;
-        if (_loading is not null && key == _loadedFor && ReferenceEquals(store, _loadedFrom)) return _loading;
+        // A load that failed is tried again rather than failing every later send.
+        if (_loading is { IsFaulted: false } && key == _loadedFor && ReferenceEquals(store, _loadedFrom)) return _loading;
         var previous = _file;
         _loadedFor = key; _loadedFrom = store;
         return _loading = LoadAsync(store, key, previous);
