@@ -30,6 +30,36 @@ public sealed class XamlToolboxTests
     }
 
     [Fact]
+    public void NoTemplateUsesANameTheSnippetParserReserves()
+    {
+        var bindings = XamlToolboxCatalog.Bindings("ShopViewModel",
+            [new("Customers", "ObservableCollection<Customer>"), new("SelectedCustomer", "Customer?"), new("Search", "string")],
+            [new("FullName", "string")]);
+        foreach (var control in XamlToolboxCatalog.All)
+        foreach (var body in new[] { XamlToolboxCatalog.Render(control, XamlToolboxBindings.None, "Grid"), XamlToolboxCatalog.Render(control, bindings, "Grid") })
+        {
+            var parts = SnippetCatalog.Parse(body);
+            // "selected" is the editor's selection and "end" the caret, whatever default they are given; "classname" is filled in.
+            Assert.Empty(parts.OfType<SnippetSelection>());
+            Assert.Single(parts.OfType<SnippetCaret>());
+            Assert.DoesNotContain(parts.OfType<SnippetField>(), field => field.Name is "selected" or "end" or "classname");
+            Assert.DoesNotContain("$end=", body, StringComparison.Ordinal);
+        }
+
+        foreach (var id in new[] { "ComboBox", "ListBox", "pattern:master-detail" })
+        {
+            var control = XamlToolboxCatalog.All.Single(control => control.Id == id);
+            var body = XamlToolboxCatalog.Render(control, bindings, "Grid");
+            Assert.Contains("SelectedItem=\"{Binding SelectedCustomer}\"", XamlToolboxCatalog.Preview(body), StringComparison.Ordinal);
+            var plan = XamlToolboxInsertion.Plan("<Grid>\n    \n</Grid>", 11, body);
+            Assert.Contains("SelectedItem=\"{Binding SelectedCustomer}\"", plan.Text, StringComparison.Ordinal);
+            Assert.Contains(SnippetCatalog.Parse(body).OfType<SnippetField>(), field => field.Default == "SelectedCustomer");
+        }
+        var detail = XamlToolboxCatalog.Render(XamlToolboxCatalog.All.Single(control => control.Id == "pattern:master-detail"), bindings, "Grid");
+        Assert.Contains("Content=\"{Binding SelectedCustomer}\"", XamlToolboxCatalog.Preview(detail), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void BindingsUseTheViewModelsMembersAndPlaceholdersOtherwise()
     {
         var dataGrid = XamlToolboxCatalog.All.Single(control => control.Id == "DataGrid");
