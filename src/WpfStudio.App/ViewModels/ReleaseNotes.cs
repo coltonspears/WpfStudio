@@ -296,6 +296,11 @@ public static class ReleaseNoteCatalog
             "Saving a .resx regenerates its Designer.cs in Visual Studio's format; a Designer.cs that was edited by hand or written by another tool is shown for review first, and a .resx without one can get a strongly typed class after you review the change.",
             "Refactor > Move to resource (or Ctrl+. in C#) moves the string at the caret to a .resx and uses its generated property, in C# and in XAML with x:Static.",
         ]),
+        new("Unreleased", "Less work per keystroke in large files",
+        [
+            "Typing > in a large XAML file no longer copies the whole file twice to decide whether to close the tag, and a quote, / or Enter there no longer makes a string for every element above the caret.",
+            "Keeping bookmarks, recent places and inline hints in step with each edit does far less work in a large file, and brackets, quotes and Enter in C# no longer make garbage for every colon above the caret. What each of these does is unchanged.",
+        ]),
         new("Unreleased", "Quieter typing",
         [
             "Reference counts and Git history above declarations no longer flicker on every character.",

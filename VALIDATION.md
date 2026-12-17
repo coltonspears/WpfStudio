@@ -951,6 +951,47 @@ Not validated: typing-to-paint, scrolling and editor rendering (no WPF ran), the
 
 Found and not changed: a CodeLens pass stops at the first declaration whose search runs out of the budget, so declarations after it in the same file never get a count. In `EditorViewModel.cs` `Dispose` is the last declaration, so nothing is lost there; in a file with such a member earlier, the lenses after it stay empty. Counting past it would change what the lenses show, so it is left for a change of its own.
 
+## Work per keystroke in large files (2026-12-17)
+
+The path one typed character takes was read end to end, from the editor control's text handlers to everything subscribed to a document change, and every part that is not WPF is now measured by `TypingPathMeasurementTests` in the Core tests: 200 characters typed one at a time in the middle of a 20,000-line C# file (798,692 characters) and of a 5,000-line XAML file (266,214 characters), recording the bytes each part allocates (`GC.GetAllocatedBytesForCurrentThread`) and, for the XAML scans, the characters handed to them. Each part runs as it was (the code is kept in `Typing/Oracles`) and as it is, and the tests assert ceilings on the new figures, never times. `TypingPathEquivalenceTests` compares the old and new code over random texts and edits from a fixed seed, and over every character as part of a XAML name. The typing plans live in the application project; their three plain-text files are linked into the Core tests so that this runs without WPF. `LanguageLatencyBenchmark` above measures the worker's side in time and is unchanged.
+
+**This entry was not produced on the Windows workstation the rest of this record describes.** It was written in a Linux container with 4 cores and .NET SDK 10.0.405, with `EnableWindowsTargeting`, shared with other builds (load average 7 to 15). No WPF code ran: the editor control, its renderers and the view models did not. The byte counts below are exact and repeat from run to run.
+
+| Part of a keystroke | Before | After | Unit |
+| --- | --- | --- | --- |
+| XAML typing plan for `>` | 1,295,215 | 416 | bytes per keystroke |
+| XAML typing plan for `>`, characters handed to scans | 310,850 | 177,653 | characters per keystroke |
+| XAML typing plan for a quote, `/` or Enter | 402,668–402,904 | 208–356 | bytes per keystroke |
+| Bookmarks following an edit, 5 bookmarks (C#) | 525,560 | 400 | bytes per keystroke |
+| Inline hints moved by an edit, 10,000 hints | 480,056 | 0 | bytes per keystroke |
+| C# typing plan for `(`, a quote, `}` or Enter | 71,304–71,728 | 464–888 | bytes per keystroke |
+| C# typing plan, 200 characters of ordinary code | 3,955 | 59 | bytes per keystroke, on average |
+| C# folding, after each pause rather than each keystroke | about 3,615,000 | about 829,000 | bytes per pass |
+| The change a keystroke made, for recent places | 0 | 0 | bytes per keystroke |
+| Document text, dirty flag and tab title | 88 | 88 | bytes per keystroke |
+
+What changed: the XAML typing plan checks names where they are in the text instead of making a string of each, and for `>` reads on from the caret with what was open there instead of copying the whole file twice and scanning both copies from the start; the copy with the new tag is still made when the file without it is not well formed, where its answer matters. A bookmark's line is found by counting line breaks a block at a time instead of listing every line start above it. The end two texts have in common, which recent places and bookmarks compute after every keystroke, is compared in blocks rather than a character at a time. Inline hints move in place instead of being copied into a new list of new records. The C# typing plan asks whether a statement is a case label without making a string of it. A documentation comment's fold title is built only for a group that folds.
+
+Times, for scale only: in a Release build on this machine, median of 7 runs of the 200 keystrokes, the `>` plan went from 2.0 to 0.3 ms, the quote plan from 0.7 to 0.2 ms, the bookmarks' work from 1.4 to 0.4 ms, the change for recent places from 0.5 to 0.3 ms and moving 10,000 hints from about 0.2 to 0.03 ms per keystroke. The C# typing plan and folding took the same time as before. None of this was measured on Windows.
+
+Measured and left as they are:
+
+- **The editor hands the model a new copy of the whole text on every keystroke** (`EditorSurface.OnEditorTextChanged` sets `DocumentState.Content` from AvalonEdit's `Text`): 1,597,408 bytes for the C# file, on the large object heap, and one pass over the text. The document model, the language worker, Git, bookmarks, recent places, local history and the XAML services all take the text as a string, so ending this is a change to the document model, not a fix.
+- **The language worker is sent the whole text**, not the change: 995,956 characters of JSON for the C# file. This happens after each pause in typing, and before a completion list, signature help or quick info, not on every keystroke; the latency benchmark above measured the synchronization at 1–20 ms. Sending changes needs versioned edits in the contracts, the worker and the client's replay of buffers after a restart, which is a redesign.
+- **Scans to the caret.** A bracket, quote or Enter in C#, and a quote, `/`, `>` or Enter in XAML, still scan the file from its start to the caret (now without allocating). Making them incremental needs state kept across keystrokes.
+- **Typing in a XAML file** gives every open XAML editor a new resource snapshot, so each starts its analysis again after its pause, and rebuilds the Problems list. That is in the shell and the project XAML analysis and changes what they report when, so it is left to a change of its own.
+- **Git line changes** are computed on a background thread 250 ms after typing stops: 13 MB for a comparison of the C# file. Off the UI thread, after a pause.
+- Constant per keystroke, not proportional to the file: the debounced analysis, Git, autosave, CodeLens and folding timers, the caret and selection handlers, semantic colours (already moved in place), and the margins, which draw only visible lines.
+
+To run it again: `dotnet test tests/WpfStudio.Core.Tests --filter "FullyQualifiedName~WpfStudio.Core.Tests.Typing" --logger "console;verbosity=detailed"`; each measurement test writes its rows of the table.
+
+| Check | Result |
+| --- | --- |
+| Application project and Core test project | 0 warnings, 0 errors |
+| `WpfStudio.Core.Tests.Typing`, `TabsAndLocationsTests`, `BookmarkAnchorTests`, `EditorDecorationTests`, natively on Linux | 41 of 41 passed |
+
+Not validated: the editor control on Windows (inline hints drawn from their new store, the typing plans inside the editor, bookmarks and recent places after real edits), any timing on Windows, and the parts of a keystroke that are WPF: rendering, the margins, folding's own update of AvalonEdit, bracket highlighting.
+
 ## Performance tracing (2026-11-11)
 
 The IDE now measures itself: how long the UI thread keeps input waiting, every input event and dispatcher operation under the name of the code that ran, every language worker request from both sides, preview requests, Code Assist model runs, the parts of a keystroke and the wait for a completion list. Slow operations are written to `Logs/performance.log` as they happen, and **Help > Performance report** shows everything measured since the last report. See [performance tracing](docs/performance-tracing.md).

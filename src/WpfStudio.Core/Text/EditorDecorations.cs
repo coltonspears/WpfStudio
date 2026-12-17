@@ -105,7 +105,7 @@ public static class CSharpFolding
                     docEnd = contentEnd; docCount++;
                     index = lineEnd; continue;
                 }
-                CloseGroup(regions, ref docStart, ref docEnd, ref docCount, "/// " + (docTitle.Length > 0 ? docTitle + " …" : "…"));
+                CloseDocumentation(regions, ref docStart, ref docEnd, ref docCount, docTitle);
                 if (line.StartsWith("using ") && !line.Contains('(') && line.EndsWith(";"))
                 {
                     if (usingCount == 0) usingStart = first;
@@ -150,7 +150,7 @@ public static class CSharpFolding
                 regions.Add(new(open, index + 1, "{ … }"));
             index++;
         }
-        CloseGroup(regions, ref docStart, ref docEnd, ref docCount, "/// " + (docTitle.Length > 0 ? docTitle + " …" : "…"));
+        CloseDocumentation(regions, ref docStart, ref docEnd, ref docCount, docTitle);
         CloseGroup(regions, ref usingStart, ref usingEnd, ref usingCount, "using …");
         regions.Sort((a, b) => a.Start != b.Start ? a.Start.CompareTo(b.Start) : b.End.CompareTo(a.End));
         return regions;
@@ -182,6 +182,10 @@ public static class CSharpFolding
         if (count >= 2) regions.Add(new(start, end, title));
         start = end = -1; count = 0;
     }
+
+    // The title is made only for a group that folds: this is reached at the start of every line that is not documentation.
+    private static void CloseDocumentation(List<FoldRegion> regions, ref int start, ref int end, ref int count, string title) =>
+        CloseGroup(regions, ref start, ref end, ref count, count >= 2 ? "/// " + (title.Length > 0 ? title + " …" : "…") : "");
 
     private static string DocTitle(string line)
     {
