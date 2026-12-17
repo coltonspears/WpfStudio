@@ -19,11 +19,14 @@ public sealed partial class DocumentState : ObservableObject
     public string Extension => System.IO.Path.GetExtension(Path).ToLowerInvariant();
     /// <summary>The tab title: • marks unsaved edits, ⚠ a disk version changed outside WpfStudio that awaits a choice.</summary>
     public string Title => Name + (IsDirty ? " •" : "") + (HasExternalChange ? " ⚠" : "");
-    public Encoding Encoding { get; internal set; }
+    /// <summary>Set before a save to change the file's encoding, as an .editorconfig charset asks.</summary>
+    public Encoding Encoding { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDirty), nameof(Title))] public partial string? DiskHash { get; private set; }
     public long Version { get; private set; }
     public bool IsDirty => DiskHash == null || Content != SavedText;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDirty), nameof(Title))] private partial string SavedText { get; set; } = "";
+    /// <summary>The text as it was last saved or loaded: what "format only the lines I changed" compares with.</summary>
+    public string LastSavedText => SavedText;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDirty), nameof(Title))] public partial string Content { get; set; } = "";
     [ObservableProperty] public partial int CaretOffset { get; set; }
     [ObservableProperty] public partial int CaretLine { get; set; } = 1;

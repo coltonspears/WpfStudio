@@ -150,4 +150,18 @@ public sealed class FormatOnSaveTests
         Assert.Contains("insert_final_newline = true", text, StringComparison.Ordinal);
         Assert.DoesNotContain("[*.md]", text, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void IndentationIsConvertedLevelByLevelAndAlignmentKept()
+    {
+        var spaces4 = new EditorIndentation(4, true, null);
+        var text = "class C\r\n{\r\n    void M()\r\n    {\r\n        call(a,\r\n          b);\r\n    }\r\n    \r\n}";
+        var tabs = WhitespaceCleanup.Apply(text, IndentationConversion.Edits(text, spaces4, new EditorIndentation(4, false, null)));
+        Assert.Equal("class C\r\n{\r\n\tvoid M()\r\n\t{\r\n\t\tcall(a,\r\n\t\t  b);\r\n\t}\r\n    \r\n}", tabs);
+        Assert.True(IndentationConversion.StartsWithTabsMostly(tabs));
+        var two = WhitespaceCleanup.Apply(tabs, IndentationConversion.Edits(tabs, new EditorIndentation(4, false, null), new EditorIndentation(2, true, null)));
+        Assert.Equal("class C\r\n{\r\n  void M()\r\n  {\r\n    call(a,\r\n      b);\r\n  }\r\n    \r\n}", two);
+        // Already in the target form: nothing to do.
+        Assert.Empty(IndentationConversion.Edits(text, spaces4, spaces4));
+    }
 }

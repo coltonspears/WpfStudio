@@ -77,6 +77,7 @@ public sealed partial class ShellViewModel
         Network.Changed += ScheduleSettingsSave;
         Symbols.Changed += ScheduleSettingsSave;
         Debugger.PropertyChanged += DebuggerPreferenceChanged;
+        InitializeFormatting();
     }
     private void DisposeSettings()
     {
@@ -85,6 +86,7 @@ public sealed partial class ShellViewModel
         Network.Changed -= ScheduleSettingsSave;
         Symbols.Changed -= ScheduleSettingsSave;
         Debugger.PropertyChanged -= DebuggerPreferenceChanged;
+        DisposeFormatting();
         _settingsSave?.Dispose(); _settingsSave = null;
     }
     private void CodeAssistPreferenceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
@@ -123,7 +125,4 @@ public sealed partial class ShellViewModel
             _ = GuardAsync(SaveSettingsAsync);
         })).Forget();
     }
-
-    /// <summary>Applies the whitespace settings to a document before an explicit save.</summary>
-    private void TidyBeforeSave(EditorViewModel document) => document.TidyForSave(Editor.TrimTrailingWhitespace, Editor.EnsureFinalNewline);
 }
