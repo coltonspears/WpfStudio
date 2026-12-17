@@ -90,6 +90,22 @@ public sealed class CodeMetricsViewModelTests
     private static string[] Names(CodeMetricsViewModel metrics) => [.. metrics.Rows.Select(row => row.Name)];
 
     [Fact]
+    public async Task ThePaletteOffersCodeMetricsAndWithoutASolutionItSaysWhatToOpen()
+    {
+        await using var test = new ShellTestContext();
+        var shell = test.Shell;
+        shell.Palette.OpenCommands("> Code metrics");
+        var entry = Assert.Single(shell.Palette.Results, entry => entry.Label == "Code metrics…");
+        Assert.Equal("Code", entry.Category);
+        shell.Palette.CloseCommand.Execute(null);
+
+        await shell.ShowCodeMetricsCommand.ExecuteAsync(null);
+        Assert.False(shell.CodeMetrics.IsOpen);
+        Assert.False(shell.Designer.IsOverlayOpen);
+        Assert.Equal("Open a solution or project to calculate its code metrics.", shell.Status);
+    }
+
+    [Fact]
     public async Task NothingIsMeasuredUntilCalculateAndThenTheTreeAddsUp()
     {
         var host = new Host();
