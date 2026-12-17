@@ -29,7 +29,7 @@ public partial class KeyboardShortcutsPage : UserControl
         // With a conflict on show, Tab reaches its buttons; only Esc is still read.
         if (row.HasCandidate && key != Key.Escape) return;
         e.Handled = true;
-        model.RecordStroke(new KeyStroke(key.ToString(), (KeyModifiers)Keyboard.Modifiers));
+        model.RecordStroke(new KeyStroke(key.ToString(), (KeyModifiers)Keyboard.Modifiers), e.IsRepeat);
     }
 
     // Clicking elsewhere ends recording, unless a conflict waits for its Reassign or Cancel button.
