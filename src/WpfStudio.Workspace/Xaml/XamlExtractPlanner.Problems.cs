@@ -270,13 +270,11 @@ internal static partial class XamlExtractPlanner
         for (var ancestor = target.Parent; ancestor is not null; ancestor = ancestor.Parent)
             foreach (var resources in ancestor.Children.Where(child => child.LocalName.EndsWith(".Resources", StringComparison.Ordinal)))
                 foreach (var (key, definition) in Keyed(resources)) definitions.TryAdd(key, definition);
-        var own = new HashSet<string>(SelfAndDescendants(target).Where(element => element.LocalName.EndsWith(".Resources", StringComparison.Ordinal))
-            .SelectMany(Keyed).Select(entry => entry.Key), StringComparer.Ordinal);
         var uses = new Dictionary<string, List<SourceLocation>>(StringComparer.Ordinal);
         var queue = new Queue<string>();
         foreach (var reference in SelfAndDescendants(target).SelectMany(References).Where(reference => reference.Kind == "StaticResource"))
         {
-            if (own.Contains(reference.Value) || !definitions.ContainsKey(reference.Value)) continue;
+            if (FoundInPart(analysis, reference) || !definitions.ContainsKey(reference.Value)) continue;
             if (!uses.TryGetValue(reference.Value, out var places)) { uses[reference.Value] = places = []; queue.Enqueue(reference.Value); }
             places.Add(analysis.Place(reference.Attribute));
         }
@@ -300,6 +298,19 @@ internal static partial class XamlExtractPlanner
                 false, [.. uses[key], keyPlace],
                 $"{key} is a resource of this view, and its StaticResource lookup fails when the new control loads. Copy the resources, or move {key} to App.xaml."));
         }
+    }
+
+    /// <summary>
+    /// Whether a StaticResource finds its key inside the part: in the resources of the element that uses it or of an ancestor up to
+    /// the extracted element, defined before the use, as a StaticResource lookup sees them. A key a sibling defines is not seen.
+    /// </summary>
+    private static bool FoundInPart(Analysis analysis, Reference reference)
+    {
+        for (var element = reference.Owner; element is not null && analysis.InPart(element); element = element.Parent)
+            foreach (var resources in element.Children.Where(child => child.LocalName.EndsWith(".Resources", StringComparison.Ordinal)))
+                foreach (var (key, definition) in Keyed(resources))
+                    if (key == reference.Value && definition.End <= reference.Attribute.NameStart) return true;
+        return false;
     }
 
     // ------------------------------------------------------------------ Design-time data context

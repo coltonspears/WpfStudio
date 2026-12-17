@@ -98,6 +98,7 @@ internal static partial class XamlExtractPlanner
             analysis.Problems.Add(new("This view's default XML namespace is not WPF's, so the new control's markup could not be read the same. Extract from a view that uses WPF's.", true, [analysis.Place(root)]));
         CheckCodeBehind(analysis);
         CheckReferences(analysis);
+        CheckPlacementContext(analysis);
         CollectResources(analysis);
         analysis.DesignContext = DesignContext(analysis);
         return analysis;

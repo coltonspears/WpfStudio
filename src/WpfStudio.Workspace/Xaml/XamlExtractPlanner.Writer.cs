@@ -76,7 +76,79 @@ internal static partial class XamlExtractPlanner
     // ------------------------------------------------------------------ This view
 
     /// <summary>The attributes of the element that stay on the new tag: those that place it in its parent, and its name.</summary>
-    private static IReadOnlyList<XamlSyntax.Attribute> Kept(Analysis analysis)
+    private static IReadOnlyList<XamlSyntax.Attribute> Kept(Analysis analysis) => Outside(analysis).Kept;
+
+    /// <summary>
+    /// The attributes the new tag takes, and the attached placements that would read another DataContext there. A placement binding
+    /// without a source reads the DataContext of the element it is set on. When the element sets its own, the DataContext goes to the
+    /// new tag with them if it reads the same there; otherwise such bindings stay on the moved element, which is where layout
+    /// properties still place it, and attached ones, which only work on the new tag, are returned as stuck.
+    /// </summary>
+    private static (IReadOnlyList<XamlSyntax.Attribute> Kept, IReadOnlyList<XamlSyntax.Attribute> Stuck, SourceLocation? Context) Outside(Analysis analysis)
+    {
+        var target = analysis.Target;
+        var kept = Placing(analysis);
+        var attribute = target.Attributes.FirstOrDefault(candidate => candidate.Name == "DataContext");
+        var element = target.Children.FirstOrDefault(child => child.LocalName.EndsWith(".DataContext", StringComparison.Ordinal) && child.Namespace != Design);
+        var bound = kept.Where(ReadsContext).ToArray();
+        if ((attribute is null && element is null) || bound.Length == 0) return (kept, [], null);
+        if (attribute is not null && element is null && SameOutside(analysis, attribute))
+            return (target.Attributes.Where(candidate => ReferenceEquals(candidate, attribute) || kept.Any(other => ReferenceEquals(other, candidate))).ToArray(), [], null);
+        var attached = bound.Where(candidate => SplitName(candidate.Name).Local.Contains('.')).ToArray();
+        var inside = bound.Except(attached).ToArray();
+        return (kept.Where(candidate => !inside.Any(other => ReferenceEquals(other, candidate))).ToArray(), attached,
+            attribute is not null ? analysis.Place(attribute) : analysis.Place(element!));
+    }
+
+    /// <summary>A binding that reads the DataContext: one without an ElementName, a RelativeSource or a Source.</summary>
+    private static bool ReadsContext(XamlSyntax.Attribute attribute) =>
+        ParseExtension(attribute.Value.Text) is { } extension && SplitName(extension.Name) is ("", "Binding" or "BindingExtension")
+        && extension.Argument("ElementName") is null && extension.Argument("RelativeSource") is null && extension.Argument("Source") is null;
+
+    /// <summary>
+    /// Whether the element's DataContext attribute gives the same value on the new tag: it reads nothing of the moved part, not
+    /// the element itself, a name inside, a resource defined inside, or a templated parent.
+    /// </summary>
+    private static bool SameOutside(Analysis analysis, XamlSyntax.Attribute context)
+    {
+        var inside = new HashSet<string>(SelfAndDescendants(analysis.Target).Where(element => element.LocalName.EndsWith(".Resources", StringComparison.Ordinal))
+            .SelectMany(Keyed).Select(entry => entry.Key), StringComparer.Ordinal);
+        foreach (var extension in Extensions(context.Value.Text))
+        {
+            switch (SplitName(extension.Name).Local)
+            {
+                case "RelativeSource" or "RelativeSourceExtension":
+                    if (Unquote((extension.Positional ?? extension.Argument("Mode"))?.Value ?? "") is "Self" or "TemplatedParent" or "PreviousData") return false;
+                    break;
+                case "StaticResource" or "StaticResourceExtension" or "DynamicResource" or "DynamicResourceExtension":
+                    if (inside.Contains(Unquote((extension.Positional ?? extension.Argument("ResourceKey"))?.Value ?? ""))) return false;
+                    break;
+                case "TemplateBinding" or "TemplateBindingExtension": return false;
+                case "Reference" or "ReferenceExtension":
+                    if (Named(analysis, Unquote((extension.Positional ?? extension.Argument("Name"))?.Value ?? ""))) return false;
+                    break;
+            }
+            if (extension.Argument("ElementName") is { } name && Named(analysis, Unquote(name.Value))) return false;
+        }
+        return true;
+    }
+
+    /// <summary>Whether a name belongs to the moved part, the element itself included, or to nothing this view names.</summary>
+    private static bool Named(Analysis analysis, string name) =>
+        analysis.Elements.FirstOrDefault(element => NameOf(element)?.Value.Text.Trim() == name) is not { } named || analysis.InPart(named);
+
+    /// <summary>Stops an attached placement bound to a DataContext the element sets, which on the new tag would read another one.</summary>
+    private static void CheckPlacementContext(Analysis analysis)
+    {
+        var (_, stuck, context) = Outside(analysis);
+        foreach (var attribute in stuck)
+            analysis.Problems.Add(new($"{attribute.Name}=\"{attribute.Value.Text}\" reads the DataContext this <{analysis.Target.Name}> sets, but it only works on the new tag, "
+                + "where it would read this view's DataContext instead. Give the binding a Source, an ElementName or a RelativeSource, or set the DataContext with a binding that reads nothing inside the element.",
+                true, [analysis.Place(attribute), context!]));
+    }
+
+    /// <summary>The attributes that place the element in its parent, and its name.</summary>
+    private static XamlSyntax.Attribute[] Placing(Analysis analysis)
     {
         var target = analysis.Target;
         // The panel whose attached properties place the element: its parent, or the parent of a property element it is in.

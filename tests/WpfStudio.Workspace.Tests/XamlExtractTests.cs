@@ -448,6 +448,63 @@ public sealed class XamlExtractTests
         Assert.Contains($"    <Border {attribute} />\n", output.Xaml);
     }
 
+    // A placement binding without a source reads the DataContext of the element it is set on. When the element sets its own
+    // DataContext, the binding must keep reading that one after it moves to the new tag.
+
+    [Theory]
+    [InlineData("Width=\"{Binding PanelWidth}\"")]
+    [InlineData("Grid.Row=\"{Binding Row}\"")]
+    [InlineData("Visibility=\"{Binding Shown, Converter={StaticResource Flag}}\"")]
+    public void ABoundPlacementUnderTheElementsOwnDataContextTakesTheDataContextAlong(string attribute)
+    {
+        var input = Input(View($"<Grid>\n    <Border| DataContext=\"{{Binding SelectedItem}}\" {attribute} Padding=\"4\" />\n</Grid>"));
+        Assert.DoesNotContain(Plan(input).Problems!, problem => problem.Stops);
+        var output = Extract(input, "PartView");
+        Assert.Contains($"<local:PartView DataContext=\"{{Binding SelectedItem}}\" {attribute} />", output.View);
+        Assert.Contains("    <Border Padding=\"4\" />\n", output.Xaml);
+    }
+
+    [Fact]
+    public void WithoutABoundPlacementTheElementsDataContextStaysOnIt()
+    {
+        var output = Extract(Input(View("<Grid>\n    <Border| DataContext=\"{Binding SelectedItem}\" Width=\"{Binding Size, ElementName=host}\" Grid.Row=\"1\" />\n</Grid>")), "PartView");
+        Assert.Contains("<local:PartView Width=\"{Binding Size, ElementName=host}\" Grid.Row=\"1\" />", output.View);
+        Assert.Contains("    <Border DataContext=\"{Binding SelectedItem}\" />\n", output.Xaml);
+    }
+
+    [Theory]
+    [InlineData("DataContext=\"{Binding Tag, RelativeSource={RelativeSource Self}}\"")]
+    [InlineData("DataContext=\"{Binding Text, ElementName=inner}\"")]
+    [InlineData("DataContext=\"{StaticResource Local}\"")]
+    public void ADataContextThatReadsTheMovedPartKeepsItsPlacementBindingsInside(string context)
+    {
+        var input = Input(View($"<Grid>\n    <Border| {context} Width=\"{{Binding PanelWidth}}\" Margin=\"{{Binding Gap}}\" Grid.Row=\"1\">\n        <Border.Resources>\n            <x:String x:Key=\"Local\">a</x:String>\n        </Border.Resources>\n        <TextBox x:Name=\"inner\" />\n    </Border>\n</Grid>"));
+        Assert.DoesNotContain(Plan(input).Problems!, problem => problem.Stops);
+        var output = Extract(input, "PartView");
+        Assert.Contains("<local:PartView Grid.Row=\"1\" />", output.View);
+        Assert.Contains($"    <Border {context} Width=\"{{Binding PanelWidth}}\" Margin=\"{{Binding Gap}}\">\n", output.Xaml);
+    }
+
+    [Fact]
+    public void ABoundAttachedPlacementUnderADataContextThatCannotMoveStops()
+    {
+        var input = Input(View("<Grid>\n    <Border| DataContext=\"{Binding Tag, RelativeSource={RelativeSource Self}}\" Grid.Row=\"{Binding Row}\" />\n</Grid>"));
+        var stop = Assert.Single(Stops(input));
+        Assert.StartsWith("Grid.Row=\"{Binding Row}\" reads the DataContext this <Border> sets", stop.Message);
+        Assert.Equal(2, stop.Places.Count);
+        Assert.NotNull(XamlExtractPlanner.Extract(input, "PartView", Views, true).Error);
+    }
+
+    [Fact]
+    public void ADataContextSetAsAPropertyElementKeepsBoundLayoutInsideAndStopsABoundAttachedOne()
+    {
+        var body = "<Grid>\n    <Border| Width=\"{Binding PanelWidth}\" ATTACHED>\n        <Border.DataContext>\n            <x:String>a</x:String>\n        </Border.DataContext>\n    </Border>\n</Grid>";
+        var output = Extract(Input(View(body.Replace("ATTACHED", "Grid.Row=\"1\"", StringComparison.Ordinal))), "PartView");
+        Assert.Contains("<local:PartView Grid.Row=\"1\" />", output.View);
+        Assert.Contains("    <Border Width=\"{Binding PanelWidth}\">\n", output.Xaml);
+        Assert.Single(Stops(Input(View(body.Replace("ATTACHED", "DockPanel.Dock=\"{Binding Side}\"", StringComparison.Ordinal)))));
+    }
+
     [Fact]
     public void AnAttachedPropertyOfACustomParentPanelStaysOutside()
     {
@@ -802,6 +859,30 @@ public sealed class XamlExtractTests
         var xaml = Extract(input, "PartView").Xaml;
         Assert.Contains("<SolidColorBrush x:Key=\"Accent\" Color=\"Blue\" />", xaml);
         Assert.DoesNotContain("Red", xaml);
+    }
+
+    [Fact]
+    public void AKeyDefinedInASiblingInsideThePartDoesNotHideTheViewsResource()
+    {
+        var input = Input(View("<UserControl.Resources>\n    <SolidColorBrush x:Key=\"Accent\" Color=\"Red\" />\n</UserControl.Resources>\n<Grid>\n    <Grid|>\n        <TextBlock Foreground=\"{StaticResource Accent}\" />\n        <Border>\n            <Border.Resources>\n                <SolidColorBrush x:Key=\"Accent\" Color=\"Blue\" />\n            </Border.Resources>\n            <TextBlock Foreground=\"{StaticResource Accent}\" />\n        </Border>\n    </Grid>\n</Grid>"));
+        var plan = Plan(input);
+        Assert.Equal(["Accent"], plan.Resources);
+        Assert.Equal([9, 5], Assert.Single(plan.Problems!).Places.Select(place => place.Line));
+        Assert.Contains("<SolidColorBrush x:Key=\"Accent\" Color=\"Red\" />", Extract(input, "PartView").Xaml);
+    }
+
+    [Fact]
+    public void AKeyDefinedInsideThePartAfterItsUseDoesNotHideTheViewsResource()
+    {
+        var input = Input(View("<UserControl.Resources>\n    <SolidColorBrush x:Key=\"Accent\" Color=\"Red\" />\n</UserControl.Resources>\n<Grid>\n    <Grid|>\n        <TextBlock Foreground=\"{StaticResource Accent}\" />\n        <Grid.Resources>\n            <SolidColorBrush x:Key=\"Accent\" Color=\"Blue\" />\n        </Grid.Resources>\n    </Grid>\n</Grid>"));
+        Assert.Equal(["Accent"], Plan(input).Resources);
+    }
+
+    [Fact]
+    public void AKeyInAMergedDictionaryOfAnAncestorInsideThePartIsFound()
+    {
+        var input = Input(View("<UserControl.Resources>\n    <SolidColorBrush x:Key=\"Accent\" Color=\"Red\" />\n</UserControl.Resources>\n<Grid>\n    <Grid|>\n        <Grid.Resources>\n            <ResourceDictionary>\n                <ResourceDictionary.MergedDictionaries>\n                    <ResourceDictionary>\n                        <SolidColorBrush x:Key=\"Accent\" Color=\"Blue\" />\n                    </ResourceDictionary>\n                </ResourceDictionary.MergedDictionaries>\n            </ResourceDictionary>\n        </Grid.Resources>\n        <TextBlock Foreground=\"{StaticResource Accent}\" />\n    </Grid>\n</Grid>"));
+        Assert.Empty(Plan(input).Resources!);
     }
 
     [Fact]
