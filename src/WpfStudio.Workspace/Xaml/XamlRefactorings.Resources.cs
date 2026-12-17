@@ -386,8 +386,9 @@ internal static partial class XamlRefactorings
 
     private static ResourceSite? ResourceSiteAt(Document document)
     {
+        // A brush keeps its value as an attribute; every other kind becomes element text, which must read the same.
         if (document.Attribute is { } attribute && LiteralKind(document, attribute) is { } kind)
-            return new(attribute, kind, null, attribute.Owner, PropertyName(attribute)!);
+            return kind != Brush && AsElementText(document, attribute) is null ? null : new(attribute, kind, null, attribute.Owner, PropertyName(attribute)!);
         // An element written out under a property element, such as a gradient under Background.
         if (document is not { Element: { } value, OnTag: true } || IsPropertyElement(value) || IsIgnored(value) || value.Parent is not { } property
             || !IsPropertyElement(property) || property.Parent is not { } owner || property.HasSignificantText || property.Attributes.Count > 0) return null;
@@ -472,7 +473,7 @@ internal static partial class XamlRefactorings
             var raw = Raw(document, attribute);
             entry = kind == Brush
                 ? $"<{element} {X(x)}Key=\"{key}\" Color=\"{raw.Replace("\"", "&quot;", StringComparison.Ordinal)}\" />"
-                : $"<{element} {X(x)}Key=\"{key}\">{raw}</{element}>";
+                : $"<{element} {X(x)}Key=\"{key}\">{AsElementText(document, attribute)}</{element}>";
         }
         else
         {

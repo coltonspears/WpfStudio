@@ -27,7 +27,7 @@ internal static partial class XamlRefactorings
         if (document.Member(owner, attribute.Name) is { IsEvent: true }) return false;
         var name = PropertyElementName(owner, attribute);
         if (owner.Children.Any(child => child.Name == name)) return false;
-        if (!LooksLikeExtension(attribute.Value.Text)) return true;
+        if (!LooksLikeExtension(attribute.Value.Text)) return AsElementText(document, attribute) is not null;
         extension = ParseExtension(attribute.Value.Text);
         if (extension is not { IsComplete: true } || !ExtensionElements.TryGetValue(SplitName(extension.Name).Local, out var positional)) return false;
         var local = SplitName(extension.Name).Local;
@@ -49,14 +49,7 @@ internal static partial class XamlRefactorings
         if (document.Attribute is not { } attribute || !CanBePropertyElement(document, attribute, out var extension)) throw NotHere();
         var name = PropertyElementName(attribute.Owner, attribute);
         string markup;
-        if (extension is null)
-        {
-            // "{}" only stops an attribute from reading as a markup extension; element text never does, so it is not part of the value there.
-            var raw = Raw(document, attribute);
-            var lead = raw.Length - raw.TrimStart().Length;
-            if (raw.AsSpan(lead).StartsWith("{}", StringComparison.Ordinal)) raw = raw.Remove(lead, 2);
-            markup = $"<{name}>{raw}</{name}>";
-        }
+        if (extension is null) markup = $"<{name}>{AsElementText(document, attribute)}</{name}>";
         else
         {
             var positional = ExtensionElements[SplitName(extension.Name).Local];
@@ -105,7 +98,8 @@ internal static partial class XamlRefactorings
             var content = document.Text[property.StartTagEnd..close];
             if (content.Contains("<!--", StringComparison.Ordinal) || content.Contains("<![CDATA[", StringComparison.Ordinal)) return null;
             var trimmed = content.Trim();
-            if (trimmed.Length == 0 || trimmed.Contains('\n')) return null;
+            // WPF collapses runs of spaces in element text; an attribute would keep them. A character reference may be one.
+            if (!SurvivesAsElementText(trimmed) || trimmed.Contains("&#", StringComparison.Ordinal)) return null;
             value = (trimmed.StartsWith('{') ? "{}" : "") + trimmed.Replace("\"", "&quot;", StringComparison.Ordinal);
         }
         else if (property.Children.Count == 1 && !property.HasSignificantText && property.Children[0] is { Children.Count: 0, HasSignificantText: false } child && IsBlankAround(document, property, child))

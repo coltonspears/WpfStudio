@@ -374,6 +374,26 @@ public sealed class XamlRefactoringTests
             """), Apply(element.Replace("<TextBlock.Text>", "<|TextBlock.Text>", StringComparison.Ordinal), Kinds.ToAttribute, new()));
     }
 
+    [Theory]
+    [InlineData("Total: ")]
+    [InlineData(" ")]
+    [InlineData("a  b")]
+    [InlineData("a&#10;b")]
+    [InlineData("a&#9;b")]
+    [InlineData("{} x")]
+    public void TextWhoseSpacesElementContentWouldChangeStaysAnAttribute(string value)
+    {
+        var offers = Offers($"<Window {Ns}><TextBlock><Run Text=\"{value}|\" /></TextBlock></Window>");
+        Assert.DoesNotContain(offers, offer => offer.Kind is Kinds.ExtractResource or Kinds.ToPropertyElement);
+    }
+
+    [Theory]
+    [InlineData("a   b")]
+    [InlineData("a\tb")]
+    [InlineData("a&#32; b")]
+    public void ElementTextWhoseSpacesWPFWouldCollapseStaysAnElement(string content) =>
+        Assert.DoesNotContain(Offers($"<Window {Ns}><TextBlock><|TextBlock.Text>{content}</TextBlock.Text></TextBlock></Window>"), offer => offer.Kind == Kinds.ToAttribute);
+
     [Fact]
     public void ABindingBecomesABindingElementAndBack()
     {

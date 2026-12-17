@@ -163,6 +163,28 @@ internal static partial class XamlRefactorings
         return attribute.Name + "=" + quote + Raw(document, attribute) + quote;
     }
     private static bool LooksLikeExtension(string value) => value.TrimStart().StartsWith('{') && !value.TrimStart().StartsWith("{}", StringComparison.Ordinal);
+    /// <summary>
+    /// Text that WPF reads the same as element content as it does as an attribute: element content loses its leading and trailing
+    /// spaces, and runs of spaces, tabs and line breaks become one space.
+    /// </summary>
+    private static bool SurvivesAsElementText(string text) =>
+        text.Length > 0 && text[0] != ' ' && text[^1] != ' ' && !text.Contains("  ", StringComparison.Ordinal) && text.IndexOfAny(['\t', '\r', '\n']) < 0;
+
+    /// <summary>
+    /// A literal attribute value written as element text, or null when element text would show something else. The "{}" escape only
+    /// stops an attribute from reading as a markup extension; element text never does, so it is dropped. Entities stay as written.
+    /// </summary>
+    private static string? AsElementText(Document document, XamlSyntax.Attribute attribute)
+    {
+        string value = attribute.Value.Text, raw = Raw(document, attribute);
+        if (value.StartsWith("{}", StringComparison.Ordinal))
+        {
+            if (!raw.StartsWith("{}", StringComparison.Ordinal)) return null;
+            value = value[2..]; raw = raw[2..];
+        }
+        return SurvivesAsElementText(value) ? raw : null;
+    }
+
     private static bool HasEntities(XamlSyntax.Attribute attribute) => attribute.Value.Text.Length != attribute.ValueEnd - attribute.ValueStart;
 
     /// <summary>Text for a double-quoted attribute value.</summary>
