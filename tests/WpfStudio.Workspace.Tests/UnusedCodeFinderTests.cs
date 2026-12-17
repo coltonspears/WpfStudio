@@ -643,6 +643,44 @@ public sealed class UnusedCodeFinderTests
         Assert.Single(result.Findings, finding => finding.Name == "Shared");
     }
 
+    [Fact]
+    public async Task ASearchSentProjectByProjectFindsWhatTheWholeSearchFinds()
+    {
+        string shared = Path.Combine(UnusedCodeFixture.Root, "Shared", "Shared.cs");
+        const string linked = "static class Shared { internal static void ForApp() {} internal static void ForTool() {} internal static void Spare() {} }";
+        var fixture = new UnusedCodeFixture()
+            .Project("Lib").Project("App", OutputKind.ConsoleApplication, "Lib").Project("Tool", OutputKind.ConsoleApplication)
+            .Code("namespace Lib; public class Api { public void Open() {} public void Spare() {} }", project: "Lib")
+            .Code("static class Program { static void Main() { new Lib.Api().Open(); Shared.ForApp(); } }", project: "App")
+            .Code("static class Program { static void Main() => Shared.ForTool(); }", project: "Tool")
+            .Code(linked, shared, "App").Code(linked, shared, "Tool");
+        var settings = new UnusedCodeSettings(LibraryPublicMembers: true);
+        var whole = await fixture.FindAsync(settings);
+        var (session, solution) = fixture.Session(settings);
+        // Asked one project at a time, in any order and side by side, as the shell asks.
+        var parts = await Task.WhenAll(solution.Projects.Reverse().Select(project => session.FindAsync([project.Id], CancellationToken.None)));
+        var together = parts.SelectMany(part => part.Findings).ToArray();
+
+        Assert.Equal(whole.Findings.Select(finding => (finding.Key, finding.Group, finding.Reason)).Order(), together.Select(finding => (finding.Key, finding.Group, finding.Reason)).Order());
+        // Each half of the linked file is used by one project: only the method neither uses is listed, once.
+        Assert.Single(together, finding => finding.Name == "Spare" && finding.Container == "Shared");
+        Assert.DoesNotContain(together, finding => finding.Name is "ForApp" or "ForTool");
+        Assert.Single(together, finding => finding.Name == "Spare" && finding.Container == "Api");
+    }
+
+    [Fact]
+    public async Task AProjectAskedAloneStillSeesTheOtherHalfOfALinkedFile()
+    {
+        string shared = Path.Combine(UnusedCodeFixture.Root, "Shared", "Shared.cs");
+        const string linked = "static class Shared { internal static void ForApp() {} internal static void ForTool() {} }";
+        var (session, solution) = new UnusedCodeFixture().Project("App", OutputKind.ConsoleApplication).Project("Tool", OutputKind.ConsoleApplication)
+            .Code("static class Program { static void Main() => Shared.ForApp(); }", project: "App")
+            .Code("static class Program { static void Main() => Shared.ForTool(); }", project: "Tool")
+            .Code(linked, shared, "App").Code(linked, shared, "Tool").Session();
+        var app = await session.FindAsync([solution.Projects.Single(project => project.Name == "App").Id], CancellationToken.None);
+        Assert.Empty(app.Findings);
+    }
+
     // ------------------------------------------------------------------ Toolkit
 
     private const string Toolkit = """

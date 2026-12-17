@@ -6,7 +6,7 @@ namespace WpfStudio.Workspace;
 
 public sealed partial class WorkspaceEngine
 {
-    private sealed record UnusedCodeRun(string Id, Solution Solution, IReadOnlyList<UnusedCodeXamlFile> Xaml, IReadOnlyList<string> Limits);
+    private sealed record UnusedCodeRun(string Id, Solution Solution, IReadOnlyList<UnusedCodeXamlFile> Xaml, IReadOnlyList<string> Limits, UnusedCodeFinder.UnusedCodeSession? Session);
     private (string Id, Task<UnusedCodeRun> Run)? _unusedCodeRun;
     private int _unusedCodeFinished;
 
@@ -36,8 +36,11 @@ public sealed partial class WorkspaceEngine
             && (scope is null || project.FilePath is { } path && Path.GetFullPath(path).Equals(scope, StringComparison.OrdinalIgnoreCase))).Select(project => project.Id).ToArray();
         if (projects.Length == 0)
             return new(false, [], 0, 0, clock.ElapsedMilliseconds, [], Status: scope is null ? "The loaded solution has no C# project." : "The project is not part of the loaded solution. Reload the workspace and try again.");
-        var analysis = await UnusedCodeFinder.FindAsync(new(solution, projects, request.FilePath, request.Settings, run.Xaml, run.Limits, Math.Max(1, request.MaximumFindings)),
-            cancellationToken).ConfigureAwait(false);
+        // A run of several requests shares one session, so each project's code is read once however many projects it could use.
+        var analysis = run.Session is { } session && request.FilePath is null
+            ? await session.FindAsync(projects, cancellationToken).ConfigureAwait(false)
+            : await UnusedCodeFinder.FindAsync(new(solution, projects, request.FilePath, request.Settings, run.Xaml, run.Limits, Math.Max(1, request.MaximumFindings)),
+                cancellationToken).ConfigureAwait(false);
         int distinct = projects.Select(id => solution.GetProject(id)!.FilePath ?? id.ToString()).Distinct(StringComparer.OrdinalIgnoreCase).Count();
         return new(true, analysis.Findings, analysis.Candidates, distinct, clock.ElapsedMilliseconds, analysis.Limits, analysis.Truncated);
     }
@@ -105,7 +108,11 @@ public sealed partial class WorkspaceEngine
         // The scan can stop short of a large solution's XAML, and leaves out files it could not tie to a project. Their words are searched
         // all the same, so a name in any XAML file under a project's folder keeps its declaration from being called certainly unused.
         xaml.AddRange(await Task.Run(() => UnusedXamlOnDisk(snapshot.Solution, xaml.Select(file => file.Path), token), token).ConfigureAwait(false));
-        return new(request.RunId, snapshot.Solution, xaml, snapshot.Complete ? [] : BoundedWarnings(snapshot.Warnings).Take(8).ToArray());
+        IReadOnlyList<string> limits = snapshot.Complete ? [] : BoundedWarnings(snapshot.Warnings).Take(8).ToArray();
+        var session = request.RunSize <= 1 ? null : new UnusedCodeFinder.UnusedCodeSession(new(snapshot.Solution,
+            [.. snapshot.Solution.Projects.Where(project => project.Language == LanguageNames.CSharp).Select(project => project.Id)], null, request.Settings, xaml, limits,
+            Math.Max(1, request.MaximumFindings)));
+        return new(request.RunId, snapshot.Solution, xaml, limits, session);
     }
 
     /// <summary>XAML files in the projects' folders that the symbol scan did not return, with their text (null when unreadable).</summary>

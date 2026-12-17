@@ -93,6 +93,13 @@ internal sealed class UnusedCodeFixture
             xaml, xamlLimits ?? [], maximum, IsTest, Parallelism: 2), token);
     }
 
+    /// <summary>A session over every project, as the language worker opens for a search sent project by project.</summary>
+    public (UnusedCodeFinder.UnusedCodeSession Session, Solution Solution) Session(UnusedCodeSettings? settings = null)
+    {
+        var solution = Build();
+        return (new(new(solution, [.. solution.Projects.Select(item => item.Id)], null, settings ?? new(), [], [], 5000, IsTest, Parallelism: 2)), solution);
+    }
+
     private static MetadataReference[] CreateReferences()
     {
         string[] wpf = Directory.GetFiles(WindowsDesktopReferences.Directory(), "*.dll");

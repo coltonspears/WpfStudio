@@ -41,15 +41,37 @@ internal static partial class UnusedCodeFinder
     // Calls that can create a type nobody names: assembly scanning and Activator.
     private static readonly HashSet<string> ReflectionNames = new(StringComparer.Ordinal) { "GetTypes", "GetExportedTypes", "DefinedTypes", "ExportedTypes", "CreateInstance" };
 
-    public static async Task<UnusedCodeAnalysis> FindAsync(UnusedCodeInput input, CancellationToken token)
+    public static Task<UnusedCodeAnalysis> FindAsync(UnusedCodeInput input, CancellationToken token) => new UnusedCodeSession(input).FindAsync(null, token);
+
+    /// <summary>
+    /// One search over several requests: the candidates and the XAML are read once, each project's documents are scanned once, by
+    /// whichever request needs them first, and each request judges only its own projects' declarations. A request sees only what the
+    /// projects that could use its declarations contain, so its answer does not depend on which other requests ran first.
+    /// </summary>
+    internal sealed class UnusedCodeSession(UnusedCodeInput input)
     {
-        var state = new State(input);
-        await state.CollectCandidatesAsync(token).ConfigureAwait(false);
-        if (state.Candidates.Count == 0) return new([], 0, false, state.Limits.ToArray());
-        await state.ScanCodeAsync(token).ConfigureAwait(false);
-        await state.ScanXamlAsync(token).ConfigureAwait(false);
-        var (findings, truncated) = state.Evaluate(token);
-        return new(findings, state.Candidates.Count, truncated, state.Limits.Distinct().ToArray());
+        private readonly State _state = new(input);
+        private readonly Lock _gate = new();
+        private Task? _prepared;
+        private readonly Dictionary<ProjectId, Task> _scans = [];
+
+        /// <summary>Judges the declarations of <paramref name="projects"/>, or of the whole input when null.</summary>
+        public async Task<UnusedCodeAnalysis> FindAsync(IReadOnlyCollection<ProjectId>? projects, CancellationToken token)
+        {
+            // A search stopped while collecting is not resumed: the engine starts a new session for the next run.
+            lock (_gate) _prepared ??= _state.PrepareAsync(token);
+            await _prepared.WaitAsync(token).ConfigureAwait(false);
+            var requested = projects?.ToHashSet();
+            var included = _state.Candidates.Where(candidate => requested is null || requested.Contains(candidate.Project.Id)).ToArray();
+            if (included.Length == 0) return new([], 0, false, _state.LimitsNow());
+            var needed = _state.Needed(included.Select(candidate => candidate.Project.Id).Distinct());
+            Task[] scans;
+            lock (_gate)
+                scans = [.. needed.Select(id => _scans.TryGetValue(id, out var scan) && !scan.IsCanceled && !scan.IsFaulted ? scan : _scans[id] = _state.ScanProjectAsync(id, token))];
+            await Task.WhenAll(scans).WaitAsync(token).ConfigureAwait(false);
+            var (findings, truncated) = _state.Evaluate(included, needed, token);
+            return new(findings, included.Length, truncated, _state.LimitsNow());
+        }
     }
 
     /// <summary>The place of a declaration, the same in every project context of a linked file.</summary>
@@ -57,6 +79,9 @@ internal static partial class UnusedCodeFinder
         ? tree.FilePath.ToUpperInvariant() + ":" + location.SourceSpan.Start : "";
 
     private enum Role { Self, Origin, Generated }
+
+    /// <summary>The source of hints found in XAML, which every request sees: the XAML is read once for the whole solution.</summary>
+    private static readonly object FromXaml = new();
 
     /// <summary>Members that stand or fall together: a dependency property's field, wrapper and accessors.</summary>
     private sealed class Family
@@ -79,15 +104,33 @@ internal static partial class UnusedCodeFinder
         public bool WriteOnlyEligible { get; set; }
         public Family? Family { get; set; }
         public bool Read, Written, SelfUse, DocUse, TestUse;
-        public string? Hint, HintWhere, TestWhere;
+        public string? TestWhere;
+        private readonly Dictionary<object, (string Hint, string? Where)> _hints = [];
 
         /// <summary>Whether the position lies in the candidate's own declaration (for a dependency property, any of its family's).</summary>
         public bool Contains(string path, int position) => Self.Any(self => self.Span.Contains(position) && string.Equals(self.Path, path, StringComparison.OrdinalIgnoreCase));
 
-        public void Note(string hint, string? where)
+        /// <summary>Records a place where the name appears without a use being proven. <paramref name="source"/> is the project whose
+        /// code holds it, or <see cref="FromXaml"/>; of each source's places the first by name is kept, so the result is the same whatever
+        /// order the documents are read in.</summary>
+        public void Note(string hint, string? where, object source)
         {
-            lock (this) if (Hint is null) { Hint = hint; HintWhere = where; }
+            lock (this)
+                if (!_hints.TryGetValue(source, out var known) || Before((hint, where), known)) _hints[source] = (hint, where);
         }
+
+        /// <summary>The first hint from the sources a request can see.</summary>
+        public (string Hint, string? Where)? HintFrom(IReadOnlySet<ProjectId> visible)
+        {
+            (string Hint, string? Where)? first = null;
+            lock (this)
+                foreach (var (source, hint) in _hints)
+                    if ((source == FromXaml || source is ProjectId id && visible.Contains(id)) && (first is null || Before(hint, first.Value))) first = hint;
+            return first;
+        }
+
+        private static bool Before((string Hint, string? Where) one, (string Hint, string? Where) other) =>
+            (string.CompareOrdinal(one.Where, other.Where) is var byWhere && byWhere != 0 ? byWhere : string.CompareOrdinal(one.Hint, other.Hint)) < 0;
     }
 
     private sealed partial class State(UnusedCodeInput input)
@@ -97,8 +140,11 @@ internal static partial class UnusedCodeFinder
         private readonly Dictionary<string, List<(Candidate Candidate, Role Role)>> _byKey = new(StringComparer.Ordinal);
         private readonly Dictionary<string, List<Candidate>> _byName = new(StringComparer.Ordinal);
         private readonly ConcurrentDictionary<ProjectId, bool> _tests = new();
-        private string? _reflection, _dataGrid;
-        private bool _codeIncomplete;
+        private string? _dataGrid;
+        private readonly ConcurrentDictionary<ProjectId, string> _reflection = new();
+        private readonly ConcurrentDictionary<ProjectId, bool> _incomplete = new();
+        private readonly ConcurrentDictionary<ProjectId, ProjectId[]> _users = new();
+        private SemaphoreSlim? _throttle;
         private Solution Solution => input.Solution;
         private int Parallelism => input.Parallelism > 0 ? input.Parallelism : Math.Max(1, Environment.ProcessorCount - 1);
 
@@ -291,43 +337,69 @@ internal static partial class UnusedCodeFinder
 
         // ------------------------------------------------------------------ C#
 
-        public async Task ScanCodeAsync(CancellationToken token)
+        /// <summary>What every request of a search shares: the candidates, and the uses and hints in the XAML.</summary>
+        public async Task PrepareAsync(CancellationToken token)
         {
-            var graph = Solution.GetProjectDependencyGraph();
-            var scanned = new HashSet<ProjectId>();
-            foreach (var project in Candidates.Select(candidate => candidate.Project.Id).Distinct())
+            await Task.Yield();
+            await CollectCandidatesAsync(token).ConfigureAwait(false);
+            if (Candidates.Count > 0) await ScanXamlAsync(token).ConfigureAwait(false);
+        }
+
+        public string[] LimitsNow()
+        {
+            lock (Limits) return [.. Limits.Distinct()];
+        }
+
+        /// <summary>A project and every project that depends on it: the ones whose code could use its declarations.</summary>
+        private ProjectId[] Users(ProjectId project) => _users.GetOrAdd(project, id => [id, .. Solution.GetProjectDependencyGraph().GetProjectsThatTransitivelyDependOnThisProject(id)]);
+
+        /// <summary>The projects to scan for uses of declarations in <paramref name="owners"/>: their users, and the users of every project
+        /// that shares one of their files, since a linked file's declarations are listed once for all its projects.</summary>
+        public HashSet<ProjectId> Needed(IEnumerable<ProjectId> owners)
+        {
+            var needed = new HashSet<ProjectId>();
+            foreach (var owner in owners)
             {
-                scanned.Add(project);
-                scanned.UnionWith(graph.GetProjectsThatTransitivelyDependOnThisProject(project));
+                needed.UnionWith(Users(owner));
+                foreach (var path in Solution.GetProject(owner)?.Documents.Select(document => document.FilePath).OfType<string>() ?? [])
+                    foreach (var linked in Solution.GetDocumentIdsWithFilePath(path).Select(id => id.ProjectId).Where(id => id != owner).Distinct())
+                        needed.UnionWith(Users(linked));
             }
-            var documents = new List<(Document Document, bool Generated)>();
-            foreach (var project in scanned.Select(Solution.GetProject).OfType<Project>().Where(project => project.Language == LanguageNames.CSharp))
+            return needed;
+        }
+
+        /// <summary>Reads every document of one project, its generated ones included, for uses and hints.</summary>
+        public async Task ScanProjectAsync(ProjectId id, CancellationToken token)
+        {
+            await Task.Yield();
+            if (Solution.GetProject(id) is not { Language: LanguageNames.CSharp } project) return;
+            var documents = project.Documents.Select(document => (Document: document, Generated: false)).ToList();
+            try { documents.AddRange((await project.GetSourceGeneratedDocumentsAsync(token).ConfigureAwait(false)).Select(document => ((Document)document, true))); }
+            catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                documents.AddRange(project.Documents.Select(document => (document, false)));
-                try { documents.AddRange((await project.GetSourceGeneratedDocumentsAsync(token).ConfigureAwait(false)).Select(document => ((Document)document, true))); }
-                catch (Exception exception) when (exception is not OperationCanceledException)
-                {
-                    lock (Limits) { Limits.Add($"The source generators of {project.Name} failed, so what they generate was not searched"); _codeIncomplete = true; }
-                }
+                lock (Limits) { Limits.Add($"The source generators of {Trimmed(project.Name)} failed, so what they generate was not searched"); _incomplete[id] = true; }
             }
             var lookup = _byName.GetAlternateLookup<ReadOnlySpan<char>>();
+            // Requests scan projects side by side; one throttle keeps the documents read at once to the parallelism asked for.
+            lock (Limits) _throttle ??= new SemaphoreSlim(Parallelism);
             await Parallel.ForEachAsync(documents, new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = token },
                 async (item, cancel) =>
                 {
+                    await _throttle.WaitAsync(cancel).ConfigureAwait(false);
                     try { await ScanDocumentAsync(item.Document, item.Generated || await CSharpCodeCleanup.IsGeneratedAsync(item.Document, cancel).ConfigureAwait(false), lookup, cancel).ConfigureAwait(false); }
                     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
                     {
-                        lock (Limits) { Limits.Add($"{item.Document.Name} could not be read"); _codeIncomplete = true; }
+                        lock (Limits) { Limits.Add($"{item.Document.Name} could not be read"); _incomplete[id] = true; }
                     }
+                    finally { _throttle.Release(); }
                 }).ConfigureAwait(false);
             // A project missing a reference or a generated part binds what uses it to nothing: its uses cannot be trusted to be seen.
-            await Parallel.ForEachAsync(scanned, new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = token }, async (id, cancel) =>
+            if (await project.GetCompilationAsync(token).ConfigureAwait(false) is { } compilation
+                && compilation.GetDeclarationDiagnostics(token).FirstOrDefault(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error && MissingIds.Contains(diagnostic.Id)) is { } missing)
             {
-                if (Solution.GetProject(id) is not { Language: LanguageNames.CSharp } project || await project.GetCompilationAsync(cancel).ConfigureAwait(false) is not { } compilation) return;
-                if (compilation.GetDeclarationDiagnostics(cancel).FirstOrDefault(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error && MissingIds.Contains(diagnostic.Id)) is { } missing)
-                    _broken[id] = $"{Trimmed(project.Name)} does not compile completely ({missing.Id}: {missing.GetMessage(System.Globalization.CultureInfo.InvariantCulture)})";
-            }).ConfigureAwait(false);
-            foreach (var reason in _broken.Values.Order(StringComparer.Ordinal).Take(4)) Limits.Add(reason);
+                _broken[id] = $"{Trimmed(project.Name)} does not compile completely ({missing.Id}: {missing.GetMessage(System.Globalization.CultureInfo.InvariantCulture)})";
+                lock (Limits) Limits.Add(_broken[id]);
+            }
         }
 
         /// <summary>Errors that mean a type, a namespace, a reference or a partial method's other part is missing.</summary>
@@ -336,15 +408,9 @@ internal static partial class UnusedCodeFinder
 
         private static string Trimmed(string projectName) => projectName.LastIndexOf('(') is > 0 and var framework && projectName.EndsWith(')') ? projectName[..framework] : projectName;
 
-        /// <summary>The project of the candidate, or one depending on it, that does not compile completely.</summary>
-        private string? BrokenFor(Candidate candidate)
-        {
-            if (_broken.IsEmpty) return null;
-            if (_broken.TryGetValue(candidate.Project.Id, out var own)) return own;
-            foreach (var dependent in Solution.GetProjectDependencyGraph().GetProjectsThatTransitivelyDependOnThisProject(candidate.Project.Id))
-                if (_broken.TryGetValue(dependent, out var reason)) return reason;
-            return null;
-        }
+        /// <summary>The first of the projects that could use the candidate that does not compile completely.</summary>
+        private string? BrokenFor(Candidate candidate) => _broken.IsEmpty ? null
+            : Users(candidate.Project.Id).Select(id => _broken.GetValueOrDefault(id)).OfType<string>().Order(StringComparer.Ordinal).FirstOrDefault();
 
         private async Task ScanDocumentAsync(Document document, bool generated, Dictionary<string, List<Candidate>>.AlternateLookup<ReadOnlySpan<char>> lookup, CancellationToken cancellationToken)
         {
@@ -362,16 +428,17 @@ internal static partial class UnusedCodeFinder
                     foreach (var trivia in token.LeadingTrivia)
                         if (trivia.IsKind(SyntaxKind.DisabledTextTrivia)) Words(trivia.ToString(), trivia.SpanStart, lookup, (candidate, start) =>
                         {
-                            if (!candidate.Contains(path, start)) candidate.Note("Its name appears in code that an #if leaves out", Where(tree, start));
+                            if (!candidate.Contains(path, start)) candidate.Note("Its name appears in code that an #if leaves out", Where(tree, start), document.Project.Id);
                         });
                 switch (token.Kind())
                 {
                     case SyntaxKind.IdentifierToken:
-                        if (!generated && _reflection is null && ReflectionNames.Contains(token.ValueText)) _reflection = Where(tree, token.SpanStart);
+                        if (!generated && ReflectionNames.Contains(token.ValueText))
+                            _reflection.AddOrUpdate(document.Project.Id, Where(tree, token.SpanStart), (_, known) => Min(known, Where(tree, token.SpanStart)));
                         if (!lookup.TryGetValue(token.ValueText.AsSpan(), out var named)) continue;
                         model ??= await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
                         if (model is null) return;
-                        Reference(token, named, model, path, test, generated, cancellationToken);
+                        Reference(token, named, model, path, test, generated, document.Project.Id, cancellationToken);
                         break;
                     case SyntaxKind.StringLiteralToken or SyntaxKind.InterpolatedStringTextToken or SyntaxKind.SingleLineRawStringLiteralToken
                         or SyntaxKind.MultiLineRawStringLiteralToken or SyntaxKind.Utf8StringLiteralToken or SyntaxKind.Utf8SingleLineRawStringLiteralToken
@@ -380,14 +447,16 @@ internal static partial class UnusedCodeFinder
                         // A declaration's own text naming it, as a dependency property's registration does, is not a use.
                         Words(token.Text, token.SpanStart, lookup, (candidate, start) =>
                         {
-                            if (!candidate.Contains(path, start)) candidate.Note("Its name appears in a string, which reflection or a binding could use", Where(tree, start));
+                            if (!candidate.Contains(path, start)) candidate.Note("Its name appears in a string, which reflection or a binding could use", Where(tree, start), document.Project.Id);
                         });
                         break;
                 }
             }
         }
 
-        private void Reference(SyntaxToken token, List<Candidate> named, SemanticModel model, string path, bool test, bool generated, CancellationToken cancel)
+        private static string Min(string one, string other) => string.CompareOrdinal(one, other) <= 0 ? one : other;
+
+        private void Reference(SyntaxToken token, List<Candidate> named, SemanticModel model, string path, bool test, bool generated, ProjectId source, CancellationToken cancel)
         {
             var node = token.Parent;
             if (node is null) return;
@@ -416,7 +485,7 @@ internal static partial class UnusedCodeFinder
                 if (!generated)
                 {
                     string where = Where(model.SyntaxTree, token.SpanStart);
-                    foreach (var candidate in named) candidate.Note("Its name is used where the compiler could not tell what it refers to", where);
+                    foreach (var candidate in named) candidate.Note("Its name is used where the compiler could not tell what it refers to", where, source);
                     return;
                 }
             }
@@ -515,6 +584,11 @@ internal static partial class UnusedCodeFinder
 
         public async Task ScanXamlAsync(CancellationToken token)
         {
+            lock (Limits)
+            {
+                Limits.AddRange(input.XamlLimits);
+                if (input.Xaml.Any(file => file.Text is null)) Limits.Add("Some XAML files could not be read");
+            }
             var compilations = new Dictionary<ProjectId, Compilation?>();
             var lookup = _byName.GetAlternateLookup<ReadOnlySpan<char>>();
             var worded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -532,31 +606,34 @@ internal static partial class UnusedCodeFinder
                 Words(text, 0, lookup, (candidate, start) =>
                 {
                     lines ??= SourceText.From(text);
-                    candidate.Note("Its name appears in XAML where it could not be tied to this declaration", $"{Path.GetFileName(file.Path)} line {lines.Lines.GetLineFromPosition(start).LineNumber + 1}");
+                    candidate.Note("Its name appears in XAML where it could not be tied to this declaration", $"{Path.GetFileName(file.Path)} line {lines.Lines.GetLineFromPosition(start).LineNumber + 1}", FromXaml);
                 });
             }
         }
 
         // ------------------------------------------------------------------ verdicts
 
-        public (IReadOnlyList<UnusedCodeFinding> Findings, bool Truncated) Evaluate(CancellationToken token)
+        /// <summary>Judges <paramref name="included"/> by the uses and hints found in <paramref name="visible"/> projects and the XAML.</summary>
+        public (IReadOnlyList<UnusedCodeFinding> Findings, bool Truncated) Evaluate(IReadOnlyList<Candidate> included, IReadOnlySet<ProjectId> visible, CancellationToken token)
         {
             // Every readable XAML file's words were searched, so a use the XAML language service could not resolve still left a hint;
             // only a file that could not be read at all leaves the XAML unknown.
             var xamlIncomplete = input.Xaml.Any(file => file.Text is null);
-            if (input.XamlLimits.Count > 0) Limits.AddRange(input.XamlLimits);
-            if (input.Xaml.Any(file => file.Text is null)) Limits.Add("Some XAML files could not be read");
+            var hints = new Dictionary<Candidate, (string Hint, string? Where)>();
+            foreach (var candidate in included)
+                if (candidate.HintFrom(visible) is { } hint) hints[candidate] = hint;
             // A member whose name may be used somewhere hidden makes its type probably used too.
-            foreach (var member in Candidates.Where(candidate => candidate.Hint is not null && candidate.Symbol is not INamedTypeSymbol))
+            foreach (var (member, (hint, where)) in hints.Where(pair => pair.Key.Symbol is not INamedTypeSymbol).OrderBy(pair => pair.Value.Where, StringComparer.Ordinal).ToArray())
                 for (var type = member.Symbol.ContainingType; type is not null; type = type.ContainingType)
                     foreach (var location in type.Locations)
                         if (location.IsInSource && _byKey.TryGetValue(LocationKey(location), out var targets))
-                            foreach (var (owner, _) in targets) owner.Note(member.Hint! + $" (its member {member.Symbol.Name})", member.HintWhere);
+                            foreach (var (owner, _) in targets) hints.TryAdd(owner, (hint + $" (its member {member.Symbol.Name})", where));
+            string? reflection = visible.Select(id => _reflection.GetValueOrDefault(id)).OfType<string>().Order(StringComparer.Ordinal).FirstOrDefault();
             var reported = new Dictionary<Candidate, (string Group, string Reason, string? Where, bool CanRemove)>();
-            foreach (var candidate in Candidates)
+            foreach (var candidate in included)
             {
                 token.ThrowIfCancellationRequested();
-                if (Verdict(candidate, xamlIncomplete) is { } verdict) reported[candidate] = verdict;
+                if (Verdict(candidate, xamlIncomplete, hints, reflection) is { } verdict) reported[candidate] = verdict;
             }
             // Members of a type that is itself listed go with it: listing them too says the same thing many times.
             var listedTypes = reported.Keys.Where(candidate => candidate.Symbol is INamedTypeSymbol).SelectMany(candidate => candidate.Keys).ToHashSet(StringComparer.Ordinal);
@@ -574,17 +651,18 @@ internal static partial class UnusedCodeFinder
             return (truncated ? findings.Take(input.MaximumFindings).ToArray() : findings, truncated);
         }
 
-        private (string Group, string Reason, string? Where, bool CanRemove)? Verdict(Candidate candidate, bool xamlIncomplete)
+        private (string Group, string Reason, string? Where, bool CanRemove)? Verdict(Candidate candidate, bool xamlIncomplete,
+            Dictionary<Candidate, (string Hint, string? Where)> hints, string? reflection)
         {
             var members = candidate.Family?.Members ?? [candidate];
             if (candidate.Family is { Kept: true }) return null;
             bool read = members.Any(member => member.Read), written = members.Any(member => member.Written), test = members.Any(member => member.TestUse);
             if (read) return null;
-            var hinted = members.FirstOrDefault(member => member.Hint is not null);
-            string? hint = hinted?.Hint, where = hinted?.HintWhere;
-            if (hint is null && _reflection is not null && candidate.Symbol is INamedTypeSymbol { TypeKind: TypeKind.Class, IsAbstract: false, IsStatic: false } created
+            var hinted = members.Where(hints.ContainsKey).Select(member => hints[member]).OrderBy(found => found.Where, StringComparer.Ordinal).FirstOrDefault();
+            string? hint = hinted.Hint, where = hinted.Where;
+            if (hint is null && reflection is not null && candidate.Symbol is INamedTypeSymbol { TypeKind: TypeKind.Class, IsAbstract: false, IsStatic: false } created
                 && (created.BaseType?.SpecialType != SpecialType.System_Object || !created.Interfaces.IsEmpty))
-            { hint = "The solution creates types by reflection, which could create this one"; where = _reflection; }
+            { hint = "The solution creates types by reflection, which could create this one"; where = reflection; }
             if (hint is null && _dataGrid is not null && candidate.Symbol is IPropertySymbol { IsStatic: false, DeclaredAccessibility: Accessibility.Public })
             { hint = "A DataGrid that makes its own columns shows every public property"; where = _dataGrid; }
             if (hint is not null) return (UnusedCodeGroups.Probably, hint + (test ? ". Tests refer to it too" : ""), where, !test && !written);
@@ -598,7 +676,7 @@ internal static partial class UnusedCodeFinder
                     ? (UnusedCodeGroups.Probably, "Only written, never read; the object it holds may be kept alive on purpose", null, false)
                     : (UnusedCodeGroups.Unused, "Only written, never read", null, false);
             }
-            if (xamlIncomplete || _codeIncomplete)
+            if (xamlIncomplete || Users(candidate.Project.Id).Any(_incomplete.ContainsKey))
                 return (UnusedCodeGroups.Probably, "Some of the solution could not be read, so a use there may have been missed", null, true);
             string reason = members.Any(member => member.SelfUse) ? "Only its own members refer to it"
                 : members.Any(member => member.DocUse) ? "Only documentation refers to it" : "Nothing refers to it";
