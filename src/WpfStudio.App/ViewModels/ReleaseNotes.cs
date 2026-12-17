@@ -110,6 +110,11 @@ public static class ReleaseNoteCatalog
         [
             "The C# completion list shows a glyph for each entry's kind and its namespace or containing type, never cuts a name off, and describes the selected entry beside the list with its signature and documentation.",
         ]),
+        new("Unreleased", "Faster Find References and reference counts",
+        [
+            "Find References reads a solution's XAML about three times faster. On WpfStudio's own solution a search went from about 1.2 s to 0.35 s when nothing had been edited since the last one, and XAML errors after an edit come a few milliseconds sooner.",
+            "Reference counts above declarations no longer search the whole solution again after every pause in a file with a member whose references cannot all be found in time, such as a Dispose method. In WpfStudio's editor view model each pause cost 13 s of background work for that; now it is about 1.2 s.",
+        ]),
         new("Unreleased", "Faster solution opening",
         [
             "A solution whose project files changed opens from its saved project model in seconds. MSBuild corrects it in the background, and Output says when it is out of date.",
