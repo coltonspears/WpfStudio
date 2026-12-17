@@ -75,7 +75,10 @@ public static class CompareInput
     /// <summary>A file's bytes as the editor would decode them, or <see cref="CompareProblem.Binary"/> when they are not text.</summary>
     public static CompareFileRead FromBytes(byte[] bytes, string name)
     {
-        if (TextSearch.IsBinary(bytes)) return new(null, CompareProblem.Binary, $"{name} is a binary file. Only text files can be compared.", bytes.LongLength);
+        // A UTF-32 big-endian mark begins with two zero bytes, and zero bytes are what the binary test looks for: the
+        // editor opens such a file as text, so the mark is recognised first. Every other mark is known to the test.
+        if (!bytes.AsSpan().StartsWith((ReadOnlySpan<byte>)[0x00, 0x00, 0xFE, 0xFF]) && TextSearch.IsBinary(bytes))
+            return new(null, CompareProblem.Binary, $"{name} is a binary file. Only text files can be compared.", bytes.LongLength);
         var (text, encoding) = TextEncoding.Decode(bytes);
         return new(new(text, EncodingLabel(encoding), LineEndingsOf(text)), CompareProblem.None, "", bytes.LongLength);
     }

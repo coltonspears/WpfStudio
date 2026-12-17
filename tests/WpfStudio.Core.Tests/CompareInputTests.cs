@@ -64,6 +64,20 @@ public sealed class CompareInputTests : IDisposable
         Assert.Equal("UTF-16", unicode.Content.EncodingLabel);
     }
 
+    // UTF-32 text is mostly zero bytes, and the big-endian mark itself begins with two: neither makes the file binary.
+    [Theory]
+    [InlineData(false, "UTF-32")]
+    [InlineData(true, "UTF-32BE")]
+    public void Utf32FilesWithAMarkAreTextLikeInTheEditor(bool bigEndian, string label)
+    {
+        var encoding = new UTF32Encoding(bigEndian, byteOrderMark: true);
+        var read = CompareInput.ReadFile(Write("Wide32.txt", [.. encoding.GetPreamble(), .. encoding.GetBytes("wide\r\ntext\r\n")]), allowLarge: false);
+
+        Assert.Equal(CompareProblem.None, read.Problem);
+        Assert.Equal("wide\r\ntext\r\n", read.Content!.Text);
+        Assert.Equal((label, CompareLineEndings.CrLf), (read.Content.EncodingLabel, read.Content.LineEndings));
+    }
+
     [Fact]
     public void BinaryFilesAreRefusedWithAClearMessage()
     {
