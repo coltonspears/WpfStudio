@@ -7,7 +7,7 @@ using WpfStudio.Workspace.Testing;
 
 namespace WpfStudio.Shell.Tests;
 
-/// <summary>Runs after the other tests and not beside them: each of these builds and runs a project, and many of the others measure time.</summary>
+/// <summary>Runs after the other tests and not beside them: each of these builds and runs a project, and some of the others measure time.</summary>
 [CollectionDefinition(Name, DisableParallelization = true)]
 public sealed class TestRunCollection { public const string Name = "Test runs"; }
 
