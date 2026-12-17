@@ -24,16 +24,33 @@ public static class DiagnosticSuppression
 
     /// <summary>
     /// Where the problem is now: its reported span when that still fits the text and starts on the reported line, otherwise the reported
-    /// line and column (a problem from a build has no span), as an empty span.
+    /// line and column (a problem from a build has no span), as an empty span. The reported line is the one <c>#line</c> maps to, while the
+    /// span is where the text really is, so with <paramref name="tree"/> both are compared through its mapping; a mapped line that more than
+    /// one line of the file is reported as is refused rather than guessed, since a guess would put the pragma around other code.
     /// </summary>
-    public static TextSpan Locate(SourceText text, int start, int length, int line, int column)
+    public static TextSpan Locate(SourceText text, int start, int length, int line, int column, SyntaxTree? tree = null)
     {
         if ((start > 0 || length > 0) && start >= 0 && length >= 0 && start + length <= text.Length
-            && (line <= 0 || text.Lines.GetLineFromPosition(start).LineNumber + 1 == line))
+            && (line <= 0 || ReportedLine(text, tree, start) == line))
             return new TextSpan(start, length);
-        if (line < 1 || line > text.Lines.Count) throw new InvalidOperationException("The problem's line is no longer in the file. Check the file again and retry.");
-        var shown = text.Lines[line - 1];
-        return new TextSpan(shown.Start + Math.Clamp(column - 1, 0, shown.Span.Length), 0);
+        if (line < 1) throw new InvalidOperationException("The problem's line is no longer in the file. Check the file again and retry.");
+        TextLine? shown = null;
+        foreach (var candidate in text.Lines)
+        {
+            if (ReportedLine(text, tree, candidate.Start) != line) continue;
+            if (shown is not null) throw new InvalidOperationException($"#line directives in this file make more than one line read as line {line}, so the problem cannot be placed. Suppress it by hand or set the rule's severity.");
+            shown = candidate;
+        }
+        if (shown is not { } found) throw new InvalidOperationException("The problem's line is no longer in the file. Check the file again and retry.");
+        return new TextSpan(found.Start + Math.Clamp(column - 1, 0, found.Span.Length), 0);
+    }
+
+    // The line a problem at `position` is reported on: the one #line maps it to in this file, or 0 for a line mapped to another file.
+    private static int ReportedLine(SourceText text, SyntaxTree? tree, int position)
+    {
+        if (tree is null) return text.Lines.GetLineFromPosition(position).LineNumber + 1;
+        var mapped = tree.GetMappedLineSpan(new TextSpan(position, 0));
+        return mapped.HasMappedPath && !string.Equals(mapped.Path, tree.FilePath, StringComparison.OrdinalIgnoreCase) ? 0 : mapped.StartLinePosition.Line + 1;
     }
 
     /// <summary>

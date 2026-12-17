@@ -17,7 +17,9 @@ public sealed partial class WorkspaceEngine
         if (document.Project.Language != LanguageNames.CSharp) throw new InvalidOperationException("Only problems in C# files can be suppressed.");
         if (!Core.EditorConfig.EditorConfigSeverityWriter.IsValidId(request.Id)) throw new InvalidOperationException("This problem has no rule id to suppress.");
         var text = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
-        var span = DiagnosticSuppression.Locate(text, request.Start, request.Length, request.Line, request.Column);
+        // The problem's line is the one #line maps it to, as ToDiagnostic and builds report it; its span is the text's own.
+        var tree = await document.GetSyntaxTreeAsync(cancellationToken).ConfigureAwait(false);
+        var span = DiagnosticSuppression.Locate(text, request.Start, request.Length, request.Line, request.Column, tree);
         bool compiler = IsCompilerId(request.Id);
         if (compiler)
         {

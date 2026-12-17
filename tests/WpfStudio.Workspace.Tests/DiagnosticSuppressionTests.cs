@@ -132,6 +132,39 @@ public sealed class DiagnosticSuppressionTests(ITestOutputHelper output)
         Assert.Throws<InvalidOperationException>(() => DiagnosticSuppression.Locate(text, 0, 0, 9, 1));
     }
 
+    [Fact]
+    public async Task AProblemAfterALineDirectiveIsFoundByItsMappedLine()
+    {
+        // The problem is reported on line 100, which the file does not have; its span is the physical one.
+        const string source = "class C\n{\n#line 100\n    void M() { int x; }\n}\n";
+        using var fixture = RoslynFixture.Create(source);
+        var tree = (await fixture.Document.GetSyntaxTreeAsync())!;
+        var text = await fixture.Document.GetTextAsync();
+        var span = await SpanOfAsync(fixture.Document, "CS0168");
+        var reported = tree.GetMappedLineSpan(span).StartLinePosition;
+        Assert.Equal(99, reported.Line);
+        Assert.Equal(span, DiagnosticSuppression.Locate(text, span.Start, span.Length, reported.Line + 1, reported.Character + 1, tree));
+        // A build reports no span: the one physical line that maps to line 100 is found.
+        var located = DiagnosticSuppression.Locate(text, 0, 0, reported.Line + 1, reported.Character + 1, tree);
+        Assert.Equal(span.Start, located.Start);
+        Assert.Equal("class C\n{\n#line 100\n    #pragma warning disable CS0168\n    void M() { int x; }\n    #pragma warning restore CS0168\n}\n", await InSourceAsync(fixture.Document, "CS0168", located));
+    }
+
+    [Fact]
+    public async Task AMappedLineThatSeveralLinesShareIsRefusedRatherThanGuessed()
+    {
+        // Line 4 holds the problem but is reported as line 2, which is also the physical line holding the brace.
+        const string source = "class C\n{\n#line 2\n    void M() { int x; }\n}\n";
+        using var fixture = RoslynFixture.Create(source);
+        var tree = (await fixture.Document.GetSyntaxTreeAsync())!;
+        var text = await fixture.Document.GetTextAsync();
+        var span = await SpanOfAsync(fixture.Document, "CS0168");
+        Assert.Equal(1, tree.GetMappedLineSpan(span).StartLinePosition.Line);
+        Assert.Equal(span, DiagnosticSuppression.Locate(text, span.Start, span.Length, 2, 20, tree));
+        Assert.Throws<InvalidOperationException>(() => DiagnosticSuppression.Locate(text, 0, 0, 2, 20, tree));
+        Assert.Throws<InvalidOperationException>(() => DiagnosticSuppression.Locate(text, 999, 1, 2, 20, tree));
+    }
+
     private static Document Diagnose(Document document) =>
         document.Project.WithParseOptions(((CSharpParseOptions)document.Project.ParseOptions!).WithDocumentationMode(DocumentationMode.Diagnose)).GetDocument(document.Id)!;
 
