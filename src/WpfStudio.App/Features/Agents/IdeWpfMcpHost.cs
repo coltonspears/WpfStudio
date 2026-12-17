@@ -67,7 +67,10 @@ public sealed class IdeWpfMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio
         PreviewScenario? scenario = null;
         if (call.Scenario is { } wanted)
         {
-            scenario = catalog.Scenarios.FirstOrDefault(s => s.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase))
+            // Names are unique by exact spelling, so two may differ only in case: the exact one wins, and a caller's different
+            // capitalisation still finds a name that has no such twin.
+            scenario = (catalog.Scenarios.FirstOrDefault(s => s.Name.Equals(wanted, StringComparison.Ordinal))
+                    ?? catalog.Scenarios.FirstOrDefault(s => s.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase)))
                 ?? throw new InvalidOperationException(catalog.Scenarios.Count == 0
                     ? $"The project declares no preview scenario for this view{(catalog.Path is { } file ? " in " + file : "")}{(catalog.Warnings.Count > 0 ? ": " + catalog.Warnings[0] : "")}. Omit scenario to render with the view's own design-time data."
                     : $"No scenario of this view is named '{wanted}'. Its scenarios are: {string.Join(", ", catalog.Scenarios.Select(s => s.Name))}.");
