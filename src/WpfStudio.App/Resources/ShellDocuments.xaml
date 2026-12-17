@@ -12,7 +12,8 @@
                     xmlns:performance="clr-namespace:WpfStudio.App.Features.Performance"
                     xmlns:designer="clr-namespace:WpfStudio.App.Features.Designer"
                     xmlns:inspection="clr-namespace:WpfStudio.App.Features.Inspection"
-                    xmlns:api="clr-namespace:WpfStudio.App.Features.Api">
+                    xmlns:api="clr-namespace:WpfStudio.App.Features.Api"
+                    xmlns:resources="clr-namespace:WpfStudio.App.Features.Resources">
   <!-- Editor documents: context bar with breadcrumb, related files and MVVM actions. -->
   <Style x:Key="ContextChip" TargetType="Button" BasedOn="{StaticResource ToolbarButton}">
     <Setter Property="Height" Value="22" />
@@ -51,6 +52,7 @@
             <Button Style="{StaticResource ContextChip}" c:Ui.Icon="Plus" Content="Property" ToolTip="Insert an [ObservableProperty]" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.InsertProperty}" Visibility="{Binding IsViewModel, Converter={StaticResource BooleanToVisibility}}" />
             <Button Style="{StaticResource ContextChip}" c:Ui.Icon="Plus" Content="Command" ToolTip="Insert a [RelayCommand]" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.InsertCommand}" Visibility="{Binding IsViewModel, Converter={StaticResource BooleanToVisibility}}" />
             <Button Style="{StaticResource ContextChip}" Content="Preview" ToolTip="Open XAML Designer" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.OpenDesigner}" Visibility="{Binding IsXaml, Converter={StaticResource BooleanToVisibility}}" />
+            <Button Style="{StaticResource ContextChip}" Content="{Binding ResxViewSwitchLabel}" ToolTip="{Binding ResxViewSwitchHint}" Command="{Binding SwitchResxViewCommand}" Visibility="{Binding IsResx, Converter={StaticResource BooleanToVisibility}}" AutomationProperties.Name="Switch between the table and the XML" />
           </StackPanel>
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <TextBlock Text="{Binding Location}" Foreground="{DynamicResource SubtleBrush}" FontSize="11.5" VerticalAlignment="Center" />
@@ -64,7 +66,13 @@
         </DockPanel>
       </Border>
       <controls:EditorMarkerBar DockPanel.Dock="Right" Editor="{Binding ElementName=Surface}" AutomationProperties.Name="Problems, changes and occurrences in this file" />
+      <Grid>
       <controls:EditorSurface x:Name="Surface" ContextMenu="{StaticResource EditorContextMenu}" ViewModel="{Binding}" Background="{DynamicResource EditorBrush}" Foreground="{DynamicResource TextBrush}" LineNumbersForeground="{DynamicResource GutterTextBrush}" FontFamily="Cascadia Code, Cascadia Mono, Consolas" FontSize="13" />
+        <!-- A .resx shows its table over the XML text; both edit the same document. -->
+        <ContentControl Content="{Binding ResxTable}" Focusable="False" Visibility="{Binding ShowsResxTable, Converter={StaticResource BooleanToVisibility}}">
+          <ContentControl.ContentTemplate><DataTemplate><resources:ResxTableView /></DataTemplate></ContentControl.ContentTemplate>
+        </ContentControl>
+      </Grid>
     </DockPanel>
   </DataTemplate>
   <!-- Retained panes: DockingBehavior instantiates each once and keeps the view across layout changes. -->
