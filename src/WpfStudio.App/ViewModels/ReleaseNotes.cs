@@ -118,6 +118,13 @@ public static class ReleaseNoteCatalog
             "The workspace history lists recent versions of every file, deleted files included, and what changed since a label you put on it.",
             "History stays on this computer in WpfStudio's data folder, never in the repository, for 30 days unless you choose otherwise. Files that usually hold secrets, build output and binary files are not kept.",
         ]),
+        new("Unreleased", "More tools for coding agents",
+        [
+            "Agents connected to the MCP server can list the fixes and refactorings Ctrl+. offers and apply one; the change opens in the review you already use, and nothing happens until you accept it.",
+            "They can run tests with coverage and read which lines no test ran, search the workspace as Find in workspace does without changing the Search pane, and run a task from tasks.json in its own terminal tab and read the end of its output.",
+            "They can also list each project's NuGet packages with what the Packages pane found, read Git status, diffs and history without changing anything, and send a saved API request. Secret variables and credential headers never appear in what they read back.",
+            "Running a task needs the Start programs level under Settings > Agents, running tests with coverage needs Build and test, and sending a request needs Control.",
+        ]),
         new("Unreleased", "Check for updates",
         [
             "Help > Check for updates asks GitHub for the newest WpfStudio release and shows its notes. Nothing is sent until you ask.",
