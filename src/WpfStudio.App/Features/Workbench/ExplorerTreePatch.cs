@@ -185,7 +185,16 @@ internal sealed class ExplorerTreePatch
     /// </summary>
     private void Insert(ExplorerNode parent, ExplorerNode node)
     {
-        if (ExplorerNode.NestAmong(parent, node, _nesting())) return;
+        InsertInFolder(parent, node);
+        var nesting = _nesting();
+        if (node.IsFolder || nesting == FileNestingMode.Off) return;
+        // The folder is planned again as a whole, as a rebuild would plan it, so adding files one at a time gives the same tree.
+        var links = parent.ProjectPath is { } project && parent.Directory is { } directory ? FileNestingLinks.Read(project).InFolder(Path.GetFullPath(directory)) : null;
+        ExplorerNode.Renest(parent, nesting, links, file => InsertInFolder(parent, file));
+    }
+
+    private static void InsertInFolder(ExplorerNode parent, ExplorerNode node)
+    {
         var index = 0;
         foreach (var child in parent.Children)
         {

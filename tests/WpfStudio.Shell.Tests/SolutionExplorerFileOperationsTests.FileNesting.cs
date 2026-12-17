@@ -59,6 +59,41 @@ public sealed partial class SolutionExplorerFileOperationsTests
     }
 
     [Fact]
+    public async Task AFileAddedBetweenTwoThatTheProjectFileTiedTheOtherWayLeavesTheFolderAsARebuildShowsIt()
+    {
+        // The project puts Shell.cs under Shell.Tools.Extra.cs, against the partial-file rule, which gives way.
+        const string project = "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <ItemGroup>\n    <Compile Update=\"Views\\Shell.cs\">\n      <DependentUpon>Shell.Tools.Extra.cs</DependentUpon>\n    </Compile>\n  </ItemGroup>\n</Project>\n";
+        var (explorer, _) = Open(true, project, "Views/Shell.cs", "Views/Shell.Tools.Extra.cs");
+        explorer.NestingMode = FileNestingMode.WithPartialFiles;
+        ExplorerNode.ExpandAll(explorer.Nodes);
+        Assert.Equal(At("Shop", "Views", "Shell.Tools.Extra.cs"), NestedUnder(explorer.Nodes, At("Shop", "Views", "Shell.cs"))?.Path);
+
+        Select(explorer, At("Shop", "Views"));
+        await explorer.AddItemCommand.ExecuteAsync("File");
+        var form = Assert.IsType<ExplorerNameForm>(explorer.Form);
+        form.Name = "Shell.Tools.cs";
+        await form.AcceptCommand.ExecuteAsync(null);
+
+        // All three files can be reached from the folder, each under the file a plan of the whole folder puts it under.
+        var views = Find(explorer.Nodes, At("Shop", "Views"))!;
+        var shown = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        void Walk(IEnumerable<ExplorerNode> level, string? parent) { foreach (var node in level.Where(node => node.Kind == ExplorerNodeKind.File)) { Assert.True(shown.TryAdd(node.Name, parent), node.Name + " is shown twice"); Walk(node.Children, node.Name); } }
+        Walk(views.Children, null);
+        Assert.Equal(["Shell.cs", "Shell.Tools.cs", "Shell.Tools.Extra.cs"], shown.Keys.Order(StringComparer.Ordinal));
+        var plan = FileNestingRules.Plan(shown.Keys, FileNestingMode.WithPartialFiles, new Dictionary<string, string> { ["Shell.cs"] = "Shell.Tools.Extra.cs" });
+        foreach (var (name, parent) in shown) Assert.Equal(plan.ParentOf(name), parent);
+        Assert.Equal("Shell.Tools.Extra.cs", shown["Shell.cs"]);
+
+        // A rebuild, with the new file laid over the model as the model was before it, shows the same.
+        explorer.Rebuild(keepState: true);
+        ExplorerNode.ExpandAll(explorer.Nodes);
+        var rebuilt = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        void WalkAgain(IEnumerable<ExplorerNode> level, string? parent) { foreach (var node in level.Where(node => node.Kind == ExplorerNodeKind.File)) { rebuilt[node.Name] = parent; WalkAgain(node.Children, node.Name); } }
+        WalkAgain(Find(explorer.Nodes, At("Shop", "Views"))!.Children, null);
+        Assert.Equal(shown.OrderBy(file => file.Key, StringComparer.Ordinal), rebuilt.OrderBy(file => file.Key, StringComparer.Ordinal));
+    }
+
+    [Fact]
     public async Task DeletingAXamlFileTakesItsCodeBehindAndLeavesOtherNestedFilesInTheFolder()
     {
         var (explorer, host) = OpenNested("Views/Page.xaml", "Views/Page.xaml.cs", "appsettings.json", "appsettings.Development.json");

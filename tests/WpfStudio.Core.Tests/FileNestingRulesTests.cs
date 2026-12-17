@@ -184,6 +184,22 @@ public sealed class FileNestingRulesTests
     }
 
     [Fact]
+    public void WhichLinkACycleLosesDoesNotDependOnTheOrderTheFilesAreListedIn()
+    {
+        // Two naming-rule links and one from the project file close one cycle; the rule link of the first file by name goes.
+        string[] names = ["Shell.cs", "Shell.Tools.cs", "Shell.Tools.Extra.cs", "Shell.Other.cs"];
+        var links = new Dictionary<string, string> { ["Shell.cs"] = "Shell.Tools.Extra.cs" };
+        var expected = FileNestingRules.Plan(names, Partial, links).Parents.OrderBy(link => link.Key, StringComparer.Ordinal).ToArray();
+        Assert.Equal(new Dictionary<string, string> { ["Shell.cs"] = "Shell.Tools.Extra.cs", ["Shell.Tools.Extra.cs"] = "Shell.Tools.cs", ["Shell.Other.cs"] = "Shell.cs" }.OrderBy(link => link.Key, StringComparer.Ordinal), expected);
+        for (var shift = 1; shift < names.Length; shift++)
+        {
+            string[] order = [.. names.Skip(shift), .. names.Take(shift)];
+            Assert.Equal(expected, FileNestingRules.Plan(order, Partial, links).Parents.OrderBy(link => link.Key, StringComparer.Ordinal));
+            Assert.Equal(expected, FileNestingRules.Plan(order.Reverse(), Partial, links).Parents.OrderBy(link => link.Key, StringComparer.Ordinal));
+        }
+    }
+
+    [Fact]
     public void NoFileIsEverItsOwnAncestor()
     {
         string[] names = ["a.json", "a.b.json", "a.b.c.json", "X.cs", "X.Part.cs", "X.tt", "X.g.cs", "site.scss", "site.css", "site.min.css", "site.css.map", "Y.xaml", "Y.xaml.cs"];

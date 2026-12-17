@@ -69,28 +69,37 @@ public sealed partial class ExplorerNode
     }
 
     /// <summary>
-    /// Places a file that has just appeared in a folder node already shown: under the file it belongs to when there is
-    /// one, and with the files already there that belong under it moved beneath it. Only this folder is looked at, and
-    /// only by the naming rules: the project file's links are read again when the model catches up. False when the new
-    /// file stands on its own, and the caller puts it among the folder's files.
+    /// Brings a folder node already shown into line with a fresh plan of its files, after a file appeared in it or came
+    /// back out from under a deleted one: the files of the folder, at every depth, with the project file's links for it
+    /// and the mode, are planned as a full build plans them, and only the files whose parent differs are moved. Every
+    /// file to move is taken out first and then put where the plan says, so the folder ends exactly as a rebuild shows
+    /// it and no file is ever left under itself. <paramref name="placeInFolder"/> puts a file that stands on its own
+    /// among the folder's own children.
     /// </summary>
-    internal static bool NestAmong(ExplorerNode folder, ExplorerNode file, FileNestingMode nesting)
+    internal static void Renest(ExplorerNode folder, FileNestingMode nesting, IReadOnlyDictionary<string, string>? links, Action<ExplorerNode> placeInFolder)
     {
-        if (nesting == FileNestingMode.Off || file.IsFolder) return false;
-        var files = new Dictionary<string, ExplorerNode>(StringComparer.OrdinalIgnoreCase);
-        void Collect(IEnumerable<ExplorerNode> level) { foreach (var node in level) if (node.Kind == ExplorerNodeKind.File && files.TryAdd(node.Name, node)) Collect(node.Children); }
-        Collect(folder.Children);
-        files.Remove(file.Name);
-        string? Find(string name) => name.Equals(file.Name, StringComparison.OrdinalIgnoreCase) ? file.Name : files.TryGetValue(name, out var node) ? node.Name : null;
-        foreach (var sibling in folder.Children.Where(child => child.Kind == ExplorerNodeKind.File && !ReferenceEquals(child, file)).ToArray())
-            if (FileNestingRules.ParentByRules(sibling.Name, Find, nesting) is { } parent && parent.Equals(file.Name, StringComparison.OrdinalIgnoreCase))
-            {
-                folder.Children.Remove(sibling);
-                InsertByName(file.Children, sibling);
-            }
-        if (FileNestingRules.ParentByRules(file.Name, Find, nesting) is not { } owner || !files.TryGetValue(owner, out var ownerNode)) return false;
-        InsertByName(ownerNode.Children, file);
-        return true;
+        var files = new Dictionary<string, (ExplorerNode Node, ExplorerNode? Parent)>(StringComparer.OrdinalIgnoreCase);
+        void Collect(IEnumerable<ExplorerNode> level, ExplorerNode? parent)
+        {
+            foreach (var node in level)
+                if (node.Kind == ExplorerNodeKind.File && files.TryAdd(node.Name, (node, parent))) Collect(node.Children, node);
+        }
+        Collect(folder.Children, null);
+        if (files.Count == 0) return;
+        var current = files.ToDictionary(file => file.Key, file => file.Value.Parent?.Name, StringComparer.OrdinalIgnoreCase);
+        var moves = FileNestingRules.Replan(current, nesting, links);
+        if (moves.Count == 0) return;
+        foreach (var move in moves)
+        {
+            var (node, parent) = files[move.Name];
+            (parent?.Children ?? folder.Children).Remove(node);
+        }
+        foreach (var move in moves)
+        {
+            var node = files[move.Name].Node;
+            if (move.Parent is { } parent && files.TryGetValue(parent, out var owner)) InsertByName(owner.Node.Children, node);
+            else placeInFolder(node);
+        }
     }
 
     /// <summary>Adds a nested file among its parent's nested files, in name order.</summary>

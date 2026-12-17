@@ -53,6 +53,25 @@ public static class FileNestingRules
     }
 
     /// <summary>
+    /// What changes when a folder already shown nested gains or loses a file: <paramref name="current"/> maps every file
+    /// the folder now has to the file it is shown under (null: on its own), and the result names each file whose parent
+    /// differs from a fresh <see cref="Plan"/> of the same files, with the parent that plan gives. Applied, the folder is
+    /// exactly what planning it from scratch shows, cycle breaking and <c>DependentUpon</c> included, so a file added one
+    /// at a time can never end up nested under itself.
+    /// </summary>
+    public static IReadOnlyList<FileNestingMove> Replan(IReadOnlyDictionary<string, string?> current, FileNestingMode mode, IReadOnlyDictionary<string, string>? explicitParents = null)
+    {
+        var plan = Plan(current.Keys, mode, explicitParents);
+        var moves = new List<FileNestingMove>();
+        foreach (var (name, shownUnder) in current)
+        {
+            var planned = plan.ParentOf(name);
+            if (!string.Equals(planned, shownUnder, IgnoreCase)) moves.Add(new(name, planned));
+        }
+        return moves;
+    }
+
+    /// <summary>
     /// The file <paramref name="fileName"/> belongs under by the naming rules alone, or null. <paramref name="find"/>
     /// answers whether the folder holds a name, with the name as the folder spells it, or null when it does not.
     /// </summary>
@@ -97,7 +116,9 @@ public static class FileNestingRules
 
     /// <summary>
     /// Takes one link out of every cycle, which only links from the project file can close: a rule's link goes first,
-    /// since the project file's word wins, else the link that closed the cycle. Each file is walked once.
+    /// since the project file's word wins. Which one goes depends only on the files in the cycle, the first by name among
+    /// those it may be, never on the order the files were listed in, so a folder planned again after a file is added
+    /// comes out as it does planned at once. Each file is walked once.
     /// </summary>
     private static void BreakCycles(IReadOnlyList<string> order, Dictionary<string, string> parents, HashSet<string>? fromProject)
     {
@@ -114,7 +135,8 @@ public static class FileNestingRules
                     if (!settled)
                     {
                         var cycle = walk.Skip(walk.IndexOf(current)).ToArray();
-                        parents.Remove(cycle.FirstOrDefault(name => !fromProject.Contains(name)) ?? walk[^1]);
+                        var byRules = cycle.Where(name => !fromProject.Contains(name)).ToArray();
+                        parents.Remove(FirstByName(byRules.Length > 0 ? byRules : cycle));
                     }
                     break;
                 }
@@ -125,7 +147,14 @@ public static class FileNestingRules
             foreach (var name in walk) state[name] = true;
         }
     }
+
+    /// <summary>The first name in the tree's order, ties of case broken the same way every time.</summary>
+    private static string FirstByName(IEnumerable<string> names) =>
+        names.Order(StringComparer.Ordinal).Order(StringComparer.OrdinalIgnoreCase).First();
 }
+
+/// <summary>A file to show under <see cref="Parent"/>, or on its own in its folder when that is null.</summary>
+public readonly record struct FileNestingMove(string Name, string? Parent);
 
 /// <summary>The parent of each nested file of one folder, by name; a file it does not name stands on its own.</summary>
 public sealed class FileNestingPlan
