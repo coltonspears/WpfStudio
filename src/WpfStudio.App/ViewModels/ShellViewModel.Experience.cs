@@ -155,6 +155,7 @@ public sealed partial class ShellViewModel
         yield return Command("WPF", "Switch view ⇄ view model", SwitchRelatedCommand, shortcut: "F7", icon: "Swap");
         yield return Command("WPF", "Insert observable property…", InsertPropertyCommand, icon: "Plus");
         yield return Command("WPF", "Insert relay command…", InsertCommandCommand, icon: "Plus");
+        yield return Command("WPF", "Extract to UserControl…", ExtractUserControlCommand, icon: "Layers", detail: "Move the element at the caret into a new UserControl");
         yield return Command("Edit", "Insert snippet…", InsertSnippetCommand, icon: "Braces", detail: "MVVM, WPF and C# templates; or type a shortcut and press Tab");
         if (ActiveDocument is { IsReadOnly: false } editor)
             foreach (var snippet in WpfStudio.Core.Text.SnippetCatalog.For(editor.State.Extension))
