@@ -120,8 +120,9 @@ internal static partial class XamlRefactorings
         return value is null ? null : (name, value);
     }
 
+    /// <summary>The property element holds the child and whitespace only, and the child nothing at all: a comment in either would be lost.</summary>
     private static bool IsBlankAround(Document document, Element property, Element child) =>
-        IsBlank(document.Text[property.StartTagEnd..child.Start]) && IsBlank(document.Text[child.End..property.EndTagStart!.Value]);
+        NothingBesideChildren(document, property) && NothingBesideChildren(document, child);
 
     /// <summary>A value as a markup extension argument: nested extensions as they are, others quoted when they hold a separator.</summary>
     private static string ExtensionValue(string value)

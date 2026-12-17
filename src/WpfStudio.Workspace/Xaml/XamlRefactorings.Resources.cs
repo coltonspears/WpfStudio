@@ -392,7 +392,8 @@ internal static partial class XamlRefactorings
         // An element written out under a property element, such as a gradient under Background.
         if (document is not { Element: { } value, OnTag: true } || IsPropertyElement(value) || IsIgnored(value) || value.Parent is not { } property
             || !IsPropertyElement(property) || property.Parent is not { } owner || property.HasSignificantText || property.Attributes.Count > 0) return null;
-        if (property.Children.Count(child => !IsIgnored(child)) != 1 || !value.IsClosed) return null;
+        // The property element goes; a comment beside the value would go with it.
+        if (property.Children.Count(child => !IsIgnored(child)) != 1 || !value.IsClosed || !NothingBesideChildren(document, property)) return null;
         var (prefix, local) = SplitName(property.Name);
         var parts = local.Split('.');
         if (parts.Length != 2 || parts[1] is "Resources" or "MergedDictionaries" or "Triggers" or "RowDefinitions" or "ColumnDefinitions" or "Children" or "Items" or "Columns") return null;

@@ -394,6 +394,16 @@ public sealed class XamlRefactoringTests
     public void ElementTextWhoseSpacesWPFWouldCollapseStaysAnElement(string content) =>
         Assert.DoesNotContain(Offers($"<Window {Ns}><TextBlock><|TextBlock.Text>{content}</TextBlock.Text></TextBlock></Window>"), offer => offer.Kind == Kinds.ToAttribute);
 
+    [Theory]
+    [InlineData("<Button><|Button.Background><!-- brand colour --><SolidColorBrush Color=\"Red\" /></Button.Background></Button>", Kinds.ToAttribute)]
+    [InlineData("<Button><|Button.Background><SolidColorBrush Color=\"Red\"><!-- brand colour --></SolidColorBrush></Button.Background></Button>", Kinds.ToAttribute)]
+    [InlineData("<StackPanel><|Grid><!-- explains layout --><TextBlock /></Grid></StackPanel>", Kinds.RemoveWrapper)]
+    [InlineData("<StackPanel><|Grid><TextBlock /><!-- explains layout --></Grid></StackPanel>", Kinds.RemoveWrapper)]
+    [InlineData("<|Grid><Grid.RowDefinitions><!-- header --><RowDefinition Height=\"Auto\" /></Grid.RowDefinitions><TextBlock /></Grid>", Kinds.GridToStackPanel)]
+    [InlineData("<Button><Button.Background><!-- brand colour --><|LinearGradientBrush /></Button.Background></Button>", Kinds.ExtractResource)]
+    public void NothingIsOfferedThatWouldDropAComment(string markup, string kind) =>
+        Assert.DoesNotContain(Offers($"<Window {Ns}>{markup}</Window>"), offer => offer.Kind == kind);
+
     [Fact]
     public void ABindingBecomesABindingElementAndBack()
     {

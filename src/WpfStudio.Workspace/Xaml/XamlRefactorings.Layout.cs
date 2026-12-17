@@ -72,6 +72,22 @@ internal static partial class XamlRefactorings
         return false;
     }
 
+    /// <summary>
+    /// Whether an element holds nothing but its child elements and whitespace. An action that keeps only the children must not be
+    /// offered where a comment sits beside them.
+    /// </summary>
+    private static bool NothingBesideChildren(Document document, Element element)
+    {
+        if (element.EndTagStart is not { } close) return true;
+        int at = element.StartTagEnd;
+        foreach (var child in element.Children)
+        {
+            if (!string.IsNullOrWhiteSpace(document.Text[at..child.Start])) return false;
+            at = child.End;
+        }
+        return string.IsNullOrWhiteSpace(document.Text[at..close]);
+    }
+
     private static bool IsBlank(string text)
     {
         var rest = text;
@@ -138,7 +154,7 @@ internal static partial class XamlRefactorings
         // Its namespace declarations would go with it; its resources too.
         if (wrapper.Attributes.Any(attribute => attribute.Name == "xmlns" || attribute.Name.StartsWith("xmlns:", StringComparison.Ordinal))) return null;
         var child = wrapper.Children[0];
-        if (IsPropertyElement(child) || IsIgnored(child) || !child.IsClosed) return null;
+        if (IsPropertyElement(child) || IsIgnored(child) || !child.IsClosed || !NothingBesideChildren(document, wrapper)) return null;
         var parent = wrapper.Parent;
         if (IsPresentation(parent!, "ResourceDictionary") || parent!.LocalName.EndsWith(".Resources", StringComparison.Ordinal)) return null;
         return child;
@@ -282,6 +298,7 @@ internal static partial class XamlRefactorings
         horizontal = columns > 0;
         holder = horizontal ? columnHolder : rowHolder; shorthand = horizontal ? columnShorthand : rowShorthand;
         if ((horizontal ? columns : rows) != children.Count) return false;
+        if (holder is not null && !NothingBesideChildren(document, holder)) return false;
         var definitions = holder;
         if (grid.Children.Any(child => IsPropertyElement(child) && child != definitions && child.LocalName != "Grid.Resources")) return false;
         string along = horizontal ? "Column" : "Row", across = horizontal ? "Row" : "Column";
