@@ -1,3 +1,5 @@
+using CommunityToolkit.Mvvm.Messaging;
+using WpfStudio.App.Services;
 using WpfStudio.Contracts;
 using WpfStudio.Core.History;
 
@@ -98,6 +100,48 @@ public sealed class LocalHistoryShellTests
         var store = new LocalHistoryStore(Path.Combine(test.Root, "state", "history"), test.Shell.Workspace!.Path);
         var discarded = Assert.Single(await store.EntriesForAsync(path), entry => entry.Reason == LocalHistoryReason.BeforeDiscard);
         Assert.Equal("class Draft { int Unsaved; }\n", await store.ReadTextAsync(discarded));
+    }
+
+    [Fact]
+    public async Task ASaveKeepsTheTextItWroteEvenWhenTheEditorAndTheFileHaveMovedOn()
+    {
+        await using var test = new ShellTestContext();
+        var path = await OpenWorkspaceFileAsync(test, "Saved.cs", "first\n");
+        var state = test.Shell.ActiveDocument!.State;
+        state.Content = "written by the save\n";
+        await test.Store.SaveAsync(state);
+        // Before the shell hears of the save, the editor is edited again and another program rewrites the file.
+        state.Content = "typed after the save\n";
+        await File.WriteAllTextAsync(path, "written by another program\n");
+
+        test.Shell.Messenger.Send(new DocumentSavedMessage(state));
+        await test.Shell.History.ShowFileAsync(path);
+
+        var store = new LocalHistoryStore(Path.Combine(test.Root, "state", "history"), test.Shell.Workspace!.Path);
+        var saved = Assert.Single(await store.EntriesForAsync(path), entry => entry.Reason == LocalHistoryReason.Saved);
+        Assert.Equal("written by the save\n", await store.ReadTextAsync(saved));
+    }
+
+    [Fact]
+    public async Task DiscardingAFileThatWasNeverSavedKeepsItsText()
+    {
+        await using var test = new ShellTestContext();
+        test.Shell.Workspace = new WorkspaceSnapshot(Path.Combine(test.Root, "App.sln"), "test", [], []);
+        var path = Path.Combine(test.Root, "Draft.cs");
+        var state = test.Store.Create(path, "class Draft { }\n");
+        test.Shell.DocumentSessions.AddDocument(state);
+        // An empty file that was never saved holds nothing worth keeping.
+        var empty = test.Store.Create(Path.Combine(test.Root, "Empty.cs"));
+        test.Shell.DocumentSessions.AddDocument(empty);
+
+        Assert.True(await test.Shell.CloseDocumentAsync(test.Shell.Documents.Single(document => document.State == state), discardChanges: true));
+        Assert.True(await test.Shell.CloseDocumentAsync(test.Shell.Documents.Single(document => document.State == empty), discardChanges: true));
+        await test.Shell.History.ShowWorkspaceAsync();
+
+        var discarded = Assert.Single(test.Shell.History.Items);
+        Assert.Equal(LocalHistoryReason.BeforeDiscard, discarded.Entry.Reason);
+        Assert.Equal("Draft.cs", discarded.Entry.Path);
+        Assert.True(discarded.IsMissing);
     }
 
     [Fact]

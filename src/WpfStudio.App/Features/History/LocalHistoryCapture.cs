@@ -85,7 +85,7 @@ public sealed class LocalHistoryCapture : IDisposable
         // Runs inside the shell's Cancel call: nothing here may throw into it.
         try
         {
-            foreach (var document in _documents.Where(document => !document.IsReadOnly && document.State.IsDirty && document.State.DiskHash is not null).ToArray())
+            foreach (var document in _documents.Where(document => !document.IsReadOnly && IsDiscardable(document.State)).ToArray())
                 recorder.Record(document.State.Path, document.State.Content, LocalHistoryReason.BeforeDiscard);
         }
         catch (Exception) { /* Keeping discarded edits is a courtesy; closing must go on. */ }
@@ -113,9 +113,9 @@ public sealed class LocalHistoryCapture : IDisposable
     private void Saved(DocumentState document)
     {
         if (Recorder is not { } recorder) return;
-        // The document can change again while it is saved; then the file on disk is what was saved.
-        if (!document.IsDirty) recorder.Record(document.Path, document.Content, LocalHistoryReason.Saved, coalesce: true);
-        else recorder.RecordFromDisk(document.Path, LocalHistoryReason.Saved, coalesce: true);
+        // The text the save wrote, taken now: the editor may already hold newer edits, and the file may be written again
+        // before the queue would get to read it.
+        recorder.Record(document.Path, document.SavedText, LocalHistoryReason.Saved, coalesce: true);
     }
 
     private void Opened(EditorViewModel document)
@@ -135,10 +135,14 @@ public sealed class LocalHistoryCapture : IDisposable
             if (document.IsReadOnly) continue;
             var state = document.State;
             // Closed with unsaved edits: the user chose to discard them, or the file was deleted on disk and the tab closed.
-            if (state.IsDirty && state.DiskHash is not null) recorder.Record(state.Path, state.Content, LocalHistoryReason.BeforeDiscard);
+            // A file never saved, or gone from disk, counts too: its editor text may be the only copy.
+            if (IsDiscardable(state)) recorder.Record(state.Path, state.Content, LocalHistoryReason.BeforeDiscard);
             if (state.DiskHash is not null) recorder.RecordDeleted(state.Path, state.Content);
         }
     }
+
+    /// <summary>Unsaved text worth keeping when it is thrown away; an empty file that was never saved has nothing to keep.</summary>
+    private static bool IsDiscardable(DocumentState state) => state.IsDirty && (state.DiskHash is not null || state.Content.Length > 0);
 
     private void Reloading(DocumentState document, string diskText)
     {
