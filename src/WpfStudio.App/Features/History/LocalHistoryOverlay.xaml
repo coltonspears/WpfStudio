@@ -57,7 +57,16 @@
                 <CheckBox Content="Only deleted files" IsChecked="{Binding OnlyDeleted}" Margin="0,6,0,0" ToolTip="Files that no longer exist on disk, each with its last kept version" />
               </StackPanel>
               <TextBlock DockPanel.Dock="Top" Text="VERSIONS" Style="{StaticResource SectionLabel}" Margin="14,10,0,4" />
-              <ProgressBar DockPanel.Dock="Top" Style="{StaticResource ActivityBar}" Margin="12,0,12,4" Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibility}}" />
+              <!-- Busy sweep. The bar is created only while busy: ActivityBar starts its animation
+                   on Loaded, which fails for a bar that is collapsed before its template is built. -->
+              <ContentControl DockPanel.Dock="Top" Margin="12,0,12,4" Height="2" Content="" Focusable="False" IsTabStop="False" IsHitTestVisible="False">
+                <ContentControl.Style><Style TargetType="ContentControl"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
+                  <DataTrigger Binding="{Binding IsLoading}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                    <Setter Property="ContentTemplate"><Setter.Value><DataTemplate><ProgressBar Style="{StaticResource ActivityBar}"/></DataTemplate></Setter.Value></Setter>
+                  </DataTrigger>
+                </Style.Triggers></Style></ContentControl.Style>
+              </ContentControl>
               <Grid>
                 <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Caption}" Margin="14,4,14,0" Visibility="{Binding IsEmpty, Converter={StaticResource BooleanToVisibility}}" />
                 <ListBox x:Name="Versions" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" AutomationProperties.Name="Kept versions"
