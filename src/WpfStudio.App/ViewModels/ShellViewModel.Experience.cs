@@ -154,6 +154,7 @@ public sealed partial class ShellViewModel
         yield return Command("WPF", "New WPF item…", NewWpfItemCommand, shortcut: "Ctrl+Shift+N", icon: "NewFile", detail: "View + view model, control, dictionary or converter");
         yield return Command("WPF", "Switch view ⇄ view model", SwitchRelatedCommand, shortcut: "F7", icon: "Swap");
         yield return Command("WPF", "Insert observable property…", InsertPropertyCommand, icon: "Plus");
+        yield return Command("WPF", "Element properties…", OpenXamlPropertyGridCommand, shortcut: "F4", icon: "SymbolProperty", detail: "Edit the XAML element at the caret with an editor for each property");
         yield return Command("WPF", "Insert relay command…", InsertCommandCommand, icon: "Plus");
         yield return Command("Edit", "Insert snippet…", InsertSnippetCommand, icon: "Braces", detail: "MVVM, WPF and C# templates; or type a shortcut and press Tab");
         if (ActiveDocument is { IsReadOnly: false } editor)

@@ -80,6 +80,19 @@ public static class XamlPropertyGridReader
         return current.Name == earlier.Name && !IsPropertyElement(current) ? Read(text, current) : null;
     }
 
+    /// <summary>
+    /// The text and offset to ask XAML completion for every property of <paramref name="element"/>: its start tag reduced to the name and
+    /// namespace declarations (completion leaves out the attributes already written), the caret after the name. Null when the text changed.
+    /// </summary>
+    public static (string Text, int Position)? MemberQuery(string text, XamlPropertyGridElement element)
+    {
+        if (!TryParse(text, out var document, out _)) return null;
+        var source = document!.Elements.FirstOrDefault(candidate => candidate.Start == element.Start);
+        if (source is null || text[source.Start..source.StartTagEnd] != element.StartTag) return null;
+        var declarations = string.Concat(source.Attributes.Where(attribute => attribute.Xml.IsNamespaceDeclaration).Select(attribute => " " + text[attribute.Start..attribute.End]));
+        return (text[..source.NameEnd] + "  " + declarations + text[source.CloseMarkerStart..], source.NameEnd + 1);
+    }
+
     internal static bool TryParse(string text, out XamlPropertySourceDocument? document, out string? error)
     {
         document = null; error = null;

@@ -56,6 +56,7 @@
     <KeyBinding Key="F12" Modifiers="Shift" Command="{Binding FindReferencesCommand}" />
     <KeyBinding Key="F12" Modifiers="Control" Command="{Binding GoToImplementationCommand}" />
     <KeyBinding Key="F12" Modifiers="Alt" Command="{Binding PeekDefinitionCommand}" />
+    <KeyBinding Key="F4" Command="{Binding OpenXamlPropertyGridCommand}" />
     <KeyBinding Key="T" Modifiers="Control" Command="{Binding GoToSymbolCommand}" />
     <KeyBinding Key="OemMinus" Modifiers="Control" Command="{Binding NavigateBackCommand}" />
     <KeyBinding Key="OemMinus" Modifiers="Control+Shift" Command="{Binding NavigateForwardCommand}" />
@@ -187,6 +188,9 @@
          so its template stays unbuilt. Startup then does not pay for forms that may never be opened. -->
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="20" Focusable="False" IsTabStop="False" Content="{Binding}" Visibility="{Binding Palette.IsOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><shell:CommandPaletteOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" xmlns:propertygrid="clr-namespace:WpfStudio.App.Features.XamlPropertyGrid" DataContext="{Binding XamlPropertyGrid}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}">
+      <ContentControl.ContentTemplate><DataTemplate><propertygrid:XamlPropertyGridOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
 
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="30" Focusable="False" IsTabStop="False" Content="{Binding}" Visibility="{Binding IsScaffoldOpen, Converter={StaticResource BooleanToVisibility}}">

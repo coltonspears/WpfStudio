@@ -344,4 +344,15 @@ public sealed class XamlPropertyGridTests
         var shifted = text.Replace("<Button/>", "<Button Width=\"1\"/>", StringComparison.Ordinal);
         Assert.Equal(shifted.IndexOf("<Border", StringComparison.Ordinal), XamlPropertyGridReader.Relocate(shifted, border)!.Start);
     }
+
+    [Fact]
+    public void TheMemberQueryKeepsOnlyTheNameAndNamespacesOfTheStartTag()
+    {
+        var text = Window("<local:Card xmlns:local=\"clr-namespace:Demo\" Title=\"a\" Width=\"3\"><TextBlock/></local:Card>");
+        var card = At(text, "<local:Card");
+        var query = XamlPropertyGridReader.MemberQuery(text, card)!.Value;
+        Assert.Equal(Window("<local:Card   xmlns:local=\"clr-namespace:Demo\"><TextBlock/></local:Card>"), query.Text);
+        Assert.Equal(text.IndexOf("<local:Card", StringComparison.Ordinal) + "<local:Card ".Length, query.Position);
+        Assert.Null(XamlPropertyGridReader.MemberQuery(text.Replace("Width=\"3\"", "", StringComparison.Ordinal), card));
+    }
 }
