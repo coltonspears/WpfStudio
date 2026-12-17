@@ -250,9 +250,10 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
         }
         _host.ShowTerminal();
         var previous = item.Terminal is { } old && old.Session.Exited.IsCompleted ? old : null;
-        var tab = await _terminal.StartTaskAsync(new(task.Label, "Task: " + task.Label, launch.Executable, launch.Arguments, launch.WorkingDirectory, launch.Environment, observe, previous));
+        var tab = await _terminal.StartTaskAsync(new(task.Label, "Task: " + task.Label, launch.Executable, launch.Arguments, launch.WorkingDirectory, launch.Environment, WithOutputTail(item, observe), previous));
         if (tab is null) { item.State = TaskRunState.Stopped; return false; }
         item.Terminal = tab;
+        FlushOutputTailAtEnd(item, tab);
         if (task.IsBackground) { WatchAsync(item, tab).Forget(); return true; }
         return Finish(item, tab, await tab.Session.Exited);
     }
@@ -319,6 +320,8 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
     {
         Editor.Reset(personal: !HasWorkspace);
         Editor.WorkingDirectories = TaskWorkingDirectories.Choices(_host.VariableContext().WorkspaceFolder, _host.ProjectDirectories);
+        Editor.Commands = TaskFieldChoices.Commands(_all.Select(item => item.Definition));
+        Editor.VariableNames = TaskFieldChoices.VariableNames(_all.Select(item => item.Definition));
         Editor.IsOpen = true;
         _messenger.Send(new ShowToolMessage(Workbenches.Tasks));
     }

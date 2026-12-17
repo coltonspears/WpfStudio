@@ -62,7 +62,8 @@ public sealed partial class ShellViewModel
         if (state.Content != source) return JoinNotes(note, $"{state.Name} changed while it was being prepared, so it was saved without formatting or whitespace changes.");
         editor.ApplySteps([formatting, whitespace]);
         // Restored by the save if it does not happen, so the document never claims an encoding its file was not written in.
-        if (config.Charset is { } charset && EncodingFor(charset) is { } encoding && !SameEncoding(state.Encoding, encoding)) state.Encoding = encoding;
+        // An encoding the user chose from the status bar for this file wins over the charset.
+        if (!state.EncodingChosen && config.Charset is { } charset && EncodingFor(charset) is { } encoding && !SameEncoding(state.Encoding, encoding)) state.Encoding = encoding;
         return note;
     }
 

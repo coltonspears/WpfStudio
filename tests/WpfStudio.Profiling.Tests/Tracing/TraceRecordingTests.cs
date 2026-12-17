@@ -68,9 +68,11 @@ public sealed class TraceRecordingTests : IDisposable
         var spots = await engine.GetHotSpotsAsync(new(id, new(UserCodeOnly: true), Sort: "inclusive"));
         var hash = Assert.Single(spots.Items, s => s.Method == "WpfStudio.TraceWorkload.Orders.Hash(int)");
         Assert.InRange(hash.Inclusive, 500, 1400);
-        // Seven frames of Descend are on the stack; its time counts once.
+        // Seven frames of Descend are on the stack; its time counts once: 120 ms, not seven times that. A sampler held up on
+        // a busy machine can lose up to 120 ms from whichever method was running (see Checkout above), so the lower bound only
+        // says that Descend was seen at all.
         var descend = Assert.Single(spots.Items, s => s.Method == "WpfStudio.TraceWorkload.Orders.Descend(int, int)");
-        Assert.InRange(descend.Inclusive, 80, 260);
+        Assert.InRange(descend.Inclusive, 10, 260);
         var callers = (await engine.GetMethodAsync(new(id, hash.FrameId, new(UserCodeOnly: true)))).Callers.Select(c => c.Method).ToArray();
         Assert.Contains("WpfStudio.TraceWorkload.Orders.PriceOrder(int)", callers);
         Assert.Contains("WpfStudio.TraceWorkload.Orders.RenderReceipt(int)", callers);

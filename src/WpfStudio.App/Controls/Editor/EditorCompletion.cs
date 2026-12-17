@@ -143,7 +143,7 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
             if (!(named.Contains(item.DisplayText) && item.Tags.Contains("Snippet"))) list.CompletionData.Add(new StudioCompletion(this, item, result.Version, contextRevision));
         // C# snippets join the list outside member access, as in Visual Studio; Tab or Enter expands them.
         if (vm.IsCSharp && (result.Start == 0 || owner.Document.GetCharAt(result.Start - 1) != '.'))
-            foreach (var snippet in SnippetCatalog.For(".cs")) list.CompletionData.Add(new SnippetCompletion(owner, snippet));
+            foreach (var snippet in SnippetCatalog.For(".cs").Where(snippet => snippet.Shortcut.Length > 0)) list.CompletionData.Add(new SnippetCompletion(owner, snippet));
         // After a dot, what the expression before it can be wrapped in follows its members.
         foreach (var template in templates) list.CompletionData.Add(new PostfixCompletion(owner, template, result.Postfix!.Start));
     }
@@ -296,7 +296,7 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
     }
     private sealed class SnippetCompletion(EditorSurface owner, CodeSnippet snippet) : CompletionRow(owner, snippet.Shortcut, "Snippet", [], "snippet")
     {
-        public override object Description => "Snippet: " + snippet.Title + " (Tab)";
+        public override object Description => (snippet.OriginLabel.Length > 0 ? "Snippet (" + snippet.OriginLabel + "): " : "Snippet: ") + snippet.Title + " (Tab)";
         public override void Complete(TextArea textArea, ISegment completionSegment, EventArgs insertionRequestEventArgs)
         {
             if (insertionRequestEventArgs is TextCompositionEventArgs typed) typed.Handled = true;

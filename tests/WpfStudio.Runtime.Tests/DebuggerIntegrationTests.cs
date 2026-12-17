@@ -115,7 +115,8 @@ internal class Program
         using (var first = Process.Start(new ProcessStartInfo("dotnet") { ArgumentList = { program }, WorkingDirectory = directory, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true })!)
         {
             var firstOutput = first.StandardOutput.ReadToEndAsync(); var firstError = first.StandardError.ReadToEndAsync();
-            using var started = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            // A limit against a fixture that never ends, not a measurement: a busy runner has needed more than a minute here.
+            using var started = new CancellationTokenSource(TimeSpan.FromMinutes(3));
             try { await first.WaitForExitAsync(started.Token); }
             catch (OperationCanceledException) { first.Kill(entireProcessTree: true); throw; }
             Assert.True(first.ExitCode == 0, await firstOutput + await firstError);
