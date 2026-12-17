@@ -36,10 +36,10 @@ internal sealed class EditorAnnotations
         public BlameHistory? History { get; set; }
     }
     private List<TrackedLens> _lenses = [];
-    /// <summary>Where the declarations start whose lenses are still to come. Empty once there are any.</summary>
+    /// <summary>Where declarations start, while lenses are still to come for them. One that has its lens already shows that.</summary>
     private List<int> _reserved = [];
-    // An edit replaced text where one of them starts. It may start there still, as when public became internal.
-    private bool _reservedOverwritten;
+    // An edit replaced text where a declaration with a row starts. One may start there still, as when public became internal.
+    private bool _startOverwritten;
     // A row was drawn without text, and what Git says may change it.
     private bool _rowAwaitsBlame;
     private IReadOnlyList<BlameLine>? _blameShown;
@@ -83,9 +83,9 @@ internal sealed class EditorAnnotations
     private void FindReserved()
     {
         _reserved = [.. CSharpDeclarations.Find(_owner.Text, CodeLensResult.MaximumDeclarations)];
-        _reservedOverwritten = false;
+        _startOverwritten = false;
     }
-    private void DropReserved() { _reserved = []; _reservedOverwritten = false; }
+    private void DropReserved() { _reserved = []; _startOverwritten = false; }
 
     public void ApplyCodeLens()
     {
@@ -107,25 +107,39 @@ internal sealed class EditorAnnotations
         _owner.TextArea.TextView.Redraw();
     }
 
+    /// <summary>
+    /// Has the rows follow an edit. One stays above its declaration while the name or a modifier is typed over, because taking it
+    /// away until the next counts arrive moves the code up and down again.
+    /// </summary>
     public void ShiftCodeLens(int offset, int removed, int inserted)
     {
         if (_reserved.Count > 0)
         {
             var moved = _reserved.Select(start => DecorationOffsets.MapPoint(start, offset, removed, inserted)).OfType<int>().ToList();
-            _reservedOverwritten |= moved.Count < _reserved.Count;
+            _startOverwritten |= moved.Count < _reserved.Count;
             _reserved = moved;
         }
         if (_lenses.Count == 0) return;
         var kept = new List<TrackedLens>(_lenses.Count);
         foreach (var lens in _lenses)
-            if (DecorationOffsets.MapPoint(lens.Position, offset, removed, inserted) is { } moved
-                && DecorationOffsets.MapPoint(lens.Start, offset, removed, inserted) is { } start)
-            {
-                lens.Position = moved; lens.Start = start;
-                lens.End = DecorationOffsets.MapPoint(lens.End, offset, removed, inserted) ?? Math.Max(start, offset + inserted);
-                kept.Add(lens);
-            }
+        {
+            var position = DecorationOffsets.MapPoint(lens.Position, offset, removed, inserted);
+            var start = DecorationOffsets.MapPoint(lens.Start, offset, removed, inserted);
+            // The name is still there, so what now stands before it on its line starts the declaration.
+            if (start is null && position is not null && StartsLine(offset, inserted)) start = offset;
+            if (start is not { } first) { _startOverwritten = true; continue; }
+            lens.Position = position ?? offset; lens.Start = first;
+            lens.End = DecorationOffsets.MapPoint(lens.End, offset, removed, inserted) ?? Math.Max(first, offset + inserted);
+            kept.Add(lens);
+        }
         _lenses = kept;
+    }
+
+    /// <summary>Whether an insertion stays on one line and only whitespace comes before it there.</summary>
+    private bool StartsLine(int offset, int inserted)
+    {
+        var line = _owner.Document.GetLineByOffset(offset);
+        return offset + inserted <= line.EndOffset && TextUtilities.GetLeadingWhitespace(_owner.Document, line).EndOffset >= offset;
     }
 
     public void OnGitChanged()
@@ -449,7 +463,7 @@ internal sealed class EditorAnnotations
             base.StartGeneration(context);
             _emittedAt = -1;
             // Here and not at each change, because replacing a word throughout a file is one change per place and is drawn once.
-            if (annotations._reservedOverwritten) annotations.FindReserved();
+            if (annotations._startOverwritten) annotations.FindReserved();
         }
 
         private List<TrackedLens> LensesOn(DocumentLine line) =>

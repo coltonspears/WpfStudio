@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using ICSharpCode.AvalonEdit.Rendering;
@@ -77,6 +78,61 @@ public sealed class EditorLensRowTests
         // A declaration that is gone needs no room.
         editor.Document.Remove(size, editor.Text.IndexOf("private void Run", StringComparison.Ordinal) - size);
         Assert.Equal([4, 7], LinesWithRoom(editor));
+    });
+
+    [Fact]
+    public Task ARowStaysWhileTheDeclarationBelowItIsTypedOver() => WithEditorAsync(Source, inWorkspace: () => true, (editor, model) =>
+    {
+        model.ShowCounts(Counts(model));
+        var drawn = Tops(editor);
+        void Same()
+        {
+            Assert.Equal(drawn, Tops(editor));
+            Assert.Equal(3, Texts(editor).Count(text => text == "2 references"));
+        }
+        void Type(int offset, string text)
+        {
+            foreach (var character in text) { editor.Document.Insert(offset++, character.ToString()); Same(); }
+        }
+        // Typed over a selection, the first character replaces the old text.
+        int size = Source.IndexOf("Size", StringComparison.Ordinal);
+        editor.Document.Replace(size, "Size".Length, "L"); Same();
+        Type(size + 1, "ength");
+        int asked = -1;
+        model.CodeLensRequested += (_, position) => asked = position;
+        Click(Descendants<TextBlock>(editor.TextArea.TextView).Where(block => block.Text == "2 references").ElementAt(1));
+        Assert.Equal(size, asked);
+
+        // Deleted from its end, and typed anew.
+        for (int end = size + "Length".Length; end > size; end--) { editor.Document.Remove(end - 1, 1); Same(); }
+        Type(size, "Width");
+
+        // What the declarations start with: an attribute and a modifier.
+        foreach (var (old, text) in new[] { ("[Serializable]", "[Obsolete]"), ("public int", "internal int") })
+        {
+            int start = editor.Text.IndexOf(old, StringComparison.Ordinal);
+            editor.Document.Replace(start, old.Length, text[..1]); Same();
+            Type(start + 1, text[1..]);
+        }
+    });
+
+    [Fact]
+    public Task RoomStaysWhenAnEditReplacesWholeDeclarations() => WithEditorAsync(Source, inWorkspace: () => true, (editor, model) =>
+    {
+        model.ShowCounts(Counts(model));
+        var drawn = Tops(editor);
+        // As a refactoring or another program changes a file: one edit, from the first difference to the last.
+        model.State.Content = Source.Replace("public", "internal", StringComparison.Ordinal);
+        Assert.Equal(drawn, Tops(editor));
+        model.ShowCounts(Counts(model));
+        Assert.Equal(drawn, Tops(editor));
+        Assert.Equal(3, Texts(editor).Count(text => text == "2 references"));
+
+        // A declaration that is gone takes its row along at once, and those left keep theirs.
+        var size = editor.Document.GetLineByNumber(7);
+        editor.Document.Remove(size.Offset, size.TotalLength);
+        Assert.Equal([4, 8], LinesWithRoom(editor));
+        Assert.Equal(2, Texts(editor).Count(text => text == "2 references"));
     });
 
     [Fact]
@@ -201,6 +257,11 @@ public sealed class EditorLensRowTests
         return view.VisualLines.Where(line => line.Height > view.DefaultLineHeight * 1.5).Select(line => line.FirstDocumentLine.LineNumber).ToArray();
     }
     private static IEnumerable<string> Texts(EditorSurface editor) { Draw(editor); return Descendants<TextBlock>(editor.TextArea.TextView).Select(block => block.Text).ToArray(); }
+    private static void Click(UIElement element)
+    {
+        foreach (var released in new[] { false, true })
+            element.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = released ? UIElement.MouseLeftButtonUpEvent : UIElement.MouseLeftButtonDownEvent });
+    }
     private static int Bars(EditorSurface editor) { Draw(editor); return Descendants<Border>(editor.TextArea.TextView).Count(bar => bar.Width > 0); }
 
     private static IEnumerable<T> Descendants<T>(DependencyObject owner) where T : DependencyObject

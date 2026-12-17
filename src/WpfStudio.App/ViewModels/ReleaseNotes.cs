@@ -11,6 +11,7 @@ public static class ReleaseNoteCatalog
         new("Unreleased", "Code stays where it is when a file opens",
         [
             "The rows above C# types and members, with their reference counts and Git history, have their room from the first moment. Bars stand there until the text arrives, and the code no longer moves down.",
+            "Typing over a member's name or modifiers leaves its row in place. It used to go until the references were counted again, which moved the code up and back down.",
             "A member whose references could not be counted in time keeps its row and shows a dash.",
         ]),
         new("Unreleased", "A list of your tests",
