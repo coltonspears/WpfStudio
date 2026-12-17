@@ -64,9 +64,10 @@
       </Button.ContextMenu>
      </Button>
     </StackPanel>
-    <!-- Designer controls, the same commands as the designer's own toolbar. -->
+    <!-- Designer controls, the same commands as the designer's own toolbar. They bind to the one designer, never to
+         null: a combo box whose context went away would write an empty choice back into it. -->
     <WrapPanel VerticalAlignment="Center" Visibility="{Binding HasLiveDesigner, Converter={StaticResource SplitBoolVisibility}}">
-     <WrapPanel DataContext="{Binding LiveDesigner}">
+     <WrapPanel DataContext="{Binding Designer}">
       <ComboBox ItemsSource="{Binding PreviewModes}" SelectedItem="{Binding Mode}" Style="{StaticResource ToolbarCombo}" MinWidth="92" Height="24" Margin="1,0" VerticalAlignment="Center"
                 AutomationProperties.Name="Preview mode" ToolTip="Source renders the editor buffer; Compiled runs the last built view and its code-behind"/>
       <Button Command="{Binding RefreshCommand}" Style="{StaticResource SplitBarButton}" c:Ui.Icon="Refresh" VerticalAlignment="Center"

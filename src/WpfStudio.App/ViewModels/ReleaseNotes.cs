@@ -94,6 +94,13 @@ public static class ReleaseNoteCatalog
             "A preview that fails because of a design-time value is shown without design-time values, with the reason as a warning.",
             "Completion, hover, F12 and binding diagnostics follow a d:DataContext declared with x:Static, StaticResource or Binding, as they already did for d:DesignInstance.",
         ]),
+        new("Unreleased", "XAML and its preview in one tab",
+        [
+            "Split, in a XAML editor's context bar, View > Split XAML and preview or Shift+F7, shows the live preview beside the markup in the same tab. Typing updates it, the caret selects the element in the preview, and a click in the preview moves the caret.",
+            "Turn the split between side by side and stacked, swap the sides, fold either side to a bar, and drag the splitter. Each file's split and arrangement are remembered for the workspace and come back with the tab.",
+            "Split every XAML file, in the split's menu, opens XAML files you have not split or unsplit before in the arrangement you chose last. Open designer in the split's header shows the full designer with the outline and properties.",
+            "One split previews at a time, the active tab's. A split that is hidden or folded holds no native preview and does no rendering.",
+        ]),
         new("Unreleased", "Tasks, debugger options and runtime checks",
         [
             "Tasks in Visual Studio Code's tasks.json format, from .vscode/tasks.json and .wpfstudio/tasks.json in the repository and tasks.json in your profile. Run them from View > Tasks, the command palette (Task: ...) or Build > Run build task. Each run gets its own terminal tab; dependencies run together or in order, and the $msCompile problem matcher puts compiler errors in Problems.",

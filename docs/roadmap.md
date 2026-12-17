@@ -32,7 +32,7 @@ Status for each item on the wants list, ordered roughly by how much it gives for
 | Runtime downloader | ✅ Done | Banner on workspace load; `Workspace/Runtimes`, `Features/Runtimes` |
 | Moving through code: structure, recent files, problems, marker bar, extend selection, postfix templates | ✅ Done | [README](../README.md), "Type and move around code" |
 | Errors across the solution while typing | ✅ Done | Problems; `WorkspaceEngine.ProjectErrors.cs`, `Features/Workbench/ProjectErrorsViewModel.cs` |
-| Split designer view | 🟡 Next | — |
+| Split designer view | ✅ Done | [README](../README.md), "See the view beside its XAML"; `Features/Designer/XamlSplit*.cs`, `SplitDesignerCoordinator.cs`, `WpfStudio.Core/Documents/SplitViewBook.cs` |
 | Template wizards (models from DB/REST/CSV, SQL from model) | 🔵 Later | — |
 | Test list with run, debug and run failed | ✅ Done | View > Tests; `Features/Testing`, `WpfStudio.Workspace/Testing`, `WorkspaceEngine.Tests.cs` |
 | Extended testing (integration, end-to-end, UI) | 🔵 Later | — |
@@ -141,8 +141,10 @@ This has the highest value of what remains: you would use it every day.
 - **Detection:** for each project, map `TargetFramework` (plus `UseWPF`/`UseWindowsForms`, which need `Microsoft.WindowsDesktop.App`) to a required runtime. Compare it with `dotnet --list-runtimes` and with `global.json` against `dotnet --list-sdks`. When something is missing, show a banner on workspace load: *"Shop.App needs .NET 8 Desktop Runtime — Install"*.
 - **Install:** copy the debugger installer's pattern (download, verify checksum, install per user), or run the official installer elevated. For .NET Framework targets, detect missing targeting packs and link the developer pack.
 
-### 4. Split designer view
+### 4. Split designer view (done)
 The designer is its own document, so it can already be docked beside the XAML editor by hand. A one-click **Split** would open the XAML editor and designer as a side-by-side pair in one tab: a Grid with a splitter and orientation toggle, kept in sync by the existing selection sync (`IDesignerSourceHost.RevealSelection`/`RevealDesignerSelection`). Remember the split ratio per file.
+
+Done as described, plus stacked orientation, swapped sides, folding either side, **Split every XAML file**, and the splits remembered per workspace. The one designer serves the active split; see the README's "See the view beside its XAML".
 
 ## Later
 
