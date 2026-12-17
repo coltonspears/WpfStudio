@@ -28,10 +28,11 @@ public static class QuickLookFileTypes
 
     public static bool IsImage(string path) => ImageExtensions.Contains(Path.GetExtension(path).ToLowerInvariant());
 
-    /// <summary>Programs and scripts: opening one "in the default app" would run it, so quick look never offers that.</summary>
-    public static bool IsRunnable(string path) => Path.GetExtension(path).ToLowerInvariant() is ".exe" or ".dll" or ".com" or ".bat" or ".cmd" or ".ps1" or ".psm1"
-        or ".vbs" or ".vbe" or ".js" or ".jse" or ".wsf" or ".wsh" or ".msi" or ".msp" or ".msix" or ".appx" or ".scr" or ".pif" or ".lnk" or ".hta" or ".cpl"
-        or ".reg" or ".jar" or ".sys" or ".application" or ".appref-ms" or ".url" or ".vsix" or ".msc" or ".inf";
+    /// <summary>
+    /// Files quick look may hand to the app Windows associates with them: pictures, PDF documents, fonts and SVG drawings,
+    /// which open in a viewer. Anything else might be a program or a script that would run, so it is never offered.
+    /// </summary>
+    public static bool OpensInViewer(string path) => IsImage(path) || Path.GetExtension(path).ToLowerInvariant() is ".pdf" or ".ttf" or ".otf" or ".svg";
 
     public static QuickLookFileType Detect(ReadOnlySpan<byte> header, string path)
     {

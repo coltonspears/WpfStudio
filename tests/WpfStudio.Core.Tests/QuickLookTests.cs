@@ -31,9 +31,11 @@ public sealed class QuickLookTests
         Assert.True(QuickLookFileTypes.IsImage(@"C:\App\Assets\Logo.PNG"));
         Assert.True(QuickLookFileTypes.IsImage("icon.tiff"));
         Assert.False(QuickLookFileTypes.IsImage("README.md"));
-        Assert.True(QuickLookFileTypes.IsRunnable("Setup.EXE"));
-        Assert.True(QuickLookFileTypes.IsRunnable("run.cmd"));
-        Assert.False(QuickLookFileTypes.IsRunnable("logo.png"));
+        Assert.True(QuickLookFileTypes.OpensInViewer("logo.png"));
+        Assert.True(QuickLookFileTypes.OpensInViewer("Manual.PDF"));
+        Assert.False(QuickLookFileTypes.OpensInViewer("Setup.exe"));
+        Assert.False(QuickLookFileTypes.OpensInViewer("run.cmd"));
+        Assert.False(QuickLookFileTypes.OpensInViewer("tool.py"));
     }
 
     [Fact]
