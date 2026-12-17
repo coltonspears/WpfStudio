@@ -76,9 +76,11 @@ public sealed class ApiClientStreamsTests : IAsyncLifetime
         var (client, tab) = await EventTabAsync(server);
 
         var sending = tab.SendCommand.ExecuteAsync(null);
-        // Not awaited: an await would let the dispatcher run the stream's start before its events arrive.
-        Thread.Sleep(1500);
-        Assert.True(server.Served.IsCompleted);
+        // Blocking waits, not awaits: an await would let the dispatcher run the stream's start before its events arrive.
+        Assert.True(server.Served.Wait(TimeSpan.FromSeconds(30)));
+        // Time for the sender to read what was written and see the connection close. Should it need longer, the
+        // stream's start is simply shown before its last events, and what is checked below holds in that order too.
+        Thread.Sleep(500);
         await sending;
 
         Assert.Equal(["1", "2", "3"], tab.Stream.Entries.Select(entry => entry.Data));
@@ -177,7 +179,9 @@ public sealed class ApiClientStreamsTests : IAsyncLifetime
         public RawServer(string response, bool holdOpen = false)
         {
             _listener.Start();
-            _loop = ServeAsync(response, holdOpen);
+            // On the thread pool: started on the test's dispatcher thread, the loop would continue there after each
+            // await, and a test that holds that thread would never be answered.
+            _loop = Task.Run(() => ServeAsync(response, holdOpen));
         }
 
         public string Address => "http://127.0.0.1:" + ((IPEndPoint)_listener.LocalEndpoint).Port;
