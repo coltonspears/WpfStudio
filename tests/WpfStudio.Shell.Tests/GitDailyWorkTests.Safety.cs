@@ -37,6 +37,8 @@ public sealed partial class GitDailyWorkTests
         dialogs.Confirmations.Enqueue(true);
         await model.CommitHistory.ResetHardCommand.ExecuteAsync(head);
         Assert.Equal([f.File("file.cs")], seen);
+        // A refresh at the end of the last action may still be loading a diff or history; the repository is deleted next.
+        await model.WhenLoadedAsync();
     }
 
     [Fact]
@@ -53,6 +55,8 @@ public sealed partial class GitDailyWorkTests
         await model.DiscardFileCommand.ExecuteAsync(model.Unstaged.Single());
         // Four added lines and one removed, as saved; not the one-line change read before saving.
         Assert.Contains("5 lines changed", dialogs.Messages.Single());
+        // A refresh at the end of the last action may still be loading a diff or history; the repository is deleted next.
+        await model.WhenLoadedAsync();
     }
 
     [Fact]
@@ -99,6 +103,8 @@ public sealed partial class GitDailyWorkTests
         Assert.Contains("file.cs", model.Error);
         Assert.Empty(dialogs.Titles);
         Assert.Equal("new work\n", await File.ReadAllTextAsync(f.File("file.cs")));
+        // A refresh at the end of the last action may still be loading a diff or history; the repository is deleted next.
+        await model.WhenLoadedAsync();
     }
 
     [Fact]
@@ -285,6 +291,8 @@ public sealed partial class GitDailyWorkTests
         Assert.Contains("untracked file will be moved to the test bin", dialogs.Messages.Single());
         Assert.Equal([f.File("file.cs")], bin.Recycled);
         Assert.Equal("original\n", await File.ReadAllTextAsync(f.File("file.cs")));
+        // A refresh at the end of the last action may still be loading a diff or history; the repository is deleted next.
+        await model.WhenLoadedAsync();
     }
 
     [Fact]
@@ -316,6 +324,8 @@ public sealed partial class GitDailyWorkTests
         Assert.Equal("original\n", await File.ReadAllTextAsync(f.File("file.cs")));
         Assert.Empty(model.Unstaged);
         Assert.Single(model.Stashes);
+        // A refresh at the end of the last action may still be loading a diff or history; the repository is deleted next.
+        await model.WhenLoadedAsync();
     }
 
     [Fact]
@@ -343,6 +353,8 @@ public sealed partial class GitDailyWorkTests
         // The pane shows what is there now, not the list from before the discard.
         Assert.DoesNotContain(model.Staged.Concat(model.Unstaged), change => change.Path == "a.txt");   // recycled and unstaged, not left staged without its file
         Assert.Contains(model.Unstaged, change => change.Path == "b.txt");
+        // A refresh at the end of the last action may still be loading a diff or history; the repository is deleted next.
+        await model.WhenLoadedAsync();
     }
 
     private sealed class FailingRecycleBin(IGitRecycleBin inner, string failOn) : IGitRecycleBin
@@ -381,6 +393,8 @@ public sealed partial class GitDailyWorkTests
         Assert.Contains("changed since the diff was shown", model.Error);
         Assert.Equal("Z\nb\nc\nd\ne\nf\ng\nh\ni\nj\n", await File.ReadAllTextAsync(f.File("file.cs")));
         Assert.Equal(committed, await f.RunAsync("show", ":file.cs"));
+        // A refresh at the end of the last action may still be loading a diff or history; the repository is deleted next.
+        await model.WhenLoadedAsync();
     }
 
     [Fact]
@@ -425,5 +439,7 @@ public sealed partial class GitDailyWorkTests
         Assert.Contains("origin/topic", question);
         Assert.Contains("as last fetched", question);
         Assert.Contains(branches.VisibleRefs, r => r.IsLocal && r.Name == "topic");
+        // A refresh at the end of the last action may still be loading a diff or history; the repository is deleted next.
+        await model.WhenLoadedAsync();
     }
 }
