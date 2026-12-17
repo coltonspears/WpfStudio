@@ -177,11 +177,12 @@ public sealed partial class ShellViewModel : ISolutionExplorerFileHost
         {
             if (FileMoves.Follow(document.State.Path, moves) is not { } target) continue;
             var (content, dirty, caret) = (document.State.Content, document.State.IsDirty, document.State.CaretOffset);
+            // The file is opened at its new path first: when that fails, the old tab and its unsaved text stay as they are.
+            if (!File.Exists(target)) continue;
+            var state = _store.Find(target) ?? await _store.OpenAsync(target, _lifetime.Token);
             if (ReferenceEquals(document, active)) activePath = target;
             // The old path no longer exists, so its tab closes without a question; its text goes to the new one.
             await DocumentSessions.CloseDocumentAsync(document, discardChanges: true);
-            if (!File.Exists(target)) continue;
-            var state = _store.Find(target) ?? await _store.OpenAsync(target, _lifetime.Token);
             if (dirty) state.Content = content;
             AddDocument(state);
             Documents.FirstOrDefault(open => ReferenceEquals(open.State, state))?.Navigate(Math.Min(caret, state.Content.Length));
