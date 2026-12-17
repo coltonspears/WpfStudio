@@ -68,7 +68,8 @@ internal sealed class LaunchSetRunner(IBuildAndLaunchHost host, WorkspaceLifecyc
         bool stoppedByDebugger = false, debugging = false, stopDebuggee = false;
         void StopPressed(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName != nameof(IAsyncRelayCommand.IsRunning) || !host.Debugger.StopCommand.IsRunning) return;
+            // Each Stop debugging sets a new execution task, also one that has finished at once, as Stop does with no session.
+            if (e.PropertyName != nameof(IAsyncRelayCommand.ExecutionTask) || host.Debugger.StopCommand.ExecutionTask is null) return;
             stoppedByDebugger = true;
             stop.Cancel();
         }

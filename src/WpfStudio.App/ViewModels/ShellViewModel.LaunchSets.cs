@@ -77,6 +77,7 @@ public sealed partial class ShellViewModel
     /// <summary>The frameworks a project builds for, as the run toolbar finds them for the startup project.</summary>
     private async Task<IReadOnlyList<string>> DiscoverFrameworksAsync(string projectPath, CancellationToken cancellationToken)
     {
+        if (!System.IO.File.Exists(projectPath)) return [];
         var configuration = Configuration;
         var targets = await Task.Run(() => _build.DiscoverLaunchTargetsAsync(projectPath, cancellationToken, configuration), cancellationToken);
         return targets.FirstOrDefault()?.TargetFrameworks ?? [];
