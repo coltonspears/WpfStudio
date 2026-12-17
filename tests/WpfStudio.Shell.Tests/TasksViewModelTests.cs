@@ -116,6 +116,20 @@ public sealed class TasksViewModelTests
     });
 
     [Fact]
+    public Task AnAgentReadsTheLastLineOfARunThatEndedWithoutALineBreak() => WithTasksAsync(async (tasks, host, _) =>
+    {
+        host.Buffers[host.PersonalFile] = """{ "tasks": [ { "label": "unfinished", "command": "<nul set /p =Done without a line break" } ] }""";
+        var run = await tasks.RunForAgentAsync("unfinished", wait: true, tail: 10, CancellationToken.None);
+        Assert.Equal(WpfStudio.Mcp.Tools.StudioTaskState.Succeeded, run.Task.State);
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!(await tasks.RunStateForAgentAsync("unfinished", 10)).Output.Any(line => line.Contains("Done without a line break", StringComparison.Ordinal)))
+        {
+            Assert.True(DateTime.UtcNow < deadline, "The run's last line did not reach its tail.");
+            await Task.Delay(20);
+        }
+    });
+
+    [Fact]
     public Task ABackgroundDependencyCountsOnceStartedAndStopsWhenAsked() => WithTasksAsync(async (tasks, host, _) =>
     {
         await tasks.RunCommand.ExecuteAsync(tasks.Find("after-server"));

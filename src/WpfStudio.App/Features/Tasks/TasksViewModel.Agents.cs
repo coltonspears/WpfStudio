@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Tasks;
 using WpfStudio.Mcp.Tools;
+using WpfStudio.Runtime.Terminal;
 
 namespace WpfStudio.App.Features.Tasks;
 
@@ -20,6 +21,22 @@ public sealed partial class TasksViewModel
         var tail = new TaskOutputTail();
         _tails.AddOrUpdate(item, tail);
         return observe is null ? bytes => tail.Write(bytes) : bytes => { tail.Write(bytes); observe(bytes); };
+    }
+
+    /// <summary>
+    /// Keeps the last line a run wrote without a line break: once its program has exited, or the terminal's reader has reached the end
+    /// of its output, whichever comes first. Called on the UI thread once the run's terminal tab exists.
+    /// </summary>
+    private void FlushOutputTailAtEnd(TaskItemViewModel item, TerminalSessionViewModel tab)
+    {
+        if (!_tails.TryGetValue(item, out var tail)) return;
+        FlushAsync().Forget();
+
+        async Task FlushAsync()
+        {
+            await Task.WhenAny(tab.Session.Exited, tab.Session.Output.Completion).ConfigureAwait(false);
+            tail.Flush();
+        }
     }
 
     /// <summary>The tasks, read again from their files, with the state of each one's latest run.</summary>
