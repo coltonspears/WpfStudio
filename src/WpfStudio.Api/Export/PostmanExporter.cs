@@ -35,6 +35,7 @@ public static class PostmanExporter
             var entry = new JsonObject { ["key"] = variable.Key.Trim(), ["value"] = variable.Value };
             if (variable.Secret) entry["type"] = "secret";
             if (!variable.Enabled) entry["disabled"] = true;
+            if (variable.Description.Length > 0) entry["description"] = variable.Description;
             variables.Add(entry);
         }
         if (variables.Count > 0) document["variable"] = variables;

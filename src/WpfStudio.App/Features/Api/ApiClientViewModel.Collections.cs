@@ -1,8 +1,11 @@
 using System.IO;
 using CommunityToolkit.Mvvm.Input;
+using WpfStudio.Api.Export;
 using WpfStudio.Api.Import;
 using WpfStudio.Api.Models;
+using WpfStudio.Api.Storage;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.App.Features.Api;
 
@@ -50,7 +53,12 @@ public sealed partial class ApiClientViewModel
         }
     }
 
-    private Task<bool> SaveCollectionAsync(ApiCollection collection) => SaveQuietlyAsync(() => _store.SaveCollectionAsync(collection, _lifetime.Token), collection.Name);
+    private async Task<bool> SaveCollectionAsync(ApiCollection collection)
+    {
+        // A collection deleted while a send, a run or a dialog still held it is never written back.
+        if (!_collections.Contains(collection)) { Status = $"{collection.Name} was deleted, so it was not saved."; return false; }
+        return await SaveQuietlyAsync(() => _store.SaveCollectionAsync(collection, _lifetime.Token), collection.Name);
+    }
 
     // ------------------------------------------------------------------ opening
 
@@ -285,8 +293,13 @@ public sealed partial class ApiClientViewModel
         var path = await _files.SaveFileAsync("Export the collection", "WpfStudio collection (*.json)|*.json", SafeFileName(collection.Name) + ".api.json");
         if (path is null) return;
         var specification = collection.HasSpecification ? await _store.LoadSpecificationAsync(collection.Id, _lifetime.Token) : null;
-        await File.WriteAllTextAsync(path, ApiImporter.Export(collection, specification), _lifetime.Token);
-        Status = $"Exported {collection.Name}. Secret variables and typed-in credentials were left out.";
+        try
+        {
+            await AtomicFile.WriteAsync(path, System.Text.Encoding.UTF8.GetBytes(ApiImporter.Export(collection, specification)), _lifetime.Token);
+            Status = $"Exported {collection.Name}. " + ExportNotes.AsWritten;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { Status = "The export could not be written: " + exception.Message; }
+        catch (OperationCanceledException) { }
     }
 
     private static string SafeFileName(string name) => string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
@@ -298,11 +311,16 @@ public sealed partial class ApiClientViewModel
     {
         var collection = (node ?? SelectedNode)?.Collection;
         if (collection is null) return;
+        // Sends while the editor is open may capture values or renew the token; the editor's older copies must not undo that.
+        var opened = ApiJson.Clone(collection);
+        var (liveVariables, liveAuth) = (collection.Variables, collection.Auth);
         var editor = new CollectionSettingsViewModel(collection, _proxy.Current, (settings, cancellationToken) => RequestTokenAsync(settings, null, collection, cancellationToken));
         CollectionSettings = editor;
         var saved = await editor.Completion;
         CollectionSettings = null;
         if (!saved) return;
+        collection.Variables = StoreMerge.KeepNewerValues(opened.Variables, liveVariables, collection.Variables);
+        if (collection.Auth.OAuth is { } oauth) oauth.Token = StoreMerge.KeepNewerToken(opened.Auth.OAuth?.Token, liveAuth.OAuth?.Token, oauth.Token);
         await SaveCollectionAsync(collection);
         RebuildTree();
         Status = $"Saved the settings of {collection.Name}";
@@ -311,11 +329,16 @@ public sealed partial class ApiClientViewModel
     [RelayCommand]
     private async Task ManageEnvironmentsAsync()
     {
+        var opened = Environments.Where(environment => environment.Id.Length > 0).Select(ApiJson.Clone).ToList();
         var editor = new EnvironmentsEditorViewModel(Environments.Where(environment => environment.Id.Length > 0).ToList(), ActiveEnvironment, _dialogs);
         EnvironmentsEditor = editor;
         var result = await editor.Completion;
         EnvironmentsEditor = null;
         if (result is null) return;
+        // Values captured by sends while the editor was open are kept where the editor left the variable as it was.
+        foreach (var environment in result)
+            if (opened.FirstOrDefault(before => before.Id == environment.Id) is { } before && Environments.FirstOrDefault(now => now.Id == environment.Id) is { } now)
+                environment.Variables = StoreMerge.KeepNewerValues(before.Variables, now.Variables, environment.Variables);
         var active = ActiveEnvironment.Id;
         _restoring = true;
         try

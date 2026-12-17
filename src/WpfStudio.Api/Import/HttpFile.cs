@@ -33,6 +33,8 @@ public static partial class HttpFile
             Name = name.Length > 0 ? name : "Imported requests",
             Source = new ApiSource { Format = location.EndsWith(".rest", StringComparison.OrdinalIgnoreCase) ? ".rest file" : ".http file", Location = location },
         };
+        // The name other requests use in {{name.response…}}: the # @name, or the request's name when it has none.
+        var references = new List<(string Name, ApiRequest Request)>();
         var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
         var block = new List<string>();
         string? separatorTitle = null;
@@ -49,14 +51,15 @@ public static partial class HttpFile
         }
         Read(block, separatorTitle);
         if (collection.Requests.Count == 0) throw new FormatException("No request was found. A .http file has lines such as GET https://example.com/items, separated by ###.");
-        LinkResponseReferences(collection, warnings);
+        LinkResponseReferences(references, warnings);
         return (collection, warnings);
 
         void Read(List<string> lines, string? title)
         {
             if (collection.Requests.Count >= MaxRequests) return;
-            var requestName = title is { Length: > 0 } ? title : null;
+            string? referenceName = null;
             var noRedirect = false;
+            var captures = new List<ResponseCapture>();
             var i = 0;
             // Comments, variables and directives come before the request line.
             for (; i < lines.Count; i++)
@@ -66,8 +69,11 @@ public static partial class HttpFile
                 if (line.StartsWith('#') || line.StartsWith("//", StringComparison.Ordinal))
                 {
                     var comment = line.TrimStart('#', '/').Trim();
-                    if (comment.StartsWith("@name", StringComparison.Ordinal) && comment.Length > 5 && (comment[5] is ' ' or '\t' or '=')) requestName = comment[5..].Trim().TrimStart('=').Trim();
+                    if (comment.StartsWith("@name", StringComparison.Ordinal) && comment.Length > 5 && (comment[5] is ' ' or '\t' or '=')) referenceName = comment[5..].Trim().TrimStart('=').Trim();
                     else if (comment.StartsWith("@no-redirect", StringComparison.Ordinal)) noRedirect = true;
+                    // What Export writes for a capture, which this format has no way to declare.
+                    else if (CaptureComment().Match(comment) is { Success: true } captured && Sources.TryGetValue(captured.Groups["source"].Value, out var source))
+                        captures.Add(new ResponseCapture { Variable = captured.Groups["variable"].Value.Trim(), Source = source, Expression = captured.Groups["expression"].Value.Trim() });
                     continue;
                 }
                 if (Variable().Match(line) is { Success: true } variable)
@@ -104,10 +110,31 @@ public static partial class HttpFile
             // Trailing blank lines and comment lines after the body belong to the separator, not to the body.
             while (bodyLines.Count > 0 && bodyLines[^1].Trim().Length == 0) bodyLines.RemoveAt(bodyLines.Count - 1);
             Body(request, bodyLines, warnings);
-            request.Name = requestName ?? method + " " + (address.Length > 60 ? address[..60] + "…" : address);
+            request.Name = Name(title, referenceName) ?? method + " " + (address.Length > 60 ? address[..60] + "…" : address);
+            foreach (var capture in captures.Where(capture => !request.Captures.Exists(existing => existing.Variable == capture.Variable))) request.Captures.Add(capture);
             collection.Requests.Add(request);
+            references.Add((referenceName ?? request.Name, request));
         }
     }
+
+    /// <summary>
+    /// The request's name. Export writes "### Folder / Get order" and "# @name Getorder": the title's end that
+    /// <c>@name</c> was made from is the name. Otherwise <c>@name</c> wins, then the title.
+    /// </summary>
+    private static string? Name(string? title, string? reference)
+    {
+        if (title is not { Length: > 0 }) return reference;
+        if (reference is null) return title;
+        for (var start = 0; ;)
+        {
+            if (RequestName(title[start..]) == reference) return title[start..];
+            var next = title.IndexOf(" / ", start, StringComparison.Ordinal);
+            if (next < 0) return reference;
+            start = next + 3;
+        }
+    }
+
+    private static readonly Dictionary<string, CaptureSource> Sources = Enum.GetValues<CaptureSource>().ToDictionary(source => ResponseTestRules.Label(source).ToLowerInvariant(), StringComparer.Ordinal);
 
     private static (string Method, string Url) RequestLine(string line)
     {
@@ -172,10 +199,10 @@ public static partial class HttpFile
     /// <c>{{login.response.body.$.token}}</c> and <c>{{login.response.headers.Location}}</c>: a capture on the request named
     /// login, into a variable named exactly that, so the placeholder fills in once login has been sent.
     /// </summary>
-    private static void LinkResponseReferences(ApiCollection collection, List<string> warnings)
+    private static void LinkResponseReferences(List<(string Name, ApiRequest Request)> references, List<string> warnings)
     {
-        var byName = collection.Requests.GroupBy(request => request.Name, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
-        var texts = collection.Requests.SelectMany(request => new[] { request.Url, request.Body, request.GraphQLVariables }
+        var byName = references.GroupBy(entry => entry.Name, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First().Request, StringComparer.Ordinal);
+        var texts = references.Select(entry => entry.Request).SelectMany(request => new[] { request.Url, request.Body, request.GraphQLVariables }
             .Concat(request.Headers.Select(header => header.Value)).Concat(request.Query.Select(row => row.Value)).Concat(request.Form.Select(row => row.Value)));
         foreach (var text in texts)
             foreach (Match match in ResponseReference().Matches(text))
@@ -319,7 +346,7 @@ public static partial class HttpFile
 
     private static string RequestName(string name) => new(name.Where(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-').ToArray());
 
-    private static bool IsVariableName(string name) => name.Length > 0 && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.');
+    internal static bool IsVariableName(string name) => name.Length > 0 && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.');
 
     private static string Encode(string value) => value.Contains("{{", StringComparison.Ordinal) ? value : Uri.EscapeDataString(value);
 
@@ -334,6 +361,9 @@ public static partial class HttpFile
 
     [GeneratedRegex(@"^@(?<name>[A-Za-z_][A-Za-z0-9_.\-]*)\s*=(?<value>.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex Variable();
+
+    [GeneratedRegex(@"^Captures (?<variable>.+?) from (?<source>json value|header|regex group in the body|whole body|status code)(?: (?<expression>.*))? in WpfStudio\.$", RegexOptions.CultureInvariant)]
+    private static partial Regex CaptureComment();
 
     [GeneratedRegex(@"\s+HTTP/\d(\.\d)?$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex HttpVersion();

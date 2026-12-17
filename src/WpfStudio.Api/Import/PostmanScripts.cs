@@ -23,7 +23,19 @@ public static partial class PostmanScripts
     public static Outcome Read(string script, ApiRequest request)
     {
         if (script.Length > MaxScriptCharacters) return new Outcome(0, 1);
-        try { return ReadCore(script, request); }
+        try
+        {
+            var outcome = ReadCore(script, request);
+            // Tests and captures that were turned off in WpfStudio are written as comments; they come back turned off.
+            var disabled = Disabled().Matches(script).Select(match => match.Groups["code"].Value).ToList();
+            if (disabled.Count == 0) return outcome;
+            var aliases = string.Join("\n", Alias().Matches(Comments().Replace(script, match => match.Value.StartsWith('/') ? " " : match.Value)).Select(match => match.Value + ";"));
+            var off = new ApiRequest();
+            ReadCore(aliases + "\n" + string.Join("\n", disabled), off);
+            foreach (var test in off.Tests.Where(test => !request.Tests.Exists(existing => Same(existing, test)))) { test.Enabled = false; request.Tests.Add(test); }
+            foreach (var capture in off.Captures.Where(capture => !request.Captures.Exists(existing => existing.Variable == capture.Variable))) { capture.Enabled = false; request.Captures.Add(capture); }
+            return outcome;
+        }
         catch (RegexMatchTimeoutException) { return new Outcome(0, 1); }
     }
 
@@ -37,6 +49,8 @@ public static partial class PostmanScripts
             found.Add((match.Index, new ResponseTest { Subject = TestSubject.Status, Operator = TestOperator.Equals, Expected = match.Groups["code"].Value }, null));
         foreach (Match match in StatusExpect().Matches(code))
             found.Add((match.Index, new ResponseTest { Subject = TestSubject.Status, Operator = TestOperator.Equals, Expected = match.Groups["code"].Value }, null));
+        foreach (Match match in StatusCompare().Matches(code))
+            found.Add((match.Index, new ResponseTest { Subject = TestSubject.Status, Operator = match.Groups["op"].Value == "be.below" ? TestOperator.LessThan : TestOperator.NotEquals, Expected = match.Groups["code"].Value }, null));
         foreach (Match match in StatusOneOf().Matches(code))
             found.Add((match.Index, new ResponseTest { Subject = TestSubject.Status, Operator = TestOperator.OneOf, Expected = string.Join(", ", match.Groups["codes"].Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) }, null));
         foreach (Match match in StatusOk().Matches(code))
@@ -48,9 +62,11 @@ public static partial class PostmanScripts
         foreach (Match match in HeaderCheck().Matches(code))
             found.Add((match.Index, match.Groups["value"].Success
                 ? new ResponseTest { Subject = TestSubject.Header, Target = Unquote(match.Groups["name"].Value), Operator = TestOperator.Equals, Expected = Unquote(match.Groups["value"].Value) }
-                : new ResponseTest { Subject = TestSubject.Header, Target = Unquote(match.Groups["name"].Value), Operator = TestOperator.Exists }, null));
+                : new ResponseTest { Subject = TestSubject.Header, Target = Unquote(match.Groups["name"].Value), Operator = match.Groups["not"].Success ? TestOperator.NotExists : TestOperator.Exists }, null));
+        foreach (Match match in HeaderIncludes().Matches(code))
+            found.Add((match.Index, new ResponseTest { Subject = TestSubject.Header, Target = Unquote(match.Groups["name"].Value), Operator = TestOperator.Contains, Expected = Unquote(match.Groups["text"].Value) }, null));
         foreach (Match match in BodyIncludes().Matches(code))
-            found.Add((match.Index, new ResponseTest { Subject = TestSubject.Body, Operator = TestOperator.Contains, Expected = Unquote(match.Groups["text"].Value) }, null));
+            found.Add((match.Index, new ResponseTest { Subject = TestSubject.Body, Operator = match.Groups["not"].Success ? TestOperator.NotContains : TestOperator.Contains, Expected = Unquote(match.Groups["text"].Value) }, null));
         foreach (Match match in JsonExpect().Matches(code))
         {
             if (JsonPathOf(match.Groups["expr"].Value, aliases) is not { } path) continue;
@@ -107,7 +123,7 @@ public static partial class PostmanScripts
 
     /// <summary>A variable whose name says it holds a credential is created as a secret.</summary>
     public static bool LooksSecret(string name) =>
-        new[] { "token", "secret", "password", "passwd", "apikey", "api_key", "api-key", "cookie", "session", "credential" }.Any(word => name.Contains(word, StringComparison.OrdinalIgnoreCase));
+        new[] { "token", "secret", "password", "passwd", "pwd", "key", "cookie", "session", "credential", "jwt", "auth", "bearer", "signature" }.Any(word => name.Contains(word, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>pm.response.json().a[0]["b"], or alias.a.b where alias holds pm.response.json(): the JSON path it reads.</summary>
     private static string? JsonPathOf(string expression, HashSet<string> aliases)
@@ -152,19 +168,21 @@ public static partial class PostmanScripts
 
     /// <summary>
     /// The request's tests and captures as a Postman test script, so they still run after an export. A test with no
-    /// Postman equivalent is written as a comment.
+    /// Postman equivalent is written as a comment starting with <see cref="NotConverted"/>; one that is turned off is
+    /// written as a comment starting with <see cref="DisabledPrefix"/>, which <see cref="Read"/> brings back turned off.
     /// </summary>
     public static IReadOnlyList<string> Write(ApiRequest request)
     {
         var lines = new List<string>();
-        var tests = request.Tests.Where(test => test.Enabled).ToList();
-        var captures = request.Captures.Where(capture => capture.Enabled && capture.Variable.Trim().Length > 0).ToList();
+        var tests = request.Tests;
+        var captures = request.Captures.Where(capture => capture.Variable.Trim().Length > 0).ToList();
         if (tests.Exists(test => test.Subject == TestSubject.JsonValue) || captures.Exists(capture => capture.Source == CaptureSource.JsonValue)) lines.Add("const json = pm.response.json();");
         foreach (var test in tests)
         {
             var name = Js(ResponseTestRules.Describe(test));
-            if (Assertion(test) is { } assertion) lines.AddRange([$"pm.test({name}, function () {{", "    " + assertion + ";", "});"]);
-            else lines.Add("// Not converted from WpfStudio: " + ResponseTestRules.Describe(test).ReplaceLineEndings(" "));
+            if (Assertion(test) is not { } assertion) lines.Add(NotConverted + ResponseTestRules.Describe(test).ReplaceLineEndings(" "));
+            else if (test.Enabled) lines.AddRange([$"pm.test({name}, function () {{", "    " + assertion + ";", "});"]);
+            else lines.Add(DisabledPrefix + $"pm.test({name}, function () {{ {assertion}; }});");
         }
         foreach (var capture in captures)
         {
@@ -176,11 +194,17 @@ public static partial class PostmanScripts
                 CaptureSource.Status => "pm.response.code",
                 _ => null,
             };
-            if (value is null) lines.Add("// Not converted from WpfStudio: capture into " + capture.Variable.Trim().ReplaceLineEndings(" "));
-            else lines.Add($"pm.collectionVariables.set({Js(capture.Variable.Trim())}, {value});");
+            if (value is null) lines.Add(NotConverted + "capture into " + capture.Variable.Trim().ReplaceLineEndings(" "));
+            else lines.Add((capture.Enabled ? "" : DisabledPrefix) + $"pm.collectionVariables.set({Js(capture.Variable.Trim())}, {value});");
         }
         return lines;
     }
+
+    /// <summary>How <see cref="Write"/> starts the comment for a test or capture that has no Postman equivalent.</summary>
+    public const string NotConverted = "// Not converted from WpfStudio: ";
+
+    /// <summary>How <see cref="Write"/> starts the line for a test or capture that is turned off.</summary>
+    public const string DisabledPrefix = "// Disabled in WpfStudio: ";
 
     private static string? Assertion(ResponseTest test)
     {
@@ -257,6 +281,15 @@ public static partial class PostmanScripts
     [GeneratedRegex(@"pm\.expect\(\s*pm\.response\.code\s*\)\s*\.to\.(?:eql|equal|eq|be\.equal)\(\s*(?<code>\d{3})\s*\)", RegexOptions.CultureInvariant, 1000)]
     private static partial Regex StatusExpect();
 
+    [GeneratedRegex(@"pm\.expect\(\s*pm\.response\.code\s*\)\s*\.to\.(?<op>not\.eql|be\.below)\(\s*(?<code>\d+)\s*\)", RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex StatusCompare();
+
+    [GeneratedRegex(@"^[ \t]*// Disabled in WpfStudio: (?<code>[^\n]*)$", RegexOptions.CultureInvariant | RegexOptions.Multiline, 1000)]
+    private static partial Regex Disabled();
+
+    [GeneratedRegex(@"pm\.expect\(\s*pm\.response\.headers\.get\(\s*(?<name>" + Str + @")\s*\)\s*\)\s*\.to\.(?:include|contain)\(\s*(?<text>" + Str + @")\s*\)", RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex HeaderIncludes();
+
     [GeneratedRegex(@"pm\.expect\(\s*pm\.response\.code\s*\)\s*\.to\.be\.oneOf\(\s*\[(?<codes>[\d,\s]+)\]\s*\)", RegexOptions.CultureInvariant, 1000)]
     private static partial Regex StatusOneOf();
 
@@ -266,13 +299,13 @@ public static partial class PostmanScripts
     [GeneratedRegex(@"pm\.expect\(\s*pm\.response\.responseTime\s*\)\s*\.to\.be\.(?:below|lessThan)\(\s*(?<ms>\d+)\s*\)", RegexOptions.CultureInvariant, 1000)]
     private static partial Regex ResponseTime();
 
-    [GeneratedRegex(@"pm\.response\.to\.have\.header\(\s*(?<name>" + Str + @")\s*(?:,\s*(?<value>" + Str + @")\s*)?\)", RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"pm\.response\.to\.(?<not>not\.)?have\.header\(\s*(?<name>" + Str + @")\s*(?:,\s*(?<value>" + Str + @")\s*)?\)", RegexOptions.CultureInvariant, 1000)]
     private static partial Regex HeaderCheck();
 
-    [GeneratedRegex(@"pm\.expect\(\s*pm\.response\.text\(\)\s*\)\s*\.to\.(?:include|contain|have\.string)\(\s*(?<text>" + Str + @")\s*\)", RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"pm\.expect\(\s*pm\.response\.text\(\)\s*\)\s*\.to\.(?<not>not\.)?(?:include|contain|have\.string)\(\s*(?<text>" + Str + @")\s*\)", RegexOptions.CultureInvariant, 1000)]
     private static partial Regex BodyIncludes();
 
-    [GeneratedRegex(@"pm\.expect\(\s*(?<expr>[A-Za-z_$][\w$.]*(?:\(\))?(?:\s*(?:\.[A-Za-z_$][\w$]*|\[\s*(?:\d+|" + Str + @")\s*\]))*)\s*\)\s*\.(?<assertion>to(?:\.\s*(?:not|be|have|an?|eql|equal|eq|include|contain|exist|undefined|lengthOf|length|above|below|match|string))+)\s*(?:\(\s*(?<argument>" + Str + @"|/(?:[^/\\\n]|\\.)+/|-?[\d.]+|true|false|null)\s*\))?", RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"pm\.expect\(\s*(?<expr>[A-Za-z_$][\w$.]*(?:\(\))?(?:\s*(?:\.[A-Za-z_$][\w$]*|\[\s*(?:\d+|" + Str + @")\s*\]))*)\s*\)\s*\.(?<assertion>to(?:\.\s*(?:not|be|have|an?|eql|equal|eq|include|contain|exist|undefined|lengthOf|length|above|below|match|string)\b)+)\s*(?:\(\s*(?<argument>" + Str + @"|/(?:[^/\\\n]|\\.)+/|-?[\d.]+|true|false|null)\s*\))?", RegexOptions.CultureInvariant, 1000)]
     private static partial Regex JsonExpect();
 
     [GeneratedRegex(@"^(?<root>pm\.response\.json\(\)|JSON\.parse\(\s*responseBody\s*\)|[A-Za-z_$][\w$]*)(?<step>\s*(?:\.[A-Za-z_$][\w$]*|\[\s*(?:\d+|" + Str + @")\s*\]))*$", RegexOptions.CultureInvariant, 1000)]

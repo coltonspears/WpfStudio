@@ -17,6 +17,8 @@ public enum OAuthClientAuthentication { BasicHeader, Body }
 /// <summary>What an OAuth 2.0 sign-in needs, and the token it last produced.</summary>
 public sealed class OAuthSettings
 {
+    /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
+    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
     public OAuthGrant Grant { get; set; } = OAuthGrant.ClientCredentials;
     public string TokenUrl { get; set; } = "";
     /// <summary>The page the browser opens for the authorization code grant.</summary>
@@ -51,6 +53,8 @@ public static class OAuthDefaults
 /// <summary>An access token, what renews it, and when it stops working.</summary>
 public sealed class OAuthToken
 {
+    /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
+    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
     public string AccessToken { get; set; } = "";
     /// <summary>The word sent before the token in the Authorization header; Bearer almost always.</summary>
     public string TokenType { get; set; } = "Bearer";

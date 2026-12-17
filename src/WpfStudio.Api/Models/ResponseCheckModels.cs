@@ -12,6 +12,8 @@ public enum TestOperator { Equals, NotEquals, OneOf, IsSuccess, LessThan, Greate
 /// </summary>
 public sealed class ResponseTest
 {
+    /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
+    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
     public bool Enabled { get; set; } = true;
     public TestSubject Subject { get; set; } = TestSubject.Status;
     /// <summary>The header's name, or the JSON path; unused for the other subjects.</summary>
@@ -27,6 +29,8 @@ public enum CaptureSource { JsonValue, Header, Regex, Body, Status }
 /// <summary>Stores a value from the response in a variable, so a sign-in request can hand its token to the requests after it.</summary>
 public sealed class ResponseCapture
 {
+    /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
+    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
     public bool Enabled { get; set; } = true;
     public string Variable { get; set; } = "";
     public CaptureSource Source { get; set; } = CaptureSource.JsonValue;
