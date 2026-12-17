@@ -15,8 +15,11 @@ namespace WpfStudio.Workspace;
 /// match's span (never its leading or trailing trivia, so comments around it stay) is replaced. Where matches overlap the
 /// outermost is replaced and those inside it are left out. The replaced spans are then formatted with the file's rules.
 /// </summary>
-internal static class StructuralSearchRewriter
+internal static partial class StructuralSearchRewriter
 {
+    [GeneratedRegex("\r\n|\r|\n", RegexOptions.CultureInvariant)]
+    private static partial Regex LineBreak();
+
     /// <summary>The rewritten document and what happened to the matches.</summary>
     public sealed record Outcome(Document Document, int Replaced, int Nested, int Failed);
 
@@ -24,6 +27,8 @@ internal static class StructuralSearchRewriter
         string replacement, CancellationToken token)
     {
         var text = await document.GetTextAsync(token).ConfigureAwait(false);
+        // The file's own line ending, whatever the machine's: what the replacement adds and the formatter lays out uses it.
+        var newLine = NewLineOf(text);
         var kept = new List<StructuralSearchRawMatch>();
         int nested = 0, failed = 0, end = -1;
         foreach (var match in matches.OrderBy(match => match.Span.Start).ThenByDescending(match => match.Span.Length))
@@ -36,7 +41,7 @@ internal static class StructuralSearchRewriter
         foreach (var match in kept)
         {
             token.ThrowIfCancellationRequested();
-            if (Fill(pattern, replacement, match, text) is { } filled) changes.Add(new(match.Span, filled));
+            if (Fill(pattern, replacement, match, text, newLine) is { } filled) changes.Add(new(match.Span, filled));
             else failed++;
         }
         if (changes.Count == 0) return new(document, 0, nested, failed);
@@ -52,13 +57,16 @@ internal static class StructuralSearchRewriter
             spans.Add(new(change.Span.Start + shift - space, change.NewText!.Length + space));
             shift += change.NewText!.Length - change.Span.Length;
         }
-        var formatted = await Formatter.FormatAsync(changed, spans, cancellationToken: token).ConfigureAwait(false);
+        var options = (await changed.GetOptionsAsync(token).ConfigureAwait(false)).WithChangedOption(FormattingOptions.NewLine, LanguageNames.CSharp, newLine);
+        var formatted = await Formatter.FormatAsync(changed, spans, options, token).ConfigureAwait(false);
         return new(formatted, changes.Count, nested, failed);
     }
 
     /// <summary>The replacement for one match as text, or null when it does not read as the pattern's kind of code.</summary>
-    internal static string? Fill(StructuralSearchPattern pattern, string replacement, StructuralSearchRawMatch match, SourceText source)
+    internal static string? Fill(StructuralSearchPattern pattern, string replacement, StructuralSearchRawMatch match, SourceText source, string newLine)
     {
+        // The line breaks the replacement is written with become the file's; the bound code keeps its own, exactly.
+        replacement = LineBreak().Replace(replacement, newLine);
         var builder = new StringBuilder();
         var brackets = new List<int>();
         int copied = 0;
@@ -117,7 +125,7 @@ internal static class StructuralSearchRewriter
                 // The body of an if, else or loop without braces takes one statement: several, or a declaration, get a block
                 // so they all stay under it (if (c) Save(); rewritten as Save(); Audit(); must not run Audit() always).
                 if (StructuralSearchMatcher.IsEmbedded(match.First) && statements is not [not (LocalDeclarationStatementSyntax or LocalFunctionStatementSyntax or LabeledStatementSyntax)])
-                    result = "{\n" + result + "\n}";
+                    result = "{" + newLine + result + newLine + "}";
                 break;
             case StructuralSearchShape.Expression:
                 result = root.ToString();
@@ -133,6 +141,14 @@ internal static class StructuralSearchRewriter
                 break;
         }
         return result;
+    }
+
+    /// <summary>The first line break of the file, or the machine's for a file of one line.</summary>
+    internal static string NewLineOf(SourceText text)
+    {
+        foreach (var line in text.Lines)
+            if (line.EndIncludingLineBreak > line.End) return text.ToString(TextSpan.FromBounds(line.End, line.EndIncludingLineBreak));
+        return Environment.NewLine;
     }
 
     // ------------------------------------------------------------------ token boundaries

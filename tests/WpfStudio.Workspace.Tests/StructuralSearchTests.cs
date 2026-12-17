@@ -651,6 +651,29 @@ public sealed class StructuralSearchTests
         Assert.Contains("        if (!a)\n        {\n            return false;\n        }\n        return true;", text, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("\r\n")]
+    [InlineData("\n")]
+    public async Task TheReplacementUsesTheFilesLineEndingsWhateverTheMachine(string newLine)
+    {
+        var source = Method("if (a)\n    return true;\nelse\n    return false;").ReplaceLineEndings(newLine);
+        // The replacement is written with the other line ending, as a box on another machine might give it.
+        var other = newLine == "\n" ? "\r\n" : "\n";
+        var (text, result) = await ReplaceAsync(source, "if ($c$) return true; else return false;", "if (!$c$)\n{\nreturn false;\n}\nreturn true;".ReplaceLineEndings(other));
+        Assert.Equal(1, result.Replaced);
+        int crlf = text.Split("\r\n").Length - 1, lf = text.Count(character => character == '\n') - crlf, cr = text.Count(character => character == '\r') - crlf;
+        Assert.Equal(0, cr);
+        if (newLine == "\r\n") Assert.Equal(0, lf);
+        else Assert.Equal(0, crlf);
+        Assert.Contains("        if (!a)\n        {\n            return false;\n        }\n        return true;", text.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        // A line break the formatter itself adds, before the brace of a block it puts under the if, is the file's too.
+        var (block, _) = await ReplaceAsync(Method("if (a != null) Save();").ReplaceLineEndings(newLine), "Save();", "Save(); Audit();");
+        Assert.Contains("if (a != null)\n        {\n            Save(); Audit();\n        }", block.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        int blockCrlf = block.Split("\r\n").Length - 1;
+        Assert.Equal(newLine == "\r\n" ? block.Count(character => character == '\n') : 0, blockCrlf);
+        Assert.Equal(blockCrlf, block.Count(character => character == '\r'));
+    }
+
     [Fact]
     public async Task AStatementsRunIsMovedWithItsSemicolons()
     {
