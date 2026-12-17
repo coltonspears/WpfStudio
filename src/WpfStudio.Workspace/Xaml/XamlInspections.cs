@@ -9,21 +9,23 @@ using static WpfStudio.Workspace.Xaml.XamlSyntax;
 namespace WpfStudio.Workspace.Xaml;
 
 /// <summary>
-/// Checks that need nothing but the markup: Grid cells outside their Grid, and namespace aliases nobody uses. They wait for
-/// well-formed markup, because a half-typed tag moves every element after it.
+/// Checks that need nothing but the markup: Grid cells outside their Grid, namespace aliases nobody uses, and, given a context,
+/// what a screen reader or keyboard user cannot use. They wait for well-formed markup, because a half-typed tag moves every element after it.
 /// </summary>
 internal static class XamlInspections
 {
     /// <summary>One thing found, before it is placed on a line.</summary>
     internal sealed record Finding(string Id, string Message, int Start, int Length, string Severity);
 
-    public static IReadOnlyList<WorkspaceDiagnostic> Analyze(string path, string text, int maximumDiagnostics = 2001, CancellationToken token = default)
+    public static IReadOnlyList<WorkspaceDiagnostic> Analyze(string path, string text, int maximumDiagnostics = 2001, CancellationToken token = default,
+        XamlAccessibilityContext? accessibility = null)
     {
         if (!IsWellFormed(text, token)) return [];
         var elements = Read(text, token);
         SourceText? source = null;
         var diagnostics = new List<WorkspaceDiagnostic>();
-        foreach (var finding in XamlGrid.Inspect(elements, token).Concat(XamlNamespaceAliases.Inspect(elements, text, token)).Take(maximumDiagnostics))
+        foreach (var finding in XamlGrid.Inspect(elements, token).Concat(XamlNamespaceAliases.Inspect(elements, text, token))
+            .Concat(accessibility is null ? [] : XamlAccessibility.Inspect(elements, text, accessibility, token)).Take(maximumDiagnostics))
         {
             source ??= SourceText.From(text);
             var line = source.Lines.GetLinePosition(finding.Start);
@@ -32,11 +34,13 @@ internal static class XamlInspections
         return diagnostics;
     }
 
-    public static IReadOnlyList<XamlCodeAction> GetCodeActions(string path, string text, int position, long version, CancellationToken token = default)
+    public static IReadOnlyList<XamlCodeAction> GetCodeActions(string path, string text, int position, long version, CancellationToken token = default,
+        XamlAccessibilityContext? accessibility = null)
     {
         if (!IsWellFormed(text, token)) return [];
         var elements = Read(text, token);
-        return [.. XamlGrid.GetCodeActions(elements, path, text, position, version, token), .. XamlNamespaceAliases.GetCodeActions(elements, path, text, position, version, token)];
+        return [.. XamlGrid.GetCodeActions(elements, path, text, position, version, token), .. XamlNamespaceAliases.GetCodeActions(elements, path, text, position, version, token),
+            .. accessibility is null ? [] : XamlAccessibility.GetCodeActions(elements, path, text, position, version, accessibility, token)];
     }
 
     /// <summary>An action whose edits are only applied to exactly this text.</summary>
