@@ -187,6 +187,7 @@ public sealed partial class ShellViewModel
         yield return Command("Debug", "Stop debugging", Debugger.StopCommand, shortcut: "Shift+F5", icon: "Stop");
         yield return Command("Debug", "Restart debugging", RestartDebuggingCommand, shortcut: "Ctrl+Shift+F5", icon: "Restart", detail: "Stop, build and start the program again");
         yield return Command("Debug", "Run to cursor", RunToCursorCommand, shortcut: "Ctrl+F10", icon: "Play", detail: "Run to the caret line, starting debugging if needed");
+        yield return Command("Debug", "Run with Hot Reload", RunWithHotReloadCommand, shortcut: "Alt+F10", icon: "Refresh", detail: "dotnet watch applies saved C# edits to the running app; XAML edits need a restart");
         yield return Command("Debug", "Toggle breakpoint", Breakpoints.ToggleCommand, shortcut: "F9");
         yield return Command("Debug", "Breakpoint settings…", Breakpoints.EditSettingsCommand, icon: "Bug", detail: "Condition, hit count and tracepoint message of the caret line's breakpoint");
         yield return Command("Debug", "Breakpoint condition…", Breakpoints.ConditionCommand, icon: "Bug", detail: "Break only when a C# expression is true");

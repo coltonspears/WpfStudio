@@ -48,7 +48,7 @@ internal interface IBuildAndLaunchHost
 /// <summary>
 /// Orchestrates build/run/test/debug/inspection launches, launch-choice discovery, and build diagnostic aggregation.
 /// </summary>
-internal sealed class BuildAndLaunchCoordinator(
+internal sealed partial class BuildAndLaunchCoordinator(
     IBuildAndLaunchHost host,
     WorkspaceLifecycleCoordinator lifecycle,
     DocumentSessionManager documents)
