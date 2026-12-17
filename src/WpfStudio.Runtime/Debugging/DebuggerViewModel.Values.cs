@@ -61,6 +61,23 @@ public sealed partial class DebuggerViewModel
     }
 
     /// <summary>
+    /// Evaluates a hovered expression for a data tip that opens like a watch and can be changed like one; null when not
+    /// paused, when the expression cannot be evaluated, or when the program moved on before the answer came.
+    /// </summary>
+    public async Task<DebugVariableViewModel?> EvaluateDataTipValueAsync(string expression, CancellationToken cancellationToken = default)
+    {
+        if (!IsStopped || SelectedFrame is not { } frame) return null;
+        var version = stopVersion;
+        try
+        {
+            var value = await client.EvaluateAsync(expression, frame.Id, "hover", cancellationToken);
+            if (version != stopVersion || !IsStopped) return null;
+            return Expression(expression, value.Result, value.Type.Length == 0 ? null : value.Type, value.VariablesReference, frame.Id);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return null; }
+    }
+
+    /// <summary>
     /// Sends an assignment, then reads again what it may have changed: the watches, and the values and open members of
     /// the locals. A value shown from an earlier stop is not the program's any more, so it is not sent.
     /// </summary>

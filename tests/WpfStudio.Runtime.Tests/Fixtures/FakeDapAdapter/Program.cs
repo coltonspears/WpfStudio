@@ -7,6 +7,7 @@ var input = Console.OpenStandardInput();
 var output = Console.OpenStandardOutput();
 var continues = 0;
 var applied = 0;
+const string NetcoredbgCapabilities = """{"supportsConfigurationDoneRequest":true,"supportsFunctionBreakpoints":true,"supportsConditionalBreakpoints":true,"supportsSetVariable":true,"supportsSetExpression":true,"supportsExceptionInfoRequest":true,"supportsExceptionFilterOptions":true,"exceptionBreakpointFilters":[{"filter":"all","label":"all"},{"filter":"user-unhandled","label":"user-unhandled"}]}""";
 const string BreakpointMovedAway = """{"reason":"changed","breakpoint":{"id":100,"verified":false,"message":"moved away","line":40,"source":{"path":"C:\\src\\Program.cs"}}}""";
 
 void Raw(string text) { output.Write(Encoding.ASCII.GetBytes(text)); output.Flush(); }
@@ -20,6 +21,9 @@ while (ReadFrame(input) is { } request)
 {
     var sequence = request.GetProperty("seq").GetInt32();
     var command = request.GetProperty("command").GetString();
+    // Tells the test what was asked, through the program's output, which the view model shows.
+    if (scenario == "debug-parity")
+        EventWith("output", JsonSerializer.Serialize(new { category = "console", output = $"request {command} {(request.TryGetProperty("arguments", out var asked) ? asked.GetRawText() : "")}\n" }));
     if (Canned(scenario, command, request) is { } canned)
     {
         // The session sets breakpoints once while starting, so the view model's first apply is the second of these.
@@ -63,6 +67,19 @@ while (ReadFrame(input) is { } request)
         case ("crash", "configurationDone"):
             Reply(sequence);
             return;
+        // Advertises what netcoredbg 3.2.0-1092 does, stops at once, and on continue reaches the second breakpoint of the file, Run to cursor's.
+        case ("debug-parity", "initialize"):
+            Answer(sequence, NetcoredbgCapabilities);
+            Event("initialized");
+            break;
+        case ("debug-parity", "configurationDone"):
+            Reply(sequence);
+            EventWith("stopped", """{"reason":"step","threadId":7}""");
+            break;
+        case ("debug-parity", "continue"):
+            Reply(sequence);
+            EventWith("stopped", """{"reason":"breakpoint","threadId":7,"hitBreakpointIds":[101]}""");
+            break;
         case ("debug-step", "configurationDone"):
             Reply(sequence);
             EventWith("stopped", """{"reason":"step","threadId":7}""");
@@ -138,6 +155,9 @@ while (ReadFrame(input) is { } request)
 // Answers with a body. The "partial" adapter leaves out every field it can, and "malformed" sends the wrong JSON kinds; neither is a protocol failure the session should end over.
 static string? Canned(string? scenario, string? command, JsonElement request) => (scenario, command) switch
 {
+    ("debug-parity", "setVariable") => """{"value":"99"}""",
+    ("debug-parity", "setExpression") => """{"value":"3"}""",
+    ("debug-parity", "setFunctionBreakpoints") => """{"breakpoints":[{"id":300,"line":5,"verified":true}]}""",
     ("partial", "threads") => """{"threads":[{"id":7}]}""",
     ("partial", "stackTrace") => """{"stackFrames":[{"id":1}]}""",
     ("partial", "scopes") => """{"scopes":[{}]}""",

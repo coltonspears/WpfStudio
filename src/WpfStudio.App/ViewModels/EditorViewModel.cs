@@ -472,6 +472,15 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
             return SelectedText.Trim() is { Length: > 0 } selected ? selected : null;
         return WpfStudio.Core.Text.DebugExpressionLocator.Find(State.Content, offset)?.Expression;
     }
+    /// <summary>Evaluates an expression while paused, as a value whose members can be opened; set by the shell. Preferred to <see cref="DataTipEvaluator"/> when set.</summary>
+    public Func<string, CancellationToken, Task<WpfStudio.Runtime.Debugging.DebugVariableViewModel?>>? DataTipValueEvaluator { get; set; }
+    /// <summary>Adds an expression to the debugger's watches, from a data tip; set by the shell.</summary>
+    public Func<string, Task>? DataTipWatch { get; set; }
+    public async Task<WpfStudio.Runtime.Debugging.DebugVariableViewModel?> DataTipValueAsync(int offset, CancellationToken token = default)
+    {
+        if (DataTipValueEvaluator is not { } evaluate || DebugExpressionAt(offset) is not { } expression) return null;
+        return await evaluate(expression, token);
+    }
     public async Task<string?> DataTipAsync(int offset, CancellationToken token = default)
     {
         if (DataTipEvaluator is not { } evaluate || DebugExpressionAt(offset) is not { } expression) return null;

@@ -32,8 +32,10 @@ public sealed partial class DebuggerViewModel
             await ApplyFileBreakpointsAsync(path);
             // A stop or another Run to cursor while the breakpoints were being sent has moved on from this one.
             if (!IsStopped || !ReferenceEquals(runToCursor.Target, target)) return;
+            var version = stopVersion;
             await session.ContinueAsync(threadId);
-            IsStopped = false; Status = $"Running to line {line} of {Path.GetFileName(path)}";
+            // The stop at the line can be handled before this answer is: then the program is paused there already.
+            if (version == stopVersion) { IsStopped = false; Status = $"Running to line {line} of {Path.GetFileName(path)}"; }
         });
         return true;
     }

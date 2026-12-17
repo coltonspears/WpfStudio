@@ -93,6 +93,8 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
             Performance = host.Performance.Monitor,
             CodeAssist = host.CodeAssist.Engine,
             DataTipEvaluator = (expression, token) => host.Debugger.IsStopped ? host.Debugger.EvaluateDataTipAsync(expression, token) : Task.FromResult<string?>(null),
+            DataTipValueEvaluator = (expression, token) => host.Debugger.IsStopped ? host.Debugger.EvaluateDataTipValueAsync(expression, token) : Task.FromResult<DebugVariableViewModel?>(null),
+            DataTipWatch = expression => host.GuardAsync(async () => { await host.Debugger.AddWatchAsync(expression); host.Debugger.SelectedTab = 1; }),
             XamlCodeActionApplier = host.ApplyXamlCodeActionAsync,
             CSharpCodeActionApplier = (editor, action) => host.GuardAsync(() => host.ApplyCSharpCodeActionAsync(editor, action)),
             ShowInlayHints = host.ShowInlayHints,

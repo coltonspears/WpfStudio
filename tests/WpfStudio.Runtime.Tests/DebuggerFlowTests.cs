@@ -282,6 +282,92 @@ public sealed class DebuggerFlowTests
         Assert.Empty(model.Threads);
     });
 
+    [Fact]
+    public Task AValueIsChangedWithSetVariableInItsScope() => WithAttachedModelAsync("debug-parity", async model =>
+    {
+        await Until(() => model.Locals.Count == 2);
+        var answer = model.Locals[0];
+        Assert.True(answer.CanEdit);
+        answer.BeginEditCommand.Execute(null);
+        Assert.Equal("42", answer.EditText);
+        answer.EditText = "99";
+        await answer.CommitEditCommand.ExecuteAsync(null);
+        Assert.False(answer.IsEditing);
+        Assert.Equal("", answer.EditError);
+        await Until(() => model.Output.Contains("""request setVariable {"variablesReference":1000,"name":"answer","value":"99"}""", StringComparison.Ordinal));
+    });
+
+    [Fact]
+    public Task AnAdapterThatDidNotAdvertiseSetVariableIsNotAskedToChangeValues() => WithAttachedModelAsync("debug-step", async model =>
+    {
+        await Until(() => model.Locals.Count == 2 && model.Watches.Count == 1);
+        Assert.False(model.AdapterCapabilities.SetVariable);
+        Assert.All(model.Locals, local => Assert.False(local.CanEdit));
+        Assert.Equal(WpfStudio.Contracts.Debugging.DebugRequests.NoSetVariable, model.Locals[0].ValueToolTip);
+        Assert.False(model.Watches[0].CanEdit);
+        model.Locals[0].BeginEditCommand.Execute(null);
+        Assert.False(model.Locals[0].IsEditing);
+    });
+
+    [Fact]
+    public Task TheImmediateWindowEvaluatesAndAssignsInTheSelectedFrame() => WithAttachedModelAsync("debug-parity", async model =>
+    {
+        await Until(() => model.SelectedFrame is not null && model.Locals.Count == 2);
+        model.ImmediateInput = "? x";
+        await model.EvaluateImmediateCommand.ExecuteAsync(null);
+        var printed = Assert.Single(model.ImmediateResults);
+        Assert.Equal(("x", "value of x", false), (printed.Name, printed.Value, printed.IsError));
+        Assert.Equal("", model.ImmediateInput);
+        model.ImmediateInput = "count += 2";
+        await model.EvaluateImmediateCommand.ExecuteAsync(null);
+        Assert.Equal(("count", "3"), (model.ImmediateResults[1].Name, model.ImmediateResults[1].Value));
+        await Until(() => model.Output.Contains("""request setExpression {"expression":"count","value":"count \u002B (2)","frameId":1}""", StringComparison.Ordinal));
+        model.ImmediatePreviousCommand.Execute(null);
+        Assert.Equal("count += 2", model.ImmediateInput);
+        model.ImmediatePreviousCommand.Execute(null);
+        Assert.Equal("? x", model.ImmediateInput);
+    });
+
+    [Fact]
+    public Task RunToCursorSendsItsOwnBreakpointAndWithdrawsItWhenReached() => WithAttachedModelAsync("debug-parity", async model =>
+    {
+        await Until(() => model.IsStopped && model.SelectedFrame is not null);
+        Assert.True(await model.RunToCursorAsync(Source, 20));
+        await Until(() => model.Status == "Paused · reached line 20");
+        Assert.Null(model.RunToCursorTarget);
+        await Until(() => model.Output.Contains("""{"line":12,"condition":""},{"line":20,"condition":""}""", StringComparison.Ordinal));
+        Assert.Equal(12, Assert.Single(model.Breakpoints).Line);
+        // Withdrawn again at the stop: the file's last request has only the user's breakpoint.
+        await Until(() => LastRequest(model.Output, "setBreakpoints") is { } last && last.Contains("""{"line":12""", StringComparison.Ordinal) && !last.Contains("\"line\":20", StringComparison.Ordinal));
+    });
+
+    private static string? LastRequest(string output, string command)
+    {
+        var start = output.LastIndexOf("request " + command + " ", StringComparison.Ordinal);
+        if (start < 0) return null;
+        var end = output.IndexOf('\n', start);
+        return end < 0 ? output[start..] : output[start..end];
+    }
+
+    [Fact]
+    public Task FunctionBreakpointsAndExceptionTypesAreSentBeforeTheProgramRuns() => WithAttachedModelAsync("debug-parity", async model =>
+    {
+        await Until(() => model.FunctionBreakpoints.Single().Status == "Bound" && model.Output.Contains("request configurationDone", StringComparison.Ordinal));
+        var output = model.Output;
+        var configured = output.IndexOf("request configurationDone", StringComparison.Ordinal);
+        Assert.InRange(output.IndexOf("""request setFunctionBreakpoints {"breakpoints":[{"name":"Order.Save"}]}""", StringComparison.Ordinal), 0, configured);
+        Assert.InRange(output.IndexOf("""request setExceptionBreakpoints {"filters":["user-unhandled"],"filterOptions":[{"filterId":"all","condition":"System.InvalidOperationException"}]}""", StringComparison.Ordinal), 0, configured);
+        Assert.Equal("", model.ExceptionSettingsNote);
+    }, start: async model =>
+    {
+        model.FunctionBreakpoints.Add(new FunctionBreakpointViewModel { Name = "Order.Save" });
+        model.ExceptionTypeInput = "System.InvalidOperationException";
+        model.AddExceptionTypeCommand.Execute(null);
+        Assert.True(model.BreakOnThrown);
+        Assert.Equal(WpfStudio.Contracts.Debugging.ThrownExceptionScope.OnlyListed, model.ThrownScope);
+        await model.AttachCommand.ExecuteAsync(null);
+    });
+
     private static void AssertSessionEnded(DebuggerViewModel model)
     {
         Assert.False(model.IsActive);
