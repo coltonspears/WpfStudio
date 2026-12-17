@@ -504,9 +504,11 @@ Checked in a Linux container with .NET SDK 10.0.405, building with `-p:EnableWin
 | Core: `EditorConfigTests` and `FormatOnSaveTests` (globs, cascade, `root`, `unset`, indentation, save whitespace, changed lines, generated files, the template) | 126 passed |
 | Workspace: `CSharpCodeCleanupTests` (an `.editorconfig` changes the formatter's braces and indent size, usings, accessibility only at suggestion or above, syntax errors and generated files refused, changed-line spans) | 8 passed |
 | Workspace: `WorkspaceClientNotificationTests`, `XamlProjectAnalysisIntegrationTests` (the RPC interface gained two members) | 15 passed |
-| Shell: `FormatOnSaveShellTests` (8 cases: changed lines, whole file, off, per-language switch, `.editorconfig` tabs, CRLF and final line break, editor settings fallback, generated files, cleanup of the active file, indentation conversion, settings round trip) | Builds; not run, because the shell tests need Windows |
+| Shell: `FormatOnSaveShellTests` (9 cases: changed lines, whole file, off, per-language switch, `.editorconfig` tabs, CRLF and final line break, editor settings fallback, generated files, cleanup of the active file, unsaved C# synchronized before XAML trusts project types, indentation conversion, settings round trip) | Builds; not run, because the shell tests need Windows |
 
 Before this change the language worker's C# formatter already read `.editorconfig`, because MSBuildWorkspace loads it as an analyzer config document; the editor, the XAML formatter and saving did not. A workspace test now proves the C# part, and the shell reads `.editorconfig` itself for the rest.
+
+Review found that formatting XAML during a save or cleanup trusted the worker's project types without first sending it unsaved C# edits, so a just-added content attribute could be missed. It now synchronizes the open buffers within the save's time limit, as **Format document** does, and falls back to conservative formatting when that cannot finish.
 
 The XAML formatter only reflows content it knows. A view without the WPF namespace is left as it is, which the first draft of the shell tests assumed otherwise; save formatting of a loose XAML file now uses the same framework rules as **Format document**.
 

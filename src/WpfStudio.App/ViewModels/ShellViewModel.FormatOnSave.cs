@@ -4,6 +4,7 @@ using WpfStudio.Contracts;
 using WpfStudio.Core.EditorConfig;
 using WpfStudio.Core.Formatting;
 using WpfStudio.Core.Text;
+using WpfStudio.Workspace;
 
 namespace WpfStudio.App.ViewModels;
 
@@ -100,7 +101,8 @@ public sealed partial class ShellViewModel
             {
                 version = state.Version; text = state.Content;
                 var options = XamlFormattingOptionsFor(editor, config);
-                bool useProjectTypes = _workspace.IsConnected && !XamlAnalysis.ProjectReloadRequired && !XamlAnalysis.ProjectTypesPending;
+                bool useProjectTypes = _workspace.IsConnected && !XamlAnalysis.ProjectReloadRequired && !XamlAnalysis.ProjectTypesPending
+                    && await FormattingTypesCurrentAsync(token);
                 XamlFormattingResult formatted;
                 if (useProjectTypes)
                 {
@@ -132,6 +134,28 @@ public sealed partial class ShellViewModel
             // A save must not fail because formatting could not run.
             AppendOutput("Formatting: " + exception.Message);
             return ([], $"{state.Name} was not formatted: {exception.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Brings the worker up to date with the open buffers and changed files, within <paramref name="token"/>, as Format
+    /// document does before it trusts project types: an unsaved C# edit still waiting for its analysis can change which
+    /// content is whitespace-significant. False means the types may be stale, and conservative formatting is used.
+    /// </summary>
+    private async Task<bool> FormattingTypesCurrentAsync(CancellationToken token)
+    {
+        try
+        {
+            var synchronized = await _workspace.ReconcileNameProjectionsAsync(OpenLanguageBuffers(), token);
+            if (!synchronized.Accepted) return false;
+            var refresh = await _workspace.RefreshAllDiskDocumentsAsync(token);
+            return refresh.Accepted && !refresh.Truncated && refresh.PendingFiles == 0
+                && _workspace.IsConnected && !XamlAnalysis.ProjectReloadRequired && !XamlAnalysis.ProjectTypesPending;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            AppendOutput("Formatting type refresh: " + exception.Message);
+            return false;
         }
     }
 

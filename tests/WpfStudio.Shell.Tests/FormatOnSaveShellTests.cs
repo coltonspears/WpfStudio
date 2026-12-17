@@ -1,5 +1,8 @@
+using WpfStudio.Contracts;
+using WpfStudio.Core.Documents;
 using WpfStudio.Core.EditorConfig;
 using WpfStudio.Core.Formatting;
+using WpfStudio.Workspace;
 
 namespace WpfStudio.Shell.Tests;
 
@@ -118,6 +121,39 @@ public sealed class FormatOnSaveShellTests
         Assert.StartsWith("Cleaned up View.xaml", test.Shell.Status, StringComparison.Ordinal);
         await test.Shell.CleanupActiveDocumentCommand.ExecuteAsync(null);
         Assert.StartsWith("View.xaml is already clean", test.Shell.Status, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CleanupSynchronizesUnsavedCSharpBeforeTrustingProjectTypesForXaml()
+    {
+        await using var test = new ShellTestContext();
+        const string presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        const string metadata = "using System.Windows.Markup;\n[assembly: XmlnsDefinition(\"urn:custom\", \"Shadow\")]\nnamespace Shadow { public class Grid { } }";
+        const string inner = "<Grid><Button/><Button/></Grid>";
+        string markup = "<Window xmlns=\"" + presentation + "\">" + inner + "</Window>";
+        string project = await test.CreateFileAsync("Fixture.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF></PropertyGroup></Project>");
+        string code = await test.CreateFileAsync("Namespaces.cs", metadata);
+        string view = await test.CreateFileAsync("View.xaml", markup);
+        Assert.Equal(0, (await new BuildService().RunAsync(new(project, BuildOperation.Restore, "Release"))).ExitCode);
+        await test.Workspace.LoadAsync(new(project, "Release"));
+        await test.Shell.OpenDocumentAsync(code);
+        var codeEditor = test.Shell.ActiveDocument!;
+        await codeEditor.SyncAsync();
+        await test.Shell.OpenDocumentAsync(view);
+        var xamlEditor = test.Shell.ActiveDocument!;
+        var before = await test.Workspace.FormatXamlAsync(new(view, markup, xamlEditor.State.Version));
+        Assert.DoesNotContain(inner, WorkspaceEditTransaction.ApplyTextEdits(markup, Assert.Single(before.Documents).Edits));
+
+        // An unsaved mapping makes Grid ambiguous with the WPF type, so its children's spacing may matter. Clean up
+        // at once, before the editor's analysis debounce has sent the C# change to the worker.
+        codeEditor.State.Content = metadata.Replace("urn:custom", presentation, StringComparison.Ordinal);
+        await test.Shell.CleanupActiveDocumentCommand.ExecuteAsync(null);
+
+        Assert.Contains(inner, xamlEditor.State.Content);
+        Assert.DoesNotContain("Formatting type refresh", test.Shell.Output);
+        Assert.Equal(metadata, await File.ReadAllTextAsync(code));
+        var after = await test.Workspace.FormatXamlAsync(new(view, markup, xamlEditor.State.Version));
+        Assert.Contains(inner, WorkspaceEditTransaction.ApplyTextEdits(markup, Assert.Single(after.Documents).Edits));
     }
 
     [Fact]
