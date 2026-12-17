@@ -127,7 +127,8 @@ public sealed class QuickLookShellTests
         await test.Shell.OpenDocumentAsync(path);
 
         var quickLook = test.Shell.QuickLook;
-        Assert.Equal([16, 48, 32], quickLook.Frames.Select(frame => frame.PixelWidth));
+        // Smallest first, not the file's order (16, 48, 32).
+        Assert.Equal([16, 32, 48], quickLook.Frames.Select(frame => frame.PixelWidth));
         Assert.True(quickLook.HasFrames);
         Assert.Equal(48, quickLook.SelectedFrame!.PixelWidth);
         Assert.Contains("3 sizes", quickLook.Info, StringComparison.Ordinal);

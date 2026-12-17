@@ -218,11 +218,15 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
             ? $"Showing the first {QuickLookFormat.Size(QuickLookHex.WindowLength)} of {QuickLookFormat.Size(content.Length)}" : "";
         IsSmallEnoughForText = content.Length <= 16 * 1024 * 1024;
         _fileFrameCount = content.FileFrameCount;
-        foreach (var frame in content.Frames) Frames.Add(frame);
+        // An icon's sizes are listed smallest first, whatever order the file or the decoder has them in (Windows' own
+        // decoder does not keep the file's). The frames of a GIF or TIFF keep their order.
+        var isIcon = Path.EndsWith(".ico", StringComparison.OrdinalIgnoreCase);
+        IEnumerable<QuickLookFrame> listed = isIcon ? content.Frames.OrderBy(frame => (long)frame.PixelWidth * frame.PixelHeight).ThenBy(frame => frame.BitsPerPixel) : content.Frames;
+        foreach (var frame in listed) Frames.Add(frame);
         FrameCount = Frames.Count;
         IsFit = true;
         // An icon opens on its largest size; a GIF or TIFF on its first frame.
-        SelectedFrame = Path.EndsWith(".ico", StringComparison.OrdinalIgnoreCase)
+        SelectedFrame = isIcon
             ? Frames.OrderByDescending(frame => (long)frame.PixelWidth * frame.PixelHeight).ThenByDescending(frame => frame.BitsPerPixel).FirstOrDefault()
             : Frames.FirstOrDefault();
         UpdateInfo();
