@@ -251,6 +251,47 @@ public sealed class ProjectScopeTests
         finally { Environment.SetEnvironmentVariable("WPFSTUDIO_WORKSPACE_CACHE", previous); }
     }
 
+    [Fact]
+    public async Task AnEditOfWhatAnUnloadedProjectCanUseAsksFirstAndSaysWhatItLeavesOut()
+    {
+        await using var test = new ShellTestContext();
+        var previous = Environment.GetEnvironmentVariable("WPFSTUDIO_WORKSPACE_CACHE");
+        Environment.SetEnvironmentVariable("WPFSTUDIO_WORKSPACE_CACHE", Path.Combine(test.Root, "cache"));
+        try
+        {
+            var solution = await test.CreateFileAsync("Shop.slnx", "<Solution><Project Path=\"App/App.csproj\" /><Project Path=\"Library/Library.csproj\" /><Project Path=\"Tools/Tools.csproj\" /></Solution>");
+            var app = Path.GetFullPath(await test.CreateFileAsync("App/App.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup><ProjectReference Include=\"..\\Library\\Library.csproj\" /></ItemGroup></Project>"));
+            var library = Path.GetFullPath(await test.CreateFileAsync("Library/Library.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>"));
+            var tools = Path.GetFullPath(await test.CreateFileAsync("Tools/Tools.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>"));
+            foreach (var project in new[] { app, tools }) Assert.Equal(0, (await new BuildService().RunAsync(new(project, BuildOperation.Restore))).ExitCode);
+            var shell = test.Shell;
+            await shell.LoadWorkspaceAsync(solution);
+            shell.Explorer.SelectedNode = shell.Explorer.Nodes.Single().Children.Single(node => node.Path.Equals(app, StringComparison.OrdinalIgnoreCase));
+            await shell.UnloadProjectCommand.ExecuteAsync(null);
+            Assert.Equal([library, tools], shell.Projects.Select(project => project.ProjectPath).Order(StringComparer.Ordinal));
+
+            WorkspaceEditResult Changing(string project) => new([], [], ApiChanges: [new(project, ["Catalog.Count()"])]);
+            // App uses Library, and is not loaded.
+            var note = await shell.UnloadedProjectsNoteAsync(Changing(library));
+            Assert.NotNull(note);
+            Assert.Contains("App is not loaded", note);
+            Assert.Contains("Catalog.Count()", note);
+            // Nothing unloaded uses Tools, and an edit of private or local symbols changes nothing another project can use.
+            Assert.Null(await shell.UnloadedProjectsNoteAsync(Changing(tools)));
+            Assert.Null(await shell.UnloadedProjectsNoteAsync(new([], [], ApiChanges: [])));
+
+            // Declined: nothing is changed, and the status says why.
+            test.Dialogs.Confirmations.Enqueue(false);
+            Assert.Null(await shell.ConfirmUnloadedProjectsAsync("Rename symbol", Changing(library)));
+            Assert.StartsWith("Not changed: App is not loaded", shell.Status);
+            // Accepted: the note goes with the edit, to its preview and its status.
+            test.Dialogs.Confirmations.Enqueue(true);
+            Assert.Equal(note, await shell.ConfirmUnloadedProjectsAsync("Rename symbol", Changing(library)));
+            Assert.Equal("", await shell.ConfirmUnloadedProjectsAsync("Rename symbol", Changing(tools)));
+        }
+        finally { Environment.SetEnvironmentVariable("WPFSTUDIO_WORKSPACE_CACHE", previous); }
+    }
+
     private sealed class Host : ISolutionExplorerHost
     {
         public string? WorkspacePath { get; set; }

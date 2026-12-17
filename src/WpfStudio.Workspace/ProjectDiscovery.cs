@@ -130,7 +130,8 @@ public static partial class ProjectDiscovery
         return files;
     }
 
-    [GeneratedRegex("^Project\\(.*?\\)\\s*=\\s*\"[^\"]*\",\\s*\"([^\"]+\\.csproj)\"", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
+    // A project line of a .sln: its type, then its name, path and id. The path of a solution folder is its name.
+    [GeneratedRegex("^Project\\(\"\\{([^}]*)\\}\"\\)\\s*=\\s*\"[^\"]*\",\\s*\"([^\"]+)\"", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
     private static partial Regex SolutionProjectRegex();
 
     public static IReadOnlyList<string> GetDeclaredConfigurations(string workspacePath)

@@ -208,19 +208,55 @@ public sealed partial class ShellViewModel
     [RelayCommand(CanExecute = nameof(CanLoadAllProjects))]
     private Task LoadAllProjectsAsync() => GuardAsync(async () => { if (Workspace?.SolutionProjects is { Count: > 0 } all) await ApplyProjectChoiceAsync(all); });
 
+    // ------------------------------------------------------------------ Edits that projects not loaded could miss
+
+    /// <summary>
+    /// What an edit leaves undone because projects of the solution are not loaded: the sentence that names them and what they can use
+    /// that the edit renames, removes or changes. Null when the edit changes nothing another project can use, or no unloaded project
+    /// references a project it changes. Private and local symbols never need it.
+    /// </summary>
+    internal async Task<string?> UnloadedProjectsNoteAsync(WorkspaceEditResult result)
+    {
+        if (result.ApiChanges is not { Count: > 0 } changes || Workspace is not { } workspace || LoadedProjects.Unloaded(workspace) is not { Count: > 0 } unloaded) return null;
+        var references = await Task.Run(() => ProjectDiscovery.ReadProjectReferences(unloaded, _lifetime.Token), _lifetime.Token);
+        var users = unloaded.Where(project => changes.Any(change => ProjectDiscovery.Dependents(change.ProjectPath, [project], references).Count > 0)).ToArray();
+        if (users.Length == 0) return null;
+        var symbols = changes.SelectMany(change => change.Symbols).Distinct(StringComparer.Ordinal).ToArray();
+        var named = symbols.Length switch { 1 => symbols[0], 2 => $"{symbols[0]} and {symbols[1]}", _ => $"{symbols[0]} and {symbols.Length - 1} more" };
+        return $"{LoadedProjects.Names(users)} {(users.Length == 1 ? "is" : "are")} not loaded and can use {named}, which this changes; uses there are not changed.";
+    }
+
+    /// <summary>
+    /// Asks before an edit that projects not loaded could miss, naming them. Returns the sentence to show with the edit, "" when there
+    /// is nothing to ask, or null when the user chose not to go on.
+    /// </summary>
+    internal async Task<string?> ConfirmUnloadedProjectsAsync(string title, WorkspaceEditResult result)
+    {
+        if (await UnloadedProjectsNoteAsync(result) is not { } note) return "";
+        if (await _dialogs.ConfirmAsync(title, note + Environment.NewLine + Environment.NewLine
+            + "Change only the loaded projects? Choose No, then Load all projects, to change every use.")) return note;
+        Status = "Not changed: " + note;
+        return null;
+    }
+
     private bool CanSaveSolutionFilter() => CanChooseProjects;
-    /// <summary>Writes the loaded projects as a Visual Studio solution filter (.slnf), to share or to open directly.</summary>
+    /// <summary>
+    /// Writes the loaded projects as a Visual Studio solution filter (.slnf), to share or to open directly. Over a filter of the same
+    /// solution it changes only the C# projects loaded or unloaded since, and keeps the rest of its list. The open filter is not the
+    /// suggested file, so it is not replaced by accident.
+    /// </summary>
     [RelayCommand(CanExecute = nameof(CanSaveSolutionFilter))]
     private Task SaveSolutionFilterAsync() => GuardAsync(async () =>
     {
         if (Workspace is not { SolutionPath: { } solution } workspace) return;
-        var suggested = ProjectDiscovery.IsSolutionFilter(workspace.Path) ? workspace.Path : Path.ChangeExtension(solution, ".slnf");
+        var suggested = Path.ChangeExtension(solution, ".slnf");
+        if (string.Equals(Path.GetFullPath(suggested), Path.GetFullPath(workspace.Path), StringComparison.OrdinalIgnoreCase))
+            suggested = Path.Combine(Path.GetDirectoryName(solution)!, Path.GetFileNameWithoutExtension(solution) + " (loaded projects).slnf");
         if (await _files.SaveFileAsync("Save as solution filter", "Solution filters|*.slnf", suggested) is not { } target) return;
-        var loaded = LoadedProjects.InSolution(workspace).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var text = await Task.Run(() => ProjectDiscovery.CreateSolutionFilter(solution,
-            ProjectDiscovery.ReadLayout(solution).Projects.Where(project => loaded.Contains(project.Path)), Path.GetDirectoryName(Path.GetFullPath(target))), _lifetime.Token);
+        var chosen = ChosenProjects;
+        var text = await Task.Run(() => ProjectDiscovery.UpdateSolutionFilter(workspace.Path, chosen, target), _lifetime.Token);
         await WpfStudio.Core.IO.AtomicFile.WriteAsync(target, new UTF8Encoding(false).GetBytes(text), _lifetime.Token);
-        Status = $"Saved {Path.GetFileName(target)} with {loaded.Count} project{(loaded.Count == 1 ? "" : "s")}. Open it here or in Visual Studio to load only those.";
+        Status = $"Saved {Path.GetFileName(target)}. Open it here or in Visual Studio to load the same projects.";
     });
 }
 

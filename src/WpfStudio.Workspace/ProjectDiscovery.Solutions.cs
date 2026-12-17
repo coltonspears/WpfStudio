@@ -57,9 +57,10 @@ public static partial class ProjectDiscovery
         if (!File.Exists(solutionPath))
             throw new FileNotFoundException($"{System.IO.Path.GetFileName(workspacePath)} points at a solution that does not exist: {solutionPath}", solutionPath);
         var projects = ReadSolutionProjects(solutionPath);
-        var chosen = new HashSet<string>(listed, StringComparer.OrdinalIgnoreCase);
-        var known = projects.Select(project => project.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var issues = listed.Where(path => !known.Contains(path)).Distinct(StringComparer.OrdinalIgnoreCase)
+        var chosen = listed.Select(project => project.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // A project of the solution in another language is listed rightly; only the C# projects load.
+        var known = ReadSolutionEntries(solutionPath).Select(project => project.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var issues = listed.Select(project => project.Path).Where(path => !known.Contains(path)).Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(path => $"{System.IO.Path.GetFileName(workspacePath)} lists {path}, which {System.IO.Path.GetFileName(solutionPath)} does not contain. It was left out.").ToArray();
         return new(workspacePath, solutionPath, projects, projects.Select(project => project.Path).Where(chosen.Contains).ToArray(), issues);
     }
@@ -81,23 +82,33 @@ public static partial class ProjectDiscovery
         return layout.Chosen ?? all;
     }
 
-    private static IReadOnlyList<SolutionProject> ReadSolutionProjects(string solutionPath)
+    private static IReadOnlyList<SolutionProject> ReadSolutionProjects(string solutionPath) =>
+        ReadSolutionEntries(solutionPath).Where(project => project.Path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)).ToArray();
+
+    /// <summary>Every project a solution lists, in any language, in its order. Solution folders are not projects.</summary>
+    private static IReadOnlyList<SolutionProject> ReadSolutionEntries(string solutionPath)
     {
         var directory = System.IO.Path.GetDirectoryName(solutionPath)!;
         IEnumerable<string> listed;
         if (solutionPath.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase))
             listed = XDocument.Load(solutionPath).Descendants().Where(e => e.Name.LocalName == "Project")
-                .Select(e => (string?)e.Attribute("Path")).OfType<string>()
-                .Where(p => p.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase));
+                .Select(e => (string?)e.Attribute("Path")).OfType<string>();
         else if (solutionPath.EndsWith(".sln", StringComparison.OrdinalIgnoreCase))
-            listed = SolutionProjectRegex().Matches(File.ReadAllText(solutionPath)).Select(m => m.Groups[1].Value);
+            listed = SolutionProjectRegex().Matches(File.ReadAllText(solutionPath))
+                .Where(m => !m.Groups[1].Value.Equals(SolutionFolderType, StringComparison.OrdinalIgnoreCase)).Select(m => m.Groups[2].Value);
         else throw new ArgumentException("Open a .sln, .slnx, .slnf or .csproj file.", nameof(solutionPath));
-        return listed.Select(text => new SolutionProject(System.IO.Path.GetFullPath(text.Replace('\\', System.IO.Path.DirectorySeparatorChar), directory), text))
+        return listed.Select(text => FullPath(text, directory) is { } path ? new SolutionProject(path, text) : null).OfType<SolutionProject>()
             .DistinctBy(project => project.Path, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
-    /// <summary>The solution a filter file points at and the projects it lists, as full paths. Visual Studio writes both relative, with backslashes.</summary>
-    private static (string SolutionPath, IReadOnlyList<string> Projects) ReadSolutionFilter(string filterPath)
+    /// <summary>The project type a .sln gives a solution folder.</summary>
+    private const string SolutionFolderType = "2150E333-8FDC-42A3-9474-1A3956D46DE8";
+
+    /// <summary>
+    /// The solution a filter file points at and the projects it lists, as full paths beside the text the filter writes for each.
+    /// Visual Studio writes both relative, with backslashes.
+    /// </summary>
+    private static (string SolutionPath, IReadOnlyList<SolutionProject> Projects) ReadSolutionFilter(string filterPath)
     {
         var name = System.IO.Path.GetFileName(filterPath);
         try
@@ -112,7 +123,7 @@ public static partial class ProjectDiscovery
                 ?? throw new InvalidDataException($"{name} names a solution path that cannot be used: {path.GetString()}");
             var directory = System.IO.Path.GetDirectoryName(solutionPath)!;
             return (solutionPath, projects.EnumerateArray().Where(project => project.ValueKind == JsonValueKind.String)
-                .Select(project => FullPath(project.GetString()!, directory)).OfType<string>().ToArray());
+                .Select(project => FullPath(project.GetString()!, directory) is { } full ? new SolutionProject(full, project.GetString()!) : null).OfType<SolutionProject>().ToArray());
         }
         catch (JsonException exception) { throw new InvalidDataException($"{name} is not a solution filter that can be read: {exception.Message}", exception); }
     }
@@ -145,6 +156,43 @@ public static partial class ProjectDiscovery
             json.WriteEndObject();
         }
         return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    /// <summary>
+    /// The text Save as solution filter writes to <paramref name="target"/> for the workspace <paramref name="workspacePath"/>, whose
+    /// projects <paramref name="chosen"/> were chosen to load (null: those its file names). It starts from the list in the target, when
+    /// that is already a filter of the same solution, otherwise from the open filter, otherwise from every project of the solution. Of
+    /// that list it changes only the C# projects whose load state was changed: a project unloaded since is taken out, and one loaded
+    /// since is added. Everything else stays as it was: projects in other languages, projects that did not load, and entries the
+    /// solution does not have.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="workspacePath"/> is a project opened on its own, which has no solution.</exception>
+    public static string UpdateSolutionFilter(string workspacePath, IReadOnlyList<string>? chosen, string target)
+    {
+        var layout = ReadLayout(workspacePath);
+        var solution = layout.SolutionPath ?? throw new ArgumentException("A project opened on its own has no solution to filter.", nameof(workspacePath));
+        target = System.IO.Path.GetFullPath(target);
+        var csharp = layout.Projects.Select(project => project.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var listed = FilterOfSolution(target, solution)
+            ?? (IsSolutionFilter(layout.Path) ? ReadSolutionFilter(layout.Path).Projects : ReadSolutionEntries(solution));
+        var references = ReadProjectReferences(csharp);
+        HashSet<string> Loads(IEnumerable<string> roots) => ReferenceClosure(roots.Where(csharp.Contains), references).Where(csharp.Contains).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var before = Loads(listed.Select(project => project.Path));
+        var roots = RootsOf(layout, chosen);
+        var now = Loads(roots);
+        var kept = listed.Where(project => !(before.Contains(project.Path) && !now.Contains(project.Path))).ToArray();
+        // A project chosen since, unless one that is kept already brings it. The rest of what loads now comes with these.
+        var brought = Loads(kept.Select(project => project.Path));
+        var added = layout.Projects.Where(project => roots.Contains(project.Path, StringComparer.OrdinalIgnoreCase) && !brought.Contains(project.Path));
+        return CreateSolutionFilter(solution, kept.Concat(added), System.IO.Path.GetDirectoryName(target));
+    }
+
+    /// <summary>What <paramref name="path"/> lists when it is a solution filter of <paramref name="solution"/> that can be read, otherwise null.</summary>
+    private static IReadOnlyList<SolutionProject>? FilterOfSolution(string path, string solution)
+    {
+        if (!IsSolutionFilter(path) || !File.Exists(path)) return null;
+        try { return ReadSolutionFilter(path) is var (pointsAt, projects) && string.Equals(pointsAt, solution, StringComparison.OrdinalIgnoreCase) ? projects : null; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException) { return null; }
     }
 
     /// <summary>

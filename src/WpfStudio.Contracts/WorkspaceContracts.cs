@@ -180,8 +180,14 @@ public sealed record CodeLensResult(long Version, IReadOnlyList<CodeLensEntry> E
 /// </summary>
 public sealed record TestMethodEntry(string ProjectPath, string ClassName, string Method, string Path, int Line, int Column, int StartLine, int EndLine);
 public sealed record EditorDecorationsResult(long Version, IReadOnlyList<SemanticSpan> Spans, IReadOnlyList<InlayHint> Hints);
+/// <summary>
+/// <paramref name="ApiChanges"/> are the declarations other projects can use that the edit renames, removes or changes, by project:
+/// uses of them in projects that are not loaded are not edited with it.
+/// </summary>
 public sealed record WorkspaceEditResult(IReadOnlyList<DocumentEdits> Documents, IReadOnlyList<string> Warnings,
-    XamlNameProjectionPlan? NameProjection = null);
+    XamlNameProjectionPlan? NameProjection = null, IReadOnlyList<ApiChange>? ApiChanges = null);
+/// <summary>Declarations of <paramref name="ProjectPath"/> that other projects can use and that an edit renames, removes or changes, as C# shows them.</summary>
+public sealed record ApiChange(string ProjectPath, IReadOnlyList<string> Symbols);
 
 /// <summary>All offsets are zero-based UTF-16; source lines and columns are one-based.</summary>
 public interface IWorkspaceRpc

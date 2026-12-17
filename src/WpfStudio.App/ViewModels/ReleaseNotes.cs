@@ -13,7 +13,8 @@ public static class ReleaseNoteCatalog
             "Build > Build project (Ctrl+B) builds the project of the file you are editing with the projects it references. Right-click a project and choose Project only to build it without them.",
             "Settings > Debugging > Before running, build chooses whether F5 and Ctrl+F5 build the startup project and its references, only the startup project, or nothing.",
             "Choose projects to load, on the solution's context menu, loads only the projects you pick and what they reference, so a large solution opens faster. Unload project and Load project change it one project at a time, and the choice is kept for the next time.",
-            "Visual Studio solution filters (.slnf) open like solutions, and Save as solution filter writes one of the loaded projects.",
+            "Visual Studio solution filters (.slnf) open like solutions, and Save as solution filter writes one of the loaded projects, keeping the rest of a filter it replaces.",
+            "A rename or quick action that changes something a project you did not load can use asks first and names that project.",
         ]),
         new("Unreleased", "A list of your tests",
         [
