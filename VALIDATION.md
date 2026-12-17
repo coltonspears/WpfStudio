@@ -243,6 +243,24 @@ Written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`
 
 Not validated: anything on screen, including the palette's line mode, the Replace row, the bookmark margin and marker bar colours, the Bookmarks tab and the call trail; the change review with hundreds of files; Replace in a file open in a tab with unsaved edits, outside the unit cases; bookmarks after a file is changed on disk while closed, which they do not follow; callers in XAML (event handlers and bound commands), which are not looked for; callers in a large solution, and how long they take; the search on a slow or network drive.
 
+## Repeated XAML values (2026-12-17)
+
+Written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting` set. WPF does not run there, so no WPF code ran: nothing a person would see or click was looked at.
+
+- `WpfStudio.Workspace`, `WpfStudio.App`, `WpfStudio.Workspace.Tests` and `WpfStudio.Shell.Tests` built with 0 warnings and 0 errors.
+- Only the tests this change adds, and the existing XAML cleanup and refactoring tests whose code it changed, were run, in the suite that runs on Linux. All passed:
+
+| Suite | Cases run | What they cover |
+| --- | --- | --- |
+| `WpfStudio.Workspace.Tests` | 65 of 65 | `XamlRepeatedValuesTests`: colours, thicknesses, radii, sizes, font families and durations compared whatever their spelling, and invalid values left out; transparent colours and zeros not listed; suggested keys and a taken key; the minimum, and two places when a resource already holds the value; resource definitions not counted as uses; broken files skipped; a cancelled search; the project scope; a resource reached through a merged dictionary, declared in the file, or shadowed by a nearer one, and each reason a place is left out; `DynamicResource`, and `DynamicResource` forced where the resource would be declared after its use; the edit for an existing resource, for each kind of new resource in App.xaml with the `sys` namespace added once, in each file's own resources, a brush not used for a `Color`, and a file changed since the search refused; a style candidate and its edit, and elements under an implicit style left out; the **Use resource** offers at the caret and the everywhere offer's text |
+| `WpfStudio.Workspace.Tests` | 1 of 1 | `XamlRepeatedValuesIntegrationTests` asks the real worker process over its connection: search a restored project, change files on disk and unsaved ones, refuse a stale change, and the caret offers and their edit |
+| `WpfStudio.Workspace.Tests` | 76 of 76 | The existing `XamlCleanup*` and `XamlRefactoringTests` cases, rerun because the cleanup's file gathering was moved into a method the search shares and refactoring offers gained the new ones |
+
+- Compiled and not run: `XamlRepeatedValuesViewModelTests` (6) in `WpfStudio.Shell.Tests`, against a fake shell: a search listing its groups and opening a place, the chosen resource deciding which places are ticked and whether a key is needed, the review sending the choices and marking the list out of date, a refusal or a declined review changing nothing, **Use resource everywhere** searching again, and another workspace clearing the list.
+- Checked by reading: every binding path in `XamlRepeatedValuesView.xaml` exists on its view model; every `StaticResource` key, brush and converter it uses is defined app-wide (`Badge`, `Caption`, `SectionLabel`, `QuietButton`, `AccentButton`, `CodeFont`, `BooleanToVisibility`, `Presence`); the XAML files are well-formed.
+
+Not validated: anything on screen, including the Repeated values section and how much room it leaves the Cleanup findings below it when expanded; the change review with hundreds of places; a search over a large application, and how long it takes; a value set in code or by a binding, which is not looked at; a resource in a dictionary only a theme or a library merges.
+
 ## Application and hosts compiled ahead of time (2026-12-16)
 
 `tools/Publish.ps1` now publishes the application, the preview host and the profiling host as ReadyToRun, as it already did the language worker: their code is compiled when the package is built, and no longer each time they start. The application asks for it through a property of its own, `AppReadyToRun`, because `PublishReadyToRun` on the command line reaches every project the application references, and the SDK then gives the .NET Framework preview hosts a runtime identifier they cannot be built for (`NETSDK1032`, `NETSDK1047`; seen in the container, and the rule in the SDK's targets does not depend on the operating system). Roslyn stays as IL in the application's folder: it runs in the language worker, which has its own compiled copy, and compiled a second time it would be 36 of the 60 MB that compiling adds to that folder. The x86 profiling host, which only reads 32-bit dumps, is unchanged.
