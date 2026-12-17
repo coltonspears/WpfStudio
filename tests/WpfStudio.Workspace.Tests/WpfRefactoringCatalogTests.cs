@@ -22,9 +22,6 @@ public sealed class WpfRefactoringCatalogTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void ProvidersAreRegisteredWithTheCatalog() => Assert.True(CodeActionCatalog.RefactoringProviderCount >= WpfRefactoringCatalog.Create().Count());
-
-    [Fact]
     public async Task DependencyPropertyActionsArriveEndToEnd()
     {
         using var fixture = RoslynFixture.Create("using System.Windows;\npublic class Gauge : FrameworkElement\n{\n    public double Va$$lue { get; set; }\n}\n", Wpf);

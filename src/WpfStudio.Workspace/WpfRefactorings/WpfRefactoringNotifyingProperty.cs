@@ -71,7 +71,7 @@ internal sealed class WpfRefactoringNotifyingProperty : CodeRefactoringProvider
         var property = WpfRefactoringSyntax.PropertyAt(root, context.Span);
         var type = property is null ? WpfRefactoringSyntax.ClassNameAt(root, context.Span) : null;
         if (property is not null && !WpfRefactoringSyntax.IsPlainAutoProperty(property)) return;
-        if (property is null && (type is null || !type.Members.OfType<PropertyDeclarationSyntax>().Skip(1).Any(WpfRefactoringSyntax.IsPlainAutoProperty))) return;
+        if (property is null && (type is null || type.Members.OfType<PropertyDeclarationSyntax>().Count(WpfRefactoringSyntax.IsPlainAutoProperty) < 2)) return;
         var model = await WpfRefactoringCatalog.SemanticModelAsync(document, cancellationToken).ConfigureAwait(false);
         if (model is null) return;
         if (property is not null)
