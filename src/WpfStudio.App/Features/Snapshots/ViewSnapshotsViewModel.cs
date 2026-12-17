@@ -95,21 +95,23 @@ public sealed partial class ViewSnapshotsViewModel : ObservableObject
     {
         if (IsRunning) return;
         if (_host.WorkspacePath is null) { _host.ReportStatus("Open a solution to compare its view snapshots"); return; }
-        await EnsureLocationAsync();
-        _run?.Dispose();
-        var run = _run = CancellationTokenSource.CreateLinkedTokenSource(_host.Lifetime);
-        long id = ++_runId;
+        // Clearing ends any earlier run and moves the run number on; this run's number is taken after that, so its
+        // results, progress and end are the ones shown, and an earlier run's late results are dropped.
         ClearResults();
+        long id = _runId;
+        var run = _run = CancellationTokenSource.CreateLinkedTokenSource(_host.Lifetime);
         Title = "Compare all view snapshots";
         Subtitle = "Rendering each view that has approved snapshots, " + Service.MaxConcurrentRenders + " at a time…";
+        // Running from here on, before the first wait, so a second Compare all started meanwhile does nothing.
         IsOpen = true; IsRunning = true;
-        // Taken here, on the UI thread: the comparison itself runs on pool threads.
-        var projects = _host.SnapshotProjects();
-        var openTexts = _host.OpenXamlTexts();
         bool cancelled = false;
         string? failure = null;
         try
         {
+            await EnsureLocationAsync();
+            // Taken on the UI thread: the comparison itself runs on pool threads.
+            var projects = _host.SnapshotProjects();
+            var openTexts = _host.OpenXamlTexts();
             await Service.CompareAllAsync(projects, openTexts, planned => _dispatcher.Post(() => { if (id == _runId) { _planned = planned; Planned = planned; UpdateProgress(); } }),
                 check => _dispatcher.Post(() => Report(id, check)), run.Token);
         }
@@ -121,6 +123,9 @@ public sealed partial class ViewSnapshotsViewModel : ObservableObject
         }
         finally
         {
+            // Every worker has ended: nothing uses this run's cancellation any more.
+            if (ReferenceEquals(_run, run)) _run = null;
+            run.Dispose();
             // Queued behind the results still on their way to this thread.
             _dispatcher.Post(() => Finish(id, cancelled, failure));
         }
@@ -166,8 +171,11 @@ public sealed partial class ViewSnapshotsViewModel : ObservableObject
         SelectedItem ??= Items.FirstOrDefault();
     }
 
+    /// <summary>Empties the list and ends a Compare all that is still running: its late results carry an older run number and are dropped.</summary>
     private void ClearResults()
     {
+        _run?.Cancel();
+        _run = null;
         _runId++;
         SelectedItem = null;
         Items.Clear();

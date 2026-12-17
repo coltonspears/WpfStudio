@@ -188,6 +188,45 @@ public sealed class ViewSnapshotTests : IDisposable
 
         Assert.False(model.IsRunning);
         Assert.StartsWith("Cancelled after 0 of 3.", model.Subtitle, StringComparison.Ordinal);
+
+        // A cancelled run does not stand in the way of the next one.
+        renderer.Wait = null;
+        await model.CompareAllAsync();
+        Assert.False(model.IsRunning);
+        Assert.Equal(3, model.Items.Count);
+        Assert.All(model.Items, item => Assert.Equal(SnapshotStatus.Unchanged, item.Status));
+        Assert.Equal("3 compared: 0 changed, 0 new, 0 missing, 0 failed.", model.Subtitle);
+    }
+
+    [Fact]
+    public async Task CompareAllListsItsResultsEndsAndCanRunAgainWithApprovalsAfterIt()
+    {
+        var (model, _, renderer) = Create();
+        var source = await ViewAsync("Views/MainView.xaml");
+        await model.ApproveFromDesignerAsync(source);
+
+        await model.CompareAllAsync();
+
+        Assert.False(model.IsRunning);
+        Assert.True(model.CompareAllCommand.CanExecute(null));
+        Assert.Equal(SnapshotStatus.Unchanged, Assert.Single(model.Items).Status);
+        Assert.Equal(1, model.Planned);
+        Assert.Equal(1, model.Completed);
+        Assert.Equal("", model.ProgressText);
+        Assert.Equal("1 compared: 0 changed, 0 new, 0 missing, 0 failed.", model.Subtitle);
+
+        renderer.Picture = Picture(square: (0, 0, 200));
+        await model.CompareAllAsync();
+
+        Assert.False(model.IsRunning);
+        var item = Assert.Single(model.Items);
+        Assert.Equal(SnapshotStatus.Changed, item.Status);
+        Assert.Same(item, model.SelectedItem);
+        Assert.Equal("1 compared: 1 changed, 0 new, 0 missing, 0 failed.", model.Subtitle);
+        await model.ApproveSelectedCommand.ExecuteAsync(null);
+        Assert.Equal(SnapshotStatus.Unchanged, item.Status);
+        Assert.Contains("already matches", await model.ApproveFromDesignerAsync(source), StringComparison.Ordinal);
+        Assert.Equal(SnapshotStatus.Unchanged, (await CompareFromDesignerAsync(model, source)).Status);
     }
 
     [Fact]
@@ -242,6 +281,13 @@ public sealed class ViewSnapshotTests : IDisposable
         Assert.True(shell.Designer.IsOverlayOpen);
         shell.ViewSnapshots.CloseCommand.Execute(null);
         Assert.False(shell.Designer.IsOverlayOpen);
+    }
+
+    private static async Task<ViewSnapshotItem> CompareFromDesignerAsync(ViewSnapshotsViewModel model, ViewSnapshotSource source)
+    {
+        await model.CompareFromDesignerAsync(source);
+        Assert.False(model.IsRunning);
+        return Assert.Single(model.Items);
     }
 
     private (ViewSnapshotsViewModel Model, FakeHost Host, FakeRenderer Renderer) Create()
