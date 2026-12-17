@@ -10,6 +10,25 @@ A workspace opened before starts from its saved model, and the model MSBuild the
 - The window test (`ShellSmokeTests`) failed for the same reason in three places, depending on when the refresh landed: the refusal, a XAML check that started again while its status was compared (also on CI), and a popup that closed. With the refresh delayed on purpose, the old test code failed at 3 and at 4 seconds. The sections that check popups and statuses now wait until the refresh is done; the others still run through it.
 - Not explained: with both changes, the completion section failed once in 42 runs, waiting for a popup after the refresh had ended. The test now says where the keyboard was when that happens.
 
+## Coding agents in the IDE (2026-12-17)
+
+The Agents pane takes ColtonGPT's place. It runs a coding agent's own program in a pseudoconsole tab, hands it the current file, problems or a failed test, and connects Claude Code and Codex to WpfStudio's MCP server. ColtonGPT, its OpenRouter client, its settings page and its tests are removed, and its saved key file is deleted at startup.
+
+Everything here was done in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting=true`. No WPF ran, no pseudoconsole started and no agent's program was installed.
+
+- Ran: `CodingAgentTests` in Core.Tests, 31 passed (the catalog, finding a program on the search path, command lines with `.cmd` shims, placeholders, the token kept off the command line, file references, problem and test prompts, bracketed paste, which lines a selection covers, deleting the retired key file). `McpClientFileTests` in Mcp.Tests, 19 passed (adding WpfStudio to Cursor's `mcp.json` and removing it, keeping everything else, refusing a file that is not JSON).
+- Compiled only, with 0 warnings and 0 errors: the application, `WpfStudio.Shell.Tests` and `WpfStudio.App.Tests`. Shell.Tests has new `CodingAgentsViewModelTests` with a fake program: starting, stopping, restarting and closing a session; an agent that is not installed; a hand-over that saves an edited file and types without Enter; problems; typing on one line without bracketed paste; a connected Claude Code session whose token is only in its environment and in a data-folder file deleted on exit; Turn on; settings kept and the old key deleted; closing a solution ending its sessions, also one still starting; a hand-over starting a session in the open solution rather than typing into one in the home folder. `CompositionTests` and `WorkbenchIdTests` cover the registrations, the pane id and a saved layout that still names ColtonGPT. App.Tests shows the pane and its Settings page and writes `agents.png` and `settings-coding-agents.png`. None of these ran.
+- Checked by reading: the XAML of the pane, the Settings page, the Problems and Tests menus, the Start page step and the window (resource keys, binding paths, converters, icons, existing styles), and a search for ColtonGPT, Assistant and OpenRouter. The ones left are history in the release notes, this file and CODE-REVIEW.md, and the code that deletes the old key and maps the old pane id.
+- Command lines and keys were taken from the vendors' documentation and source on github.com: Claude Code's `--mcp-config` and `winget install Anthropic.ClaudeCode`; Codex's `mcp_servers.<name>.url` and `bearer_token_env_var` in `codex-rs/config/src/mcp_types.rs` and how `-c` parses its value; the install commands of Gemini CLI, GitHub Copilot CLI, Aider and opencode.
+
+Not validated:
+
+- Anything on Windows: the pane, a real agent in a pseudoconsole, the keyboard in its terminal after a hand-over, Ctrl+Shift+A, the context menus of Problems and Tests, the Settings page, and an old layout with the ColtonGPT pane opening with Agents in its place.
+- Starting a `.cmd` shim, such as an npm-installed agent, through `cmd.exe /d /s /c` in a pseudoconsole.
+- Cursor: its documentation could not be reached, so the program name `cursor-agent` and its reading `~/.cursor/mcp.json` are unconfirmed. Both can be changed under Settings > Agents.
+- Whether each agent asks for bracketed paste at its prompt. Without it the first hand-over to a new session waits up to 20 seconds, then types on one line.
+- Claude Code's `@file#start-end` reference is documented for its VS Code extension; the command-line program may read only `@file`.
+
 ## The Version workflow starts again (2026-12-16)
 
 Every run of **Version** since 2026-12-15 ended before its first step (`startup_failure`), so merges left `Version.props` at 0.1.6; the last run that worked was on 2026-11-24. GitHub stopped it for its trigger, `pull_request_target`. It now uses `pull_request`, and skips pull requests from forks, whose token cannot push. All 64 pull requests merged so far came from this repository.

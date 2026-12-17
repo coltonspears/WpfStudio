@@ -146,7 +146,7 @@
           <MenuItem Header="WPF Explorer" c:Ui.Icon="Layers" Command="{Binding ShowToolCommand}" CommandParameter="WpfTools" />
           <MenuItem Header="XAML Designer" c:Ui.Icon="Layers" Command="{Binding OpenDesignerCommand}" />
           <MenuItem Header="Live XAML" c:Ui.Icon="Layers" Command="{Binding ShowToolCommand}" CommandParameter="LiveInspection" />
-          <MenuItem Header="ColtonGPT" c:Ui.Icon="Chat" Command="{Binding OpenAssistantCommand}" />
+          <MenuItem Header="Agents" c:Ui.Icon="Chat" Command="{Binding OpenAgentsCommand}" />
           <Separator />
           <MenuItem Header="Output" c:Ui.Icon="Output" Command="{Binding ShowToolCommand}" CommandParameter="Output" />
           <MenuItem Header="Problems" c:Ui.Icon="Warning" Command="{Binding ShowToolCommand}" CommandParameter="Problems" />

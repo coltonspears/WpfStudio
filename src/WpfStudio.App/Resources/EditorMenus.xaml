@@ -53,7 +53,7 @@
    <MenuItem Header="Add watch" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.AddWatch}"/>
   </MenuItem>
   <Separator/>
-  <MenuItem Header="Ask ColtonGPT…" c:Ui.Icon="Chat" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.AskColtonGpt}"/>
+  <MenuItem Header="Send to agent" c:Ui.Icon="Chat" InputGestureText="Ctrl+Shift+A" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.SendToAgent}" ToolTip="Type a reference to this file and the selected lines into the coding agent's prompt"/>
   <Separator/>
   <MenuItem Header="Cut" Command="ApplicationCommands.Cut" InputGestureText="Ctrl+X" CommandTarget="{Binding PlacementTarget.TextArea, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
   <MenuItem Header="Copy" Command="ApplicationCommands.Copy" InputGestureText="Ctrl+C" CommandTarget="{Binding PlacementTarget.TextArea, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>

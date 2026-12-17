@@ -4,7 +4,6 @@
              xmlns:c="clr-namespace:WpfStudio.App.Controls"
              xmlns:svc="clr-namespace:WpfStudio.App.Services"
              xmlns:vm="clr-namespace:WpfStudio.App.ViewModels"
-             xmlns:ai="clr-namespace:WpfStudio.App.Features.ColtonGpt"
              xmlns:api="clr-namespace:WpfStudio.App.Features.Api">
   <!-- Settings: a page list on the left, one scrolling page on the right. DataContext is the shell. -->
   <UserControl.Resources>
@@ -106,8 +105,7 @@
         <ListBoxItem Tag="{x:Static vm:ShellViewModel.DebuggingPage}" c:Ui.Icon="Bug" Content="Debugging" ContentTemplate="{StaticResource NavEntry}" />
         <ListBoxItem Tag="{x:Static vm:ShellViewModel.SymbolsPage}" c:Ui.Icon="FolderOpen" Content="Symbol directories" ContentTemplate="{StaticResource NavEntry}" />
         <ListBoxItem Tag="{x:Static vm:ShellViewModel.NetworkPage}" c:Ui.Icon="Globe" Content="Network" ContentTemplate="{StaticResource NavEntry}" />
-        <ListBoxItem Tag="{x:Static vm:ShellViewModel.AssistantPage}" c:Ui.Icon="Chat" Content="ColtonGPT" ContentTemplate="{StaticResource NavEntry}" />
-        <ListBoxItem Tag="{x:Static vm:ShellViewModel.AgentsPage}" c:Ui.Icon="Plug" Content="Agents (MCP)" ContentTemplate="{StaticResource NavEntry}" />
+        <ListBoxItem Tag="{x:Static vm:ShellViewModel.AgentsPage}" c:Ui.Icon="Plug" Content="Agents" ContentTemplate="{StaticResource NavEntry}" />
         <ListBoxItem Tag="{x:Static vm:ShellViewModel.ExperimentalPage}" c:Ui.Icon="Flask" Content="Experimental" ContentTemplate="{StaticResource NavEntry}" />
         <ListBoxItem Tag="{x:Static vm:ShellViewModel.ShortcutsPage}" c:Ui.Icon="Keyboard" Content="Keyboard shortcuts" ContentTemplate="{StaticResource NavEntry}" />
       </ListBox>
@@ -503,7 +501,7 @@
       <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Network}">
         <StackPanel Margin="28,22,28,24" DataContext="{Binding Network}">
           <TextBlock Text="Network" Style="{StaticResource PageTitle}" />
-          <TextBlock Text="Where WpfStudio's own HTTP requests go: the API client, the DevOps workbench, ColtonGPT and .NET runtime downloads. NuGet restores and Git keep their own proxy settings, in NuGet.Config and git config." Style="{StaticResource PageIntro}" TextWrapping="Wrap" />
+          <TextBlock Text="Where WpfStudio's own HTTP requests go: the API client, the DevOps workbench and .NET runtime downloads. NuGet restores and Git keep their own proxy settings, in NuGet.Config and git config." Style="{StaticResource PageIntro}" TextWrapping="Wrap" />
           <TextBlock Text="PROXY" Style="{StaticResource GroupLabel}" />
           <Border Style="{StaticResource Group}" Padding="16,14">
             <StackPanel>
@@ -568,19 +566,98 @@
         </StackPanel>
       </ScrollViewer>
 
-      <!-- ================================================== ColtonGPT -->
-      <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Assistant}">
-        <StackPanel Margin="28,22,28,24">
-          <TextBlock Text="ColtonGPT" Style="{StaticResource PageTitle}" />
-          <TextBlock Text="The model and connection the assistant uses." Style="{StaticResource PageIntro}" />
-          <ai:AssistantSettingsView DataContext="{Binding Features.Assistant.Settings}" MaxWidth="10000" />
-        </StackPanel>
-      </ScrollViewer>
-
-      <!-- ================================================== Agents (MCP) -->
+      <!-- ================================================== Agents: coding agents, then the MCP server they use -->
       <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Agents}">
-        <StackPanel Margin="28,22,28,24" DataContext="{Binding Agents}">
-          <TextBlock Text="Agents (MCP)" Style="{StaticResource PageTitle}" />
+        <StackPanel Margin="28,22,28,24">
+          <TextBlock Text="Agents" Style="{StaticResource PageTitle}" />
+          <TextBlock Text="Run a coding agent such as Claude Code, Codex or Cursor in the Agents pane, and let agents use WpfStudio's tools through the Model Context Protocol." Style="{StaticResource PageIntro}" TextWrapping="Wrap" />
+
+          <StackPanel DataContext="{Binding CodingAgents}">
+            <TextBlock Text="CODING AGENTS" Style="{StaticResource GroupLabel}" />
+            <Border Style="{StaticResource Group}" Padding="16,10">
+              <StackPanel>
+                <DockPanel Margin="0,4,0,8">
+                  <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Agents}" SelectedItem="{Binding DefaultAgent}" DisplayMemberPath="Name" Width="180" AutomationProperties.Name="Default agent" />
+                  <StackPanel><TextBlock Text="Default agent" Style="{StaticResource RowName}" /><TextBlock Text="What New session and Send to agent start when no session is running." Style="{StaticResource RowNote}" /></StackPanel>
+                </DockPanel>
+                <Border Style="{StaticResource Divider}" />
+                <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding ConnectToTools}" AutomationProperties.Name="Connect sessions to WpfStudio's tools">
+                  <StackPanel><TextBlock Text="Connect sessions to WpfStudio's tools" Style="{StaticResource RowName}" /><TextBlock Text="While the MCP server below runs, a new session is started with its address, and with its token in the session's environment or in a file in WpfStudio's data folder. Never in the repository." Style="{StaticResource RowNote}" /></StackPanel>
+                </CheckBox>
+                <TextBlock Text="{Binding ConnectionText}" Style="{StaticResource RowNote}" Margin="0,0,0,4" />
+              </StackPanel>
+            </Border>
+
+            <DockPanel Margin="2,0,0,8">
+              <Button DockPanel.Dock="Right" Content="Look again" c:Ui.Icon="Refresh" Command="{Binding RefreshCommand}" Style="{StaticResource QuietButton}" ToolTip="Look for each agent's program again, as after installing one" />
+              <TextBlock Text="PROGRAMS" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+            </DockPanel>
+            <Border Style="{StaticResource Group}" Padding="16,6">
+              <ItemsControl ItemsSource="{Binding Agents}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Margin="0,8">
+                      <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Remove" Style="{StaticResource QuietButton}" Command="{Binding DataContext.RemoveAgentCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                Visibility="{Binding IsCustom, Converter={StaticResource SettingsBoolVisibility}}" />
+                        <Button DockPanel.Dock="Right" Content="Reset" Style="{StaticResource QuietButton}" Command="{Binding DataContext.ResetAgentCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                Visibility="{Binding IsCustom, Converter={StaticResource Presence}, ConverterParameter=Invert}" ToolTip="Put back WpfStudio's command and arguments for this agent" />
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource RowName}" VerticalAlignment="Center" />
+                      </DockPanel>
+                      <TextBlock Text="{Binding LocationText}" Style="{StaticResource RowNote}" FontFamily="{DynamicResource CodeFont}" TextTrimming="CharacterEllipsis" ToolTip="{Binding LocationText}" />
+                      <DockPanel Margin="0,4,0,0" Visibility="{Binding IsInstalled, Converter={StaticResource Presence}, ConverterParameter=Invert}">
+                        <Button DockPanel.Dock="Right" Content="Instructions" Style="{StaticResource QuietButton}" Command="{Binding DataContext.OpenInstallPageCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                Visibility="{Binding HasInstallUrl, Converter={StaticResource SettingsBoolVisibility}}" ToolTip="{Binding InstallUrl}" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Copy" Command="{Binding DataContext.CopyInstallCommandCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                Visibility="{Binding HasInstallCommand, Converter={StaticResource SettingsBoolVisibility}}" ToolTip="Copy the install command" AutomationProperties.Name="Copy the install command" Margin="6,0,0,0" />
+                        <TextBox Text="{Binding InstallCommand, Mode=OneWay}" IsReadOnly="True" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" AutomationProperties.Name="Install command"
+                                 Visibility="{Binding HasInstallCommand, Converter={StaticResource SettingsBoolVisibility}}" />
+                      </DockPanel>
+                      <Grid Margin="0,6,0,0">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="10" /><ColumnDefinition Width="*" /><ColumnDefinition Width="10" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBox Text="{Binding Command}" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" c:Ui.Placeholder="Program" ToolTip="The program: a name looked up on PATH, or a full path" AutomationProperties.Name="Program" />
+                        <TextBox Grid.Column="2" Text="{Binding Arguments}" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" c:Ui.Placeholder="Arguments" ToolTip="Arguments of every session" AutomationProperties.Name="Arguments" />
+                        <TextBox Grid.Column="4" Text="{Binding ToolArguments}" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" c:Ui.Placeholder="Arguments for WpfStudio's tools" ToolTip="Arguments added only when the session is connected to WpfStudio's tools" AutomationProperties.Name="Arguments for WpfStudio's tools" />
+                      </Grid>
+                      <TextBlock Text="{Binding WiringText}" Style="{StaticResource RowNote}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+            <TextBlock Style="{StaticResource RowNote}" Margin="2,0,0,18" TextWrapping="Wrap"><Run Text="Arguments may use " /><Run Text="{Binding PlaceholderText, Mode=OneWay}" FontFamily="{DynamicResource CodeFont}" /><Run Text=". Every connected session also gets WPFSTUDIO_MCP_URL and WPFSTUDIO_MCP_TOKEN in its environment; there is no placeholder for the token, so it never appears on a command line." /></TextBlock>
+
+            <TextBlock Text="ADD YOUR OWN AGENT" Style="{StaticResource GroupLabel}" />
+            <Border Style="{StaticResource Group}" Padding="16,12">
+              <StackPanel>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="10" /><ColumnDefinition Width="160" /><ColumnDefinition Width="10" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                  <TextBox Text="{Binding NewAgentName, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="Name" AutomationProperties.Name="New agent name" />
+                  <TextBox Grid.Column="2" Text="{Binding NewAgentCommand, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" c:Ui.Placeholder="Program" AutomationProperties.Name="New agent program" />
+                  <TextBox Grid.Column="4" Text="{Binding NewAgentArguments, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" c:Ui.Placeholder="Arguments" AutomationProperties.Name="New agent arguments" />
+                  <Button Grid.Column="5" Content="Add" c:Ui.Icon="Plus" Command="{Binding AddAgentCommand}" Margin="8,0,0,0" />
+                </Grid>
+                <TextBlock Text="Any program that runs in a terminal: it starts in the solution's folder and can read WPFSTUDIO_MCP_URL and WPFSTUDIO_MCP_TOKEN." Style="{StaticResource RowNote}" Margin="0,8,0,0" />
+              </StackPanel>
+            </Border>
+
+            <TextBlock Text="CURSOR" Style="{StaticResource GroupLabel}" />
+            <Border Style="{StaticResource Group}" Padding="16,12">
+              <StackPanel>
+                <TextBlock Text="{Binding CursorText}" Style="{StaticResource RowNote}" Margin="0" />
+                <TextBlock Text="{Binding CursorFile}" Style="{StaticResource RowNote}" FontFamily="{DynamicResource CodeFont}" />
+                <WrapPanel Margin="0,8,0,0">
+                  <Button Content="{Binding AddToCursorLabel}" Command="{Binding AddToCursorCommand}" IsEnabled="{Binding CanAddToCursor}" Margin="0,0,8,0" />
+                  <Button Content="Remove" Command="{Binding RemoveFromCursorCommand}" IsEnabled="{Binding CanRemoveFromCursor}" Style="{StaticResource QuietButton}" />
+                  <Button Content="Check again" Command="{Binding RefreshCursorCommand}" Style="{StaticResource QuietButton}" />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+            <TextBlock Text="{Binding Status}" FontSize="11.5" TextWrapping="Wrap" Margin="2,0,0,18" Foreground="{DynamicResource AccentBrush}" Visibility="{Binding Status, Converter={StaticResource Presence}}" AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
+
+          <StackPanel DataContext="{Binding Agents}">
+          <TextBlock Text="WPFSTUDIO'S TOOLS (MCP)" Style="{StaticResource GroupLabel}" />
           <TextBlock Text="Let a coding agent use WpfStudio's tools through the Model Context Protocol: record and read performance traces, snapshot the managed heap, and find its way around the open solution. The server runs inside WpfStudio, listens on this computer only, and answers only requests that carry the token below." Style="{StaticResource PageIntro}" TextWrapping="Wrap" />
           <TextBlock Text="SERVER" Style="{StaticResource GroupLabel}" />
           <Border Style="{StaticResource Group}" Padding="16,8">
@@ -728,6 +805,7 @@
               </ItemsControl>
             </StackPanel>
           </Border>
+          </StackPanel>
         </StackPanel>
       </ScrollViewer>
 

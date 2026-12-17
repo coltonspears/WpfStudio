@@ -378,7 +378,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
                 await File.WriteAllTextAsync(Path.Combine(root, "artifacts/performance/ui-measurements.json"), json);
                 output.WriteLine(json);
             }
-            await VerifyColtonGptViewsAsync(root, shell.Theme, shell.ThemeName);
+            await VerifyAgentsAsync(root, window, manager, shell);
             await VerifyMemoryProfilerAsync(root, window, manager, shell);
             await VerifyPerformanceProfilerAsync(root, window, manager, shell);
             await VerifyProjectXamlAnalysisAsync(root, data, window, shell);
@@ -2083,53 +2083,6 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         pane.Hide();
     }
 
-    private static async Task VerifyColtonGptViewsAsync(string root, IThemeService themes, string restoreTheme)
-    {
-        using var http = new System.Net.Http.HttpClient();
-        var client = new WpfStudio.App.Features.ColtonGpt.OpenRouterClient(http);
-        var settings = new WpfStudio.App.Features.ColtonGpt.AssistantSettingsViewModel(
-            new WpfStudio.App.Features.ColtonGpt.AssistantSettingsStore(Path.Combine(Path.GetTempPath(), "ColtonGpt-View-" + Guid.NewGuid().ToString("N"))), client, new WeakReferenceMessenger());
-        using var assistant = new WpfStudio.App.Features.ColtonGpt.AssistantViewModel(client, settings);
-        await assistant.InitializeAsync();
-        settings.Models.Add(new("example/wpf-model", "Example coding model", 128_000));
-        settings.ModelId = "example/wpf-model";
-        assistant.SetEditorContext("CounterViewModel.cs", "public partial class CounterViewModel : ObservableObject { }", "[ObservableProperty] public partial int Count { get; set; }");
-        assistant.ContextMode = "Selected text";
-        assistant.Prompt = "Explain when I should use ObservableProperty.";
-        assistant.Messages.Add(new("You", "Why is my binding not updating?") { Detail = "CounterViewModel.cs · selected text" });
-        assistant.Messages.Add(new("ColtonGPT", "Check that your view's DataContext is the intended view model, and that the property raises PropertyChanged. CommunityToolkit's ObservableProperty generator handles the notification for you.") { Detail = "Example response · no network request" });
-        var pane = new WpfStudio.App.Features.ColtonGpt.AssistantPane { DataContext = assistant };
-        var settingsView = new WpfStudio.App.Features.ColtonGpt.AssistantSettingsView { DataContext = settings, Margin = new Thickness(24) };
-        var content = new Grid();
-        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(440) });
-        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        content.Children.Add(pane); Grid.SetColumn(settingsView, 1); content.Children.Add(settingsView);
-        var window = new Window { Width = 1100, Height = 940, Content = content, ShowInTaskbar = false, ShowActivated = false, Opacity = 0 };
-        try
-        {
-            window.Show(); await Idle();
-            var password = Assert.Single(Descendants<PasswordBox>(settingsView));
-            password.Password = "not-a-real-key";
-            await Idle(); Assert.Equal("not-a-real-key", settings.PendingApiKey);
-            settings.PendingApiKey = "";
-            await Idle(); Assert.Equal("", password.Password);
-            Assert.False(assistant.SendCommand.CanExecute(null));
-            foreach (var theme in new[] { "Dark", "Light" })
-            {
-                themes.Apply(theme); await Idle();
-                Assert.True(pane.ActualWidth >= 280);
-                Assert.True(settingsView.ActualWidth >= 320);
-                foreach (var text in Descendants<TextBox>(content))
-                {
-                    if (text.Foreground is SolidColorBrush foreground && text.Background is SolidColorBrush background && background.Color.A > 0)
-                        Assert.NotEqual(foreground.Color, background.Color);
-                }
-                Screenshot(content, Path.Combine(root, "artifacts/screenshots/coltongpt-" + theme.ToLowerInvariant() + ".png"));
-            }
-        }
-        finally { window.Close(); themes.Apply(restoreTheme); }
-    }
-
     private static async Task VerifyBindingExplanationAsync(FrameworkElement pane,
         WpfStudio.App.Features.BindingDiagnostics.BindingExplanationViewModel explanation)
     {
@@ -2228,7 +2181,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         public MessageProbe(IMessenger messenger)
         {
             Listen<WorkspaceChangedMessage>(messenger); Listen<ShowToolMessage>(messenger); Listen<DocumentSavedMessage>(messenger); Listen<ThemeChangedMessage>(messenger);
-            Listen<AssistantSettingsSavedMessage>(messenger); Listen<DebuggerStateMessage>(messenger); Listen<DebuggerSourceMessage>(messenger);
+            Listen<DebuggerStateMessage>(messenger); Listen<DebuggerSourceMessage>(messenger);
         }
         private void Listen<TMessage>(IMessenger messenger) where TMessage : class => messenger.Register<TMessage>(this, (_, _) =>
         {

@@ -51,7 +51,6 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     {
         Messenger.Register<ShellViewModel, ShowToolMessage>(this, static (shell, message) => shell.ShowToolCommand.Execute(message.ToolId));
         Messenger.Register<ShellViewModel, DocumentSavedMessage>(this, static (shell, message) => { if (message.Document.Extension == ".xaml") shell._xamlResources.Invalidate(); });
-        Messenger.Register<ShellViewModel, AssistantSettingsSavedMessage>(this, static (shell, _) => shell.OnPropertyChanged(nameof(IsColtonGptReady)));
         Messenger.Register<ShellViewModel, DebuggerSourceMessage>(this, static (shell, message) => shell.GuardAsync(() => shell.NavigateAsync(message.Path, message.Line, 1, true)).Forget(shell.ReportBackgroundFault));
         Messenger.Register<ShellViewModel, DebuggerStateMessage>(this, static (shell, message) =>
         {
@@ -167,8 +166,6 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     void IStudioToolsHost.GitRepositoryChanged() => RefreshEditorGit();
     void IStudioToolsHost.GitWorkspaceFilesChanged() => GuardAsync(WorkspaceMutatedAsync).Forget(ReportBackgroundFault);
     void IStudioToolsHost.ShowDevOps() => OpenDevOpsCommand.ExecuteAsync(null).Forget(ReportBackgroundFault);
-    void IStudioToolsHost.OpenAssistantSettings() => OpenSettingsCommand.ExecuteAsync(AssistantPage).Forget(ReportBackgroundFault);
-    void IStudioToolsHost.RefreshAssistantContext() => UpdateAssistantContext();
     private void RefreshEditorGit()
     {
         // Every save, window activation and Git pane action comes here for every open file.
@@ -260,7 +257,6 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     Task IDocumentSessionHost.ApplyCSharpCodeActionAsync(EditorViewModel editor, CodeActionEntry action) => ApplyCSharpCodeActionAsync(editor, action);
     void IDocumentSessionHost.ConfigureXamlContext(EditorViewModel editor) => ConfigureXamlContext(editor);
     Task IDocumentSessionHost.HandleEditorActionAsync(EditorViewModel editor, EditorAction action) => HandleEditorActionAsync(editor, action);
-    void IDocumentSessionHost.UpdateAssistantContext() => UpdateAssistantContext();
     void IDocumentSessionHost.RefreshEditorDiagnostics() => RefreshEditorDiagnostics();
     void IDocumentSessionHost.RefreshRelated(EditorViewModel editor) => RefreshRelated(editor);
     void IDocumentSessionHost.NotifyWelcomeVisibleChanged() => OnPropertyChanged(nameof(IsWelcomeVisible));

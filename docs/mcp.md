@@ -154,6 +154,23 @@ The workbench and the tools share one profiler. A recording an agent starts appe
 
 The same tools record a .NET Framework process. `trace_list_processes` says which runtime each process has, and an agent does not have to treat them differently: the recording is an `.etl` file in place of a `.nettrace`, the overview's `limits` say what that kind of trace measures and what it cannot show, and `trace_export` with `recording` copies whichever file it is. Recording .NET Framework needs WpfStudio to run as administrator; when it does not, `trace_start` fails with an error that says so, which the agent can pass on to you. See [.NET Framework](performance-profiler.md#net-framework) in the profiler's guide.
 
+## Run an agent inside WpfStudio
+
+**View > Agents** runs a coding agent's own command-line program in a terminal tab, in the folder of the open solution (your home folder when nothing is open). WpfStudio does not install agents or sign in to them: each one uses its own account, as it does in any other terminal. When a session starts while the tools above are on and **Connect sessions to WpfStudio's tools** is checked under **Settings > Agents**, the session is told where the server is and how to authenticate:
+
+| Agent | Program | How it gets the server |
+|---|---|---|
+| Claude Code | `claude` | `--mcp-config {mcpConfigFile}`: a JSON file in WpfStudio's data folder with a `wpfstudio` entry of type `http`, its URL and an `Authorization: Bearer` header. The file is written when a connected session starts, rewritten when the port or token changes, and deleted when WpfStudio closes and again when it starts, in case it crashed. |
+| Codex | `codex` | `-c mcp_servers.wpfstudio.url={mcpUrl} -c mcp_servers.wpfstudio.bearer_token_env_var=WPFSTUDIO_MCP_TOKEN`: Codex reads the token from the variable it names. These keys are as Codex's source defines them on 2026-12-17 (`codex-rs/config/src/mcp_types.rs` in openai/codex). |
+| Cursor | `cursor-agent` | Its own configuration, `~/.cursor/mcp.json`. The Agents pane and **Settings > Agents** offer to add WpfStudio's entry, and to remove it again. Each asks first and names the file, merges into what is already there, and refuses a file that is not valid JSON rather than replace it. Saving the token there makes it a plain-text secret in your profile, as any client's configuration does. |
+| Gemini, GitHub Copilot, Aider, opencode | as named | Not connected. Add the server to that agent's own configuration with the setup text above. |
+
+Every connected session also gets two environment variables, `WPFSTUDIO_MCP_URL` and `WPFSTUDIO_MCP_TOKEN`, which an agent of your own can use. The token never goes on a command line: other programs of the same user can read a process's command line, and it is shown in the session's tab. For the same reason the arguments have no placeholder for it. They can use `{mcpUrl}`, `{mcpConfigFile}`, `{workspaceFolder}` and `{userHome}`, quoted where a value needs it.
+
+Each agent's program, arguments and arguments for the tools can be changed under **Settings > Agents**, and **Reset** puts back WpfStudio's own. Only what differs is saved, in `agents.json` in the data folder, which holds no secret. The same page adds an agent of your own: a name, a program (a name on `PATH` or a full path) and its arguments. Cursor's documentation could not be read when this was written, so the program name `cursor-agent` and its use of `~/.cursor/mcp.json` are unconfirmed; if your Cursor differs, change the program there.
+
+**Send to agent** (**Ctrl+Shift+A**) saves the open documents, starts the default agent if no session runs, waits for its prompt and types a reference to the current file and the selected lines, such as `@src/Cart.cs#12-18` for Claude Code. The text arrives as one bracketed paste when the agent asked for that, with control characters removed, and is not submitted: you read it, add to it and press Enter yourself. **Ask the agent to fix this** in the Problems pane and **Ask the agent about this failure** in the Tests pane do the same with the problems or the failed test.
+
 ## Security
 
 The server lets a program act inside your IDE, so it is built to refuse everything it cannot tie to you.
@@ -229,7 +246,7 @@ services.AddSingleton<IMcpToolProvider, GitToolProvider>();
 
 ## Not built
 
-- **The other direction.** WpfStudio is a server only. Its own assistant, ColtonGPT, does not call these tools or any other MCP server.
+- **The other direction.** WpfStudio is a server only. The agents in the Agents pane are separate programs that call these tools; WpfStudio itself does not call any MCP server.
 - **Standard input/output transport.** The tools act on the running IDE, so the server lives inside it; a client that can only launch a command needs a bridge such as `mcp-remote`.
 - **Resources and prompts.** Only tools are offered.
 - **OAuth.** A local single-user server uses a static token; the protocol's authorization flow is for remote servers.

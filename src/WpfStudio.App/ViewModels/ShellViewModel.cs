@@ -165,9 +165,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     public async Task InitializeAsync(string[] arguments)
     {
         var updated = Updates.Start(arguments);
-        var assistant = Features.Assistant.InitializeAsync();
         var settings = await _settings.LoadAsync();
-        await assistant;
         ThemeName = settings.Theme;
         ShowInlayHints = settings.ShowInlayHints;
         ShowInlineBlame = settings.ShowInlineBlame;
@@ -185,6 +183,8 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         _initialized = true; AutoSave.IsEnabled = true;
         // The MCP server starts only if Settings › Agents left it on; why it could not start is shown on that page.
         _agents.Server.InitializeAsync(_lifetime.Token).Forget(ReportBackgroundFault);
+        // Reads agents.json and looks for each coding agent's program off the UI thread, for the Agents pane and the Start page.
+        CodingAgents.InitializeAsync().Forget(ReportBackgroundFault);
         // Personal tasks are there before any workspace opens; a workspace load reads its own tasks again.
         await GuardAsync(Tasks.ReloadAsync);
         var requested = arguments.FirstOrDefault(a => File.Exists(a) && Path.GetExtension(a).ToLowerInvariant() is ".sln" or ".slnx" or ".csproj");
@@ -555,7 +555,6 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         else if (name == Workbenches.Git) OpenGitCommand.ExecuteAsync(null).Forget(ReportBackgroundFault);
         else if (name == Workbenches.DevOps) OpenDevOpsCommand.ExecuteAsync(null).Forget(ReportBackgroundFault);
         else if (name == Workbenches.ApiClient) OpenApiClientCommand.ExecuteAsync(null).Forget(ReportBackgroundFault);
-        else if (name == Workbenches.Assistant) OpenAssistantCommand.ExecuteAsync(null).Forget(ReportBackgroundFault);
         else if (name == Workbenches.Designer) OpenDesignerCommand.ExecuteAsync(null).Forget(ReportBackgroundFault);
         else if (name != null) ToolRequested?.Invoke(name);
     }

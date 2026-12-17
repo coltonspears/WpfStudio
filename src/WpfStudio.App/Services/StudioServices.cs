@@ -5,7 +5,6 @@ using Microsoft.Extensions.Options;
 using WpfStudio.Api.Storage;
 using WpfStudio.App.Features.Agents;
 using WpfStudio.App.Features.Api;
-using WpfStudio.App.Features.ColtonGpt;
 using WpfStudio.App.Features.DevOps;
 using WpfStudio.App.Features.Designer;
 using WpfStudio.App.Features.Git;
@@ -41,7 +40,7 @@ public static class StudioServices
     private static string DataDirectory(IServiceProvider services) => services.GetRequiredService<IOptions<StudioPaths>>().Value.DataDirectory;
 
     public static IServiceCollection AddWpfStudio(this IServiceCollection services, IUiDispatcher dispatcher) => services
-        .AddStudioCore(dispatcher).AddNetwork().AddWorkspaceServices().AddCodeAssist().AddDesigner().AddDebugging().AddTerminal().AddDatabaseFeature().AddGit().AddDevOps().AddPackages().AddAssistant().AddApiClient().AddProfiling().AddAgents().AddUpdates().AddShell();
+        .AddStudioCore(dispatcher).AddNetwork().AddWorkspaceServices().AddCodeAssist().AddDesigner().AddDebugging().AddTerminal().AddDatabaseFeature().AddGit().AddDevOps().AddPackages().AddApiClient().AddProfiling().AddAgents().AddUpdates().AddShell();
 
     public static IServiceCollection AddStudioCore(this IServiceCollection services, IUiDispatcher dispatcher)
     {
@@ -153,15 +152,6 @@ public static class StudioServices
 
     public static IServiceCollection AddPackages(this IServiceCollection services) => services.AddSingleton<INuGetPackageService, NuGetPackageService>();
 
-    public static IServiceCollection AddAssistant(this IServiceCollection services)
-    {
-        services.AddSingleton(sp => new AssistantSettingsStore(DataDirectory(sp)));
-        services.AddHttpClient<OpenRouterClient>(client => client.Timeout = TimeSpan.FromMinutes(5)).ConfigurePrimaryHttpMessageHandler(ProxiedHandler);
-        services.AddSingleton<AssistantSettingsViewModel>();
-        services.AddSingleton<AssistantViewModel>();
-        return services;
-    }
-
     /// <summary>
     /// Help > Check for updates: GitHub's release feed through the proxy in Settings › Network, and the downloads staged
     /// under the data folder. The running package's own folder is the one an update replaces.
@@ -215,6 +205,9 @@ public static class StudioServices
         services.AddSingleton<McpServerController>();
         services.AddSingleton<McpSettingsViewModel>();
         services.AddSingleton<AgentServices>();
+        services.AddSingleton(sp => new WpfStudio.Core.Agents.AgentSettingsStore(DataDirectory(sp)));
+        services.AddSingleton<IAgentProcessStarter, ConPtyAgentStarter>();
+        services.AddSingleton<CodingAgentsViewModel>();
         return services;
     }
 

@@ -14,6 +14,13 @@ public static class ReleaseNoteCatalog
             "Select a test to read its message, output and stack trace. A click on a call opens the line.",
             "Run test and Debug stand above every test in the editor, beside what it did last. Ctrl+Shift+T runs the test around the caret.",
         ]),
+        new("Unreleased", "Coding agents in the IDE",
+        [
+            "View > Agents runs Claude Code, Codex, Cursor, Gemini, GitHub Copilot, Aider, opencode or an agent of your own in a terminal tab, in the solution's folder. It takes the place of ColtonGPT.",
+            "Send to agent (Ctrl+Shift+A) saves your files and types the current file and selected lines into the agent's prompt, without pressing Enter. The Problems and Tests panes can hand over a problem or a failed test.",
+            "With WpfStudio's tools on, Claude Code and Codex sessions connect to them without the token on a command line. Settings > Agents sets each agent's program and arguments.",
+            "ColtonGPT is gone, and its saved OpenRouter key is deleted the first time this version starts.",
+        ]),
         new("Unreleased", "Errors in files you don't have open",
         [
             "Problems now lists the C# errors an edit causes in closed files, in the same project and in every project that depends on it, without a build. Undo the edit and they go.",

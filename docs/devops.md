@@ -42,7 +42,7 @@ When neither is there, the workbench offers both ways to sign in:
 
 Requests carry the token only to the service's own hosts: for Azure DevOps the organization's paths on `dev.azure.com` and its `vsrm`, `vssps` and `feeds` hosts (or `*.visualstudio.com`, or the Server collection), and for GitHub the API host. A redirect to any other origin is followed without the token; GitHub answers log requests that way, with a pre-signed storage address. Azure DevOps requests ask not to be redirected to an interactive sign-in page. Tokens are never written to a log, the Output pane or an error message.
 
-Requests go through the proxy chosen in **Settings > Network**, as the API client's and ColtonGPT's do. Git Credential Manager, which signs in through Git, uses Git's own proxy setting.
+Requests go through the proxy chosen in **Settings > Network**, as the API client's do. Git Credential Manager, which signs in through Git, uses Git's own proxy setting.
 
 ## Pull requests
 
@@ -100,7 +100,7 @@ An item shows its type, state, assignee, iteration (milestone on GitHub), area, 
 - **Set state** and **Assign to me** / **Unassign**. On Azure DevOps a change is sent with the revision the item was read at, so a change someone else made meanwhile is reported instead of overwritten.
 - **Comment**.
 - **Create branch** makes and switches to a branch named from a template (`feature/{id}-{title}` by default; `{id}`, `{title}` and `{type}` are replaced, the title as a short lower-case slug) through the Git pane. A pull request from it links the work item by itself.
-- **Copy as Markdown** copies the item, its fields, description and latest comments, to paste into ColtonGPT, a commit message or a chat.
+- **Copy as Markdown** copies the item, its fields, description and latest comments, to paste into a coding agent's prompt, a commit message or a chat.
 - **New** creates a work item of a chosen type (an issue on GitHub), assigned to you unless you clear the box.
 
 ## Pipelines and Actions
