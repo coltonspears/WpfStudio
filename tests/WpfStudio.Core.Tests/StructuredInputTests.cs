@@ -221,4 +221,22 @@ public sealed class StructuredInputTests
         Assert.Equal("Name::4", EventProviderChoices.WithLevel("Name", 4));
         Assert.Equal("Name:0x1:4", EventProviderChoices.WithLevel("Name:0x1", 4));
     }
+
+    [Theory]
+    [InlineData("CustomerView", null)]
+    [InlineData("_Draft2", null)]
+    [InlineData("", "Enter a name")]
+    [InlineData(null, "Enter a name")]
+    [InlineData("customer view", "Try CustomerView.")]
+    [InlineData("  ", "cannot contain spaces.")]
+    [InlineData("2Columns", "start with a digit")]
+    [InlineData("Customer-View", "not -")]
+    [InlineData("Café", "not é")]
+    [InlineData("class", "C# keyword")]
+    public void NewItemNamesSayWhatIsWrong(string? name, string? expected)
+    {
+        string? problem = ScaffoldingService.NameProblem(name);
+        if (expected is null) Assert.Null(problem);
+        else Assert.Contains(expected, problem, StringComparison.Ordinal);
+    }
 }
