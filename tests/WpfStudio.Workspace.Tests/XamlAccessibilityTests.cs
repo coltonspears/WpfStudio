@@ -423,21 +423,60 @@ public sealed class XamlAccessibilityTests
     }
 
     [Fact]
-    public void AMouseOnlyElementGoesInAButtonWhenItsHandlerFitsClick()
+    public void AMouseOnlyElementGoesInAButtonThatDrawsNothingWhenItsHandlerFitsClick()
     {
         const string root = " x:Class=\"Shop.Views.Card\"";
+        // The Button presents the element and nothing else, with the foreground the element inherited, so a card keeps its width and colours.
         var fits = Window("<Grid><$$Border Grid.Row=\"1\" Margin=\"4\" MouseLeftButtonUp=\"Open\" Padding=\"2\"><TextBlock Text=\"Profile\"/></Border></Grid>", root);
-        Assert.Equal(Window("<Grid><Button Click=\"Open\" Grid.Row=\"1\" Margin=\"4\"><Border Padding=\"2\"><TextBlock Text=\"Profile\"/></Border></Button></Grid>", root),
-            Apply(fits, "Put it in a Button that calls Open on click", semantic: true));
+        Assert.Equal(Window("<Grid><Button Click=\"Open\" Style=\"{x:Null}\" Foreground=\"{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=FrameworkElement}}\" Grid.Row=\"1\" Margin=\"4\"><Button.Template><ControlTemplate TargetType=\"Button\"><ContentPresenter/></ControlTemplate></Button.Template><Border Padding=\"2\"><TextBlock Text=\"Profile\"/></Border></Button></Grid>", root),
+            Apply(fits, "Put it in a Button that calls Open on click and from the keyboard", semantic: true));
         // MouseButtonEventArgs is not what Click passes; the handler would not compile.
         var mouse = Window("<Grid><$$Border MouseLeftButtonUp=\"Pressed\"/></Grid>", root);
         Assert.DoesNotContain(Titles(mouse, semantic: true), title => title.StartsWith("Put it in a Button", StringComparison.Ordinal));
         var binding = Window("<Grid><$$Image Source=\"a.png\"><Image.InputBindings><MouseBinding MouseAction=\"LeftClick\" Command=\"{Binding Open}\" CommandParameter=\"x\"/></Image.InputBindings></Image></Grid>");
-        Assert.Equal(Window("<Grid><Button Command=\"{Binding Open}\" CommandParameter=\"x\"><Image Source=\"a.png\"></Image></Button></Grid>"),
-            Apply(binding, "Put it in a Button with the same command"));
+        Assert.Equal(Window("<Grid><Button Command=\"{Binding Open}\" CommandParameter=\"x\" Style=\"{x:Null}\" Foreground=\"{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=FrameworkElement}}\"><Button.Template><ControlTemplate TargetType=\"Button\"><ContentPresenter/></ControlTemplate></Button.Template><Image Source=\"a.png\"></Image></Button></Grid>"),
+            Apply(binding, "Put it in a Button that runs the same command on click and from the keyboard"));
         // The app's flat button style, when one is in scope.
         var styled = Window("<Grid><Grid.Resources><Style x:Key=\"QuietButton\" TargetType=\"Button\"/></Grid.Resources><$$TextBlock Text=\"More\" MouseLeftButtonUp=\"Open\"/></Grid>", root);
-        Assert.Contains("<Button Click=\"Open\" Style=\"{StaticResource QuietButton}\"><TextBlock Text=\"More\"/></Button>", Apply(styled, "Put it in a Button that calls Open on click", semantic: true));
+        Assert.Contains("<Button Click=\"Open\" Style=\"{StaticResource QuietButton}\"><TextBlock Text=\"More\"/></Button>", Apply(styled, "Put it in a Button that calls Open on click and from the keyboard", semantic: true));
+        // The fixed markup is no longer reported.
+        Assert.DoesNotContain("WSA006", Ids(Apply(fits, "Put it in a Button that calls Open on click and from the keyboard", semantic: true)));
+    }
+
+    [Theory]
+    // The handler reads its sender, which would be the Button.
+    [InlineData("<Image Source=\"a.png\" MouseLeftButtonUp=\"UsesSender\"/>")]
+    [InlineData("<Image Source=\"a.png\" MouseLeftButtonUp=\"UsesRenamedSender\"/>")]
+    // Not in the code-behind, or only in metadata: what it does cannot be read.
+    [InlineData("<Image Source=\"a.png\" MouseLeftButtonUp=\"Missing\"/>")]
+    // Another button, a press, any button, or a tunnelling event: Click is a left click on release.
+    [InlineData("<Image Source=\"a.png\" MouseLeftButtonDown=\"Open\"/>")]
+    [InlineData("<Image Source=\"a.png\" MouseUp=\"Open\"/>")]
+    [InlineData("<Image Source=\"a.png\" MouseDown=\"Open\"/>")]
+    [InlineData("<Image Source=\"a.png\" PreviewMouseLeftButtonUp=\"Open\"/>")]
+    // Two mouse actions: one of them would be lost or wired to the wrong gesture.
+    [InlineData("<Border PreviewMouseLeftButtonDown=\"DragStart\" MouseLeftButtonUp=\"Open\"/>")]
+    [InlineData("<Border MouseRightButtonUp=\"Open\" MouseLeftButtonUp=\"Open\"/>")]
+    [InlineData("<Border MouseLeftButtonUp=\"Open\"><Border.InputBindings><MouseBinding MouseAction=\"LeftClick\" Command=\"{Binding Open}\"/></Border.InputBindings></Border>")]
+    // Its own DataContext, even a literal one.
+    [InlineData("<Border DataContext=\"x\" MouseLeftButtonUp=\"Open\"/>")]
+    public void TheButtonIsNotOfferedWhereItCouldDoSomethingElse(string body)
+    {
+        var marked = Window("<Grid>" + body.Insert(1, "$$") + "</Grid>", " x:Class=\"Shop.Views.Card\"");
+        Assert.Contains("WSA006", Ids(marked.Replace("$$", "", StringComparison.Ordinal), semantic: true));
+        Assert.DoesNotContain(Titles(marked, semantic: true), title => title.StartsWith("Put it in a Button", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheIgnoreCommentAddsNoTextWhereWhiteSpaceIsKept()
+    {
+        var marked = Window("<TextBlock xml:space=\"preserve\">Hello\n    <$$Image Source=\"a.png\"/></TextBlock>");
+        var ignored = Apply(marked, "Ignore WSA004 here");
+        Assert.Equal(Window("<TextBlock xml:space=\"preserve\">Hello\n    <!-- a11y: ignore WSA004 --><Image Source=\"a.png\"/></TextBlock>"), ignored);
+        Assert.DoesNotContain("WSA004", Ids(ignored));
+        // Below an element that sets it back to default, the comment goes on its own line as usual.
+        var reset = Window("<StackPanel xml:space=\"preserve\"><TextBlock xml:space=\"default\">Hello\n    <$$Image Source=\"a.png\"/></TextBlock></StackPanel>");
+        Assert.Contains("<!-- a11y: ignore WSA004 -->\n    <Image", Apply(reset, "Ignore WSA004 here"), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -500,8 +539,8 @@ public sealed class XamlAccessibilityTests
         Assert.False(Offered("<Grid><$$Border><Border.InputBindings><MouseBinding Command=\"{Binding Open}\"/></Border.InputBindings></Border></Grid>"));
         Assert.False(Offered("<Grid><$$Border><Border.InputBindings><MouseBinding MouseAction=\"LeftClick\" Command=\"Open\" CommandTarget=\"{Binding ElementName=Editor}\"/></Border.InputBindings></Border></Grid>"));
         Assert.True(Offered("<Grid><$$Border><Border.InputBindings><MouseBinding Gesture=\"LeftClick\" Command=\"{Binding Open}\"/></Border.InputBindings></Border></Grid>"));
-        // A literal DataContext with a static command is still the same command.
-        Assert.True(Offered("<Grid><$$Border DataContext=\"x\"><Border.InputBindings><MouseBinding MouseAction=\"LeftClick\" Command=\"{x:Static ApplicationCommands.Open}\"/></Border.InputBindings></Border></Grid>"));
+        // Any DataContext of its own withholds it, even a literal one with a static command.
+        Assert.False(Offered("<Grid><$$Border DataContext=\"x\"><Border.InputBindings><MouseBinding MouseAction=\"LeftClick\" Command=\"{x:Static ApplicationCommands.Open}\"/></Border.InputBindings></Border></Grid>"));
     }
 
     [Fact]
@@ -509,8 +548,8 @@ public sealed class XamlAccessibilityTests
     {
         const string root = " x:Class=\"Shop.Views.Card\"";
         var marked = Window("<Grid><$$Border Panel.ZIndex=\"2\" DockPanel.Dock=\"Top\" Visibility=\"{Binding HasMore}\" IsEnabled=\"False\" HorizontalAlignment=\"Left\" Width=\"20\" MouseLeftButtonUp=\"Open\"/></Grid>", root);
-        Assert.Equal(Window("<Grid><Button Click=\"Open\" Panel.ZIndex=\"2\" DockPanel.Dock=\"Top\" Visibility=\"{Binding HasMore}\" IsEnabled=\"False\" HorizontalAlignment=\"Left\"><Border Width=\"20\"/></Button></Grid>", root),
-            Apply(marked, "Put it in a Button that calls Open on click", semantic: true));
+        Assert.Equal(Window("<Grid><Button Click=\"Open\" Style=\"{x:Null}\" Foreground=\"{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=FrameworkElement}}\" Panel.ZIndex=\"2\" DockPanel.Dock=\"Top\" Visibility=\"{Binding HasMore}\" IsEnabled=\"False\" HorizontalAlignment=\"Left\"><Button.Template><ControlTemplate TargetType=\"Button\"><ContentPresenter/></ControlTemplate></Button.Template><Border Width=\"20\"/></Button></Grid>", root),
+            Apply(marked, "Put it in a Button that calls Open on click and from the keyboard", semantic: true));
         // An attached layout property written as an element cannot follow as an attribute: no fix.
         var element = Window("<Grid><$$Border MouseLeftButtonUp=\"Open\"><Grid.Row>1</Grid.Row></Border></Grid>", root);
         Assert.DoesNotContain(Titles(element, semantic: true), title => title.StartsWith("Put it in a Button", StringComparison.Ordinal));
@@ -586,6 +625,9 @@ public sealed class XamlAccessibilityTests
                 {
                     private void Open(object sender, System.Windows.RoutedEventArgs e) { }
                     private void Pressed(object sender, System.Windows.Input.MouseButtonEventArgs e) { }
+                    private void DragStart(object sender, System.Windows.RoutedEventArgs e) { }
+                    private void UsesSender(object sender, System.Windows.RoutedEventArgs e) { var image = (System.Windows.Controls.Image)sender; image.Opacity = 0.5; }
+                    private void UsesRenamedSender(object source, System.Windows.RoutedEventArgs e) => System.Console.WriteLine(source);
                 }
             }
             """)], references, options);

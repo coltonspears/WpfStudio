@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Accessibility;
 using static WpfStudio.Workspace.Xaml.XamlInspections;
@@ -85,7 +86,17 @@ internal static partial class XamlAccessibility
     private static TextEdit Ignore(string text, Element element, string id)
     {
         var comment = $"<!-- a11y: ignore {id} -->";
+        // Where white space is kept, a line break or a space added beside the comment would show.
+        if (PreservesSpace(element)) return new(element.Start, 0, comment);
         return IndentBefore(text, element.Start) is { } indent ? new(element.Start, 0, comment + NewLine(text) + indent) : new(element.Start, 0, comment + " ");
+    }
+
+    /// <summary>Whether the nearest xml:space above the element keeps white space where a comment before it would go.</summary>
+    private static bool PreservesSpace(Element element)
+    {
+        for (var current = element.Parent; current is not null; current = current.Parent)
+            if (current.Attributes.FirstOrDefault(attribute => attribute.Name == "xml:space") is { } space) return space.Value.Text.Trim() == "preserve";
+        return false;
     }
 
     // ------------------------------------------------------------------ Names
@@ -258,31 +269,49 @@ internal static partial class XamlAccessibility
 
     // ------------------------------------------------------------------ Mouse only
 
+    /// <summary>Mouse button events, without and with Preview: any of them is a mouse action the Button would have to stand for.</summary>
+    private static readonly string[] MouseButtonEvents = ["MouseLeftButtonDown", "MouseLeftButtonUp", "MouseRightButtonDown", "MouseRightButtonUp", "MouseDown", "MouseUp",
+        "MouseDoubleClick", "PreviewMouseLeftButtonDown", "PreviewMouseLeftButtonUp", "PreviewMouseRightButtonDown", "PreviewMouseRightButtonUp", "PreviewMouseDown",
+        "PreviewMouseUp", "PreviewMouseDoubleClick"];
+
+    /// <summary>
+    /// Puts a mouse-only element in a Button that does the same on click, and now from the keyboard too. Offered only where that can be
+    /// shown to change nothing else: one mouse action on the element, a left click on release (MouseLeftButtonUp, or a MouseBinding for
+    /// a plain left click); a handler found in the code-behind that does not use its sender, which becomes the Button; no DataContext of
+    /// the element's own, which a moved binding would no longer read; and a Button that draws nothing of its own, through the app's flat
+    /// style or a template that only presents the element, with the foreground the element inherited.
+    /// </summary>
     private static Fix? ButtonFix(Document document, Element element)
     {
         if (PrefixFor(element, Presentation) is not { } prefix) return null;
+        if (Property(element, "DataContext") is not null || PropertyElement(element, "DataContext") is not null) return null;
         // Written as a property element, a layout value cannot follow to the Button as an attribute.
         if (PropertyElements(element).Any(child => Layout.Contains(child.LocalName) || Layout.Contains(child.LocalName[(child.LocalName.IndexOf('.') + 1)..])
             && child.LocalName.StartsWith(element.LocalName + ".", StringComparison.Ordinal))) return null;
+        var handlers = element.Attributes.Where(attribute => MouseButtonEvents.Contains(EventName(attribute.Name))).ToArray();
+        var bindings = PropertyElement(element, "InputBindings");
+        var mouseBindings = bindings?.Children.Where(child => child.LocalName == "MouseBinding").ToArray() ?? [];
+        if (handlers.Length + mouseBindings.Length != 1) return null;
         var text = document.Text;
         var moved = new List<string>();
         var edits = new List<TextEdit>();
-        var opening = new StringBuilder("<").Append(prefix.Length == 0 ? "" : prefix + ":").Append("Button");
+        var type = (prefix.Length == 0 ? "" : prefix + ":") + "Button";
+        var opening = new StringBuilder("<").Append(type);
         string title;
-        var handler = element.Attributes.FirstOrDefault(attribute => MouseEvents.Contains(attribute.Name) && !IsMarkup(attribute.Value.Text));
-        if (handler is not null)
+        if (handlers.Length == 1)
         {
-            // Click passes RoutedEventArgs: a handler that takes MouseButtonEventArgs cannot be wired to it.
-            if (!TakesRoutedEventArgs(document, handler.Value.Text.Trim())) return null;
-            opening.Append(" Click=\"").Append(Escape(handler.Value.Text.Trim())).Append('"');
+            var handler = handlers[0];
+            var name = handler.Value.Text.Trim();
+            if (handler.Name != "MouseLeftButtonUp" || IsMarkup(name) || !HandlerFitsClick(document, name)) return null;
+            opening.Append(" Click=\"").Append(Escape(name)).Append('"');
             edits.Add(Removal(text, handler));
-            title = $"Put it in a Button that calls {handler.Value.Text.Trim()} on click";
+            title = $"Put it in a Button that calls {name} on click and from the keyboard";
         }
-        else if (PropertyElement(element, "InputBindings") is { } bindings && bindings.Children.FirstOrDefault(child => child.LocalName == "MouseBinding") is { } mouse
-            && Property(mouse, "Command") is { } command)
+        else
         {
+            var mouse = mouseBindings[0];
             // Click is one left click with no modifier, and a Button is its own command target: anything else is a different action.
-            if (!IsLeftClick(mouse) || mouse.Children.Count > 0
+            if (Property(mouse, "Command") is not { } command || !IsLeftClick(mouse) || mouse.Children.Count > 0
                 || mouse.Attributes.Any(attribute => !attribute.Name.StartsWith("xmlns", StringComparison.Ordinal) && SplitName(attribute.Name).Local is not ("MouseAction" or "Gesture" or "Command" or "CommandParameter")))
                 return null;
             moved.Add(command.Value.Text);
@@ -292,12 +321,22 @@ internal static partial class XamlAccessibility
                 opening.Append(" CommandParameter=\"").Append(Escape(parameter.Value.Text)).Append('"');
                 moved.Add(parameter.Value.Text);
             }
-            edits.Add(Content(bindings).Count() == 1 && bindings.Children.Count == 1 ? Removal(text, bindings.Start, bindings.End) : Removal(text, mouse.Start, mouse.End));
-            title = "Put it in a Button with the same command";
+            edits.Add(Content(bindings!).Count() == 1 && bindings!.Children.Count == 1 ? Removal(text, bindings.Start, bindings.End) : Removal(text, mouse.Start, mouse.End));
+            title = "Put it in a Button that runs the same command on click and from the keyboard";
         }
-        else return null;
+        string? template = null;
         if (FlatButtonStyle(document, element) is { } style) opening.Append(" Style=\"{StaticResource ").Append(style).Append("}\"");
-        // Where it sits in its panel moves to the button, which now sits there.
+        else
+        {
+            // No style of the app's own and no theme chrome: the template only presents the element, and the theme's foreground gives
+            // way to the one the element inherited.
+            if (PrefixFor(element, Language) is not { } x) return null;
+            var p = prefix.Length == 0 ? "" : prefix + ":";
+            opening.Append(" Style=\"{").Append(x.Length == 0 ? "" : x + ":").Append("Null}\" Foreground=\"{Binding (").Append(p)
+                .Append("TextElement.Foreground), RelativeSource={RelativeSource AncestorType=").Append(p).Append("FrameworkElement}}\"");
+            template = $"<{type}.Template><{p}ControlTemplate TargetType=\"{type}\"><{p}ContentPresenter/></{p}ControlTemplate></{type}.Template>";
+        }
+        // Where it sits in its panel, and whether it shows and can be used, move to the button, which now sits there.
         foreach (var attribute in element.Attributes.Where(attribute => Layout.Contains(SplitName(attribute.Name).Local) && Property(element, SplitName(attribute.Name).Local) == attribute))
         {
             moved.Add(attribute.Value.Text);
@@ -305,10 +344,17 @@ internal static partial class XamlAccessibility
             edits.Add(Removal(text, attribute));
         }
         if (!SameContext(element, moved)) return null;
-        opening.Append('>');
+        opening.Append('>').Append(template);
         edits.Add(new(element.Start, 0, opening.ToString()));
-        edits.Add(new(element.End, 0, "</" + (prefix.Length == 0 ? "" : prefix + ":") + "Button>"));
+        edits.Add(new(element.End, 0, "</" + type + ">"));
         return new(title, edits);
+    }
+
+    /// <summary>"UIElement.MouseUp" or "MouseUp": the event an attribute handles.</summary>
+    private static string EventName(string attribute)
+    {
+        var local = SplitName(attribute).Local;
+        return local[(local.LastIndexOf('.') + 1)..];
     }
 
     /// <summary>A MouseBinding for one left click without modifiers, which is what a Button's Click is.</summary>
@@ -329,13 +375,20 @@ internal static partial class XamlAccessibility
         return Property(element, "DataContext") is null && PropertyElement(element, "DataContext") is null && PropertyElement(element, "Resources") is null;
     }
 
-    /// <summary>Whether the code-behind handler's second parameter accepts RoutedEventArgs. Unknown handlers are not wired.</summary>
-    private static bool TakesRoutedEventArgs(Document document, string handler)
+    /// <summary>
+    /// Whether Click can call the code-behind handler and it still does the same: its second parameter accepts RoutedEventArgs, and its
+    /// source does not read its first, which would be the Button rather than the element. Handlers that cannot be found or read are not wired.
+    /// </summary>
+    private static bool HandlerFitsClick(Document document, string handler)
     {
         if (document.Context.Compilation is not { } compilation || document.Elements[0].Attribute(Language, "Class")?.Value.Text.Trim() is not { Length: > 0 } className) return false;
         if (compilation.GetTypeByMetadataName(className) is not { } type) return false;
         var methods = type.GetMembers(handler).OfType<IMethodSymbol>().ToArray();
-        return methods.Length > 0 && methods.All(method => method.Parameters.Length == 2 && method.Parameters[1].Type.ToDisplayString() is "System.Windows.RoutedEventArgs" or "System.EventArgs" or "object");
+        return methods.Length > 0 && methods.All(method => method.Parameters.Length == 2
+            && method.Parameters[1].Type.ToDisplayString() is "System.Windows.RoutedEventArgs" or "System.EventArgs" or "object"
+            && method.DeclaringSyntaxReferences.Length > 0 && method.DeclaringSyntaxReferences.All(reference => reference.GetSyntax() is MethodDeclarationSyntax declaration
+                && (declaration.Body is not null || declaration.ExpressionBody is not null)
+                && !declaration.DescendantNodes().OfType<IdentifierNameSyntax>().Any(identifier => identifier.Identifier.ValueText == method.Parameters[0].Name)));
     }
 
     private static readonly string[] FlatWords = ["Flat", "Quiet", "Bare", "Plain", "Chromeless", "Transparent", "Link", "Ghost", "Borderless", "Icon"];
