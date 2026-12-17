@@ -37,6 +37,7 @@ public sealed class LanguageFeatureWorkerTests : IAsyncLifetime
         var document = Assert.Single(edit.Documents);
         Assert.Equal(1, document.Version);
         Assert.StartsWith("using System.Text;", Apply(text, document.Edits));
+        Assert.Empty(edit.ApiChanges!);
 
         // A newer buffer invalidates the listed actions.
         await engine.UpdateDocumentAsync(new(Source, text + " ", 2, Analyze: false));

@@ -120,7 +120,9 @@ public sealed partial class ShellViewModel
         var state = editor.State;
         Status = action.Title + "…";
         var result = await _workspace.ApplyCodeActionAsync(new(state.Path, state.Version, action.Id), _lifetime.Token);
-        if (await ReviewAndApplyAsync(action.Title, result)) Status = "Applied: " + action.Title;
+        if (await ConfirmUnloadedProjectsAsync(action.Title, result) is not { } note) return;
+        if (note.Length > 0) result = result with { Warnings = [note, .. result.Warnings] };
+        if (await ReviewAndApplyAsync(action.Title, result)) Status = "Applied: " + action.Title + (note.Length > 0 ? " · " + note : "");
         else EndProgressStatus(action.Title + "…");
     }
     private async Task HandleEditorActionAsync(EditorViewModel document, EditorAction action)
