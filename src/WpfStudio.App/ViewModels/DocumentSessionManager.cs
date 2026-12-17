@@ -62,6 +62,10 @@ internal interface IDocumentSessionHost
     Task RunTestOfLensAsync(CodeLensEntry entry, bool debug);
     void RefreshEditorDiagnostics();
     void RefreshRelated(EditorViewModel editor);
+    /// <summary>An editor joined the tabs: its navigation bar, pin and places are wired to the shell.</summary>
+    void DocumentOpened(EditorViewModel editor);
+    /// <summary>An editor's tab is about to close by itself, not with its workspace; it can be reopened.</summary>
+    void DocumentClosing(EditorViewModel editor);
     void NotifyWelcomeVisibleChanged();
     Task RefreshWpfAsync();
     /// <summary>Formats and tidies a document before an explicit save; returns a note for the status bar, or an empty string.</summary>
@@ -129,6 +133,7 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         vm.OpenRequested += path => _ = host.GuardAsync(() => OpenDocumentAsync(path));
         host.RefreshRelated(vm);
         host.Documents.Add(vm); host.ActiveDocument = vm; host.Breakpoints.RefreshMarkers();
+        host.DocumentOpened(vm);
         host.XamlAnalysis.TrackDocument(state);
         host.NotifyWelcomeVisibleChanged();
     }
@@ -148,6 +153,7 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         }
         if (host.Designer.SourcePath == document.State.Path) await host.Designer.CloseAsync();
         document.State.ContentChanged -= OnDocumentContentChanged;
+        host.DocumentClosing(document);
         document.Dispose(); host.Documents.Remove(document); host.Store.Close(document.State);
         // Update ActiveDocument immediately before awaiting worker close / WPF refresh so no disposed document remains active.
         if (ReferenceEquals(host.ActiveDocument, document)) host.ActiveDocument = host.Documents.LastOrDefault();

@@ -236,9 +236,11 @@ public sealed record NavigationResult(string Path, int Line, int Column, string 
     }
 }
 /// <summary>A quick-open file or command-palette entry.</summary>
-public sealed record PaletteEntry(string Label, string Detail, Func<Task> Execute, string Category = "", string Shortcut = "", string Icon = "", string IconKind = "")
+public sealed record PaletteEntry(string Label, string Detail, Func<Task> Execute, string Category = "", string Shortcut = "", string Icon = "", string IconKind = "", string Preview = "")
 {
     public bool HasShortcut => Shortcut.Length > 0;
+    /// <summary>Lines of code shown under the entry, as Recent locations shows them.</summary>
+    public bool HasPreview => Preview.Length > 0;
     public bool IsFile => IconKind.Length > 0;
 }
 /// <summary>A file related to the active document, such as its code-behind or view model.</summary>

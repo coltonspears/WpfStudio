@@ -138,6 +138,12 @@ public sealed record SignatureHelpResult(long Version, int ActiveParameter, IRea
 /// guess. <paramref name="Resolved"/> is false when the name at the position did not resolve to a symbol at all.
 /// </summary>
 public sealed record DefinitionResult(IReadOnlyList<SourceLocation> Locations, string? Status = null, bool Resolved = true);
+/// <summary>
+/// A member of a type that the type's own file does not declare: one in another part of a partial type, or one inherited from a base
+/// type with source. <paramref name="Origin"/> says which, such as <c>MainViewModel.Commands.cs</c> or <c>ViewModelBase</c>.
+/// </summary>
+public sealed record TypeMemberEntry(string Name, string Kind, string? Type, string Origin, bool Inherited, SourceLocation Location);
+public sealed record TypeMembersResult(long Version, IReadOnlyList<TypeMemberEntry> Members);
 public sealed record SymbolReferenceRequest(string Path, int Position, long Version, string? Text = null,
     string? ProjectPath = null, IReadOnlyList<XamlDocumentOverlay>? XamlOverlays = null);
 public sealed record SymbolReferenceResult(IReadOnlyList<SourceLocation> Locations, IReadOnlyList<string> Warnings, bool SymbolFound = true);
@@ -218,6 +224,9 @@ public interface IWorkspaceRpc
     Task<IReadOnlyList<SourceLocation>> GetDefinitionAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
     /// <summary>As <see cref="GetDefinitionAsync"/>, and says why when there is nowhere to go.</summary>
     Task<DefinitionResult> FindDefinitionAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
+    /// <summary>The members of the type declared at the position that are declared in other files: other parts of it, and its source base types.</summary>
+    Task<TypeMembersResult> GetTypeMembersAsync(DocumentPositionRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new TypeMembersResult(request.Version, []));
     Task<IReadOnlyList<SourceLocation>> FindReferencesAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
     /// <summary>Implementations of an interface or abstract member, overrides of a virtual member, or types derived from the type at the position.</summary>
     Task<IReadOnlyList<SourceLocation>> FindImplementationsAsync(DocumentPositionRequest request, CancellationToken cancellationToken);

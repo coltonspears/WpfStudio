@@ -844,6 +844,32 @@ Through the shipped C#, on 26 stops in freshly written code: 3.0.0 offered 7 and
 
 Not checked: use by a person at a keyboard, and whether the two newly seen Shell timeouts also occur on an untouched `main`.
 
+## Know where you are: navigation bar, peek definition, tab commands and recent locations (2026-12-17)
+
+Checked in a Linux container with .NET SDK 10.0.405, building with `EnableWindowsTargeting`. No WPF code ran: the bar, the peek card, the tab menu, the pin glyph and the Recent locations list were never shown.
+
+| Suite | Result |
+| --- | --- |
+| Workspace, `NavigationBarTests`, `XamlElementPathTests`, `TypeMembersTests` and the existing `SyntaxOutlineTests` | 28 passed, natively |
+| Core, `TabsAndLocationsTests` | 7 passed, natively |
+| Shell, `NavigationAndTabsTests` (9 tests) | Compiles; not run, because Shell tests need Windows |
+| App and App.Tests | Compile with 0 warnings and 0 errors; not run |
+
+What the native tests cover: the type and member lists of nested and partial types, records, top-level statements, `#region` and `#if`, a file with syntax errors and a caret outside every type; members other partial parts and base types declare, from a real compilation; the XAML element path on well-formed, unsaved and broken markup, falling back to the last good tree; which tabs each close command closes around pinned ones; the closed-tab stack; and how recent places merge, shift with edits and are forgotten.
+
+Checked by reading: every `StaticResource` and `DynamicResource` key the new XAML and code use exists (`DockBoolVisibility`, `DockPresence`, `BooleanToVisibility`, `ToolbarButton`, `ToolbarToggle`, `IconButton`, and the brushes `EditorBrush`, `RaisedBrush`, `BorderBrush`, `StrongBorderBrush`, `AccentBrush`, `TextBrush`, `MutedBrush`, `SubtleBrush`, `GutterTextBrush`, `EditorSelectionBrush`); every glyph named exists; every binding path is a real property; no binding is two-way to a read-only property; the tab menu binds through the tab's `LayoutItem` (`Model`, `LayoutElement.Root.Manager.DataContext`) as the dock's own tab template does; and the four new shortcuts are bound nowhere else in the window, the editor or a menu access key.
+
+Not validated, to do on Windows:
+
+- The navigation bar: that it shows above C# and XAML editors only, follows the caret after a pause without asking the worker while typing, lists dimmed members of other parts and base types after a separator, opens their files, and hides with its setting.
+- **Alt+M** opening the member list with its filter focused, and the arrow keys, Enter and Esc in that list.
+- The XAML path: selecting a start tag, the children lists, and the faded path while the markup is broken.
+- **Alt+F12**: where the card sits under the line, that it moves with scrolling and hides when its line leaves the view, highlighting and the selected name, the list of several definitions with Alt+Up and Alt+Down, Enter, double-click and Esc, the card for a name declared in an assembly, and that typing in the file closes it.
+- The tab menu on a real tab, the pin glyph, pinned tabs moving before the others in each tab group, and pins coming back when the solution is opened again.
+- **Alt+Shift+T** restoring the scroll position as well as the caret.
+- **Ctrl+Shift+,**: the two lines of code under each place in the palette, and filtering them.
+- The 9 Shell tests.
+
 ## Code Assist, experimental and off by default (2026-11-03)
 
 **Settings > Experimental** adds Code Assist, which ranks C# member completions with small local ONNX models, and separately offers line suggestions. See [Code Assist](docs/code-assist.md).
