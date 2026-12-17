@@ -137,7 +137,12 @@ public sealed partial class InspectionViewModel
         if (!Current()) return;
         for (int waits = 0; _refreshing || IsPropertyOperationRunning || IsSourceEditRunning || _pendingEdit is not null; waits++)
         {
-            if (waits >= 30 || _pendingEdit is not null)
+            if (_pendingEdit is not null)
+            {
+                HotReloadStatus = "XAML Hot Reload is waiting: a live property edit has an unknown outcome. Check its outcome in Properties; the next edit tries again.";
+                return;
+            }
+            if (waits >= 30)
             {
                 HotReloadStatus = "XAML Hot Reload is waiting for another live property operation to finish. The next edit tries again.";
                 return;
@@ -156,8 +161,10 @@ public sealed partial class InspectionViewModel
                 continue;
             }
             if (host.FindOpenDocument(path)?.Content is not { } text) continue;
-            var result = document.Update(text);
-            if (result.State == XamlHotReloadState.NotReady) { HotReloadStatus = $"XAML Hot Reload: nothing to apply yet. {result.Status}"; continue; }
+            // Parsing a long file is kept off the UI thread. Only this loop uses the document, one apply at a time.
+            var result = await Task.Run(() => document.Update(text));
+            if (!Current()) return;
+            if (result.State == XamlHotReloadState.NotReady) { HotReloadStatus = $"XAML Hot Reload ({name}): {result.Status}"; continue; }
             _hotReloadRestarts[path] = result.RestartReasons;
             batch.Add(new(path, document, result));
         }

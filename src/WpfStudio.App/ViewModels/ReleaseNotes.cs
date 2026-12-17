@@ -65,6 +65,12 @@ public static class ReleaseNoteCatalog
             "The folders are searched last and in the order listed, so nothing in them replaces a library the build provides. A preview's diagnostics name every library it took from one.",
             "An open preview follows a change to the list. The debugger does not use these folders: it reads PDB files from beside each assembly.",
         ]),
+        new("Unreleased", "XAML Hot Reload",
+        [
+            "While an app started with Run or Debug with XAML inspection is running, saving a XAML file, or pausing for a moment while typing, sets the property values you changed on every running element built from it: margins, brushes, text, Grid.Row and the like.",
+            "Live XAML shows what each edit did. Added or removed elements, bindings, resource references, event handlers, styles and templates need a restart, and Restart app closes the app and launches it again with inspection.",
+            "It is on by default; turn it off with Debug > XAML Hot Reload or on the Debugging settings page.",
+        ]),
         new("Unreleased", "Choose instead of typing",
         [
             "In the designer and in Live XAML, a property whose values are known, such as an enumeration, a bool, a colour, a brush or a font weight, is edited in a dropdown that lists them; colours show a swatch. Typing anything else, such as a binding or a resource, still works.",
