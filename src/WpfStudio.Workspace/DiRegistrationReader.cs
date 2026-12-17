@@ -261,7 +261,7 @@ internal sealed partial class DiRegistrationReader(Project project, SemanticMode
     {
         var inner = Unwrap(value);
         var text = Snippet(inner.Syntax);
-        if (inner is IFieldReferenceOperation { Field: { Name: "AnyKey", ContainingType.Name: "KeyedService" } }) return new(text, null, Any: true);
+        if (inner is IMemberReferenceOperation { Member: { Name: "AnyKey", ContainingType.Name: "KeyedService" } }) return new(text, null, Any: true);
         if (!inner.ConstantValue.HasValue) return new(text, null);
         return new(text, KeyIdentity(inner.Type, inner.ConstantValue.Value));
     }
