@@ -140,6 +140,7 @@ public sealed partial class ShellViewModel
         yield return Command("Code", "Organize usings", RefactorCommand, "OrganizeUsings", detail: "Preview import changes");
         yield return Command("Code", "Use var", RefactorCommand, "UseVar");
         yield return Command("Code", "Use explicit type", RefactorCommand, "UseExplicitType");
+        yield return Command("Code", "Move string to resource…", MoveToResourceCommand, icon: "Globe", detail: "Put the string at the caret in a .resx and use the generated property");
         yield return Command("WPF", "New WPF item…", NewWpfItemCommand, shortcut: "Ctrl+Shift+N", icon: "NewFile", detail: "View + view model, control, dictionary or converter");
         yield return Command("WPF", "Switch view ⇄ view model", SwitchRelatedCommand, shortcut: "F7", icon: "Swap");
         yield return Command("WPF", "Insert observable property…", InsertPropertyCommand, icon: "Plus");

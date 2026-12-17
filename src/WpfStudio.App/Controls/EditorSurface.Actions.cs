@@ -28,9 +28,16 @@ public sealed partial class EditorSurface
         catch (Exception ex) { vm.LanguageStatus = ex.Message; }
         if (!ReferenceEquals(_quickActions, menu) || !menu.IsOpen || vm != ViewModel) return;
         menu.Items.Clear();
+        // A string at the caret can move to a .resx whatever the language worker offers.
+        if (vm.CanMoveStringAt(CaretOffset))
+        {
+            menu.Items.Add(new MenuItem { Header = new TextBlock { Text = "Move to resource…" }, Command = vm.MoveToResourceCommand, ToolTip = "Put this string in a .resx and use the generated property" });
+            if (vm.CodeActions.Count != 0) menu.Items.Add(new Separator());
+        }
         if (vm.CodeActions.Count == 0)
         {
-            menu.Items.Add(new MenuItem { Header = new TextBlock { Text = vm.LanguageStatus is { Length: > 0 } status ? status : "No quick actions here" }, IsEnabled = false });
+            if (menu.Items.Count == 0) menu.Items.Add(new MenuItem { Header = new TextBlock { Text = vm.LanguageStatus is { Length: > 0 } status ? status : "No quick actions here" }, IsEnabled = false });
+            else if (menu.Items[0] is MenuItem only) only.Focus();
             return;
         }
         bool? fixes = null;
