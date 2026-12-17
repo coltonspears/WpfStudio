@@ -16,8 +16,8 @@ public sealed class BuildInsightHistoryTests : IDisposable
 
     private string Workspace => Path.Combine(_root, "My Solution", "Shop.sln");
 
-    private BuildInsightReport At(int minute, double total, string scope = "Shop.sln", string operation = "Build", bool hasTimings = true) =>
-        Report(total, [Project("App", total / 2)], [("CoreCompile", total / 4)], started: Start.AddMinutes(minute), scope: scope, operation: operation, hasTimings: hasTimings) with { Workspace = Workspace };
+    private BuildInsightReport At(int minute, double total, string scope = "Shop.sln", string operation = "Build", bool hasTimings = true, string? scopeKey = "all") =>
+        Report(total, [Project("App", total / 2)], [("CoreCompile", total / 4)], started: Start.AddMinutes(minute), scope: scope, operation: operation, hasTimings: hasTimings, scopeKey: scopeKey) with { Workspace = Workspace };
 
     [Fact]
     public async Task RunsAreKeptNewestFirstAndOnlyTheLastTwenty()
@@ -60,6 +60,55 @@ public sealed class BuildInsightHistoryTests : IDisposable
 
         Assert.Equal(Start.AddMinutes(5), BuildInsightHistory.PreviousOf(runs, current)?.StartedAt);
         Assert.Null(BuildInsightHistory.PreviousOf([current], current));
+    }
+
+    [Fact]
+    public void TheScopeKeyNamesTheSetOfLoadedProjectsWhateverTheirOrder()
+    {
+        var folder = Path.GetDirectoryName(Workspace)!;
+        string In(params string[] parts) => Path.Combine([folder, .. parts]);
+        var key = BuildInsightScopeKey.For(Workspace, [In("App", "App.csproj"), In("Lib", "Lib.csproj"), In("Tools", "Tools.csproj")]);
+
+        Assert.Equal(key, BuildInsightScopeKey.For(Workspace, [In("Tools", "Tools.csproj"), In("App", "App.csproj"), In("Lib", "Lib.csproj"), In("App", "App.csproj")]));
+        Assert.Equal(key, BuildInsightScopeKey.For(Workspace, [In("TOOLS", "Tools.csproj"), In("App", "APP.csproj"), In("lib", "lib.csproj")]));
+        // As many projects, but another one of them.
+        Assert.NotEqual(key, BuildInsightScopeKey.For(Workspace, [In("App", "App.csproj"), In("Lib", "Lib.csproj"), In("Tests", "Tests.csproj")]));
+        Assert.NotEqual(key, BuildInsightScopeKey.For(Workspace, [In("App", "App.csproj"), In("Lib", "Lib.csproj")]));
+        // Relative to the workspace: the same solution in another folder has the same key, and the key holds no path.
+        Assert.Equal(key, BuildInsightScopeKey.For(Path.Combine(_root, "Copy", "Shop.sln"), [Path.Combine(_root, "Copy", "Lib", "Lib.csproj"), Path.Combine(_root, "Copy", "App", "App.csproj"), Path.Combine(_root, "Copy", "Tools", "Tools.csproj")]));
+        Assert.Matches("^[0-9a-f]{16}$", key);
+    }
+
+    [Fact]
+    public void ARunThatLoadedOtherProjectsOrHasNoScopeKeyIsNotThePreviousOne()
+    {
+        var current = At(10, 12, scope: "Shop.sln (2 of 3 projects loaded)", scopeKey: "app-and-lib");
+        BuildInsightReport[] runs = [current, At(9, 50, scope: "Shop.sln (2 of 3 projects loaded)", scopeKey: "app-and-tools"), At(8, 40, scope: "Shop.sln (2 of 3 projects loaded)", scopeKey: null),
+            At(7, 11, scope: "Shop.sln (2 of 3 projects loaded)", scopeKey: "app-and-lib")];
+
+        Assert.Equal(Start.AddMinutes(7), BuildInsightHistory.PreviousOf(runs, current)?.StartedAt);
+        Assert.Null(BuildInsightHistory.PreviousOf([current, runs[1], runs[2]], current));
+        // A run read from a history written before there were keys is compared with nothing either.
+        Assert.Null(BuildInsightHistory.PreviousOf(runs, current with { ScopeKey = null }));
+        // The reader passes the run's key on to its report.
+        Assert.Equal("app-and-lib", BuildInsightLogReader.Read(BuildInsightLogReaderTests.Log("two-projects-first.txt"), BuildInsightLogReaderTests.Run() with { ScopeKey = "app-and-lib" }).ScopeKey);
+    }
+
+    [Fact]
+    public async Task AHistoryWrittenBeforeScopeKeysStillReadsAndItsRunsAreNotCompared()
+    {
+        var history = new BuildInsightHistory(Path.Combine(_root, "data"));
+        await history.AddAsync(At(1, 10));
+        var file = history.FileFor(Workspace);
+        var json = await File.ReadAllTextAsync(file);
+        Assert.Contains("\"ScopeKey\":\"all\"", json, StringComparison.Ordinal);
+        await File.WriteAllTextAsync(file, json.Replace(",\"ScopeKey\":\"all\"", "", StringComparison.Ordinal));
+
+        var old = Assert.Single(await history.LoadAsync(Workspace));
+
+        Assert.Null(old.ScopeKey);
+        Assert.Equal(TimeSpan.FromSeconds(10), old.Total);
+        Assert.Null(BuildInsightHistory.PreviousOf([old], At(2, 11)));
     }
 
     [Fact]

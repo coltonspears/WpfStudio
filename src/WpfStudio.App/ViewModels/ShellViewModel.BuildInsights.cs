@@ -63,6 +63,7 @@ public sealed partial class ShellViewModel : IBuildInsightsHost
         // Read before the build: a model refresh after it may swap the workspace.
         var configuration = Configuration;
         var scope = BuildInsightScope(workspace);
+        var scopeKey = BuildInsightScopeKey.For(workspace.Path, workspace.Projects.Select(project => project.ProjectPath));
         var references = BuildInsightReferences(workspace);
         string text;
         bool cancelled;
@@ -79,12 +80,12 @@ public sealed partial class ShellViewModel : IBuildInsightsHost
             text = await ReadBuildInsightLogAsync(log);
         }
         finally { DeleteBuildInsightLog(log); }
-        var run = new BuildInsightRun(workspace.Path, scope, configuration, operation.ToString(), started, clock.Elapsed, cancelled, references);
+        var run = new BuildInsightRun(workspace.Path, scope, configuration, operation.ToString(), started, clock.Elapsed, cancelled, references, scopeKey);
         var report = await Task.Run(() => BuildInsightLogReader.Read(text, run), _lifetime.Token);
         await BuildInsights.ShowNewAsync(report);
     });
 
-    /// <summary>What a build of the workspace covers, as the comparison matches it: the workspace file, and how much of a solution is loaded.</summary>
+    /// <summary>What a build of the workspace covers, for people: the workspace file, and how much of a solution is loaded. Which projects are loaded is in the scope key.</summary>
     private static string BuildInsightScope(WorkspaceSnapshot workspace) =>
         Path.GetFileName(workspace.Path) + (workspace.SolutionProjects is { } all && LoadedProjects.Unloaded(workspace).Count > 0
             ? $" ({LoadedProjects.Describe(LoadedProjects.InSolution(workspace).Count, all.Count, "loaded")})" : "");

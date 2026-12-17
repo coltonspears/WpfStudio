@@ -11,10 +11,10 @@ public sealed class BuildInsightRulesTests
         new($"/src/{name}/{name}.csproj", TimeSpan.FromSeconds(seconds), 1, 0, 0, state, references);
 
     internal static BuildInsightReport Report(double total, BuildInsightProject[] projects, (string Name, double Seconds)[]? targets = null, double? restore = null,
-        BuildInsightOutcome outcome = BuildInsightOutcome.Succeeded, bool hasTimings = true, DateTimeOffset? started = null, string scope = "Shop.sln", string operation = "Build") =>
+        BuildInsightOutcome outcome = BuildInsightOutcome.Succeeded, bool hasTimings = true, DateTimeOffset? started = null, string scope = "Shop.sln", string operation = "Build", string? scopeKey = "all") =>
         new("/src/Shop.sln", scope, "Debug", operation, started ?? new DateTimeOffset(2026, 12, 17, 9, 0, 0, TimeSpan.Zero), TimeSpan.FromSeconds(total), outcome, hasTimings,
             restore is { } value ? TimeSpan.FromSeconds(value) : null, projects,
-            [.. (targets ?? []).Select(target => new BuildInsightTiming(target.Name, TimeSpan.FromSeconds(target.Seconds), 1)).OrderByDescending(target => target.Time)], [], 0, 0);
+            [.. (targets ?? []).Select(target => new BuildInsightTiming(target.Name, TimeSpan.FromSeconds(target.Seconds), 1)).OrderByDescending(target => target.Time)], [], 0, 0, scopeKey);
 
     private static BuildInsightFinding Only(BuildInsightReport report, string rule) => Assert.Single(BuildInsightRules.Evaluate(report, Invariant), finding => finding.Rule == rule);
 

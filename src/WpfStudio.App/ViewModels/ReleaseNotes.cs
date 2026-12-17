@@ -229,7 +229,7 @@ public static class ReleaseNoteCatalog
         [
             "Build > Build with timing report (and Rebuild with timing report) runs the usual build and then shows where its time went: each project with its time, share and state, and the slowest targets and tasks, with plain names for XAML markup compilation, the temporary assembly and reference resolution.",
             "A short list says what stands out in the numbers, such as one project taking more than half of the build or a restore longer than the rest, and nothing more.",
-            "The last 20 timed builds of a workspace are kept: the report compares with the previous one of the same scope, configuration and kind (build or rebuild), opens earlier ones from History, and copies as a text table or saves as CSV.",
+            "The last 20 timed builds of a workspace are kept: the report compares with the previous one of the same scope (the same loaded projects), configuration and kind (build or rebuild), opens earlier ones from History, and copies as a text table or saves as CSV.",
             "A normal Build is unchanged. A cancelled build shows what it saw until it stopped, without timings, which MSBuild writes only when a build ends.",
         ]),
         new("Unreleased", "Faster solution opening",

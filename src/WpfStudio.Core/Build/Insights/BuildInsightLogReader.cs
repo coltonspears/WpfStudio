@@ -65,7 +65,7 @@ public static partial class BuildInsightLogReader
             : summary is not null ? (body.Errors.Count > 0 ? BuildInsightOutcome.Failed : BuildInsightOutcome.Succeeded)
             : BuildInsightOutcome.Unfinished;
         return new BuildInsightReport(run.Workspace, run.Scope, run.Configuration, run.Operation, run.StartedAt, trailer.Elapsed ?? run.Measured,
-            outcome, summary is not null, restore, projects, targets, tasks, body.Warnings.Count, body.Errors.Count);
+            outcome, summary is not null, restore, projects, targets, tasks, body.Warnings.Count, body.Errors.Count, run.ScopeKey);
     }
 
     private static BuildInsightTiming[] Merge(IReadOnlyList<Row>? rows) => rows is null ? [] :

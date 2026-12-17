@@ -53,11 +53,14 @@ public sealed class BuildInsightHistory(string directory)
     }
 
     /// <summary>
-    /// The newest run with timings before <paramref name="current"/> with the same scope, configuration and operation, from
-    /// runs listed newest first. A cancelled run measured too little to compare with.
+    /// The newest run with timings before <paramref name="current"/> with the same scope, the same loaded projects
+    /// (<see cref="BuildInsightReport.ScopeKey"/>), configuration and operation, from runs listed newest first. A cancelled
+    /// run measured too little to compare with, and a run without a key may have loaded other projects.
     /// </summary>
     public static BuildInsightReport? PreviousOf(IReadOnlyList<BuildInsightReport> runs, BuildInsightReport current) =>
+        current.ScopeKey is null ? null :
         runs.FirstOrDefault(run => run.HasTimings && run.StartedAt < current.StartedAt && run.Scope == current.Scope
+            && string.Equals(run.ScopeKey, current.ScopeKey, StringComparison.Ordinal)
             && string.Equals(run.Configuration, current.Configuration, StringComparison.OrdinalIgnoreCase) && run.Operation == current.Operation);
 
     private static BuildInsightReport Trim(BuildInsightReport report) => report with

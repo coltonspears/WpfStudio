@@ -41,7 +41,9 @@ public sealed record BuildInsightProject(string Path, TimeSpan Time, int Calls, 
 
 /// <summary>
 /// What one timed build measured. <paramref name="Scope"/> and <paramref name="Configuration"/> say what was built, and
-/// with <paramref name="Operation"/> they decide which earlier run it is compared with. <paramref name="HasTimings"/> is
+/// with <paramref name="Operation"/> and <paramref name="ScopeKey"/> (which projects were loaded, see
+/// <see cref="BuildInsightScopeKey"/>) they decide which earlier run it is compared with; a run without a key (stored
+/// before there was one) is compared with none. <paramref name="HasTimings"/> is
 /// false when MSBuild wrote no performance summary (a cancelled or broken-off build): the projects and diagnostics seen
 /// until then are still listed, without times.
 /// </summary>
@@ -49,7 +51,7 @@ public sealed record BuildInsightReport(
     string Workspace, string Scope, string Configuration, string Operation, DateTimeOffset StartedAt, TimeSpan Total,
     BuildInsightOutcome Outcome, bool HasTimings, TimeSpan? Restore,
     IReadOnlyList<BuildInsightProject> Projects, IReadOnlyList<BuildInsightTiming> Targets, IReadOnlyList<BuildInsightTiming> Tasks,
-    int Warnings, int Errors)
+    int Warnings, int Errors, string? ScopeKey = null)
 {
     [JsonIgnore] public int BuiltCount => Projects.Count(project => project.State == BuildInsightProjectState.Built);
     [JsonIgnore] public int UpToDateCount => Projects.Count(project => project.State == BuildInsightProjectState.UpToDate);
@@ -64,10 +66,11 @@ public sealed record BuildInsightReport(
 /// <summary>
 /// What the IDE knows about a timed build besides its log: what was built, when, and how long it took by the clock.
 /// <paramref name="References"/> are the project references of each project file as the loaded workspace has them: at
-/// normal verbosity MSBuild does not log a project's calls into the projects it references.
+/// normal verbosity MSBuild does not log a project's calls into the projects it references. <paramref name="ScopeKey"/>
+/// identifies the loaded projects (<see cref="BuildInsightScopeKey"/>).
 /// </summary>
 public sealed record BuildInsightRun(string Workspace, string Scope, string Configuration, string Operation, DateTimeOffset StartedAt, TimeSpan Measured, bool Cancelled,
-    IReadOnlyDictionary<string, IReadOnlyList<string>>? References = null);
+    IReadOnlyDictionary<string, IReadOnlyList<string>>? References = null, string? ScopeKey = null);
 
 /// <summary>One plain statement about a build, with the number behind it and, where one is well established, one safe suggestion.</summary>
 public sealed record BuildInsightFinding(string Rule, string Text, string? Suggestion = null);
