@@ -47,6 +47,9 @@ public sealed class ResxEditingCoordinator : IResxTableHost
     private readonly IResxEditingHost _host;
     private readonly string _dataDirectory;
     private readonly List<EditorViewModel> _editors = [];
+    // The text each open neutral .resx had on disk when it was opened or last saved: the class generated from it is the one this
+    // editor may replace without asking, because it shows nobody changed the class by hand since.
+    private readonly Dictionary<string, Task<string?>> _savedResx = new(StringComparer.OrdinalIgnoreCase);
     private bool _openAsTable = true;
 
     public ResxEditingCoordinator(IResxEditingHost host, IMessenger messenger, string dataDirectory)
@@ -69,6 +72,9 @@ public sealed class ResxEditingCoordinator : IResxTableHost
     {
         editor.MoveToResourceHandler = MoveToResourceAsync;
         if (!editor.IsResx) return;
+        var state = editor.State;
+        if (ResxFamily.Split(state.Path).Culture.Length == 0 && !_savedResx.ContainsKey(state.Path))
+            _savedResx[state.Path] = state.IsDirty ? Task.Run(() => ReadDiskAsync(state.Path, _host.Lifetime)) : Task.FromResult<string?>(state.Content);
         editor.ResxTable = new ResxTableViewModel(this, editor.State.Path);
         editor.ShowsResxTable = _openAsTable;
         editor.ResxViewChosen = table => { SavePreference(table); UpdateActivity(); };
@@ -82,6 +88,7 @@ public sealed class ResxEditingCoordinator : IResxTableHost
         if (!_editors.Remove(editor)) return;
         editor.ResxTable?.Dispose();
         editor.ResxTable = null;
+        if (!_editors.Any(other => other.State.Path.Equals(editor.State.Path, StringComparison.OrdinalIgnoreCase))) _savedResx.Remove(editor.State.Path);
     }
 
     // A table reads its files only while it is the one on screen; every other one just notes that it is behind.
@@ -194,12 +201,20 @@ public sealed class ResxEditingCoordinator : IResxTableHost
     }
 
     /// <summary>
-    /// Rewrites the generated class of a saved neutral .resx, as Visual Studio's custom tool does and MSBuild does not. An
-    /// unchanged .resx writes nothing, so the file and Git stay quiet.
+    /// Brings the generated class of a saved neutral .resx up to date, as Visual Studio's custom tool does and MSBuild does not.
+    /// It is written without asking only when it is this editor's own untouched output or the project names the generator for
+    /// it; a class kept by hand or by another tool is shown for review, and a class with unsaved edits is left alone.
     /// </summary>
     public async Task RegenerateAsync(DocumentState neutral)
     {
         var text = neutral.Content;
+        string? previous = null;
+        if (_savedResx.TryGetValue(neutral.Path, out var saved))
+        {
+            try { previous = await saved; }
+            catch (Exception ex) when (ex is OperationCanceledException or IOException) { previous = null; }
+        }
+        _savedResx[neutral.Path] = Task.FromResult<string?>(text);
         var info = await DescribeClassAsync(neutral.Path, _host.Lifetime);
         if (!info.HasClass) return;
         if (ResxFile.TryParse(text, out var error) is not { } parsed)
@@ -208,21 +223,39 @@ public sealed class ResxEditingCoordinator : IResxTableHost
             return;
         }
         var directory = Path.GetDirectoryName(neutral.Path) ?? "";
-        var (generated, skipped) = await Task.Run(() =>
+        Func<string, string?> readFile = relative => ReadLinkedText(directory, relative);
+        var open = _host.DocumentStore.Find(info.DesignerPath);
+        var designerText = open?.Content ?? await ReadDiskAsync(info.DesignerPath, _host.Lifetime);
+        var (generated, skipped, decision) = await Task.Run(() =>
         {
-            var code = ResxClassGenerator.Generate(parsed.Entries, info.Options!, out var skips, relative => ReadLinkedText(directory, relative));
-            return (code, skips);
+            var code = ResxClassGenerator.Generate(parsed.Entries, info.Options!, out var skips, readFile);
+            return (code, skips, info.RegenerationOnSave(designerText, code, previous, readFile));
         });
-        foreach (var skip in skipped) _host.AppendOutput($"{info.DesignerName}: no property for {skip.Name}. {skip.Reason}");
-        if (_host.DocumentStore.Find(info.DesignerPath) is { } open)
+        if (decision == ResxRegeneration.Unchanged) return;
+        if (open is { IsDirty: true })
         {
-            if (open.Content == generated && !open.IsDirty) return;
+            _host.ReportStatus($"{info.DesignerName} has unsaved changes, so it was not updated from {neutral.Name}. Save or undo them, then save {neutral.Name} again.");
+            return;
+        }
+        foreach (var skip in skipped) _host.AppendOutput($"{info.DesignerName}: no property for {skip.Name}. {skip.Reason}");
+        if (decision == ResxRegeneration.Review)
+        {
+            var warning = $"{info.DesignerName} is not the class this editor generated from the saved {neutral.Name}, and the project names no generator for it: it may be kept by hand or by another tool. Accepting replaces all of it.";
+            if (await _host.ReviewAndApplyAsync($"Update {info.DesignerName}", [new(info.DesignerPath, designerText ?? "", generated, $"Regenerate from {neutral.Name}")], warning))
+                _host.ReportStatus($"Updated {info.DesignerName}. Save it to keep it.");
+            else _host.ReportStatus($"{info.DesignerName} was left as it is.");
+            return;
+        }
+        if (open is not null)
+        {
+            if (open.Content != designerText) { _host.ReportStatus($"{info.DesignerName} changed while it was generated; save {neutral.Name} again to update it."); return; }
             open.Content = generated;
             if (await _host.SaveDocumentAsync(open)) _host.ReportStatus($"Saved {neutral.Name} and updated {info.DesignerName}");
             return;
         }
-        if (await Task.Run(() => WriteIfChangedAsync(info.DesignerPath, generated, _host.Lifetime)))
+        if (await Task.Run(() => WriteIfUnchangedAsync(info.DesignerPath, designerText, generated, _host.Lifetime)))
             _host.ReportStatus($"Saved {neutral.Name} and updated {info.DesignerName}");
+        else _host.ReportStatus($"{info.DesignerName} changed on disk while it was generated; save {neutral.Name} again to update it.");
     }
 
     private static string? ReadLinkedText(string directory, string relative)
@@ -235,16 +268,20 @@ public sealed class ResxEditingCoordinator : IResxTableHost
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return null; }
     }
 
-    /// <summary>Writes the class in the file's own encoding (UTF-8 with a byte order mark for a new file, as Visual Studio writes it), unless it is already that text.</summary>
-    private static async Task<bool> WriteIfChangedAsync(string path, string text, CancellationToken token)
+    /// <summary>
+    /// Writes the class in the file's own encoding (UTF-8 with a byte order mark for a new file, as Visual Studio writes it), as
+    /// long as the file still holds <paramref name="expected"/> (null: no file), the text the decision to write was made on.
+    /// </summary>
+    private static async Task<bool> WriteIfUnchangedAsync(string path, string? expected, string text, CancellationToken token)
     {
         Encoding encoding = new UTF8Encoding(true);
         if (File.Exists(path))
         {
             var (current, existing) = TextEncoding.Decode(await File.ReadAllBytesAsync(path, token));
-            if (current == text) return false;
+            if (current != expected) return false;
             encoding = existing;
         }
+        else if (expected is not null) return false;
         var (bytes, _) = TextEncoding.Encode(text, encoding);
         await AtomicFile.WriteAsync(path, bytes, token);
         return true;

@@ -81,6 +81,25 @@ public sealed class ResxEditorTests
     });
 
     [Fact]
+    public Task SavingTheResxShowsAHandEditedClassForReviewAndKeepsItWhenDeclined() => ShellTestContext.OnUiThreadAsync(async test =>
+    {
+        var (resx, designer) = await CreateFixtureAsync(test);
+        var handEdited = (await File.ReadAllTextAsync(designer)).Replace("    }\r\n}", "        internal static string Greet(object name) => string.Format(Greeting, name);\r\n    }\r\n}");
+        await File.WriteAllTextAsync(designer, handEdited);
+        var table = await OpenTableAsync(test, resx);
+
+        Assert.True(await table.SetValueAsync("Greeting", "", "Welcome"));
+        await test.Shell.SaveCommand.ExecuteAsync(null);
+        await WaitUntilAsync(() => test.Shell.IsPreviewOpen, "the change review");
+        Assert.Equal(designer, Assert.Single(test.Shell.ChangeReview.Changes).Path);
+        test.Shell.ChangeReview.CancelCommand.Execute(null);
+
+        await Task.Delay(200);
+        Assert.Equal(handEdited, await File.ReadAllTextAsync(designer));
+        Assert.Null(test.Store.Find(designer));
+    });
+
+    [Fact]
     public Task MovingACSharpStringToAResourceAddsTheKeyAndUsesTheProperty() => ShellTestContext.OnUiThreadAsync(async test =>
     {
         var (resx, designer) = await CreateFixtureAsync(test);

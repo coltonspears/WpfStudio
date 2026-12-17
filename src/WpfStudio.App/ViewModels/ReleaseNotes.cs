@@ -105,7 +105,7 @@ public static class ReleaseNoteCatalog
         [
             "A .resx opens as a table with the neutral text, one column per language and the comment; Table and XML in the editor's bar switch between the table and the file's text. Filter the names and values, or show only the rows a language is missing.",
             "Table edits change the open files' text, so Undo, Save, Save all and autosave work as in the XML. Add, rename, duplicate and delete resources, and add a language with a list of cultures. Renaming can also rename the property in C#.",
-            "Saving a .resx regenerates its Designer.cs in Visual Studio's format, and a .resx without one can get a strongly typed class after you review the change.",
+            "Saving a .resx regenerates its Designer.cs in Visual Studio's format; a Designer.cs that was edited by hand or written by another tool is shown for review first, and a .resx without one can get a strongly typed class after you review the change.",
             "Refactor > Move to resource (or Ctrl+. in C#) moves the string at the caret to a .resx and uses its generated property, in C# and in XAML with x:Static.",
         ]),
         new("Unreleased", "Quieter typing",
