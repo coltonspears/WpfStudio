@@ -78,7 +78,7 @@
      <TextBlock DockPanel.Dock="Left" Text="Break at function" VerticalAlignment="Center" Margin="3,0,8,0"/>
      <Button DockPanel.Dock="Right" Content="Add" Command="{Binding AddFunctionBreakpointCommand}" AutomationProperties.Name="Add function breakpoint" ToolTip="Add a breakpoint on every method with this name"/>
      <!-- Suggests the solution's methods as a name is typed; any other name can still be added. Enter adds it. -->
-     <ComboBox x:Name="FunctionNameBox" IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding FunctionNameSuggestions}" Text="{Binding FunctionBreakpointName, UpdateSourceTrigger=PropertyChanged}"
+     <ComboBox x:Name="FunctionNameBox" IsEditable="True" ItemsSource="{Binding FunctionNameSuggestions}" Text="{Binding FunctionBreakpointName, UpdateSourceTrigger=PropertyChanged}"
                Margin="0,0,6,0" MaxDropDownHeight="260" PreviewKeyDown="FunctionNameKeyDown" AutomationProperties.Name="Function name"/>
     </DockPanel>
     <DockPanel DockPanel.Dock="Bottom" MaxHeight="130" Margin="0,6,0,0">

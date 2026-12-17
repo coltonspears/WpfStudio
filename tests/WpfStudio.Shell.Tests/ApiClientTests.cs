@@ -261,9 +261,15 @@ public sealed class ApiClientTests : IAsyncLifetime
         Assert.Equal(["ETag", "X-Trace"], row.TargetSuggestions);
         row.Subject = TestSubject.JsonValue;
         Assert.Equal(["$.id"], row.TargetSuggestions);
+        // A target that a newer response lacks stays in the list, so the dropdown does not clear it.
+        row.Target = "$.id";
+        checks.ShowTargets(new WpfStudio.Api.Testing.ResponseTargets([], ["$.name"]));
+        Assert.Equal(["$.id", "$.name"], row.TargetSuggestions);
+        Assert.Equal("$.id", row.Target);
         row.Subject = TestSubject.Status;
         Assert.Empty(row.TargetSuggestions);
         // Rows added later suggest the same.
+        checks.ShowTargets(new WpfStudio.Api.Testing.ResponseTargets(["ETag", "X-Trace"], ["$.id"]));
         checks.Add(new ResponseCapture { Source = CaptureSource.Header });
         Assert.Equal(["ETag", "X-Trace"], checks.Captures[0].ExpressionSuggestions);
     }

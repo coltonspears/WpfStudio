@@ -44,8 +44,8 @@ public sealed partial class EditorViewModel
     }
 
     /// <summary>
-    /// Makes every line break <paramref name="newLine"/> ("\r\n" or "\n") as one undo step. Saving keeps them: line breaks are
-    /// only converted on save by Code cleanup, when an <c>.editorconfig</c> sets <c>end_of_line</c>.
+    /// Makes every line break <paramref name="newLine"/> ("\r\n" or "\n") as one undo step. Saving keeps them: a save never
+    /// converts line breaks; only the Code cleanup command applies an <c>.editorconfig</c> <c>end_of_line</c>.
     /// </summary>
     [RelayCommand]
     private void ConvertLineEndings(string? newLine)

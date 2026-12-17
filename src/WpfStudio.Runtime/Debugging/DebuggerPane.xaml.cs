@@ -26,22 +26,20 @@ public partial class DebuggerPane : UserControl
     }
 
     /// <summary>
-    /// Shows the method names found for what is being typed, without taking the caret: opening an editable box selects its
-    /// text, which the next keystroke would replace, so the caret is put back at the end.
+    /// Shows the method names found for what is being typed, without taking the caret: opening an editable box selects all
+    /// its text, which the next keystroke would replace, so the caret and selection are put back as they were.
     /// </summary>
     private void DebuggerPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName != nameof(DebuggerViewModel.FunctionNameSuggestions) || !FunctionNameBox.IsKeyboardFocusWithin) return;
         var found = _observed?.FunctionNameSuggestions.Count > 0;
         if (FunctionNameBox.IsDropDownOpen == found) return;
+        if (FunctionNameBox.Template?.FindName("PART_EditableTextBox", FunctionNameBox) is not TextBox box) { FunctionNameBox.IsDropDownOpen = found; return; }
+        var (start, length) = (box.SelectionStart, box.SelectionLength);
         FunctionNameBox.IsDropDownOpen = found;
-        KeepCaretAtEnd();
-        _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, KeepCaretAtEnd);
-    }
-
-    private void KeepCaretAtEnd()
-    {
-        if (FunctionNameBox.Template?.FindName("PART_EditableTextBox", FunctionNameBox) is TextBox { IsKeyboardFocused: true } box) { box.SelectionLength = 0; box.CaretIndex = box.Text.Length; }
+        void Restore() { if (box.IsKeyboardFocused && start + length <= box.Text.Length) box.Select(start, length); }
+        Restore();
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, Restore);
     }
 
     /// <summary>Enter takes the highlighted suggestion while the list is open, and adds the breakpoint once it is closed.</summary>
