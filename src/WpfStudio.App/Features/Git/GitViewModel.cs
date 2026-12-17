@@ -10,7 +10,7 @@ namespace WpfStudio.App.Features.Git;
 
 public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOperationHost
 {
-    public const int ChangesTab = 0, HistoryTab = 1, OutputTab = 2;
+    public const int ChangesTab = 0, HistoryTab = 1, OutputTab = 5;
 
     private readonly GitService _service;
     private readonly IDesktopService _desktop;
@@ -196,7 +196,7 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
     private Task SwitchBranchAsync(CancellationToken cancel)
     {
         IsBranchPickerOpen = false;
-        return MutateAsync("Switch branch", token => _service.SwitchBranchAsync(RepositoryRoot!, SelectedBranch!, cancellationToken: token), cancel, save: true, changesWorkspaceFiles: true);
+        return MutateOfferingStashAsync("Switch branch", token => _service.SwitchBranchAsync(RepositoryRoot!, SelectedBranch!, cancellationToken: token), cancel, save: true, changesWorkspaceFiles: true);
     }
 
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanCreateBranch))]

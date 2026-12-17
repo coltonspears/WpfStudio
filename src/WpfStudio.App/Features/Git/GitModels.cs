@@ -38,7 +38,34 @@ public sealed record GitSnapshot(string? Root, string Branch, string? Upstream, 
     WpfStudio.Core.Git.GitRemote? Remote = null, GitOperation Operation = GitOperation.None, string? RemoteName = null, int Ahead = 0, int Behind = 0)
 {
     public static GitSnapshot Unavailable(string message) => new(null, "No repository", null, "", [], [], [], message);
+    /// <summary>Branches, tags, stashes and the remembered Pull mode, for the Branches and Stashes tabs.</summary>
+    public GitDailyState Daily { get; init; } = GitDailyState.Empty;
 }
+
+/// <param name="Refs">Local and remote branches and tags, newest commit first.</param>
+/// <param name="PullMode">How Pull integrates, as last chosen in WpfStudio for this repository.</param>
+public sealed record GitDailyState(IReadOnlyList<GitRefInfo> Refs, IReadOnlyList<GitStash> Stashes, GitPullMode PullMode)
+{
+    public static GitDailyState Empty { get; } = new([], [], GitPullMode.FastForwardOnly);
+}
+
+/// <summary>The working tree has changes that a switch, pull or history action would have to overwrite or carry along.</summary>
+public sealed class GitLocalChangesException() : InvalidOperationException(
+    "You have uncommitted changes. Commit them, or choose Stash and retry to put them aside first. WpfStudio keeps all working files intact.") { }
+
+/// <summary>The last commit, for amending and undoing it.</summary>
+/// <param name="PushedTo">A remote branch that already has this commit; null when it is only local.</param>
+/// <param name="Files">What the commit holds now, relative to its parent: added, modified, deleted paths.</param>
+public sealed record GitLastCommit(string Id, string Message, string? PushedTo, bool HasParent, IReadOnlyList<GitCommitFile> Files)
+{
+    public string Subject => Message.Split('\n', 2)[0].TrimEnd('\r');
+    public bool IsPushed => PushedTo is not null;
+}
+
+/// <summary>What moving the branch to another commit leaves behind, for Reset's confirmation.</summary>
+/// <param name="Commits">Commits on the branch after the target, newest first, as "abc1234 Subject".</param>
+/// <param name="ChangedFiles">Files with uncommitted changes (a hard reset discards them).</param>
+public sealed record GitResetImpact(IReadOnlyList<string> Commits, IReadOnlyList<string> ChangedFiles, string? PushedTo);
 
 /// <summary>A multi-step Git operation that stopped for conflicts and must be continued or aborted.</summary>
 public enum GitOperation { None, Merge, Rebase, CherryPick, Revert }

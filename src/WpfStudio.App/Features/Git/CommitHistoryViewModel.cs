@@ -35,17 +35,17 @@ public sealed partial class CommitHistoryViewModel(GitService service, IGitOpera
 
     public bool IsHistoryFiltered => HistoryFilter.Trim().Length > 0;
     public bool HistoryFilterHasNoMatches => IsHistoryFiltered && VisibleHistory.Count == 0 && History.Count > 0;
-    public string HistoryHeading => IsHistoryFiltered
+    public string HistoryHeading => SearchHeading ?? (IsHistoryFiltered
         ? $"{VisibleHistory.Count} of {History.Count} loaded commits match"
-        : $"{History.Count}{(HasMoreHistory ? "+" : "")} commit{(History.Count == 1 ? "" : "s")} on {host.Branch}";
+        : $"{History.Count}{(HasMoreHistory ? "+" : "")} commit{(History.Count == 1 ? "" : "s")} on {host.Branch}");
     /// <summary>How many commits a refresh should keep: as many as the reader has paged in.</summary>
     internal int RefreshLimit => Math.Max(PageSize, History.Count);
 
-    partial void OnHistoryFilterChanged(string value) => ApplyHistoryFilter();
+    partial void OnHistoryFilterChanged(string value) { ResetSearch(); SearchHistoryCommand.NotifyCanExecuteChanged(); }
     partial void OnSelectedCommitChanged(GitCommit? value) { if (!_quietSelection) LoadCommit(value).Forget(); }
     partial void OnSelectedCommitFileChanged(GitCommitFile? value) { if (!_quietSelection) LoadCommitFile(value).Forget(); }
 
-    private bool CanLoadMoreHistory() => host.CanOperate && HasMoreHistory;
+    private bool CanLoadMoreHistory() => host.CanOperate && HasMoreHistory && _searchResults is null;
     private bool CanOpenCommitFile(GitCommitFile? file) => host.RepositoryRoot is not null && file is not null && file.Status != 'D';
     private bool CanOpenCommitOnRemote() => host.Remote is not null && CommitDetails is not null;
 
@@ -112,6 +112,7 @@ public sealed partial class CommitHistoryViewModel(GitService service, IGitOpera
         Quietly(() =>
         {
             History.Clear();
+            _searchResults = null;
             VisibleHistory.Clear();
             SelectedCommit = null;
         });
@@ -242,14 +243,15 @@ public sealed partial class CommitHistoryViewModel(GitService service, IGitOpera
     /// <summary>Keeps the visible list in history order while changing it in place, so the selection survives filtering.</summary>
     private void ApplyHistoryFilter()
     {
-        var filter = HistoryFilter.Trim();
+        // A search of all history shows its results as they are; the text filters only the loaded commits.
+        var filter = SearchKind == GitHistorySearchKind.Loaded ? HistoryFilter.Trim() : "";
         bool Matches(GitCommit commit) => filter.Length == 0
             || commit.Subject.Contains(filter, StringComparison.CurrentCultureIgnoreCase)
             || commit.Author.Contains(filter, StringComparison.CurrentCultureIgnoreCase)
             || commit.RefList.Any(reference => reference.Name.Contains(filter, StringComparison.OrdinalIgnoreCase))
             || commit.Id.StartsWith(filter, StringComparison.OrdinalIgnoreCase);
         var visible = 0;
-        foreach (var commit in History)
+        foreach (var commit in _searchResults ?? History)
         {
             if (!Matches(commit)) continue;
             var existing = -1;
