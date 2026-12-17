@@ -225,10 +225,14 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
     public async Task<bool> SaveDocumentAsync(EditorViewModel doc)
     {
         if (doc.IsReadOnly) { host.Status = "Generated source snapshots are read-only"; return !doc.State.IsDirty; }
+        // Preparing may switch the encoding to the .editorconfig charset; it only sticks once the file is written in it.
+        var encoding = doc.State.Encoding;
+        var written = false;
         try
         {
             var note = await host.PrepareSaveAsync(doc);
             await host.Store.SaveAsync(doc.State);
+            written = true;
             host.Messenger.Send(new DocumentSavedMessage(doc.State));
             host.XamlAnalysis.RequestKeepingResults();
             host.Status = doc.State.IsDirty ? "The document changed while saving. Save again to include the latest edits." : "Saved " + doc.State.Name + (note.Length == 0 ? "" : ". " + note);
@@ -238,12 +242,14 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         {
             if (!await host.Dialogs.ConfirmAsync("File changed outside WpfStudio", $"Overwrite the external changes to {doc.State.Name} with the editor content?")) return false;
             await host.Store.SaveAsync(doc.State, true);
+            written = true;
             host.Messenger.Send(new DocumentSavedMessage(doc.State));
             host.XamlAnalysis.RequestKeepingResults();
             if (doc.State.IsDirty) host.Status = "The document changed while saving. Save again to include the latest edits.";
             return !doc.State.IsDirty;
         }
         catch (Exception ex) { await host.Dialogs.ShowErrorAsync("Save failed", ex.Message); return false; }
+        finally { if (!written) doc.State.Encoding = encoding; }
     }
 
     public async Task<bool> SaveAllDocumentsAsync()

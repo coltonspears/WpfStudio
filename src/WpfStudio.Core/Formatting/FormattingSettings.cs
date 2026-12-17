@@ -11,7 +11,11 @@ public enum FormatOnSaveMode
     ChangedLines,
 }
 
-/// <summary>Format on save and the code cleanup profile. Defaults leave saving as it was before these existed.</summary>
+/// <summary>
+/// Format on save and the code cleanup profile. The defaults add no formatting to a save. Whitespace on save follows the
+/// <c>.editorconfig</c> and the editor's trim and final-newline settings, never inside literals or preserved content
+/// (see <see cref="WpfStudio.Core.Text.SaveWhitespace"/>), and a save converts no line breaks.
+/// </summary>
 public sealed record FormattingSettings
 {
     public FormatOnSaveMode FormatOnSave { get; init; } = FormatOnSaveMode.Off;

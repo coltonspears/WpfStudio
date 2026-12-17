@@ -8,7 +8,7 @@ namespace WpfStudio.Core.Tests;
 public sealed class FormatOnSaveTests
 {
     private static string Tidy(string text, bool trim = false, bool? finalNewline = null, string? eol = null) =>
-        WhitespaceCleanup.Apply(text, SaveWhitespace.Edits(text, new(trim, finalNewline, eol)));
+        WhitespaceCleanup.Apply(text, SaveWhitespace.Edits(text, new(trim, finalNewline, eol), TextProtection.Plain));
 
     [Theory]
     [InlineData("a  \r\nb\t\r\nc", "a\r\nb\r\nc")]
@@ -44,11 +44,11 @@ public sealed class FormatOnSaveTests
     [Fact]
     public void EachLineGivesAtMostOneEdit()
     {
-        var edits = SaveWhitespace.Edits("a \r\nb \r\n", new(true, true, "\n"));
+        var edits = SaveWhitespace.Edits("a \r\nb \r\n", new(true, true, "\n"), TextProtection.Plain);
         Assert.Equal(2, edits.Count);
         Assert.Equal(new TextReplacement(1, 3, "\n"), edits[0]);
-        Assert.Empty(SaveWhitespace.Edits("a\nb\n", new(true, true, "\n")));
-        Assert.Empty(SaveWhitespace.Edits("a \n", SaveWhitespaceRules.None));
+        Assert.Empty(SaveWhitespace.Edits("a\nb\n", new(true, true, "\n"), TextProtection.Plain));
+        Assert.Empty(SaveWhitespace.Edits("a \n", SaveWhitespaceRules.None, TextProtection.Plain));
     }
 
     [Theory]
@@ -163,5 +163,21 @@ public sealed class FormatOnSaveTests
         Assert.Equal("class C\r\n{\r\n  void M()\r\n  {\r\n    call(a,\r\n      b);\r\n  }\r\n    \r\n}", two);
         // Already in the target form: nothing to do.
         Assert.Empty(IndentationConversion.Edits(text, spaces4, spaces4));
+    }
+
+    [Fact]
+    public void FormatterEditsApplyOnlyToTheExactTextTheyWereComputedFrom()
+    {
+        const string text = "class C { }";
+        string path = Path.GetFullPath("C.cs");
+        TextEdit[] edits = [new(9, 1, "")];
+        string hash = WpfStudio.Core.Documents.DocumentStore.Hash(System.Text.Encoding.UTF8.GetBytes(text));
+        Assert.Equal(edits, FormattingResults.EditsFor(new([new(path, 3, edits, hash)], []), path, 3, text));
+        // Same document and version, but the worker read other text: its offsets must not be applied.
+        Assert.Null(FormattingResults.EditsFor(new([new(path, 3, edits, hash)], []), path, 3, text + " "));
+        Assert.Null(FormattingResults.EditsFor(new([new(path, 3, edits, null)], []), path, 3, text));
+        // Another version or document: nothing to apply.
+        Assert.Empty(FormattingResults.EditsFor(new([new(path, 2, edits, hash)], []), path, 3, text)!);
+        Assert.Empty(FormattingResults.EditsFor(new([new(Path.GetFullPath("D.cs"), 3, edits, hash)], []), path, 3, text)!);
     }
 }

@@ -4,30 +4,46 @@ namespace WpfStudio.Core.Text;
 /// What saving does to a file's whitespace. <paramref name="TrimTrailingWhitespace"/> removes spaces and tabs at line ends;
 /// <paramref name="FinalNewline"/> true adds a final line break, false removes the trailing ones, null leaves the end
 /// alone; <paramref name="LineEnding"/> ("\n", "\r\n" or "\r") rewrites every line break, null keeps them.
+/// <paramref name="NewLine"/> is the break a final line break uses in a text that has none yet.
 /// </summary>
-public sealed record SaveWhitespaceRules(bool TrimTrailingWhitespace, bool? FinalNewline, string? LineEnding)
+public sealed record SaveWhitespaceRules(bool TrimTrailingWhitespace, bool? FinalNewline, string? LineEnding, string? NewLine = null)
 {
     public static SaveWhitespaceRules None { get; } = new(false, null, null);
     public bool IsNone => !TrimTrailingWhitespace && FinalNewline is null && LineEnding is null;
+
+    /// <summary>What remains of these rules when the text's literals are unknown: at most a missing final line break.</summary>
+    public SaveWhitespaceRules Without(TextProtection protection) => protection.Spans is not null ? this
+        : new(false, protection.EndIsSafe && FinalNewline == true ? true : null, null, NewLine);
+
+    /// <summary>True when unknown literals stop these rules from doing something they ask for.</summary>
+    public bool IsLimitedBy(TextProtection protection) => protection.Spans is null && !Equals(Without(protection));
 }
 
 /// <summary>
 /// Save-time whitespace edits that follow an <c>.editorconfig</c> as well as the editor settings. Each line gives at most
 /// one edit, so the caret stays where it was on every line the edits do not touch, and the edits are one undo step.
+/// <para>
+/// The guarantee: nothing inside <see cref="ProtectedText.Verbatim"/> changes, no line break inside
+/// <see cref="ProtectedText.LineBreaks"/> changes, and trailing whitespace is removed only from lines whose end lies
+/// outside both. When the protected parts are unknown (<see cref="TextProtection.Spans"/> is null) no whitespace is
+/// trimmed and no line break rewritten; the file is left wrong by omission, never altered.
+/// </para>
 /// </summary>
 public static class SaveWhitespace
 {
-    public static IReadOnlyList<TextReplacement> Edits(string text, SaveWhitespaceRules rules)
+    public static IReadOnlyList<TextReplacement> Edits(string text, SaveWhitespaceRules rules, TextProtection protection)
     {
         var edits = new List<TextReplacement>();
+        rules = rules.Without(protection);
+        var spans = protection.Spans ?? ProtectedText.None;
         if (rules.IsNone || text.Length == 0) return edits;
         var lines = Lines(text);
-        var eol = rules.LineEnding ?? (text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : text.Contains('\n', StringComparison.Ordinal) ? "\n" : text.Contains('\r', StringComparison.Ordinal) ? "\r" : "\n");
+        var eol = rules.LineEnding ?? DominantLineEnding(text) ?? rules.NewLine ?? "\n";
         int Trimmed(Line line)
         {
             var end = line.ContentEnd;
             if (rules.TrimTrailingWhitespace) while (end > line.Start && text[end - 1] is ' ' or '\t') end--;
-            return end;
+            return end < line.ContentEnd && spans.IsVerbatim(end, line.ContentEnd) ? line.ContentEnd : end;
         }
         var last = lines.Count - 1;
         if (rules.FinalNewline == false)
@@ -36,10 +52,15 @@ public static class SaveWhitespace
             var kept = last;
             while (kept >= 0 && Trimmed(lines[kept]) == lines[kept].Start) kept--;
             if (kept < 0) return edits;
-            for (var i = 0; i < kept; i++) Add(edits, text, lines[i], Trimmed(lines[i]), rules.LineEnding);
             var end = Trimmed(lines[kept]);
-            if (end < text.Length) edits.Add(new(end, text.Length - end, ""));
-            return edits;
+            if (!spans.IsVerbatim(end, text.Length))
+            {
+                for (var i = 0; i < kept; i++) Add(edits, text, lines[i], Trimmed(lines[i]), rules.LineEnding, spans);
+                if (end < text.Length) edits.Add(new(end, text.Length - end, ""));
+                return edits;
+            }
+            // The end lies inside protected text, so it stays; the lines are tidied as usual.
+            rules = rules with { FinalNewline = null };
         }
         for (var i = 0; i < lines.Count; i++)
         {
@@ -53,15 +74,15 @@ public static class SaveWhitespace
                 if (end < line.ContentEnd || addBreak) edits.Add(new(end, line.ContentEnd - end, addBreak ? eol : ""));
                 continue;
             }
-            Add(edits, text, line, end, rules.LineEnding);
+            Add(edits, text, line, end, rules.LineEnding, spans);
         }
         return edits;
     }
 
-    private static void Add(List<TextReplacement> edits, string text, Line line, int trimmedEnd, string? lineEnding)
+    private static void Add(List<TextReplacement> edits, string text, Line line, int trimmedEnd, string? lineEnding, ProtectedText spans)
     {
         var breakText = text.AsSpan(line.ContentEnd, line.End - line.ContentEnd);
-        var rewrite = lineEnding is not null && line.HasBreak && !breakText.SequenceEqual(lineEnding);
+        var rewrite = lineEnding is not null && line.HasBreak && !breakText.SequenceEqual(lineEnding) && !spans.KeepsBreak(line.ContentEnd, line.End);
         if (rewrite) edits.Add(new(trimmedEnd, line.End - trimmedEnd, lineEnding!));
         else if (trimmedEnd < line.ContentEnd) edits.Add(new(trimmedEnd, line.ContentEnd - trimmedEnd, ""));
     }
