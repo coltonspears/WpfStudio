@@ -303,6 +303,7 @@
         <MenuItem Header="_Tools">
           <MenuItem Header="NuGet packages…" c:Ui.Icon="Package" Command="{Binding OpenPackagesCommand}" />
           <MenuItem Header="Git changes…" c:Ui.Icon="Git" Command="{Binding OpenGitCommand}" />
+          <MenuItem Header="Rebase commits…" c:Ui.Icon="Commit" Command="{Binding OpenRebasePlanCommand}" />
           <MenuItem Header="_DevOps" c:Ui.Icon="PullRequest">
             <MenuItem Header="Pull requests…" c:Ui.Icon="PullRequest" Command="{Binding OpenDevOpsTabCommand}" CommandParameter="0" />
             <MenuItem Header="{Binding Features.DevOps.WorkItemsTitle}" HeaderStringFormat="{}{0}…" c:Ui.Icon="WorkItem" Command="{Binding OpenDevOpsTabCommand}" CommandParameter="1" />
