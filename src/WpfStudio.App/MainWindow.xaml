@@ -177,6 +177,7 @@
     <resources:MoveToResourceOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding ResxEditing.MoveToResource}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
 
     <debugging:BreakpointSettingsOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding Breakpoints.Settings}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
+    <a11y:XamlAccessibilityOverlay xmlns:a11y="clr-namespace:WpfStudio.App.Features.Accessibility" Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding Accessibility}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
 
     <shell:ChangeReviewOverlay Grid.RowSpan="4" Panel.ZIndex="40" Visibility="{Binding IsPreviewOpen, Converter={StaticResource BooleanToVisibility}}" />
 

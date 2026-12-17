@@ -229,6 +229,8 @@ public sealed partial class WorkspaceEngine
         int totalCharacters = 0, diagnosticCount = 0;
         bool truncated = inventory.Length > maximumFiles;
         bool incomplete = !resources.Complete;
+        // The accessibility settings decide which findings are reported; a change to them is a new analysis of every file.
+        var accessibility = Xaml.XamlAccessibilityOptions.Current;
         foreach (var (project, path) in inventory.Take(maximumFiles))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -262,7 +264,7 @@ public sealed partial class WorkspaceEngine
                     : "Model source refresh is incomplete for this project or a referenced project; type diagnostics are withheld until it recovers."));
                 continue;
             }
-            var key = new BatchCacheKey(project.Id, path, hash, resources.Fingerprint(project));
+            var key = new BatchCacheKey(project.Id, path, hash, resources.Fingerprint(project) + "|" + accessibility.Stamp);
             BatchAnalysis? analysis;
             lock (_gate) analysis = _batchCache.Find(key);
             try
@@ -280,9 +282,11 @@ public sealed partial class WorkspaceEngine
                     // One extra diagnostic proves truncation; never cache an unbounded response.
                     var events = _xamlEvents.AnalyzeDetailed(path, read.Text, version ?? 0, compilation, 2001, cancellationToken);
                     var names = _xamlNames.AnalyzeDetailed(path, read.Text, version ?? 0, compilation, 2001, cancellationToken);
+                    var context = resources.Context(project, path);
                     var diagnostics = _xamlSchema.AnalyzeBounded(path, read.Text, version ?? 0, compilation, 2001, cancellationToken)
-                        .Concat(_xamlLanguage.AnalyzeBounded(path, read.Text, version ?? 0, compilation, 2001, cancellationToken, resources.Context(project, path)))
-                        .Concat(events.Diagnostics).Concat(names.Diagnostics).Concat(Xaml.XamlInspections.Analyze(path, read.Text, 2001, cancellationToken)).Distinct().Take(2001)
+                        .Concat(_xamlLanguage.AnalyzeBounded(path, read.Text, version ?? 0, compilation, 2001, cancellationToken, context))
+                        .Concat(events.Diagnostics).Concat(names.Diagnostics).Concat(Xaml.XamlInspections.Analyze(path, read.Text, 2001, cancellationToken,
+                            new(accessibility, compilation, context, cancellationToken))).Distinct().Take(2001)
                         .Select(diagnostic => diagnostic with { ProjectPath = project.FilePath, ProjectName = project.Name,
                             Message = diagnostic.Message.Length <= 2048 ? diagnostic.Message : diagnostic.Message[..2048] + "…" }).ToArray();
                     Xaml.XamlPageProjectionPage? page;

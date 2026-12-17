@@ -72,6 +72,7 @@ public sealed partial class ShellViewModel
         yield return Command("View", Explorer.NestRelatedFiles ? "Stop nesting related files in Solution Explorer" : "Nest related files in Solution Explorer", Explorer.ToggleNestingCommand, icon: "Tree", detail: "Code-behind under XAML, partial files under their main file");
         yield return Command("View", "Task List", ShowToolCommand, Workbenches.TaskList, icon: "Check", detail: "TODO, HACK and FIXME comments, and your own to-do items");
         yield return Command("View", "Refresh Task List", TaskList.RefreshCommand, icon: "Refresh");
+        foreach (var entry in AccessibilityCommands()) yield return entry;
         foreach (var entry in FileGroupCommands()) yield return entry;
         foreach (var entry in TaskCommands()) yield return entry;
         foreach (var entry in TestCommands()) yield return entry;
