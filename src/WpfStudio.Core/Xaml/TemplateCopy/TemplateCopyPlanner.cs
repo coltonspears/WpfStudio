@@ -193,7 +193,9 @@ public static class TemplateCopyPlanner
         else
         {
             bool dynamic = UsesDynamicReference(target, destinationKind);
-            string reference = "{" + (dynamic ? "DynamicResource " : "StaticResource ") + request.Key!.Trim() + "}";
+            // The extension is read in the element's default namespace; where that is not WPF's, it takes the element's own WPF prefix.
+            string extensionPrefix = TemplateCopyTarget.IsPresentationNamespace(element.Xml.GetDefaultNamespace().NamespaceName) || target.Prefix.Length == 0 ? "" : target.Prefix + ":";
+            string reference = "{" + extensionPrefix + (dynamic ? "DynamicResource " : "StaticResource ") + request.Key!.Trim() + "}";
             if (dynamic) notes.Add("An element cannot use its own resources through StaticResource, so the reference is a DynamicResource.");
             if (element.Attributes.FirstOrDefault(attribute => attribute.Name == property) is { } attribute)
             {

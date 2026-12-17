@@ -284,4 +284,21 @@ public sealed class TemplateCopyPlannerTests
         var broken = Plan(view, "<Button", TemplateCopyDestinationKind.File, file: new(Path.Combine(Folder, "Broken.xaml"), "<ResourceDictionary>", 0));
         Assert.Contains("Broken.xaml is not well-formed XAML", broken.Error);
     }
+
+    [Fact]
+    public void AControlWrittenWithAWpfPrefixUnderAnotherDefaultNamespaceGetsThePrefixOnItsReference()
+    {
+        string view = Lf("""
+            <p:Window xmlns:p="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns="urn:other">
+              <p:Button Content="OK" />
+            </p:Window>
+            """);
+        foreach (var (destination, extension) in new[] { (TemplateCopyDestinationKind.Root, "StaticResource"), (TemplateCopyDestinationKind.Element, "DynamicResource") })
+        {
+            var plan = Plan(view, "<p:Button", destination);
+            Assert.Null(plan.Error);
+            string after = Apply(view, Assert.Single(plan.Edits));
+            Assert.Contains($"<p:Button Content=\"OK\" Template=\"{{p:{extension} ButtonTemplate1}}\"", after);
+        }
+    }
 }
