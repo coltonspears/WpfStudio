@@ -44,8 +44,10 @@ public sealed partial class ShellViewModel : IAgentWorkspaceShell
     {
         RequireLanguageServiceForAgent();
         long current = OpenEditor(path) is { IsCSharp: true } editor ? editor.State.Version : 0;
-        if (current != version || _agentCodeActions is not { } listed || !IsPath(listed.Path, path) || listed.Version != version)
-            throw new InvalidOperationException($"{Path.GetFileName(path)} changed since code_actions listed this action, so it may no longer fit. Call code_actions again.");
+        if (current != version) throw new InvalidOperationException($"{Path.GetFileName(path)} changed since code_actions listed this action, so it may no longer fit. Call code_actions again.");
+        // Applying a change, or listing another place, ends what the last list offered.
+        if (_agentCodeActions is not { } listed || !IsPath(listed.Path, path) || listed.Version != version)
+            throw new InvalidOperationException($"The actions code_actions listed for {Path.GetFileName(path)} are no longer on offer: another place was asked about, or an action was applied since. Call code_actions again.");
         var action = listed.Actions.FirstOrDefault(entry => entry.Id == id)
             ?? throw new InvalidOperationException("code_actions did not list this id the last time it was called for this file. Call code_actions again and pass one of its ids.");
         WorkspaceEditResult result;
@@ -56,7 +58,6 @@ public sealed partial class ShellViewModel : IAgentWorkspaceShell
             var again = await _workspace.GetCodeActionsAsync(new(path, listed.Start, listed.Length, version), token);
             var same = again.Actions.FirstOrDefault(entry => entry.Title == action.Title && entry.Kind == action.Kind)
                 ?? throw new InvalidOperationException($"'{action.Title}' is no longer offered there. Call code_actions again.");
-            _agentCodeActions = listed with { Actions = again.Actions };
             result = await _workspace.ApplyCodeActionAsync(new(path, version, same.Id), token);
         }
         var targets = result.Documents.Where(document => document.Edits.Count > 0 || document.Create).ToArray();
@@ -111,8 +112,11 @@ public sealed partial class ShellViewModel : IAgentWorkspaceShell
             else if (e.PropertyName == nameof(Tests.Status) && ReferenceEquals(sender, Tests) && Tests.IsRunning) progress.Report(new(Tests.Status));
         }
         PropertyChanged += Narrate; Tests.PropertyChanged += Narrate;
-        try { return await Coverage.RunForAgentAsync(choices, token); }
+        StudioCoverageRun run;
+        try { run = await Coverage.RunForAgentAsync(choices, token); }
         finally { PropertyChanged -= Narrate; Tests.PropertyChanged -= Narrate; }
+        // The status bar says why nothing ran: the build failed, or the workspace was busy.
+        return run.Ran ? run : run with { Status = "No test was run: " + Status };
     }
 
     // ------------------------------------------------------------------ Find in workspace
