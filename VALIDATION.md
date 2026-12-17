@@ -195,6 +195,36 @@ Nothing here could be tried before CI, so the first runs were for finding out. R
 - **A lock recognized by where the thread blocks** is a deduction. Waiting for one of the runtime's own locks looks the same, and so may a wait method the compiler folded into its caller; the event says how it was recognized.
 - **A recording another tool made.** A whole-machine `.etl` from PerfView or `xperf` is read with the busiest .NET process chosen; none was opened.
 
+## Debugger parity with Visual Studio (2026-12-17)
+
+Run to cursor (Ctrl+F10), Restart debugging (Ctrl+Shift+F5), changing a local's or a watch's value while paused, an Immediate tab, exception settings by type with a fuller exception report, breakpoints on a function by name, Delete all breakpoints (Ctrl+Shift+F9), frame locations and thread ids in the call stack, DataTips that expand with Add to watch and Copy value, and Just My Code and step filtering in the Debug menu.
+
+**Where this was checked.** The change was written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`, with no Windows machine and no Wine. No WPF code ran: no window, pane, menu or DataTip was drawn, and no program was debugged with netcoredbg.
+
+| Check | Result |
+| --- | --- |
+| `src/WpfStudio.App`, Debug, after each commit | 0 warnings, 0 errors |
+| `tests/WpfStudio.Core.Tests` and `tests/WpfStudio.Runtime.Tests`, compiled | 0 warnings, 0 errors |
+| New Core cases, run on Linux | 66 of 66: `RunToCursorTests` 4, `DebugRequestsTests` 10 (each request is refused without its capability and sent with it, against a scripted adapter answering with netcoredbg's capabilities), `ImmediateWindowTests` 32 (parsing of expressions, assignments and compound assignments, history), `ExceptionBreakSettingsTests` 20 (the `setExceptionBreakpoints` arguments for each choice, with and without filter options, and type names) |
+| New Runtime cases | Compiled only, not run: Runtime tests need Windows. 5 in `DebuggerFlowTests` against the fake adapter's new `debug-parity` scenario (setVariable, the Immediate tab, Run to cursor's own breakpoint and its removal, function breakpoints and exception types sent before `configurationDone`, and an adapter without `supportsSetVariable` never asked to change a value) and 2 in `BreakpointStoreTests` (exception settings and function breakpoints saved and loaded) |
+
+No other suite was run. `WpfStudio.Shell.Tests` and `WpfStudio.App.Tests` were not changed; both compiled against the change with 0 warnings and 0 errors.
+
+**Checked by reading.** Every XAML binding and resource key the change adds (`DebuggerPane.xaml`, `ShellTitleBar.xaml`, `RunToolbar.xaml`, `MainWindow.xaml`, `EditorMenus.xaml`) against the view model members and the theme's brushes, styles and icons; the Debug menu's new items against the shell's commands; and that a capability absent from `initialize` leaves the earlier behaviour: values read-only with a tooltip, function breakpoints marked unsupported, exception settings reduced to the two filters.
+
+**What netcoredbg supports.** Read from `src/protocols/vscodeprotocol.cpp` and `src/debugger/evaluator.cpp` at tag 3.2.0-1092, the pinned version, which match `master`. It advertises `supportsSetVariable`, `supportsSetExpression`, `supportsFunctionBreakpoints`, `supportsConditionalBreakpoints`, `supportsExceptionInfoRequest`, `supportsExceptionFilterOptions` and the filters `all` and `user-unhandled`, but not `supportsExceptionOptions`. Filter options take a condition of type names separated by spaces or commas, and a leading `!` excludes them. `setVariable` and `setExpression` evaluate the new value as an expression. `evaluate` ignores its context. `exceptionInfo` details carry the full type name, message, stack and one inner exception at each level. It sends a `capabilities` event before answering `initialize`. It does not implement `gotoTargets`/`goto`, `restart`, `stepInTargets` or `dataBreakpoints`, so Set next statement and data breakpoints are not offered, and Restart stops and launches again. `attach` reads neither `justMyCode` nor `enableStepFiltering`.
+
+**Not validated**, and to be checked by hand on Windows with netcoredbg:
+
+- Any of these features in the running application: the pane, the menus, the toolbar button, the shortcuts and the editor's context menu.
+- Run to cursor against a real program, above all into a line in a file with no breakpoints yet, a line with no code, and a stop elsewhere first.
+- Restart's save, build and launch, and its refusal for an attached process.
+- Editing a value in the tree: focus, Enter, Escape, F2, losing focus, and a refused value.
+- Exception filter options with real type names, inner exceptions in the report, and an exception thrown before `configurationDone`.
+- Function breakpoints with a module prefix, with parameter types, and with a condition.
+- The DataTip tree in the hover card, its buttons, and Copy value through the clipboard service.
+- Keyboard and screen-reader access to the new controls, and both themes.
+
 ## Performance profiler and MCP server (2026-12-15)
 
 Two features were added together. The **performance profiler** records a modern .NET process over EventPipe, or starts one so that its startup is recorded, and shows a thread timeline, a flame graph, a call tree, hot spots, events with their stacks, automatic findings and a comparison of two recordings. The **MCP server** offers the IDE's own tools to coding agents over Streamable HTTP on the loopback interface: the trace tools, the memory profiler's, and the workspace's. It is off by default. See [performance profiler](docs/performance-profiler.md) and [MCP server](docs/mcp.md).
