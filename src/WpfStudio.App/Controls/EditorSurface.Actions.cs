@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using System.Windows.Input;
 using ICSharpCode.AvalonEdit.Snippets;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Core.Text;
@@ -9,7 +10,10 @@ namespace WpfStudio.App.Controls;
 public sealed partial class EditorSurface
 {
     private ContextMenu? _quickActions;
-    /// <summary>Ctrl+. in C#: a menu at the caret listing fixes first, then refactorings. Each opens the change review.</summary>
+    /// <summary>
+    /// Ctrl+. in C# and XAML: a menu at the caret listing fixes first, then refactorings. Each opens the change review;
+    /// a XAML refactoring that needs a key, attributes or a container asks for them first.
+    /// </summary>
     private async Task ShowQuickActionsAsync(EditorViewModel vm)
     {
         if (_quickActions is { } previous) previous.IsOpen = false;
@@ -28,18 +32,22 @@ public sealed partial class EditorSurface
         catch (Exception ex) { vm.LanguageStatus = ex.Message; }
         if (!ReferenceEquals(_quickActions, menu) || !menu.IsOpen || vm != ViewModel) return;
         menu.Items.Clear();
-        if (vm.CodeActions.Count == 0)
+        var entries = vm.IsXaml
+            ? vm.QuickFixes.Select(item => (Fix: true, item.Title, Command: (ICommand)item.ApplyCommand, Parameter: (object)item.Action))
+                .Concat(vm.XamlRefactorings.Select(item => (Fix: false, item.Title, Command: (ICommand)item.ApplyCommand, Parameter: (object)item)))
+            : vm.CodeActions.Select(item => (Fix: item.IsFix, item.Title, Command: (ICommand)item.ApplyCommand, Parameter: (object)item.Action));
+        bool? fixes = null;
+        foreach (var item in entries.ToArray())
+        {
+            if (fixes is not null && fixes != item.Fix) menu.Items.Add(new Separator());
+            fixes = item.Fix;
+            // A TextBlock header keeps underscores in titles from becoming access keys.
+            menu.Items.Add(new MenuItem { Header = new TextBlock { Text = item.Title }, Command = item.Command, CommandParameter = item.Parameter, ToolTip = item.Fix ? "Code fix" : "Refactoring" });
+        }
+        if (menu.Items.Count == 0)
         {
             menu.Items.Add(new MenuItem { Header = new TextBlock { Text = vm.LanguageStatus is { Length: > 0 } status ? status : "No quick actions here" }, IsEnabled = false });
             return;
-        }
-        bool? fixes = null;
-        foreach (var item in vm.CodeActions)
-        {
-            if (fixes is not null && fixes != item.IsFix) menu.Items.Add(new Separator());
-            fixes = item.IsFix;
-            // A TextBlock header keeps underscores in titles from becoming access keys.
-            menu.Items.Add(new MenuItem { Header = new TextBlock { Text = item.Title }, Command = item.ApplyCommand, CommandParameter = item.Action, ToolTip = item.IsFix ? "Code fix" : "Refactoring" });
         }
         if (menu.Items[0] is MenuItem first) first.Focus();
     }

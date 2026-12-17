@@ -7,14 +7,29 @@ using Kinds = WpfStudio.Contracts.XamlRefactoringKinds;
 
 namespace WpfStudio.Workspace.Xaml;
 
+/// <summary>The rule a new resource key follows. The refactoring form checks it as the key is typed; the worker checks it again.</summary>
+public static partial class XamlResourceKeys
+{
+    [GeneratedRegex(@"^[A-Za-z_][\w.\-]*$")]
+    private static partial Regex KeyPattern();
+
+    /// <summary>Why <paramref name="key"/> cannot name a new resource in the dictionary called <paramref name="label"/>, or null when it can.</summary>
+    public static string? Problem(string? key, string label, IReadOnlyCollection<string> keys)
+    {
+        if (string.IsNullOrWhiteSpace(key)) return "Type a key for the resource.";
+        key = key.Trim();
+        if (!KeyPattern().IsMatch(key)) return "A key starts with a letter and holds letters, digits, '_', '.' or '-'.";
+        if (keys.Contains(key, StringComparer.Ordinal)) return $"{label} already has a resource '{key}'.";
+        return null;
+    }
+}
+
 /// <summary>Where a resource can go, and extracting a value or an element to a resource.</summary>
 internal static partial class XamlRefactorings
 {
     private const string SystemNamespace = "clr-namespace:System;assembly=mscorlib";
     private static readonly string[] SystemNamespaces = [SystemNamespace, "clr-namespace:System;assembly=System.Runtime", "clr-namespace:System;assembly=netstandard"];
 
-    [GeneratedRegex(@"^[A-Za-z_][\w.\-]*$")]
-    private static partial Regex KeyPattern();
     [GeneratedRegex(@"(?<![\w/.:#])([A-Za-z_][\w\-]*):(?=[A-Za-z_])")]
     private static partial Regex PrefixReference();
     [GeneratedRegex(@"^(#([0-9A-Fa-f]{3,4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})|[A-Za-z]+|sc#[0-9.,\s]+)$")]
@@ -356,13 +371,7 @@ internal static partial class XamlRefactorings
         return key;
     }
 
-    private static string? ValidateKey(string? key, ResourceTarget target)
-    {
-        if (string.IsNullOrWhiteSpace(key)) return "Type a key for the resource.";
-        if (!KeyPattern().IsMatch(key)) return "A key starts with a letter and holds letters, digits, '_', '.' or '-'.";
-        if (target.Keys.Contains(key, StringComparer.Ordinal)) return $"{target.Label} already has a resource '{key}'.";
-        return null;
-    }
+    private static string? ValidateKey(string? key, ResourceTarget target) => XamlResourceKeys.Problem(key, target.Label, target.Keys);
 
     private static XamlResourceTarget Describe(ResourceTarget target, int otherUses, string? dynamicReason) =>
         new(target.Id, target.Label, target.Keys, otherUses, dynamicReason);

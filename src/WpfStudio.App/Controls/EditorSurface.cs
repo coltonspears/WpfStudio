@@ -262,9 +262,9 @@ public sealed partial class EditorSurface : TextEditor
         if (e.Key == Key.Space && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) { e.Handled = true; _signature.Trigger(); return; }
         if (e.Key == Key.Tab && Keyboard.Modifiers == ModifierKeys.None && (TryExpandSnippet() || (!_completion.IsWindowOpen && _lineSuggestion.TryAccept()))) e.Handled = true;
         else if (e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; _completion.Show(); }
-        else if (e.Key == Key.OemPeriod && Keyboard.Modifiers == ModifierKeys.Control && ViewModel is { IsCSharp: true } csharp)
+        else if (e.Key == Key.OemPeriod && Keyboard.Modifiers == ModifierKeys.Control && ViewModel is { } actions && (actions.IsCSharp || actions.IsXaml))
         {
-            e.Handled = true; ShowQuickActionsAsync(csharp).Forget(csharp.ReportFault);
+            e.Handled = true; ShowQuickActionsAsync(actions).Forget(actions.ReportFault);
         }
         else if (e.Key == Key.OemPeriod && Keyboard.Modifiers == ModifierKeys.Control && ContextMenu != null)
         {

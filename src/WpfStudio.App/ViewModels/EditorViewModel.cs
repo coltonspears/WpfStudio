@@ -519,7 +519,11 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
         long selectionRevision = QuickFixContextRevision;
         try
         {
-            var actions = await _workspace.GetXamlCodeActionsAsync(new(State.Path, State.Content, Math.Clamp(offset, 0, State.Content.Length), version, XamlProjectPath, resources.Overlays), token);
+            var document = new XamlCompletionRequest(State.Path, State.Content, Math.Clamp(offset, 0, State.Content.Length), version, XamlProjectPath, resources.Overlays);
+            var refactoringRequest = XamlRefactoringRequestAt(document, offset);
+            var refactorings = FetchXamlRefactoringsAsync(refactoringRequest, token);
+            var actions = await _workspace.GetXamlCodeActionsAsync(document, token);
+            var offers = await refactorings;
             await _dispatcher.InvokeAsync(() =>
             {
                 if (!IsCurrentAnalysis(version, revision, resources.Generation, token) || !_workspace.IsConnected || caret != State.CaretOffset || selectionRevision != QuickFixContextRevision) return;
@@ -527,6 +531,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
                 _quickFixResourceGeneration = resources.Generation;
                 foreach (var action in actions.Where(action => action.Edit.Version == version && action.Edit.Path.Equals(State.Path, StringComparison.OrdinalIgnoreCase)))
                     QuickFixes.Add(new(action, ApplyCodeActionCommand));
+                ShowXamlRefactorings(refactoringRequest, offers);
             }, token);
         }
         catch (OperationCanceledException) { }
@@ -603,6 +608,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
         _quickFixRequest?.Dispose();
         _quickFixRequest = null;
         QuickFixes.Clear();
+        XamlRefactorings.Clear();
         CodeActions.Clear();
         _codeActionsVersion = -1;
     }
