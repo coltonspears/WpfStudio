@@ -115,14 +115,22 @@ internal static class AffectedTests
                 SemanticModel? model = null;
                 foreach (var name in root.DescendantNodes().OfType<SimpleNameSyntax>())
                 {
-                    if (!names.Contains(name.Identifier.ValueText) || name.FirstAncestorOrSelf<BaseTypeDeclarationSyntax>() is not { } enclosing) continue;
+                    if (!names.Contains(name.Identifier.ValueText)) continue;
+                    var enclosing = name.FirstAncestorOrSelf<BaseTypeDeclarationSyntax>();
+                    // Outside every type, a name only matters in an alias: using Sut = Shop.Cart, global or not, in this file or another.
+                    var aliasing = enclosing is null ? name.FirstAncestorOrSelf<UsingDirectiveSyntax>() is { Alias: { } named } ? named.Name.Identifier.ValueText : null : null;
+                    if (enclosing is null && aliasing is null) continue;
                     model ??= await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
                     if (model is null) break;
                     var info = model.GetSymbolInfo(name, cancellationToken);
                     var symbol = info.Symbol ?? info.CandidateSymbols.FirstOrDefault();
                     if (symbol is IAliasSymbol alias) symbol = alias.Target;
+                    // A type made from a reached one, List<Cart> through an alias, reaches it too.
                     var target = symbol as INamedTypeSymbol ?? symbol?.ContainingType;
-                    if (target is null || !uses.Reached.Contains(Key(target)) || model.GetDeclaredSymbol(enclosing, cancellationToken) is not INamedTypeSymbol user) continue;
+                    if (target is null || !Reaches(target, uses.Reached)) continue;
+                    // Its uses are looked for from the next round on, wherever they are.
+                    if (aliasing is not null) { if (names.Add(aliasing)) more = true; continue; }
+                    if (model.GetDeclaredSymbol(enclosing!, cancellationToken) is not INamedTypeSymbol user) continue;
                     var key = Key(user);
                     // A test whose own declaration uses it is affected alone; anything else of the type affects all of its tests.
                     var member = name.Ancestors().OfType<MemberDeclarationSyntax>().FirstOrDefault(node => node.Parent == enclosing);
@@ -135,6 +143,14 @@ internal static class AffectedTests
         }
         return uses;
     }
+
+    private static bool Reaches(ITypeSymbol type, HashSet<string> reached, int depth = 0) => depth < 8 && type switch
+    {
+        INamedTypeSymbol named => reached.Contains(Key(named)) || named.TypeArguments.Any(argument => Reaches(argument, reached, depth + 1))
+            || named.ContainingType is { } outer && Reaches(outer, reached, depth + 1),
+        IArrayTypeSymbol array => Reaches(array.ElementType, reached, depth + 1),
+        _ => false
+    };
 
     private static void AddNames(INamedTypeSymbol type, HashSet<string> names)
     {
@@ -157,23 +173,28 @@ internal static class AffectedTests
     /// <summary>A type as the search knows it: by assembly and by the name test adapters write, which is also how a test names its class.</summary>
     private static string Key(INamedTypeSymbol type) => type.ContainingAssembly?.Name + "|" + TestMethods.FullName(type.OriginalDefinition);
 
-    /// <summary>The projects in whose folder the file is, the innermost ones. Build files above them count for every project below.</summary>
+    /// <summary>
+    /// The projects in whose folder the file is, the innermost ones. A build file (.props or .targets, Directory.Build.props and
+    /// Directory.Packages.props among them) counts as well for every project in its folder or below, since MSBuild imports such files upward.
+    /// </summary>
     private static string[] Owners(IReadOnlyList<Project> projects, string path)
     {
         var folders = projects.Select(project => project.FilePath!).Distinct(StringComparer.OrdinalIgnoreCase).Select(file => (File: file, Folder: Folder(file))).ToArray();
         var extension = Path.GetExtension(path);
+        var owners = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (folders.Where(project => path.StartsWith(project.Folder, StringComparison.OrdinalIgnoreCase)).ToArray() is { Length: > 0 } containing)
         {
             var innermost = containing.Max(project => project.Folder.Length);
-            var owners = containing.Where(project => project.Folder.Length == innermost).ToArray();
             // What a build writes is not a change to the source.
             var below = path[innermost..].Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
-            return below.Length > 1 && below[0] is var top && (top.Equals("bin", StringComparison.OrdinalIgnoreCase) || top.Equals("obj", StringComparison.OrdinalIgnoreCase)) ? []
-                : extension.Equals(".md", StringComparison.OrdinalIgnoreCase) ? [] : owners.Select(project => project.File).ToArray();
+            if (below.Length > 1 && below[0] is var top && (top.Equals("bin", StringComparison.OrdinalIgnoreCase) || top.Equals("obj", StringComparison.OrdinalIgnoreCase))
+                || extension.Equals(".md", StringComparison.OrdinalIgnoreCase)) return [];
+            owners.UnionWith(containing.Where(project => project.Folder.Length == innermost).Select(project => project.File));
         }
-        if (!(extension.Equals(".props", StringComparison.OrdinalIgnoreCase) || extension.Equals(".targets", StringComparison.OrdinalIgnoreCase))) return [];
-        var folder = Path.GetDirectoryName(path) is { } directory ? Folder(Path.Combine(directory, "x")) : "";
-        return folder.Length == 0 ? [] : folders.Where(project => project.Folder.StartsWith(folder, StringComparison.OrdinalIgnoreCase)).Select(project => project.File).ToArray();
+        if ((extension.Equals(".props", StringComparison.OrdinalIgnoreCase) || extension.Equals(".targets", StringComparison.OrdinalIgnoreCase))
+            && Path.GetDirectoryName(path) is { } directory && Folder(Path.Combine(directory, "x")) is { Length: > 0 } folder)
+            owners.UnionWith(folders.Where(project => project.Folder.StartsWith(folder, StringComparison.OrdinalIgnoreCase)).Select(project => project.File));
+        return [.. owners];
     }
 
     private static string Folder(string file) => Path.GetDirectoryName(file) is { Length: > 0 } directory ? directory.TrimEnd('/', '\\') + Path.DirectorySeparatorChar : "";

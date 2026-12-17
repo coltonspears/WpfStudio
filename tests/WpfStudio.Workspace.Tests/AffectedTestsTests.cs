@@ -20,7 +20,7 @@ public sealed class AffectedTestsTests
     private const string Cart = """
         using Shop.Core;
         namespace Shop;
-        public class Cart { public Money Total { get; } = new(0); public void Add(string item) { } }
+        public class Cart { public Money Total { get; } = new(0); public void Add(string item) { } public static string Describe() => ""; }
         public static class CartExtensions { public static string Fill(this string item) => item; }
         """;
     private const string Price = "namespace Shop;\npublic class Price { public decimal Value { get; set; } }\n";
@@ -88,16 +88,17 @@ public sealed class AffectedTestsTests
         }
 
         public Solution Solution => _workspace.CurrentSolution;
-        public string ProjectFile(string name) => Path.Combine(Root, name, name + ".csproj");
+        /// <summary>A name with a slash is a project in a folder below another's.</summary>
+        public string ProjectFile(string name) => Path.Combine(Root, name, Path.GetFileName(name) + ".csproj");
         public string File(string project, string name) => Path.Combine(Root, project, name);
 
-        private void Add(string name, string[] references, params (string Name, string Text)[] sources)
+        public void Add(string name, string[] references, params (string Name, string Text)[] sources)
         {
             var id = ProjectId.CreateNewId(name);
             _projects[name] = id;
             var documents = sources.Select(source => DocumentInfo.Create(DocumentId.CreateNewId(id), source.Name, filePath: File(name, source.Name),
                 loader: TextLoader.From(TextAndVersion.Create(SourceText.From(source.Text), VersionStamp.Create(), File(name, source.Name))))).ToArray();
-            _workspace.AddProject(ProjectInfo.Create(id, VersionStamp.Create(), name, name, LanguageNames.CSharp, filePath: ProjectFile(name),
+            _workspace.AddProject(ProjectInfo.Create(id, VersionStamp.Create(), Path.GetFileName(name), Path.GetFileName(name), LanguageNames.CSharp, filePath: ProjectFile(name),
                 compilationOptions: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable),
                 parseOptions: new CSharpParseOptions(LanguageVersion.Preview), documents: documents, metadataReferences: PlatformReferences,
                 projectReferences: references.Select(reference => new ProjectReference(_projects[reference]))));
@@ -107,7 +108,7 @@ public sealed class AffectedTestsTests
         public async Task<IReadOnlyList<TestMethodEntry>> TestsAsync()
         {
             var tests = new List<TestMethodEntry>();
-            var project = Solution.GetProject(_projects["Shop.Tests"])!;
+            foreach (var project in Solution.Projects)
             foreach (var document in project.Documents)
             {
                 var model = (await document.GetSemanticModelAsync())!;
@@ -119,6 +120,15 @@ public sealed class AffectedTestsTests
                 }
             }
             return tests;
+        }
+
+        /// <summary>Adds files to a project already there.</summary>
+        public void AddFiles(string name, params (string Name, string Text)[] sources)
+        {
+            var solution = Solution;
+            foreach (var source in sources)
+                solution = solution.GetProject(_projects[name])!.AddDocument(source.Name, SourceText.From(source.Text), filePath: File(name, source.Name)).Project.Solution;
+            Assert.True(_workspace.TryApplyChanges(solution));
         }
 
         public async Task<AffectedTestsResult> AffectedAsync(int budget, params string[] changed) =>
@@ -212,5 +222,52 @@ public sealed class AffectedTestsTests
         var usings = shop.AddDocument("Usings.cs", SourceText.From("global using System.Linq;\n"), filePath: fixture.File("Shop", "Usings.cs"));
         Assert.True(solution.Workspace.TryApplyChanges(usings.Project.Solution));
         Assert.Equal((await fixture.TestsAsync()).Count, (await fixture.AffectedAsync(fixture.File("Shop", "Usings.cs"))).Tests.Count);
+    }
+
+    [Fact]
+    public async Task UsesThroughAliasesAndUsingStaticCount()
+    {
+        using var fixture = new Fixture();
+        fixture.AddFiles("Shop.Tests",
+            ("GlobalAliases.cs", "global using GlobalCart = Shop.Cart;\nglobal using Carts = System.Collections.Generic.List<Shop.Cart>;\n"),
+            ("AliasTests.cs", """
+                using Xunit;
+                using Sut = Shop.Cart;
+                namespace Shop.Tests;
+                public class AliasTests
+                {
+                    [Fact] public void Local() => System.GC.KeepAlive(new Sut());
+                    [Fact] public void Global() => System.GC.KeepAlive(new GlobalCart());
+                    [Fact] public void Generic() => System.GC.KeepAlive(new Carts());
+                    [Fact] public void Untouched() { }
+                }
+                """),
+            ("StaticTests.cs", """
+                using Xunit;
+                using static Shop.Cart;
+                namespace Shop.Tests;
+                public class StaticTests
+                {
+                    [Fact] public void Describes() => System.GC.KeepAlive(Describe());
+                    [Fact] public void Untouched() { }
+                }
+                """));
+        Assert.Equal(["AliasTests.Generic", "AliasTests.Global", "AliasTests.Local", "CartTests.Adds", "ExtensionTests.Fills", "FillTests.FillsThroughTheExtension", "HelperTests.Builds", "StaticTests.Describes"],
+            Names(await fixture.AffectedAsync(fixture.File("Shop", "Cart.cs"))));
+        // Reached through Cart, which uses Money: the alias follows what its target reaches.
+        Assert.Contains("AliasTests.Local", Names(await fixture.AffectedAsync(fixture.File("Core", "Money.cs"))));
+    }
+
+    [Fact]
+    public async Task ABuildFileBesideAProjectCountsForTheProjectsBelowIt()
+    {
+        using var fixture = new Fixture();
+        // Other/Nested.Tests is below Other's folder and references nothing.
+        fixture.Add("Other/Nested.Tests", [], ("Framework.cs", Framework), ("NestedTests.cs", "using Xunit;\nnamespace Nested;\npublic class NestedTests { [Fact] public void Runs() { } }\n"));
+        foreach (var file in new[] { "Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props", "Common.targets" })
+            Assert.Equal(["Nested.NestedTests.Runs"], (await fixture.AffectedAsync(fixture.File("Other", file))).Tests.Select(test => test.ClassName + "." + test.Method));
+        // A build file in the nested project's own folder, or below it, is its own; what a build writes is not a change.
+        Assert.Single((await fixture.AffectedAsync(fixture.File("Other/Nested.Tests", "build/Local.props"))).Tests);
+        Assert.Empty((await fixture.AffectedAsync(fixture.File("Other", "obj/Other.csproj.nuget.g.props"))).Tests);
     }
 }
