@@ -393,55 +393,43 @@ public sealed partial class ShellViewModel : IAgentIdeShell
         string? error = NullIfEmpty(debugger.Error);
         if (!debugger.IsActive) return new(DebugRunState.NotRunning, debugger.Status, Error: error);
         if (!debugger.IsStopped) return new(DebugRunState.Running, debugger.Status, Error: error);
-        await SelectFrameForAgentAsync(frame, token);
+        // Read from the debugger itself: the pane's stack and locals fill in a moment after a stop or a frame selection.
+        var snapshot = await debugger.ReadStoppedStateAsync(frame, maxFrames, maxLocals, token);
         const string Paused = "Paused · ";
         string? reason = debugger.Status.StartsWith(Paused, StringComparison.Ordinal) ? debugger.Status[Paused.Length..] : null;
-        var frames = debugger.Frames.Take(maxFrames).Select((f, index) => new StudioFrame(index, f.Name, f.Path, f.Line)).ToArray();
-        var locals = debugger.Locals.Take(maxLocals).Select(Variable).ToArray();
-        return new(DebugRunState.Stopped, debugger.Status, reason, NullIfEmpty(debugger.ExceptionDetails), debugger.SelectedThread?.Id, debugger.SelectedThread?.Name,
-            frames, frame, locals, debugger.Locals.Count > maxLocals, error);
+        var frames = snapshot.Frames.Select((f, index) => new StudioFrame(index, f.Name, f.Path, f.Line)).ToArray();
+        var locals = snapshot.Locals.Select(Variable).ToArray();
+        return new(DebugRunState.Stopped, debugger.Status, reason, NullIfEmpty(debugger.ExceptionDetails), snapshot.ThreadId, debugger.Threads.FirstOrDefault(t => t.Id == snapshot.ThreadId)?.Name,
+            frames, frame, locals, snapshot.MoreLocals, error);
     }
 
-    /// <summary>Selects a frame of the stopped thread the way a click in the call stack does, and waits for its locals.</summary>
+    /// <summary>Selects a frame of the stopped thread the way a click in the call stack does, once the pane shows the stack of this stop.</summary>
     private async Task SelectFrameForAgentAsync(int frame, CancellationToken token)
     {
         var debugger = Debugger;
-        // The stack is read just after the stop, so it can still be on its way.
-        for (var clock = Stopwatch.StartNew(); debugger.Frames.Count == 0 && debugger.IsStopped && clock.Elapsed < TimeSpan.FromSeconds(3);) await Task.Delay(50, token);
-        if (frame == 0 && debugger.Frames.Count == 0) return;
-        if (frame >= debugger.Frames.Count) throw new InvalidOperationException($"The stack has {debugger.Frames.Count} frames; there is no frame {frame}.");
-        var wanted = debugger.Frames[frame];
-        if (Equals(debugger.SelectedFrame, wanted)) return;
-        bool refreshed = false;
-        void Changed(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => refreshed = true;
-        debugger.Locals.CollectionChanged += Changed;
-        try
+        var stack = (await debugger.ReadStoppedStateAsync(frame, frame + 1, 0, token)).Frames;
+        // The pane reads the stack a moment after the stop, so it can still show the one before.
+        for (var clock = Stopwatch.StartNew(); !debugger.Frames.Take(stack.Count).Select(f => f.Id).SequenceEqual(stack.Select(f => f.Id)) && clock.Elapsed < TimeSpan.FromSeconds(3);)
         {
-            debugger.SelectedFrame = wanted;
-            for (var clock = Stopwatch.StartNew(); !refreshed && clock.Elapsed < TimeSpan.FromSeconds(3);) await Task.Delay(50, token);
-            // The first change empties the list; the rows follow at once.
             await Task.Delay(50, token);
+            if (!debugger.IsStopped) throw new InvalidOperationException("The program ran on before the frame could be selected. debug_state says where it is.");
         }
-        finally { debugger.Locals.CollectionChanged -= Changed; }
+        if (frame >= debugger.Frames.Count || debugger.Frames[frame].Id != stack[frame].Id) throw new InvalidOperationException("The Debugger pane did not show the stack of this stop in time. Try again.");
+        if (!Equals(debugger.SelectedFrame, debugger.Frames[frame])) debugger.SelectedFrame = debugger.Frames[frame];
     }
 
     async Task<IReadOnlyList<StudioVariable>> IAgentIdeShell.DebugVariablesForAgentAsync(int reference, int start, int count, CancellationToken token)
     {
         if (!Debugger.IsStopped) throw new InvalidOperationException("The program is not stopped, so its variables cannot be read. debug_pause stops it.");
-        var variable = Find(Debugger.Locals, 0) ?? Find(Debugger.Watches, 0)
-            ?? throw new InvalidOperationException("That reference is no longer valid: the program has run since, or it is not one debug_state or debug_variables returned. Read debug_state again.");
-        // Opening the row is what reads its members, the same as in the Debugger pane.
-        variable.IsExpanded = true;
-        for (var clock = Stopwatch.StartNew(); IsPlaceholder(variable) && clock.Elapsed < TimeSpan.FromSeconds(5);) await Task.Delay(50, token);
-        if (IsPlaceholder(variable)) throw new InvalidOperationException("The debugger did not answer with the members in time. Try again.");
-        return [.. variable.Children.Skip(start).Take(count).Select(Variable)];
-
-        DebugVariableViewModel? Find(IEnumerable<DebugVariableViewModel> rows, int depth) => depth > 8 ? null
-            : rows.FirstOrDefault(row => row.Reference == reference) ?? rows.Select(row => Find(row.Children, depth + 1)).FirstOrDefault(found => found is not null);
-        static bool IsPlaceholder(DebugVariableViewModel row) => row.Children is [{ Reference: 0, Name: "Expand to load" }];
+        // Asked of the debugger by page: the pane's rows stop at 200 members, with a row that loads the next 200.
+        try { return [.. (await Debugger.ReadVariablesAsync(reference, start, count, token)).Select(Variable)]; }
+        catch (Exception ex) when (ex is not OperationCanceledException and not InvalidOperationException)
+        {
+            throw new InvalidOperationException($"The debugger could not read reference {reference}: {ex.Message} References are valid only until the program runs again; read debug_state again.");
+        }
     }
 
-    private static StudioVariable Variable(DebugVariableViewModel row) => new(row.Name, row.Value, row.Type, row.Reference);
+    private static StudioVariable Variable(DapVariable variable) => new(variable.Name, variable.Value, NullIfEmpty(variable.Type), variable.VariablesReference);
 
     IReadOnlyList<StudioBreakpoint> IAgentIdeShell.BreakpointsForAgent() => [.. Debugger.Breakpoints.Select(Breakpoint)];
 
