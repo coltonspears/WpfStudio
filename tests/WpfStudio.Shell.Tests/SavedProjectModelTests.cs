@@ -3,6 +3,7 @@ using WpfStudio.Workspace;
 
 namespace WpfStudio.Shell.Tests;
 
+[Collection(WorkspaceCacheFolder.Collection)]
 public sealed class SavedProjectModelTests
 {
     [Fact]
