@@ -9,7 +9,10 @@ public abstract record ImmediateCommand
     public sealed record Nothing : ImmediateCommand;
     /// <summary>An expression to evaluate and print.</summary>
     public sealed record Evaluate(string Expression) : ImmediateCommand;
-    /// <summary>An assignment. A compound one such as <c>x += 2</c> arrives as the target <c>x</c> and the value <c>x + (2)</c>.</summary>
+    /// <summary>
+    /// An assignment. A compound one such as <c>x += 2</c> arrives as the target <c>x</c> and the value <c>x + (2)</c>, but only
+    /// when the target is a name or member chain; one with a call or an index arrives as an <see cref="Evaluate"/> of the line.
+    /// </summary>
     public sealed record Assign(string Target, string Value) : ImmediateCommand;
 
     /// <summary>
@@ -29,14 +32,22 @@ public abstract record ImmediateCommand
         var value = text[end..].Trim();
         var compound = text[start..(end - 1)];
         if (target.Length == 0 || value.Length == 0) return new Evaluate(text);
-        return new Assign(target, compound.Length == 0 ? value : $"{target} {compound} ({value})");
+        if (compound.Length == 0) return new Assign(target, value);
+        // The rewrite reads the target in the value and assigns to it again, so a call or an index in it would run twice.
+        // Such a line goes to the adapter as written, which says what it makes of it.
+        return IsNameOrMemberChain(target) ? new Assign(target, $"{target} {compound} ({value})") : new Evaluate(text);
     }
+
+    /// <summary>A name, or names joined by dots, such as <c>order.Customer.Name</c>: no call, index or operator.</summary>
+    private static bool IsNameOrMemberChain(string text) =>
+        text.Split('.').All(part => part.Trim() is { Length: > 0 } name && (name[0] == '@' ? name[1..] : name) is { Length: > 0 } bare
+            && (char.IsLetter(bare[0]) || bare[0] == '_') && bare.All(c => char.IsLetterOrDigit(c) || c == '_'));
 
     /// <summary>True when evaluating the line can change the program's state, so shown values should be read again: an assignment, a call, an increment or a decrement.</summary>
     public static bool MayChangeState(string? line) => Parse(line) switch
     {
         Assign => true,
-        Evaluate evaluate => evaluate.Expression.Contains('(') || evaluate.Expression.Contains("++", StringComparison.Ordinal) || evaluate.Expression.Contains("--", StringComparison.Ordinal),
+        Evaluate evaluate => FindAssignment(evaluate.Expression) is not null || evaluate.Expression.Contains('(') || evaluate.Expression.Contains("++", StringComparison.Ordinal) || evaluate.Expression.Contains("--", StringComparison.Ordinal),
         _ => false
     };
 

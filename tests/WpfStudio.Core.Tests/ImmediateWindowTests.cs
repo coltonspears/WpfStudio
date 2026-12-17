@@ -27,9 +27,20 @@ public sealed class ImmediateWindowTests
     [InlineData("flags |= 4", "flags", "flags | (4)")]
     [InlineData("bits <<= 1", "bits", "bits << (1)")]
     [InlineData("bits >>= 1", "bits", "bits >> (1)")]
+    [InlineData("order . Total -= 5", "order . Total", "order . Total - (5)")]
+    [InlineData("@this.count *= 2", "@this.count", "@this.count * (2)")]
     [InlineData("path = @\"C:\\a\"\"b\"", "path", "@\"C:\\a\"\"b\"")]
     public void AssignmentsAreSplitIntoTargetAndValue(string line, string target, string value) =>
         Assert.Equal(new ImmediateCommand.Assign(target, value), ImmediateCommand.Parse(line));
+
+    // Rewritten, the target would be evaluated twice: once to read it and once to assign it.
+    [Theory]
+    [InlineData("GetObject().Count += 1")]
+    [InlineData("items[i++] += 1")]
+    [InlineData("items[0] += 1")]
+    [InlineData("Next().Value <<= 1")]
+    public void ACompoundAssignmentToATargetWithACallOrIndexIsEvaluatedAsTyped(string line) =>
+        Assert.Equal(new ImmediateCommand.Evaluate(line), ImmediateCommand.Parse(line));
 
     [Theory]
     [InlineData("")]
@@ -44,6 +55,7 @@ public sealed class ImmediateWindowTests
     [InlineData("list.Clear()", true)]
     [InlineData("i++", true)]
     [InlineData("--i", true)]
+    [InlineData("items[0] += 1", true)]
     [InlineData("order.Total", false)]
     [InlineData("a == b", false)]
     [InlineData("", false)]
