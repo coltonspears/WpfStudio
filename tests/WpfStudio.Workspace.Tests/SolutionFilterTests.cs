@@ -25,8 +25,11 @@ public sealed class SolutionFilterTests : IDisposable
     private static string Project(params string[] references) => "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup>"
         + string.Concat(references.Select(reference => $"<ProjectReference Include=\"{reference}\" />")) + "</ItemGroup></Project>";
 
-    /// <summary>App references Library, Library references Core, Tools stands alone. The solution lists them with backslashes, as Visual Studio does.</summary>
-    private string WriteSolution()
+    /// <summary>
+    /// App references Library, Library references Core, Tools stands alone. The solution lists them with backslashes, as Visual Studio does,
+    /// and then <paramref name="more"/>: lines of other projects.
+    /// </summary>
+    private string WriteSolution(params string[] more)
     {
         Write("src/App/App.csproj", Project(@"..\Library\Library.csproj"));
         Write("src/Library/Library.csproj", Project("../Core/Core.csproj"));
@@ -38,6 +41,7 @@ public sealed class SolutionFilterTests : IDisposable
             "Project(\"{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}\") = \"Library\", \"src\\Library\\Library.csproj\", \"{22222222-2222-2222-2222-222222222222}\"", "EndProject",
             "Project(\"{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}\") = \"Core\", \"src\\Core\\Core.csproj\", \"{33333333-3333-3333-3333-333333333333}\"", "EndProject",
             "Project(\"{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}\") = \"Tools\", \"tools\\Tools.csproj\", \"{44444444-4444-4444-4444-444444444444}\"", "EndProject",
+            string.Join("\r\n", more),
             "Global", "GlobalSection(SolutionConfigurationPlatforms) = preSolution", "  Debug|Any CPU = Debug|Any CPU", "  Shipping|x64 = Shipping|x64", "EndGlobalSection", "EndGlobal", ""));
     }
 
@@ -96,6 +100,74 @@ public sealed class SolutionFilterTests : IDisposable
         Assert.Contains("Gone.csproj", issue);
         Assert.Contains("Shop.sln does not contain", issue);
         Assert.Equal([App], ProjectDiscovery.RootsOf(layout, null));
+    }
+
+    /// <summary>The solution's projects in other languages, and a solution folder, which is not a project.</summary>
+    private static readonly string[] OtherProjects =
+    [
+        "Project(\"{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}\") = \"Native\", \"native\\Native.vcxproj\", \"{55555555-5555-5555-5555-555555555555}\"", "EndProject",
+        "Project(\"{00D1A9C2-B5F0-4AF3-8072-F6C62B433612}\") = \"Db\", \"db\\Db.sqlproj\", \"{66666666-6666-6666-6666-666666666666}\"", "EndProject",
+        "Project(\"{2150E333-8FDC-42A3-9474-1A3956D46DE8}\") = \"Solution Items\", \"Solution Items\", \"{77777777-7777-7777-7777-777777777777}\"", "EndProject",
+    ];
+
+    [Fact]
+    public void AProjectOfTheSolutionInAnotherLanguageIsNotReportedAsMissing()
+    {
+        WriteSolution(OtherProjects);
+        var filter = Write("Shop.slnf", "{ \"solution\": { \"path\": \"Shop.sln\", \"projects\": [ \"src\\\\App\\\\App.csproj\", \"native\\\\Native.vcxproj\", \"db/Db.sqlproj\", \"src\\\\Gone\\\\Gone.csproj\" ] } }");
+
+        var layout = ProjectDiscovery.ReadLayout(filter);
+
+        Assert.Equal([App], layout.Chosen);
+        Assert.Equal([App, Library, Core, Tools], layout.Projects.Select(project => project.Path));
+        Assert.Contains("Gone.csproj", Assert.Single(layout.Issues));
+    }
+
+    private static string[] Listed(string filterText)
+    {
+        using var json = JsonDocument.Parse(filterText);
+        return json.RootElement.GetProperty("solution").GetProperty("projects").EnumerateArray().Select(project => project.GetString()!).ToArray();
+    }
+
+    [Fact]
+    public void SavingOverAFilterChangesOnlyTheProjectsLoadedOrUnloadedSince()
+    {
+        WriteSolution(OtherProjects);
+        // Gone is not in the solution, Native and Db are not C#: none of them loads, and all of them stay.
+        var filter = Write("Work.slnf", "{ \"solution\": { \"path\": \"Shop.sln\", \"projects\": [ \"src\\\\App\\\\App.csproj\", \"native\\\\Native.vcxproj\", \"db/Db.sqlproj\", \"src\\\\Gone\\\\Gone.csproj\" ] } }");
+        string db = @"db\Db.sqlproj", native = @"native\Native.vcxproj", gone = @"src\Gone\Gone.csproj";
+
+        // Nothing changed: the same list. Library and Core load because App needs them, and are not added. Visual Studio sorts the list.
+        Assert.Equal([db, native, @"src\App\App.csproj", gone], Listed(ProjectDiscovery.UpdateSolutionFilter(filter, null, filter)));
+        // Tools loaded since: added.
+        Assert.Equal([db, native, @"src\App\App.csproj", gone, @"tools\Tools.csproj"], Listed(ProjectDiscovery.UpdateSolutionFilter(filter, [App, Tools], filter)));
+        // App unloaded since, Library kept: App goes, and Library, which only came with App, is listed for itself; Core comes with it.
+        Assert.Equal([db, native, gone, @"src\Library\Library.csproj"], Listed(ProjectDiscovery.UpdateSolutionFilter(filter, [Library], filter)));
+    }
+
+    [Fact]
+    public void ANewFilterKeepsEveryProjectThatWasNotUnloaded()
+    {
+        var solution = WriteSolution(OtherProjects);
+        var target = Path.Combine(_root, "filters", "Tools.slnf");
+
+        // From the solution: every project of it, less the C# projects that do not load. The solution folder is not a project.
+        var saved = ProjectDiscovery.UpdateSolutionFilter(solution, [Tools], target);
+        Assert.Equal([@"db\Db.sqlproj", @"native\Native.vcxproj", @"tools\Tools.csproj"], Listed(saved));
+        Assert.Equal([Tools], ProjectDiscovery.ReadLayout(Write("filters/Tools.slnf", saved)).Chosen);
+
+        // A file of that name that is a filter of another solution, or no filter, is replaced as a new one.
+        Write("Other.sln", "Microsoft Visual Studio Solution File, Format Version 12.00\r\n");
+        Write("filters/Tools.slnf", "{ \"solution\": { \"path\": \"..\\\\Other.sln\", \"projects\": [ \"Other\\\\Other.csproj\" ] } }");
+        Assert.Equal([@"db\Db.sqlproj", @"native\Native.vcxproj", @"tools\Tools.csproj"], Listed(ProjectDiscovery.UpdateSolutionFilter(solution, [Tools], target)));
+        Write("filters/Tools.slnf", "not json");
+        Assert.Equal([@"db\Db.sqlproj", @"native\Native.vcxproj", @"tools\Tools.csproj"], Listed(ProjectDiscovery.UpdateSolutionFilter(solution, [Tools], target)));
+
+        // From an open filter, saved elsewhere: its list, as it was changed.
+        var filter = Write("Work.slnf", "{ \"solution\": { \"path\": \"Shop.sln\", \"projects\": [ \"src\\\\Core\\\\Core.csproj\", \"native\\\\Native.vcxproj\" ] } }");
+        Assert.Equal([@"native\Native.vcxproj", @"src\Core\Core.csproj", @"tools\Tools.csproj"],
+            Listed(ProjectDiscovery.UpdateSolutionFilter(filter, [Core, Tools], Path.Combine(_root, "filters", "Work and tools.slnf"))));
+        Assert.Throws<ArgumentException>(() => ProjectDiscovery.UpdateSolutionFilter(App, null, target));
     }
 
     [Fact]

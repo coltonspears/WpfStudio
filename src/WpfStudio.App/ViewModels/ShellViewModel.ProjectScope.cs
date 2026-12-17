@@ -209,18 +209,23 @@ public sealed partial class ShellViewModel
     private Task LoadAllProjectsAsync() => GuardAsync(async () => { if (Workspace?.SolutionProjects is { Count: > 0 } all) await ApplyProjectChoiceAsync(all); });
 
     private bool CanSaveSolutionFilter() => CanChooseProjects;
-    /// <summary>Writes the loaded projects as a Visual Studio solution filter (.slnf), to share or to open directly.</summary>
+    /// <summary>
+    /// Writes the loaded projects as a Visual Studio solution filter (.slnf), to share or to open directly. Over a filter of the same
+    /// solution it changes only the C# projects loaded or unloaded since, and keeps the rest of its list. The open filter is not the
+    /// suggested file, so it is not replaced by accident.
+    /// </summary>
     [RelayCommand(CanExecute = nameof(CanSaveSolutionFilter))]
     private Task SaveSolutionFilterAsync() => GuardAsync(async () =>
     {
         if (Workspace is not { SolutionPath: { } solution } workspace) return;
-        var suggested = ProjectDiscovery.IsSolutionFilter(workspace.Path) ? workspace.Path : Path.ChangeExtension(solution, ".slnf");
+        var suggested = Path.ChangeExtension(solution, ".slnf");
+        if (string.Equals(Path.GetFullPath(suggested), Path.GetFullPath(workspace.Path), StringComparison.OrdinalIgnoreCase))
+            suggested = Path.Combine(Path.GetDirectoryName(solution)!, Path.GetFileNameWithoutExtension(solution) + " (loaded projects).slnf");
         if (await _files.SaveFileAsync("Save as solution filter", "Solution filters|*.slnf", suggested) is not { } target) return;
-        var loaded = LoadedProjects.InSolution(workspace).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var text = await Task.Run(() => ProjectDiscovery.CreateSolutionFilter(solution,
-            ProjectDiscovery.ReadLayout(solution).Projects.Where(project => loaded.Contains(project.Path)), Path.GetDirectoryName(Path.GetFullPath(target))), _lifetime.Token);
+        var chosen = ChosenProjects;
+        var text = await Task.Run(() => ProjectDiscovery.UpdateSolutionFilter(workspace.Path, chosen, target), _lifetime.Token);
         await WpfStudio.Core.IO.AtomicFile.WriteAsync(target, new UTF8Encoding(false).GetBytes(text), _lifetime.Token);
-        Status = $"Saved {Path.GetFileName(target)} with {loaded.Count} project{(loaded.Count == 1 ? "" : "s")}. Open it here or in Visual Studio to load only those.";
+        Status = $"Saved {Path.GetFileName(target)}. Open it here or in Visual Studio to load the same projects.";
     });
 }
 
