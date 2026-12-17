@@ -26,7 +26,9 @@ public sealed class MemoryProfilerClientTests
         {
             Assert.Equal("READY", await fixture.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(20)));
             var client = new MemoryProfilerClient(Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_PROFILING_HOST") ??
-                Path.Combine(root, "src", "WpfStudio.App", "bin", configuration, "net10.0-windows", "ProfilingHost", "WpfStudio.ProfilingHost.dll"));
+                Path.Combine(root, "src", "WpfStudio.App", "bin", configuration, "net10.0-windows", "ProfilingHost", "WpfStudio.ProfilingHost.dll"))
+                // This checks what the workers report, not how fast they start: the 32-bit one can be slow among many parallel tests.
+                { ConnectTimeout = TimeSpan.FromSeconds(60) };
             var processes = await client.GetProcessesAsync();
             Assert.Contains(processes, p => p.Id == fixture.Id);
             await using var session = await client.OpenAsync(new(ProcessId: fixture.Id, ProcessStartTimeUtcTicks: fixture.StartTime.ToUniversalTime().Ticks));

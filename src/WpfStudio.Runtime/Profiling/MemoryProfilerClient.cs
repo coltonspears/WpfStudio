@@ -11,10 +11,15 @@ namespace WpfStudio.Runtime.Profiling;
 public sealed class MemoryProfilerClient(string? hostPath = null) : IMemoryProfiler
 {
     private readonly ConcurrentDictionary<int, long> _ownedWorkers = new();
+    /// <summary>
+    /// How long a worker may take to start and connect before the capture fails. A test that starts workers alongside many
+    /// others raises it: there a 32-bit worker, often the machine's first 32-bit .NET process, can take longer to start.
+    /// </summary>
+    public TimeSpan ConnectTimeout { get; init; } = TimeSpan.FromSeconds(20);
     public async Task<IMemorySession> OpenAsync(HeapCaptureRequest request, CancellationToken cancellationToken = default)
     {
         var path = hostPath ?? Path.Combine(AppContext.BaseDirectory, "ProfilingHost", "WpfStudio.ProfilingHost.dll");
-        var session = await WorkerSession.StartAsync(path, null, _ownedWorkers, cancellationToken).ConfigureAwait(false);
+        var session = await WorkerSession.StartAsync(path, null, _ownedWorkers, ConnectTimeout, cancellationToken).ConfigureAwait(false);
         try
         {
             var architecture = await session.CallAsync(p => p.GetArchitectureAsync(request, cancellationToken), cancellationToken).ConfigureAwait(false);
@@ -23,8 +28,8 @@ public sealed class MemoryProfilerClient(string? hostPath = null) : IMemoryProfi
                 await session.DisposeAsync().ConfigureAwait(false);
                 var packaged = Path.Combine(Path.GetDirectoryName(path)!, "x86", "WpfStudio.ProfilingHost.exe");
                 var x86Dotnet = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "dotnet", "dotnet.exe");
-                if (File.Exists(packaged)) session = await WorkerSession.StartAsync(packaged, null, _ownedWorkers, cancellationToken).ConfigureAwait(false);
-                else if (File.Exists(x86Dotnet)) session = await WorkerSession.StartAsync(path, x86Dotnet, _ownedWorkers, cancellationToken).ConfigureAwait(false);
+                if (File.Exists(packaged)) session = await WorkerSession.StartAsync(packaged, null, _ownedWorkers, ConnectTimeout, cancellationToken).ConfigureAwait(false);
+                else if (File.Exists(x86Dotnet)) session = await WorkerSession.StartAsync(path, x86Dotnet, _ownedWorkers, ConnectTimeout, cancellationToken).ConfigureAwait(false);
                 else throw new InvalidOperationException("This is a 32-bit capture. Install the .NET 10 x86 runtime for the profiling worker, or use a portable build containing ProfilingHost/x86. The target's .NET Framework version does not need to change.");
             }
             else if (architecture != "X64") throw new PlatformNotSupportedException($"Memory analysis currently supports X64 and X86 captures; this capture is {architecture}.");
@@ -72,14 +77,14 @@ public sealed class MemoryProfilerClient(string? hostPath = null) : IMemoryProfi
         private WorkerSession(WorkerProcessHost worker, ConcurrentDictionary<int, long> owned, JsonRpc rpc, IMemoryProfilerRpc proxy)
         { _worker = worker; _owned = owned; _rpc = rpc; _proxy = proxy; }
 
-        internal static async Task<WorkerSession> StartAsync(string path, string? dotnetPath, ConcurrentDictionary<int, long> owned, CancellationToken token)
+        internal static async Task<WorkerSession> StartAsync(string path, string? dotnetPath, ConcurrentDictionary<int, long> owned, TimeSpan connectTimeout, CancellationToken token)
         {
             if (!File.Exists(path)) throw new FileNotFoundException("The profiling worker is missing. Build WpfStudio or reinstall the portable package.", path);
             // Prefer the apphost so a self-contained portable worker does not depend on dotnet on PATH.
             // An explicit x86 dotnet host must still launch the AnyCPU DLL in source builds.
             if (dotnetPath is null && path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) && File.Exists(Path.ChangeExtension(path, ".exe")))
                 path = Path.ChangeExtension(path, ".exe");
-            var worker = new WorkerProcessHost(new(path, "WpfStudio-Profiling-" + Guid.NewGuid().ToString("N"), TimeSpan.FromSeconds(20)) { DotNetPath = dotnetPath });
+            var worker = new WorkerProcessHost(new(path, "WpfStudio-Profiling-" + Guid.NewGuid().ToString("N"), connectTimeout) { DotNetPath = dotnetPath });
             worker.Start();
             try
             {

@@ -55,8 +55,12 @@ public sealed class TraceRecordingTests : IDisposable
             ?? throw new Xunit.Sdk.XunitException(method + " is not in the call tree:\n" + string.Join("\n", tree.Nodes.Select(n => new string(' ', n.Depth * 2) + n.Method + " " + n.Inclusive.ToString("N0"))));
         var checkout = Node("Orders.Checkout");
         Assert.InRange(checkout.Inclusive, 330, 700);
-        Assert.InRange(Node("Orders.PriceOrder").Inclusive / checkout.Inclusive, 0.55, 0.78);
-        Assert.InRange(Node("Orders.RenderReceipt").Inclusive / checkout.Inclusive, 0.22, 0.45);
+        // Hash runs by the clock, so the run is 300 ms of pricing and 150 ms of rendering, and each sample counts the time to
+        // the next. Only a gap longer than twenty intervals, a sampler held up on a busy machine, loses time, and it is lost
+        // from whichever method was running then. The bound above lets Checkout lose up to 120 ms, so the shares can be held
+        // no tighter than that loss taken wholly from one side: 180 / 330 to 300 / 330 for pricing, 30 / 330 to 150 / 330 for rendering.
+        Assert.InRange(Node("Orders.PriceOrder").Inclusive / checkout.Inclusive, 0.54, 0.92);
+        Assert.InRange(Node("Orders.RenderReceipt").Inclusive / checkout.Inclusive, 0.08, 0.46);
         Assert.Equal(checkout.NodeId, Node("Orders.PriceOrder").ParentNodeId);
         Assert.Equal("WpfStudio.TraceWorkload", checkout.Module);
         Assert.True(checkout.IsUserCode);

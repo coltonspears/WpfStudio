@@ -26,8 +26,6 @@ public sealed class CodeAssistEngine(AssistModelCatalog catalog, PerfMonitor? pe
     // Only the end of a long file matters: 100 tokens and 50 comment words, or 256 tokens for lines.
     private const int MaxMemberContextChars = 64 * 1024;
     private const int MaxLineContextChars = 8 * 1024;
-    // The popup should not wait for this. Past the budget it opens with Roslyn's order, and the model stays loaded for next time.
-    private static readonly TimeSpan RankingBudget = TimeSpan.FromMilliseconds(150);
     // What the rankers were trained and measured on. Extension methods were not among them, and they push real members off the list when ranked.
     private static readonly string[] MemberTags = ["Method", "Property", "Field", "Event", "Constant", "EnumMember"];
 
@@ -37,6 +35,12 @@ public sealed class CodeAssistEngine(AssistModelCatalog catalog, PerfMonitor? pe
     private int _disposed;
 
     public AssistModelCatalog Catalog { get; } = catalog;
+    /// <summary>
+    /// How long a completion list waits for its ranking. The popup should not wait for this: past the budget it opens with
+    /// Roslyn's order, and the model stays loaded for next time. A test that checks the ranking itself raises it, because a
+    /// busy machine can take longer than this and would show that test the unranked list a user rightly gets.
+    /// </summary>
+    public TimeSpan RankingBudget { get; set; } = TimeSpan.FromMilliseconds(150);
     public bool RanksMembers => Volatile.Read(ref _disposed) == 0 && _options.Enabled;
     public bool SuggestsLines => Volatile.Read(ref _disposed) == 0 && _options is { Enabled: true, LineSuggestions: true };
     /// <summary>Raised on whichever thread loaded or failed to load a model.</summary>

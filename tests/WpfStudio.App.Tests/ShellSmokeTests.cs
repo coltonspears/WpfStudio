@@ -75,7 +75,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         var configuration = typeof(ShellSmokeTests).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()?.Configuration ?? "Debug";
         services.AddSingleton(new WorkspaceClient(Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_WORKSPACE_HOST") ?? Path.Combine(root, $"src/WpfStudio.WorkspaceHost/bin/{configuration}/net10.0/WpfStudio.WorkspaceHost.dll")));
         var profilingHost = Path.Combine(root, $"src/WpfStudio.App/bin/{configuration}/net10.0-windows/ProfilingHost/WpfStudio.ProfilingHost.dll");
-        services.AddSingleton<WpfStudio.Contracts.Profiling.IMemoryProfiler>(new WpfStudio.Runtime.Profiling.MemoryProfilerClient(profilingHost));
+        // The workers it starts run among many parallel tests, where one can take longer to connect than a user's machine allows.
+        services.AddSingleton<WpfStudio.Contracts.Profiling.IMemoryProfiler>(new WpfStudio.Runtime.Profiling.MemoryProfilerClient(profilingHost) { ConnectTimeout = TimeSpan.FromSeconds(60) });
         // The shared trace profiler and the plain one both resolve this registration, so the workbench talks to the same worker.
         services.AddSingleton(_ => new WpfStudio.Hosting.Profiling.TraceProfilerClient(profilingHost));
         services.AddSingleton<WpfStudio.Runtime.Design.IPreviewClient>(_ => new WpfStudio.Runtime.Design.PreviewClient(
