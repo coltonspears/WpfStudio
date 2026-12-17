@@ -167,6 +167,70 @@ public sealed partial class InspectionViewModelTests
     }
 
     [Fact]
+    public async Task HotReloadKeepsAnUnconfirmedChangeForCheckEditOutcomeAndNeverSendsItAgain()
+    {
+        var (session, host, document, edits) = HotReloadSetup(request => request.Reset
+            ? new(request.OperationId, "Reset", MarginElement(new(request.Revision, request.NodeId), 2))
+            : new(request.OperationId, "Unknown", Error: "The property callback started but has not confirmed its outcome."));
+        var checks = new ConcurrentQueue<string>();
+        bool confirmed = false;
+        session.EditStatus = request =>
+        {
+            checks.Enqueue(request.OperationId);
+            return Task.FromResult(new InspectionPropertyEditResult(request.OperationId, confirmed ? "Applied" : "Unknown"));
+        };
+        await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false, HotReloadOutcomeDelay = TimeSpan.Zero };
+        model.AttachHotReloadHost(host);
+        await model.AttachAsync(session);
+
+        document.Content = LaunchXaml.Replace("Margin=\"4\"", "Margin=\"8,2\"", StringComparison.Ordinal);
+        host.Raise(document, XamlDocumentEvent.Saved);
+        await WaitForHotReloadAsync(() => model.HotReloadStatus.Contains("not confirmed it yet", StringComparison.Ordinal));
+        // Asked about again under its own operation id, never sent again; nothing else is sent while its outcome is unknown.
+        var sent = Assert.Single(edits);
+        Assert.Equal(InspectionViewModel.HotReloadOutcomeChecks, checks.Count);
+        Assert.All(checks, id => Assert.Equal(sent.OperationId, id));
+        Assert.Equal("XAML Hot Reload: 1 change not applied: Margin = \"8,2\" on Button \"Save\" (1 of 2 instances): the running app has not confirmed it yet, "
+            + "so it may show once the app catches up. Check its outcome in Properties before the next edit; 1 more instance was not asked", model.HotReloadStatus);
+        Assert.True(model.CheckEditOutcomeCommand.CanExecute(null));
+
+        // The next edit waits for that outcome, as a Try value with an unknown outcome makes it.
+        document.Content = LaunchXaml.Replace("Margin=\"4\"", "Margin=\"12\"", StringComparison.Ordinal);
+        host.Raise(document, XamlDocumentEvent.Saved);
+        await WaitForHotReloadAsync(() => model.HotReloadStatus.Contains("unknown outcome", StringComparison.Ordinal));
+        Assert.Single(edits);
+
+        // Checked in Properties: it was applied. Undoing the edit restores the value, because it was recorded.
+        confirmed = true;
+        await model.CheckEditOutcomeCommand.ExecuteAsync(null);
+        Assert.False(model.CheckEditOutcomeCommand.CanExecute(null));
+        document.Content = LaunchXaml;
+        host.Raise(document, XamlDocumentEvent.Saved);
+        await WaitForHotReloadAsync(() => edits.Count == 3);
+        Assert.All(edits.Skip(1), edit => Assert.True(edit.Reset));
+        Assert.Equal(["first", "second"], edits.Skip(1).Select(edit => edit.NodeId).Order().ToArray());
+    }
+
+    [Fact]
+    public async Task HotReloadCountsAnUnknownAnswerTheAppLaterConfirmsAsApplied()
+    {
+        var (session, host, document, edits) = HotReloadSetup(request => new(request.OperationId, "Unknown"));
+        var checks = new ConcurrentQueue<string>();
+        session.EditStatus = request => { checks.Enqueue(request.OperationId); return Task.FromResult(new InspectionPropertyEditResult(request.OperationId, "Applied")); };
+        await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false, HotReloadOutcomeDelay = TimeSpan.Zero };
+        model.AttachHotReloadHost(host);
+        await model.AttachAsync(session);
+
+        document.Content = LaunchXaml.Replace("Margin=\"4\"", "Margin=\"8,2\"", StringComparison.Ordinal);
+        host.Raise(document, XamlDocumentEvent.Saved);
+        await WaitForHotReloadAsync(() => model.HotReloadStatus.Contains("applied", StringComparison.Ordinal));
+        Assert.Equal("XAML Hot Reload: 1 change applied", model.HotReloadStatus);
+        Assert.Equal(edits.Select(edit => edit.OperationId).Order().ToArray(), checks.Order().ToArray());
+        Assert.Equal(2, edits.Count);
+        Assert.False(model.CheckEditOutcomeCommand.CanExecute(null));
+    }
+
+    [Fact]
     public async Task HotReloadFollowsDocumentsOnlyWhileASessionRunsAndTheToggleIsOn()
     {
         var (session, host, document, edits) = HotReloadSetup();

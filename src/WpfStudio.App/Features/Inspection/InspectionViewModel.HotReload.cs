@@ -41,6 +41,9 @@ public sealed partial class InspectionViewModel
     public bool HasHotReloadStatus => HotReloadStatus.Length > 0;
     /// <summary>How long typing must pause before an edit is applied. Saving applies at once.</summary>
     public TimeSpan HotReloadDelay { get; set; } = TimeSpan.FromMilliseconds(400);
+    /// <summary>How many times, and how far apart, the outcome of a change the running app has not confirmed is asked for again.</summary>
+    internal const int HotReloadOutcomeChecks = 4;
+    public TimeSpan HotReloadOutcomeDelay { get; set; } = TimeSpan.FromMilliseconds(500);
 
     /// <summary>Connects the shell that reports document edits and can restart the application. The shell calls this once.</summary>
     public void AttachHotReloadHost(IXamlHotReloadHost host)
@@ -213,6 +216,7 @@ public sealed partial class InspectionViewModel
                 }
             }
             var observed = new Dictionary<string, InspectionElement>(StringComparer.Ordinal);
+            bool unconfirmed = false;
             foreach (var file in batch)
             {
                 var (_, document, result) = file;
@@ -223,29 +227,55 @@ public sealed partial class InspectionViewModel
                         (instances.TryGetValue(element, out var found) ? found : instances[element] = []).Add(node);
                 foreach (var change in result.Changes)
                 {
+                    if (unconfirmed)
+                    {
+                        file.Failed.Add($"{change.Describe()}: an earlier change has an unknown outcome, so it was not sent; the next edit tries again");
+                        continue;
+                    }
                     if (!instances.TryGetValue(change.Element, out var targets))
                     {
                         file.Failed.Add($"{change.Describe()}: no running element was built from it, so it shows after a restart");
                         continue;
                     }
                     // Every instance is asked, even after one refuses: they are separate elements.
-                    int count = Math.Min(targets.Count, MaximumHotReloadInstances), took = 0;
+                    int count = Math.Min(targets.Count, MaximumHotReloadInstances), took = 0, refusedCount = 0;
                     string? error = null;
                     foreach (var target in targets.Take(MaximumHotReloadInstances))
                     {
-                        var refused = await ApplyHotReloadChangeAsync(session, revision, target.Id, change, observed, token);
+                        var (refused, pending) = await ApplyHotReloadChangeAsync(session, revision, target.Id, change, observed, current, token);
+                        if (pending is not null)
+                        {
+                            if (generation != _generation) return false;
+                            // Kept for Check edit outcome in Properties, like an unconfirmed Try value: until its outcome is known, no other
+                            // property edit is sent, hot reload's included, and this one is never sent again under a new operation id.
+                            _pendingEdit = pending;
+                            EditStatus = $"XAML Hot Reload: {change.Describe()} is still unconfirmed. Check its outcome; do not resend it.";
+                            unconfirmed = true;
+                            break;
+                        }
                         if (!current()) return false;
-                        if (refused is null) took++; else error ??= refused;
+                        if (refused is null) took++; else { refusedCount++; error ??= refused; }
                     }
-                    // A value that reached any instance is recorded, so undoing the edit restores that instance; a restore is recorded only once
-                    // every instance has it, so the next edit asks again for the ones that still hold the value.
+                    // A value that reached any instance, or may have, is recorded, so undoing the edit restores that instance and the same value is
+                    // not sent again; a restore is recorded only once every instance has it, so the next edit asks again for the ones that still
+                    // hold the value.
                     bool restore = change.Kind is XamlLiveChangeKind.Reset or XamlLiveChangeKind.Clear;
-                    if (restore ? took == count : took > 0) document.MarkApplied(change);
+                    if (restore ? took == count : took > 0 || unconfirmed) document.MarkApplied(change);
                     if (took > 0) file.Applied.Add(change.Describe() + (took < count ? $" ({took} of {count} instances)" : count > 1 ? $" ({count} instances)" : ""));
-                    if (took < count) file.Failed.Add(change.Describe() + (took > 0 ? $" ({count - took} of {count} instances)" : "") + $": {error}");
+                    // One line per change, so the chip counts changes: the instances that refused it, then the one whose outcome is unknown.
+                    var notApplied = new List<string>();
+                    if (refusedCount > 0) notApplied.Add((refusedCount < count ? $" ({refusedCount} of {count} instances)" : "") + $": {error}");
+                    if (unconfirmed)
+                    {
+                        int unasked = count - took - refusedCount - 1;
+                        notApplied.Add((count > 1 ? $" (1 of {count} instances)" : "")
+                            + ": the running app has not confirmed it yet, so it may show once the app catches up. Check its outcome in Properties before the next edit"
+                            + (unasked > 0 ? $"; {unasked} more {(unasked == 1 ? "instance was" : "instances were")} not asked" : ""));
+                    }
+                    if (notApplied.Count > 0) file.Failed.Add(change.Describe() + string.Join(";", notApplied));
                 }
             }
-            return true;
+            return current();
         }
         catch (OperationCanceledException) { return false; }
         catch (Exception exception) when (exception is not OutOfMemoryException)
@@ -257,28 +287,44 @@ public sealed partial class InspectionViewModel
         finally { if (generation == _generation) IsPropertyOperationRunning = false; }
     }
 
-    /// <summary>Sets, or resets, one property of one running element; null when it worked, otherwise why not.</summary>
-    private static async Task<string?> ApplyHotReloadChangeAsync(IInspectionSession session, long revision, string nodeId, XamlLiveChange change,
-        Dictionary<string, InspectionElement> observed, CancellationToken token)
+    /// <summary>
+    /// Sets, or resets, one property of one running element. The error is null when it worked, otherwise why not; the edit is returned as
+    /// pending when the running app has not confirmed its outcome even after being asked again.
+    /// </summary>
+    private async Task<(string? Error, InspectionPropertyEdit? Pending)> ApplyHotReloadChangeAsync(IInspectionSession session, long revision, string nodeId,
+        XamlLiveChange change, Dictionary<string, InspectionElement> observed, Func<bool> current, CancellationToken token)
     {
         if (!observed.TryGetValue(nodeId, out var element)) observed[nodeId] = element = await session.InspectAsync(new(revision, nodeId), token);
-        if (!element.Available) return element.Status ?? "the element is no longer in the running app";
+        if (!element.Available) return (element.Status ?? "the element is no longer in the running app", null);
         var matches = element.Properties.Where(property => property.Name == change.Property).ToArray();
         if (matches.Length != 1)
-            return matches.Length == 0 ? $"the running {change.ElementType} has no property named {change.Property} that the inspector can see" : $"more than one property is named {change.Property}";
+            return (matches.Length == 0 ? $"the running {change.ElementType} has no property named {change.Property} that the inspector can see" : $"more than one property is named {change.Property}", null);
         var property = matches[0];
         bool reset = change.Kind is XamlLiveChangeKind.Reset or XamlLiveChangeKind.Clear;
         // An instance that never took the value (it refused it, say because the property is animated) holds no override, so there is
         // nothing to restore. The agent gives such a property no edit token; with a token it answers a reset with "Reset" anyway.
-        if (reset && !property.IsOverridden && (property.PropertyId is null || property.EditToken is null)) return null;
+        if (reset && !property.IsOverridden && (property.PropertyId is null || property.EditToken is null)) return (null, null);
         if (property.PropertyId is null || property.EditToken is null || !reset && !property.CanEdit)
-            return property.EditUnavailableReason ?? "this property cannot be changed live";
+            return (property.EditUnavailableReason ?? "this property cannot be changed live", null);
         var edit = new InspectionPropertyEdit(Guid.NewGuid().ToString("N"), revision, nodeId, property.PropertyId, property.EditToken,
             reset ? null : change.Value, change.Kind == XamlLiveChangeKind.SetNull, reset);
         var outcome = await session.SetPropertyAsync(edit, token);
+        // A property callback that outlasts the agent's wait leaves the outcome unknown while it may still complete. Its outcome is asked for
+        // under the same operation id, a few times while the session stays current; sending it again could apply it twice.
+        for (int checks = 0; outcome.Outcome == "Unknown" && checks < HotReloadOutcomeChecks; checks++)
+        {
+            try
+            {
+                if (HotReloadOutcomeDelay > TimeSpan.Zero) await Task.Delay(HotReloadOutcomeDelay, token);
+                if (!current()) break;
+                outcome = await session.GetEditStatusAsync(new(edit.OperationId), token);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException) { break; }
+        }
         // The application answers with the element's new observation: later changes to it need those tokens.
         if (outcome.Element is { } refreshed) observed[nodeId] = refreshed; else observed.Remove(nodeId);
-        return outcome.Outcome is "Applied" or "Reset" ? null : outcome.Error ?? $"the running app answered {outcome.Outcome}";
+        if (outcome.Outcome == "Unknown") return (null, edit);
+        return (outcome.Outcome is "Applied" or "Reset" ? null : outcome.Error ?? $"the running app answered {outcome.Outcome}", null);
     }
 
     /// <summary>One file's turn in an apply: its comparison, then what was applied and what was not.</summary>
