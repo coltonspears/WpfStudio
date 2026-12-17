@@ -17,4 +17,18 @@ public sealed partial class ShellViewModel
         try { await DebugCommand.ExecuteAsync(null); }
         finally { Debugger.CancelRunToCursor(); } // Only a start that failed or was cancelled still has the line to forget.
     });
+
+    /// <summary>
+    /// Stops the program being debugged and starts it again the way Start debugging does: saving, building the startup
+    /// project with the chosen configuration and launch profile, then launching. An attached process is left alone.
+    /// </summary>
+    [RelayCommand] private Task RestartDebuggingAsync() => GuardAsync(async () =>
+    {
+        if (!Debugger.IsActive) { Status = "Nothing is being debugged. Start debugging with F5."; return; }
+        if (Debugger.CanDetach) { Status = "Restart starts programs again that WpfStudio started; this one was attached. Detach or stop it instead."; return; }
+        Status = "Restarting…";
+        await Debugger.StopCommand.ExecuteAsync(null);
+        if (Debugger.IsActive) { Status = "The program could not be stopped, so it was not restarted"; return; }
+        await DebugCommand.ExecuteAsync(null);
+    });
 }

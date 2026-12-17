@@ -63,6 +63,7 @@
           <StackPanel Orientation="Horizontal">
             <Button Style="{StaticResource IconButton}" c:Ui.Icon="Pause" Command="{Binding Debugger.PauseCommand}" ToolTip="Pause" />
             <Button Style="{StaticResource IconButton}" c:Ui.Icon="Stop" Command="{Binding Debugger.StopCommand}" ToolTip="Stop debugging (Shift+F5)" Foreground="{DynamicResource DangerBrush}" />
+            <Button Style="{StaticResource IconButton}" c:Ui.Icon="Restart" Command="{Binding RestartDebuggingCommand}" ToolTip="Restart: stop, build and start again (Ctrl+Shift+F5)" AutomationProperties.Name="Restart debugging" />
             <Border Style="{StaticResource ToolbarDivider}" Margin="3,7" />
             <Button Style="{StaticResource IconButton}" c:Ui.Icon="StepOver" Command="{Binding Debugger.StepOverCommand}" ToolTip="Step over (F10)" />
             <Button Style="{StaticResource IconButton}" c:Ui.Icon="StepInto" Command="{Binding Debugger.StepIntoCommand}" ToolTip="Step into (F11)" />
