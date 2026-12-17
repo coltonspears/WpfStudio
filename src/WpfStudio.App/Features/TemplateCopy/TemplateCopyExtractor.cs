@@ -27,6 +27,8 @@ public static class TemplateCopyExtractor
 
     /// <summary>How long a copy may take before the command gives up. Settable for tests on slow machines.</summary>
     public static TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
+    /// <summary>Told which thread each copy is read on, so a test can see it is a thread of its own.</summary>
+    internal static Action<Thread>? ThreadStarted { get; set; }
 
     /// <summary>The framework control type an element names, or null when it is not one of WPF's controls.</summary>
     public static Type? ControlType(TemplateCopyElement element)
@@ -58,7 +60,7 @@ public static class TemplateCopyExtractor
         var completion = new TaskCompletionSource<TemplateCopyExtraction>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
         {
-            try { completion.TrySetResult(Extract(controlType, theme, kind)); }
+            try { ThreadStarted?.Invoke(Thread.CurrentThread); completion.TrySetResult(Extract(controlType, theme, kind)); }
             catch (Exception exception) { completion.TrySetResult(new(null, $"The {theme.Name} {what} of {controlType.Name} could not be read: {exception.Message}")); }
             // Reading the dictionary created this thread's dispatcher; shut it down so nothing it holds outlives the thread.
             // An exception escaping this thread would end the IDE, so a failed shutdown is dropped: the thread ends anyway.
