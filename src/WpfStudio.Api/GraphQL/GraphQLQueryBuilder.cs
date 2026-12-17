@@ -75,7 +75,7 @@ public static class GraphQLQueryBuilder
         }
         var document = GraphQLDocument.Parse(text);
         var operation = Target(document, operationName, path.Root);
-        if (operation is null) return AddOperation(text, schema, root, path);
+        if (operation is null) return AddOperation(text, document, schema, root, path);
         if (operation.SelectionSet is not { IsClosed: true } set || operation.VariableList is GraphQLArgumentList { IsClosed: false })
             return GraphQLBuildResult.Unchanged(text, "Close the braces of the operation first, so the field goes in the right place.");
         var variables = new VariableNames(operation);
@@ -109,14 +109,44 @@ public static class GraphQLQueryBuilder
         return new GraphQLBuildResult(LineEndingsOf(text, Apply(text, edits)), variables.Added);
     }
 
-    private static GraphQLBuildResult AddOperation(string text, GraphQLSchema schema, GraphQLNamedType root, GraphQLFieldPath path)
+    // A document with several operations may not hold an unnamed one, so beside others the new operation is named after its
+    // first field, and an unnamed operation already there is named after its own; nothing else in the text changes.
+    private static GraphQLBuildResult AddOperation(string text, GraphQLDocument document, GraphQLSchema schema, GraphQLNamedType root, GraphQLFieldPath path)
     {
         var variables = new VariableNames(null);
         var body = RenderField(schema, root, path.Fields, 0, Step, multiline: true, variables);
         var keyword = path.Root.ToString().ToLowerInvariant();
-        var header = keyword + (variables.Added.Count > 0 ? "(" + Definitions(variables.Added) + ")" : "");
-        var kept = text.TrimEnd();
+        var operations = document.Operations.ToList();
+        var edits = new List<(int At, int Remove, string Insert)>();
+        var name = "";
+        if (operations.Count > 0)
+        {
+            var taken = new HashSet<string>(operations.Where(operation => operation.Name is { IsMissing: false }).Select(operation => operation.Name!.Value), StringComparer.Ordinal);
+            foreach (var unnamed in operations.Where(operation => operation.Name is not { IsMissing: false }))
+            {
+                var given = Unique(OperationName(unnamed.SelectionSet?.Selections.OfType<GraphQLField>().FirstOrDefault()?.Name.Value, unnamed.KindKeyword), taken);
+                edits.Add(unnamed.IsShorthand ? (unnamed.Start, 0, "query " + given + " ") : (unnamed.KeywordEnd, 0, " " + given));
+            }
+            name = " " + Unique(OperationName(path.Fields[0], keyword), taken);
+        }
+        var header = keyword + name + (variables.Added.Count > 0 ? "(" + Definitions(variables.Added) + ")" : "");
+        var kept = Apply(text, edits).TrimEnd();
         return new GraphQLBuildResult(LineEndingsOf(text, (kept.Length > 0 ? kept + "\n\n" : "") + header + " {\n" + Step + body + "\n}"), variables.Added);
+    }
+
+    // deleteUser becomes DeleteUser; a field such as __typename falls back to the operation's kind.
+    private static string OperationName(string? field, string keyword)
+    {
+        var name = (field ?? "").TrimStart('_');
+        if (name.Length == 0) name = keyword;
+        return char.ToUpperInvariant(name[0]) + name[1..];
+    }
+
+    private static string Unique(string name, HashSet<string> taken)
+    {
+        var unique = name;
+        for (var number = 2; !taken.Add(unique); number++) unique = name + number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return unique;
     }
 
     /// <summary>New lines are written as \n; a query typed with \r\n (as the editor does on Windows) keeps \r\n throughout.</summary>

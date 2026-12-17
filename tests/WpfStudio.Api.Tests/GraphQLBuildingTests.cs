@@ -98,9 +98,30 @@ public sealed class GraphQLBuildingTests
         Assert.Equal("query A { me { id } }\n\nquery B { me { id } users { id } }", Add(two, Query("users"), "B"));
         Assert.Equal("query A { me { id } users { id } }\n\nquery B { me { id } }", Add(two, Query("users"), null));
         var mutation = GraphQLQueryBuilder.Add("query A { me { id } }", Schema, "A", new GraphQLFieldPath(GraphQLOperationKind.Mutation, ["deleteUser"]));
-        Assert.Equal("query A { me { id } }\n\nmutation($id: ID!) {\n  deleteUser(id: $id)\n}", mutation.Text);
+        Assert.Equal("query A { me { id } }\n\nmutation DeleteUser($id: ID!) {\n  deleteUser(id: $id)\n}", mutation.Text);
         Assert.NotNull(GraphQLQueryBuilder.Add("{ me { id }", Schema, null, Query("users")).Problem);
         Assert.Contains("no field", GraphQLQueryBuilder.Add("", Schema, null, Query("nope")).Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnOperationAddedBesideAnotherIsNamedAndSoIsAnUnnamedOneAlreadyThere()
+    {
+        var deleteUser = new GraphQLFieldPath(GraphQLOperationKind.Mutation, ["deleteUser"]);
+        string Added(string text) => GraphQLQueryBuilder.Add(text, Schema, null, deleteUser).Text;
+
+        Assert.Equal("query A { me { id } }\n\nmutation DeleteUser($id: ID!) {\n  deleteUser(id: $id)\n}", Added("query A { me { id } }"));
+        Assert.Equal("query Me { me { id } }\n\nmutation DeleteUser($id: ID!) {\n  deleteUser(id: $id)\n}", Added("{ me { id } }"));
+        Assert.Equal("query Users($n: Int) { users(first: $n) { id } }\n\nmutation DeleteUser($id: ID!) {\n  deleteUser(id: $id)\n}", Added("query($n: Int) { users(first: $n) { id } }"));
+        Assert.Equal("query DeleteUser { me { id } }\n\nmutation DeleteUser2($id: ID!) {\n  deleteUser(id: $id)\n}", Added("query DeleteUser { me { id } }"));
+        Assert.Equal("query Me { me { id } }\nquery Me2 { users { id } }\n\nmutation DeleteUser($id: ID!) {\n  deleteUser(id: $id)\n}", Added("{ me { id } }\nquery Me2 { users { id } }"));
+        foreach (var text in new[] { "query A { me { id } }", "{ me { id } }", "query($n: Int) { users(first: $n) { id } }", "{ me { id } }\nquery Me2 { users { id } }" })
+        {
+            var document = GraphQLDocument.Parse(Added(text));
+            Assert.All(document.Operations, operation => Assert.True(operation.Name is { IsMissing: false }));
+            Assert.Empty(GraphQLValidator.Validate(document, Schema));
+        }
+        // A lone operation needs no name.
+        Assert.Equal("mutation($id: ID!) {\n  deleteUser(id: $id)\n}", Added(""));
     }
 
     [Fact]
