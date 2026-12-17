@@ -69,6 +69,33 @@ public sealed class PackagePlanTests
     }
 
     [Fact]
+    public void ADirectoryBuildPropsCountsOnlyWhenTheNearerOneImportsIt()
+    {
+        var outer = File("Directory.Build.props", "<Project><ItemGroup><PackageReference Update=\"StyleCop.Analyzers\" Version=\"1.1.118\" /></ItemGroup></Project>");
+        File("A/Directory.Build.props", "<Project />");
+        var shadowed = File("A/A.csproj", "<Project><ItemGroup><PackageReference Include=\"StyleCop.Analyzers\" /></ItemGroup></Project>");
+        var refused = new PackageEditPlanner(Read).SetVersions([new(shadowed, "StyleCop.Analyzers", "1.2.0")]);
+        Assert.True(refused.IsEmpty);
+        Assert.Contains("no version was found", Assert.Single(refused.Skipped));
+        File("B/Directory.Build.props", "<Project><Import Project=\"$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))\" /></Project>");
+        var imported = File("B/B.csproj", "<Project><ItemGroup><PackageReference Include=\"StyleCop.Analyzers\" /></ItemGroup></Project>");
+        Assert.Equal(outer, Assert.Single(new PackageEditPlanner(Read).SetVersions([new(imported, "StyleCop.Analyzers", "1.2.0")]).Files).Path);
+    }
+
+    [Fact]
+    public void EachFileIsReadOnceSoBeforeIsTheTextTheEditWasMadeFrom()
+    {
+        var project = File("A/A.csproj", "<Project><ItemGroup><PackageReference Include=\"A\" Version=\"1.0.0\" /></ItemGroup></Project>");
+        var reads = 0;
+        // A change on disk after the first read must not become the Before of the edit, or the write would not notice it.
+        var plan = new PackageEditPlanner(path => { var text = Read(path); if (text is not null && path == project && reads++ > 0) return text + "<!-- changed -->"; return text; })
+            .SetVersions([new(project, "A", "2.0.0")]);
+        var file = Assert.Single(plan.Files);
+        Assert.Equal(_files[project], file.Before);
+        Assert.Equal(1, reads);
+    }
+
+    [Fact]
     public void ADirectReferenceOverridesATransitiveVersion()
     {
         var project = File("A/A.csproj", "<Project>\n  <ItemGroup>\n    <PackageReference Include=\"WindowsAzure.Storage\" Version=\"9.3.3\" />\n  </ItemGroup>\n</Project>\n");

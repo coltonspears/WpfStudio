@@ -30,9 +30,22 @@ public static partial class CentralPackageManagement
         var value = Setting(readText(projectPath));
         if (value is null && props is not null) value = Setting(readText(props));
         if (value is null)
-            foreach (var build in FindAbove(Path.GetDirectoryName(Path.GetFullPath(projectPath))!, "Directory.Build.props", readText))
+            foreach (var build in ImportedAbove(Path.GetDirectoryName(Path.GetFullPath(projectPath))!, "Directory.Build.props", readText))
                 if ((value = Setting(readText(build))) is not null) break;
         return new(value == true && props is not null, props);
+    }
+
+    /// <summary>
+    /// The files of this name that apply to a project in the folder: MSBuild imports only the nearest one, so a file further up counts
+    /// only while the one below it mentions the name (imports it, usually through GetPathOfFileAbove). Nearest first.
+    /// </summary>
+    public static IEnumerable<string> ImportedAbove(string directory, string fileName, Func<string, string?> readText)
+    {
+        foreach (var file in FindAbove(directory, fileName, readText))
+        {
+            yield return file;
+            if (readText(file) is not { } text || !text.Contains(fileName, StringComparison.OrdinalIgnoreCase)) yield break;
+        }
     }
 
     /// <summary>Every file of this name in the folder and the folders above it, nearest first.</summary>
@@ -62,6 +75,7 @@ public sealed class PackageEditPlanner(Func<string, string?> readText)
 {
     private readonly Dictionary<string, (string Before, string Text, List<string> Lines)> _files = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(string Path, string Id), string> _central = [];
+    private readonly Dictionary<string, string?> _originals = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _skipped = [];
 
     /// <summary>Sets each package's version where it is decided. A shared central version chosen twice keeps the first choice.</summary>
@@ -154,7 +168,7 @@ public sealed class PackageEditPlanner(Func<string, string?> readText)
         if (edit.Found > 0) { Apply(change.ProjectPath, edit, change); return; }
         var central = CentralPackageManagement.Detect(change.ProjectPath, Read);
         if (central.IsEnabled)
-            foreach (var props in CentralPackageManagement.FindAbove(Path.GetDirectoryName(central.PropsPath!)!, CentralPackageManagement.PropsFileName, Read))
+            foreach (var props in CentralPackageManagement.ImportedAbove(Path.GetDirectoryName(central.PropsPath!)!, CentralPackageManagement.PropsFileName, Read))
             {
                 if (Read(props) is not { } text || !PackageReferenceText.HasCentralVersion(text, change.PackageId)) continue;
                 var key = (props, change.PackageId.ToUpperInvariant());
@@ -168,7 +182,7 @@ public sealed class PackageEditPlanner(Func<string, string?> readText)
                 Apply(props, PackageReferenceText.SetCentralVersion(text, Path.GetFileName(props), change.PackageId, change.Version), change);
                 return;
             }
-        foreach (var build in CentralPackageManagement.FindAbove(Path.GetDirectoryName(Path.GetFullPath(change.ProjectPath))!, "Directory.Build.props", Read))
+        foreach (var build in CentralPackageManagement.ImportedAbove(Path.GetDirectoryName(Path.GetFullPath(change.ProjectPath))!, "Directory.Build.props", Read))
         {
             var buildEdit = PackageReferenceText.SetReferenceVersion(Read(build)!, Path.GetFileName(build), change.PackageId, change.Version);
             if (buildEdit.Found > 0) { Apply(build, buildEdit, change); return; }
@@ -186,14 +200,21 @@ public sealed class PackageEditPlanner(Func<string, string?> readText)
     {
         path = Path.GetFullPath(path);
         if (_files.TryGetValue(path, out var file)) return file.Text;
-        return readText(path);
+        return Original(path);
+    }
+
+    /// <summary>Each file is read from disk once, so the text an edit was computed from is the Before the write checks against.</summary>
+    private string? Original(string path)
+    {
+        if (!_originals.TryGetValue(path, out var text)) _originals[path] = text = readText(path);
+        return text;
     }
 
     private void Write(string path, string text, string line)
     {
         path = Path.GetFullPath(path);
         if (_files.TryGetValue(path, out var file)) { file.Lines.Add(line); _files[path] = (file.Before, text, file.Lines); }
-        else _files[path] = (readText(path) ?? "", text, [line]);
+        else _files[path] = (Original(path) ?? "", text, [line]);
     }
 
     private PackageEditPlan Refuse(params string[] reasons) { _skipped.AddRange(reasons); return new([], _skipped.ToArray()); }
