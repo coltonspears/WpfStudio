@@ -34,6 +34,9 @@ public sealed partial class SolutionExplorerViewModel
     /// <summary>The selected project can be removed from the solution: a workspace opened as a project file has none.</summary>
     public bool CanRemoveSelectedProject => SelectedNode is { IsProjectNode: true } && DotNetCommands.IsSolution(_host.WorkspacePath);
 
+    /// <summary>Reads a project's evaluated settings (root namespace, language version, default globs) with MSBuild. Tests answer without it.</summary>
+    internal Func<string, CancellationToken, Task<ScaffoldProjectContext?>> EvaluateProject { get; set; } = (path, token) => ScaffoldProjectContext.TryEvaluateAsync(path, token);
+
     private ISolutionExplorerFileHost FileHost => _host as ISolutionExplorerFileHost ?? throw new InvalidOperationException("File commands are not available here.");
     private ExplorerTreePatch Patch => _patch ??= new(Nodes);
 
@@ -407,7 +410,7 @@ public sealed partial class SolutionExplorerViewModel
     {
         if (_projectContexts.TryGetValue(project.ProjectPath, out var known)) return known;
         _host.ReportStatus($"Reading {project.Name}'s settings…");
-        return _projectContexts[project.ProjectPath] = await ScaffoldProjectContext.TryEvaluateAsync(project.ProjectPath, _host.Lifetime);
+        return _projectContexts[project.ProjectPath] = await EvaluateProject(project.ProjectPath, _host.Lifetime);
     }
 
     private async Task<string?> DeclaredRootNamespaceAsync(WorkspaceProject project)
