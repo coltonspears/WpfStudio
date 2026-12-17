@@ -292,7 +292,7 @@ public sealed partial class WorkspaceEngine
             if (!compilations.TryGetValue(project.Id, out var compilation))
                 compilations[project.Id] = compilation = await project.GetCompilationAsync(token).ConfigureAwait(false);
             if (compilation is null) { complete = false; warnings.Add($"Compilation unavailable for {project.Name}."); continue; }
-            var result = ReadSymbolOccurrences(content.Text, compilation, token, resources.Context(project, path));
+            var result = ReadSnapshotOccurrences(project, path, content.Text, compilation, resources, token);
             warnings.AddRange(result.Warnings.Select(warning => $"{Path.GetFileName(path)} ({project.Name}): {warning}"));
             if (result.CoverageLimited) complete = false;
             occurrences += result.Occurrences.Count;
@@ -312,10 +312,12 @@ public sealed partial class WorkspaceEngine
     private XamlSymbolOccurrenceResult ReadSymbolOccurrences(string text, Compilation compilation, CancellationToken token, XamlResourceContext? resources = null)
     {
         var bindings = _xamlLanguage.GetSymbolOccurrences(text, compilation, token, resources);
-        var events = _xamlEvents.GetSymbolOccurrences(text, compilation, token);
-        return new(bindings.Occurrences.Concat(events.Occurrences).ToArray(), bindings.IsComplete && events.IsComplete,
-            bindings.Warnings.Concat(events.Warnings).Distinct().ToArray(), bindings.CoverageLimited || events.CoverageLimited);
+        return CombineOccurrences(bindings, _xamlEvents.GetSymbolOccurrences(text, compilation, token));
     }
+
+    private static XamlSymbolOccurrenceResult CombineOccurrences(XamlSymbolOccurrenceResult bindings, XamlSymbolOccurrenceResult events) =>
+        new(bindings.Occurrences.Concat(events.Occurrences).ToArray(), bindings.IsComplete && events.IsComplete,
+            bindings.Warnings.Concat(events.Warnings).Distinct().ToArray(), bindings.CoverageLimited || events.CoverageLimited);
 
     private async Task<ISymbol?> ResolveRequestedSymbolAsync(SymbolSnapshot snapshot, SymbolReferenceRequest request, CancellationToken token)
     {
