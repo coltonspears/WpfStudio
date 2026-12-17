@@ -54,6 +54,8 @@ public sealed partial class KeyboardShortcutsViewModel : ObservableObject
     private readonly IReadOnlyList<(string Name, string Category, Shortcut Shortcut)> _fixed;
     private readonly Func<string, string, Task<bool>> _confirm;
     private List<KeymapRowViewModel> _all = [];
+    // The editor's keys that no command of the keymap has by default (F12 is listed there and as Go to definition).
+    private IReadOnlyList<(string Name, string Category, Shortcut Shortcut)> _editorKeys = [];
     private KeyStroke? _pendingFirst;
     private int _recordVersion;
 
@@ -88,8 +90,9 @@ public sealed partial class KeyboardShortcutsViewModel : ObservableObject
         if (_all.Count == 0 || _all.Count(row => !row.IsFixed) != ids.Count || !_all.Where(row => !row.IsFixed).Select(row => row.Id).ToHashSet(StringComparer.Ordinal).SetEquals(ids))
         {
             CancelRecording();
+            _editorKeys = [.. _fixed.Where(key => !ids.Any(id => map.Defaults(id).Contains(key.Shortcut)))];
             _all = [.. ids.Select(id => ShortcutCatalog.Describe(id)).Select(command => new KeymapRowViewModel(command.Id, command.Name, command.Category, isFixed: false))
-                .Concat(_fixed.Select((key, index) => new KeymapRowViewModel("Editor key " + index, key.Name, key.Category, isFixed: true) { Shortcuts = [new ShortcutChip("", key.Shortcut, IsFixed: true)] }))
+                .Concat(_editorKeys.Select((key, index) => new KeymapRowViewModel("Editor key " + index, key.Name, key.Category, isFixed: true) { Shortcuts = [new ShortcutChip("", key.Shortcut, IsFixed: true)] }))
                 .OrderBy(row => row.Category, StringComparer.CurrentCulture).ThenBy(row => row.Name, StringComparer.CurrentCulture)];
             rebuilt = true;
         }
@@ -122,7 +125,7 @@ public sealed partial class KeyboardShortcutsViewModel : ObservableObject
         KeymapConflicts(id, shortcut).Select(conflict => Describe(conflict.CommandId)).Concat(FixedConflicts(shortcut).Select(key => key.Name + " (code editor)"));
 
     private IEnumerable<ShortcutConflict> KeymapConflicts(string id, Shortcut shortcut) => _keymap.Map.ConflictsWith(id, shortcut);
-    private IEnumerable<(string Name, string Category, Shortcut Shortcut)> FixedConflicts(Shortcut shortcut) => _fixed.Where(key => ShortcutMap.Collide(key.Shortcut, shortcut));
+    private IEnumerable<(string Name, string Category, Shortcut Shortcut)> FixedConflicts(Shortcut shortcut) => _editorKeys.Where(key => ShortcutMap.Collide(key.Shortcut, shortcut));
 
     private static string Describe(string id) { var command = ShortcutCatalog.Describe(id); return $"{command.Name} ({command.Category})"; }
 
