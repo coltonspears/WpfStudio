@@ -168,6 +168,12 @@ public static class ReleaseNoteCatalog
             "Operations that take longer than they should are written to Logs/performance.log in the data folder as they happen, with what the garbage collector did meanwhile. A stall of half a second or more is also noted in Output.",
             "The measurements stay on this machine and contain names and durations only: no source text, file names or keys.",
         ]),
+        new("Unreleased", "Element properties",
+        [
+            "WPF > Element properties… (F4) edits the XAML element at the caret through a searchable list of its properties, those it sets first, then grouped by layout, appearance, text and the rest.",
+            "Each property has an editor for its type: dropdowns for enumerations, font weights and font families, not set / true / false for booleans, number boxes that refuse anything else (with Auto for widths and heights), one or four boxes for margins and corner radii, a colour swatch with a checked hex box and the solution's brush resources, and Grid.Row and Grid.Column bounded by the parent Grid.",
+            "Every change is written to the file at once as one undo step; Reset removes the attribute. Bindings and other markup extensions stay editable as text. Parent, Previous and Next move to another element, and the caret follows.",
+        ]),
         new("Unreleased", "Find unused XAML",
         [
             "WPF > Find unused XAML… opens a Cleanup tab in WPF Explorer that lists, for the whole solution or one project, StaticResource lookups that will fail at run time, resources nothing uses, dictionaries nothing merges, keys declared twice in the same set of merged dictionaries, x:Name values nothing refers to and unused namespace aliases.",
