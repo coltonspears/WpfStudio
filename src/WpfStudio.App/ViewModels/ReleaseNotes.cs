@@ -197,6 +197,12 @@ public static class ReleaseNoteCatalog
             "Settings > Debugging turns Just My Code, stepping over properties and operators, and stopping at entry on or off for programs F5 starts. The Debugger pane lists loaded modules and whether their symbols loaded.",
             "Opening a solution checks that the runtimes its programs need and the SDK its global.json asks for are installed. A banner lists what is missing and installs it from Microsoft's official installer after checking its SHA-512 hash.",
         ]),
+        new("Unreleased", "Edit a copy of a control's template or style",
+        [
+            "With the caret on a WPF control such as <Button> or <ComboBox>, Ctrl+. or the WPF menu offers Edit a copy of the template and Edit a copy of the style. The copy comes from the theme you choose, Aero2 by default.",
+            "Choose the key and where the copy goes: the element, this file, App.xaml or one of the project's resource dictionaries. A key the dictionary already has is refused as you type, and a style can apply to every control of its type.",
+            "The resource and the element's new Template or Style open in the change review as one change, with the file's own prefixes and indentation, and the editor then goes to the copy.",
+        ]),
         new("Unreleased", "Resources and translations in a table",
         [
             "A .resx opens as a table with the neutral text, one column per language and the comment; Table and XML in the editor's bar switch between the table and the file's text. Filter the names and values, or show only the rows a language is missing.",
