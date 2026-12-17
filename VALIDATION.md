@@ -2,6 +2,21 @@
 
 Validation was performed on this Windows 11 x64 workstation on 2026-09-26–28. The machine has a Ryzen 9 5900X, approximately 96 GiB of RAM, .NET SDKs 9 and 10, Desktop runtimes 8–10, WebView2, and SQL Server LocalDB. An isolated SDK 8.0.425 installation was also used for compatibility verification without changing the system toolchain. Full Visual Studio is installed on this workstation; this is not a clean-machine certification.
 
+## Work on one project of a large solution (2026-12-17)
+
+**Build > Build project** (Ctrl+B) builds the project of the active file, the selected project or the startup project, and the projects it references. **Project only** in Solution Explorer builds it without them. **Choose projects to load…**, **Unload project** and **Load project** decide which of a solution's projects load. The choice is kept for each solution, and a `.slnf` file opens like a solution. A setting decides what Run and Start debugging build first.
+
+Checked in a Linux container (.NET SDK 10.0.405, `EnableWindowsTargeting=true`), not on Windows. No WPF code ran: no window, menu, overlay or keyboard shortcut was seen.
+
+- Workspace tests of this change pass: `SolutionFilterTests`, `PartialSolutionTests` and `ProjectBuildsTests`, 31 of 31. They cover reading `.sln`, `.slnx` and `.slnf`, writing a filter, the reference closure, a load of chosen projects on real MSBuild, the cache kept apart for each choice, a filtered build that leaves a broken project alone, a project-only build after its references were built once, and the messages for a build that misses a reference.
+- A test fixture solution without configuration sections built nothing, alone or through a filter, and so did MSBuild run by hand on the same file. That is MSBuild's behaviour, not the filter's. The fixture now has the sections, as Visual Studio and `dotnet sln` write them.
+- Load time of this repository's `WpfStudio.sln`, cold, each load in a new worker with an empty cache, measured once with a throwaway test that is not part of the change: all 47 projects in 29.9 s and 30.5 s; `WpfStudio.Core` chosen, which loads 3 projects with what it references, in 8.8 s and 8.3 s. The full load reported 19 errors that the filtered load did not. They were not looked into: they come from projects the filter leaves out, and this machine cannot build the Windows ones.
+- A `.slnx` solution loads and builds only the chosen project and what it references, through the same temporary filter.
+- Compiled only, not run: `WpfStudio.App` (0 warnings, 0 errors), `WpfStudio.Shell.Tests` with 7 new tests in `ProjectScopeTests` (picker, explorer nodes of unloaded projects, which project Build project picks, the setting saved and restored, and unload and load on a real solution). `WpfStudio.App.Tests` is not changed and was not built.
+- Checked by reading: every resource key, converter, icon name and binding path in the new and changed XAML; that the existing palette entries "Build", "Rebuild" and "Clean" keep their labels, which other tests look for.
+
+Not validated: any of it on Windows or in the window; the shell tests above; Visual Studio's MSBuild, where a project-only build uses `BuildProjectReferences=false` instead of `--no-dependencies`; debugging with "Nothing" chosen before running; large solutions other than this one. With a partly loaded solution and no language service, **Run all tests** runs `dotnet test` on the whole solution. Find in workspace and quick open still search every file in the folder.
+
 ## Language requests while the project model is replaced (2026-12-16)
 
 A workspace opened before starts from its saved model, and the model MSBuild then loads replaces it seconds later. The worker forgets the open buffers at that moment, until the client replays them. A request in between was refused with "Document version is stale; synchronize the buffer and retry.", and a completion list asked for just before came back empty. In the editor that was a popup that never opened, with the message in the status bar. `WorkspaceClient` now holds such requests until the buffers are replayed, and asks again when the model was replaced under one. Requests about syntax alone carry their text and do not wait.
