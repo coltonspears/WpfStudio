@@ -57,7 +57,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             Dispatcher.Run();
         }) { IsBackground = true, Name = "WpfStudio UI smoke" };
         thread.SetApartmentState(ApartmentState.STA); thread.Start();
-        await completion.Task.WaitAsync(TimeSpan.FromMinutes(5));
+        // A guard against a hang, not a time budget. The checks take about four minutes on CI's faster runners and over five on its slowest.
+        await completion.Task.WaitAsync(TimeSpan.FromMinutes(10));
     }
 
     private async Task VerifyAsync()
@@ -90,12 +91,13 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         {
             var clock = Stopwatch.StartNew();
             window = new MainWindow { DataContext = shell, ShowInTaskbar = false, ShowActivated = false, Opacity = 0 };
+            var constructed = clock.Elapsed;
             var manager = (DockingManager)window.FindName("DockManager");
             Assert.True(System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome((Button)window.FindName("MaximizeButton")));
-            window.Show(); await Idle();
+            window.Show(); var shown = clock.Elapsed; await Idle();
             var startup = clock.Elapsed;
-            output.WriteLine($"Shell construction to rendered idle: {startup.TotalMilliseconds:N0} ms");
-            // Five seconds on a developer's machine. CI's runners differ in speed by half as much again, so the workflow sets its own limit.
+            output.WriteLine($"Shell construction to rendered idle: {startup.TotalMilliseconds:N0} ms (constructed at {constructed.TotalMilliseconds:N0} ms, shown at {shown.TotalMilliseconds:N0} ms)");
+            // Five seconds, unless the workflow sets another limit for CI's runners.
             var budget = double.TryParse(Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_STARTUP_BUDGET_SECONDS"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var seconds) && seconds > 0 ? seconds : 5;
             Assert.True(startup < TimeSpan.FromSeconds(budget), $"Shell render exceeded {budget:0.#}-second regression budget");
             // Windows caps a window at the desktop's size, and the checks below are about the default layout's.

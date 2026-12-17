@@ -18,8 +18,9 @@ concurrency:
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
-  # The shell smoke test allows 5 seconds from constructing the window to its first idle, which suits a developer's
-  # machine. main's own start took 3.7 to 4.2 seconds on these runners, and some of them are half as slow again.
+  # The shell smoke test allows 5 seconds from constructing the window to its first idle. On the slowest runners
+  # (EPYC 7763) the shell took about 4.2 seconds before pull requests 79 to 103 and takes 6.4 to 6.7 with all of
+  # them. This limit is for those runners until the start is back under 5 seconds there; then the line can go.
   WPFSTUDIO_TEST_STARTUP_BUDGET_SECONDS: 8
 
 jobs:
