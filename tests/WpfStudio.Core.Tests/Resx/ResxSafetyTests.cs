@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using WpfStudio.Core.Resx;
 
 namespace WpfStudio.Core.Tests.Resx;
@@ -53,5 +54,41 @@ public sealed class ResxSafetyTests
         var designer = Designer(Resx("Hello")) + "// ResXFileCodeGeneratorEx\r\n";
         var info = ResxClassInfo.Describe(ResxPath, designer, ProjectPath, project);
         Assert.Equal(ResxRegeneration.Review, info.RegenerationOnSave(designer, Designer(Resx("Hi")), Resx("Hello")));
+    }
+
+    [Fact]
+    public void AXamlAttributeIsMovedAsTheParserReadsIt()
+    {
+        var text = "<TextBlock Text=\"Hello\r\n    world\tA&#10;B\" />";
+        var found = StringLiteralLocator.FindXamlAttribute(text, text.IndexOf("Hello", StringComparison.Ordinal))!;
+        var parsed = XDocument.Parse(text).Root!.Attribute("Text")!.Value;
+        Assert.Equal("Hello     world A\nB", parsed);
+        Assert.Equal(parsed, found.Value);
+    }
+
+    [Theory]
+    [InlineData("\"Bell\\a\"")]
+    [InlineData("\"Nul\\0\"")]
+    [InlineData("\"Escape\\x1b\"")]
+    [InlineData("\"Half \\uD800 pair\"")]
+    public void ALiteralWithCharactersXmlCannotHoldIsNotOffered(string literal)
+    {
+        var text = $"class A {{ string s = {literal}; }}";
+        var found = StringLiteralLocator.FindCSharp(text, text.IndexOf('"') + 2)!;
+        Assert.False(found.CanMove);
+        Assert.Contains("XML", found.NotOffered);
+    }
+
+    [Fact]
+    public void TextXmlCannotHoldIsRefusedRatherThanWritten()
+    {
+        var file = ResxFile.Parse(Resx("Hello"));
+        Assert.Throws<ArgumentException>(() => ResxEdits.SetValue(file, "Greeting", "Bell\a"));
+        Assert.Throws<ArgumentException>(() => ResxEdits.Add(file, "Other", "x", "note\u0001"));
+        Assert.NotNull(ResxEdits.InvalidCharacter("a\uFFFE"));
+        // Tabs, line breaks and characters outside the basic plane are fine.
+        var text = ResxEdits.Add(file, "Fine", "tab\tline\r\nemoji \U0001F600");
+        XDocument.Parse(text);
+        Assert.Equal("tab\tline\r\nemoji \U0001F600", ResxFile.Parse(text).Find("Fine")!.Value);
     }
 }

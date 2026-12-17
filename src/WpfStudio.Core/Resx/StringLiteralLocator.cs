@@ -36,7 +36,7 @@ public static class StringLiteralLocator
                     if (start.Interpolated) return new(span, "", "Interpolated strings are not moved to resources: move the text around the holes by hand, or use string.Format with a resource.");
                     if (end + 1 < text.Length && text[end] is 'u' or 'U' && text[end + 1] == '8') return new(span, "", "A UTF-8 literal is bytes, not a string resource.");
                     var value = start.Verbatim ? text.Substring(i + start.Length, end - i - start.Length - 1).Replace("\"\"", "\"") : Unescape(text, i + 1, end - 1);
-                    return new(span, value);
+                    return new(span, value, ResxEdits.InvalidCharacter(value));
                 }
                 i = end; continue;
             }
@@ -163,6 +163,26 @@ public static class StringLiteralLocator
     }
 
     /// <summary>
+    /// An attribute's value as an XML parser reads it: references resolved, and each tab, line break or CRLF written in the
+    /// file a space. A character written as a reference, such as <c>&amp;#10;</c>, stays what it is.
+    /// </summary>
+    private static string DecodeAttribute(string text, TextSpan span)
+    {
+        var builder = new StringBuilder(span.Length);
+        for (int i = span.Start; i < span.End; i++)
+        {
+            char c = text[i];
+            if (c == '&' && text.IndexOf(';', i, Math.Min(span.End - i, 12)) is var semi && semi > i && ResxFile.ResolveEntity(text.AsSpan(i + 1, semi - i - 1)) is { } resolved)
+            {
+                builder.Append(resolved); i = semi; continue;
+            }
+            if (c == '\r' && i + 1 < span.End && text[i + 1] == '\n') i++;
+            builder.Append(c is '\t' or '\r' or '\n' ? ' ' : c);
+        }
+        return builder.ToString();
+    }
+
+    /// <summary>
     /// The XAML attribute value that contains <paramref name="offset"/>, as long as it is plain text: markup extensions,
     /// namespace declarations and the x: directives that are names rather than text are not offered.
     /// </summary>
@@ -201,9 +221,9 @@ public static class StringLiteralLocator
                     if (name is "x:Uid") return new(span, raw, "x:Uid is not display text.");
                     if (raw.StartsWith('{') && !raw.StartsWith("{}", StringComparison.Ordinal)) return new(span, raw, "The value is already a markup extension.");
                     if (raw.Length == 0) return new(span, raw, "The value is empty.");
-                    var value = ResxFile.Decode(text, span);
+                    var value = DecodeAttribute(text, span);
                     if (value.StartsWith("{}", StringComparison.Ordinal)) value = value[2..];
-                    return new(span, value);
+                    return new(span, value, ResxEdits.InvalidCharacter(value));
                 }
                 j = valueEnd + 1;
             }
