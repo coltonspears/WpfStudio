@@ -230,6 +230,23 @@ public sealed class JsonPath
         return text;
     }
 
+    /// <summary>
+    /// The path as a JavaScript member chain on <paramref name="root"/>, such as <c>json.items[0]["odd name"]</c>, for a
+    /// definite path whose indexes are not counted from the end; null for any other.
+    /// </summary>
+    public string? ToJavaScript(string root)
+    {
+        if (!IsDefinite || _segments.Exists(segment => segment.Kind == SegmentKind.Index && segment.Index < 0)) return null;
+        var builder = new StringBuilder(root);
+        foreach (var segment in _segments)
+        {
+            if (segment.Kind == SegmentKind.Index) builder.Append('[').Append(segment.Index.ToString(CultureInfo.InvariantCulture)).Append(']');
+            else if (IsPlainName(segment.Name) && !segment.Name.Contains('$', StringComparison.Ordinal)) builder.Append('.').Append(segment.Name);
+            else builder.Append('[').Append(System.Text.Json.JsonSerializer.Serialize(segment.Name)).Append(']');
+        }
+        return builder.ToString();
+    }
+
     public override string ToString() => Text;
 
     private enum SegmentKind { Property, Index, Wildcard, RecursiveProperty, RecursiveWildcard }

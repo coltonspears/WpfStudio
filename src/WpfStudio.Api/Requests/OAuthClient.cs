@@ -206,11 +206,13 @@ public static class OAuthClient
         Add("code_challenge_method", "S256");
         var address = new UriBuilder(page) { Query = page.Query.Length > 1 ? page.Query[1..] + "&" + query : query.ToString() }.Uri;
         // The listener is already bound, so the browser cannot come back before something is there to hear it.
-        var waiting = listener.WaitAsync(state, timeout, cancellationToken);
+        using var abandon = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var waiting = listener.WaitAsync(state, timeout, abandon.Token);
         try { openBrowser(address); }
         catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception or ArgumentException or IOException)
         {
-            listener.Dispose();
+            // Stops the wait at once rather than after the sign-in timeout.
+            await abandon.CancelAsync().ConfigureAwait(false);
             await ObserveAsync(waiting).ConfigureAwait(false);
             throw new ApiRequestException("The browser could not be opened for the sign-in: " + exception.Message, exception);
         }

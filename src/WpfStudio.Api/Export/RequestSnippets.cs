@@ -21,8 +21,9 @@ public static class RequestSnippets
     public static string Label(SnippetTarget target) => Targets.First(entry => entry.Target == target).Label;
 
     /// <exception cref="ApiRequestException">The request cannot be sent as it stands, for example because its address is empty.</exception>
-    public static string Generate(SnippetTarget target, ApiRequest request, ApiCollection? collection, ApiEnvironment? environment) =>
-        Generate(target, RequestSnapshot.Create(request, collection, environment));
+    /// <param name="includeSecrets">Write out credentials and secret variables; otherwise they become placeholders (see <see cref="RequestSnapshot.Create"/>).</param>
+    public static string Generate(SnippetTarget target, ApiRequest request, ApiCollection? collection, ApiEnvironment? environment, bool includeSecrets = false) =>
+        Generate(target, RequestSnapshot.Create(request, collection, environment, includeSecrets));
 
     public static string Generate(SnippetTarget target, RequestSnapshot request) => target switch
     {

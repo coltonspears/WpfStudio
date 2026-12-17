@@ -8,8 +8,8 @@ namespace WpfStudio.Api.Import;
 public sealed record ImportResult(ApiCollection? Collection, ApiEnvironment? Environment, string? Specification, IReadOnlyList<string> Warnings, string Format);
 
 /// <summary>
-/// Recognizes what is being imported, OpenAPI or Swagger in JSON or YAML, a Postman collection or environment, or a
-/// collection exported from WpfStudio, and reads it.
+/// Recognizes what is being imported, OpenAPI or Swagger in JSON or YAML, a Postman collection or environment, a
+/// collection exported from WpfStudio, a <c>.http</c> file or a curl command, and reads it.
 /// </summary>
 public static class ApiImporter
 {
@@ -17,6 +17,18 @@ public static class ApiImporter
 
     public static ImportResult Import(string text, string location)
     {
+        // Neither is JSON or YAML, so they are recognized before the text is parsed as either.
+        if (HttpFile.LooksLikeHttpFile(location))
+        {
+            var (requests, warnings) = HttpFile.Import(text, location);
+            return new ImportResult(requests, null, null, warnings, requests.Source!.Format);
+        }
+        if (CurlImporter.LooksLikeCurl(text))
+        {
+            var (request, warnings) = CurlImporter.Parse(text);
+            var collection = new ApiCollection { Name = request.Name, Requests = [request], Source = new ApiSource { Format = "curl command", Location = location } };
+            return new ImportResult(collection, null, null, warnings, "curl command");
+        }
         var document = StructuredText.Parse(text);
         if (document.Text("format") == ExportFormat)
         {
@@ -40,7 +52,7 @@ public static class ApiImporter
             return new ImportResult(collection, null, null, warnings, collection.Source!.Format);
         }
         if (PostmanImporter.IsEnvironment(document)) return new ImportResult(null, PostmanImporter.ImportEnvironment(document), null, [], "Postman environment");
-        throw new FormatException("This is not an OpenAPI or Swagger document, a Postman collection or environment, or an exported WpfStudio collection.");
+        throw new FormatException("This is not an OpenAPI or Swagger document, a Postman collection or environment, an exported WpfStudio collection, a .http file or a curl command.");
     }
 
     private static void Reidentify(List<ApiFolder> folders)

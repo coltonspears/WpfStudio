@@ -1,4 +1,5 @@
 using System.Text;
+using WpfStudio.Api.Import;
 using WpfStudio.Api.Models;
 
 namespace WpfStudio.Api.Requests;
@@ -31,30 +32,47 @@ public sealed class RequestSnapshot
     public bool HasBody => BodyMode != BodyMode.None && !(BodyMode == BodyMode.File && FilePath.Length == 0);
     public bool HasTextBody => BodyMode is BodyMode.Json or BodyMode.Xml or BodyMode.Text or BodyMode.GraphQL;
 
-    public static RequestSnapshot Create(ApiRequest request, ApiCollection? collection, ApiEnvironment? environment)
+    /// <summary>True when credentials and secret variables were replaced by placeholders rather than written out.</summary>
+    public bool SecretsLeftOut { get; private init; }
+
+    /// <param name="includeSecrets">
+    /// False writes <c>&lt;password&gt;</c>-style placeholders for the sign-in's credentials and leaves secret variables as
+    /// their <c>{{name}}</c>, so what is copied can be pasted into a chat or a ticket. True writes them out.
+    /// </param>
+    public static RequestSnapshot Create(ApiRequest request, ApiCollection? collection, ApiEnvironment? environment, bool includeSecrets = true)
     {
-        var variables = new VariableResolver(collection?.Variables, environment?.Variables);
-        var address = ApiRequestBuilder.ResolveAddress(request, collection, variables);
+        var variables = includeSecrets
+            ? new VariableResolver(collection?.Variables, environment?.Variables)
+            : new VariableResolver(collection?.Variables.Where(variable => !variable.Secret), environment?.Variables.Where(variable => !variable.Secret));
+        string Credential(string value, string label) => includeSecrets ? variables.Resolve(value) : ApiImporter.IsReference(value) && value.Trim().Length > 0 ? value.Trim() : "<" + label + ">";
+        var auth = ApiRequestBuilder.EffectiveAuth(request, collection);
+        // A key sent in the query string is part of the address: it is left out there too, as a placeholder that needs no encoding.
+        var addressed = request;
+        if (!includeSecrets && auth is { Kind: AuthKind.ApiKey, KeyLocation: ApiKeyLocation.Query })
+        {
+            addressed = ApiJson.Clone(request);
+            addressed.Auth = new ApiAuth { Kind = AuthKind.ApiKey, KeyLocation = ApiKeyLocation.Query, KeyName = auth.KeyName, KeyValue = "API_KEY" };
+        }
+        var address = ApiRequestBuilder.ResolveAddress(addressed, collection, variables);
         var method = request.Method.Trim().ToUpperInvariant();
         var headers = request.Headers.Where(row => row.Enabled && row.Key.Trim().Length > 0)
             .Select(row => new KeyValuePair<string, string>(variables.Resolve(row.Key).Trim(), variables.Resolve(row.Value))).ToList();
         bool Typed(string name) => headers.Exists(header => header.Key.Equals(name, StringComparison.OrdinalIgnoreCase));
-        var auth = ApiRequestBuilder.EffectiveAuth(request, collection);
         KeyValuePair<string, string>? authHeader = null;
         (string, string)? basic = null;
         switch (auth.Kind)
         {
-            case AuthKind.Bearer when !Typed("Authorization") && variables.Resolve(auth.Token).Trim() is { Length: > 0 } token:
-                authHeader = new("Authorization", "Bearer " + token);
+            case AuthKind.Bearer when !Typed("Authorization") && variables.Resolve(auth.Token).Trim() is { Length: > 0 }:
+                authHeader = new("Authorization", "Bearer " + Credential(auth.Token, "token").Trim());
                 break;
             case AuthKind.OAuth2 when !Typed("Authorization") && ApiRequestBuilder.AuthorizationFor(auth.OAuth?.Token) is { } authorization:
-                authHeader = new("Authorization", authorization);
+                authHeader = new("Authorization", includeSecrets ? authorization : authorization[..(authorization.IndexOf(' ', StringComparison.Ordinal) + 1)] + "<access token>");
                 break;
             case AuthKind.Basic when !Typed("Authorization"):
-                basic = (variables.Resolve(auth.UserName), variables.Resolve(auth.Password));
+                basic = (variables.Resolve(auth.UserName), Credential(auth.Password, "password"));
                 break;
             case AuthKind.ApiKey when auth.KeyLocation == ApiKeyLocation.Header && variables.Resolve(auth.KeyName).Trim() is { Length: > 0 } keyName && !Typed(keyName):
-                authHeader = new(keyName, variables.Resolve(auth.KeyValue));
+                authHeader = new(keyName, Credential(auth.KeyValue, "api key"));
                 break;
         }
         var contentType = request.BodyMode switch
@@ -82,6 +100,7 @@ public sealed class RequestSnapshot
             VerifyCertificates = request.Settings.VerifyCertificates,
             FollowRedirects = request.Settings.FollowRedirects,
             TimeoutSeconds = Math.Max(0, request.Settings.TimeoutSeconds),
+            SecretsLeftOut = !includeSecrets,
         };
     }
 
