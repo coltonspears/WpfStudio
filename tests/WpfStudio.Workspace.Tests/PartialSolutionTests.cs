@@ -27,12 +27,16 @@ public sealed class PartialSolutionTests : IAsyncLifetime
         await File.WriteAllTextAsync(App, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup><ProjectReference Include=\"..\\Library\\Library.csproj\" /></ItemGroup></Project>");
         await File.WriteAllTextAsync(Path.Combine(_root, "App", "Program.cs"), "System.Console.WriteLine(new Library.Catalog().Count());\n");
         await File.WriteAllTextAsync(Broken, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup><Import Project=\"not-there.targets\" /></Project>");
-        await File.WriteAllTextAsync(Solution, string.Join("\r\n",
+        await File.WriteAllTextAsync(Solution, string.Join("\r\n", [
             "Microsoft Visual Studio Solution File, Format Version 12.00",
             "Project(\"{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}\") = \"App\", \"App\\App.csproj\", \"{11111111-1111-1111-1111-111111111111}\"", "EndProject",
             "Project(\"{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}\") = \"Library\", \"Library\\Library.csproj\", \"{22222222-2222-2222-2222-222222222222}\"", "EndProject",
             "Project(\"{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}\") = \"Broken\", \"Broken\\Broken.csproj\", \"{33333333-3333-3333-3333-333333333333}\"", "EndProject",
-            "Global", "EndGlobal", ""));
+            // MSBuild builds only the projects a solution configuration maps, as Visual Studio writes them.
+            "Global", "GlobalSection(SolutionConfigurationPlatforms) = preSolution", "Debug|Any CPU = Debug|Any CPU", "EndGlobalSection",
+            "GlobalSection(ProjectConfigurationPlatforms) = postSolution",
+            .. new[] { "1111", "2222", "3333" }.SelectMany(id => new[] { $"{{{id}{id}-{id}-{id}-{id}-{id}{id}{id}}}.Debug|Any CPU.ActiveCfg = Debug|Any CPU", $"{{{id}{id}-{id}-{id}-{id}-{id}{id}{id}}}.Debug|Any CPU.Build.0 = Debug|Any CPU" }),
+            "EndGlobalSection", "EndGlobal", ""]));
         var restore = await ProcessRunner.CaptureAsync(ProcessRunner.DotNet(Path.GetDirectoryName(App)!, "restore", App), CancellationToken.None);
         Assert.True(restore.ExitCode == 0, restore.Output + restore.Error);
     }

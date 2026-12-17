@@ -117,8 +117,7 @@ public sealed partial class BuildService
         }
         catch (FileNotFoundException exception) when (exception.FileName is { Length: > 0 } program)
         {
-            throw new FileNotFoundException($"{Path.GetFileNameWithoutExtension(request.Path)} has no {request.Configuration} build to run: {program} does not exist. " +
-                "Build the project first, or choose what to build before running in Settings > Debugging.", program, exception);
+            throw new FileNotFoundException(ProjectBuilds.NoBuildToRun(request.Path, request.Configuration, program), program, exception);
         }
         output.Info("Starting the last build of " + launch.Program);
         return await RunProcessAsync(CreateLaunchStartInfo(launch, request.Arguments), output, cancellationToken).ConfigureAwait(false);

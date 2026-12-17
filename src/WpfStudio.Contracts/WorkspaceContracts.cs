@@ -199,6 +199,16 @@ public enum BuildOperation { Restore, Build, Rebuild, Clean, Run, Test }
 /// </summary>
 public sealed record BuildRequest(string Path, BuildOperation Operation = BuildOperation.Build, string Configuration = "Debug", string? TargetFramework = null, string? LaunchProfile = null, string? Arguments = null, bool XamlDebuggingInformation = false,
     string? SolutionPath = null, bool NoDependencies = false, IReadOnlyList<string>? Projects = null, bool NoBuild = false);
+/// <summary>What Run and Debug build before they start the startup project.</summary>
+public enum BuildBeforeRun
+{
+    /// <summary>The startup project and the projects it references, as a build of the project does.</summary>
+    StartupProjectAndReferences,
+    /// <summary>The startup project alone: its references are used as they were last built.</summary>
+    StartupProjectOnly,
+    /// <summary>Nothing: the program the last build produced is started.</summary>
+    Nothing
+}
 public sealed record BuildOutputEvent(string Text, bool IsError = false, WorkspaceDiagnostic? Diagnostic = null);
 public sealed record BuildResult(int ExitCode, bool Cancelled, IReadOnlyList<WorkspaceDiagnostic> Diagnostics);
 public sealed record LaunchProfile(string Name, string? CommandName, string? CommandLineArgs, string? WorkingDirectory, IReadOnlyDictionary<string, string> EnvironmentVariables, string? ExecutablePath = null);

@@ -277,6 +277,25 @@ public sealed class SolutionFilterTests : IDisposable
     }
 
     [Fact]
+    public void EachProjectLoadedForAnotherNamesTheChosenProjectsThatNeedIt()
+    {
+        WriteSolution();
+        var references = ProjectDiscovery.ReadProjectReferences([App, Library, Core, Tools]);
+
+        var needed = ProjectDiscovery.NeededBy([App, Tools, App], references);
+
+        Assert.Equal([App], needed[Library]);
+        Assert.Equal([App], needed[Core]);
+        Assert.False(needed.ContainsKey(App));
+        Assert.False(needed.ContainsKey(Tools));
+        // A chosen project that another chosen project needs is listed under it, so it cannot be left out alone.
+        var both = ProjectDiscovery.NeededBy([Library, App], references);
+        Assert.Equal([App], both[Library]);
+        Assert.Equal([Library, App], both[Core]);
+        Assert.Empty(ProjectDiscovery.NeededBy([], references));
+    }
+
+    [Fact]
     public void AFileBelongsToTheProjectThatListsItAndOtherwiseToTheNearestProjectFolder()
     {
         string shared = Path.Combine(_root, "shared", "Version.cs"), view = Path.Combine(_root, "src", "App", "Views", "Main.xaml");

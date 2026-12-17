@@ -214,6 +214,24 @@ public static partial class ProjectDiscovery
         roots.Where(root => !string.Equals(root, project, StringComparison.OrdinalIgnoreCase) && ReferenceClosure([root], references).Contains(project)).ToArray();
 
     /// <summary>
+    /// For every project that loads only because one of <paramref name="roots"/> references it, directly or through another, the
+    /// roots that need it, in their order. A root that another root also needs is listed too. Each root's references are walked
+    /// once, so a picker can call this on every click of a large solution.
+    /// </summary>
+    public static IReadOnlyDictionary<string, IReadOnlyList<string>> NeededBy(IEnumerable<string> roots, IReadOnlyDictionary<string, IReadOnlyList<string>> references)
+    {
+        var needed = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var root in roots.Distinct(StringComparer.OrdinalIgnoreCase))
+            foreach (var project in ReferenceClosure([root], references))
+                if (!string.Equals(project, root, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!needed.TryGetValue(project, out var by)) needed[project] = by = [];
+                    by.Add(root);
+                }
+        return needed.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<string>)pair.Value, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     /// The project a file belongs to: the one that lists it, and of several that do (a linked or shared file) the one whose own
     /// folder holds it. A file no project lists, such as a new one or a note, goes to the project whose folder is nearest above it.
     /// </summary>
