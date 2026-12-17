@@ -124,16 +124,85 @@ public sealed class ProjectDependenciesShellTests
         }
     }
 
+    [Fact]
+    public async Task WhatOnlyOneFrameworkBringsInIsShownFilteredAndExplained()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "WpfStudio-DependenciesShell-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            // Mid.Pkg brings in Leaf.Pkg for both frameworks, and Extra.Pkg only for net8.0, the second graph in the file.
+            var host = new FakeHost(root, TwoFrameworkAssets, "net10.0", "net8.0");
+            var dependencies = new ProjectDependenciesViewModel(host);
+            dependencies.OpenCommand.Execute(null);
+            await dependencies.Checking;
+
+            var mid = Assert.Single(Assert.Single(dependencies.Roots).Children);
+            Assert.Equal("Mid.Pkg", mid.Name);
+            var children = mid.Children.ToDictionary(row => row.Name, StringComparer.Ordinal);
+            Assert.Equal(["Extra.Pkg", "Leaf.Pkg"], children.Keys.Order(StringComparer.Ordinal));
+            Assert.Equal("1.0.0", children["Leaf.Pkg"].Detail);
+            Assert.Equal("1.0.0 · net8.0 only", children["Extra.Pkg"].Detail);
+
+            dependencies.Filter = "extra";
+            var filtered = Assert.Single(Assert.Single(dependencies.Roots).Children);
+            Assert.Equal("Mid.Pkg", filtered.Name);
+            var extra = Assert.Single(filtered.Children);
+            Assert.Equal("Extra.Pkg", extra.Name);
+            extra.IsSelected = true;
+            Assert.Equal(["net8.0: Mid.Pkg 1.0.0 → Extra.Pkg 1.0.0"], dependencies.WhyPaths);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static string TwoFrameworkAssets(string projectPath) => $$"""
+        {
+          "version": 4,
+          "targets": {
+            "net10.0": {
+              "Mid.Pkg/1.0.0": { "type": "package", "dependencies": { "Leaf.Pkg": "1.0.0" }, "compile": { "lib/net10.0/Mid.Pkg.dll": {} } },
+              "Leaf.Pkg/1.0.0": { "type": "package", "compile": { "lib/net10.0/Leaf.Pkg.dll": {} } }
+            },
+            "net8.0": {
+              "Mid.Pkg/1.0.0": { "type": "package", "dependencies": { "Leaf.Pkg": "1.0.0", "Extra.Pkg": "1.0.0" }, "compile": { "lib/net8.0/Mid.Pkg.dll": {} } },
+              "Leaf.Pkg/1.0.0": { "type": "package", "compile": { "lib/net8.0/Leaf.Pkg.dll": {} } },
+              "Extra.Pkg/1.0.0": { "type": "package", "compile": { "lib/net8.0/Extra.Pkg.dll": {} } }
+            }
+          },
+          "libraries": {
+            "Mid.Pkg/1.0.0": { "type": "package", "path": "mid.pkg/1.0.0", "files": [ "lib/net10.0/Mid.Pkg.dll", "lib/net8.0/Mid.Pkg.dll" ] },
+            "Leaf.Pkg/1.0.0": { "type": "package", "path": "leaf.pkg/1.0.0", "files": [ "lib/net10.0/Leaf.Pkg.dll", "lib/net8.0/Leaf.Pkg.dll" ] },
+            "Extra.Pkg/1.0.0": { "type": "package", "path": "extra.pkg/1.0.0", "files": [ "lib/net8.0/Extra.Pkg.dll" ] }
+          },
+          "projectFileDependencyGroups": {
+            "net10.0": [ "Mid.Pkg >= 1.0.0" ],
+            "net8.0": [ "Mid.Pkg >= 1.0.0" ]
+          },
+          "packageFolders": { "/packages/": {} },
+          "project": {
+            "version": "1.0.0",
+            "restore": { "projectName": "App", "projectPath": {{JsonSerializer.Serialize(projectPath)}}, "frameworks": { "net10.0": { "targetAlias": "net10.0" }, "net8.0": { "targetAlias": "net8.0" } } },
+            "frameworks": {
+              "net10.0": { "framework": "net10.0", "targetAlias": "net10.0", "dependencies": { "Mid.Pkg": { "target": "Package", "version": "[1.0.0, )" } } },
+              "net8.0": { "framework": "net8.0", "targetAlias": "net8.0", "dependencies": { "Mid.Pkg": { "target": "Package", "version": "[1.0.0, )" } } }
+            }
+          }
+        }
+        """;
+
     private sealed class FakeHost : IProjectDependenciesHost
     {
-        public FakeHost(string root)
+        public FakeHost(string root, Func<string, string>? assetsText = null, params string[] frameworks)
         {
             var directory = Path.Combine(root, "App");
             Directory.CreateDirectory(Path.Combine(directory, "obj"));
             ProjectPath = Path.Combine(directory, "App.csproj");
             File.WriteAllText(ProjectPath, ProjectText);
             var assets = Path.Combine(directory, "obj", "project.assets.json");
-            File.WriteAllText(assets, Assets(ProjectPath));
+            File.WriteAllText(assets, (assetsText ?? Assets)(ProjectPath));
+            Frameworks = frameworks.Length > 0 ? frameworks : ["net10.0"];
             // The restore file is newer than the project file, as after a restore, whatever the clock's resolution.
             var now = DateTime.UtcNow;
             File.SetLastWriteTimeUtc(ProjectPath, now.AddMinutes(-5));
@@ -143,6 +212,7 @@ public sealed class ProjectDependenciesShellTests
         }
 
         public string ProjectPath { get; }
+        public IReadOnlyList<string> Frameworks { get; }
         public Exception? Failure { get; init; }
         public int Asked { get; private set; }
         public int Restored { get; private set; }
@@ -165,7 +235,7 @@ public sealed class ProjectDependenciesShellTests
                 new(packages + "leaf.pkg/1.0.0/lib/net10.0/Leaf.Pkg.dll", null, "Leaf.Pkg", Used: true),
                 new("/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.0/ref/net10.0/System.Runtime.dll", null, "System.Runtime", Used: true),
             ];
-            return Task.FromResult(new ProjectDependencyUseResult([new(request.ProjectPath, "net10.0", "C#", 0, null, references)]));
+            return Task.FromResult(new ProjectDependencyUseResult([.. Frameworks.Select(framework => new ProjectDependencyCompilationUse(request.ProjectPath, framework, "C#", 0, null, references))]));
         }
 
         public Task<string> ReadProjectFileAsync(string projectPath) => File.ReadAllTextAsync(projectPath);

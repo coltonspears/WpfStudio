@@ -215,8 +215,15 @@ public sealed partial class ProjectDependenciesViewModel : ObservableObject
     private bool Matches(string name) => Filter.Trim() is not { Length: > 0 } filter || name.Contains(filter, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A reference is shown when the filter is empty, or it or something it brings in matches.</summary>
-    private bool Shows(ProjectDependencyReport report, ProjectDependencyEntry entry) =>
-        Matches(entry.Name) || report.TargetOf(entry.Name)?.Closure(entry.Name).Any(Matches) == true;
+    private bool Shows(ProjectDependencyReport report, ProjectDependencyEntry entry) => Matches(entry.Name) || Leads(report, entry.Name);
+
+    /// <summary>Whether a package or project brings in a match, in any framework's graph.</summary>
+    private bool Leads(ProjectDependencyReport report, string name) =>
+        GraphsWith(report, name).Any(target => target.Closure(name).Any(Matches));
+
+    /// <summary>The frameworks' graphs that have the package or project; each framework can bring in different things.</summary>
+    private static DependencyTarget[] GraphsWith(ProjectDependencyReport report, string name) =>
+        report.Targets.Where(target => target.Find(name) is not null).ToArray();
 
     private void ShowTree()
     {
@@ -259,17 +266,29 @@ public sealed partial class ProjectDependenciesViewModel : ObservableObject
         }).ToArray();
     }
 
-    /// <summary>What a package or project brings in, as rows; with a filter, only those that lead to a match.</summary>
+    /// <summary>
+    /// What a package or project brings in, as rows, merged over the frameworks that have it; a row that not all of them bring
+    /// in names the ones that do. With a filter, only those that lead to a match.
+    /// </summary>
     private DependencyTreeNode[] Brought(string projectPath, string name)
     {
-        if (!_reports.TryGetValue(projectPath, out var report) || report.TargetOf(name) is not { } target) return [];
-        return target.ChildrenOf(name).Where(child => Matches(child.Name) || target.Closure(child.Name).Any(Matches)).Select(child =>
-        {
-            var row = new DependencyTreeNode(DependencyNodeKind.Transitive, child.Name, projectPath, parent => Brought(projectPath, parent.Name))
-                { Icon = child.IsProject ? "Layers" : "Package", Detail = child.Version };
-            row.Selected += RowSelected;
-            return row;
-        }).ToArray();
+        if (!_reports.TryGetValue(projectPath, out var report)) return [];
+        var graphs = GraphsWith(report, name);
+        if (graphs.Length == 0) return [];
+        return graphs.SelectMany(target => target.ChildrenOf(name).Select(child => (Target: target, Child: child)))
+            .GroupBy(item => item.Child.Name, StringComparer.OrdinalIgnoreCase)
+            .Where(group => Matches(group.Key) || group.Any(item => item.Target.Closure(item.Child.Name).Any(Matches)))
+            .Select(group =>
+            {
+                var child = group.First().Child;
+                var versions = string.Join(", ", group.Select(item => item.Child.Version).Distinct(StringComparer.OrdinalIgnoreCase));
+                var frameworks = group.Select(item => item.Target).Distinct().ToArray();
+                var detail = frameworks.Length == graphs.Length ? versions : $"{versions} · {string.Join(", ", frameworks.Select(target => target.Framework))} only";
+                var row = new DependencyTreeNode(DependencyNodeKind.Transitive, child.Name, projectPath, parent => Brought(projectPath, parent.Name))
+                    { Icon = child.IsProject ? "Layers" : "Package", Detail = detail };
+                row.Selected += RowSelected;
+                return row;
+            }).ToArray();
     }
 
     private DependencyTreeNode? ProjectRow(string projectPath) =>
@@ -312,7 +331,8 @@ public sealed partial class ProjectDependenciesViewModel : ObservableObject
         {
             var why = target.Why(row.Name);
             truncated |= why.Truncated;
-            var prefix = targets.Length > 1 ? target.Framework + ": " : "";
+            // In a project with several frameworks each path says whose graph it is, also when only one has the package.
+            var prefix = report.Targets.Count > 1 ? target.Framework + ": " : "";
             foreach (var path in why.Paths)
                 WhyPaths.Add(prefix + (path.Count == 1 ? $"{path[0]} (the project file references it)" : string.Join(" → ", path)));
         }
