@@ -29,17 +29,35 @@ public sealed partial class UserSecretsRowViewModel : UserSecretsMaskedValue
 {
     private readonly Action _changed;
 
+    private string _value;
+
     public UserSecretsRowViewModel(string key, string value, string? originalValue, Action changed)
     {
-        Key = key; OriginalValue = originalValue; _changed = changed;
-        Value = value;
+        Key = key; OriginalValue = originalValue; _changed = changed; _value = value;
     }
 
     public string Key { get; }
     public string? OriginalValue { get; }
     public bool IsNew => OriginalValue is null;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsChanged), nameof(StateLabel))] public partial string Value { get; set; } = "";
-    partial void OnValueChanged(string value) => _changed();
+
+    /// <summary>
+    /// The value. While <see cref="IsLocked"/> (a save or another write of the overlay is running) a change is refused and
+    /// the old value is announced again, so an edit is never taken and then overwritten by what the write read back.
+    /// </summary>
+    public string Value
+    {
+        get => _value;
+        set
+        {
+            if (IsLocked) { OnPropertyChanged(); return; }
+            if (!SetProperty(ref _value, value)) return;
+            OnPropertyChanged(nameof(IsChanged)); OnPropertyChanged(nameof(StateLabel));
+            _changed();
+        }
+    }
+
+    /// <summary>True while the overlay writes a file: the value cannot change until the write is finished.</summary>
+    [ObservableProperty] public partial bool IsLocked { get; set; }
     public bool IsChanged => IsNew || !string.Equals(Value, OriginalValue, StringComparison.Ordinal);
     /// <summary>A word for the row's state that says nothing about the value.</summary>
     public string StateLabel => IsNew ? "New" : IsChanged ? "Changed" : "";

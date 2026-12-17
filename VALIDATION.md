@@ -959,7 +959,7 @@ Written in a Linux container with .NET SDK 10.0.405, building with `EnableWindow
 | Suite | Result |
 | --- | --- |
 | Core, `UserSecretsTests` (26 tests, 71 cases with the theory rows) | 71 passed, natively. With the changed-on-disk check, the malformed-file guard and the placeholder rule turned off, 14 cases failed as they should |
-| Shell, `UserSecretsViewModelTests` (17 tests) | Compiles. The Shell project needs the Windows desktop runtime, so it was not run as a project; the same test file, compiled against the overlay's view model files without WPF in a throwaway project outside the repository, passed 17 of 17. With the copy status quoting the value and Save always overwriting, 4 failed as they should |
+| Shell, `UserSecretsViewModelTests` (21 tests) | Compiles. The Shell project needs the Windows desktop runtime, so it was not run as a project; the same test file, compiled against the overlay's view model files without WPF in a throwaway project outside the repository, passed 21 of 21. With the copy status quoting the value and Save always overwriting, 4 failed as they should. The 4 tests that hold a save, a move or an enable half-way (a store whose write waits for the test, a review left open) and try to edit, add, delete, undo, reload, close and switch project meanwhile, or close the workspace, failed 4 of 4 against the view model before the table was locked during writes |
 | App, Shell.Tests, Core.Tests | Build with 0 warnings and 0 errors |
 
 Every test points the secrets root at its own temporary folder (`UserSecretsLocation` takes the root; the shell's `UserSecretsRoot` can be set the same way); none reads or writes the user secrets folder of the machine. Where the root is on a real machine is tested through `UserSecretsLocation.DefaultRoot` with a fake environment.
@@ -983,7 +983,8 @@ Not validated, to do on Windows:
 - Enable user secrets and Move to user secrets through the real change review, and the project model refreshing afterwards.
 - That a WPF app reads the saved `secrets.json` at `%APPDATA%\Microsoft\UserSecrets\<id>\secrets.json`, and that `dotnet user-secrets list` shows the same keys.
 - **Open file** opening the file in an editor and the overlay closing.
-- The 17 Shell tests, as a project.
+- The table, the project list and the footer commands greyed out while a save, move or enable runs, and enabled again after.
+- The 21 Shell tests, as a project.
 
 ## Code Assist, experimental and off by default (2026-11-03)
 

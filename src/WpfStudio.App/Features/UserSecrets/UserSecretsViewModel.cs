@@ -30,7 +30,8 @@ public sealed partial class UserSecretsViewModel : ObservableObject
     private CancellationTokenSource? _loadCancel;
     private int _loadGeneration;
     private bool _switching;
-    private bool _busy;
+    /// <summary>Raised by <see cref="Clear"/>: a write that finishes after the state it started from was cleared (another project, a closed workspace) leaves the new state alone.</summary>
+    private int _stateGeneration;
 
     /// <param name="createStore">The store of secrets.json files, created when the overlay first reads one: finding the profile folder is not startup work.</param>
     public UserSecretsViewModel(IUserSecretsHost host, IClipboardService clipboard, Func<UserSecretsStore> createStore)
@@ -81,6 +82,14 @@ public sealed partial class UserSecretsViewModel : ObservableObject
     [ObservableProperty] public partial string AddError { get; private set; } = "";
     [ObservableProperty] public partial IReadOnlyList<string> KeyChoices { get; private set; } = [];
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SaveCommand))] public partial bool HasChanges { get; private set; }
+    /// <summary>
+    /// A write is running (Save, Overwrite, Reload, Enable, Move, Open file): the table, its commands and the project list are
+    /// locked until it finishes, so nothing typed meanwhile can be lost when the table is rebuilt from what was written.
+    /// </summary>
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(OverwriteCommand), nameof(AddCommand), nameof(DeleteCommand), nameof(UndoDeleteCommand),
+        nameof(ReloadCommand), nameof(EnableCommand), nameof(OpenFileCommand), nameof(MoveToSecretsCommand), nameof(CloseOverlayCommand))]
+    public partial bool IsBusy { get; private set; }
+    partial void OnIsBusyChanged(bool value) { foreach (var row in _rows) row.IsLocked = value; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(UndoDeleteLabel)), NotifyCanExecuteChangedFor(nameof(UndoDeleteCommand))] public partial int DeletedCount { get; private set; }
     /// <summary>secrets.json changed on disk after it was read: Save waits for Reload or Overwrite.</summary>
     [ObservableProperty] public partial bool ChangedOnDisk { get; private set; }
@@ -103,6 +112,7 @@ public sealed partial class UserSecretsViewModel : ObservableObject
         var projects = _host.WorkspaceProjects.Where(project => project.IsSdkStyle).ToList();
         if (projects.Count == 0) { _host.ReportStatus(_host.WorkspaceProjects.Count == 0 ? "Open a solution or project first" : "User secrets need an SDK-style project; this workspace has none"); return; }
         var target = projects.FirstOrDefault(project => projectPath != null && project.ProjectPath.Equals(projectPath, StringComparison.OrdinalIgnoreCase)) ?? projects[0];
+        if (IsBusy) { Status = "Wait for the current write to finish."; return; }
         if (IsOpen && HasChanges && SelectedProject is { } shown && shown.ProjectPath != target.ProjectPath)
         {
             Status = $"Save or undo the changes to {shown.Name}'s secrets first, or choose {target.Name} in the project list.";
@@ -129,6 +139,13 @@ public sealed partial class UserSecretsViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(Title));
         if (_switching || newValue is null) return;
+        if (IsBusy)
+        {
+            // The list is disabled while a write runs; should a choice arrive anyway, the write's project stays shown.
+            _switching = true; SelectedProject = oldValue; _switching = false;
+            Status = "Wait for the current write to finish before choosing another project.";
+            return;
+        }
         _host.GuardAsync(() => SwitchProjectAsync(oldValue)).Forget();
     }
 
@@ -146,6 +163,7 @@ public sealed partial class UserSecretsViewModel : ObservableObject
     /// <summary>Forgets everything shown, values included.</summary>
     private void Clear()
     {
+        _stateGeneration++;
         _rows.Clear(); Rows.Clear(); Overridden.Clear(); Flagged.Clear(); _deleted.Clear(); DeletedCount = 0;
         _snapshot = null; _configuration = UserSecretsConfiguration.Empty;
         Id = ""; IdNote = ""; IdProblem = ""; PackageNote = ""; PackageMissing = false; SecretsPath = ""; FileProblem = ""; FileNote = ""; ConfigurationNote = "";
@@ -228,7 +246,18 @@ public sealed partial class UserSecretsViewModel : ObservableObject
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    private UserSecretsRowViewModel NewRow(string key, string value, string? original) => new(key, value, original, Recount) { ShowAll = ShowAll };
+    private UserSecretsRowViewModel NewRow(string key, string value, string? original) => new(key, value, original, Recount) { ShowAll = ShowAll, IsLocked = IsBusy };
+
+    private bool IsIdle() => !IsBusy;
+
+    /// <summary>Runs a write with the table locked; a second one asked for meanwhile does nothing.</summary>
+    private async Task RunBusyAsync(Func<Task> operation)
+    {
+        if (IsBusy) return;
+        IsBusy = true;
+        try { await operation(); }
+        finally { IsBusy = false; }
+    }
 
     private void Recount()
     {
@@ -270,10 +299,10 @@ public sealed partial class UserSecretsViewModel : ObservableObject
 
     // ------------------------------------------------------------------ Table commands
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     private void Add()
     {
-        if (!ShowsTable) return;
+        if (!ShowsTable || IsBusy) return;
         var key = UserSecretsKeys.Normalize(NewKey);
         if (UserSecretsKeys.Check(key, _rows.Select(row => row.Key)) is { } problem) { AddError = problem; return; }
         // The value was typed in plain sight, so the new row starts shown.
@@ -285,10 +314,10 @@ public sealed partial class UserSecretsViewModel : ObservableObject
         Recount(); ShowRows(); ShowConfiguration();
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     private void Delete(UserSecretsRowViewModel? row)
     {
-        if (row is null || !_rows.Remove(row)) return;
+        if (row is null || IsBusy || !_rows.Remove(row)) return;
         // A secret that was never saved goes back as it was typed; a saved one as it is in the file.
         _deleted.Add((row.Key, row.Value));
         DeletedCount = _deleted.Count;
@@ -296,12 +325,12 @@ public sealed partial class UserSecretsViewModel : ObservableObject
         Recount(); ShowRows(); ShowConfiguration();
     }
 
-    private bool CanUndoDelete() => DeletedCount > 0;
+    private bool CanUndoDelete() => DeletedCount > 0 && !IsBusy;
 
     [RelayCommand(CanExecute = nameof(CanUndoDelete))]
     private void UndoDelete()
     {
-        if (_deleted.Count == 0 || !ShowsTable) return;
+        if (_deleted.Count == 0 || !ShowsTable || IsBusy) return;
         var (key, value) = _deleted[^1];
         if (UserSecretsKeys.Check(key, _rows.Select(row => row.Key)) is { } problem) { Status = problem; return; }
         _deleted.RemoveAt(_deleted.Count - 1);
@@ -325,31 +354,33 @@ public sealed partial class UserSecretsViewModel : ObservableObject
         Status = _clipboard.TrySetText(value) ? $"Copied the value of {key}." : "Another program is holding the clipboard. Try again in a moment.";
     }
 
-    private bool CanSave() => HasChanges && !_busy;
+    private bool CanSave() => HasChanges && !IsBusy;
 
     [RelayCommand(CanExecute = nameof(CanSave))]
-    private Task SaveAsync() => _host.GuardAsync(() => SaveCoreAsync(overwrite: false));
+    private Task SaveAsync() => _host.GuardAsync(() => RunBusyAsync(() => SaveCoreAsync(overwrite: false)));
 
     /// <summary>Writes the table over a secrets.json that changed on disk since it was read, after the banner offered it.</summary>
-    [RelayCommand]
-    private Task OverwriteAsync() => _host.GuardAsync(() => SaveCoreAsync(overwrite: true));
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private Task OverwriteAsync() => _host.GuardAsync(() => RunBusyAsync(() => SaveCoreAsync(overwrite: true)));
 
+    /// <summary>Runs locked (<see cref="RunBusyAsync"/>), so the table cannot change between taking its pairs and showing what was written.</summary>
     private async Task SaveCoreAsync(bool overwrite)
     {
-        if (_snapshot is not { IsMalformed: false } snapshot || SelectedProject is not { } project || _busy) return;
+        if (_snapshot is not { IsMalformed: false } snapshot || SelectedProject is not { } project) return;
         var pairs = _rows.Select(row => new UserSecretsPair(row.Key, row.Value)).ToList();
-        _busy = true; SaveCommand.NotifyCanExecuteChanged();
-        try
+        var state = _stateGeneration;
+        UserSecretsSnapshot written;
+        try { written = await Store.WriteAsync(snapshot, pairs, overwrite, _host.Lifetime); }
+        catch (UserSecretsChangedOnDiskException exception)
         {
-            try { _snapshot = await Store.WriteAsync(snapshot, pairs, overwrite, _host.Lifetime); }
-            catch (UserSecretsChangedOnDiskException exception)
-            {
-                ChangedOnDisk = true;
-                Status = exception.Message;
-                return;
-            }
+            if (state != _stateGeneration) return;
+            ChangedOnDisk = true;
+            Status = exception.Message;
+            return;
         }
-        finally { _busy = false; SaveCommand.NotifyCanExecuteChanged(); }
+        // The workspace closed meanwhile: the file is written, but what is shown now belongs to something else.
+        if (state != _stateGeneration) return;
+        _snapshot = written;
         ChangedOnDisk = false;
         var count = pairs.Count;
         Status = $"Saved {count} secret{(count == 1 ? "" : "s")} to secrets.json.";
@@ -376,21 +407,22 @@ public sealed partial class UserSecretsViewModel : ObservableObject
     }
 
     /// <summary>Reads everything again, dropping changes made here after asking.</summary>
-    [RelayCommand]
-    private Task ReloadAsync() => _host.GuardAsync(async () =>
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private Task ReloadAsync() => _host.GuardAsync(() => RunBusyAsync(async () =>
     {
         if (HasChanges && !await _host.Dialogs.ConfirmAsync("Reload user secrets", "Reload secrets.json and discard the changes made here?")) return;
         await LoadAsync();
         Status = "Reloaded secrets.json.";
-    });
+    }));
 
     // ------------------------------------------------------------------ Enabling, opening the file, moving values
 
     /// <summary>Adds a UserSecretsId with a new GUID to the project file, through the change review.</summary>
-    [RelayCommand]
-    private Task EnableAsync() => _host.GuardAsync(async () =>
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private Task EnableAsync() => _host.GuardAsync(() => RunBusyAsync(async () =>
     {
-        if (SelectedProject is not { } project || _busy) return;
+        if (SelectedProject is not { } project) return;
+        var state = _stateGeneration;
         var path = project.ProjectPath;
         var (text, _, exists) = await VerifiedFileWriter.ReadAsync(path, _host.Lifetime);
         if (!exists) throw new FileNotFoundException($"{Path.GetFileName(path)} is no longer on disk.");
@@ -407,9 +439,10 @@ public sealed partial class UserSecretsViewModel : ObservableObject
         await VerifiedFileWriter.WriteAsync(path, text, after, written => ProjectPropertyDocument.Verify(text, written, changes), _host.Lifetime);
         await _host.FilesWrittenAsync(path, [path]);
         _host.ReportStatus($"{project.Name}: user secrets enabled");
+        if (state != _stateGeneration) return;
         await LoadAsync();
         Status = "User secrets are enabled. Add a secret below.";
-    });
+    }));
 
     private void RefuseUnsavedEdits(string path)
     {
@@ -417,10 +450,10 @@ public sealed partial class UserSecretsViewModel : ObservableObject
     }
 
     /// <summary>Opens the real secrets.json in the editor, creating it as an empty object first when it does not exist.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     private Task OpenFileAsync() => _host.GuardAsync(async () =>
     {
-        if (Id.Length == 0 || IdProblem.Length > 0) return;
+        if (Id.Length == 0 || IdProblem.Length > 0 || IsBusy) return;
         var id = Id;
         if (!await CloseAsync()) return;
         var path = await Store.EnsureFileAsync(id, _host.Lifetime);
@@ -431,10 +464,11 @@ public sealed partial class UserSecretsViewModel : ObservableObject
     /// Copies a value from an appsettings file into secrets.json, then empties it in that file. The appsettings change goes
     /// through the change review; secrets.json is written first, so the value is never only in neither.
     /// </summary>
-    [RelayCommand]
-    private Task MoveToSecretsAsync(UserSecretsConfigRowViewModel? item) => _host.GuardAsync(async () =>
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private Task MoveToSecretsAsync(UserSecretsConfigRowViewModel? item) => _host.GuardAsync(() => RunBusyAsync(async () =>
     {
-        if (item is null || _snapshot is not { IsMalformed: false } snapshot || SelectedProject is not { } project || _busy) return;
+        if (item is null || _snapshot is not { IsMalformed: false } snapshot || SelectedProject is not { } project) return;
+        var state = _stateGeneration;
         if (HasChanges) { Status = "Save or undo the changes in the table first, then move the value."; return; }
         var key = item.Key; var path = item.FilePath; var fileName = item.FileName;
         var (text, _, exists) = await VerifiedFileWriter.ReadAsync(path, _host.Lifetime);
@@ -457,34 +491,41 @@ public sealed partial class UserSecretsViewModel : ObservableObject
         RefuseUnsavedEdits(path);
 
         if (index >= 0) pairs[index] = new(pairs[index].Key, current.Value); else pairs.Add(new(key, current.Value));
-        _busy = true;
-        try
+        if (state != _stateGeneration) return;
+        UserSecretsSnapshot secrets;
+        try { secrets = await Store.WriteAsync(snapshot, pairs, overwrite: false, _host.Lifetime); }
+        catch (UserSecretsChangedOnDiskException exception)
         {
-            try { _snapshot = await Store.WriteAsync(snapshot, pairs, overwrite: false, _host.Lifetime); }
-            catch (UserSecretsChangedOnDiskException exception) { ChangedOnDisk = true; Status = exception.Message + $" {key} was not moved."; return; }
-            try { await VerifiedFileWriter.WriteAsync(path, text, after, written => UserSecretsAppSettings.VerifyEmptied(text, written, key, fileName), _host.Lifetime); }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
-            {
-                await _host.FilesWrittenAsync(null, [_snapshot.Path]);
-                RebuildFromSnapshot();
-                throw new InvalidOperationException($"{key} was copied to secrets.json, but {fileName} was not changed: {exception.Message}", exception);
-            }
+            if (state != _stateGeneration) return;
+            ChangedOnDisk = true; Status = exception.Message + $" {key} was not moved."; return;
         }
-        finally { _busy = false; SaveCommand.NotifyCanExecuteChanged(); }
-        await _host.FilesWrittenAsync(null, [path, _snapshot.Path]);
+        // Closed meanwhile: the value is safe in secrets.json; the appsettings file is left as it was.
+        if (state != _stateGeneration) return;
+        _snapshot = secrets;
+        try { await VerifiedFileWriter.WriteAsync(path, text, after, written => UserSecretsAppSettings.VerifyEmptied(text, written, key, fileName), _host.Lifetime); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            await _host.FilesWrittenAsync(null, [secrets.Path]);
+            if (state == _stateGeneration) RebuildFromSnapshot();
+            throw new InvalidOperationException($"{key} was copied to secrets.json, but {fileName} was not changed: {exception.Message}", exception);
+        }
+        await _host.FilesWrittenAsync(null, [path, secrets.Path]);
         _host.ReportStatus($"{project.Name}: moved {key} to user secrets");
+        if (state != _stateGeneration) return;
         await LoadAsync();
         Status = $"Moved {key} to user secrets and emptied it in {fileName}.";
-    });
+    }));
 
     // ------------------------------------------------------------------ Closing
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     private Task CloseOverlayAsync() => CloseAsync();
 
     /// <summary>Closes the overlay, asking first when changes would be lost, and forgets every value. False when the user kept it open.</summary>
     public async Task<bool> CloseAsync()
     {
+        // A write still running would show its result in a closed overlay; it finishes in a moment.
+        if (IsBusy) { Status = "Wait for the current write to finish."; return false; }
         if (HasChanges && !await _host.Dialogs.ConfirmAsync("Discard changes", "Close user secrets without saving the changes?")) return false;
         _loadCancel?.Cancel();
         IsOpen = false;

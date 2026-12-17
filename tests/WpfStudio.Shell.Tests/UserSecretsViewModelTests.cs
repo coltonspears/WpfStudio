@@ -42,12 +42,12 @@ public sealed class UserSecretsViewModelTests : IDisposable
     private string SecretsPath => Path.Combine(_secretsRoot, Id, "secrets.json");
     private string AppSettingsPath => Path.Combine(Path.GetDirectoryName(_projectPath)!, "appsettings.json");
 
-    private async Task OpenAsync(string projectText, string? secrets = null, string? appSettings = null)
+    private async Task OpenAsync(string projectText, string? secrets = null, string? appSettings = null, UserSecretsStore? store = null)
     {
         File.WriteAllText(_projectPath, projectText);
         if (secrets is not null) { Directory.CreateDirectory(Path.GetDirectoryName(SecretsPath)!); File.WriteAllText(SecretsPath, secrets); }
         if (appSettings is not null) File.WriteAllText(AppSettingsPath, appSettings);
-        _secrets = new(_host, _clipboard, new UserSecretsStore(new UserSecretsLocation(_secretsRoot)));
+        _secrets = new(_host, _clipboard, store ?? new UserSecretsStore(new UserSecretsLocation(_secretsRoot)));
         _secrets.PropertyChanged += RecordStatus;
         await _secrets.OpenAsync(_projectPath);
     }
@@ -383,6 +383,157 @@ public sealed class UserSecretsViewModelTests : IDisposable
         Assert.DoesNotContain(DbPassword, File.ReadAllText(AppSettingsPath));
     }
 
+    // ------------------------------------------------------------------ Writes in progress
+
+    /// <summary>A store whose writes wait for the test, so it can try everything the overlay offers while one is running.</summary>
+    private sealed class GatedStore(UserSecretsLocation location) : UserSecretsStore(location)
+    {
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Gate { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public override async Task<UserSecretsSnapshot> WriteAsync(UserSecretsSnapshot basis, IReadOnlyList<UserSecretsPair> pairs, bool overwrite, CancellationToken cancellationToken)
+        {
+            Entered.TrySetResult();
+            await Gate.Task;
+            return await base.WriteAsync(basis, pairs, overwrite, cancellationToken);
+        }
+    }
+
+    private const string OtherId = "tools-tests-id";
+
+    /// <summary>A second project with secrets of its own, to switch to while a write of the first is running.</summary>
+    private WorkspaceProject AddOtherProject()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_folder, "Tools")).FullName;
+        var path = Path.Combine(folder, "Tools.csproj");
+        File.WriteAllText(path, ProjectWithId.Replace(Id, OtherId, StringComparison.Ordinal));
+        Directory.CreateDirectory(Path.Combine(_secretsRoot, OtherId));
+        File.WriteAllText(Path.Combine(_secretsRoot, OtherId, "secrets.json"), "{ \"Tools:Key\": \"tools-value\" }");
+        var project = new WorkspaceProject("tools", "Tools", path, "net10.0-windows", null, true, []);
+        _host.Projects.Add(project);
+        return project;
+    }
+
+    /// <summary>Everything that changes the table or what it shows is refused while a write runs, and the refusal is visible at once.</summary>
+    private async Task TryEverythingWhileBusyAsync(WorkspaceProject other)
+    {
+        Assert.True(_secrets.IsBusy);
+        foreach (var command in new System.Windows.Input.ICommand[] { _secrets.SaveCommand, _secrets.OverwriteCommand, _secrets.AddCommand, _secrets.DeleteCommand,
+            _secrets.UndoDeleteCommand, _secrets.ReloadCommand, _secrets.EnableCommand, _secrets.OpenFileCommand, _secrets.MoveToSecretsCommand, _secrets.CloseOverlayCommand })
+            Assert.False(command.CanExecute(null));
+
+        var a = Row("A");
+        a.Value = "typed during the write";
+        Assert.Equal("1", a.Value);
+        _secrets.NewKey = "Added"; _secrets.NewValue = "x";
+        _secrets.AddCommand.Execute(null);
+        Assert.DoesNotContain(_secrets.Rows, row => row.Key == "Added");
+        _secrets.DeleteCommand.Execute(Row("B"));
+        Assert.Contains(_secrets.Rows, row => row.Key == "B");
+        _secrets.UndoDeleteCommand.Execute(null);
+        await _secrets.ReloadCommand.ExecuteAsync(null);
+        Assert.False(await _secrets.CloseAsync());
+        Assert.True(_secrets.IsOpen);
+        _secrets.SelectedProject = other;
+        Assert.Equal("Shop", _secrets.SelectedProject!.Name);
+        await _secrets.OpenAsync(other.ProjectPath);
+        Assert.Equal("Shop", _secrets.SelectedProject!.Name);
+    }
+
+    [Fact]
+    public async Task WhileASaveRunsNothingCanChangeAndNothingIsLostOrCrossesOver()
+    {
+        var other = AddOtherProject();
+        var store = new GatedStore(new UserSecretsLocation(_secretsRoot));
+        await OpenAsync(ProjectWithId, "{ \"A\": \"1\", \"B\": \"2\", \"C\": \"3\" }", store: store);
+        _secrets.DeleteCommand.Execute(Row("C"));
+
+        var saving = _secrets.SaveCommand.ExecuteAsync(null);
+        await store.Entered.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        await TryEverythingWhileBusyAsync(other);
+        store.Gate.SetResult();
+        await saving.WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.Empty(_host.Errors);
+        Assert.False(_secrets.IsBusy);
+        Assert.Equal("Shop", _secrets.SelectedProject!.Name);
+        Assert.Equal([new UserSecretsPair("A", "1"), new("B", "2")], SecretsOnDisk());
+        Assert.Equal(["A", "B"], _secrets.Rows.Select(row => row.Key));
+        Assert.False(_secrets.HasChanges);
+        Assert.Equal("{ \"Tools:Key\": \"tools-value\" }", File.ReadAllText(Path.Combine(_secretsRoot, OtherId, "secrets.json")));
+        // Once the write is done the table takes edits again, and Undo brings back the deleted secret.
+        Row("A").Value = "after";
+        Assert.Equal("after", Row("A").Value);
+        Assert.True(_secrets.UndoDeleteCommand.CanExecute(null));
+        Assert.True(_secrets.HasChanges);
+    }
+
+    [Fact]
+    public async Task WhileAMoveRunsTheTableIsLockedFromTheReviewToTheWrite()
+    {
+        var other = AddOtherProject();
+        var store = new GatedStore(new UserSecretsLocation(_secretsRoot));
+        await OpenAsync(ProjectWithId, "{ \"A\": \"1\", \"B\": \"2\" }", "{ \"Jwt\": { \"Secret\": \"" + JwtSecret + "\" } }", store);
+        _host.ReviewGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var moving = _secrets.MoveToSecretsCommand.ExecuteAsync(_secrets.Flagged[0]);
+        await _host.ReviewOpened.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        await TryEverythingWhileBusyAsync(other);
+        _host.ReviewGate.SetResult();
+        await store.Entered.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        await TryEverythingWhileBusyAsync(other);
+        store.Gate.SetResult();
+        await moving.WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.Empty(_host.Errors);
+        Assert.Equal([new UserSecretsPair("A", "1"), new("B", "2"), new("Jwt:Secret", JwtSecret)], SecretsOnDisk());
+        Assert.DoesNotContain(JwtSecret, File.ReadAllText(AppSettingsPath));
+        Assert.Equal(["A", "B", "Jwt:Secret"], _secrets.Rows.Select(row => row.Key));
+        Assert.False(_secrets.HasChanges);
+    }
+
+    [Fact]
+    public async Task WhileEnablingRunsTheProjectCannotChange()
+    {
+        var other = AddOtherProject();
+        await OpenAsync(ProjectWithoutId);
+        _host.ReviewGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var enabling = _secrets.EnableCommand.ExecuteAsync(null);
+        await _host.ReviewOpened.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.True(_secrets.IsBusy);
+        Assert.False(_secrets.ReloadCommand.CanExecute(null));
+        _secrets.SelectedProject = other;
+        Assert.Equal("Shop", _secrets.SelectedProject!.Name);
+        _host.ReviewGate.SetResult();
+        await enabling.WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.Empty(_host.Errors);
+        Assert.Equal("Shop", _secrets.SelectedProject!.Name);
+        Assert.True(_secrets.ShowsTable);
+        Assert.DoesNotContain(OtherId, _secrets.Id);
+    }
+
+    [Fact]
+    public async Task ASaveThatFinishesAfterTheWorkspaceClosedLeavesTheClosedOverlayEmpty()
+    {
+        var store = new GatedStore(new UserSecretsLocation(_secretsRoot));
+        await OpenAsync(ProjectWithId, "{ \"A\": \"1\", \"B\": \"2\" }", store: store);
+        Row("A").Value = "10";
+
+        var saving = _secrets.SaveCommand.ExecuteAsync(null);
+        await store.Entered.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        _secrets.WorkspaceClosed();
+        store.Gate.SetResult();
+        await saving.WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.False(_secrets.IsOpen);
+        Assert.Empty(_secrets.Rows);
+        Assert.False(_secrets.HasChanges);
+        Assert.Equal("", _secrets.SecretsPath);
+        // The file holds what was asked to be saved; only the overlay's state was left alone.
+        Assert.Equal([new UserSecretsPair("A", "10"), new("B", "2")], SecretsOnDisk());
+    }
+
     private sealed class Host(IReadOnlyList<WorkspaceProject> projects) : IUserSecretsHost
     {
         public bool Accept { get; set; } = true;
@@ -394,11 +545,17 @@ public sealed class UserSecretsViewModelTests : IDisposable
         public List<string> Errors { get; } = [];
         public List<string> Opened { get; } = [];
         public FakeDialogs FakeDialogs { get; } = new();
-        public IReadOnlyList<WorkspaceProject> WorkspaceProjects => projects;
-        public Task<bool> ReviewChangesAsync(string title, IReadOnlyList<FileChange> changes, string warnings)
+        public List<WorkspaceProject> Projects { get; } = [.. projects];
+        public IReadOnlyList<WorkspaceProject> WorkspaceProjects => Projects;
+        /// <summary>When set, the review stays open until the test completes it.</summary>
+        public TaskCompletionSource? ReviewGate { get; set; }
+        public TaskCompletionSource ReviewOpened { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public async Task<bool> ReviewChangesAsync(string title, IReadOnlyList<FileChange> changes, string warnings)
         {
             Reviewed.Add(changes); ReviewTitles.Add(title + " " + warnings);
-            return Task.FromResult(Accept);
+            ReviewOpened.TrySetResult();
+            if (ReviewGate is { } gate) await gate.Task;
+            return Accept;
         }
         public bool HasUnsavedEdits(string path) => Unsaved.Contains(path);
         public Task FilesWrittenAsync(string? projectPath, IReadOnlyList<string> paths) { Written.Add((projectPath, paths)); return Task.CompletedTask; }

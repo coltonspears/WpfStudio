@@ -23,7 +23,7 @@ public sealed class UserSecretsChangedOnDiskException(string message) : InvalidO
 /// valid JSON; it then reads the file back and puts the previous bytes back when it does not hold exactly the intended keys.
 /// No message of this class holds a value.
 /// </summary>
-public sealed class UserSecretsStore(UserSecretsLocation location)
+public class UserSecretsStore(UserSecretsLocation location)
 {
     public UserSecretsLocation Location { get; } = location;
 
@@ -62,7 +62,8 @@ public sealed class UserSecretsStore(UserSecretsLocation location)
     /// is on disk afterwards. Throws <see cref="UserSecretsChangedOnDiskException"/> when the file changed since, unless
     /// <paramref name="overwrite"/>; a file that is not valid JSON now is never replaced.
     /// </summary>
-    public async Task<UserSecretsSnapshot> WriteAsync(UserSecretsSnapshot basis, IReadOnlyList<UserSecretsPair> pairs, bool overwrite, CancellationToken cancellationToken)
+    /// <remarks>Virtual so a test can hold a write while it checks what the overlay allows meanwhile.</remarks>
+    public virtual async Task<UserSecretsSnapshot> WriteAsync(UserSecretsSnapshot basis, IReadOnlyList<UserSecretsPair> pairs, bool overwrite, CancellationToken cancellationToken)
     {
         var path = basis.Path;
         var previous = await ReadBytesAsync(path, cancellationToken).ConfigureAwait(false);
