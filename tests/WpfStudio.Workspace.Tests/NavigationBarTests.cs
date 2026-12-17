@@ -93,6 +93,22 @@ public sealed class NavigationBarTests
     }
 
     [Fact]
+    public void TypesOfOneNameInDifferentNamespacesKeepTheirOwnMembers()
+    {
+        var (outline, caret) = Marked("""
+            namespace A { class C { void Foo() { } } }
+            namespace B { class C { void Bar() { | } } }
+            namespace B { partial class D { void One() { } } }
+            namespace B { partial class D { void Two() { } } }
+            """);
+        var types = NavigationBar.Types(outline);
+        Assert.Equal(["Foo()"], NavigationBar.Members(outline, types[0]).Select(member => member.Name));
+        Assert.Equal(["Bar()"], NavigationBar.Members(outline, NavigationBar.TypeAt(types, caret)).Select(member => member.Name));
+        // Parts of one partial type in blocks of the same namespace are still one type.
+        Assert.Equal(["One()", "Two()"], NavigationBar.Members(outline, types[2]).Select(member => member.Name));
+    }
+
+    [Fact]
     public void TopLevelStatementsAreATypeWhoseMembersAreTheirLocalFunctions()
     {
         var (outline, caret) = Marked("""

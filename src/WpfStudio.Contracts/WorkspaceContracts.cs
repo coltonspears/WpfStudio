@@ -110,9 +110,10 @@ public sealed record SyntaxRequest(string Path, string Text, int Start = 0, int 
 public sealed record SourceRange(int Start, int Length);
 /// <summary>
 /// A declaration in one file: <paramref name="Name"/> with its parameters, <paramref name="Type"/> what it returns or holds. <paramref name="Start"/>
-/// and <paramref name="End"/> are the whole declaration; line and column are those of its name.
+/// and <paramref name="End"/> are the whole declaration; line and column are those of its name. <paramref name="Namespace"/> is the
+/// namespace it is declared in, which tells apart two types of one name in one file.
 /// </summary>
-public sealed record OutlineEntry(string Name, string Kind, string? Type, string? Container, int Start, int End, int Line, int Column);
+public sealed record OutlineEntry(string Name, string Kind, string? Type, string? Container, int Start, int End, int Line, int Column, string? Namespace = null);
 /// <summary>What can be made of the expression before the dot. Accepting one replaces everything from <paramref name="Start"/>, where that expression begins, up to the caret.</summary>
 public sealed record PostfixTemplates(int Start, IReadOnlyList<PostfixTemplate> Items);
 /// <summary><paramref name="Body"/> is a snippet body with the expression already in it; <paramref name="Example"/> says what it makes.</summary>

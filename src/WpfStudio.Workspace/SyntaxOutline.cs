@@ -156,7 +156,9 @@ internal static class SyntaxOutline
             {
                 var place = name.GetLocation().GetLineSpan().StartLinePosition;
                 var containers = node.Ancestors().OfType<BaseTypeDeclarationSyntax>().Select(container => container.Identifier.Text).Reverse().ToArray();
-                entries.Add(new(display, kind, type is null ? null : Compact(type), containers.Length == 0 ? null : string.Join('.', containers), node.SpanStart, node.Span.End, place.Line + 1, place.Character + 1));
+                var namespaces = node.Ancestors().OfType<BaseNamespaceDeclarationSyntax>().Select(container => container.Name.ToString()).Reverse().ToArray();
+                entries.Add(new(display, kind, type is null ? null : Compact(type), containers.Length == 0 ? null : string.Join('.', containers), node.SpanStart, node.Span.End, place.Line + 1, place.Character + 1,
+                    namespaces.Length == 0 ? null : string.Join('.', namespaces)));
             }
         }
         return entries;

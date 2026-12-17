@@ -32,7 +32,7 @@ public sealed partial class EditorViewModel
     private readonly Lock _pathGate = new();
     private XamlElementPathTracker? _pathTracker;
     // Members other files declare, for one type of one version of the text; asked for when the member list opens.
-    private (long Version, string Type, IReadOnlyList<NavigationMember> Members)? _elsewhere;
+    private (long Version, (string? Namespace, string Name) Type, IReadOnlyList<NavigationMember> Members)? _elsewhere;
 
     /// <summary>Lists members by name rather than by position, in every editor, until switched back.</summary>
     private static bool s_membersByName;
@@ -133,7 +133,7 @@ public sealed partial class EditorViewModel
         if (!IsCSharp || type.IsTopLevel || type.Kind is "Enum" or "Delegate" || !_workspace.IsConnected || IsReadOnly) return choices;
         IReadOnlyList<NavigationMember> elsewhere;
         long version = State.Version;
-        if (_elsewhere is { } cached && cached.Version == version && cached.Type == type.FullName) elsewhere = cached.Members;
+        if (_elsewhere is { } cached && cached.Version == version && cached.Type == (type.Namespace, type.FullName)) elsewhere = cached.Members;
         else
         {
             try
@@ -143,7 +143,7 @@ public sealed partial class EditorViewModel
                 var result = await _workspace.GetTypeMembersAsync(new(State.Path, type.Start, version), token);
                 elsewhere = result.Members.Select(member => new NavigationMember(member.Name, member.Kind, member.Type, member.Location.Start, member.Location.Start,
                     member.Location.Line, member.Location.Column, member.Location.Path, member.Inherited ? "from " + member.Origin : "in " + member.Origin)).ToArray();
-                _elsewhere = (version, type.FullName, elsewhere);
+                _elsewhere = (version, (type.Namespace, type.FullName), elsewhere);
             }
             catch (Exception) when (!token.IsCancellationRequested) { return choices; } // This file's own members still help.
         }
