@@ -65,7 +65,7 @@ public sealed partial class ShellViewModel
         if (status is not null) { Status = status; _statusShowsModelRefresh = true; }
         try
         {
-            var snapshot = await _workspace.RefreshAsync(new(workspace.Path, configuration, framework), _lifetime.Token);
+            var snapshot = await _workspace.RefreshAsync(new(workspace.Path, configuration, framework, Projects: ChosenProjects), _lifetime.Token);
             // A workspace opened or reloaded meanwhile restarted the worker and supersedes this result.
             if (WorkspaceLifecycle.IsLoading || !ReferenceEquals(Workspace, workspace) || Configuration != configuration) return;
             var startup = StartupProject?.ProjectPath;

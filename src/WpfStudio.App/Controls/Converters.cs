@@ -15,7 +15,7 @@ public sealed class FileIconKindConverter : IValueConverter
         if (path?.EndsWith("ViewModel.cs", StringComparison.OrdinalIgnoreCase) == true) return "ViewModel";
         return Path.GetExtension(path ?? "").ToLowerInvariant() switch
         {
-            ".csproj" or ".sln" or ".slnx" => "Project",
+            ".csproj" or ".sln" or ".slnx" or ".slnf" => "Project",
             ".cs" => "CSharp",
             ".xaml" => "Xaml",
             ".sql" => "Sql",

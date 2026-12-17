@@ -35,7 +35,7 @@ public sealed partial class ShellViewModel
 
     // ------------------------------------------------------------------ Workspace summary
     public string WorkspaceName => Workspace == null ? "" : Path.GetFileNameWithoutExtension(Workspace.Path);
-    public string WorkspaceSummary => Workspace == null ? "" : $"{Workspace.Projects.Count} project{(Workspace.Projects.Count == 1 ? "" : "s")} · .NET SDK {Workspace.SdkVersion}";
+    public string WorkspaceSummary => Workspace == null ? "" : $"{LoadedProjects.Summary(Workspace)} · .NET SDK {Workspace.SdkVersion}";
     public string CommandCenterText => Workspace == null ? "Search files and commands" : WorkspaceName;
     public bool HasDocuments => Documents.Count > 0;
     public bool IsColtonGptReady => Features.Assistant.Settings.HasApiKey;
@@ -153,9 +153,19 @@ public sealed partial class ShellViewModel
         yield return Command("WPF", "Refresh WPF index", RefreshWpfCommand, icon: "Refresh");
         yield return Command("WPF", "Import asset…", ImportAssetCommand, icon: "Image");
         yield return Command("WPF", "Show pack URI", ShowPackUriCommand, icon: "Link");
-        yield return Command("Build", "Build", BuildCommand, shortcut: "Ctrl+Shift+B", icon: "Build");
-        yield return Command("Build", "Rebuild", RebuildCommand);
-        yield return Command("Build", "Clean", CleanCommand, icon: "Trash");
+        yield return Command("Build", "Build solution", BuildCommand, shortcut: "Ctrl+Shift+B", icon: "Build", detail: IsPartiallyLoaded ? "The loaded projects only" : "");
+        yield return Command("Build", "Rebuild solution", RebuildCommand);
+        yield return Command("Build", "Clean solution", CleanCommand, icon: "Trash");
+        yield return Command("Build", "Build project", BuildCurrentProjectCommand, shortcut: "Ctrl+B", icon: "Build", detail: CurrentProject is { } current ? current.Name + " and the projects it references" : "The project of the file you are editing");
+        yield return Command("Build", "Rebuild project", RebuildCurrentProjectCommand, detail: CurrentProject?.Name ?? "");
+        yield return Command("Build", "Clean project", CleanCurrentProjectCommand, icon: "Trash", detail: CurrentProject?.Name ?? "");
+        yield return Command("Build", "Build startup project", BuildStartupProjectCommand, icon: "Build", detail: StartupProject is { } startup ? startup.Name + " and the projects it references" : "");
+        if (CanChooseProjects)
+        {
+            yield return Command("Build", "Choose projects to load…", ChooseProjectsToLoadCommand, icon: "Folder", detail: Workspace is { } loaded ? LoadedProjects.Summary(loaded) : "");
+            yield return Command("Build", "Load all projects", LoadAllProjectsCommand, icon: "Folder");
+            yield return Command("File", "Save as solution filter…", SaveSolutionFilterCommand, icon: "Save", detail: "A .slnf of the loaded projects, for Visual Studio or to open here");
+        }
         yield return Command("Build", "Restore packages", RestoreCommand, icon: "Package");
         yield return Command("Build", "Cancel running operation", CancelOperationCommand, icon: "Stop");
         yield return Command("Debug", "Start debugging", DebugCommand, shortcut: "F5", icon: "Play");

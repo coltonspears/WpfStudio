@@ -56,7 +56,7 @@
           </Button.Style>
         </Button>
         <Button Style="{StaticResource IconButton}" c:Ui.Icon="PlayOutline" Command="{Binding RunCommand}" IsEnabled="{Binding HasWorkspace}" ToolTip="Run without debugging (Ctrl+F5)" />
-        <Button Style="{StaticResource IconButton}" c:Ui.Icon="Build" Command="{Binding BuildCommand}" IsEnabled="{Binding HasWorkspace}" ToolTip="Build (Ctrl+Shift+B)" />
+        <Button Style="{StaticResource IconButton}" c:Ui.Icon="Build" Command="{Binding BuildCommand}" IsEnabled="{Binding HasWorkspace}" ToolTip="Build solution (Ctrl+Shift+B)" />
         <Button Style="{StaticResource IconButton}" c:Ui.Icon="Flask" Command="{Binding TestCommand}" IsEnabled="{Binding HasWorkspace}" ToolTip="Run tests" />
         <Button Style="{StaticResource IconButton}" c:Ui.Icon="Stop" Command="{Binding CancelOperationCommand}" ToolTip="Cancel the running operation" Foreground="{DynamicResource DangerBrush}" Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibility}}" />
         <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrongBorderBrush}" BorderThickness="1" CornerRadius="7" Height="30" Padding="2,0" Margin="8,0,0,0" Visibility="{Binding Debugger.IsActive, Converter={StaticResource BooleanToVisibility}}">

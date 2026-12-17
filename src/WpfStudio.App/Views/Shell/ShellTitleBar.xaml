@@ -212,10 +212,18 @@
           <MenuItem Header="Refresh WPF index" c:Ui.Icon="Refresh" Command="{Binding RefreshWpfCommand}" />
         </MenuItem>
         <MenuItem Header="_Build">
-          <MenuItem Header="Build" c:Ui.Icon="Build" Command="{Binding BuildCommand}" InputGestureText="Ctrl+Shift+B" />
-          <MenuItem Header="Rebuild" Command="{Binding RebuildCommand}" />
-          <MenuItem Header="Clean" Command="{Binding CleanCommand}" />
+          <MenuItem Header="Build solution" c:Ui.Icon="Build" Command="{Binding BuildCommand}" InputGestureText="Ctrl+Shift+B" />
+          <MenuItem Header="Rebuild solution" Command="{Binding RebuildCommand}" />
+          <MenuItem Header="Clean solution" Command="{Binding CleanCommand}" />
           <MenuItem Header="Restore packages" Command="{Binding RestoreCommand}" />
+          <Separator />
+          <MenuItem Header="{Binding BuildCurrentProjectHeader}" Command="{Binding BuildCurrentProjectCommand}" InputGestureText="Ctrl+B" ToolTip="{Binding CurrentProjectToolTip}" ToolTipService.ShowOnDisabled="True" />
+          <MenuItem Header="{Binding RebuildCurrentProjectHeader}" Command="{Binding RebuildCurrentProjectCommand}" ToolTip="{Binding CurrentProjectToolTip}" ToolTipService.ShowOnDisabled="True" />
+          <MenuItem Header="{Binding CleanCurrentProjectHeader}" Command="{Binding CleanCurrentProjectCommand}" ToolTip="{Binding CurrentProjectToolTip}" ToolTipService.ShowOnDisabled="True" />
+          <MenuItem Header="Build startup project" Command="{Binding BuildStartupProjectCommand}" ToolTip="{Binding BuildStartupProjectToolTip}" ToolTipService.ShowOnDisabled="True" />
+          <Separator />
+          <MenuItem Header="Choose projects to load…" Command="{Binding ChooseProjectsToLoadCommand}" />
+          <MenuItem Header="Load all projects" Command="{Binding LoadAllProjectsCommand}" />
           <Separator />
           <MenuItem Header="Run all tests" c:Ui.Icon="Flask" Command="{Binding TestCommand}" />
           <MenuItem Header="Run test at caret" Command="{Binding RunTestAtCaretCommand}" InputGestureText="Ctrl+Shift+T" />

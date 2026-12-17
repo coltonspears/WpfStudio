@@ -18,6 +18,10 @@ internal interface IBuildAndLaunchHost
     WorkspaceSnapshot? Workspace { get; }
     WorkspaceProject? StartupProject { get; }
     string Configuration { get; }
+    /// <summary>The projects of the solution the user chose to load, or null when the workspace file decides; a build of the solution builds these.</summary>
+    IReadOnlyList<string>? ChosenProjects { get; }
+    /// <summary>What Run and Debug build before they start the startup project.</summary>
+    BuildBeforeRun BuildBeforeRun { get; }
     string? TargetFramework { get; set; }
     string? LaunchProfile { get; set; }
     string Status { get; set; }
@@ -87,11 +91,24 @@ internal sealed class BuildAndLaunchCoordinator(
         return Task.CompletedTask;
     }
 
-    /// <summary>The opened solution, for a project built from it.</summary>
+    /// <summary>
+    /// The opened solution, for a project built from it. For a solution filter it is the solution the filter points at, whose
+    /// folder Visual Studio's MSBuild receives as SolutionDir.
+    /// </summary>
     public string? SolutionPathFor(string path) => host.Workspace is { } workspace && path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)
-        && !workspace.Path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) ? workspace.Path : null;
+        && !workspace.Path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) ? workspace.SolutionPath ?? workspace.Path : null;
 
-    public Task RunBuildAsync(BuildOperation operation, CancellationToken cancel, string? target = null) => host.GuardAsync(async () =>
+    /// <summary>
+    /// A build of <paramref name="path"/> as the workspace has it loaded: the solution with only the projects the user chose to load,
+    /// and anything else as it is. A solution filter (.slnf) needs nothing here: MSBuild builds what it lists.
+    /// </summary>
+    public BuildRequest RequestFor(string path, BuildOperation operation, string? framework = null, string? profile = null, bool noDependencies = false) =>
+        new(path, operation, host.Configuration, framework, profile, SolutionPath: SolutionPathFor(path), NoDependencies: noDependencies,
+            Projects: host.Workspace is { } workspace && path.Equals(workspace.Path, StringComparison.OrdinalIgnoreCase) ? host.ChosenProjects : null);
+
+    /// <param name="target">The project or solution to build; null builds the workspace, or for Run starts the startup project.</param>
+    /// <param name="noDependencies">Leaves the projects <paramref name="target"/> references alone: they are neither built nor cleaned.</param>
+    public Task RunBuildAsync(BuildOperation operation, CancellationToken cancel, string? target = null, bool noDependencies = false) => host.GuardAsync(async () =>
     {
         if (host.Workspace == null || lifecycle.TryEnter(cancel) is not { } lease) return;
         host.RequestTool(Workbenches.Output); host.Output = "";
@@ -100,15 +117,36 @@ internal sealed class BuildAndLaunchCoordinator(
         {
             if (!await documents.SaveAllDocumentsAsync()) return;
             var path = target ?? (operation == BuildOperation.Run ? host.StartupProject?.ProjectPath ?? host.Workspace.Path : host.Workspace.Path);
-            var label = target == null ? operation.ToString() : $"{operation} {Path.GetFileNameWithoutExtension(path)}";
-            host.Status = label + "…";
+            var name = Path.GetFileNameWithoutExtension(path);
+            var label = noDependencies ? $"{operation} only {name}" : target == null ? operation.ToString() : $"{operation} {name}";
             // The selected framework belongs to the startup project; another project builds each of its frameworks.
             var framework = Path.GetExtension(path).Equals(".csproj", StringComparison.OrdinalIgnoreCase)
                 && (target == null || path.Equals(host.StartupProject?.ProjectPath, StringComparison.OrdinalIgnoreCase)) ? host.TargetFramework : null;
+            var request = RequestFor(path, operation, framework, host.LaunchProfile, noDependencies);
+            if (operation == BuildOperation.Run) request = ProjectBuilds.ForRun(request, host.BuildBeforeRun);
+            // Say what is left out, so that a build of part of the solution is never taken for a build of all of it.
+            var scope = path.Equals(host.Workspace.Path, StringComparison.OrdinalIgnoreCase) && LoadedProjects.Unloaded(host.Workspace) is { Count: > 0 } left
+                ? $" · {LoadedProjects.InSolution(host.Workspace).Count} of {host.Workspace.SolutionProjects!.Count} projects: the {left.Count} not loaded are not built"
+                : request.NoBuild ? " · the last build, without building"
+                : request.NoDependencies ? " · the projects it references are not built" : "";
+            host.Status = label + scope + "…";
+            if (scope.Length > 0) host.AppendOutput(label + scope);
             using var progress = CreateBuildProgress();
-            var result = await host.Build.RunAsync(new(path, operation, host.Configuration, framework, host.LaunchProfile, SolutionPath: SolutionPathFor(path)), progress, lease.Token);
+            BuildResult result;
+            try { result = await host.Build.RunAsync(request, progress, lease.Token); }
+            catch (FileNotFoundException exception) when (request.NoBuild)
+            {
+                // "Nothing (run the last build)" with no build yet.
+                progress.Flush(); host.AppendOutput(exception.Message); host.Status = exception.Message;
+                return;
+            }
             progress.Flush();
-            host.Status = result.Cancelled ? "Cancelled" : result.ExitCode == 0 ? label + " succeeded" : label + $" failed (exit {result.ExitCode})";
+            host.Status = result.Cancelled ? "Cancelled" : result.ExitCode == 0 ? label + " succeeded" + scope : label + $" failed (exit {result.ExitCode})";
+            if (request.NoDependencies && ProjectBuilds.FailedForUnbuiltReference(result))
+            {
+                var hint = $"{label} failed because a project {name} references has not been built yet. Build its references once first: Build {name} builds it with them.";
+                host.AppendOutput(hint); host.Status = hint;
+            }
             refreshModel = result.ExitCode == 0 && operation is BuildOperation.Build or BuildOperation.Rebuild or BuildOperation.Restore;
         }
         finally { lifecycle.EndOperation(lease); }
@@ -133,7 +171,7 @@ internal sealed class BuildAndLaunchCoordinator(
                 foreach (var path in paths)
                 {
                     host.Status = $"Building {Path.GetFileNameWithoutExtension(path)} to test it…";
-                    var result = await host.Build.RunAsync(new(path, BuildOperation.Build, configuration, SolutionPath: SolutionPathFor(path)), progress, lease.Token);
+                    var result = await host.Build.RunAsync(RequestFor(path, BuildOperation.Build) with { Configuration = configuration }, progress, lease.Token);
                     progress.Flush();
                     if (result.Cancelled) { host.Status = "Cancelled"; return; }
                     if (result.ExitCode == 0) continue;
@@ -172,12 +210,27 @@ internal sealed class BuildAndLaunchCoordinator(
             var configuration = host.Configuration;
             var framework = host.TargetFramework;
             var profile = host.LaunchProfile;
-            host.Status = "Building for debug…";
-            using var progress = CreateBuildProgress();
-            var result = await host.Build.RunAsync(new(project.ProjectPath, BuildOperation.Build, configuration, framework, SolutionPath: SolutionPathFor(project.ProjectPath)), progress, lease.Token);
-            progress.Flush();
-            if (result.ExitCode != 0 || result.Cancelled) { host.Status = "Debug launch cancelled: build did not succeed"; return; }
-            var launch = await host.Build.ResolveLaunchAsync(project.ProjectPath, configuration, framework, profile, lease.Token);
+            if (ProjectBuilds.BeforeDebugging(RequestFor(project.ProjectPath, BuildOperation.Build, framework), host.BuildBeforeRun) is { } build)
+            {
+                host.Status = build.NoDependencies ? $"Building {project.Name} for debug, without the projects it references…" : "Building for debug…";
+                using var progress = CreateBuildProgress();
+                var result = await host.Build.RunAsync(build with { Configuration = configuration }, progress, lease.Token);
+                progress.Flush();
+                if (result.ExitCode != 0 || result.Cancelled)
+                {
+                    host.Status = build.NoDependencies && ProjectBuilds.FailedForUnbuiltReference(result)
+                        ? $"Debug launch cancelled: a project {project.Name} references has not been built yet. Build {project.Name} once, or build its references before running in Settings > Debugging."
+                        : "Debug launch cancelled: build did not succeed";
+                    return;
+                }
+            }
+            ResolvedLaunch launch;
+            try { launch = await host.Build.ResolveLaunchAsync(project.ProjectPath, configuration, framework, profile, lease.Token); }
+            catch (FileNotFoundException exception) when (host.BuildBeforeRun == BuildBeforeRun.Nothing && exception.FileName is { Length: > 0 } program)
+            {
+                host.Status = ProjectBuilds.NoBuildToRun(project.ProjectPath, configuration, program);
+                return;
+            }
             await host.Debugger.LaunchAsync(new DebugLaunchConfiguration(launch.Program, launch.WorkingDirectory, launch.Arguments, launch.Environment), lease.Token);
             host.Status = "Debugging " + project.Name;
         }

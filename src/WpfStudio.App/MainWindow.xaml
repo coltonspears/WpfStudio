@@ -30,6 +30,7 @@
     <KeyBinding Key="S" Modifiers="Control+Shift" Command="{Binding SaveAllCommand}" />
     <KeyBinding Key="W" Modifiers="Control" Command="{Binding CloseActiveCommand}" />
     <KeyBinding Key="B" Modifiers="Control+Shift" Command="{Binding BuildCommand}" />
+    <KeyBinding Key="B" Modifiers="Control" Command="{Binding BuildCurrentProjectCommand}" />
     <KeyBinding Key="T" Modifiers="Control+Shift" Command="{Binding RunTestAtCaretCommand}" />
     <KeyBinding Key="F5" Command="{Binding DebugCommand}" />
     <KeyBinding Key="F5" Modifiers="Control" Command="{Binding RunCommand}" />
@@ -144,6 +145,8 @@
     <shell:NewItemOverlay Grid.RowSpan="4" Panel.ZIndex="30" Visibility="{Binding IsScaffoldOpen, Converter={StaticResource BooleanToVisibility}}" />
 
     <shell:FileGroupPickerOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding FileGroups.Picker}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
+
+    <shell:ProjectLoadPickerOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding ProjectPicker}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
 
     <debugging:BreakpointSettingsOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding Breakpoints.Settings}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
 

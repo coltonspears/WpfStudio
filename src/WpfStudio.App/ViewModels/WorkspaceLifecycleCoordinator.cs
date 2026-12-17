@@ -18,6 +18,10 @@ internal interface IWorkspaceLifecycleHost
     WorkspaceSnapshot? Workspace { get; set; }
     WorkspaceProject? StartupProject { get; set; }
     string Configuration { get; set; }
+    /// <summary>The projects of the solution chosen to load, or null when the workspace file decides.</summary>
+    IReadOnlyList<string>? ChosenProjects { get; }
+    /// <summary>Reads, and keeps as <see cref="ChosenProjects"/>, the projects chosen for a workspace the last time it was open.</summary>
+    Task<IReadOnlyList<string>?> ReadProjectChoiceAsync(string workspacePath);
     string? TargetFramework { get; set; }
     string? LaunchProfile { get; set; }
     string Status { get; set; }
@@ -139,7 +143,8 @@ internal sealed class WorkspaceLifecycleCoordinator
             _host.TargetFramework = null;
             // Start the worker first: listing files overlaps its process start and SDK resolution, and the tree appears before language services finish.
             // The project model saved by the last session answers at once; MSBuild refreshes it in the background below.
-            var loading = _host.WorkspaceClient.LoadAsync(new(path, _host.Configuration, UseCache: true), token);
+            // A solution loads only the projects chosen for it last time, and what they reference: the rest is never evaluated.
+            var loading = _host.WorkspaceClient.LoadAsync(new(path, _host.Configuration, UseCache: true, Projects: await _host.ReadProjectChoiceAsync(path)), token);
             try { _host.AllFiles = await Task.Run(() => EnumerateSourceFiles(directory).ToArray(), token); }
             catch (IOException ex) { _host.AllFiles = []; _host.AppendOutput("File listing: " + ex.Message); }
             _host.Explorer.ShowFiles(directory, _host.AllFiles);
@@ -239,11 +244,12 @@ internal sealed class WorkspaceLifecycleCoordinator
                 var startupPath = _host.StartupProject?.ProjectPath;
                 _host.Workspace = await _host.WorkspaceClient.LoadAsync(
                     new(_host.Workspace!.Path, requestedConfiguration,
-                        Path.GetExtension(_host.Workspace.Path).Equals(".csproj", StringComparison.OrdinalIgnoreCase) ? requestedFramework : null),
+                        Path.GetExtension(_host.Workspace.Path).Equals(".csproj", StringComparison.OrdinalIgnoreCase) ? requestedFramework : null, Projects: _host.ChosenProjects),
                     token);
                 ApplyWorkspaceProjects(startupPath);
                 foreach (var doc in _host.Documents) await doc.SyncAsync(_host.Lifetime);
-                await _host.RefreshWpfAsync(); _host.Status = "Workspace refreshed";
+                await _host.RefreshWpfAsync();
+                _host.Status = LoadedProjects.Unloaded(_host.Workspace!).Count > 0 ? "Workspace refreshed · " + LoadedProjects.Summary(_host.Workspace!) : "Workspace refreshed";
                 if (requestedConfiguration != _host.Configuration || requestedFramework != _host.TargetFramework) IsContextReloadPending = true;
             } while (IsContextReloadPending && !token.IsCancellationRequested);
         }
