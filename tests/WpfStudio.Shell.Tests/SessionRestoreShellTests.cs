@@ -58,6 +58,9 @@ public sealed class SessionRestoreShellTests
         Assert.Equal(branch, test.Shell.Session.Branch);
     }
 
+    /// <summary>Stops watching the test's HEAD file before its folder is deleted.</summary>
+    private static void CloseWorkspace(ShellTestContext test) => test.Shell.Workspace = null;
+
     private static async Task CloseAllAsync(ShellTestContext test)
     {
         foreach (var document in test.Shell.Documents.ToArray()) Assert.True(await test.Shell.CloseDocumentAsync(document));
@@ -134,6 +137,7 @@ public sealed class SessionRestoreShellTests
         Assert.False(shell.Session.HasOffer);
         Assert.Equal(["A.cs", "B.cs"], Names(test));
         Assert.Equal("Reopened 2 tabs", shell.Status);
+        CloseWorkspace(test);
     });
 
     [Fact]
@@ -153,6 +157,7 @@ public sealed class SessionRestoreShellTests
 
         Assert.False(shell.Session.HasOffer);
         Assert.Equal(["C.cs"], Names(test));
+        CloseWorkspace(test);
     });
 
     [Fact]
@@ -171,6 +176,7 @@ public sealed class SessionRestoreShellTests
 
         Assert.False(shell.Session.HasOffer);
         Assert.Equal(["C.cs"], Names(test));
+        CloseWorkspace(test);
     });
 
     [Fact]
@@ -194,6 +200,7 @@ public sealed class SessionRestoreShellTests
         Assert.Contains(c, shell.Documents);
         Assert.True(c.State.IsDirty);
         Assert.Equal(["C.cs", "A.cs", "B.cs"], Names(test));
+        CloseWorkspace(test);
     });
 
     [Fact]

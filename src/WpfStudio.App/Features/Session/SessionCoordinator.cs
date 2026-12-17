@@ -83,6 +83,8 @@ public sealed partial class SessionCoordinator : ObservableObject
         _settingsStore = new(dataDirectory);
         _settingsLoaded = LoadSettingsAsync();
         _settingsLoaded.Forget(host.ReportBackgroundFault);
+        // The watcher holds the repository's folder open; a shell that is gone must let go of it.
+        host.Lifetime.Register(() => Interlocked.Exchange(ref _watcher, null)?.Dispose());
     }
 
     /// <summary>Settings › Files and saving › Tabs: reopen a workspace's tabs when it opens.</summary>
@@ -494,6 +496,7 @@ public sealed partial class SessionCoordinator : ObservableObject
     private void ScheduleSave()
     {
         CancelPendingSave();
+        if (_host.IsDisposed) return;
         _saveDelay = CancellationTokenSource.CreateLinkedTokenSource(_host.Lifetime);
         SaveLaterAsync(_saveDelay.Token).Forget(_host.ReportBackgroundFault);
     }
