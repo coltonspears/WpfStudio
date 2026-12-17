@@ -24,6 +24,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Live data capture: the agent's walker and the preview host's constructor-free reader are plain .NET and are tested here. -->
+    <Compile Include="..\..\src\Shared\LiveDataGraphWalker.cs" Link="LiveData\LiveDataGraphWalker.cs" />
+    <Compile Include="..\..\src\Shared\DesignDataObjectReader.cs" Link="LiveData\DesignDataObjectReader.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\WpfStudio.Core\WpfStudio.Core.csproj" />
     <ProjectReference Include="..\..\src\WpfStudio.Workspace\WpfStudio.Workspace.csproj" />
   </ItemGroup>

@@ -387,6 +387,19 @@ Before that, in the Linux container it was written in, where WPF does not run: t
 
 Not validated: everything a person would see or do on the page; a preview on .NET Framework with a folder listed, for managed libraries, for native DLLs found on the process search path and for the report of them; a library found through `[XmlnsDefinition]` in a listed folder, and a native DLL loaded from one, on either runtime; a folder with thousands of DLLs, whose files are read on every render; and a folder on a drive that stops answering.
 
+## Capture the running app's data as preview data (2026-12-17)
+
+Live XAML's **Capture as preview data…** (also in the command palette) reads the selected element's DataContext in an app run with inspection and, after a review, saves it as the view's `d:DesignData` file. The inspection agent reads public properties only, to a depth of 4 and 20 items a list, cuts cycles and long text, never calls methods or commands, and leaves names that look secret empty. The IDE writes plain design data when XAML can build every object, and otherwise the same XAML marked `d:IsDesignTimeCreatable="False"`, which the preview host now reads without running constructors. No JSON format was added.
+
+**Where this was checked.** A Linux container with .NET SDK 10.0.405, building with `EnableWindowsTargeting=true`. No WPF code ran: nothing here was seen on screen, and the agent never read a real application.
+
+- `WpfStudio.Inspection.Agent`, `WpfStudio.Runtime`, `WpfStudio.PreviewHost` (both of its frameworks), `WpfStudio.Core` and `WpfStudio.App` built with 0 warnings and 0 errors.
+- `WpfStudio.Core.Tests` built with 0 warnings and 0 errors, and its 16 new cases in `LiveDataCaptureTests` ran and passed. They compile the shared walker and the shared reader for Linux and cover: the depth and item limits with the real count, cycles, invariant text under another culture, secret names left empty without their getters running, getters that throw, commands and queries never run, long text and the time budget, plain versus constructor-free files, unticked branches, the refusals, a round trip of a captured view model without a parameterless constructor through the constructor-free reader, interface lists, the view's `d:DataContext` edit, the project item, and where the file goes. The whole suite ran with 1,591 passed and 20 failed; the failures are in `TaskFileTests`, `ScaffoldingTests` and `XamlBuildSourceLeaseTests`, which this change does not touch, and come from Windows paths, file locks and project builds in this container.
+- `WpfStudio.Shell.Tests` built with 0 warnings and 0 errors. Its 3 new cases in `LiveDataCaptureViewModelTests` (unticked values and secrets kept out of what is saved, a capture with no view, a path outside the project) were compiled, not run: the suite needs the Windows desktop runtime. The file their main case saves was checked by running the same tree through the writer in a scratch program.
+- Checked by reading: the review overlay's XAML (styles, brushes, converters and binding paths against the theme and the view model), the agent's dispatcher use and timeouts, and the save flow through the change review.
+
+Not validated: capturing from a real application (the walk on its dispatcher, the 2 s limit with a slow getter, finding the element the DataContext comes from, colours and brushes written as text); the review overlay on screen; saving through the change review, the project file edit and the workspace reload; the designer drawing a captured file, plain or constructor-free, on .NET or .NET Framework; a captured file built by Visual Studio's designer; and capturing again over a file the user edited by hand.
+
 ## Go to line, replace in files, bookmarks and callers (2026-12-17)
 
 Written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting` set. WPF does not run there, so no WPF code ran: nothing a person would see or click was looked at.
