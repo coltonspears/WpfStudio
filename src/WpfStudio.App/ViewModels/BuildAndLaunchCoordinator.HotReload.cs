@@ -29,9 +29,10 @@ internal sealed partial class BuildAndLaunchCoordinator
             // Like Run, the chosen framework and launch profile belong to the startup project. dotnet watch always builds first.
             var request = RequestFor(project.ProjectPath, BuildOperation.Run, host.TargetFramework, host.LaunchProfile);
             var seen = new HashSet<WorkspaceDiagnostic>();
+            var builds = new DotnetWatchBuildBoundaries();
             _buildDiagnostics.Clear(); host.RefreshEditorDiagnostics();
             hotReload.Begin(project.Name);
-            using var progress = new BufferedBuildProgress(host.Dispatcher, batch => AcceptWatchOutput(hotReload, batch, seen));
+            using var progress = new BufferedBuildProgress(host.Dispatcher, batch => AcceptWatchOutput(hotReload, batch, seen, builds));
             while (true)
             {
                 using var restart = CancellationTokenSource.CreateLinkedTokenSource(lease.Token);
@@ -69,9 +70,9 @@ internal sealed partial class BuildAndLaunchCoordinator
 
     /// <summary>
     /// Shows the batch in Output and the Error List, and folds it into the chip. The Error List holds the errors of the latest
-    /// change only: each saved change, and each start, begins it again.
+    /// change or build only: each saved change, each start and each build after a wait for a save (a failed build fixed, say) begins it again.
     /// </summary>
-    private void AcceptWatchOutput(HotReloadViewModel hotReload, IReadOnlyList<BuildOutputEvent> batch, HashSet<WorkspaceDiagnostic> seen)
+    private void AcceptWatchOutput(HotReloadViewModel hotReload, IReadOnlyList<BuildOutputEvent> batch, HashSet<WorkspaceDiagnostic> seen, DotnetWatchBuildBoundaries builds)
     {
         host.AppendOutput(string.Join(Environment.NewLine, batch.Select(e => e.Text)));
         var now = DateTimeOffset.Now;
@@ -79,7 +80,7 @@ internal sealed partial class BuildAndLaunchCoordinator
         foreach (var entry in batch)
         {
             var line = DotnetWatchOutput.Classify(entry.Text);
-            if (line.Kind is DotnetWatchLineKind.ChangeDetected or DotnetWatchLineKind.Started && _buildDiagnostics.Count > 0)
+            if (builds.StartsNewBuild(line) && _buildDiagnostics.Count > 0)
             {
                 _buildDiagnostics.Clear(); seen.Clear(); diagnosticsChanged = true;
             }

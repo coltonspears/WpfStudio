@@ -111,6 +111,55 @@ public sealed class DotnetWatchOutputTests
         dotnet watch ⌚ Waiting for changes
         """;
 
+    // DOTNET_WATCH_SUPPRESS_EMOJIS=1, a compile error before the first start, a save that still does not compile, then the fix. A build
+    // after "Fix the error to continue" is not announced by a "File updated" line.
+    private const string StartUpBuildFailsTwiceThenSucceeds = """
+        dotnet watch : Hot reload enabled. For a list of supported edits, see https://aka.ms/dotnet/hot-reload.
+        dotnet watch : Press Ctrl+R to restart.
+          Determining projects to restore...
+          All projects are up-to-date for restore.
+        /work/HrApp/Program.cs(1,44): error CS0103: The name 'missing' does not exist in the current context [/work/HrApp/HrApp.csproj]
+
+        Build FAILED.
+
+        /work/HrApp/Program.cs(1,44): error CS0103: The name 'missing' does not exist in the current context [/work/HrApp/HrApp.csproj]
+            0 Warning(s)
+            1 Error(s)
+
+        Time Elapsed 00:00:01.43
+        dotnet watch : Loading projects ...
+        dotnet watch : Loaded 1 project(s) in 0.4s.
+        dotnet watch : Fix the error to continue or press Ctrl+C to exit.
+          Determining projects to restore...
+          All projects are up-to-date for restore.
+        /work/HrApp/Program.cs(1,44): error CS0103: The name 'missing2' does not exist in the current context [/work/HrApp/HrApp.csproj]
+
+        Build FAILED.
+
+        /work/HrApp/Program.cs(1,44): error CS0103: The name 'missing2' does not exist in the current context [/work/HrApp/HrApp.csproj]
+            0 Warning(s)
+            1 Error(s)
+
+        Time Elapsed 00:00:01.36
+        dotnet watch : Loading projects ...
+        dotnet watch : Loaded 1 project(s) in 0.2s.
+        dotnet watch : Fix the error to continue or press Ctrl+C to exit.
+          Determining projects to restore...
+          All projects are up-to-date for restore.
+          HrApp -> /work/HrApp/bin/Debug/net10.0/HrApp.dll
+
+        Build succeeded.
+            0 Warning(s)
+            0 Error(s)
+
+        Time Elapsed 00:00:02.39
+        dotnet watch : Loading projects ...
+        dotnet watch : Loaded 1 project(s) in 0.1s.
+        tick A
+        dotnet watch : Waiting for changes
+        tick A
+        """;
+
     private static readonly DateTimeOffset Start = new(2026, 12, 17, 14, 2, 0, TimeSpan.Zero);
 
     private static string[] Lines(string text) => text.Split('\n').Select(line => line.TrimEnd('\r')).ToArray();
@@ -291,5 +340,81 @@ public sealed class DotnetWatchOutputTests
             "--launch-profile", "Second profile", "--", "--flag", "two words"], BuildService.CreateWatchArguments(request));
         Assert.Equal(["watch", "run", "--non-interactive", "--project", "/work/App.csproj", "--configuration", "Debug"], BuildService.CreateWatchArguments(new BuildRequest("/work/App.csproj")));
         Assert.Equal("1", DotnetWatchOutput.Environment["DOTNET_WATCH_SUPPRESS_EMOJIS"]);
+    }
+
+    /// <summary>
+    /// Feeds the lines to an Error List as Run with Hot Reload fills it (cleared at each new build, each error once) and records the
+    /// error messages it holds after each line.
+    /// </summary>
+    private static List<string[]> ErrorListAfterEachLine(string text)
+    {
+        var builds = new DotnetWatchBuildBoundaries();
+        var errors = new List<WorkspaceDiagnostic>();
+        var seen = new HashSet<WorkspaceDiagnostic>();
+        var after = new List<string[]>();
+        foreach (var line in Lines(text))
+        {
+            if (builds.StartsNewBuild(DotnetWatchOutput.Classify(line))) { errors.Clear(); seen.Clear(); }
+            if (BuildService.ParseDiagnostic(DotnetWatchOutput.Body(line), "/work/HrApp") is { } diagnostic && seen.Add(diagnostic)) errors.Add(diagnostic);
+            after.Add(errors.Select(error => error.Message).ToArray());
+        }
+        return after;
+    }
+
+    private static int IndexOf(string text, string contains, int occurrence = 1) =>
+        Lines(text).Select((line, index) => (line, index)).Where(pair => pair.line.Contains(contains, StringComparison.Ordinal)).ElementAt(occurrence - 1).index;
+
+    [Fact]
+    public void AFixedStartUpBuildClearsItsErrorsAndAFailedOneShowsOnlyItsOwn()
+    {
+        var errors = ErrorListAfterEachLine(StartUpBuildFailsTwiceThenSucceeds);
+        // The failed build's errors stay while the watcher waits for the fix, the wait line included.
+        var firstWait = IndexOf(StartUpBuildFailsTwiceThenSucceeds, "Fix the error");
+        Assert.Contains("'missing'", Assert.Single(errors[firstWait]), StringComparison.Ordinal);
+        // The save that still does not compile replaces them with its own.
+        var secondWait = IndexOf(StartUpBuildFailsTwiceThenSucceeds, "Fix the error", 2);
+        Assert.Empty(errors[firstWait + 1]);
+        Assert.Contains("'missing2'", Assert.Single(errors[secondWait]), StringComparison.Ordinal);
+        // The fix builds and starts the program without a "File updated" line; nothing stale remains.
+        Assert.Empty(errors[secondWait + 1]);
+        Assert.Empty(errors[^1]);
+
+        var (_, chips) = Replay(StartUpBuildFailsTwiceThenSucceeds);
+        Assert.Equal("Hot Reload: build error", chips[secondWait]);
+        Assert.Equal("Hot Reload: watching", chips[^1]);
+    }
+
+    [Fact]
+    public void AReleaseStartUpBuildThatIsFixedLeavesNoErrors()
+    {
+        var errors = ErrorListAfterEachLine(PlainSymbolsReleaseBuildError);
+        Assert.Single(errors[IndexOf(PlainSymbolsReleaseBuildError, "Fix the error")]);
+        Assert.Empty(errors[^1]);
+    }
+
+    [Fact]
+    public void AHotBuildErrorStaysUntilTheNextSaveAndEachSaveOrStartBeginsANewBuild()
+    {
+        var errors = ErrorListAfterEachLine(NonInteractive);
+        var hotError = IndexOf(NonInteractive, "undefinedName");
+        Assert.Contains("'undefinedName'", Assert.Single(errors[hotError]), StringComparison.Ordinal);
+        // The program's own output after the failed change does not clear it; the next save does.
+        Assert.Single(errors[hotError + 1]);
+        Assert.Empty(errors[^1]);
+
+        var builds = new DotnetWatchBuildBoundaries();
+        var starts = Lines(NonInteractive).Where(line => builds.StartsNewBuild(DotnetWatchOutput.Classify(line))).ToArray();
+        Assert.Equal(5, starts.Length);
+        Assert.StartsWith("dotnet watch 🔥 Hot reload enabled", starts[0], StringComparison.Ordinal);
+        Assert.All(starts.Skip(1), line => Assert.Contains("File updated", line, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheBuildAfterTheProgramEndedOnItsOwnIsANewBuild()
+    {
+        var builds = new DotnetWatchBuildBoundaries();
+        var lines = Lines(ExitAndRestartWarnings);
+        var starts = lines.Select((line, index) => (index, starts: builds.StartsNewBuild(DotnetWatchOutput.Classify(line)))).Where(pair => pair.starts).Select(pair => lines[pair.index]).ToArray();
+        Assert.Equal(["  Determining projects to restore...", "dotnet watch ⌚ File updated: ./Program.cs"], starts);
     }
 }

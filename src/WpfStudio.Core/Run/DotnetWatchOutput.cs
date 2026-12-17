@@ -103,6 +103,27 @@ public static class DotnetWatchOutput
     }
 }
 
+/// <summary>
+/// Where the builds of one <c>dotnet watch</c> run begin, for an Error List that holds the errors of the latest build only. A saved
+/// change says so ("File updated"), but a build that follows a wait for a save does not: after a failed build ("Fix the error to
+/// continue") or after the program ended on its own ("Waiting for a file to change"), the save just starts the next build. So the
+/// line after such a wait begins a new build too. The errors printed before the wait belong to the build that is still current
+/// and are never what a boundary clears. Not thread-safe; feed it every line in order.
+/// </summary>
+public sealed class DotnetWatchBuildBoundaries
+{
+    private bool _waitingForSave;
+
+    /// <summary>True when <paramref name="line"/> is the first of a new build or change, so the errors shown so far no longer hold.</summary>
+    public bool StartsNewBuild(DotnetWatchLine line)
+    {
+        var starts = _waitingForSave || line.Kind is DotnetWatchLineKind.Started or DotnetWatchLineKind.ChangeDetected;
+        _waitingForSave = line.Kind == DotnetWatchLineKind.WaitingAfterExit
+            || (line.Kind == DotnetWatchLineKind.BuildError && line.Message.StartsWith("Fix the error", StringComparison.OrdinalIgnoreCase));
+        return starts;
+    }
+}
+
 /// <summary>Where a Hot Reload run stands, for the status chip.</summary>
 public enum HotReloadPhase { Starting, Watching, Applying, Applied, BuildError, Restarting, RestartSuggested, Exited }
 
