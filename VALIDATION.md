@@ -494,6 +494,24 @@ Through the shipped C#, 129 requests on 8 KB of context, one thread: 4.0.0 takes
 
 The settings page now lists every installed version with its training date, size, scores, what it learned from and its network, read from the manifests. That list is checked in the real window with the feature off, and reading it selects nothing.
 
+## Format on save, code cleanup and .editorconfig (2026-12-17)
+
+Checked in a Linux container with .NET SDK 10.0.405, building with `-p:EnableWindowsTargeting=true`. WPF cannot run there, so no window was opened.
+
+| Check | Result |
+| --- | --- |
+| App, Core, Workspace and Shell test projects build | 0 warnings, 0 errors |
+| Core: `EditorConfigTests` and `FormatOnSaveTests` (globs, cascade, `root`, `unset`, indentation, save whitespace, changed lines, generated files, the template) | 126 passed |
+| Workspace: `CSharpCodeCleanupTests` (an `.editorconfig` changes the formatter's braces and indent size, usings, accessibility only at suggestion or above, syntax errors and generated files refused, changed-line spans) | 8 passed |
+| Workspace: `WorkspaceClientNotificationTests`, `XamlProjectAnalysisIntegrationTests` (the RPC interface gained two members) | 15 passed |
+| Shell: `FormatOnSaveShellTests` (8 cases: changed lines, whole file, off, per-language switch, `.editorconfig` tabs, CRLF and final line break, editor settings fallback, generated files, cleanup of the active file, indentation conversion, settings round trip) | Builds; not run, because the shell tests need Windows |
+
+Before this change the language worker's C# formatter already read `.editorconfig`, because MSBuildWorkspace loads it as an analyzer config document; the editor, the XAML formatter and saving did not. A workspace test now proves the C# part, and the shell reads `.editorconfig` itself for the rest.
+
+The XAML formatter only reflows content it knows. A view without the WPF namespace is left as it is, which the first draft of the shell tests assumed otherwise; save formatting of a loose XAML file now uses the same framework rules as **Format document**.
+
+Not checked: typing with an `.editorconfig` in the real editor, the status bar indicator and its menu, the settings page layout, **Ctrl+K, Ctrl+E** in the running window, and project or solution cleanup on a real solution.
+
 ## Code Assist line model 3.0.0 (2026-11-05)
 
 Line model 3.0.0 read 8 of the owner's public repositories plus `dotnet/wpf`, AvalonEdit and MaterialDesignInXamlToolkit, about 9 times as much source as 2.0.0, and was then fine-tuned on the owner's code. It has the same network and file size as 2.0.0, with a new tokenizer. Leading tabs now read as spaces for every line model, because nearly all training code uses spaces. See [Code Assist](docs/code-assist.md).
