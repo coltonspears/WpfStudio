@@ -61,14 +61,24 @@ public static class FileTransfers
         if (File.Exists(move.Destination) || Directory.Exists(move.Destination)) throw new IOException($"{Path.GetFileName(move.Destination)} already exists. Nothing was replaced.");
         if (!move.IsDirectory) { File.Copy(move.Source, move.Destination, overwrite: false); return; }
         Directory.CreateDirectory(move.Destination);
-        foreach (var directory in Directory.EnumerateDirectories(move.Source, "*", SearchOption.TopDirectoryOnly))
+        try
         {
-            // Build output and tool folders are not part of what the user copies.
-            if (ItemNames.IsProtectedFolder(Path.GetFileName(directory))) continue;
-            Copy(new FileMove(directory, Path.Combine(move.Destination, Path.GetFileName(directory)), true));
+            foreach (var directory in Directory.EnumerateDirectories(move.Source, "*", SearchOption.TopDirectoryOnly))
+            {
+                // Build output and tool folders are not part of what the user copies.
+                if (ItemNames.IsProtectedFolder(Path.GetFileName(directory))) continue;
+                Copy(new FileMove(directory, Path.Combine(move.Destination, Path.GetFileName(directory)), true));
+            }
+            foreach (var file in Directory.EnumerateFiles(move.Source))
+                File.Copy(file, Path.Combine(move.Destination, Path.GetFileName(file)), overwrite: false);
         }
-        foreach (var file in Directory.EnumerateFiles(move.Source))
-            File.Copy(file, Path.Combine(move.Destination, Path.GetFileName(file)), overwrite: false);
+        catch
+        {
+            // The folder was made by this copy, so a copy that fails part way removes it with what it holds so far.
+            try { Directory.Delete(move.Destination, recursive: true); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+            throw;
+        }
     }
 
     /// <summary>Puts back what a failed transfer had done so far: moves go back, copies made by it are removed.</summary>

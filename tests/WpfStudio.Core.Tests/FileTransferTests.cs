@@ -78,6 +78,20 @@ public sealed class FileTransferTests : IDisposable
     }
 
     [Fact]
+    public void AFolderCopyThatFailsPartWayLeavesNoHalfCopyBehind()
+    {
+        Write("class A {}", "Shop.App", "Feature", "A.cs");
+        Write("class B {}", "Shop.App", "Feature", "Inner", "B.cs");
+        // A link to a file that is gone cannot be read, so the copy fails after the folder and some files were made.
+        File.CreateSymbolicLink(At("Shop.App", "Feature", "Inner", "Z.cs"), At("Shop.App", "Missing.cs"));
+
+        Assert.ThrowsAny<IOException>(() => FileTransfers.Apply(FileMoves.Duplicate(At("Shop.App", "Feature"), FileProbe.Disk), copy: true, Boundary));
+
+        Assert.False(Directory.Exists(At("Shop.App", "Feature - Copy")));
+        Assert.True(File.Exists(At("Shop.App", "Feature", "Inner", "B.cs")));
+    }
+
+    [Fact]
     public void NothingIsWrittenOutsideTheWorkspaceButACopyMayReadFromAnywhere()
     {
         var outside = Path.Combine(_root, "Downloads", "logo.png");
