@@ -68,10 +68,11 @@
           </StackPanel>
         </DockPanel>
       </Border>
+      <!-- Above the editor, and above both panes of a split XAML tab, so the editor and the preview start at the same height. -->
+      <controls:EditorNavigationBar DockPanel.Dock="Top" Editor="{Binding ElementName=Surface}" />
       <!-- A XAML tab can show its live preview beside the markup; the editor stays the same element when the split opens or closes. -->
       <designer:XamlSplitHost Split="{Binding Split}">
         <DockPanel>
-          <controls:EditorNavigationBar DockPanel.Dock="Top" Editor="{Binding ElementName=Surface}" />
           <controls:EditorMarkerBar DockPanel.Dock="Right" Editor="{Binding ElementName=Surface}" AutomationProperties.Name="Problems, changes and occurrences in this file" />
           <Grid>
             <controls:EditorSurface x:Name="Surface" ContextMenu="{StaticResource EditorContextMenu}" ViewModel="{Binding}" Background="{DynamicResource EditorBrush}" Foreground="{DynamicResource TextBrush}" LineNumbersForeground="{DynamicResource GutterTextBrush}" FontFamily="Cascadia Code, Cascadia Mono, Consolas" FontSize="13" />
