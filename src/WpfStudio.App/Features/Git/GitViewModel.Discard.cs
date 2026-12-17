@@ -83,18 +83,40 @@ public sealed partial class GitViewModel
             if (!await ConfirmAsync("Discard changes?", $"Discard {summary}\n\n{names}\n\nOpen documents were saved first, so their edits to these files are discarded too. This cannot be undone from WpfStudio."))
                 throw new OperationCanceledException();
             await BeforeDiscardAsync(plan.Paths, token);
-            var recycled = 0;
+            var recycled = new List<string>();
             foreach (var path in plan.Recycle)
             {
                 var full = Path.GetFullPath(Path.Combine(root, path));
                 if (!File.Exists(full) && !Directory.Exists(full)) continue;
-                // Throws, keeping the file, when it cannot be recycled: nothing after this runs, so nothing is half done for this file.
-                RecycleBin.Recycle(full);
-                recycled++;
+                // Keeps the file when it cannot be recycled, and stops: the files after it and every Git step are left alone.
+                try { RecycleBin.Recycle(full); }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    throw new InvalidOperationException(await StoppedPartWayAsync(root, plan, recycled, path, exception), exception);
+                }
+                recycled.Add(path);
             }
             var output = await _service.DiscardAsync(root, plan, token);
-            return $"Discarded {summary}" + (recycled > 0 ? $" {recycled} moved to {RecycleBin.Name}." : "") + (output.Length > 0 ? "\n" + output : "");
+            return $"Discarded {summary}" + (recycled.Count > 0 ? $" {recycled.Count} moved to {RecycleBin.Name}." : "") + (output.Length > 0 ? "\n" + output : "");
         }, cancel, changesWorkspaceFiles: true);
+    }
+
+    /// <summary>
+    /// Says what a discard did before a file could not be recycled. New files already recycled are unstaged too, so none is left
+    /// staged without its working copy; nothing else is discarded.
+    /// </summary>
+    private async Task<string> StoppedPartWayAsync(string root, GitDiscardPlan plan, IReadOnlyList<string> recycled, string failed, Exception exception)
+    {
+        var text = $"{failed} could not be moved to {RecycleBin.Name}, so the discard stopped there: {exception.Message}";
+        if (recycled.Count == 0) return text + "\n\nNothing was discarded.";
+        var unstage = plan.RemoveFromIndex.Intersect(recycled, StringComparer.Ordinal).ToList();
+        var unstaged = "";
+        if (unstage.Count > 0)
+        {
+            try { await _service.DiscardAsync(root, new GitDiscardPlan([], [], unstage, [], []), CancellationToken.None); unstaged = " (new files among them were unstaged)"; }
+            catch (Exception git) when (git is InvalidOperationException or System.ComponentModel.Win32Exception or IOException) { unstaged = $" (new files among them are still staged: {git.Message})"; }
+        }
+        return text + $"\n\nAlready moved to {RecycleBin.Name}{unstaged}:\n{ListOf(recycled)}\n\nNo other file was changed.";
     }
 
     // ------------------------------------------------------------------ Lines

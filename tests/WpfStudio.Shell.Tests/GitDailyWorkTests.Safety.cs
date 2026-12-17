@@ -313,4 +313,38 @@ public sealed partial class GitDailyWorkTests
         Assert.Empty(model.Unstaged);
         Assert.Single(model.Stashes);
     }
+
+    [Fact]
+    public async Task DiscardThatStopsPartWayNamesWhatIsAlreadyInTheRecycleBin()
+    {
+        using var f = await Fixture.CreateAsync();
+        await f.InitialCommitAsync();
+        foreach (var name in new[] { "a.txt", "b.txt", "c.txt" }) await File.WriteAllTextAsync(f.File(name), name + "\n");
+        await f.RunAsync("add", "a.txt");   // a new file: recycled, then unstaged
+        var dialogs = new Answers();
+        var bin = new FailingRecycleBin(new FolderRecycleBin(Path.Combine(f.Container, "recycled")), failOn: f.File("b.txt"));
+        using var model = new GitViewModel(f.Service, new NoDesktop(), _ => Task.FromResult(true)) { Dialogs = dialogs, RecycleBin = bin };
+        await model.SetWorkspaceAsync(f.Root);
+        dialogs.Confirmations.Enqueue(true);
+        await model.DiscardAllCommand.ExecuteAsync(null);
+        Assert.Contains("b.txt", model.Error);
+        Assert.Contains("a.txt", model.Error);
+        Assert.Contains("the test bin", model.Error);
+        Assert.False(File.Exists(f.File("a.txt")));
+        Assert.True(File.Exists(f.File("b.txt")));
+        Assert.True(File.Exists(f.File("c.txt")));
+        // The pane shows what is there now, not the list from before the discard.
+        Assert.DoesNotContain(model.Staged.Concat(model.Unstaged), change => change.Path == "a.txt");   // recycled and unstaged, not left staged without its file
+        Assert.Contains(model.Unstaged, change => change.Path == "b.txt");
+    }
+
+    private sealed class FailingRecycleBin(IGitRecycleBin inner, string failOn) : IGitRecycleBin
+    {
+        public string Name => inner.Name;
+        public void Recycle(string path)
+        {
+            if (path == failOn) throw new IOException("The file is in use.");
+            inner.Recycle(path);
+        }
+    }
 }
