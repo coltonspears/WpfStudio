@@ -1242,6 +1242,24 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         }, IndentedJson));
     }
 
+    /// <summary>
+    /// The JSON another process writes to say it is ready. The file exists from the moment that process creates it, which is
+    /// before it has written and closed it, so a read that finds it in use or half written waits and tries again.
+    /// </summary>
+    private static async Task<JsonDocument> ReadWhenWrittenAsync(string path, CancellationToken token)
+    {
+        while (true)
+        {
+            try
+            {
+                if (File.Exists(path)) return JsonDocument.Parse(await File.ReadAllTextAsync(path, token));
+            }
+            catch (IOException) { }
+            catch (JsonException) { }
+            await Task.Delay(25, token);
+        }
+    }
+
     private static async Task VerifyRuntimeInspectionAsync(string root, string data, MainWindow window, DockingManager manager, ShellViewModel shell)
     {
         var folder = Path.Combine(data, "runtime-inspection");
@@ -1268,8 +1286,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             shell.LiveInspection.AutoRefresh = false;
             await shell.RunWithInspectionCommand.ExecuteAsync(null);
             using var readyDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            while (!File.Exists(Path.Combine(folder, "ready.json"))) await Task.Delay(25, readyDeadline.Token);
-            using var ready = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(folder, "ready.json")));
+            using var ready = await ReadWhenWrittenAsync(Path.Combine(folder, "ready.json"), readyDeadline.Token);
             process = Process.GetProcessById(ready.RootElement.GetProperty("ProcessId").GetInt32());
             Assert.True(shell.LiveInspection.IsConnected, shell.Status + " " + shell.LiveInspection.Status);
             Assert.Equal(originalProject, await File.ReadAllTextAsync(projectPath));
