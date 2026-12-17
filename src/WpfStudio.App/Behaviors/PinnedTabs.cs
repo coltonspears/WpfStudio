@@ -9,7 +9,7 @@ namespace WpfStudio.App.Behaviors;
 
 /// <summary>
 /// Puts pinned editor tabs before the others in each tab group. The shell keeps its document list in that order, but the dock does not
-/// follow a move within the list it shows, so the tabs are moved here whenever the list reorders.
+/// follow a move within the list it shows, so the tabs are moved here whenever the list reorders or grows.
 /// </summary>
 public static class PinnedTabs
 {
@@ -25,8 +25,8 @@ public static class PinnedTabs
         if (args.NewValue is not INotifyCollectionChanged source) { manager.ClearValue(HandlerProperty); return; }
         NotifyCollectionChangedEventHandler handler = (_, change) =>
         {
-            // After the dock has added or removed the tabs of this change.
-            if (change.Action == NotifyCollectionChangedAction.Move) _ = manager.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => Reorder(manager));
+            // After the dock has added the tabs of this change: a restored layout or a new tab can put one before a pinned tab.
+            if (change.Action is NotifyCollectionChangedAction.Move or NotifyCollectionChangedAction.Add) _ = manager.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => Reorder(manager));
         };
         manager.SetValue(HandlerProperty, handler);
         source.CollectionChanged += handler;
