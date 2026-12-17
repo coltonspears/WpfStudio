@@ -307,6 +307,13 @@ public static class ReleaseNoteCatalog
             "A preview that fails because of a design-time value is shown without design-time values, with the reason as a warning.",
             "Completion, hover, F12 and binding diagnostics follow a d:DataContext declared with x:Static, StaticResource or Binding, as they already did for d:DesignInstance.",
         ]),
+        new("Unreleased", "Insert a control from a searchable list",
+        [
+            "WPF > Insert control…, the command palette or MVVM > Insert control… in a XAML editor's context menu lists WPF controls, your project's own controls and common layout patterns. Type to filter; the ones you used last come first, and the XAML is shown before you insert it.",
+            "Enter writes the element at the caret, indented to fit, as a snippet you Tab through. Bindings use your view model's property names when the view's DataContext type is known, such as a DataGrid with a column per property, and placeholders otherwise.",
+            "A control of your project gets its xmlns prefix, declared on the root element when the file lacks it. With the caret inside a tag or attribute value nothing is inserted and the status bar says why.",
+            "New WPF item adds a window, a page, a custom control with its style in Themes/Generic.xaml, an attached property, a behavior (with Microsoft.Xaml.Behaviors.Wpf) and a view with a view model that needs no package.",
+        ]),
         new("Unreleased", "XAML and its preview in one tab",
         [
             "Split, in a XAML editor's context bar, View > Split XAML and preview or Shift+F7, shows the live preview beside the markup in the same tab. Typing updates it, the caret selects the element in the preview, and a click in the preview moves the caret.",
