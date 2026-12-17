@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using WpfStudio.Core.Packages;
 
 namespace WpfStudio.App.Features.Packages;
 
@@ -8,7 +9,13 @@ public sealed record PackageSource(string Name, string Address)
     public override string ToString() => Name;
 }
 
-public sealed record InstalledPackage(string Id, string RequestedVersion, string ResolvedVersion, string Frameworks);
+/// <param name="BroughtInBy">For a transitive package (read-only in the list): the project's own references that bring it in.</param>
+/// <param name="Deprecation">Why the package source deprecates it and what to use instead, once checked.</param>
+public sealed record InstalledPackage(string Id, string RequestedVersion, string ResolvedVersion, string Frameworks, string? BroughtInBy = null, string? Deprecation = null)
+{
+    public bool IsTransitive => BroughtInBy is not null;
+    public string Detail => BroughtInBy is null ? Frameworks : BroughtInBy.Length == 0 ? $"Transitive · {Frameworks}" : $"Transitive, brought in by {BroughtInBy} · {Frameworks}";
+}
 public sealed record PackageSearchItem(string Id, string Version, string Description, string Authors, long Downloads,
     string? ProjectUrl, IReadOnlyList<string> Versions)
 {
@@ -36,7 +43,27 @@ public interface INuGetPackageService
     Task<IReadOnlyList<string>> GetVersionsAsync(PackageSource source, string packageId, bool prerelease, CancellationToken cancellationToken);
     Task<PackageProcessResult> ChangeAsync(string projectPath, string packageId, string? version, bool remove,
         IProgress<string>? output, CancellationToken cancellationToken);
+
+    // Solution-wide checks and edits. The defaults keep other implementations (test doubles) compiling; NuGetPackageService implements them.
+
+    /// <summary>Runs <c>dotnet list package</c> for a solution or project; throws <see cref="PackageListException"/> with a readable reason when it gives no report.</summary>
+    Task<PackageListReport> ListAsync(PackageListRequest request, CancellationToken cancellationToken) => throw new NotSupportedException("Package lists are not available here.");
+    /// <summary>The enabled package sources as the SDK in <paramref name="directory"/> evaluates NuGet.Config.</summary>
+    Task<IReadOnlyList<PackageSource>> ReadSourcesAsync(string directory, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<PackageSource>>([]);
+    /// <summary>Restores a solution or project once after package files were edited.</summary>
+    Task<PackageProcessResult> RestoreAsync(string targetPath, IProgress<string>? output, CancellationToken cancellationToken) => Task.FromResult(new PackageProcessResult(0, ""));
+    Task<PackageSettings> LoadSettingsAsync() => Task.FromResult(new PackageSettings());
+    Task SaveSettingsAsync(PackageSettings settings) => Task.CompletedTask;
 }
+
+/// <summary>Which listing of <c>dotnet list package</c> to run.</summary>
+public enum PackageListKind { Installed, Outdated, Vulnerable, Deprecated }
+
+/// <summary>How far an update may go: <c>--highest-minor</c> keeps the major version, <c>--highest-patch</c> the minor too.</summary>
+public enum PackageUpdateRange { Latest, Minor, Patch }
+
+/// <param name="TargetPath">A solution (.sln, .slnx, .slnf) or project file.</param>
+public sealed record PackageListRequest(string TargetPath, PackageListKind Kind, bool IncludeTransitive = false, bool IncludePrerelease = false, PackageUpdateRange Range = PackageUpdateRange.Latest);
 
 /// <summary>Uses ArgumentList rather than a shell, and always respects the opened project's SDK selection.</summary>
 public sealed class PackageProcessRunner : IPackageProcessRunner

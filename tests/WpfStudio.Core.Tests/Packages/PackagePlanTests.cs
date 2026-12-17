@@ -115,3 +115,49 @@ public sealed class PackagePlanTests
         Assert.Contains("already exists", Assert.Single(new PackageEditPlanner(Read).ConvertToCentral([a], Path.Combine(_root, "Directory.Packages.props")).Skipped));
     }
 }
+
+public sealed class PackageEditFileTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("package-files ").FullName;
+    public void Dispose() => Directory.Delete(_root, true);
+
+    [Fact]
+    public async Task WritingKeepsTheByteOrderMarkAndLineEndingsAndUndoRestoresTheBytes()
+    {
+        var project = Path.Combine(_root, "With Space.csproj");
+        var original = "<Project>\r\n  <ItemGroup>\r\n    <PackageReference Include=\"A\" Version=\"1.0.0\" />\r\n  </ItemGroup>\r\n</Project>\r\n";
+        byte[] bytes = [0xEF, 0xBB, 0xBF, .. System.Text.Encoding.UTF8.GetBytes(original)];
+        await File.WriteAllBytesAsync(project, bytes);
+        var props = Path.Combine(_root, "Directory.Packages.props");
+        var plan = new PackageEditPlan([
+            new(project, PackageEditFiles.ReadText(project)!, original.Replace("1.0.0", "2.0.0", StringComparison.Ordinal), "A → 2.0.0"),
+            new(props, "", "<Project />\n", "new")], []);
+        var written = await PackageEditFiles.WriteAsync(plan, default);
+        Assert.Equal([0xEF, 0xBB, 0xBF, .. System.Text.Encoding.UTF8.GetBytes(original.Replace("1.0.0", "2.0.0", StringComparison.Ordinal))], await File.ReadAllBytesAsync(project));
+        Assert.True(written[1].Created);
+        Assert.Empty(await PackageEditFiles.UndoAsync(written));
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(project));
+        Assert.False(File.Exists(props));
+    }
+
+    [Fact]
+    public async Task AFileChangedSinceThePlanStopsTheWholeWrite()
+    {
+        var first = Path.Combine(_root, "A.csproj"); var second = Path.Combine(_root, "B.csproj");
+        await File.WriteAllTextAsync(first, "<Project />"); await File.WriteAllTextAsync(second, "<Project />");
+        var plan = new PackageEditPlan([new(first, "<Project />", "<Project></Project>", ""), new(second, "<Project/>", "<Project></Project>", "")], []);
+        var error = await Assert.ThrowsAsync<IOException>(() => PackageEditFiles.WriteAsync(plan, default));
+        Assert.Contains("B.csproj", error.Message);
+        Assert.Equal("<Project />", await File.ReadAllTextAsync(first));
+    }
+
+    [Fact]
+    public async Task UndoLeavesAFileThatWasEditedAgainAlone()
+    {
+        var path = Path.Combine(_root, "A.csproj");
+        await File.WriteAllTextAsync(path, "edited by hand");
+        var kept = await PackageEditFiles.UndoAsync([new(path, "before", "after", false)]);
+        Assert.Equal([path], kept);
+        Assert.Equal("edited by hand", await File.ReadAllTextAsync(path));
+    }
+}

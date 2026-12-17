@@ -151,7 +151,8 @@ public static class StudioServices
 
     private const string DevOpsClientName = "devops";
 
-    public static IServiceCollection AddPackages(this IServiceCollection services) => services.AddSingleton<INuGetPackageService, NuGetPackageService>();
+    public static IServiceCollection AddPackages(this IServiceCollection services) =>
+        services.AddSingleton<INuGetPackageService>(sp => new NuGetPackageService(new WpfStudio.Core.Packages.PackageSettingsStore(DataDirectory(sp))));
 
     public static IServiceCollection AddAssistant(this IServiceCollection services)
     {

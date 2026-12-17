@@ -3,6 +3,7 @@ using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.Contracts;
+using WpfStudio.Core.Documents;
 
 namespace WpfStudio.App.Features.Packages;
 
@@ -21,9 +22,16 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
     private int _outputEpoch;
     private string? _workspacePath;
 
+    /// <param name="reviewChanges">Shows a solution edit in the change review; true when the user applies it.</param>
+    /// <param name="desktop">Opens advisory links in the browser.</param>
     public PackagesViewModel(INuGetPackageService service, IUserDialogService dialogs,
-        Func<Task<bool>> saveBeforeChange, Func<Task> workspaceChanged)
-    { _service = service; _dialogs = dialogs; _saveBeforeChange = saveBeforeChange; _workspaceChanged = workspaceChanged; }
+        Func<Task<bool>> saveBeforeChange, Func<Task> workspaceChanged,
+        Func<string, IReadOnlyList<FileChange>, string, Task<bool>>? reviewChanges = null, IDesktopService? desktop = null)
+    {
+        _service = service; _dialogs = dialogs; _saveBeforeChange = saveBeforeChange; _workspaceChanged = workspaceChanged;
+        _reviewChanges = reviewChanges; _desktop = desktop;
+        InitializeSolutionTools();
+    }
 
     public ObservableCollection<WorkspaceProject> Projects { get; } = [];
     public ObservableCollection<PackageSource> Sources { get; } = [];
@@ -33,7 +41,7 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand), nameof(SearchCommand), nameof(InstallCommand), nameof(RemoveCommand), nameof(LoadVersionsCommand), nameof(InspectInstalledCommand), nameof(RemovePackageCommand))]
-    [NotifyPropertyChangedFor(nameof(HasProject))]
+    [NotifyPropertyChangedFor(nameof(HasProject), nameof(IsSolutionScope))]
     public partial WorkspaceProject? SelectedProject { get; set; }
 
     [ObservableProperty]
@@ -64,9 +72,9 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand), nameof(SearchCommand), nameof(InstallCommand), nameof(RemoveCommand), nameof(LoadVersionsCommand), nameof(CancelCommand), nameof(InspectInstalledCommand), nameof(RemovePackageCommand))]
     public partial bool IsBusy { get; set; }
     public bool IsNotBusy => !IsBusy;
-    public bool HasProject => SelectedProject is not null;
-    public string InstallLabel => Installed.Any(x => x.Id.Equals(PackageId.Trim(), StringComparison.OrdinalIgnoreCase)) ? "Update version" : "Install package";
-    public string InstalledVersionLabel => string.Join("; ", Installed.Where(x => x.Id.Equals(PackageId.Trim(), StringComparison.OrdinalIgnoreCase)).Select(x => $"Installed: {x.ResolvedVersion} ({x.Frameworks})"));
+    public bool HasProject => SelectedProject is not null && !IsSolutionScope;
+    public string InstallLabel => Installed.Any(x => !x.IsTransitive && x.Id.Equals(PackageId.Trim(), StringComparison.OrdinalIgnoreCase)) ? "Update version" : "Install package";
+    public string InstalledVersionLabel => string.Join("; ", Installed.Where(x => x.Id.Equals(PackageId.Trim(), StringComparison.OrdinalIgnoreCase)).Select(x => $"{(x.IsTransitive ? "Transitive" : "Installed")}: {x.ResolvedVersion} ({x.Frameworks})"));
 
     public void SetWorkspace(WorkspaceSnapshot? workspace)
     {
@@ -78,10 +86,12 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
         try
         {
             Projects.Clear();
-            foreach (var project in workspace?.Projects ?? [])
-                if (Path.GetExtension(project.ProjectPath).Equals(".csproj", StringComparison.OrdinalIgnoreCase)) Projects.Add(project);
-            SelectedProject = Projects.FirstOrDefault(x => x.ProjectPath.Equals(selected, StringComparison.OrdinalIgnoreCase)) ?? Projects.FirstOrDefault();
-            if (changed) { Installed.Clear(); SearchResults.Clear(); Versions.Clear(); Sources.Clear(); SelectedSource = null; PackageId = ""; SelectedVersion = ""; }
+            var projects = (workspace?.Projects ?? []).Where(project => Path.GetExtension(project.ProjectPath).Equals(".csproj", StringComparison.OrdinalIgnoreCase)).ToArray();
+            // The scope dropdown starts with the whole solution; a project stays the default, as before.
+            if (workspace is not null && IsSolutionFile(workspace.Path) && projects.Length > 0) Projects.Add(SolutionScope(workspace.Path, projects.Length));
+            foreach (var project in projects) Projects.Add(project);
+            SelectedProject = Projects.FirstOrDefault(x => x.ProjectPath.Equals(selected, StringComparison.OrdinalIgnoreCase)) ?? Projects.FirstOrDefault(x => x.Id != SolutionScopeId);
+            if (changed) { Installed.Clear(); SearchResults.Clear(); Versions.Clear(); Sources.Clear(); SelectedSource = null; PackageId = ""; SelectedVersion = ""; ResetSolutionTools(); }
         }
         finally { _settingWorkspace = false; }
         var targetChanged = !string.Equals(selected, SelectedProject?.ProjectPath, StringComparison.OrdinalIgnoreCase);
@@ -91,25 +101,33 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
             _refreshAfterOperation = _active;
         }
         if (SelectedProject is null) Status = "Open a solution or C# project to manage packages.";
+        else if (IsSolutionScope) Status = SolutionScopeStatus;
         else if (_active && !IsBusy) RefreshCommand.Execute(null);
         else if (!_active) Status = "Select a project, then refresh to load its package references.";
+        ScheduleCheckOnOpen(workspace);
     }
+
+    private const string SolutionScopeStatus = "Check updates, vulnerabilities or versions for the whole solution. Choose a project to see or change its own packages.";
 
     public async Task ActivateAsync()
     {
         if (_active) return;
         _active = true;
+        await EnsureSettingsAsync();
         if (CanRefresh()) await RefreshCommand.ExecuteAsync(null);
+        else if (IsBusy) _refreshAfterOperation = true;
     }
 
     partial void OnSelectedProjectChanged(WorkspaceProject? value)
     {
+        NotifySolutionCommands();
         if (_settingWorkspace) return;
         _operation?.Cancel();
         if (IsBusy) _refreshAfterOperation = _active;
         Installed.Clear(); SearchResults.Clear(); Versions.Clear(); PackageId = ""; SelectedVersion = "";
         SelectedInstalled = null; SelectedSearchResult = null; Warning = "";
-        if (value is not null && _active && !IsBusy) RefreshCommand.Execute(null);
+        if (value?.Id == SolutionScopeId) Status = SolutionScopeStatus;
+        else if (value is not null && _active && !IsBusy) RefreshCommand.Execute(null);
     }
     partial void OnSelectedSourceChanged(PackageSource? value)
     {
@@ -121,7 +139,11 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
     {
         if (value is null) return;
         PackageId = value.Id; SelectedVersion = value.ResolvedVersion == "Not evaluated" ? value.RequestedVersion : value.ResolvedVersion;
-        Versions.Clear(); Description = $"Direct package reference for {value.Frameworks}. Requested version: {value.RequestedVersion}. Load versions to choose an update.";
+        Versions.Clear();
+        Description = value.IsTransitive
+            ? $"Transitive package for {value.Frameworks}{(value.BroughtInBy is { Length: > 0 } by ? $", brought in by {by}" : "")}. Install it to reference it directly at a version you choose."
+            : $"Direct package reference for {value.Frameworks}. Requested version: {value.RequestedVersion}. Load versions to choose an update."
+            + (value.Deprecation is { } deprecation ? " " + deprecation + "." : "");
         Authors = ""; DownloadLabel = "";
     }
     partial void OnSelectedSearchResultChanged(PackageSearchItem? value)
@@ -132,19 +154,23 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
         SelectedVersion = value.Version;
     }
 
-    private bool CanRefresh() => !_disposed && !IsBusy && SelectedProject is not null;
+    private bool CanRefresh() => !_disposed && !IsBusy && SelectedProject is not null && !IsSolutionScope;
     private bool CanSearch() => CanRefresh() && SelectedSource is not null;
     private bool CanInstall() => CanRefresh() && !string.IsNullOrWhiteSpace(PackageId) && !string.IsNullOrWhiteSpace(SelectedVersion);
-    private bool CanRemove() => CanRefresh() && Installed.Any(x => x.Id.Equals(PackageId.Trim(), StringComparison.OrdinalIgnoreCase));
+    private bool CanRemove() => CanRefresh() && Installed.Any(x => !x.IsTransitive && x.Id.Equals(PackageId.Trim(), StringComparison.OrdinalIgnoreCase));
     private bool CanLoadVersions() => CanSearch() && !string.IsNullOrWhiteSpace(PackageId);
     private bool CanCancel() => IsBusy;
     private bool CanInspectInstalled(InstalledPackage? package) => CanRefresh() && package is not null && Installed.Contains(package);
+    private bool CanRemovePackage(InstalledPackage? package) => CanInspectInstalled(package) && !package!.IsTransitive;
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
     private async Task RefreshAsync() => await RunAsync("Reading package references…", async token =>
     {
         await ReadInventoryAsync(SelectedProject!.ProjectPath, token);
-        Status = Installed.Count == 0 ? "No direct package references. Search a feed to add the first package." : $"{Installed.Count} direct package reference{(Installed.Count == 1 ? "" : "s")}.";
+        var direct = Installed.Count(x => !x.IsTransitive); var transitive = Installed.Count - direct;
+        Status = direct == 0 && transitive == 0 ? "No direct package references. Search a feed to add the first package."
+            : $"{direct} direct package reference{(direct == 1 ? "" : "s")}{(transitive > 0 ? $" and {transitive} transitive package{(transitive == 1 ? "" : "s")}" : "")}."
+            + (Installed.Count(x => x.Deprecation is not null) is var deprecated and > 0 ? $" {deprecated} deprecated." : "");
     });
 
     [RelayCommand(CanExecute = nameof(CanSearch))]
@@ -172,7 +198,7 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
     private Task RemoveAsync() => ChangeAsync(true);
     [RelayCommand(CanExecute = nameof(CanInspectInstalled))]
     private void InspectInstalled(InstalledPackage? package) { SelectedInstalled = package; ShowInstalled(package); }
-    [RelayCommand(CanExecute = nameof(CanInspectInstalled))]
+    [RelayCommand(CanExecute = nameof(CanRemovePackage))]
     private async Task RemovePackageAsync(InstalledPackage? package)
     {
         if (package is null) return;
@@ -226,6 +252,7 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
         token.ThrowIfCancellationRequested();
         var source = SelectedSource?.Address;
         Installed.Clear(); foreach (var item in inventory.Packages) Installed.Add(item);
+        var project = SelectedProject;
         _applyingInventory = true;
         try
         {
@@ -236,6 +263,7 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
         Warning = inventory.Warning ?? (Sources.Count == 0 ? "No enabled package sources. Configure NuGet.Config, then refresh. CLI changes use the project's configured sources." : "");
         ConfigurationSummary = inventory.ConfigurationFiles.Count == 0 ? "NuGet sources resolved by the selected SDK." : "Configuration: " + string.Join(" • ", inventory.ConfigurationFiles);
         CentralVersionNotice = inventory.CentralVersionsFile is null ? "" : "Central versions: " + inventory.CentralVersionsFile + ". Updating a shared version can affect other projects.";
+        if (project is not null && project.ProjectPath.Equals(projectPath, StringComparison.OrdinalIgnoreCase)) await AddInstalledExtrasAsync(project, token);
         OnPropertyChanged(nameof(InstallLabel)); OnPropertyChanged(nameof(InstalledVersionLabel)); RemoveCommand.NotifyCanExecuteChanged();
     }
 
@@ -264,5 +292,5 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
         Output += line + Environment.NewLine;
         if (Output.Length > limit) Output = "[Earlier output trimmed]\n" + Output[^limit..];
     }
-    public void Dispose() { _disposed = true; _operation?.Cancel(); }
+    public void Dispose() { _disposed = true; _operation?.Cancel(); _versionLoads.Cancel(); }
 }
