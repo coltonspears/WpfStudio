@@ -18,6 +18,9 @@ concurrency:
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
+  # The shell smoke test allows 5 seconds from constructing the window to its first idle, which suits a developer's
+  # machine. main's own start took 3.7 to 4.2 seconds on these runners, and some of them are half as slow again.
+  WPFSTUDIO_TEST_STARTUP_BUDGET_SECONDS: 8
 
 jobs:
   build-and-test:
@@ -70,6 +73,13 @@ jobs:
       # inspected applications all at once, which a four-core runner cannot serve within the suites' time budgets.
       - name: Test
         run: dotnet test WpfStudio.sln --configuration Release --no-build -m:1 --logger trx --results-directory TestResults
+
+      # The smoke test prints the shell's start time, which the console shows only for a failed test.
+      - name: Report the shell's start time
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path TestResults) { Select-String -Path TestResults/*.trx -Pattern 'Shell construction to rendered idle' | ForEach-Object { $_.Line.Trim() } }
 
       - name: Keep the test results
         if: failure()

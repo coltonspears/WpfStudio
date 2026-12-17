@@ -95,7 +95,9 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             window.Show(); await Idle();
             var startup = clock.Elapsed;
             output.WriteLine($"Shell construction to rendered idle: {startup.TotalMilliseconds:N0} ms");
-            Assert.True(startup < TimeSpan.FromSeconds(5), "Shell render exceeded 5-second regression budget");
+            // Five seconds on a developer's machine. CI's runners differ in speed by half as much again, so the workflow sets its own limit.
+            var budget = double.TryParse(Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_STARTUP_BUDGET_SECONDS"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var seconds) && seconds > 0 ? seconds : 5;
+            Assert.True(startup < TimeSpan.FromSeconds(budget), $"Shell render exceeded {budget:0.#}-second regression budget");
             // Windows caps a window at the desktop's size, and the checks below are about the default layout's.
             Assert.True(window.ActualWidth >= window.Width - 0.5 && window.ActualHeight >= window.Height - 0.5,
                 $"The shell is laid out at {window.Width}x{window.Height}, but a {SystemParameters.PrimaryScreenWidth}x{SystemParameters.PrimaryScreenHeight} desktop capped it at {window.ActualWidth}x{window.ActualHeight}. CI sets a larger one with tools/Set-DesktopSize.ps1.");
