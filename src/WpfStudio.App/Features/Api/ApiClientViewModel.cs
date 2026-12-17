@@ -79,8 +79,8 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
     public void SetWorkspace(WorkspaceSnapshot? workspace)
     {
         WorkspaceDirectory = workspace is null ? null : Path.GetDirectoryName(workspace.Path);
-        CodeGenerator.WorkspaceChanged(workspace);
         _mockServer?.WorkspaceChanged(WorkspaceDirectory);
+        CodeGenerator.WorkspaceChanged(workspace);
     }
 
     internal void OpenFile(string path) => _openFile?.Invoke(path);
