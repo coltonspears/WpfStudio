@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "parameters": "--outdated --highest-minor",
+  "sources": [
+    "https://api.nuget.org/v3/index.json"
+  ],
+  "projects": [
+    {
+      "path": "/work/cap/A/A.csproj",
+      "frameworks": [
+        {
+          "framework": "net10.0",
+          "topLevelPackages": [
+            {
+              "id": "Newtonsoft.Json",
+              "requestedVersion": "12.0.1",
+              "resolvedVersion": "12.0.1",
+              "latestVersion": "12.0.3"
+            },
+            {
+              "id": "System.Net.Http",
+              "requestedVersion": "4.3.0",
+              "resolvedVersion": "4.3.0",
+              "latestVersion": "4.3.4"
+            }
+          ]
+        },
+        {
+          "framework": "net8.0",
+          "topLevelPackages": [
+            {
+              "id": "Newtonsoft.Json",
+              "requestedVersion": "12.0.1",
+              "resolvedVersion": "12.0.1",
+              "latestVersion": "12.0.3"
+            },
+            {
+              "id": "System.Net.Http",
+              "requestedVersion": "4.3.0",
+              "resolvedVersion": "4.3.0",
+              "latestVersion": "4.3.4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "/work/cap/B/B.csproj",
+      "frameworks": [
+        {
+          "framework": "net10.0",
+          "topLevelPackages": [
+            {
+              "id": "Newtonsoft.Json",
+              "requestedVersion": "13.0.1",
+              "resolvedVersion": "13.0.1",
+              "latestVersion": "13.0.4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "/work/cap/C/C.csproj"
+    }
+  ]
+}
