@@ -140,6 +140,12 @@ public static class ReleaseNoteCatalog
             "Run saved and built-in work item queries, search, open a work item to change its state, assign it, comment or start a branch for it, and create work items or issues.",
             "Follow pipeline runs as they go, open a failed run on its first failed step with the log, then queue, cancel, retry and approve runs. The Git pane shows the current branch's pull request.",
         ]),
+        new("Unreleased", "A local mock server for the API client",
+        [
+            "Mock server on the API client's toolbar answers requests on 127.0.0.1 with canned responses, so an application can run before its back end exists or be tried against errors on demand.",
+            "Make the routes from a collection's saved requests, from the OpenAPI description it was imported from, or by hand: a method and a path such as /orders/{id}, conditions, and responses with a status, content type, headers, body and delay, given in turn or picked by the x-mock-response header.",
+            "Use in environment points baseUrl at the mock, CORS lets a browser page call it, and a log shows each request it received. It listens on this computer only and stops when the solution closes or WpfStudio exits.",
+        ]),
         new("Unreleased", "Code coverage",
         [
             "The Tests pane runs the selected tests, or all of them, with coverage. The test at the caret and the failed tests have the same command in the command palette and the Build menu.",

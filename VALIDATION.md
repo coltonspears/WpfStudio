@@ -437,6 +437,21 @@ Checking, CI and a review found these, all fixed in this change:
 
 One decision to know about: hosting the server in the IDE makes WpfStudio itself depend on the ASP.NET Core 10 runtime. The .NET 10 SDK, which WpfStudio already requires, installs it, and the self-contained package carries it. The alternative, a separate server process that talks to the IDE over a pipe, was not built.
 
+## A local mock server for the API client (2026-12-17)
+
+**Mock server** on the API client's toolbar serves routes made from a collection, from the OpenAPI description kept with it, or by hand, on 127.0.0.1, with a log of the requests it received. Written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`; no WPF code ran.
+
+- **Ran here, natively:** the 16 cases of the new `MockServerTests` in `WpfStudio.Api.Tests`, all passing, four runs in a row. Each starts the server on a port the system chose and talks to it with a real `HttpClient` or a raw socket: route precedence (literal over parameter over a trailing `*`, more conditions first, exact method over `ANY`, then order), query and header conditions, path parameters and `{{variable}}` substitution (secret variables are not filled in, and a parameter whose value is itself `{{name}}` is not read again), sequence and `x-mock-response` responses, a delay held by a gate the test opens while another request is answered (no clock, no sleep), a chunked request body, bodies over the limit refused with 413 with and without chunking, the start of a long body in the log, the 404 that lists the routes, CORS preflight off and on, eight requests held in the server at once, malformed request lines, bad chunk sizes, two Content-Lengths, oversized headers, a foreign `Host` refused with 403, half a request, `HEAD`, a stop with an idle connection open that frees the port for the server and for another listener, route edits applied while running, and routes from a collection and from an OpenAPI 3 fixture.
+- **Only compiled:** the App (`Features/Api/Mocking/`: the view model, the route and response editors and `MockServerView.xaml`) and `WpfStudio.Shell.Tests` with the new `MockServerViewModelTests` (four cases: mock a collection, serve it and read the saved routes back in a new client; Use in environment; mock the kept OpenAPI description and ask before replacing; stop when the solution closes and when the client is disposed). CI is their first run. Both built with 0 warnings and 0 errors.
+- **Checked by reading:** every `StaticResource` and `DynamicResource` in `MockServerView.xaml` (`RouteRow` is the view's own; the rest are in `ApiStyles.xaml`, merged by its absolute pack URI, or in `StudioTheme.xaml`), every binding path against `MockServerViewModel`, `MockRouteViewModel`, `MockResponseViewModel` and `MockLogEntryViewModel`, that read-only sources are bound one way, and the glyph names (`Plug`, `Play`, `Stop`, `Copy`, `Close`, `Plus`, `Trash`, `Layers`, `Braces`, `Globe`).
+- Three lines were added to existing API client files, away from the response area and from `ApiRequestSections.xaml`: the toolbar button and the view's host in `ApiClientPane.xaml`, and the call that tells the mock about the solution in `ApiClientViewModel.SetWorkspace`. Nothing is added to start: the view model is made when the API client's pane binds to it, and the routes are read when the mock server is first opened.
+
+Not validated, for a Windows machine:
+
+- The view itself in both themes: the routes grid with its editors in cells, row selection when a cell's control takes focus, the splitters, and the log as requests arrive.
+- A WPF application, a browser page with CORS, and `curl` against the mock on Windows; `ExclusiveAddressUse` on the listener, a port Windows reserves (refused with a message), and the server stopping as WpfStudio exits.
+- Mocking a large OpenAPI description (hundreds of operations) for the time it takes and how the grid scrolls.
+
 ## Code coverage (2026-12-17)
 
 The Tests pane runs tests with code coverage, shows a summary by assembly, namespace, type and method, and the editor gets a margin of covered, partly covered and uncovered lines. Written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`; no WPF code ran.
