@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.App.Services;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Documents;
+using WpfStudio.Core.Formatting;
 using WpfStudio.Core.Text;
 
 namespace WpfStudio.App.ViewModels;
@@ -45,11 +46,23 @@ public sealed partial class ShellViewModel
         Status = "Cleaning up " + state.Name + "…";
         var (formatting, note) = await ComputeFormattingAsync(editor, config, profile, formatXaml: profile.Format, changedLinesOnly: false, timeout: null);
         if (!Documents.Contains(editor)) return;
-        // The whitespace steps of the profile; an .editorconfig that says otherwise wins.
+        // A generated file keeps its whitespace too; the formatting step already said why it was skipped.
+        if (FormattingEligibility.IsGenerated(state.Path, state.Content, config)) { Status = note.Length == 0 ? $"{state.Name} is generated code, so it was left as it is." : note; return; }
+        // The whitespace steps of the profile; an .editorconfig that says otherwise wins. Unlike a save, cleanup converts
+        // line breaks to the .editorconfig's end_of_line, except inside literals, comments and preserved content.
         var rules = new SaveWhitespaceRules(config.TrimTrailingWhitespace ?? settings.CleanupTrimTrailingWhitespace && state.Extension != ".md",
-            config.InsertFinalNewline ?? (settings.CleanupFinalNewline ? true : null), config.EndOfLine);
-        var formatted = formatting.Count == 0 ? state.Content : WhitespaceCleanup.Apply(state.Content, formatting);
-        var whitespace = rules.IsNone ? [] : SaveWhitespace.Edits(formatted, rules);
+            config.InsertFinalNewline ?? (settings.CleanupFinalNewline ? true : null), config.EndOfLine, config.EndOfLine);
+        var source = state.Content;
+        var formatted = formatting.Count == 0 ? source : WhitespaceCleanup.Apply(source, formatting);
+        IReadOnlyList<TextReplacement> whitespace = [];
+        if (!rules.IsNone)
+        {
+            var protection = await ReadProtectionAsync(state.Path, formatted, timeout: null);
+            whitespace = SaveWhitespace.Edits(formatted, rules, protection);
+            if (rules.IsLimitedBy(protection)) note = JoinNotes(note, $"Whitespace and line endings in {state.Name} were left as they are: {protection.Unknown}.");
+        }
+        if (!Documents.Contains(editor)) return;
+        if (state.Content != source) { Status = $"{state.Name} changed while it was being cleaned up, so it was left as it is."; return; }
         var before = state.Content;
         editor.ApplySteps([formatting, whitespace]);
         var changed = state.Content != before;

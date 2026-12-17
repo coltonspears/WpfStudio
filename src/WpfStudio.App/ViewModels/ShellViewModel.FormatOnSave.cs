@@ -18,7 +18,16 @@ public sealed partial class ShellViewModel
 {
     internal static readonly TimeSpan FormatOnSaveTimeout = TimeSpan.FromSeconds(2);
 
-    /// <summary>The single place a save prepares the text. Returns a note for the status bar, or an empty string.</summary>
+    /// <summary>
+    /// The single place a save prepares the text. Returns a note for the status bar, or an empty string.
+    /// <para>
+    /// What a save guarantees: a generated file is written exactly as it is in the editor; nothing inside a string or
+    /// character literal, disabled preprocessor text, XML attribute value, comment, CDATA or <c>xml:space="preserve"</c>
+    /// content changes (<see cref="SaveWhitespace"/> keeps them); line breaks the user did not type are not converted,
+    /// because <c>end_of_line</c> is applied only by Code cleanup; and when the file's literals cannot be read (syntax
+    /// errors, an unknown file type, or reading took too long) no trailing whitespace is trimmed and the note says why.
+    /// </para>
+    /// </summary>
     private async Task<string> PrepareSaveAsync(EditorViewModel editor)
     {
         if (editor.IsReadOnly) return "";
@@ -28,6 +37,9 @@ public sealed partial class ShellViewModel
         var settings = Editor.Formatting;
         bool formatOnSave = settings.FormatsOnSave && (editor.IsCSharp && settings.FormatCSharpOnSave || editor.IsXaml && settings.FormatXamlOnSave);
         bool cleanup = settings.CleanupOnSave && (editor.IsCSharp || editor.IsXaml);
+        var rules = SaveRules(state.Extension, config, cleanup);
+        if (FormattingEligibility.IsGenerated(state.Path, state.Content, config))
+            return formatOnSave || cleanup || !rules.IsNone || config.Charset is not null ? $"{state.Name} is generated code, so it was saved as it is." : "";
         IReadOnlyList<TextReplacement> formatting = [];
         var note = "";
         if (formatOnSave || cleanup)
@@ -38,9 +50,19 @@ public sealed partial class ShellViewModel
             (formatting, note) = await ComputeFormattingAsync(editor, config, csharp, formatXaml: csharp.Format,
                 changedLinesOnly: settings.FormatOnSave == FormatOnSaveMode.ChangedLines, FormatOnSaveTimeout);
         }
-        var rules = SaveRules(state.Extension, config, cleanup);
-        var formatted = formatting.Count == 0 ? state.Content : WhitespaceCleanup.Apply(state.Content, formatting);
-        editor.ApplySteps([formatting, rules.IsNone ? [] : SaveWhitespace.Edits(formatted, rules)]);
+        var source = state.Content;
+        var formatted = formatting.Count == 0 ? source : WhitespaceCleanup.Apply(source, formatting);
+        IReadOnlyList<TextReplacement> whitespace = [];
+        if (!rules.IsNone)
+        {
+            var protection = await ReadProtectionAsync(state.Path, formatted, FormatOnSaveTimeout);
+            whitespace = SaveWhitespace.Edits(formatted, rules, protection);
+            if (rules.IsLimitedBy(protection)) note = JoinNotes(note, $"Trailing whitespace in {state.Name} was left as it is: {protection.Unknown}.");
+        }
+        // The edits were computed for this text; typing meanwhile wins over them.
+        if (state.Content != source) return JoinNotes(note, $"{state.Name} changed while it was being prepared, so it was saved without formatting or whitespace changes.");
+        editor.ApplySteps([formatting, whitespace]);
+        // Restored by the save if it does not happen, so the document never claims an encoding its file was not written in.
         if (config.Charset is { } charset && EncodingFor(charset) is { } encoding && !SameEncoding(state.Encoding, encoding)) state.Encoding = encoding;
         return note;
     }
@@ -48,6 +70,8 @@ public sealed partial class ShellViewModel
     /// <summary>
     /// The whitespace rules for a save: what the <c>.editorconfig</c> sets wins; otherwise the editor settings and, when the
     /// cleanup profile runs, its own whitespace steps. Markdown keeps trailing spaces unless the <c>.editorconfig</c> says otherwise.
+    /// Line breaks are never converted on save; <c>end_of_line</c> only chooses the break a final line break uses in a text
+    /// that has none.
     /// </summary>
     private SaveWhitespaceRules SaveRules(string extension, EditorConfigProperties config, bool cleanup)
     {
@@ -55,8 +79,22 @@ public sealed partial class ShellViewModel
         bool trim = config.TrimTrailingWhitespace
             ?? (!extension.Equals(".md", StringComparison.OrdinalIgnoreCase) && (Editor.TrimTrailingWhitespace || cleanup && settings.CleanupTrimTrailingWhitespace));
         bool? final = config.InsertFinalNewline ?? (Editor.EnsureFinalNewline || cleanup && settings.CleanupFinalNewline ? true : null);
-        return new(trim, final, config.EndOfLine);
+        return new(trim, final, null, config.EndOfLine);
     }
+
+    /// <summary>Where the text's literals and preserved content are, read off the UI thread; unknown past <paramref name="timeout"/>.</summary>
+    private async Task<TextProtection> ReadProtectionAsync(string path, string text, TimeSpan? timeout)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        if (timeout is { } wait) limit.CancelAfter(wait);
+        try { return await Task.Run(() => SaveTextProtection.Read(path, text, CSharpProtectedText.Ranges, limit.Token), limit.Token); }
+        catch (OperationCanceledException) when (!_lifetime.IsCancellationRequested)
+        {
+            return TextProtection.Unreadable($"reading its string literals took longer than {timeout!.Value.TotalSeconds:0} seconds", endIsSafe: false);
+        }
+    }
+
+    private static string JoinNotes(string first, string second) => first.Length == 0 ? second : first + " " + second;
 
     /// <summary>
     /// The formatting and cleanup edits for the document's current text, or none and a reason. C# goes to the language

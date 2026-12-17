@@ -8,7 +8,7 @@ namespace WpfStudio.Core.Tests;
 public sealed class FormatOnSaveTests
 {
     private static string Tidy(string text, bool trim = false, bool? finalNewline = null, string? eol = null) =>
-        WhitespaceCleanup.Apply(text, SaveWhitespace.Edits(text, new(trim, finalNewline, eol)));
+        WhitespaceCleanup.Apply(text, SaveWhitespace.Edits(text, new(trim, finalNewline, eol), TextProtection.Plain));
 
     [Theory]
     [InlineData("a  \r\nb\t\r\nc", "a\r\nb\r\nc")]
@@ -44,11 +44,11 @@ public sealed class FormatOnSaveTests
     [Fact]
     public void EachLineGivesAtMostOneEdit()
     {
-        var edits = SaveWhitespace.Edits("a \r\nb \r\n", new(true, true, "\n"));
+        var edits = SaveWhitespace.Edits("a \r\nb \r\n", new(true, true, "\n"), TextProtection.Plain);
         Assert.Equal(2, edits.Count);
         Assert.Equal(new TextReplacement(1, 3, "\n"), edits[0]);
-        Assert.Empty(SaveWhitespace.Edits("a\nb\n", new(true, true, "\n")));
-        Assert.Empty(SaveWhitespace.Edits("a \n", SaveWhitespaceRules.None));
+        Assert.Empty(SaveWhitespace.Edits("a\nb\n", new(true, true, "\n"), TextProtection.Plain));
+        Assert.Empty(SaveWhitespace.Edits("a \n", SaveWhitespaceRules.None, TextProtection.Plain));
     }
 
     [Theory]

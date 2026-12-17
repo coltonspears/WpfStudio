@@ -92,6 +92,54 @@ public sealed class FormatOnSaveShellTests
     }
 
     [Fact]
+    public async Task APlainSaveTrimsOutsideLiteralsOnlyAndConvertsNoLineBreaks()
+    {
+        await using var test = new ShellTestContext();
+        await test.CreateFileAsync(".editorconfig", "root = true\n[*]\ntrim_trailing_whitespace = true\nend_of_line = lf\n");
+        const string text = "class C\r\n{\r\n    string s = @\"line one   \r\nline two\t\r\n\";\r\n    // note   \r\n}\r\n";
+        string path = await test.CreateFileAsync("C.cs", text);
+        await test.Shell.OpenDocumentAsync(path);
+        var editor = test.Shell.ActiveDocument!;
+        Assert.Equal(FormatOnSaveMode.Off, test.Shell.Editor.Formatting.FormatOnSave);
+        editor.State.Content = text.Replace("{\r\n", "{   \r\n", StringComparison.Ordinal);
+
+        await test.Shell.SaveCommand.ExecuteAsync(null);
+
+        // The literal keeps its spaces, tab and CRLF; the comment and the edited line lose their trailing spaces; the
+        // file's CRLF line breaks stay, although the .editorconfig says lf.
+        Assert.Equal(text.Replace("// note   ", "// note", StringComparison.Ordinal), await File.ReadAllTextAsync(path));
+    }
+
+    [Fact]
+    public async Task TheTrimSettingLeavesLiteralsAloneAndUnreadableFilesUntrimmed()
+    {
+        await using var test = new ShellTestContext();
+        test.Shell.Editor.TrimTrailingWhitespace = true;
+        const string code = "class C { string s = \"\"\"\n    keep   \n    \"\"\"; }  \n";
+        string csharp = await test.CreateFileAsync("C.cs", code);
+        await test.Shell.OpenDocumentAsync(csharp);
+        test.Shell.ActiveDocument!.State.Content = code + "\n";
+        await test.Shell.SaveCommand.ExecuteAsync(null);
+        Assert.Equal("class C { string s = \"\"\"\n    keep   \n    \"\"\"; }\n\n", await File.ReadAllTextAsync(csharp));
+
+        // A syntax error and a file type without a reader: nothing is trimmed, and the status says why.
+        const string broken = "class C { string s = @\"open   \n";
+        string unfinished = await test.CreateFileAsync("D.cs", broken);
+        await test.Shell.OpenDocumentAsync(unfinished);
+        test.Shell.ActiveDocument!.State.Content = broken + "  ";
+        await test.Shell.SaveCommand.ExecuteAsync(null);
+        Assert.Equal(broken + "  ", await File.ReadAllTextAsync(unfinished));
+        Assert.Contains("syntax errors", test.Shell.Status, StringComparison.Ordinal);
+
+        string script = await test.CreateFileAsync("Run.ps1", "$a = @\"\nx  \n\"@\n");
+        await test.Shell.OpenDocumentAsync(script);
+        test.Shell.ActiveDocument!.State.Content += "  ";
+        await test.Shell.SaveCommand.ExecuteAsync(null);
+        Assert.Equal("$a = @\"\nx  \n\"@\n  ", await File.ReadAllTextAsync(script));
+        Assert.Contains("left as it is", test.Shell.Status, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task GeneratedFilesAreSavedWithoutFormattingAndTheStatusSaysWhy()
     {
         await using var test = new ShellTestContext();
@@ -100,6 +148,9 @@ public sealed class FormatOnSaveShellTests
         await test.Shell.OpenDocumentAsync(path);
         var editor = test.Shell.ActiveDocument!;
         test.Shell.Editor.Formatting.FormatOnSave = FormatOnSaveMode.WholeFile;
+        // Neither the whitespace settings nor format on save touch a generated file.
+        test.Shell.Editor.TrimTrailingWhitespace = true;
+        test.Shell.Editor.EnsureFinalNewline = true;
         editor.State.Content = text + " ";
         await test.Shell.SaveCommand.ExecuteAsync(null);
         Assert.Equal(text + " ", await File.ReadAllTextAsync(path));

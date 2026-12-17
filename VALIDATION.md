@@ -501,12 +501,15 @@ Checked in a Linux container with .NET SDK 10.0.405, building with `-p:EnableWin
 | Check | Result |
 | --- | --- |
 | App, Core, Workspace and Shell test projects build | 0 warnings, 0 errors |
-| Core: `EditorConfigTests` and `FormatOnSaveTests` (globs, cascade, `root`, `unset`, indentation, save whitespace, changed lines, generated files, the template) | 126 passed |
+| Core: `EditorConfigTests`, `FormatOnSaveTests` and `SaveProtectionTests` (globs, cascade, `root`, `unset`, indentation, save whitespace, changed lines, generated files, the template, XAML preserve content, CDATA, comments and attribute values kept, unknown literals) | 137 passed |
 | Workspace: `CSharpCodeCleanupTests` (an `.editorconfig` changes the formatter's braces and indent size, usings, accessibility only at suggestion or above, syntax errors and generated files refused, changed-line spans) | 8 passed |
+| Workspace: `SaveTextProtectionTests` (verbatim, raw, interpolated raw and UTF-8 literals with trailing spaces and tabs, CRLF inside a verbatim literal in an LF repository, a literal ending at the line end, comments trimmed but their line breaks kept, disabled `#if` code, syntax errors, a file type without a reader) | 6 passed |
 | Workspace: `WorkspaceClientNotificationTests`, `XamlProjectAnalysisIntegrationTests` (the RPC interface gained two members) | 15 passed |
-| Shell: `FormatOnSaveShellTests` (9 cases: changed lines, whole file, off, per-language switch, `.editorconfig` tabs, CRLF and final line break, editor settings fallback, generated files, cleanup of the active file, unsaved C# synchronized before XAML trusts project types, indentation conversion, settings round trip) | Builds; not run, because the shell tests need Windows |
+| Shell: `FormatOnSaveShellTests` (11 cases: changed lines, whole file, off, per-language switch, `.editorconfig` tabs, CRLF and final line break, editor settings fallback, a plain save that trims outside literals only and converts no line breaks, the trim setting with literals, syntax errors and an unreadable file type, generated files untouched, cleanup of the active file, unsaved C# synchronized before XAML trusts project types, indentation conversion, settings round trip) | Builds; not run, because the shell tests need Windows |
 
 Before this change the language worker's C# formatter already read `.editorconfig`, because MSBuildWorkspace loads it as an analyzer config document; the editor, the XAML formatter and saving did not. A workspace test now proves the C# part, and the shell reads `.editorconfig` itself for the rest.
+
+A data-safety review ran the first version and found that a plain save with `trim_trailing_whitespace = true` and `end_of_line = lf` changed the text of a verbatim string literal, and rewrote every line break of a CRLF file. A save now reads where the file's literals, comments and preserved content are (C# with the Roslyn parser in the app's own process, XML and XAML with a small reader in Core), trims only outside them, converts no line breaks (Code cleanup does, outside them), trims nothing in a file it cannot read and says so, and writes generated files exactly as they are.
 
 Review found that formatting XAML during a save or cleanup trusted the worker's project types without first sending it unsaved C# edits, so a just-added content attribute could be missed. It now synchronizes the open buffers within the save's time limit, as **Format document** does, and falls back to conservative formatting when that cannot finish.
 
