@@ -400,6 +400,8 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     public Task<SymbolReferenceResult> FindSymbolReferencesAsync(SymbolReferenceRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.FindSymbolReferencesAsync(request, cancellationToken), cancellationToken);
     public Task<WorkspaceEditResult> FormatDocumentAsync(DocumentRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.FormatDocumentAsync(request, cancellationToken), cancellationToken);
     public Task<WorkspaceEditResult> FormatXamlAsync(XamlFormattingRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.FormatXamlAsync(request, cancellationToken), cancellationToken);
+    public Task<WorkspaceEditResult> CleanupDocumentAsync(CodeCleanupRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.CleanupDocumentAsync(request, cancellationToken), cancellationToken);
+    public Task<WorkspaceEditResult> CleanupScopeAsync(CodeCleanupScopeRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.CleanupScopeAsync(request, cancellationToken), cancellationToken);
     public Task<WorkspaceEditResult> RenameAsync(RenameRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.RenameAsync(request, cancellationToken), cancellationToken);
     public Task<WorkspaceEditResult> RefactorAsync(RefactorRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.RefactorAsync(request, cancellationToken), cancellationToken);
     // These two read only the text they are sent, so they need not wait for a model.
