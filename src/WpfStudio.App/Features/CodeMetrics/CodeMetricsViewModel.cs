@@ -404,9 +404,11 @@ public sealed partial class CodeMetricsViewModel(ICodeMetricHost host) : Observa
 
     // ------------------------------------------------------------------ Hotspots
 
-    public IReadOnlyList<CodeMetricPeriodChoice> Periods { get; } = [new(CodeMetricPeriod.ThreeMonths, "Last 3 months"), new(CodeMetricPeriod.SixMonths, "Last 6 months"),
+    private static readonly CodeMetricPeriodChoice[] PeriodChoices = [new(CodeMetricPeriod.ThreeMonths, "Last 3 months"), new(CodeMetricPeriod.SixMonths, "Last 6 months"),
         new(CodeMetricPeriod.TwelveMonths, "Last 12 months"), new(CodeMetricPeriod.AllTime, "All time")];
-    [ObservableProperty] public partial CodeMetricPeriodChoice? Period { get; set; }
+    public IReadOnlyList<CodeMetricPeriodChoice> Periods => PeriodChoices;
+    /// <summary>Twelve months unless the user picks another period.</summary>
+    [ObservableProperty] public partial CodeMetricPeriodChoice? Period { get; set; } = PeriodChoices[2];
     partial void OnPeriodChanged(CodeMetricPeriodChoice? value) { if (IsHotspotsTab) RankHotspots(); }
     /// <summary>Rank types rather than members.</summary>
     [ObservableProperty] public partial bool RankTypes { get; set; }
@@ -422,8 +424,7 @@ public sealed partial class CodeMetricsViewModel(ICodeMetricHost host) : Observa
 
     private async Task RankHotspotsAsync()
     {
-        Period ??= Periods[2];
-        var period = Period.Period;
+        var period = Period?.Period ?? CodeMetricPeriod.TwelveMonths;
         var level = RankTypes ? CodeMetricLevel.Type : CodeMetricLevel.Member;
         if (!HasResults || WorkspacePath is not { } workspace)
         {
