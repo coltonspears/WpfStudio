@@ -80,6 +80,9 @@ public static class TemplateCopyExtractor
     {
         // Touching PackUriHelper registers the pack:// scheme, which a process without an Application has not done yet.
         _ = PackUriHelper.UriSchemePack;
+        // Reading Application.Current runs Application's type initialiser, which is what makes "pack://application:,,,/" addresses
+        // resolvable. The IDE has done that long before; a process that never touched Application (a test host) has not.
+        _ = Application.Current;
         var dictionary = new ResourceDictionary { Source = new Uri(theme.Source, UriKind.Absolute) };
         if (dictionary[controlType] is not Style style) return new(null, $"The {theme.Name} theme has no style for {controlType.Name}.");
         object copied = style;

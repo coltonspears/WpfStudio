@@ -26,8 +26,8 @@ public sealed partial class ShellViewModel
         var offer = item.Offer;
         var request = item.Request with { Kind = offer.Kind };
         if (!XamlRefactoringSourceCurrent(editor, request)) throw new InvalidOperationException(XamlRefactoringStale);
-        if (offer.Kind == XamlRefactoringKinds.AddDesignDataContext) { await DeclareXamlDesignDataAsync(editor, request, offer); return; }
         if (Core.Xaml.TemplateCopy.TemplateCopyKinds.TryParse(offer.Kind, out var copy)) { await OpenTemplateCopyAsync(editor, copy, request.Document.Position); return; }
+        if (offer.Kind == XamlRefactoringKinds.AddDesignDataContext) { await DeclareXamlDesignDataAsync(editor, request, offer); return; }
         if (XamlRefactoringFormViewModel.NeedsForm(offer)) { XamlRefactoringForm.Open(editor, request, offer); return; }
         Status = offer.Title.TrimEnd('…') + "…";
         var result = await _workspace.ApplyXamlRefactoringAsync(request, _lifetime.Token);
