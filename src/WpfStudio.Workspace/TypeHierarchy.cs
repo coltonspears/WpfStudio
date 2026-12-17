@@ -121,10 +121,7 @@ internal static class TypeHierarchy
         foreach (var contract in type.AllInterfaces.OrderBy(Display, StringComparer.Ordinal))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var implemented = type.TypeKind == TypeKind.Interface ? []
-                : ContractMembers(contract).Select(type.FindImplementationForInterfaceMember)
-                    .Where(found => found is not null && !found.IsImplicitlyDeclared && SymbolEqualityComparer.Default.Equals(found.ContainingType?.OriginalDefinition, type))
-                    .Select(found => found!).Distinct(SymbolEqualityComparer.Default).ToArray();
+            var implemented = type.TypeKind == TypeKind.Interface ? [] : Implementing(type, [contract]);
             nodes.Add(new(contract, TypeHierarchyRelation.Interface, 0, -1, implemented));
         }
 
@@ -205,15 +202,29 @@ internal static class TypeHierarchy
         if (root.TypeKind == TypeKind.Interface)
         {
             if (derived.TypeKind == TypeKind.Interface) return [];
-            return derived.AllInterfaces.Where(i => SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, root)).SelectMany(ContractMembers)
-                .Select(derived.FindImplementationForInterfaceMember)
-                .Where(found => found is not null && !found.IsImplicitlyDeclared && SymbolEqualityComparer.Default.Equals(found.ContainingType?.OriginalDefinition, derived))
-                .Select(found => found!).Distinct(SymbolEqualityComparer.Default).ToArray();
+            return Implementing(derived, derived.AllInterfaces.Where(i => SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, root)));
         }
         return OwnMembers(derived).Where(member =>
         {
             for (var original = Overridden(member); original is not null; original = Overridden(original))
                 if (SymbolEqualityComparer.Default.Equals(original.ContainingType.OriginalDefinition, root)) return true;
+            return false;
+        }).ToArray();
+    }
+
+    /// <summary>
+    /// The members of <paramref name="type"/> that implement a member of the interfaces, directly or by overriding the member of a
+    /// base class that implements it (an override of an abstract implementation runs as the interface member just the same).
+    /// </summary>
+    private static IReadOnlyList<ISymbol> Implementing(INamedTypeSymbol type, IEnumerable<INamedTypeSymbol> contracts)
+    {
+        var implementations = contracts.SelectMany(ContractMembers).Select(type.FindImplementationForInterfaceMember).OfType<ISymbol>()
+            .Select(found => found.OriginalDefinition).ToHashSet<ISymbol>(SymbolEqualityComparer.Default);
+        if (implementations.Count == 0) return [];
+        return OwnMembers(type).Where(member =>
+        {
+            for (ISymbol? at = member; at is not null; at = Overridden(at))
+                if (implementations.Contains(at.OriginalDefinition)) return true;
             return false;
         }).ToArray();
     }

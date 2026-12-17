@@ -257,6 +257,8 @@ public sealed class TypeHierarchyTests
                 public override double Area() { var inside = 1; return inside; }
                 public int Size { get { return 0; } }
             }
+            public abstract class Writer : ILog { public abstract void Write(string text); }
+            public sealed class FileWriter : Writer { public override void Write(string text) { } }
             """);
         var solution = fixture.Solution;
         var third = solution.Projects.Single().Documents.Single(document => document.FilePath!.EndsWith("Source2.cs", StringComparison.Ordinal));
@@ -274,6 +276,14 @@ public sealed class TypeHierarchyTests
         // A member that overrides and implements nothing has no base; an accessor stands for its property.
         Assert.Empty(await Bases(third, "return 0"));
         Assert.Equal(["Polygon"], await Bases(third, "class Both", 7));
+        // An override of an abstract implementation leads to the member it overrides; that one leads to the interface.
+        Assert.Equal(["Writer.Write"], await Bases(third, "override void Write", 16));
+        Assert.Equal(["ILog.Write"], await Bases(third, "abstract void Write", 16));
+
+        // The override counts as implementing the interface member in the hierarchy, as it is what runs.
+        var fileWriter = (await third.Project.GetCompilationAsync())!.GetTypeByMetadataName("App.FileWriter")!;
+        var nodes = (await TypeHierarchy.BuildAsync(fileWriter, solution, CancellationToken.None)).Nodes;
+        Assert.Equal(["Write"], Names(nodes.Single(node => node.Relation == TypeHierarchyRelation.Interface)));
 
         var first = fixture.Document;
         Assert.Equal(["Polygon.Area"], await Bases(first, "public override double Area() => 1", 24));
