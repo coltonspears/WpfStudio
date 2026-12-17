@@ -96,6 +96,8 @@ public sealed partial class ShellViewModel
         _typeFileRefresh?.Cancel();
         _typeFileRefresh?.Dispose();
         _typeFileRefresh = null;
+        // What applied at the old caret may not apply at the new one: the commands stay off until the worker answers again.
+        _typeFileOffer = null;
         NotifyTypeFileCommands();
         if (_disposed || !IsTypeFileCandidate(ActiveDocument)) return;
         _typeFileRefresh = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
