@@ -275,6 +275,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             Assert.DoesNotContain(manager.Layout.Descendents().OfType<LayoutDocument>(), d => d.ContentId == "removed-file.cs");
             Assert.Equal(2, manager.Layout.Descendents().OfType<LayoutDocument>().Count());
             Assert.Same(terminalContent, manager.Layout.Descendents().OfType<LayoutAnchorable>().Single(t => t.ContentId == "Terminal").Content);
+            await VerifyWindowLayoutsAsync(data, manager, shell);
             shell.ResetLayoutCommand.Execute(null); await Idle();
             Assert.Equal(2, manager.Layout.Descendents().OfType<LayoutDocument>().Count());
             foreach (var id in new[] { "Output", "Problems", "Search", "Debugger", "Database", "Terminal" })

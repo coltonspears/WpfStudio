@@ -314,6 +314,12 @@ public static class ReleaseNoteCatalog
             "Split every XAML file, in the split's menu, opens XAML files you have not split or unsplit before in the arrangement you chose last. Open designer in the split's header shows the full designer with the outline and properties.",
             "One split previews at a time, the active tab's. A split that is hidden or folded holds no native preview and does no rendering.",
         ]),
+        new("Unreleased", "Named window layouts",
+        [
+            "View > Layout > Save layout as… keeps the arrangement of the tool panes under a name. Apply layout, numbered in the menu and listed in the command palette, brings it back without touching your open tabs; Manage layouts… renames, deletes and reorders.",
+            "Default, Debugging and Focus are always there. Focus shows the editor alone.",
+            "While debugging, the window switches to the Debugging layout and returns to your own arrangement when the session ends, keeping what you changed while debugging for the next session. Settings > Appearance chooses the layout for debugging, for running tests and for XAML files, or turns switching off.",
+        ]),
         new("Unreleased", "Tasks, debugger options and runtime checks",
         [
             "Tasks in Visual Studio Code's tasks.json format, from .vscode/tasks.json and .wpfstudio/tasks.json in the repository and tasks.json in your profile. Run them from View > Tasks, the command palette (Task: ...) or Build > Run build task. Each run gets its own terminal tab; dependencies run together or in order, and the $msCompile problem matcher puts compiler errors in Problems.",
