@@ -19,7 +19,7 @@ public sealed record StudioSettings
     public EditorSettings Editor { get; init; } = new();
     public CodeAssistSettings CodeAssist { get; init; } = new();
     public DebuggingSettings Debugging { get; init; } = new();
-    /// <summary>The proxy for outgoing HTTP requests: the API client, the DevOps workbench, ColtonGPT and .NET runtime downloads.</summary>
+    /// <summary>The proxy for outgoing HTTP requests: the API client, the DevOps workbench and .NET runtime downloads.</summary>
     public Net.NetworkSettings Network { get; init; } = new();
     /// <summary>Folders searched for assemblies a project's own output and references do not provide, such as by the XAML designer.</summary>
     public SymbolSettings Symbols { get; init; } = new();
@@ -34,4 +34,6 @@ public sealed record DebuggingSettings
     public bool StepFiltering { get; init; } = true;
     /// <summary>Pause on the program's first line.</summary>
     public bool StopAtEntry { get; init; }
+    /// <summary>What Run without debugging and F5 build first. The launches with XAML inspection always rebuild the startup project and its references.</summary>
+    public Contracts.BuildBeforeRun BuildBeforeRun { get; init; }
 }

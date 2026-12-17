@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.Messaging;
+using WpfStudio.App.Features.Agents;
 using WpfStudio.App.Features.Api;
-using WpfStudio.App.Features.ColtonGpt;
 using WpfStudio.App.Features.DevOps;
 using WpfStudio.App.Features.Git;
 using WpfStudio.App.Features.Packages;
@@ -18,10 +18,14 @@ public interface IWorkspaceMutationHost
     Task<bool> SaveBeforeMutationAsync();
     /// <summary>A tool changed workspace files (a package install, a checkout): re-check open files and reload the project model.</summary>
     Task WorkspaceChangedAsync();
+    /// <summary>Shows a tool's proposed file changes in the change review; true when the user applies them. The tool writes them itself.</summary>
+    Task<bool> ReviewChangesAsync(string title, IReadOnlyList<WpfStudio.Core.Documents.FileChange> changes, string warnings);
+    /// <summary>A sentence for the status bar from a tool working in the background.</summary>
+    void ReportStatus(string status);
 }
 
 /// <summary>Everything the optional tools ask of the shell. They reach it only through <see cref="StudioFeatures"/>.</summary>
-public interface IStudioToolsHost : IWorkspaceMutationHost
+public interface IStudioToolsHost : IWorkspaceMutationHost, ICodingAgentHost
 {
     void OpenFile(string path);
     /// <summary>A commit, checkout or merge changed the repository.</summary>
@@ -30,8 +34,6 @@ public interface IStudioToolsHost : IWorkspaceMutationHost
     void GitWorkspaceFilesChanged();
     /// <summary>Brings the DevOps workbench forward, loading the Git repository it follows if that has not happened yet.</summary>
     void ShowDevOps();
-    void OpenAssistantSettings();
-    void RefreshAssistantContext();
 }
 
 /// <summary>Composition and workspace coordination for optional tools.</summary>
@@ -40,22 +42,22 @@ public sealed class StudioFeatures : IDisposable
     private readonly IMessenger _messenger;
     private IStudioToolsHost? _host;
     private bool _disposed;
-    public StudioFeatures(INuGetPackageService packages, GitService git, AssistantViewModel assistant, ApiClientViewModel apiClient, IUserDialogService dialogs, IDesktopService desktop, IMessenger messenger,
+    public StudioFeatures(INuGetPackageService packages, GitService git, CodingAgentsViewModel codingAgents, ApiClientViewModel apiClient, IUserDialogService dialogs, IDesktopService desktop, IMessenger messenger,
         IDevOpsCredentials devOpsCredentials, DevOpsProviderFactory devOpsProviders, IClipboardService clipboard)
     {
         _messenger = messenger;
-        Assistant = assistant;
+        CodingAgents = codingAgents;
         ApiClient = apiClient;
         GitService = git;
-        Packages = new(packages, dialogs, () => Git?.IsBusy == true ? Task.FromException<bool>(new InvalidOperationException("Wait for the Git operation to finish.")) : Host.SaveBeforeMutationAsync(), () => Host.WorkspaceChangedAsync());
-        Git = new(git, desktop, _ => Packages.IsBusy ? Task.FromException<bool>(new InvalidOperationException("Wait for the package operation to finish.")) : Host.SaveBeforeMutationAsync()) { AutoSelect = true };
+        Packages = new(packages, dialogs, () => Git?.IsBusy == true ? Task.FromException<bool>(new InvalidOperationException("Wait for the Git operation to finish.")) : Host.SaveBeforeMutationAsync(), () => Host.WorkspaceChangedAsync(),
+            (title, changes, warnings) => Host.ReviewChangesAsync(title, changes, warnings), desktop);
+        Packages.StatusReported += status => _host?.ReportStatus(status);
+        Git = new(git, desktop, _ => Packages.IsBusy ? Task.FromException<bool>(new InvalidOperationException("Wait for the package operation to finish.")) : Host.SaveBeforeMutationAsync()) { AutoSelect = true, Dialogs = dialogs };
         Git.OpenFileRequested += path => _host?.OpenFile(path);
         Git.RepositoryChanged += () => _host?.GitRepositoryChanged();
         Git.WorkspaceFilesChanged += () => _host?.GitWorkspaceFilesChanged();
         DevOps = new(Git, git, devOpsCredentials, devOpsProviders, desktop, dialogs, clipboard);
         DevOps.ShowRequested += () => _host?.ShowDevOps();
-        assistant.SettingsRequested += () => _host?.OpenAssistantSettings();
-        assistant.RefreshContextRequested += () => _host?.RefreshAssistantContext();
         apiClient.Attach(path => _host?.OpenFile(path));
         messenger.Register<StudioFeatures, WorkspaceChangedMessage>(this, static (features, message) =>
         {
@@ -65,14 +67,15 @@ public sealed class StudioFeatures : IDisposable
     }
     private IStudioToolsHost Host => _host ?? throw new InvalidOperationException("The shell has not attached to the workspace tools yet.");
     /// <summary>Connects the tools to the shell that owns the documents and the project model; the shell calls this once.</summary>
-    public void Attach(IStudioToolsHost host) => _host = host;
+    public void Attach(IStudioToolsHost host) { _host = host; CodingAgents.Attach(host); }
     public PackagesViewModel Packages { get; }
     public GitViewModel Git { get; }
     /// <summary>Pull requests, work items and pipelines of the Git pane's repository on Azure DevOps or GitHub.</summary>
     public DevOpsViewModel DevOps { get; }
     /// <summary>The Git CLI boundary shared by the Git pane and editors (change margin and blame).</summary>
     public GitService GitService { get; }
-    public AssistantViewModel Assistant { get; }
+    /// <summary>The Agents pane. The container disposes it, which ends every agent session.</summary>
+    public CodingAgentsViewModel CodingAgents { get; }
     /// <summary>The API client and model generator. The container disposes it, saving its open tabs.</summary>
     public ApiClientViewModel ApiClient { get; }
     public void Dispose()
@@ -81,6 +84,6 @@ public sealed class StudioFeatures : IDisposable
         _disposed = true;
         _messenger.UnregisterAll(this);
         _host = null;
-        DevOps.Dispose(); Packages.Dispose(); Git.Dispose(); Assistant.Dispose();
+        DevOps.Dispose(); Packages.Dispose(); Git.Dispose();
     }
 }

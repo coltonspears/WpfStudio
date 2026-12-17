@@ -35,7 +35,7 @@ public sealed class ContentGlyphConverter : IValueConverter
     {
         Workbenches.Explorer => "Folder",
         Workbenches.WpfTools => "Layers",
-        Workbenches.Assistant => "Chat",
+        Workbenches.Agents => "Chat",
         Workbenches.Output => "Output",
         Workbenches.Problems => "Warning",
         Workbenches.TaskList => "Check",

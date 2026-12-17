@@ -7,8 +7,11 @@ using WpfStudio.Core.Git;
 
 namespace WpfStudio.App.Features.Git;
 
-/// <summary>Small Git CLI boundary. It never invokes a shell and never discards working files.</summary>
-public sealed class GitService
+/// <summary>
+/// Small Git CLI boundary. It never invokes a shell. Working files are discarded only by the explicit discard and reset
+/// actions (GitService.Daily.cs), which the pane confirms first.
+/// </summary>
+public sealed partial class GitService
 {
     private const int OutputLimit = 2 * 1024 * 1024;
     private const string HistoryFormat = "--format=%H%x00%h%x00%an%x00%aI%x00%s%x00%D%x00%P%x00";
@@ -51,7 +54,8 @@ public sealed class GitService
         var upstreamTask = RunAsync(root, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"], cancellationToken, allowFailure: true);
         var remoteNamesTask = GetRemoteNamesAsync(root, cancellationToken);
         var operationTask = GetOperationAsync(root, cancellationToken);
-        await Task.WhenAll(statusTask, branchTask, branchListTask, hasHeadTask, logTask, upstreamTask, remoteNamesTask, operationTask);
+        var dailyTask = LoadDailyAsync(root, cancellationToken);
+        await Task.WhenAll(statusTask, branchTask, branchListTask, hasHeadTask, logTask, upstreamTask, remoteNamesTask, operationTask, dailyTask);
 
         var branchResult = await branchTask;
         var branch = branchResult.ExitCode == 0 ? branchResult.Output.Trim() : "Detached HEAD";
@@ -85,7 +89,7 @@ public sealed class GitService
         var changes = GitOutput.ParseStatus((await statusTask).Output);
         return new(root, branch, upstream, tracking, changes, branches, history,
             changes.Count == 0 ? "Working tree clean" : $"{changes.Count} changed file{(changes.Count == 1 ? "" : "s")}", await remoteTask, await operationTask,
-            remoteName, ahead, behind);
+            remoteName, ahead, behind) { Daily = await dailyTask };
     }
 
     /// <summary>The web location of the upstream's remote, else origin, else the only remote.</summary>
@@ -279,6 +283,8 @@ public sealed class GitService
     {
         if (string.IsNullOrWhiteSpace(branch) || branch.StartsWith('-')) throw new InvalidOperationException("Choose a branch to merge.");
         await RequireCleanAsync(root, cancellationToken);
+        if (await RevParseAsync(root, branch, cancellationToken) is { } source)
+            await RequireTreeUnobstructedAsync(root, source, "Merging " + branch, cancellationToken);
         var result = await RunAsync(root, ["merge", "--no-edit", "--no-ff", "--", branch], cancellationToken, allowFailure: true);
         if (result.ExitCode == 0) return result.Display;
         if (await GetOperationAsync(root, cancellationToken) == GitOperation.Merge)
@@ -475,6 +481,7 @@ public sealed class GitService
     public async Task<string> PullAsync(string root, CancellationToken cancellationToken = default, bool signIn = false)
     {
         await RequireCleanAsync(root, cancellationToken);
+        await RequirePullUnobstructedAsync(root, signIn, cancellationToken);
         return (await RunAsync(root, ["pull", "--ff-only"], cancellationToken, signIn: signIn)).Display;
     }
 
@@ -486,6 +493,8 @@ public sealed class GitService
         if (string.IsNullOrWhiteSpace(branch) || branch.StartsWith('-')) throw new InvalidOperationException("Enter a valid branch name.");
         await RunAsync(root, ["check-ref-format", "--branch", branch], cancellationToken);
         await RequireCleanAsync(root, cancellationToken);
+        if (!create && await RevParseAsync(root, "refs/heads/" + branch, cancellationToken) is { } target)
+            await RequireTreeUnobstructedAsync(root, target, "Switching to " + branch, cancellationToken);
         return (await RunAsync(root, create ? ["switch", "--no-guess", "-c", branch] : ["switch", "--no-guess", "--", branch], cancellationToken)).Display;
     }
 
@@ -494,7 +503,7 @@ public sealed class GitService
         // Untracked files don't count: Git refuses by itself, keeping the file, if an operation would overwrite one.
         var status = await RunAsync(root, ["status", "--porcelain=v1", "-z", "--untracked-files=no"], cancellationToken);
         if (GitOutput.ParseStatus(status.Output).Count != 0)
-            throw new InvalidOperationException("Commit or stash your changes in the terminal before switching branches or pulling. WpfStudio keeps all working files intact.");
+            throw GitLocalChanges.Create();
     }
 
     private async Task<bool> HasHeadAsync(string root, CancellationToken cancellationToken) =>
@@ -540,7 +549,7 @@ public sealed class GitService
     /// <param name="readOnly">Adds --no-optional-locks so background reads never hold the index lock a user action needs.</param>
     private static async Task<GitResult> RunAsync(string directory, IEnumerable<string> arguments, CancellationToken cancellationToken,
         bool allowFailure = false, string? input = null, bool readOnly = false, bool signIn = false, bool noEditor = false,
-        bool fileContent = false, Encoding? inputEncoding = null)
+        bool fileContent = false, Encoding? inputEncoding = null, bool raw = false, bool literalPathspecs = true)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var start = new ProcessStartInfo("git")
@@ -548,18 +557,20 @@ public sealed class GitService
             WorkingDirectory = directory, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true,
             // A file's content arrives as its bytes, one character each, to be read below as the editor reads the file.
-            StandardOutputEncoding = fileContent ? Encoding.Latin1 : Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
+            // A raw command (a patch) passes bytes through unchanged both ways, one character each.
+            StandardOutputEncoding = fileContent || raw ? Encoding.Latin1 : Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
             // A code page is used as it is; anything else is sent as UTF-8 without a byte order mark, as it always was.
-            StandardInputEncoding = inputEncoding is null || WpfStudio.Core.Text.TextEncoding.IsUnicode(inputEncoding) ? new UTF8Encoding(false) : inputEncoding
+            StandardInputEncoding = raw ? Encoding.Latin1 : inputEncoding is null || WpfStudio.Core.Text.TextEncoding.IsUnicode(inputEncoding) ? new UTF8Encoding(false) : inputEncoding
         };
         if (readOnly) start.ArgumentList.Add("--no-optional-locks");
-        foreach (var argument in new[] { "--no-pager", "--literal-pathspecs", "-c", "core.quotepath=false", "-c", "color.ui=false", "-c", "credential.interactive=" + (signIn ? "auto" : "never") }.Concat(arguments))
+        // Stash relies on pathspec magic of its own, which literal pathspecs break; it takes no paths from WpfStudio.
+        foreach (var argument in new[] { "--no-pager", literalPathspecs ? "--literal-pathspecs" : "--noglob-pathspecs", "-c", "core.quotepath=false", "-c", "color.ui=false", "-c", "credential.interactive=" + (signIn ? "auto" : "never") }.Concat(arguments))
             start.ArgumentList.Add(argument);
         // There is no console to type into. Sign-in uses Git Credential Manager's own window instead.
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";
         start.Environment["GCM_INTERACTIVE"] = signIn ? "Auto" : "Never";
         // GIT_EDITOR overrides core.editor, and Git never launches the editor ":".
-        if (noEditor) start.Environment["GIT_EDITOR"] = ":";
+        if (noEditor) { start.Environment["GIT_EDITOR"] = ":"; start.Environment["GIT_SEQUENCE_EDITOR"] = ":"; }
         // A developer's shell tracing preferences must not leak HTTP credentials
         // into this pane's operation log.
         foreach (var trace in new[] { "GIT_TRACE", "GIT_TRACE_CURL", "GIT_CURL_VERBOSE", "GIT_TRACE_PACKET", "GIT_TRACE2", "GIT_TRACE2_EVENT", "GIT_TRACE2_PERF" })

@@ -1,6 +1,8 @@
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using WpfStudio.App.Features.Documents;
+using WpfStudio.App.Features.Workbench;
+using WpfStudio.Core.Projects;
 
 namespace WpfStudio.Shell.Tests;
 
@@ -85,6 +87,64 @@ public sealed class ImageDocumentTests
         Assert.Equal("Closed 5 tabs", test.Shell.Status);
         Assert.Null(test.Shell.ActiveTab);
         Assert.False(test.Shell.HasDocuments);
+    }
+
+    [Fact]
+    public async Task AnImageIsPinnedAndReopenedLikeAnyTab()
+    {
+        await using var test = new ShellTestContext();
+        string code = Path.GetFullPath(await test.CreateFileAsync("A.cs", "class A { }")), a = WriteImage(test, "a.png"), b = WriteImage(test, "b.png");
+        foreach (var path in new[] { code, a, b }) await test.Shell.OpenDocumentAsync(path);
+
+        // From the menu of its tab, while another is in front.
+        await test.Shell.TogglePinTabCommand.ExecuteAsync(test.Shell.Images.Find(a));
+        Assert.Equal("Pinned a.png", test.Shell.Status);
+        Assert.Equal([a, code, b], test.Shell.OpenTabs.Select(tab => tab.ContentId));
+        await test.Shell.CloseDocumentsToRightCommand.ExecuteAsync(test.Shell.Documents[0]);
+        Assert.Equal([a, code], test.Shell.OpenTabs.Select(tab => tab.ContentId));
+        await test.Shell.CloseAllDocumentsCommand.ExecuteAsync(null);
+        Assert.Equal(a, Assert.Single(test.Shell.OpenTabs).ContentId);
+        await test.Shell.CloseAllDocumentsCommand.ExecuteAsync(null);
+        Assert.StartsWith("Pinned tabs stay open", test.Shell.Status, StringComparison.Ordinal);
+
+        test.Shell.CloseImage(test.Shell.Images.Find(a)!);
+        Assert.Empty(test.Shell.OpenTabs);
+        foreach (var (path, pinned) in new[] { (a, true), (code, false), (b, false) })
+        {
+            await test.Shell.ReopenClosedTabCommand.ExecuteAsync(null);
+            Assert.Equal((path, pinned), (test.Shell.ActiveTab!.ContentId, test.Shell.ActiveTab.IsPinned));
+        }
+        await test.Shell.ReopenClosedTabCommand.ExecuteAsync(null);
+        Assert.Equal("No closed tab to reopen", test.Shell.Status);
+
+        test.Shell.CopyTabPathCommand.Execute(null);
+        test.Shell.RevealTabCommand.Execute(test.Shell.Images.Find(a));
+        Assert.Equal(b, Assert.Single(test.Desktop.Copied));
+        Assert.Equal(a, Assert.Single(test.Desktop.Revealed));
+    }
+
+    [Fact]
+    public async Task AnImageFollowsItsRenamedFileAndClosesWithADeletedOne()
+    {
+        await using var test = new ShellTestContext();
+        var host = (ISolutionExplorerFileHost)test.Shell;
+        string code = await test.CreateFileAsync("A.cs", "class A { }"), a = WriteImage(test, "a.png"), b = WriteImage(test, "b.png", 20, 20), moved = Path.Combine(test.Root, "moved.png");
+        foreach (var path in new[] { code, a, b }) await test.Shell.OpenDocumentAsync(path);
+
+        File.Move(a, moved);
+        await host.FollowMovesAsync([new FileMove(a, moved, false)]);
+        Assert.Equal([b, moved], test.Shell.Images.Items.Select(image => image.FilePath));
+        Assert.Equal(b, test.Shell.ActiveTab!.ContentId);
+
+        File.Move(b, a);
+        await host.FollowMovesAsync([new FileMove(b, a, false)]);
+        Assert.Equal(a, test.Shell.ActiveTab.ContentId);
+        Assert.Equal(20, test.Shell.Images.Active!.Image!.PixelWidth);
+
+        await host.CloseDocumentsAsync([a]);
+        Assert.Equal(moved, Assert.Single(test.Shell.Images.Items).FilePath);
+        await host.CloseDocumentsAsync([test.Root]);
+        Assert.Empty(test.Shell.OpenTabs);
     }
 
     [Fact]

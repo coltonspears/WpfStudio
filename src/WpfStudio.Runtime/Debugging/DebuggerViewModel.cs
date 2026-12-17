@@ -31,6 +31,8 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         output = new OutputBuffer(dispatcher, text => Output = text);
         if (adapters.Locate() is { } adapter) session.AdapterPath = adapter;
         session.EventReceived += OnDebugEvent;
+        session.Configuring = ConfigureSessionAsync;
+        ObserveFunctionBreakpoints();
         session.Output += output.Append;
         session.Error += OnError;
     }
@@ -67,7 +69,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     [ObservableProperty] public partial string Status { get; set; } = "Ready · .NET 8–10 managed debugging";
     [ObservableProperty] public partial string Error { get; set; } = "";
     [ObservableProperty] public partial string Output { get; set; } = "";
-    [ObservableProperty] public partial string ExceptionDetails { get; set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ExceptionText))] public partial string ExceptionDetails { get; set; } = "";
     [ObservableProperty] public partial int AttachProcessId { get; set; }
     [ObservableProperty] public partial string WatchExpression { get; set; } = "";
     [ObservableProperty] public partial bool BreakOnThrown { get; set; }
@@ -95,7 +97,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     [ObservableProperty] public partial int SelectedTab { get; set; }
     partial void OnSelectedThreadChanged(DebugThread? value) { if (value is not null && IsStopped) { threadId = value.Id; _ = GuardAsync(RefreshFramesAsync); } }
     partial void OnSelectedFrameChanged(DebugFrame? value) { if (value is not null && IsStopped) _ = GuardAsync(() => RefreshFrameAsync(value)); }
-    partial void OnBreakOnThrownChanged(bool value) { if (IsActive) _ = GuardAsync(() => session.SetExceptionsAsync(value)); }
+    partial void OnBreakOnThrownChanged(bool value) => ExceptionSettingsChanged();
 
     public async Task SetWorkspaceAsync(string workspacePath)
     {
@@ -106,16 +108,17 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
             foreach (var expression in store.WatchExpressions) Watches.Add(new DebugVariableViewModel(expression, "Run to evaluate", null, 0));
         }
         catch (Exception ex) when (ex is IOException or JsonException) { Error = "Could not load debug settings: " + ex.Message; }
+        LoadExceptionSettings(store.ExceptionSettings);
     }
 
     public async Task LaunchAsync(DebugLaunchConfiguration configuration, CancellationToken cancellationToken = default)
     {
         Error = ""; ExceptionDetails = ""; Status = "Starting debugger…";
-        store.ResetForSession(); ClearModules();
+        store.ResetForSession(); ClearModules(); PrepareSessionStart();
         var ends = sessionEnds;
         try
         {
-            await session.LaunchAsync(configuration, store.ToModels(), BreakOnThrown, LaunchOptions, cancellationToken);
+            await session.LaunchAsync(configuration, StartingBreakpoints(), BreakOnThrown, LaunchOptions, cancellationToken);
             await EnterRunningAsync(ends);
         }
         catch (Exception ex) { Error = ex.Message; Status = "Debug launch failed"; IsActive = false; throw; }
@@ -155,9 +158,9 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     public async Task AttachToAsync(int processId, CancellationToken cancellationToken = default)
     {
         Status = "Attaching…";
-        store.ResetForSession(); ClearModules();
+        store.ResetForSession(); ClearModules(); PrepareSessionStart();
         var ends = sessionEnds;
-        try { await session.AttachAsync(processId, store.ToModels(), BreakOnThrown, cancellationToken); }
+        try { await session.AttachAsync(processId, StartingBreakpoints(), BreakOnThrown, cancellationToken); }
         catch { Status = "Not attached"; IsActive = false; throw; }
         await EnterRunningAsync(ends);
     }
@@ -166,7 +169,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     {
         if (ends != sessionEnds) return;
         IsActive = true; if (!IsStopped) Status = "Running";
-        try { foreach (var path in store.Files) await ApplyFileBreakpointsAsync(path); }
+        try { foreach (var path in BreakpointFiles()) await ApplyFileBreakpointsAsync(path); await ApplyFunctionBreakpointsAsync(); }
         catch (Exception) when (ends != sessionEnds) { } // The session ending is why this failed, and the pane already says it ended.
     }
     [RelayCommand] private Task ContinueAsync() => GuardAsync(async () => { await session.ContinueAsync(threadId); IsStopped = false; Status = "Running"; });
@@ -194,6 +197,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     private Task SetAllBreakpointsAsync(bool enabled) => GuardAsync(async () =>
     {
         foreach (var breakpoint in Breakpoints) breakpoint.Enabled = enabled;
+        foreach (var function in FunctionBreakpoints) function.Enabled = enabled; // Each saves and applies itself.
         await store.SaveAsync();
         if (IsActive) foreach (var path in store.Files) await ApplyFileBreakpointsAsync(path);
     });
@@ -215,11 +219,14 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     private async Task ApplyFileBreakpointsAsync(string path)
     {
         var items = store.EnabledIn(path);
+        // Run to cursor's line goes last, so the user's breakpoints keep the places their answers are read from.
+        var temporary = RunToCursorBreakpointIn(path, items);
         applyingBreakpoints++;
         try
         {
-            var answers = await client.SetBreakpointsAsync(path, items.Select(x => x.ToModel()));
+            var answers = await client.SetBreakpointsAsync(path, temporary is null ? items.Select(x => x.ToModel()) : [.. items.Select(x => x.ToModel()), temporary]);
             foreach (var (item, answer) in items.Zip(answers)) item.Apply(answer);
+            BindRunToCursor(path, items, temporary is null ? null : answers.ElementAtOrDefault(items.Length));
         }
         finally
         {
@@ -236,7 +243,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     {
         // Every other event, above all each line of the program's output, which the output buffer already batches,
         // would only queue an empty operation on the UI thread.
-        if (message.Name is not ("stopped" or "continued" or "terminated" or "exited" or "breakpoint" or "module")) return;
+        if (message.Name is not ("stopped" or "continued" or "terminated" or "exited" or "breakpoint" or "module" or "capabilities")) return;
         dispatcher.Post(() => ApplyDebugEvent(message));
     }
     private void ApplyDebugEvent(DebugEvent message)
@@ -260,6 +267,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
             if (applyingBreakpoints > 0) changesWhileApplying.Add(changed); else ApplyChange(changed);
         }
         else if (message.Name == "module" && DapMessages.Module(message.Body) is { } module) ApplyModule(module);
+        else if (message.Name == "capabilities") ApplyCapabilities(message.Body);
     }
 
     /// <summary>A new module is added, a changed one replaces the row with its id, and a removed one goes.</summary>
@@ -298,17 +306,15 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     {
         IsActive = true; IsStopped = true; threadId = stopped.ThreadId; stopVersion++;
         Status = "Paused · " + (stopped.Reason ?? "breakpoint");
+        EndRunToCursor(stopped);
+        if (stopped.Reason != "exception") ExceptionReport = null;
         _ = GuardAsync(async () =>
         {
             var threads = await client.GetThreadsAsync();
             SelectedThread = null;
             Threads.Clear(); foreach (var thread in threads) Threads.Add(thread);
             SelectedThread = Threads.FirstOrDefault(x => x.Id == threadId) ?? Threads.FirstOrDefault();
-            if (stopped.Reason == "exception")
-            {
-                var info = await client.GetExceptionInfoAsync(threadId);
-                ExceptionDetails = info.ExceptionId + "\n" + info.Description + (info.Details is { } details ? "\n" + details : "");
-            }
+            if (stopped.Reason == "exception") await ShowExceptionAsync(threadId);
         });
     }
 
@@ -324,7 +330,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         var path = top?.Path ?? "";
         var line = top?.Line ?? 0;
         var breakpoint = store.FindHit(stopped.HitBreakpointIds, path, line);
-        if (breakpoint is null || !breakpoint.HasClientBehavior) { EnterStopped(stopped); return; }
+        if (breakpoint is null || !breakpoint.HasClientBehavior || runToCursor.IsReached(path, line, stopped.HitBreakpointIds)) { EnterStopped(stopped); return; }
         breakpoint.HitCount++;
         if (!WpfStudio.Contracts.HitCondition.TryParse(breakpoint.HitCondition, out var condition, out _)) condition = WpfStudio.Contracts.HitCondition.Always;
         if (condition.ShouldBreak(breakpoint.HitCount) && breakpoint.IsTracepoint && top is { } logged)
@@ -390,14 +396,22 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         }
         await RefreshWatchesAsync(frame.Id);
     }
-    private Task<IReadOnlyList<DebugVariableViewModel>> LoadVariablesAsync(int reference) => LoadVariablesPageAsync(reference, 0);
-    private async Task<IReadOnlyList<DebugVariableViewModel>> LoadVariablesPageAsync(int reference, int start)
+    private Task<IReadOnlyList<DebugVariableViewModel>> LoadVariablesAsync(int reference) => LoadVariablesPageAsync(reference, 0, stopVersion);
+    /// <summary>Loads the members behind a reference read at the stop <paramref name="version"/>, which their rows keep.</summary>
+    private async Task<IReadOnlyList<DebugVariableViewModel>> LoadVariablesPageAsync(int reference, int start, int version)
     {
         var variables = await client.GetVariablesAsync(reference, start, 200);
-        var items = variables.Select(value => new DebugVariableViewModel(value.Name, value.Value, value.Type, value.VariablesReference, LoadVariablesAsync)).ToList();
-        if (items.Count == 200) items.Add(new DebugVariableViewModel("Next 200 values…", "Expand to load", null, reference, _ => LoadVariablesPageAsync(reference, start + 200)));
+        var items = variables.Select(value => Variable(value, reference, version)).ToList();
+        if (items.Count == 200) items.Add(new DebugVariableViewModel("Next 200 values…", "Expand to load", null, reference, _ => MembersReadAt(version, reference, start + 200)));
         return items;
     }
+    /// <summary>
+    /// Opens a row read at the stop <paramref name="version"/>. The adapter's references last only until the program goes
+    /// on, and may then name other objects, so a row kept from an earlier stop, such as an Immediate result, does not open.
+    /// </summary>
+    private Task<IReadOnlyList<DebugVariableViewModel>> MembersReadAt(int version, int reference, int start = 0) =>
+        version == stopVersion && IsStopped ? LoadVariablesPageAsync(reference, start, version)
+            : Task.FromException<IReadOnlyList<DebugVariableViewModel>>(new InvalidOperationException("The program has moved on since this value was read. Evaluate it again to see its members."));
     private async Task RefreshWatchesAsync(int frameId)
     {
         var version = stopVersion;
@@ -409,17 +423,17 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
             {
                 var value = await client.EvaluateAsync(expression, frameId, "watch");
                 if (!Current()) return;
-                Watches.Add(new DebugVariableViewModel(expression, value.Result, value.Type, value.VariablesReference, LoadVariablesAsync));
+                Watches.Add(Expression(expression, value.Result, value.Type, value.VariablesReference, frameId));
             }
             catch (Exception ex) { if (!Current()) return; Watches.Add(new DebugVariableViewModel(expression, ex.Message, null, 0)); }
         }
     }
     /// <summary>Empties the rows and supersedes any refresh still awaiting the adapter, whose answers would land on top of the newer rows.</summary>
     private int ResetWatchRows() { Watches.Clear(); return ++watchRefresh; }
-    private void EndSession() { sessionEnds++; changesWhileApplying.Clear(); IsActive = false; IsStopped = false; Status = "Session ended"; store.MarkPending(); stopVersion++; SelectedThread = null; SelectedFrame = null; Threads.Clear(); Frames.Clear(); Locals.Clear(); }
+    private void EndSession() { sessionEnds++; runToCursor.Finish(); changesWhileApplying.Clear(); IsActive = false; IsStopped = false; Status = "Session ended"; store.MarkPending(); stopVersion++; SelectedThread = null; SelectedFrame = null; Threads.Clear(); Frames.Clear(); Locals.Clear(); }
     // The session is torn down as well: left active after its adapter crashed or sent an unreadable frame, it would refuse
     // every later launch with "Stop the active debugging session first", and could leave the program frozen at a breakpoint.
     private void OnError(string value) => dispatcher.Post(() => { Error = value; EndSession(); session.DisposeAsync().AsTask().Forget(); });
     private async Task GuardAsync(Func<Task> action) { try { Error = ""; await action(); } catch (Exception ex) { Error = ex.Message; } }
-    public async ValueTask DisposeAsync() { output.Close(); session.EventReceived -= OnDebugEvent; session.Output -= output.Append; session.Error -= OnError; await session.DisposeAsync(); }
+    public async ValueTask DisposeAsync() { output.Close(); session.EventReceived -= OnDebugEvent; session.Configuring = null; session.Output -= output.Append; session.Error -= OnError; await session.DisposeAsync(); }
 }

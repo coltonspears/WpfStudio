@@ -52,6 +52,7 @@ public sealed partial class InspectionViewModel
     partial void OnSelectedPropertyChanged(InspectionProperty? value)
     {
         if (_updatingProperties) return;
+        RefreshValueChoices();
         SeedPropertyEdit(value);
         UpdatePropertyEditingState();
         RefreshAppearanceSelection();
@@ -85,7 +86,7 @@ public sealed partial class InspectionViewModel
         _editDirty = EditedValue != (_editBase?.EditableValue ?? "") || EditAsNull != (_editBase?.IsNull == true);
         UpdatePropertyEditingState();
     }
-    partial void OnEditedValueChanged(string value) => EditInputChanged();
+    partial void OnEditedValueChanged(string value) { ValueChoices.NotifyTextChanged(); EditInputChanged(); }
     partial void OnEditAsNullChanged(bool value) => EditInputChanged();
     partial void OnIsPropertyOperationRunningChanged(bool value)
     {

@@ -37,6 +37,7 @@ public sealed partial class GitViewModel
         Operation = snapshot.Operation;
         OnPropertyChanged(nameof(ConflictCount)); OnPropertyChanged(nameof(OperationText));
         Resolver.CloseIfResolved(Staged.Concat(Unstaged));
+        ApplyDaily(snapshot);
     }
 
     private void NotifyCollaborationCommands()
@@ -45,6 +46,7 @@ public sealed partial class GitViewModel
             CreatePullRequestCommand, CommitHistory.OpenCommitOnRemoteCommand, SignInAndRetryCommand })
             command.NotifyCanExecuteChanged();
         Resolver.NotifyCommands();
+        NotifyDailyCommands();
     }
 
     // ------------------------------------------------------------------ Remote links

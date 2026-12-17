@@ -14,7 +14,11 @@ public sealed record McpConfiguration
     public bool Enabled { get; init; }
     public int Port { get; init; } = StudioMcpOptions.DefaultPort;
     public bool AllowControl { get; init; } = true;
+    /// <summary>Off until the user turns it on. A file saved before this setting existed has no such field and loads with it off.</summary>
+    public bool AllowBuild { get; init; }
     public bool AllowLaunch { get; init; }
+    /// <summary>Whether tools may write the editor's unsaved text to disk. Off until the user turns it on; older files load with it off.</summary>
+    public bool AllowSaveDocuments { get; init; }
     public string? ProtectedToken { get; init; }
 }
 

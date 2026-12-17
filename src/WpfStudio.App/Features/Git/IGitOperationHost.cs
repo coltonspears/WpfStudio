@@ -26,4 +26,18 @@ public interface IGitOperationHost
     void OpenFile(string path);
     void OpenUrl(string url);
     void ShowHistoryTab();
+    /// <summary>As the other MutateAsync, saving open documents first when <paramref name="save"/> is set. A refusal because of local
+    /// changes offers Stash and retry.</summary>
+    Task MutateAsync(string label, Func<CancellationToken, Task<string>> action, CancellationToken cancel, bool changesWorkspaceFiles, bool save);
+    /// <summary>Asks the user to confirm a destructive or risky action; false when declined or when there is no one to ask.</summary>
+    Task<bool> ConfirmAsync(string title, string message);
+    /// <summary>
+    /// Called with the full paths of working files just before Git overwrites or removes them (discard, hard reset), so the shell can
+    /// keep a copy. Every such action goes through here.
+    /// </summary>
+    Task BeforeDiscardAsync(IReadOnlyList<string> fullPaths, CancellationToken cancellationToken);
+    /// <summary>Opens the Compare tab: <paramref name="reference"/> (a branch, tag or commit) against the working tree, optionally one file.</summary>
+    void ShowCompare(string reference, string? path);
+    /// <summary>Local branches, remote branches and tags as the last refresh read them.</summary>
+    IReadOnlyList<WpfStudio.Core.Git.GitRefInfo> Refs { get; }
 }

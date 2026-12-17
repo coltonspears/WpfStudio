@@ -139,6 +139,7 @@ public sealed class TasksViewModelTests
         tasks.NewTaskCommand.Execute(null);
         Assert.True(tasks.Editor.IsOpen);
         Assert.False(tasks.Editor.SaveToPersonal);
+        Assert.Equal(["${workspaceFolder}", "${projectDir}", "${fileDirname}", "${workspaceFolder}/src/App"], tasks.Editor.WorkingDirectories);
         await tasks.SaveNewTaskCommand.ExecuteAsync(null);
         Assert.Equal("Give the task a label.", tasks.Editor.Error);
 
@@ -260,6 +261,7 @@ public sealed class TasksViewModelTests
         public string DataDirectory => Path.Combine(Root, "data");
         public string FallbackDirectory => Root;
         public TaskVariableContext VariableContext() => new() { WorkspaceFolder = Root, Configuration = "Release" };
+        public IReadOnlyList<string> ProjectDirectories => [Path.Combine(Root, "src", "App")];
         public void ShowTerminal() => TerminalShown = true;
         public void TaskDiagnosticsChanged() => DiagnosticsChanges++;
         public async Task<bool> ReviewAndSaveAsync(string path, string before, string after, string title)

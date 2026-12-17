@@ -17,6 +17,16 @@ public static class ApiEditor
         new FrameworkPropertyMetadata("", FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, TextChanged));
     public static readonly DependencyProperty LanguageProperty = DependencyProperty.RegisterAttached("Language", typeof(string), typeof(ApiEditor), new PropertyMetadata("text", LanguageChanged));
     private static readonly DependencyProperty AttachedProperty = DependencyProperty.RegisterAttached("Attached", typeof(bool), typeof(ApiEditor));
+    /// <summary>Gives the editor the find bar the code editors have: Ctrl+F, F3 and Shift+F3.</summary>
+    public static readonly DependencyProperty SearchableProperty = DependencyProperty.RegisterAttached("Searchable", typeof(bool), typeof(ApiEditor), new PropertyMetadata(false, SearchableChanged));
+
+    public static bool GetSearchable(DependencyObject target) => (bool)target.GetValue(SearchableProperty);
+    public static void SetSearchable(DependencyObject target, bool value) => target.SetValue(SearchableProperty, value);
+
+    private static void SearchableChanged(DependencyObject target, DependencyPropertyChangedEventArgs args)
+    {
+        if (target is TextEditor editor && args.NewValue is true) ICSharpCode.AvalonEdit.Search.SearchPanel.Install(editor);
+    }
 
     public static string GetText(DependencyObject target) => (string)target.GetValue(TextProperty);
     public static void SetText(DependencyObject target, string value) => target.SetValue(TextProperty, value);
@@ -116,6 +126,37 @@ public sealed class ToneBrushConverter : IValueConverter
             _ => "DangerBrush",
         };
         return Application.Current?.TryFindResource(key) as Brush ?? Brushes.Gray;
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
+/// <summary>
+/// A response's bytes as a picture, decoded by Windows' imaging components; null when they are not one it can read.
+/// Decoded at most 4096 pixels wide, so a huge image cannot exhaust memory.
+/// </summary>
+public sealed class ImageBytesConverter : IValueConverter
+{
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is not byte[] { Length: > 0 } bytes) return null;
+        try
+        {
+            using var stream = new System.IO.MemoryStream(bytes, writable: false);
+            var frame = System.Windows.Media.Imaging.BitmapFrame.Create(stream, System.Windows.Media.Imaging.BitmapCreateOptions.DelayCreation, System.Windows.Media.Imaging.BitmapCacheOption.None);
+            var image = new System.Windows.Media.Imaging.BitmapImage();
+            image.BeginInit();
+            image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            image.StreamSource = new System.IO.MemoryStream(bytes, writable: false);
+            if (frame.PixelWidth > 4096) image.DecodePixelWidth = 4096;
+            image.EndInit();
+            image.Freeze();
+            return image;
+        }
+        catch (Exception exception) when (exception is NotSupportedException or System.IO.FileFormatException or ArgumentException or InvalidOperationException or System.IO.IOException or OverflowException or System.Runtime.InteropServices.ExternalException)
+        {
+            return null;
+        }
     }
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;

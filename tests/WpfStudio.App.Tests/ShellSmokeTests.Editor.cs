@@ -107,7 +107,9 @@ public sealed partial class ShellSmokeTests
         Assert.Contains(shell.SearchResults, result => result.FileName == "CounterViewModel.cs" && result.Text.StartsWith("Count++;", StringComparison.Ordinal));
         Assert.All(shell.SearchResults, result => Assert.Equal("count", result.Text.Substring(result.MatchStart, result.MatchLength), ignoreCase: true));
         Assert.DoesNotContain(shell.SearchResults, result => result.Text == "namespace CounterApp;");
-        Assert.StartsWith(shell.SearchResults.Count + " matches for “count” in ", shell.SearchResultsTitle);
+        // The title counts every match, and a line can hold more than one.
+        Assert.Contains("for “count” in ", shell.SearchResultsTitle);
+        Assert.True(int.Parse(shell.SearchResultsTitle.Split(' ')[0], System.Globalization.CultureInfo.InvariantCulture) >= shell.SearchResults.Count, shell.SearchResultsTitle);
         await Idle();
         Screenshot(searchPane, Path.Combine(root, "artifacts/screenshots/search-text.png"));
         shell.SearchWholeWord = false;

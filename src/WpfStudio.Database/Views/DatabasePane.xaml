@@ -31,8 +31,20 @@
      <Grid.ColumnDefinitions><ColumnDefinition Width="85"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
      <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
      <TextBlock Text="Name" VerticalAlignment="Center"/><TextBox Grid.Column="1" Text="{Binding Connections.ProfileName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Connection name"/>
-     <TextBlock Grid.Row="1" Text="Server" VerticalAlignment="Center"/><TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Connections.Server, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="SQL server"/>
-     <TextBlock Grid.Row="2" Text="Database" VerticalAlignment="Center"/><TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Connections.DatabaseName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="SQL database"/>
+     <!-- Both lists fill when opened and suggest; any server or database name can still be typed. -->
+     <TextBlock Grid.Row="1" Text="Server" VerticalAlignment="Center"/>
+     <ComboBox Grid.Row="1" Grid.Column="1" IsEditable="True" ItemsSource="{Binding Connections.ServerChoices.Items}" Text="{Binding Connections.ServerChoices.Text, UpdateSourceTrigger=PropertyChanged}"
+               behaviors:DatabaseViewBehaviors.OpenedCommand="{Binding Connections.LoadServersCommand}" MaxDropDownHeight="260" AutomationProperties.Name="SQL server"
+               ToolTip="Servers of saved connections, local servers and your LocalDB instances; or type a server name, such as host\instance or host,port"/>
+     <TextBlock Grid.Row="2" Text="Database" VerticalAlignment="Top" Margin="0,8,0,0"/>
+     <StackPanel Grid.Row="2" Grid.Column="1">
+      <ComboBox IsEditable="True" ItemsSource="{Binding Connections.DatabaseChoices.Items}" Text="{Binding Connections.DatabaseChoices.Text, UpdateSourceTrigger=PropertyChanged}"
+                behaviors:DatabaseViewBehaviors.OpenedCommand="{Binding Connections.LoadDatabasesCommand}" MaxDropDownHeight="260" AutomationProperties.Name="SQL database"
+                ToolTip="Open the list to read the server's databases, or type a database name"/>
+      <TextBlock Text="{Binding Connections.DatabaseListStatus, Mode=OneWay}" TextWrapping="Wrap" FontSize="11" Opacity="0.75" Margin="4,0,2,4">
+       <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style>
+      </TextBlock>
+     </StackPanel>
      <CheckBox Grid.Row="3" Grid.ColumnSpan="2" Content="Windows authentication" IsChecked="{Binding Connections.WindowsAuthentication}" Margin="2,5"/>
      <TextBlock Grid.Row="4" Text="SQL login" VerticalAlignment="Center"/><TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Connections.UserName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="SQL login"/>
      <TextBlock Grid.Row="5" Text="Password" VerticalAlignment="Center"/><PasswordBox Grid.Row="5" Grid.Column="1" Margin="2" Padding="4" behaviors:DatabaseViewBehaviors.Password="{Binding Connections.Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="SQL password"/>

@@ -70,7 +70,8 @@ public sealed partial class ShellSmokeTests
         Assert.Empty(shell.Tests.Projects);
         shell.ShowToolCommand.Execute(Workbenches.Tests);
         await UntilAsync(() => shell.Tests.Projects.Count > 0, "the project's tests");
-        var pane = Assert.IsType<TestsPane>(manager.Layout.Descendents().OfType<LayoutAnchorable>().Single(item => item.ContentId == Workbenches.Tests).Content);
+        // The layout keeps a holder for the pane, which is built inside it the first time it is shown.
+        var pane = Descendants<TestsPane>((DependencyObject)manager.Layout.Descendents().OfType<LayoutAnchorable>().Single(item => item.ContentId == Workbenches.Tests).Content).Single();
         Assert.True(pane.IsVisible);
         Assert.True(pane.ActualHeight > 180, $"The pane is only {pane.ActualHeight:N0} high");
 

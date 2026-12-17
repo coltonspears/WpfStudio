@@ -24,7 +24,7 @@ Status for each item on the wants list, ordered roughly by how much it gives for
 | Smarter auto-indent for braces | ✅ Done | `Services/CSharpTypingService.cs` |
 | Task List | ✅ Done | View > Task List: TODO-style comments plus your own items |
 | Pinned File Groups | ✅ Done | File Groups tab beside Solution Explorer |
-| Build/Rebuild/Clean solution or project | 🟢 Existing | Build menu (solution) and Solution Explorer context menu (project) |
+| Build/Rebuild/Clean solution or project | ✅ Done | Build menu: solution, the project you are in (Ctrl+B), startup project; Solution Explorer: project, Project only, which projects load; `.slnf` files; `ShellViewModel.ProjectScope.cs` |
 | Formatting | 🟢 Existing | Code > Format document (C# and XAML) |
 | Custom design-time DataContexts | ✅ Done | `d:DataContext` with generated sample data, and preview scenarios (`wpfstudio.preview.json`) |
 | Global/scoped tools and tasks (like VS Code) | ✅ Done | View > Tasks; `Core/Tasks`, `Features/Tasks` |
@@ -32,7 +32,7 @@ Status for each item on the wants list, ordered roughly by how much it gives for
 | Runtime downloader | ✅ Done | Banner on workspace load; `Workspace/Runtimes`, `Features/Runtimes` |
 | Moving through code: structure, recent files, problems, marker bar, extend selection, postfix templates | ✅ Done | [README](../README.md), "Type and move around code" |
 | Errors across the solution while typing | ✅ Done | Problems; `WorkspaceEngine.ProjectErrors.cs`, `Features/Workbench/ProjectErrorsViewModel.cs` |
-| Split designer view | 🟡 Next | — |
+| Split designer view | ✅ Done | [README](../README.md), "See the view beside its XAML"; `Features/Designer/XamlSplit*.cs`, `SplitDesignerCoordinator.cs`, `WpfStudio.Core/Documents/SplitViewBook.cs` |
 | Template wizards (models from DB/REST/CSV, SQL from model) | 🔵 Later | — |
 | Test list with run, debug and run failed | ✅ Done | View > Tests; `Features/Testing`, `WpfStudio.Workspace/Testing`, `WorkspaceEngine.Tests.cs` |
 | Extended testing (integration, end-to-end, UI) | 🔵 Later | — |
@@ -99,7 +99,8 @@ On every workspace load (and after a project-model refresh) the shell asks the `
 ## Existing
 
 ### Build/Rebuild/Clean solution or project
-This was already in WpfStudio: the Build menu acts on the solution, and right-clicking a solution or project node offers Build, Rebuild, Clean and Restore. Small additions worth having: **Build startup project**, and a keyboard shortcut for building the project of the active file.
+The Build menu acts on the solution, and right-clicking a solution or project node offers Build, Rebuild, Clean and Restore. **Build *project*** (Ctrl+B) builds the project of the active file, **Build startup project** the startup project, and **Project only** a project without its references. **Settings > Debugging > Before running, build** decides what F5 and Ctrl+F5 build. **Choose projects to load…**, **Unload project** and **Load project** load part of a solution, kept per solution in the profile; `.slnf` solution filters open like solutions and **Save as solution filter…** writes one.
+*Follow-ups:* run the tests of a partly loaded solution without the language service through its loaded projects only (today that case tests the whole solution); show a project that only a filter leaves out differently from one the user unloaded.
 
 ### Formatting
 Code > Format document (Ctrl+Shift+F) formats C# through Roslyn and XAML through the XAML formatter. Missing pieces, cheapest first:
@@ -141,8 +142,10 @@ This has the highest value of what remains: you would use it every day.
 - **Detection:** for each project, map `TargetFramework` (plus `UseWPF`/`UseWindowsForms`, which need `Microsoft.WindowsDesktop.App`) to a required runtime. Compare it with `dotnet --list-runtimes` and with `global.json` against `dotnet --list-sdks`. When something is missing, show a banner on workspace load: *"Shop.App needs .NET 8 Desktop Runtime — Install"*.
 - **Install:** copy the debugger installer's pattern (download, verify checksum, install per user), or run the official installer elevated. For .NET Framework targets, detect missing targeting packs and link the developer pack.
 
-### 4. Split designer view
+### 4. Split designer view (done)
 The designer is its own document, so it can already be docked beside the XAML editor by hand. A one-click **Split** would open the XAML editor and designer as a side-by-side pair in one tab: a Grid with a splitter and orientation toggle, kept in sync by the existing selection sync (`IDesignerSourceHost.RevealSelection`/`RevealDesignerSelection`). Remember the split ratio per file.
+
+Done as described, plus stacked orientation, swapped sides, folding either side, **Split every XAML file**, and the splits remembered per workspace. The one designer serves the active split; see the README's "See the view beside its XAML".
 
 ## Later
 
@@ -155,7 +158,7 @@ Build one wizard shell and add each source as a plug-in:
 - Send all output through the existing **preview changes** dialog, so nothing is written unreviewed.
 
 ### Extended testing
-1. **Test Explorer:** done, as View > Tests. The language worker finds the tests by their attributes, `dotnet test` runs them and its TRX files say what happened. Still open: projects that only support Microsoft.Testing.Platform, running a single case of a parameterized test, code coverage, and running tests by themselves after an edit.
+1. **Test Explorer:** done, as View > Tests. The language worker finds the tests by their attributes, `dotnet test` runs them and its TRX files say what happened. Still open: projects that only support Microsoft.Testing.Platform, running a single case of a parameterized test, and running tests by themselves after an edit. Code coverage is done too: a run with coverage, a summary in the Tests pane and a margin in the editor.
 2. **Integration tests:** mostly organization. Filter by trait or category, add per-run environment settings (connection strings) and a "start dependencies" step, which the Tasks feature above can provide.
 3. **UI / end-to-end:** WPF has no true headless mode, but **FlaUI** (UI Automation) drives a real window in tests and works on CI agents with a desktop session. A **Record test** mode could emit FlaUI code from the inspection agent's view of clicks and typing; it shares its plumbing with *record and replay* below.
 

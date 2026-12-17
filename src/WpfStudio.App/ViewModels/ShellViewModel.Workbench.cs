@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.Features.Workbench;
+using WpfStudio.Core.Documents;
 
 namespace WpfStudio.App.ViewModels;
 
@@ -20,15 +21,12 @@ public sealed partial class ShellViewModel
     public Task<bool> CloseWorkspaceAsync() => WorkspaceLifecycle.CloseWorkspaceAsync();
 
     // ------------------------------------------------------------------ Window > close tabs
-    [RelayCommand] private Task CloseAllDocumentsAsync() => GuardAsync(() => DocumentSessions.CloseTabsAsync(OpenTabs));
-    [RelayCommand] private Task CloseOtherDocumentsAsync() => GuardAsync(() => DocumentSessions.CloseTabsAsync(OpenTabs.Where(tab => !ReferenceEquals(tab, ActiveTab)).ToArray()));
+    // Each takes the tab whose menu was opened, or acts on the active one; pinned tabs stay (ShellViewModel.Tabs.cs).
+    [RelayCommand] private Task CloseAllDocumentsAsync(object? tab) => GuardAsync(() => CloseTabsAsync(tab, TabCloseKind.All));
+    [RelayCommand] private Task CloseOtherDocumentsAsync(object? tab) => GuardAsync(() => CloseTabsAsync(tab, TabCloseKind.Others));
     /// <summary>Closes the tabs without unsaved edits, so the ones still open are the ones that need attention.</summary>
-    [RelayCommand] private Task CloseSavedDocumentsAsync() => GuardAsync(() => DocumentSessions.CloseTabsAsync(OpenTabs.Where(tab => tab is not EditorViewModel { State.IsDirty: true }).ToArray()));
-    [RelayCommand] private Task CloseDocumentsToRightAsync() => GuardAsync(() =>
-    {
-        if (ActiveTab is not { } active) return Task.CompletedTask;
-        return DocumentSessions.CloseTabsAsync(OpenTabs.SkipWhile(tab => !ReferenceEquals(tab, active)).Skip(1).ToArray());
-    });
+    [RelayCommand] private Task CloseSavedDocumentsAsync(object? tab) => GuardAsync(() => CloseTabsAsync(tab, TabCloseKind.Saved));
+    [RelayCommand] private Task CloseDocumentsToRightAsync(object? tab) => GuardAsync(() => CloseTabsAsync(tab, TabCloseKind.ToTheRight));
 
     // ------------------------------------------------------------------ Help > About / What's new / Check for updates
     [ObservableProperty] public partial bool IsAboutOpen { get; set; }
@@ -68,12 +66,16 @@ public sealed partial class ShellViewModel
         yield return Command("Window", "Close other tabs", CloseOtherDocumentsCommand, icon: "Close", detail: "Keep only the active tab");
         yield return Command("Window", "Close saved tabs", CloseSavedDocumentsCommand, icon: "Close", detail: "Keep tabs with unsaved edits");
         yield return Command("Window", "Close tabs to the right", CloseDocumentsToRightCommand, icon: "Close");
+        foreach (var entry in TabCommands()) yield return entry;
         yield return Command("View", Explorer.NestRelatedFiles ? "Stop nesting related files in Solution Explorer" : "Nest related files in Solution Explorer", Explorer.ToggleNestingCommand, icon: "Tree", detail: "Code-behind under XAML, partial files under their main file");
         yield return Command("View", "Task List", ShowToolCommand, Workbenches.TaskList, icon: "Check", detail: "TODO, HACK and FIXME comments, and your own to-do items");
         yield return Command("View", "Refresh Task List", TaskList.RefreshCommand, icon: "Refresh");
+        foreach (var entry in AccessibilityCommands()) yield return entry;
         foreach (var entry in FileGroupCommands()) yield return entry;
         foreach (var entry in TaskCommands()) yield return entry;
         foreach (var entry in TestCommands()) yield return entry;
+        foreach (var entry in CoverageCommands()) yield return entry;
+        foreach (var entry in CodingAgentCommands()) yield return entry;
         yield return Command("Help", "Performance report", ShowPerformanceReportCommand, icon: "Output", detail: "Where the time went since the last report: UI thread, language worker, preview");
         yield return Command("Help", "About WpfStudio", ShowAboutCommand, icon: "Info", detail: "Version, runtime and data folder");
         yield return Command("Help", "What's new", ShowWhatsNewCommand, icon: "Bulb", detail: "Recent features and fixes");

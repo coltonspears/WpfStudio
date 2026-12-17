@@ -111,6 +111,9 @@ public sealed partial class ShellSmokeTests
         await UntilAsync(() => Views<ImageDocumentView>().Length == 1 && Shown()?.PixelWidth == 64, "the image");
         Assert.Contains(manager.Layout.Descendents().OfType<LayoutDocument>(), tab => tab.ContentId == picture && tab.IsActive);
         Screenshot((FrameworkElement)window.Content, Path.Combine(shots, "image.png"));
+        await shell.TogglePinTabCommand.ExecuteAsync(null);
+        await UntilAsync(() => FirstTab() == picture, "the pinned image before the other tabs");
+        await shell.TogglePinTabCommand.ExecuteAsync(null);
         WritePicture(picture, 96, 32);
         await UntilAsync(() => Shown()?.PixelWidth == 96, "the image after its file changed");
         manager.Layout.Descendents().OfType<LayoutDocument>().Single(tab => tab.ContentId == picture).Close();
@@ -133,6 +136,7 @@ public sealed partial class ShellSmokeTests
         string TextOf(int index) { var block = Page().Blocks.ElementAt(index); return new TextRange(block.ContentStart, block.ContentEnd).Text.Trim(); }
         ScrollViewer Scroller() => Descendants<ScrollViewer>(Views<MarkdownView>().Single()).First();
         DataGrid Grid() => Descendants<DataGrid>(Views<TableView>().Single()).Single();
+        string FirstTab() => manager.Layout.Descendents().OfType<LayoutDocument>().Single(tab => tab.ContentId == picture).Parent.Children.OfType<LayoutDocument>().First().ContentId;
         BitmapSource? Shown() => Descendants<Image>(Views<ImageDocumentView>().Single()).Select(image => image.Source).OfType<BitmapSource>().FirstOrDefault();
     }
 

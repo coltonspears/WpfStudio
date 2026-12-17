@@ -1,0 +1,183 @@
+using WpfStudio.Contracts;
+using WpfStudio.Core.EditorConfig;
+using WpfStudio.Core.Formatting;
+using WpfStudio.Core.Text;
+
+namespace WpfStudio.Core.Tests;
+
+public sealed class FormatOnSaveTests
+{
+    private static string Tidy(string text, bool trim = false, bool? finalNewline = null, string? eol = null) =>
+        WhitespaceCleanup.Apply(text, SaveWhitespace.Edits(text, new(trim, finalNewline, eol), TextProtection.Plain));
+
+    [Theory]
+    [InlineData("a  \r\nb\t\r\nc", "a\r\nb\r\nc")]
+    [InlineData("a  \nb \r\nc  ", "a\nb\r\nc")]
+    [InlineData("a\n   ", "a\n")]
+    [InlineData("", "")]
+    public void TrailingWhitespaceIsTrimmedAndLineBreaksKept(string text, string expected) => Assert.Equal(expected, Tidy(text, trim: true));
+
+    [Theory]
+    [InlineData("a\r\nb\nc\rd\r\n", "\n", "a\nb\nc\nd\n")]
+    [InlineData("a\nb\n", "\r\n", "a\r\nb\r\n")]
+    [InlineData("a\r\nb", "\r\n", "a\r\nb")]
+    public void LineEndingsAreRewritten(string text, string eol, string expected) => Assert.Equal(expected, Tidy(text, eol: eol));
+
+    [Theory]
+    [InlineData("a\r\nb", true, "a\r\nb\r\n")]
+    [InlineData("a\nb", true, "a\nb\n")]
+    [InlineData("a\nb\n", true, "a\nb\n")]
+    [InlineData("a\nb\n", false, "a\nb")]
+    [InlineData("a\r\nb\r\n\r\n\r\n", false, "a\r\nb")]
+    [InlineData("a", false, "a")]
+    public void TheFinalLineBreakIsAddedOrRemoved(string text, bool finalNewline, string expected) => Assert.Equal(expected, Tidy(text, finalNewline: finalNewline));
+
+    [Fact]
+    public void RulesCombineOnAMixedFile()
+    {
+        Assert.Equal("a\r\nb\r\nc\r\n", Tidy("a \nb\t\r\nc  ", trim: true, finalNewline: true, eol: "\r\n"));
+        Assert.Equal("a\nb", Tidy("a \r\nb\t\r\n  \r\n", trim: true, finalNewline: false, eol: "\n"));
+        // The final break added follows the rewritten line endings.
+        Assert.Equal("a\nb\n", Tidy("a\r\nb", finalNewline: true, eol: "\n"));
+    }
+
+    [Fact]
+    public void EachLineGivesAtMostOneEdit()
+    {
+        var edits = SaveWhitespace.Edits("a \r\nb \r\n", new(true, true, "\n"), TextProtection.Plain);
+        Assert.Equal(2, edits.Count);
+        Assert.Equal(new TextReplacement(1, 3, "\n"), edits[0]);
+        Assert.Empty(SaveWhitespace.Edits("a\nb\n", new(true, true, "\n"), TextProtection.Plain));
+        Assert.Empty(SaveWhitespace.Edits("a \n", SaveWhitespaceRules.None, TextProtection.Plain));
+    }
+
+    [Theory]
+    [InlineData("a\r\nb\r\nc\n", "\r\n")]
+    [InlineData("a\nb\nc\r\n", "\n")]
+    [InlineData("abc", null)]
+    public void TheDominantLineEndingIsTheMajority(string text, string? expected) => Assert.Equal(expected, SaveWhitespace.DominantLineEnding(text));
+
+    [Fact]
+    public void ChangedLinesAreTheAddedAndModifiedOnes()
+    {
+        var saved = "one\ntwo\nthree\nfour\nfive\n";
+        var current = "one\nTWO\nthree\nnew\nfour\nfive\n";
+        Assert.Equal([(2, 2), (4, 4)], ChangedLineFormatting.ChangedLines(saved, current));
+        Assert.Empty(ChangedLineFormatting.ChangedLines(saved, saved));
+        // A change of line endings alone changes no line.
+        Assert.Empty(ChangedLineFormatting.ChangedLines(saved, saved.Replace("\n", "\r\n")));
+        // Adjacent lines make one run; a removed line leaves none.
+        Assert.Equal([(2, 3)], ChangedLineFormatting.ChangedLines(saved, "one\nTWO\nTHREE\nfour\nfive\n"));
+        Assert.Empty(ChangedLineFormatting.ChangedLines(saved, "one\nthree\nfour\nfive\n"));
+    }
+
+    [Fact]
+    public void ChangedLineSpansStartAtThePrecedingBreakAndEndAtTheLastLinesText()
+    {
+        var text = "a\r\n  b\r\nc\r\n";
+        var spans = ChangedLineFormatting.Spans(text, [(2, 2)]);
+        Assert.Equal([new TextSpan(1, 6)], spans);
+        Assert.Equal([new TextSpan(0, 1)], ChangedLineFormatting.Spans(text, [(1, 1)]));
+        Assert.Equal([new TextSpan(6, 9)], ChangedLineFormatting.Spans(text, [(3, 3)]));
+    }
+
+    [Fact]
+    public void OnlyFormatterEditsInsideTheChangedLinesAreKept()
+    {
+        var saved = "class C\n{\nvoid A() { }\nvoid B() { }\n}\n";
+        var current = "class C\n{\nvoid A() { }\nvoid B()  { }\n}\n";
+        // What a formatter would do to the whole file: indent both methods and collapse the double space.
+        TextEdit[] edits = [new(10, 0, "    "), new(23, 0, "    "), new(31, 2, " ")];
+        var spans = ChangedLineFormatting.Spans(current, ChangedLineFormatting.ChangedLines(saved, current));
+        var kept = ChangedLineFormatting.Within(edits, spans);
+        Assert.Equal([new TextEdit(23, 0, "    "), new TextEdit(31, 2, " ")], kept);
+        // An edit that reaches into an unchanged line is left out.
+        Assert.Empty(ChangedLineFormatting.Within([new(20, 6, "x")], [new TextSpan(22, 36)]));
+    }
+
+    [Theory]
+    [InlineData("MainWindow.g.cs", "class C { }", true)]
+    [InlineData("MainWindow.g.i.cs", "class C { }", true)]
+    [InlineData("Resources.Designer.cs", "class C { }", true)]
+    [InlineData("Program.cs", "// <auto-generated>\n// This code was generated.\nclass C { }", true)]
+    [InlineData("Program.cs", "/* header */\n// <autogenerated />\nclass C { }", true)]
+    [InlineData("Program.cs", "#nullable enable\n// <auto-generated/>\nclass C { }", false)]
+    [InlineData("Program.cs", "class C { } // <auto-generated>", false)]
+    [InlineData("View.xaml", "<?xml version=\"1.0\"?>\n<!-- <auto-generated> -->\n<Grid />", true)]
+    [InlineData("View.xaml", "<Grid />", false)]
+    public void GeneratedFilesAreRecognised(string name, string text, bool expected) =>
+        Assert.Equal(expected, FormattingEligibility.IsGenerated(Path.Combine("src", name), text));
+
+    [Fact]
+    public void GeneratedCodeFromEditorConfigAndLargeFilesAreSkipped()
+    {
+        var properties = new EditorConfigProperties(new Dictionary<string, EditorConfigValue> { ["generated_code"] = new("true", "/x/.editorconfig") });
+        Assert.True(FormattingEligibility.IsGenerated("a.cs", "class C { }", properties));
+        Assert.Contains("generated", FormattingEligibility.SkipReason("a.cs", "class C { }", properties), StringComparison.Ordinal);
+        Assert.Contains("larger", FormattingEligibility.SkipReason("a.cs", new string(' ', FormattingEligibility.MaximumLength + 1), null), StringComparison.Ordinal);
+        Assert.Null(FormattingEligibility.SkipReason("a.cs", "class C { }", null));
+    }
+
+    [Fact]
+    public void ATemplateFollowsWhatMostFilesAlreadyDo()
+    {
+        (string, string)[] files =
+        [
+            ("A.cs", "class A\r\n{\r\n    void M()\r\n    {\r\n        int x;\r\n    }\r\n}\r\n"),
+            ("B.cs", "class B\r\n{\r\n    int y;\r\n}\r\n"),
+            ("C.cs", "class C\n{\n    int z;\n}"),
+            ("V.xaml", "<Grid>\r\n  <Button />\r\n  <Border>\r\n    <TextBlock />\r\n  </Border>\r\n</Grid>\r\n"),
+        ];
+        var text = EditorConfigTemplate.Create(files, defaultSize: 8, defaultSpaces: false, trimTrailingWhitespace: true, finalNewline: false);
+        Assert.Contains("root = true", text, StringComparison.Ordinal);
+        Assert.Contains("[*]\r\nindent_style = space\r\nindent_size = 4\r\nend_of_line = crlf\r\ninsert_final_newline = true\r\ntrim_trailing_whitespace = true\r\n", text, StringComparison.Ordinal);
+        Assert.Contains("[*.xaml]\r\nindent_size = 2\r\n", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("[*.cs]", text, StringComparison.Ordinal);
+        Assert.Contains("[*.md]\r\ntrim_trailing_whitespace = false", text, StringComparison.Ordinal);
+        // What it wrote reads back as it was meant.
+        var parsed = EditorConfigFile.Parse("/x/.editorconfig", text, ignoreCase: false);
+        Assert.True(parsed.IsRoot);
+        Assert.Contains(parsed.Sections, section => section.Glob.IsMatch("Views/V.xaml") && section.Properties.Any(p => p.Key == "indent_size" && p.Value == "2"));
+    }
+
+    [Fact]
+    public void ATemplateWithoutFilesUsesTheEditorSettings()
+    {
+        var text = EditorConfigTemplate.Create([], defaultSize: 2, defaultSpaces: false, trimTrailingWhitespace: false, finalNewline: true);
+        Assert.Contains("indent_style = tab", text, StringComparison.Ordinal);
+        Assert.Contains("indent_size = 2", text, StringComparison.Ordinal);
+        Assert.Contains("tab_width = 2", text, StringComparison.Ordinal);
+        Assert.Contains("insert_final_newline = true", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("[*.md]", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void IndentationIsConvertedLevelByLevelAndAlignmentKept()
+    {
+        var spaces4 = new EditorIndentation(4, true, null);
+        var text = "class C\r\n{\r\n    void M()\r\n    {\r\n        call(a,\r\n          b);\r\n    }\r\n    \r\n}";
+        var tabs = WhitespaceCleanup.Apply(text, IndentationConversion.Edits(text, spaces4, new EditorIndentation(4, false, null)));
+        Assert.Equal("class C\r\n{\r\n\tvoid M()\r\n\t{\r\n\t\tcall(a,\r\n\t\t  b);\r\n\t}\r\n    \r\n}", tabs);
+        Assert.True(IndentationConversion.StartsWithTabsMostly(tabs));
+        var two = WhitespaceCleanup.Apply(tabs, IndentationConversion.Edits(tabs, new EditorIndentation(4, false, null), new EditorIndentation(2, true, null)));
+        Assert.Equal("class C\r\n{\r\n  void M()\r\n  {\r\n    call(a,\r\n      b);\r\n  }\r\n    \r\n}", two);
+        // Already in the target form: nothing to do.
+        Assert.Empty(IndentationConversion.Edits(text, spaces4, spaces4));
+    }
+
+    [Fact]
+    public void FormatterEditsApplyOnlyToTheExactTextTheyWereComputedFrom()
+    {
+        const string text = "class C { }";
+        string path = Path.GetFullPath("C.cs");
+        TextEdit[] edits = [new(9, 1, "")];
+        string hash = WpfStudio.Core.Documents.DocumentStore.Hash(System.Text.Encoding.UTF8.GetBytes(text));
+        Assert.Equal(edits, FormattingResults.EditsFor(new([new(path, 3, edits, hash)], []), path, 3, text));
+        // Same document and version, but the worker read other text: its offsets must not be applied.
+        Assert.Null(FormattingResults.EditsFor(new([new(path, 3, edits, hash)], []), path, 3, text + " "));
+        Assert.Null(FormattingResults.EditsFor(new([new(path, 3, edits, null)], []), path, 3, text));
+        // Another version or document: nothing to apply.
+        Assert.Empty(FormattingResults.EditsFor(new([new(path, 2, edits, hash)], []), path, 3, text)!);
+        Assert.Empty(FormattingResults.EditsFor(new([new(Path.GetFullPath("D.cs"), 3, edits, hash)], []), path, 3, text)!);
+    }
+}

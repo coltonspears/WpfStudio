@@ -235,6 +235,53 @@
         <TextBlock Text="Add to" Style="{StaticResource FieldLabel}" />
         <ComboBox ItemsSource="{Binding KeyLocations}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding KeyLocation}" Width="200" HorizontalAlignment="Left" AutomationProperties.Name="API key location" />
       </StackPanel>
+      <StackPanel Visibility="{Binding Kind, Converter={StaticResource EqualsVisibility}, ConverterParameter=OAuth2}">
+        <TextBlock Text="Grant" Style="{StaticResource FieldLabel}" />
+        <ComboBox ItemsSource="{Binding Grants}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Grant}" Width="300" HorizontalAlignment="Left" AutomationProperties.Name="OAuth grant" />
+        <TextBlock Text="{Binding GrantExplanation}" Style="{StaticResource Caption}" Margin="0,6,0,0" TextWrapping="Wrap" />
+        <StackPanel Visibility="{Binding IsAuthorizationCode, Converter={StaticResource BooleanToVisibility}}">
+          <TextBlock Text="Authorization URL" Style="{StaticResource FieldLabel}" />
+          <TextBox Text="{Binding AuthorizationUrl, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="https://login.example.com/oauth2/authorize" AutomationProperties.Name="Authorization URL" />
+        </StackPanel>
+        <TextBlock Text="Token URL" Style="{StaticResource FieldLabel}" />
+        <TextBox Text="{Binding TokenUrl, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="https://login.example.com/oauth2/token" AutomationProperties.Name="Token URL" />
+        <TextBlock Text="Client ID" Style="{StaticResource FieldLabel}" />
+        <TextBox Text="{Binding ClientId, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" AutomationProperties.Name="Client ID" />
+        <TextBlock Text="Client secret" Style="{StaticResource FieldLabel}" />
+        <PasswordBox api:ApiPassword.Value="{Binding ClientSecret, Mode=TwoWay}" AutomationProperties.Name="Client secret" ToolTip="Empty for a public client, which proves itself with PKCE" />
+        <TextBlock Text="Scopes" Style="{StaticResource FieldLabel}" />
+        <TextBox Text="{Binding Scopes, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="openid profile api.read (separated by spaces)" AutomationProperties.Name="Scopes" />
+        <TextBlock Text="Audience" Style="{StaticResource FieldLabel}" />
+        <TextBox Text="{Binding Audience, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="Only where the server asks for one, such as Auth0" AutomationProperties.Name="Audience" />
+        <TextBlock Text="Client authentication" Style="{StaticResource FieldLabel}" />
+        <ComboBox ItemsSource="{Binding ClientAuthentications}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding ClientAuthentication}" Width="300" HorizontalAlignment="Left" AutomationProperties.Name="Client authentication" />
+        <StackPanel Visibility="{Binding IsPasswordGrant, Converter={StaticResource BooleanToVisibility}}">
+          <TextBlock Text="User name" Style="{StaticResource FieldLabel}" />
+          <TextBox Text="{Binding OAuthUserName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="OAuth user name" />
+          <TextBlock Text="Password" Style="{StaticResource FieldLabel}" />
+          <PasswordBox api:ApiPassword.Value="{Binding OAuthPassword, Mode=TwoWay}" AutomationProperties.Name="OAuth password" />
+        </StackPanel>
+        <StackPanel Visibility="{Binding IsAuthorizationCode, Converter={StaticResource BooleanToVisibility}}">
+          <TextBlock Text="Redirect URI" Style="{StaticResource FieldLabel}" />
+          <ComboBox IsEditable="True" ItemsSource="{Binding RedirectUris}" Text="{Binding RedirectUri, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" AutomationProperties.Name="Redirect URI" />
+          <TextBlock Text="As registered with the server. Only http addresses on 127.0.0.1 or localhost are used; without a port a free one is chosen. WpfStudio listens there for one answer and checks its state." Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap" />
+        </StackPanel>
+        <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button Style="{StaticResource AccentButton}" Content="Get new token" c:Ui.Icon="Refresh" Command="{Binding GetTokenCommand}"
+                      Visibility="{Binding GetTokenCommand.IsRunning, Converter={StaticResource Hidden}}" IsEnabled="{Binding CanRequestToken}" />
+              <Button Content="Cancel" c:Ui.Icon="Stop" Command="{Binding GetTokenCancelCommand}" Visibility="{Binding GetTokenCommand.IsRunning, Converter={StaticResource BooleanToVisibility}}" />
+              <Button Style="{StaticResource IconButton}" c:Ui.Icon="Trash" Command="{Binding ClearTokenCommand}" ToolTip="Forget the token; the next send gets a new one" />
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Text="Token" Style="{StaticResource RowName}" />
+              <TextBlock Text="{Binding TokenStatus}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+        <TextBlock Text="Sending gets a token when there is none and renews an expired one with its refresh token. Tokens are kept with the request or collection, protected for your Windows account, and never exported." Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap" />
+      </StackPanel>
       <TextBlock Text="Credentials typed here are protected for your Windows account when saved, and left out when a collection is exported." Style="{StaticResource Caption}" Margin="0,12,0,0" />
     </StackPanel>
   </DataTemplate>
@@ -282,6 +329,8 @@
               Visibility="{Binding PlacementTarget.DataContext.CanContain, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BooleanToVisibility}}" />
     <MenuItem Header="Duplicate" c:Ui.Icon="Copy" Command="{Binding DuplicateNodeCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
               Visibility="{Binding PlacementTarget.DataContext.IsRequest, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BooleanToVisibility}}" />
+    <MenuItem Header="Run…" c:Ui.Icon="Play" Command="{Binding RunCollectionCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+              Visibility="{Binding PlacementTarget.DataContext.CanContain, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BooleanToVisibility}}" />
     <MenuItem Header="Rename…" Command="{Binding RenameNodeCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
     <Separator />
     <MenuItem Header="Collection settings…" c:Ui.Icon="Settings" Command="{Binding EditCollectionCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
@@ -290,6 +339,10 @@
               Visibility="{Binding PlacementTarget.DataContext.IsCollection, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BooleanToVisibility}}" />
     <MenuItem Header="Export…" c:Ui.Icon="Export" Command="{Binding ExportCollectionCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
               Visibility="{Binding PlacementTarget.DataContext.IsCollection, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BooleanToVisibility}}" />
+    <MenuItem Header="Export as .http file…" Command="{Binding ExportHttpFileCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+              Visibility="{Binding PlacementTarget.DataContext.CanContain, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BooleanToVisibility}}" />
+    <MenuItem Header="Export as Postman collection…" Command="{Binding ExportPostmanCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+              Visibility="{Binding PlacementTarget.DataContext.CanContain, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BooleanToVisibility}}" />
     <Separator />
     <MenuItem Header="Delete…" c:Ui.Icon="Trash" Command="{Binding DeleteNodeCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
   </ContextMenu>

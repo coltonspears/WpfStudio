@@ -346,6 +346,8 @@ public sealed partial class WorkspaceEngine
         {
             public Dictionary<string, CountedReferences> Counts { get; } = new(StringComparer.Ordinal);
             public HashSet<string> ChangedNames { get; } = new(StringComparer.Ordinal);
+            /// <summary>Declarations whose search ran out of the counting budget, with how long it had run.</summary>
+            public Dictionary<string, TimeSpan> OutOfBudget { get; } = new(StringComparer.Ordinal);
             public long Edits { get; set; }
             public bool Complete { get; set; }
             public string? Status { get; set; }

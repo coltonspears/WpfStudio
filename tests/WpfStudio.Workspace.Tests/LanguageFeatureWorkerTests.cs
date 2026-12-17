@@ -37,6 +37,7 @@ public sealed class LanguageFeatureWorkerTests : IAsyncLifetime
         var document = Assert.Single(edit.Documents);
         Assert.Equal(1, document.Version);
         Assert.StartsWith("using System.Text;", Apply(text, document.Edits));
+        Assert.Empty(edit.ApiChanges!);
 
         // A newer buffer invalidates the listed actions.
         await engine.UpdateDocumentAsync(new(Source, text + " ", 2, Analyze: false));
@@ -488,6 +489,29 @@ public sealed class LanguageFeatureWorkerTests : IAsyncLifetime
         var implementations = await engine.FindImplementationsAsync(new(Source, text.IndexOf("void Save", StringComparison.Ordinal) + 6, 1));
         var location = Assert.Single(implementations);
         Assert.Equal(3, location.Line);
+    }
+
+    [Fact]
+    public async Task CallersAndCallsCrossTheWorkerAndCanBeFollowedById()
+    {
+        await using var engine = new WorkspaceClient();
+        await engine.LoadAsync(new LoadWorkspaceRequest(Project));
+        var text = await File.ReadAllTextAsync(Source) + "public static class Use\n{\n    public static void Run(IOrderStore store) { store.Save(); }\n}\n";
+        await engine.UpdateDocumentAsync(new(Source, text, 1, Analyze: false));
+
+        var callers = await engine.FindCallersAsync(new(Source, text.IndexOf("public void Save", StringComparison.Ordinal) + 13, 1));
+        Assert.Equal("OrderStore.Save", callers.Member);
+        var call = Assert.Single(callers.Calls);
+        Assert.Equal(("Use.Run", "IOrderStore.Save", 7), (call.Member, call.Through, call.Location.Line));
+        Assert.Contains("store.Save();", call.Location.LineText, StringComparison.Ordinal);
+
+        var from = await engine.FindCallsFromAsync(new(Source, 0, 1, call.MemberId));
+        Assert.Equal("Use.Run", from.Member);
+        Assert.Equal("IOrderStore.Save", Assert.Single(from.Calls).Member);
+
+        var nothing = await engine.FindCallersAsync(new(Source, text.IndexOf("namespace", StringComparison.Ordinal), 1));
+        Assert.Empty(nothing.Calls);
+        Assert.NotNull(nothing.Status);
     }
 
     [Fact]

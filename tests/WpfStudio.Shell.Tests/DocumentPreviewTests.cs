@@ -1,10 +1,12 @@
 using System.Text;
 using System.Windows.Controls;
 using WpfStudio.App.Features.Documents;
+using WpfStudio.App.Features.Workbench;
 using WpfStudio.App.Services;
 using WpfStudio.Core;
 using WpfStudio.Core.Documents;
 using WpfStudio.Core.Markdown;
+using WpfStudio.Core.Projects;
 
 namespace WpfStudio.Shell.Tests;
 
@@ -155,6 +157,23 @@ public sealed class DocumentPreviewTests
         editor.Preview.ShowLine(3);
         Assert.Equal(DocumentLayout.Split, editor.Preview.Mode);
         Assert.Equal(DocumentLayout.Preview, test.Shell.Editor.TableLayout);
+    }
+
+    [Fact]
+    public async Task ATableThatIsReopenedOrRenamedIsStillATable()
+    {
+        await using var test = new ShellTestContext();
+        string path = Path.GetFullPath(await test.CreateFileAsync("people.csv", "Id,Name\n1,Ann\n")), moved = Path.Combine(test.Root, "staff.csv");
+        await test.Shell.OpenDocumentAsync(path);
+        test.Shell.ActiveDocument!.State.CaretOffset = 8;
+        await test.Shell.CloseDocumentAsync(test.Shell.ActiveDocument);
+
+        await test.Shell.ReopenClosedTabCommand.ExecuteAsync(null);
+        Assert.Equal((DocumentLayout.Preview, 8), (test.Shell.ActiveDocument!.Preview!.Mode, test.Shell.ActiveDocument.State.CaretOffset));
+
+        File.Move(path, moved);
+        await ((ISolutionExplorerFileHost)test.Shell).FollowMovesAsync([new FileMove(path, moved, false)]);
+        Assert.Equal((moved, DocumentLayout.Preview, 8), (test.Shell.ActiveDocument!.State.Path, test.Shell.ActiveDocument.Preview!.Mode, test.Shell.ActiveDocument.State.CaretOffset));
     }
 
     [Theory]

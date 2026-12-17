@@ -8,6 +8,16 @@
   <UserControl.Resources>
     <HierarchicalDataTemplate DataType="{x:Type vm:ExplorerNode}" ItemsSource="{Binding Children}">
       <StackPanel Orientation="Horizontal" ToolTip="{Binding ToolTip}">
+        <StackPanel.Style>
+          <Style TargetType="StackPanel">
+            <Style.Triggers>
+              <!-- A project of the solution that is not loaded: greyed, beside the "not loaded" detail. -->
+              <DataTrigger Binding="{Binding IsUnloaded}" Value="True">
+                <Setter Property="Opacity" Value="0.55" />
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </StackPanel.Style>
         <controls:StudioIcon Kind="{Binding IconKind}" Width="16" Height="16" Margin="0,0,7,0" VerticalAlignment="Center" />
         <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
         <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" Margin="6,0,0,0" VerticalAlignment="Center" Visibility="{Binding Detail, Converter={StaticResource Presence}}" />
@@ -17,6 +27,8 @@
   <DockPanel Background="{DynamicResource SurfaceBrush}">
     <DockPanel DockPanel.Dock="Top" Margin="12,0,6,4" Height="28">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <Button Style="{StaticResource QuietButton}" Content="Load all" Command="{Binding LoadAllProjectsCommand}" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"
+                ToolTip="Load every project of the solution" Visibility="{Binding IsPartiallyLoaded, Converter={StaticResource BooleanToVisibility}}" />
         <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Tree" IsChecked="{Binding Explorer.NestRelatedFiles}" ToolTip="Nest related files: code-behind under XAML, partial files under their main file" Height="26" />
         <Button Style="{StaticResource IconButton}" c:Ui.Icon="NewFile" Command="{Binding NewWpfItemCommand}" ToolTip="New WPF item (Ctrl+Shift+N)" Width="26" Height="26" />
         <Button Style="{StaticResource IconButton}" c:Ui.Icon="Refresh" Command="{Binding ReloadWorkspaceCommand}" ToolTip="Reload workspace" Width="26" Height="26" />
@@ -41,18 +53,57 @@
             <MenuItem Header="Rebuild" Command="{Binding RebuildSelectedCommand}" Visibility="{Binding Explorer.SelectedNode.CanBuild, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Clean" c:Ui.Icon="Trash" Command="{Binding CleanSelectedCommand}" Visibility="{Binding Explorer.SelectedNode.CanBuild, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Restore packages" c:Ui.Icon="Package" Command="{Binding RestoreSelectedCommand}" Visibility="{Binding Explorer.SelectedNode.CanBuild, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Project only" ToolTip="The project without the projects it references, which are used as they were last built" Visibility="{Binding Explorer.SelectedNode.IsLoadedProject, Converter={StaticResource Presence}, FallbackValue=Collapsed}">
+              <MenuItem Header="{Binding Explorer.SelectedNode.MenuName}" HeaderStringFormat="Build only {0}" c:Ui.Icon="Build" Command="{Binding BuildProjectOnlyCommand}" />
+              <MenuItem Header="{Binding Explorer.SelectedNode.MenuName}" HeaderStringFormat="Rebuild only {0}" Command="{Binding RebuildProjectOnlyCommand}" />
+              <MenuItem Header="{Binding Explorer.SelectedNode.MenuName}" HeaderStringFormat="Clean only {0}" c:Ui.Icon="Trash" Command="{Binding CleanProjectOnlyCommand}" />
+            </MenuItem>
             <Separator Visibility="{Binding Explorer.SelectedNode.CanBuild, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Open" c:Ui.Icon="File" Command="{Binding OpenNodeCommand}" CommandParameter="{Binding Explorer.SelectedNode}" Visibility="{Binding Explorer.SelectedNode.CanOpen, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="New WPF item…" c:Ui.Icon="NewFile" Command="{Binding NewWpfItemCommand}" InputGestureText="Ctrl+Shift+N" />
             <MenuItem Header="Add to file group…" c:Ui.Icon="Pin" Command="{Binding FileGroups.AddSelectedCommand}" />
+            <Separator Visibility="{Binding Explorer.SelectedNode.HasLocation, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Add" c:Ui.Icon="Plus" Visibility="{Binding Explorer.SelectedNode.IsContainer, Converter={StaticResource Presence}, FallbackValue=Collapsed}">
+              <MenuItem Header="Class…" c:Ui.Icon="SymbolClass" Command="{Binding Explorer.AddItemCommand}" CommandParameter="Class" />
+              <MenuItem Header="Interface…" c:Ui.Icon="SymbolInterface" Command="{Binding Explorer.AddItemCommand}" CommandParameter="Interface" />
+              <MenuItem Header="Record…" Command="{Binding Explorer.AddItemCommand}" CommandParameter="Record" />
+              <MenuItem Header="Enum…" c:Ui.Icon="SymbolEnum" Command="{Binding Explorer.AddItemCommand}" CommandParameter="Enum" />
+              <MenuItem Header="Struct…" c:Ui.Icon="SymbolStruct" Command="{Binding Explorer.AddItemCommand}" CommandParameter="Struct" />
+              <Separator />
+              <MenuItem Header="Folder…" c:Ui.Icon="Folder" Command="{Binding Explorer.AddItemCommand}" CommandParameter="Folder" />
+              <MenuItem Header="File…" c:Ui.Icon="File" Command="{Binding Explorer.AddItemCommand}" CommandParameter="File" />
+              <MenuItem Header="Existing file…" Command="{Binding Explorer.AddExistingFileCommand}" />
+            </MenuItem>
+            <MenuItem Header="Add" c:Ui.Icon="Plus" Visibility="{Binding Explorer.SelectedNode.IsSolutionNode, Converter={StaticResource Presence}, FallbackValue=Collapsed}">
+              <MenuItem Header="New project…" c:Ui.Icon="NewFile" Command="{Binding Explorer.AddNewProjectCommand}" />
+              <MenuItem Header="Existing project…" Command="{Binding Explorer.AddExistingProjectCommand}" />
+            </MenuItem>
+            <MenuItem Header="Add project reference…" c:Ui.Icon="Link" Command="{Binding Explorer.AddProjectReferenceCommand}" Visibility="{Binding Explorer.SelectedNode.CanReferenceProjects, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Remove from solution" Command="{Binding Explorer.RemoveProjectFromSolutionCommand}" Visibility="{Binding Explorer.CanRemoveSelectedProject, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Remove from project" Command="{Binding Explorer.RemoveLinkFromProjectCommand}" Visibility="{Binding Explorer.SelectedNode.IsLinkedItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Rename" Command="{Binding Explorer.RenameCommand}" InputGestureText="F2" Visibility="{Binding Explorer.SelectedNode.IsProjectItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Delete" c:Ui.Icon="Trash" Command="{Binding Explorer.DeleteCommand}" InputGestureText="Del" Visibility="{Binding Explorer.SelectedNode.IsProjectItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Cut" Command="{Binding Explorer.CutItemCommand}" InputGestureText="Ctrl+X" Visibility="{Binding Explorer.SelectedNode.IsProjectItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Copy" c:Ui.Icon="Copy" Command="{Binding Explorer.CopyItemCommand}" InputGestureText="Ctrl+C" Visibility="{Binding Explorer.SelectedNode.IsProjectItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Paste" Command="{Binding Explorer.PasteCommand}" InputGestureText="Ctrl+V" IsEnabled="{Binding Explorer.HasFileClipboard}" Visibility="{Binding Explorer.SelectedNode.CanPasteInto, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Duplicate" Command="{Binding Explorer.DuplicateCommand}" Visibility="{Binding Explorer.SelectedNode.IsProjectItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Open in terminal" c:Ui.Icon="Terminal" Command="{Binding Explorer.OpenInTerminalCommand}" Visibility="{Binding Explorer.SelectedNode.HasLocation, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Copy relative path" c:Ui.Icon="Link" Command="{Binding Explorer.CopyRelativePathCommand}" Visibility="{Binding Explorer.SelectedNode.HasLocation, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <Separator />
             <MenuItem Header="Set as startup project" c:Ui.Icon="Target" Command="{Binding Explorer.SetStartupProjectCommand}" />
+            <MenuItem Header="Unload project" Command="{Binding UnloadProjectCommand}" ToolTip="Stop loading this project; it stays listed so you can load it again" Visibility="{Binding Explorer.SelectedNode.IsLoadedProject, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Load project" c:Ui.Icon="Refresh" Command="{Binding LoadProjectCommand}" ToolTip="Load this project and the projects it references" Visibility="{Binding Explorer.SelectedNode.IsUnloaded, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Choose projects to load…" Command="{Binding ChooseProjectsToLoadCommand}" Visibility="{Binding Explorer.SelectedNode.IsSolution, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Load all projects" Command="{Binding LoadAllProjectsCommand}" Visibility="{Binding IsPartiallyLoaded, Converter={StaticResource BooleanToVisibility}}" />
+            <MenuItem Header="Save as solution filter…" c:Ui.Icon="Save" Command="{Binding SaveSolutionFilterCommand}" Visibility="{Binding Explorer.SelectedNode.IsSolution, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="{Binding Explorer.EditFileLabel}" c:Ui.Icon="Markup" Command="{Binding Explorer.EditProjectCommand}" />
             <MenuItem Header="Manage NuGet packages…" c:Ui.Icon="Package" Command="{Binding OpenSelectedProjectPackagesCommand}" />
             <Separator />
             <MenuItem Header="Git changes…" c:Ui.Icon="Git" Command="{Binding OpenGitCommand}" />
             <MenuItem Header="Open containing folder" c:Ui.Icon="FolderOpen" Command="{Binding Explorer.RevealSelectedCommand}" />
             <MenuItem Header="Copy full path" c:Ui.Icon="Link" Command="{Binding Explorer.CopySelectedPathCommand}" />
+            <Separator Visibility="{Binding Explorer.SelectedNode.ProjectPath, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Properties" c:Ui.Icon="Settings" Command="{Binding OpenSelectedProjectPropertiesCommand}" InputGestureText="Alt+Enter" Visibility="{Binding Explorer.SelectedNode.ProjectPath, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
           </ContextMenu>
         </TreeView.ContextMenu>
         <TreeView.ItemContainerStyle>
@@ -61,6 +112,17 @@
             <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
           </Style>
         </TreeView.ItemContainerStyle>
+        <TreeView.InputBindings>
+          <KeyBinding Key="F2" Command="{Binding Explorer.RenameCommand}" />
+          <KeyBinding Key="Delete" Command="{Binding Explorer.DeleteCommand}" />
+          <KeyBinding Key="X" Modifiers="Control" Command="{Binding Explorer.CutItemCommand}" />
+          <KeyBinding Key="C" Modifiers="Control" Command="{Binding Explorer.CopyItemCommand}" />
+          <KeyBinding Key="V" Modifiers="Control" Command="{Binding Explorer.PasteCommand}" />
+        </TreeView.InputBindings>
+        <!-- Drag files and folders onto a folder or project to move them there; hold Ctrl to copy. -->
+        <b:ExplorerDragDrop.DropCommand>
+          <Binding Path="Explorer.DropCommand" />
+        </b:ExplorerDragDrop.DropCommand>
       </TreeView>
       <StackPanel VerticalAlignment="Center" Margin="22,0,22,40" Visibility="{Binding Explorer.ShowPlaceholder, Converter={StaticResource BooleanToVisibility}}">
         <c:Glyph Kind="FolderOpen" Width="30" Height="30" Foreground="{DynamicResource SubtleBrush}" StrokeWeight="1.1" />

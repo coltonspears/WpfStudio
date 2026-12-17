@@ -22,7 +22,7 @@
         <Button Style="{StaticResource IconButton}" c:Ui.Icon="Database" Command="{Binding ShowToolCommand}" CommandParameter="Database" ToolTip="SQL Server" />
         <Button Style="{StaticResource IconButton}" c:Ui.Icon="Request" Command="{Binding OpenApiClientCommand}" ToolTip="API client" />
         <Button Style="{StaticResource IconButton}" c:Ui.Icon="Terminal" Command="{Binding ShowToolCommand}" CommandParameter="Terminal" ToolTip="Terminal (Ctrl+`)" />
-        <Button Style="{StaticResource IconButton}" c:Ui.Icon="Chat" Command="{Binding OpenAssistantCommand}" ToolTip="ColtonGPT" />
+        <Button Style="{StaticResource IconButton}" c:Ui.Icon="Chat" Command="{Binding OpenAgentsCommand}" ToolTip="Coding agents" AutomationProperties.Name="Coding agents" />
       </StackPanel>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
         <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrongBorderBrush}" BorderThickness="1" CornerRadius="7" Height="30" Padding="2,0">
@@ -56,13 +56,14 @@
           </Button.Style>
         </Button>
         <Button Style="{StaticResource IconButton}" c:Ui.Icon="PlayOutline" Command="{Binding RunCommand}" IsEnabled="{Binding HasWorkspace}" ToolTip="Run without debugging (Ctrl+F5)" />
-        <Button Style="{StaticResource IconButton}" c:Ui.Icon="Build" Command="{Binding BuildCommand}" IsEnabled="{Binding HasWorkspace}" ToolTip="Build (Ctrl+Shift+B)" />
+        <Button Style="{StaticResource IconButton}" c:Ui.Icon="Build" Command="{Binding BuildCommand}" IsEnabled="{Binding HasWorkspace}" ToolTip="Build solution (Ctrl+Shift+B)" />
         <Button Style="{StaticResource IconButton}" c:Ui.Icon="Flask" Command="{Binding TestCommand}" IsEnabled="{Binding HasWorkspace}" ToolTip="Run tests" />
         <Button Style="{StaticResource IconButton}" c:Ui.Icon="Stop" Command="{Binding CancelOperationCommand}" ToolTip="Cancel the running operation" Foreground="{DynamicResource DangerBrush}" Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibility}}" />
         <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrongBorderBrush}" BorderThickness="1" CornerRadius="7" Height="30" Padding="2,0" Margin="8,0,0,0" Visibility="{Binding Debugger.IsActive, Converter={StaticResource BooleanToVisibility}}">
           <StackPanel Orientation="Horizontal">
             <Button Style="{StaticResource IconButton}" c:Ui.Icon="Pause" Command="{Binding Debugger.PauseCommand}" ToolTip="Pause" />
             <Button Style="{StaticResource IconButton}" c:Ui.Icon="Stop" Command="{Binding Debugger.StopCommand}" ToolTip="Stop debugging (Shift+F5)" Foreground="{DynamicResource DangerBrush}" />
+            <Button Style="{StaticResource IconButton}" c:Ui.Icon="Restart" Command="{Binding RestartDebuggingCommand}" ToolTip="Restart: stop, build and start again (Ctrl+Shift+F5)" AutomationProperties.Name="Restart debugging" />
             <Border Style="{StaticResource ToolbarDivider}" Margin="3,7" />
             <Button Style="{StaticResource IconButton}" c:Ui.Icon="StepOver" Command="{Binding Debugger.StepOverCommand}" ToolTip="Step over (F10)" />
             <Button Style="{StaticResource IconButton}" c:Ui.Icon="StepInto" Command="{Binding Debugger.StepIntoCommand}" ToolTip="Step into (F11)" />

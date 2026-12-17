@@ -6,7 +6,7 @@ using WpfStudio.Core.Documents;
 namespace WpfStudio.Core.Wpf;
 
 /// <summary>Project file edits. Each one works on text parsed with its whitespace kept and hands back a <see cref="FileChange"/> for the caller to review and apply.</summary>
-public sealed class ProjectFileEditor
+public sealed partial class ProjectFileEditor
 {
     private const string ToolkitPackage = "CommunityToolkit.Mvvm";
     private const string ToolkitVersion = "8.4.2";

@@ -51,7 +51,12 @@ internal static class SolutionCache
 
     internal static string FileFor(LoadWorkspaceRequest request) =>
         Path.Combine(Directory, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-            $"{Path.GetFullPath(request.Path).ToUpperInvariant()}\n{request.Configuration}\n{request.TargetFramework}")))[..32] + ".json");
+            $"{Path.GetFullPath(request.Path).ToUpperInvariant()}\n{request.Configuration}\n{request.TargetFramework}{ProjectsKey(request.Projects)}")))[..32] + ".json");
+
+    // Each choice of projects is a model of its own: one saved for part of a solution must not start a load of another part, or of
+    // all of it. A load of everything keeps the name it always had, so models saved before projects could be chosen still start it.
+    private static string ProjectsKey(IReadOnlyList<string>? projects) => projects is not { Count: > 0 } ? ""
+        : "\n" + string.Join('\n', projects.Select(project => Path.GetFullPath(project).ToUpperInvariant()).Distinct().Order(StringComparer.Ordinal));
 
     /// <summary>Returns the model saved for this SDK, otherwise null. <see cref="IsOutOfDate"/> says whether it is behind the disk.</summary>
     public static async Task<Entry?> ReadAsync(LoadWorkspaceRequest request, string sdk, CancellationToken cancellationToken)
@@ -74,7 +79,7 @@ internal static class SolutionCache
     public static bool IsOutOfDate(Entry entry) => !entry.Inputs.All(Matches);
 
     public static void Write(LoadWorkspaceRequest request, string sdk, Solution solution,
-        IReadOnlyDictionary<string, ProjectDiscovery.EvaluatedProject?> evaluations, IReadOnlyList<WorkspaceProject> models)
+        IReadOnlyDictionary<string, ProjectDiscovery.EvaluatedProject?> evaluations, IReadOnlyList<WorkspaceProject> models, string? solutionPath = null)
     {
         // Only C# projects can be rebuilt from saved options; anything else waits for MSBuild every time.
         if (solution.Projects.Any(project => project.Language != LanguageNames.CSharp || project.FilePath is null)) return;
@@ -82,7 +87,8 @@ internal static class SolutionCache
         var projects = solution.Projects.Select(Capture).ToArray();
         if (projects.Any(project => project is null)) return;
         var path = Path.GetFullPath(request.Path);
-        var inputs = InputsFor(path, solution.Projects.Select(project => project.FilePath!), evaluations.Values.OfType<ProjectDiscovery.EvaluatedProject>());
+        // A solution filter is one input and the solution it points at another: either can change which projects there are.
+        var inputs = InputsFor(path, solution.Projects.Select(project => project.FilePath!), evaluations.Values.OfType<ProjectDiscovery.EvaluatedProject>(), solutionPath);
         var entry = new Entry(Format, path, request.Configuration, request.TargetFramework, sdk, inputs, projects!,
             evaluations.Select(pair => new CachedEvaluation(pair.Key, pair.Value!)).ToArray(), models);
         var file = FileFor(request);
@@ -116,9 +122,10 @@ internal static class SolutionCache
 
     // The files a design-time build depends on that change without the project file changing: imports found
     // by convention beside the project, the SDK pin, and restore output.
-    private static Stamp[] InputsFor(string workspacePath, IEnumerable<string> projectPaths, IEnumerable<ProjectDiscovery.EvaluatedProject> evaluations)
+    private static Stamp[] InputsFor(string workspacePath, IEnumerable<string> projectPaths, IEnumerable<ProjectDiscovery.EvaluatedProject> evaluations, string? solutionPath)
     {
         var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { workspacePath };
+        if (solutionPath is not null) files.Add(solutionPath);
         foreach (var project in projectPaths)
         {
             files.Add(project);

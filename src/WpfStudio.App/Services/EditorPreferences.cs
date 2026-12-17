@@ -31,12 +31,15 @@ public sealed partial class EditorPreferences(FontCatalog fonts) : ObservableObj
     [ObservableProperty] public partial bool ShowColumnRuler { get; set; }
     [ObservableProperty] public partial int ColumnRulerPosition { get; set; } = 120;
     [ObservableProperty] public partial bool ShowFolding { get; set; } = true;
+    [ObservableProperty] public partial bool SplitEveryXamlFile { get; set; }
     [ObservableProperty] public partial bool ScrollBelowDocument { get; set; }
     [ObservableProperty] public partial bool CutCopyWholeLine { get; set; } = true;
     [ObservableProperty] public partial bool EnableTextDragDrop { get; set; } = true;
     [ObservableProperty] public partial bool HideCursorWhileTyping { get; set; }
     [ObservableProperty] public partial bool TrimTrailingWhitespace { get; set; }
     [ObservableProperty] public partial bool EnsureFinalNewline { get; set; }
+    /// <summary>Format on save and the code cleanup profile. It raises its own change notifications, and the shell saves on them.</summary>
+    public FormattingPreferences Formatting { get; } = new();
     [ObservableProperty] public partial bool AutoSave { get; set; }
     [ObservableProperty] public partial int AutoSaveDelaySeconds { get; set; } = 2;
     [ObservableProperty] public partial bool AutoCloseBrackets { get; set; } = true;
@@ -49,6 +52,7 @@ public sealed partial class EditorPreferences(FontCatalog fonts) : ObservableObj
     [ObservableProperty] public partial bool CompleteWhileTyping { get; set; } = true;
     [ObservableProperty] public partial bool PostfixTemplates { get; set; } = true;
     [ObservableProperty] public partial bool ShowMarkerBar { get; set; } = true;
+    [ObservableProperty] public partial bool ShowNavigationBar { get; set; } = true;
     [ObservableProperty] public partial bool AutoRefreshProject { get; set; } = true;
     [ObservableProperty] public partial DocumentLayout MarkdownLayout { get; set; } = DocumentLayout.Split;
     [ObservableProperty] public partial DocumentLayout TableLayout { get; set; } = DocumentLayout.Preview;
@@ -73,13 +77,16 @@ public sealed partial class EditorPreferences(FontCatalog fonts) : ObservableObj
         ShowLineNumbers = settings.ShowLineNumbers; HighlightCurrentLine = settings.HighlightCurrentLine; WordWrap = settings.WordWrap;
         ShowWhitespace = settings.ShowWhitespace; ShowLineEndings = settings.ShowLineEndings; ShowColumnRuler = settings.ShowColumnRuler;
         ColumnRulerPosition = settings.ColumnRulerPosition; ShowFolding = settings.ShowFolding; ScrollBelowDocument = settings.ScrollBelowDocument;
+        SplitEveryXamlFile = settings.SplitEveryXamlFile;
         CutCopyWholeLine = settings.CutCopyWholeLine; EnableTextDragDrop = settings.EnableTextDragDrop; HideCursorWhileTyping = settings.HideCursorWhileTyping;
         TrimTrailingWhitespace = settings.TrimTrailingWhitespace; EnsureFinalNewline = settings.EnsureFinalNewline;
+        Formatting.Load(settings.Formatting ?? new());
         AutoSave = settings.AutoSave; AutoSaveDelaySeconds = settings.AutoSaveDelaySeconds;
         AutoCloseBrackets = settings.AutoCloseBrackets; SmartBackspace = settings.SmartBackspace; IndentPastedLines = settings.IndentPastedLines;
         HighlightMatchingBrackets = settings.HighlightMatchingBrackets; ShowIndentationGuides = settings.ShowIndentationGuides;
         HighlightOccurrences = settings.HighlightOccurrences; ControlClickNavigation = settings.ControlClickNavigation;
         CompleteWhileTyping = settings.CompleteWhileTyping; PostfixTemplates = settings.PostfixTemplates; ShowMarkerBar = settings.ShowMarkerBar;
+        ShowNavigationBar = settings.ShowNavigationBar;
         AutoRefreshProject = settings.AutoRefreshProject;
         // A settings file can hold any number.
         MarkdownLayout = Enum.IsDefined(settings.MarkdownLayout) ? settings.MarkdownLayout : DocumentLayout.Split; TableLayout = Enum.IsDefined(settings.TableLayout) ? settings.TableLayout : DocumentLayout.Preview;
@@ -90,11 +97,13 @@ public sealed partial class EditorPreferences(FontCatalog fonts) : ObservableObj
         FontFamily = FontFamily, FontSize = FontSize, TabSize = TabSize, InsertSpaces = InsertSpaces, ShowLineNumbers = ShowLineNumbers,
         HighlightCurrentLine = HighlightCurrentLine, WordWrap = WordWrap, ShowWhitespace = ShowWhitespace, ShowLineEndings = ShowLineEndings,
         ShowColumnRuler = ShowColumnRuler, ColumnRulerPosition = ColumnRulerPosition, ShowFolding = ShowFolding, ScrollBelowDocument = ScrollBelowDocument,
+        SplitEveryXamlFile = SplitEveryXamlFile,
         CutCopyWholeLine = CutCopyWholeLine, EnableTextDragDrop = EnableTextDragDrop, HideCursorWhileTyping = HideCursorWhileTyping,
-        TrimTrailingWhitespace = TrimTrailingWhitespace, EnsureFinalNewline = EnsureFinalNewline, AutoSave = AutoSave, AutoSaveDelaySeconds = AutoSaveDelaySeconds,
+        TrimTrailingWhitespace = TrimTrailingWhitespace, EnsureFinalNewline = EnsureFinalNewline, Formatting = Formatting.ToSettings(), AutoSave = AutoSave, AutoSaveDelaySeconds = AutoSaveDelaySeconds,
         AutoCloseBrackets = AutoCloseBrackets, SmartBackspace = SmartBackspace, IndentPastedLines = IndentPastedLines,
         HighlightMatchingBrackets = HighlightMatchingBrackets, ShowIndentationGuides = ShowIndentationGuides, HighlightOccurrences = HighlightOccurrences,
         ControlClickNavigation = ControlClickNavigation, CompleteWhileTyping = CompleteWhileTyping,
+        ShowNavigationBar = ShowNavigationBar,
         PostfixTemplates = PostfixTemplates, ShowMarkerBar = ShowMarkerBar, AutoRefreshProject = AutoRefreshProject,
         MarkdownLayout = MarkdownLayout, TableLayout = TableLayout
     };

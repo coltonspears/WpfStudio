@@ -145,13 +145,19 @@ public sealed class XamlLiveFieldShellTests
             if (StringComparer.OrdinalIgnoreCase.Equals(path, modelPath)) Interlocked.Increment(ref modelChanges);
         };
 
+        long modelRevision = model.XamlContextRevision;
         await ObserveCsharpRefreshAsync(test, observer, expectMissingField: true, async () =>
         {
             model.State.Content = "#warning Custom model edit analyzed\n" + CustomInput.Replace("TextBox", "Button", StringComparison.Ordinal);
             await model.RefreshAnalysisAsync();
-            // Its own model-change event must not cancel the originating
-            // editor before the diagnostics from this analysis are applied.
-            Assert.Contains(model.Diagnostics, diagnostic => diagnostic.Id == "CS1030" && diagnostic.Message.Contains("Custom model edit analyzed", StringComparison.Ordinal));
+            // Its own model-change event must not invalidate the originating
+            // editor: that drops the diagnostics of this analysis.
+            Assert.Equal(modelRevision, model.XamlContextRevision);
+            // The edit breaks the observer. A whole-project pass that finds that error before the observer has reported it
+            // asks every C# editor to analyze again, and the analysis awaited above is replaced if it is still waiting for
+            // its colours. Its diagnostics then arrive with the next one, so their arrival is waited for, not assumed.
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            while (!ModelEditAnalyzed(model)) await Task.Delay(10, timeout.Token);
         });
         Assert.Equal(1, Volatile.Read(ref modelChanges));
         Assert.Equal(observerVersion, observer.State.Version);
@@ -292,6 +298,13 @@ public sealed class XamlLiveFieldShellTests
     }
 
     private static bool MissingField(WorkspaceDiagnostic diagnostic) => diagnostic.Severity == "Error" && diagnostic.Id is "CS0103" or "CS1061";
+
+    private static bool ModelEditAnalyzed(EditorViewModel model)
+    {
+        // The list is replaced on the thread the reply arrives on. A read that meets the replacement is taken again.
+        try { return model.Diagnostics.Any(diagnostic => diagnostic.Id == "CS1030" && diagnostic.Message.Contains("Custom model edit analyzed", StringComparison.Ordinal)); }
+        catch (InvalidOperationException) { return false; }
+    }
 
     private static async Task ObserveCsharpRefreshAsync(ShellTestContext test, EditorViewModel observer, bool expectMissingField, Func<Task> change)
     {

@@ -2,6 +2,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using WpfStudio.Api.Models;
 using WpfStudio.Api.Requests;
+using WpfStudio.Api.Testing;
 
 namespace WpfStudio.App.Features.Api;
 
@@ -57,6 +58,39 @@ public sealed partial class ApiResponseViewModel : ObservableObject
         var type when type.StartsWith("text/", StringComparison.OrdinalIgnoreCase) => "response.txt",
         _ => "response.bin",
     };
+
+    /// <summary>How the request's tests and captures went on this response.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasChecks), nameof(ChecksSummary), nameof(ChecksTone), nameof(ChecksLabel))]
+    public partial ChecksOutcome Checks { get; set; } = ChecksOutcome.Empty;
+    public bool HasChecks => Checks.Tests.Count > 0 || Checks.Captures.Count > 0;
+    /// <summary>"4 of 5 tests passed", or what was captured when there are no tests.</summary>
+    public string ChecksSummary => Checks.Tests.Count > 0 ? Checks.Summary
+        : Checks.Captures.Count(capture => capture.Captured) is var captured && captured == 1 ? "1 value captured" : captured + " values captured";
+    public string ChecksTone => Checks.Tests.Count == 0 ? "Redirect" : Checks.AllPassed ? "Success" : "ServerError";
+    /// <summary>"4/5" beside the Tests section of the response.</summary>
+    public string ChecksLabel => Checks.Tests.Count == 0 ? "" : $"{Checks.Passed}/{Checks.Tests.Count}";
+
+    /// <summary>A picture the response can be shown as: PNG, JPEG, GIF, BMP, TIFF or ICO received in full. SVG is shown as text.</summary>
+    public bool IsImage => Response is { Truncated: false, Body.Length: > 0, MediaType: { } type } && type.StartsWith("image/", StringComparison.OrdinalIgnoreCase) && !type.Contains("svg", StringComparison.OrdinalIgnoreCase);
+    public byte[]? ImageBytes => IsImage ? Response!.Body : null;
+
+    private IReadOnlyList<JsonTreeNode>? _tree;
+    private string _treeError = "";
+
+    /// <summary>The JSON body as a tree, built the first time it is asked for.</summary>
+    public IReadOnlyList<JsonTreeNode> JsonRoots
+    {
+        get
+        {
+            if (_tree is not null) return _tree;
+            if (Response is not { IsJson: true } response) return _tree = [];
+            if (response.Body.LongLength > ResponseChecks.MaxJsonBytes) { _treeError = "The body is too large to show as a tree."; return _tree = []; }
+            var root = JsonTree.Build(response.Text, out _treeError);
+            return _tree = root is null ? [] : [root];
+        }
+    }
+
+    public string JsonTreeError { get { _ = JsonRoots; return _treeError; } }
 
     internal static string FormatSize(long bytes) => bytes switch
     {

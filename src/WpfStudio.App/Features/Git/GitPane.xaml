@@ -51,6 +51,8 @@
     <TextBlock DockPanel.Dock="Left" Style="{StaticResource StatusLetter}" Margin="0,0,6,0" ToolTip="{Binding Status}"/>
     <Button DockPanel.Dock="Right" Style="{StaticResource RowAction}" c:Ui.Icon="Plus" ToolTip="Stage file" AutomationProperties.Name="Stage file"
             Command="{Binding DataContext.StageFileCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"/>
+    <Button DockPanel.Dock="Right" Style="{StaticResource RowAction}" c:Ui.Icon="Restart" ToolTip="Discard changes (asks first)" AutomationProperties.Name="Discard changes"
+            Command="{Binding DataContext.DiscardFileCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"/>
     <Button DockPanel.Dock="Right" Style="{StaticResource RowAction}" c:Ui.Icon="Swap" ToolTip="Resolve conflicts" AutomationProperties.Name="Resolve conflicts"
             Visibility="{Binding IsConflict, Converter={StaticResource BooleanToVisibility}}"
             Command="{Binding DataContext.Resolver.ResolveConflictsCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"/>
@@ -137,6 +139,9 @@
     <ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
      <MenuItem Header="Stage file" c:Ui.Icon="Plus" Command="{Binding StageFileCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
      <MenuItem Header="Open file" c:Ui.Icon="File" Command="{Binding OpenFileCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+     <MenuItem Header="Discard changes…" c:Ui.Icon="Restart" Command="{Binding DiscardFileCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+     <MenuItem Header="History for this file" c:Ui.Icon="Timeline" Command="{Binding ShowFileHistoryCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+     <MenuItem Header="Compare with…" c:Ui.Icon="Diff" Command="{Binding CompareFileCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
      <Separator/>
      <MenuItem Header="Copy path" c:Ui.Icon="Copy" Command="{x:Static b:Interaction.CopyCommand}" CommandParameter="{Binding PlacementTarget.DataContext.Path, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
     </ContextMenu>
@@ -148,14 +153,30 @@
     <ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
      <MenuItem Header="Unstage file" c:Ui.Icon="Minus" Command="{Binding UnstageFileCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
      <MenuItem Header="Open file" c:Ui.Icon="File" Command="{Binding OpenFileCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+     <MenuItem Header="Discard staged and working changes…" c:Ui.Icon="Restart" Command="{Binding DiscardStagedFileCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+     <MenuItem Header="History for this file" c:Ui.Icon="Timeline" Command="{Binding ShowFileHistoryCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+     <MenuItem Header="Compare with…" c:Ui.Icon="Diff" Command="{Binding CompareFileCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
      <Separator/>
      <MenuItem Header="Copy path" c:Ui.Icon="Copy" Command="{x:Static b:Interaction.CopyCommand}" CommandParameter="{Binding PlacementTarget.DataContext.Path, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
     </ContextMenu>
    </Setter.Value></Setter>
   </Style>
   <Style x:Key="CommitItem" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+   <Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ListBox}}"/>
    <Setter Property="ContextMenu"><Setter.Value>
     <ContextMenu>
+     <MenuItem Header="Cherry-pick onto current branch" Command="{Binding PlacementTarget.Tag.CherryPickCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+     <MenuItem Header="Revert" c:Ui.Icon="Restart" Command="{Binding PlacementTarget.Tag.RevertCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+     <MenuItem Header="Reset current branch to here">
+      <MenuItem Header="Soft: keep changes staged…" Command="{Binding PlacementTarget.Tag.ResetSoftCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+      <MenuItem Header="Mixed: keep changes in working files…" Command="{Binding PlacementTarget.Tag.ResetMixedCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+      <MenuItem Header="Hard: discard changes…" Command="{Binding PlacementTarget.Tag.ResetHardCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+     </MenuItem>
+     <Separator/>
+     <MenuItem Header="Create branch here…" c:Ui.Icon="Git" Command="{Binding PlacementTarget.Tag.BranchHereCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+     <MenuItem Header="Create tag here…" c:Ui.Icon="Tag" Command="{Binding PlacementTarget.Tag.TagHereCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+     <MenuItem Header="Compare with working tree" c:Ui.Icon="Diff" Command="{Binding PlacementTarget.Tag.CompareWithWorkingTreeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+     <Separator/>
      <MenuItem Header="Copy commit ID" c:Ui.Icon="Copy" Command="{x:Static b:Interaction.CopyCommand}" CommandParameter="{Binding Id}"/>
      <MenuItem Header="Copy subject" Command="{x:Static b:Interaction.CopyCommand}" CommandParameter="{Binding Subject}"/>
     </ContextMenu>
@@ -166,6 +187,8 @@
    <Setter Property="ContextMenu"><Setter.Value>
     <ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
      <MenuItem Header="Open current version" c:Ui.Icon="File" Command="{Binding OpenCommitFileCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+     <MenuItem Header="Compare with working tree" c:Ui.Icon="Diff" Command="{Binding CompareFileWithWorkingTreeCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+     <MenuItem Header="History for this file" c:Ui.Icon="Timeline" Command="{Binding ShowCommitFileHistoryCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
      <MenuItem Header="Copy path" c:Ui.Icon="Copy" Command="{x:Static b:Interaction.CopyCommand}" CommandParameter="{Binding PlacementTarget.DataContext.Path, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
     </ContextMenu>
    </Setter.Value></Setter>
@@ -180,13 +203,18 @@
      <Button Style="{StaticResource AccentButton}" Content="Sign in and retry" c:Ui.Icon="Plug" Command="{Binding SignInAndRetryCommand}" Margin="0,0,8,0"
              Visibility="{Binding CanSignIn, Converter={StaticResource BooleanToVisibility}}"
              ToolTip="Opens Git Credential Manager's sign-in window (Microsoft Entra for Azure DevOps, the browser for GitHub), then repeats the action."/>
+     <Button Style="{StaticResource AccentButton}" Content="Stash and retry" c:Ui.Icon="Stack" Command="{Binding StashAndRetryCommand}" Margin="0,0,8,0"
+             Visibility="{Binding CanStashAndRetry, Converter={StaticResource BooleanToVisibility}}"
+             ToolTip="Put the uncommitted changes to tracked files in a new stash, then repeat the action. Apply or pop the stash afterwards in Stashes."/>
      <Button Style="{StaticResource ToolbarButton}" Content="{Binding PullRequestText}" c:Ui.Icon="Link" Command="{Binding CreatePullRequestCommand}"
              Visibility="{Binding HasRemote, Converter={StaticResource BooleanToVisibility}}"
              ToolTip="Create a pull request from this branch: in the DevOps workbench when you are signed in to Azure DevOps or GitHub there, otherwise on the remote's web page."/>
      <Button Style="{StaticResource IconButton}" c:Ui.Icon="Link" Command="{Binding OpenRemoteCommand}" ToolTip="{Binding RemoteText}" AutomationProperties.Name="Open the repository on its remote"
              Visibility="{Binding HasRemote, Converter={StaticResource BooleanToVisibility}}" Margin="0,0,4,0"/>
      <Button Style="{StaticResource ToolbarButton}" Content="Fetch" c:Ui.Icon="Refresh" Command="{Binding FetchCommand}" ToolTip="Download new commits and branches from the remote without changing files."/>
-     <Button Style="{StaticResource ToolbarButton}" Content="Pull" c:Ui.Icon="ArrowDown" Command="{Binding PullCommand}" ToolTip="Save documents, then pull with fast-forward only. Requires a clean working tree."/>
+     <Button Style="{StaticResource ToolbarButton}" Content="Pull" c:Ui.Icon="ArrowDown" Command="{Binding PullWithModeCommand}" ToolTip="{Binding PullToolTip}"/>
+     <ComboBox ItemsSource="{Binding PullModes}" SelectedValue="{Binding PullMode}" SelectedValuePath="Value" DisplayMemberPath="Text" Width="128" Margin="0,0,4,0" VerticalAlignment="Center"
+               IsEnabled="{Binding HasRepository}" AutomationProperties.Name="Pull mode" ToolTip="How Pull brings in the upstream's commits. Remembered for this repository."/>
      <Button Style="{StaticResource ToolbarButton}" Content="Push" c:Ui.Icon="ArrowUp" Command="{Binding PushCommand}" ToolTip="Push the current branch using its configured remote. Never force pushes."/>
      <Border Width="1" Height="18" Background="{DynamicResource BorderBrush}" Margin="6,0"/>
      <Button Style="{StaticResource IconButton}" c:Ui.Icon="Restart" Command="{Binding RefreshCommand}" ToolTip="Refresh" AutomationProperties.Name="Refresh Git repository"/>
@@ -219,8 +247,12 @@
        <TextBlock Text="NEW BRANCH" Style="{StaticResource SectionLabel}" Margin="0,16,0,8"/>
        <DockPanel>
         <Button DockPanel.Dock="Right" Content="Create" c:Ui.Icon="Plus" Command="{Binding CreateBranchCommand}" Style="{StaticResource AccentButton}" Margin="8,0,0,0"/>
-        <TextBox Text="{Binding NewBranchName, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="feature/my-change" AutomationProperties.Name="New branch name"/>
+        <TextBox Text="{Binding NewBranchName, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="feature/my-change" AutomationProperties.Name="New branch name"
+                 ToolTip="The new branch starts at the current commit and becomes the current branch"/>
        </DockPanel>
+       <!-- Git's naming rules, checked as the name is typed, so Create is only offered for a name Git will take. -->
+       <TextBlock Text="{Binding NewBranchProblem, Mode=OneWay}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0"
+                  Visibility="{Binding NewBranchProblem, Converter={StaticResource Presence}}"/>
        <TextBlock Text="MERGE INTO CURRENT BRANCH" Style="{StaticResource SectionLabel}" Margin="0,16,0,8"/>
        <DockPanel>
         <Button DockPanel.Dock="Right" Content="Merge" Command="{Binding MergeBranchCommand}" Margin="8,0,0,0"
@@ -293,8 +325,9 @@
        <TextBox Text="{Binding CommitMessage, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="58" MaxHeight="140" VerticalContentAlignment="Top"
                 c:Ui.Placeholder="Commit message (summary, blank line, details)" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Commit message"
                 ToolTip="Describe the staged changes. The first line is the summary."/>
-       <Button Content="{Binding CommitButtonText}" c:Ui.Icon="Check" Command="{Binding CommitCommand}" Style="{StaticResource AccentButton}" HorizontalAlignment="Stretch" Margin="0,8,0,4"
+       <Button Content="{Binding CommitActionText}" c:Ui.Icon="Check" Command="{Binding CommitChangesCommand}" Style="{StaticResource AccentButton}" HorizontalAlignment="Stretch" Margin="0,8,0,4"
                ToolTip="Only staged files are committed."/>
+       <local:GitCommitOptions/>
       </StackPanel>
       <DockPanel Grid.Row="1" Margin="0,12,0,4">
        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Minus" Width="24" Height="24" Command="{Binding UnstageAllCommand}" ToolTip="Unstage all" AutomationProperties.Name="Unstage all"/>
@@ -302,17 +335,19 @@
       </DockPanel>
       <Grid Grid.Row="2">
        <ListBox ItemsSource="{Binding Staged}" SelectedItem="{Binding SelectedStaged}" ItemTemplate="{StaticResource StagedChangeTemplate}" ItemContainerStyle="{StaticResource StagedItem}"
-                MaxHeight="240" AutomationProperties.Name="Staged changes" b:Interaction.ActivateCommand="{Binding OpenFileCommand}"
+                MaxHeight="240" AutomationProperties.Name="Staged changes" b:Interaction.ActivateCommand="{Binding OpenFileCommand}" SelectionMode="Extended" SelectionChanged="StagedSelectionChanged"
                 Visibility="{Binding Staged.Count, Converter={StaticResource Presence}}"/>
        <TextBlock Text="Stage files to include them in the next commit." Style="{StaticResource EmptyHint}" Visibility="{Binding Staged.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}"/>
       </Grid>
       <DockPanel Grid.Row="3" Margin="0,10,0,4">
        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Plus" Width="24" Height="24" Command="{Binding StageAllCommand}" ToolTip="Stage all" AutomationProperties.Name="Stage all"/>
+       <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Restart" Width="24" Height="24" Command="{Binding DiscardAllCommand}" Margin="0,0,2,0"
+               ToolTip="Discard all changes, staged or not (asks first, naming every file)" AutomationProperties.Name="Discard all changes"/>
        <TextBlock Text="{Binding UnstagedHeading}" Style="{StaticResource GroupHeading}"/>
       </DockPanel>
       <Grid Grid.Row="4">
        <ListBox ItemsSource="{Binding Unstaged}" SelectedItem="{Binding SelectedUnstaged}" ItemTemplate="{StaticResource WorkingChangeTemplate}" ItemContainerStyle="{StaticResource WorkingItem}"
-                AutomationProperties.Name="Working changes" b:Interaction.ActivateCommand="{Binding OpenFileCommand}" VerticalAlignment="Top"
+                AutomationProperties.Name="Working changes" b:Interaction.ActivateCommand="{Binding OpenFileCommand}" VerticalAlignment="Top" SelectionMode="Extended" SelectionChanged="WorkingSelectionChanged"
                 Visibility="{Binding Unstaged.Count, Converter={StaticResource Presence}}"/>
        <TextBlock Text="No working changes." Style="{StaticResource EmptyHint}" Visibility="{Binding Unstaged.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}"/>
       </Grid>
@@ -322,10 +357,12 @@
      <diff:DiffView Grid.Column="2" x:Name="ChangeDiff" Before="{Binding CurrentDiff.Before}" After="{Binding CurrentDiff.After}" Message="{Binding CurrentDiff.Message}"
                     FilePath="{Binding CurrentDiff.Path}" OldLabel="{Binding CurrentDiff.OldLabel, TargetNullValue=Before, FallbackValue=Before}"
                     NewLabel="{Binding CurrentDiff.NewLabel, TargetNullValue=After, FallbackValue=After}" EmptyText="{Binding ChangesPlaceholder}"
-                    AutomationProperties.Name="Selected change diff">
+                    AutomationProperties.Name="Selected change diff"
+                    CurrentChangeLines="{Binding CurrentChangeLines, Mode=OneWayToSource}" SelectedChangeLines="{Binding DiffSelection, Mode=OneWayToSource}">
       <diff:DiffView.Header>
        <DockPanel Visibility="{Binding SelectedChange, Converter={StaticResource Presence}}">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+         <local:GitLineActions/>
          <Button Style="{StaticResource IconButton}" c:Ui.Icon="Plus" Command="{Binding StageFileCommand}" CommandParameter="{Binding SelectedUnstaged}"
                  Visibility="{Binding SelectedUnstaged, Converter={StaticResource Presence}}" ToolTip="Stage this file" AutomationProperties.Name="Stage this file"/>
          <Button Style="{StaticResource IconButton}" c:Ui.Icon="Minus" Command="{Binding UnstageFileCommand}" CommandParameter="{Binding SelectedStaged}"
@@ -412,8 +449,13 @@
     <Grid DataContext="{Binding CommitHistory}">
      <Grid.ColumnDefinitions><ColumnDefinition Width="340" MinWidth="260"/><ColumnDefinition Width="5"/><ColumnDefinition Width="*" MinWidth="360"/></Grid.ColumnDefinitions>
      <DockPanel Margin="10,10,8,8">
+      <local:GitRefForm DockPanel.Dock="Top"/>
+      <ComboBox DockPanel.Dock="Top" ItemsSource="{Binding SearchKinds}" SelectedValue="{Binding SearchKind}" SelectedValuePath="Value" DisplayMemberPath="Text" Margin="0,0,0,6"
+                AutomationProperties.Name="Search in" ToolTip="Filter the loaded commits as you type, or search all history by message, author, file (following renames) or added or removed text when you press Enter"/>
       <Grid DockPanel.Dock="Top">
-       <TextBox Text="{Binding HistoryFilter, UpdateSourceTrigger=PropertyChanged, Delay=150}" Padding="26,0,26,0" c:Ui.Placeholder="Filter by message, author, ID or branch" AutomationProperties.Name="Filter commits"/>
+       <TextBox Text="{Binding HistoryFilter, UpdateSourceTrigger=PropertyChanged, Delay=150}" Padding="26,0,26,0" c:Ui.Placeholder="{Binding SearchPlaceholder}" AutomationProperties.Name="Filter commits">
+        <TextBox.InputBindings><KeyBinding Key="Return" Command="{Binding SearchHistoryCommand}"/></TextBox.InputBindings>
+       </TextBox>
        <c:Glyph Kind="Search" Width="14" Height="14" HorizontalAlignment="Left" Margin="8,0,0,0" Foreground="{DynamicResource SubtleBrush}" IsHitTestVisible="False"/>
        <Button Style="{StaticResource IconButton}" c:Ui.Icon="Close" Width="22" Height="22" HorizontalAlignment="Right" Margin="0,0,3,0" Command="{Binding ClearHistoryFilterCommand}"
                ToolTip="Clear filter" AutomationProperties.Name="Clear filter" Visibility="{Binding IsHistoryFiltered, Converter={StaticResource BooleanToVisibility}}"/>
@@ -530,6 +572,10 @@
      </Grid>
     </Grid>
    </TabItem>
+
+   <TabItem Header="Stashes" AutomationProperties.Name="Stashes"><local:GitStashesView/></TabItem>
+   <TabItem Header="Branches" AutomationProperties.Name="Branches"><local:GitBranchesView DataContext="{Binding BranchManager}"/></TabItem>
+   <TabItem Header="Compare" AutomationProperties.Name="Compare"><local:GitCompareView DataContext="{Binding Compare}"/></TabItem>
 
    <TabItem Header="Output" AutomationProperties.Name="Output">
     <TextBox Text="{Binding Output, Mode=OneWay}" IsReadOnly="True" FontFamily="{StaticResource CodeFont}" FontSize="11.5" AcceptsReturn="True" TextWrapping="Wrap"

@@ -35,6 +35,8 @@ public sealed class XamlSymbolIntegrationTests
         Assert.Empty(Assert.Single(rename.Documents, document => document.Path == fixture.Idle).Edits);
         Assert.All(rename.Documents, document => Assert.Equal(Hash(File.ReadAllText(document.Path)), document.ExpectedTextHash));
         Assert.Equal(Model, await File.ReadAllTextAsync(fixture.Model));
+        // A public property: a project that is not loaded can use it too.
+        Assert.Contains("ViewModel.Name", Assert.Single(rename.ApiChanges!).Symbols);
     }
 
     [Theory]
@@ -54,6 +56,8 @@ public sealed class XamlSymbolIntegrationTests
         var rename = await fixture.Client.RenameAsync(new(path, position, 0, "OnReady", text, fixture.Projects[0]));
         Assert.Contains("Activated='OnReady'", Apply(markup, Assert.Single(rename.Documents, document => document.Path == fixture.Xaml).Edits));
         Assert.Contains("void OnReady", Apply(Code, Assert.Single(rename.Documents, document => document.Path == fixture.Code).Edits));
+        // A private handler: no other project can use it.
+        Assert.Empty(rename.ApiChanges!);
     }
 
     [Fact]

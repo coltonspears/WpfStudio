@@ -1,4 +1,8 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using WpfStudio.Api.CodeGeneration;
+using WpfStudio.Api.Export;
 using WpfStudio.Api.Models;
 using WpfStudio.Api.Storage;
 using WpfStudio.App.Features.Api;
@@ -18,7 +22,7 @@ public sealed class ApiClientTests : IAsyncLifetime
 
     private async Task<ApiClientViewModel> ClientAsync()
     {
-        var client = new ApiClientViewModel(new ApiStore(_root, PlainSecretProtector.Instance), _proxy, _dialogs, _dialogs, _desktop);
+        var client = new ApiClientViewModel(new ApiStore(_root, PlainSecretProtector.Instance), _proxy, _dialogs, _dialogs, _desktop, _desktop);
         _clients.Add(client);
         await client.InitializeAsync();
         return client;
@@ -202,6 +206,202 @@ public sealed class ApiClientTests : IAsyncLifetime
         await test.Shell.TryCloseAsync();
         var settings = await new SettingsStore(Path.Combine(test.Root, "state")).LoadAsync();
         Assert.Equal(ProxyMode.None, settings.Network.ProxyMode);
+    }
+
+    [Fact]
+    public async Task TestsAndCapturesShowTheirResultsAndCapturedValuesGoToTheEnvironment()
+    {
+        await using var server = new JsonServer("""{"token":"abc123","items":[1,2]}""");
+        var client = await ClientAsync();
+        var environment = new ApiEnvironment { Name = "Local" };
+        client.Environments.Add(environment);
+        client.ActiveEnvironment = environment;
+        client.NewRequestCommand.Execute(null);
+        var tab = client.SelectedTab!;
+        tab.UrlText = server.Address + "/sign-in";
+        tab.Checks.Add(new ResponseTest { Subject = TestSubject.Status, Operator = TestOperator.Equals, Expected = "200" });
+        tab.Checks.Add(new ResponseTest { Subject = TestSubject.JsonValue, Target = "$.items", Operator = TestOperator.HasLength, Expected = "3" });
+        tab.Checks.Add(new ResponseCapture { Variable = "accessToken", Source = CaptureSource.JsonValue, Expression = "$.token", Secret = true });
+
+        await tab.SendCommand.ExecuteAsync(null);
+
+        Assert.Equal("1 of 2 tests passed", tab.Response!.ChecksSummary);
+        Assert.Equal([CheckState.Passed, CheckState.Failed], tab.Checks.Tests.Select(row => row.State));
+        Assert.Equal(CheckState.Passed, Assert.Single(tab.Checks.Captures).State);
+        Assert.DoesNotContain("abc123", tab.Checks.Captures[0].ResultText, StringComparison.Ordinal);
+        Assert.Equal(ApiRequestTabViewModel.TestsSection, tab.ResponseSection);
+        var stored = Assert.Single(environment.Variables);
+        Assert.Equal(("accessToken", "abc123", true), (stored.Key, stored.Value, stored.Secret));
+
+        // Editing a test clears its result, and the tests are kept with the request.
+        tab.Checks.Tests[1].Expected = "2";
+        Assert.Equal(CheckState.None, tab.Checks.Tests[1].State);
+        Assert.Equal(2, tab.ToModel().Tests.Count);
+        Assert.Equal("$.token", Assert.Single(tab.ToModel().Captures).Expression);
+    }
+
+    [Fact]
+    public async Task CopyAsLeavesCredentialsOutUnlessAskedAndCanWriteEachLanguage()
+    {
+        var client = await ClientAsync();
+        client.NewRequestCommand.Execute(null);
+        var tab = client.SelectedTab!;
+        tab.UrlText = "https://api.example.com/items";
+        tab.Auth.Kind = AuthKind.Bearer;
+        tab.Auth.Token = "s3cret-token";
+
+        foreach (var target in Enum.GetValues<SnippetTarget>())
+        {
+            tab.CopyTarget = target;
+            tab.CopyAsCommand.Execute(null);
+            Assert.Contains("api.example.com/items", _desktop.Copied[^1], StringComparison.Ordinal);
+            Assert.DoesNotContain("s3cret-token", _desktop.Copied[^1], StringComparison.Ordinal);
+        }
+
+        tab.CopyWithCredentials = true;
+        tab.CopyAsCommand.Execute(null);
+        Assert.Contains("s3cret-token", _desktop.Copied[^1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ACurlCommandOnTheClipboardOpensAsANewRequest()
+    {
+        var client = await ClientAsync();
+        _desktop.ClipboardText = """curl -X POST 'https://api.example.com/items?draft=1' -H 'Content-Type: application/json' -d '{"name":"pen"}'""";
+
+        await client.ImportCurlCommand.ExecuteAsync(null);
+
+        var tab = Assert.Single(client.Tabs);
+        Assert.Equal(("POST", "https://api.example.com/items?draft=1"), (tab.Method, tab.UrlText));
+        Assert.Equal((BodyMode.Json, """{"name":"pen"}"""), (tab.BodyMode, tab.Body));
+        Assert.True(tab.IsDirty);
+    }
+
+    [Fact]
+    public async Task TheRunnerSendsACollectionInOrderAndKeepsWhatItCaptured()
+    {
+        await using var server = new JsonServer("""{"token":"run-token"}""");
+        var client = await ClientAsync();
+        _dialogs.Prompts.Enqueue("Runs");
+        await client.NewCollectionCommand.ExecuteAsync(null);
+        var collection = Assert.Single(client.Collections);
+        collection.Variables[0].Value = server.Address;
+        collection.Requests.Add(new ApiRequest
+        {
+            Name = "Sign in", Method = "POST", Url = "{{baseUrl}}/sign-in",
+            Captures = [new ResponseCapture { Variable = "token", Source = CaptureSource.JsonValue, Expression = "$.token" }],
+        });
+        collection.Requests.Add(new ApiRequest
+        {
+            Name = "List", Url = "{{baseUrl}}/items", Headers = [new KeyValue("Authorization", "Bearer {{token}}")],
+            Tests = [new ResponseTest { Subject = TestSubject.Status, Operator = TestOperator.Equals, Expected = "200" }],
+        });
+
+        client.RunCollectionCommand.Execute(client.Tree[0]);
+        var runner = Assert.IsType<ApiRunnerViewModel>(client.Runner);
+        runner.Iterations = 2;
+        await runner.RunCommand.ExecuteAsync(null);
+
+        var report = runner.Report!;
+        Assert.Equal(4, report.Results.Count);
+        Assert.True(report.Succeeded);
+        Assert.Equal(["Sign in", "List", "Sign in", "List"], report.Results.Select(result => result.Name));
+        Assert.Contains(server.Requests, request => request.Contains("Bearer run-token", StringComparison.Ordinal));
+        Assert.Equal("run-token", collection.Variables.Single(variable => variable.Key == "token").Value);
+
+        var path = Path.Combine(_root, "results.xml");
+        _dialogs.SavePaths.Enqueue(path);
+        await runner.ExportJUnitCommand.ExecuteAsync(null);
+        Assert.Contains("<testsuites", await File.ReadAllTextAsync(path), StringComparison.Ordinal);
+        runner.CloseCommand.Execute(null);
+        Assert.Null(client.Runner);
+    }
+
+    [Fact]
+    public async Task OAuthSettingsGraphQLAndHeaderSuggestionsAreKeptAndOffered()
+    {
+        var client = await ClientAsync();
+        var environment = new ApiEnvironment { Name = "Local", Variables = [new KeyValue("host", "https://api.example.com"), new KeyValue("key", "hidden") { Secret = true }] };
+        client.Environments.Add(environment);
+        client.ActiveEnvironment = environment;
+        client.NewRequestCommand.Execute(null);
+        var tab = client.SelectedTab!;
+
+        tab.UrlText = "{{host}}/items?key={{key}}&v={{version}}";
+        Assert.DoesNotContain("hidden", tab.UrlPreview, StringComparison.Ordinal);
+        Assert.StartsWith("https://api.example.com/items?key=", tab.UrlPreview, StringComparison.Ordinal);
+        Assert.Contains("version", tab.MissingVariables, StringComparison.Ordinal);
+
+        tab.Headers.Rows[0].Key = "Accept";
+        Assert.Contains("application/json", tab.Headers.Rows[0].ValueSuggestions);
+
+        tab.BodyMode = BodyMode.GraphQL;
+        tab.Body = "query { items { id } }";
+        tab.GraphQLVariables = """{"first":10}""";
+        tab.Auth.Kind = AuthKind.OAuth2;
+        tab.Auth.Grant = OAuthGrant.ClientCredentials;
+        tab.Auth.TokenUrl = "https://login.example.com/token";
+        tab.Auth.ClientId = "app";
+        tab.Auth.ClientSecret = "shh";
+        await client.DisposeAsync();
+
+        var reopened = Assert.Single((await ClientAsync()).Tabs);
+        Assert.Equal((BodyMode.GraphQL, """{"first":10}"""), (reopened.BodyMode, reopened.GraphQLVariables));
+        Assert.Equal((AuthKind.OAuth2, OAuthGrant.ClientCredentials, "app", "shh"), (reopened.Auth.Kind, reopened.Auth.Grant, reopened.Auth.ClientId, reopened.Auth.ClientSecret));
+        Assert.Equal("https://login.example.com/token", reopened.Auth.TokenUrl);
+    }
+
+    /// <summary>Answers every request on the loopback interface with the same JSON, and keeps each request's head.</summary>
+    private sealed class JsonServer : IAsyncDisposable
+    {
+        private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+        private readonly CancellationTokenSource _stop = new();
+        private readonly Task _loop;
+        private readonly string _body;
+
+        public JsonServer(string body)
+        {
+            _body = body;
+            _listener.Start();
+            _loop = ServeAsync();
+        }
+
+        public System.Collections.Concurrent.ConcurrentQueue<string> Requests { get; } = new();
+        public string Address => "http://127.0.0.1:" + ((IPEndPoint)_listener.LocalEndpoint).Port;
+
+        private async Task ServeAsync()
+        {
+            while (!_stop.IsCancellationRequested)
+            {
+                TcpClient client;
+                try { client = await _listener.AcceptTcpClientAsync(_stop.Token); }
+                catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException) { return; }
+                using (client)
+                {
+                    var stream = client.GetStream();
+                    var head = new StringBuilder();
+                    var buffer = new byte[8192];
+                    while (!head.ToString().Contains("\r\n\r\n", StringComparison.Ordinal))
+                    {
+                        var read = await stream.ReadAsync(buffer);
+                        if (read == 0) break;
+                        head.Append(Encoding.ASCII.GetString(buffer, 0, read));
+                    }
+                    Requests.Enqueue(head.ToString());
+                    var response = $"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {Encoding.UTF8.GetByteCount(_body)}\r\nConnection: close\r\n\r\n{_body}";
+                    await stream.WriteAsync(Encoding.UTF8.GetBytes(response));
+                }
+            }
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await _stop.CancelAsync();
+            _listener.Stop();
+            try { await _loop; }
+            catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException or IOException) { }
+            _stop.Dispose();
+        }
     }
 
     private static async Task WaitForAsync(Func<bool> condition)

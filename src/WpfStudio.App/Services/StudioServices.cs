@@ -5,7 +5,6 @@ using Microsoft.Extensions.Options;
 using WpfStudio.Api.Storage;
 using WpfStudio.App.Features.Agents;
 using WpfStudio.App.Features.Api;
-using WpfStudio.App.Features.ColtonGpt;
 using WpfStudio.App.Features.DevOps;
 using WpfStudio.App.Features.Designer;
 using WpfStudio.App.Features.Git;
@@ -41,7 +40,7 @@ public static class StudioServices
     private static string DataDirectory(IServiceProvider services) => services.GetRequiredService<IOptions<StudioPaths>>().Value.DataDirectory;
 
     public static IServiceCollection AddWpfStudio(this IServiceCollection services, IUiDispatcher dispatcher) => services
-        .AddStudioCore(dispatcher).AddNetwork().AddWorkspaceServices().AddCodeAssist().AddDesigner().AddDebugging().AddTerminal().AddDatabaseFeature().AddGit().AddDevOps().AddPackages().AddAssistant().AddApiClient().AddProfiling().AddAgents().AddUpdates().AddShell();
+        .AddStudioCore(dispatcher).AddNetwork().AddWorkspaceServices().AddCodeAssist().AddDesigner().AddDebugging().AddTerminal().AddDatabaseFeature().AddGit().AddDevOps().AddPackages().AddApiClient().AddProfiling().AddAgents().AddUpdates().AddShell();
 
     public static IServiceCollection AddStudioCore(this IServiceCollection services, IUiDispatcher dispatcher)
     {
@@ -151,16 +150,8 @@ public static class StudioServices
 
     private const string DevOpsClientName = "devops";
 
-    public static IServiceCollection AddPackages(this IServiceCollection services) => services.AddSingleton<INuGetPackageService, NuGetPackageService>();
-
-    public static IServiceCollection AddAssistant(this IServiceCollection services)
-    {
-        services.AddSingleton(sp => new AssistantSettingsStore(DataDirectory(sp)));
-        services.AddHttpClient<OpenRouterClient>(client => client.Timeout = TimeSpan.FromMinutes(5)).ConfigurePrimaryHttpMessageHandler(ProxiedHandler);
-        services.AddSingleton<AssistantSettingsViewModel>();
-        services.AddSingleton<AssistantViewModel>();
-        return services;
-    }
+    public static IServiceCollection AddPackages(this IServiceCollection services) =>
+        services.AddSingleton<INuGetPackageService>(sp => new NuGetPackageService(new WpfStudio.Core.Packages.PackageSettingsStore(DataDirectory(sp))));
 
     /// <summary>
     /// Help > Check for updates: GitHub's release feed through the proxy in Settings › Network, and the downloads staged
@@ -204,9 +195,20 @@ public static class StudioServices
         services.AddSingleton<IMcpToolProvider, StudioToolProvider>();
         services.AddSingleton<IMcpToolProvider, TracingToolProvider>();
         services.AddSingleton<IMcpToolProvider, MemoryToolProvider>();
+        // Building, testing, code, the editor and the debugger: one host carries their calls to the shell.
+        services.AddSingleton<IdeMcpHost>();
+        services.AddSingleton<IMcpToolProvider>(sp => new BuildToolProvider(sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
+        services.AddSingleton<IMcpToolProvider>(sp => new ProblemsToolProvider(sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
+        services.AddSingleton<IMcpToolProvider>(sp => new TestsToolProvider(sp.GetRequiredService<IdeMcpHost>()));
+        services.AddSingleton<IMcpToolProvider>(sp => new CodeToolProvider(sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
+        services.AddSingleton<IMcpToolProvider>(sp => new EditorToolProvider(sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
+        services.AddSingleton<IMcpToolProvider>(sp => new DebugToolProvider(sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<McpServerController>();
         services.AddSingleton<McpSettingsViewModel>();
         services.AddSingleton<AgentServices>();
+        services.AddSingleton(sp => new WpfStudio.Core.Agents.AgentSettingsStore(DataDirectory(sp)));
+        services.AddSingleton<IAgentProcessStarter, ConPtyAgentStarter>();
+        services.AddSingleton<CodingAgentsViewModel>();
         return services;
     }
 

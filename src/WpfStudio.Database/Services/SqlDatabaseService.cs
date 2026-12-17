@@ -248,4 +248,52 @@ public sealed class SqlDatabaseService : IDatabaseService
         };
         return value.Length > maximumCharacters ? (value[..maximumCharacters], true) : (value, false);
     }
+
+    /// <summary>How long <c>SqlLocalDB info</c> may take; it only reads the instance list, so longer means it is stuck.</summary>
+    private static readonly TimeSpan LocalDbInfoTimeout = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Runs <c>SqlLocalDB info</c>, which lists this user's LocalDB instances without starting any. The tool is looked for
+    /// where SQL Server installs it, then on PATH; when it is missing, fails or does not answer in time the list is empty.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> GetLocalDbInstancesAsync(CancellationToken cancellationToken)
+    {
+        var start = new ProcessStartInfo(FindSqlLocalDb()) { CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        start.ArgumentList.Add("info");
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(LocalDbInfoTimeout);
+        try
+        {
+            using var process = Process.Start(start);
+            if (process is null) return [];
+            using var kill = deadline.Token.Register(() => { try { if (!process.HasExited) process.Kill(true); } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { } });
+            var output = process.StandardOutput.ReadToEndAsync(deadline.Token);
+            var error = process.StandardError.ReadToEndAsync(deadline.Token);
+            await process.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
+            string text = await output.ConfigureAwait(false); await error.ConfigureAwait(false);
+            return process.ExitCode == 0 ? WpfStudio.Core.Inputs.SqlServerChoices.ParseLocalDbInfo(text) : [];
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return []; }
+        catch (System.ComponentModel.Win32Exception) { return []; }
+        catch (InvalidOperationException) { return []; }
+    }
+
+    private static string FindSqlLocalDb()
+    {
+        try
+        {
+            string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Microsoft SQL Server");
+            if (Directory.Exists(root))
+            {
+                // The newest version's tool first: each installed version keeps its own folder, named by its version number.
+                foreach (string version in Directory.GetDirectories(root).OrderByDescending(path => int.TryParse(Path.GetFileName(path), out int number) ? number : -1))
+                {
+                    string tool = Path.Combine(version, "Tools", "Binn", "SqlLocalDB.exe");
+                    if (File.Exists(tool)) return tool;
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+        return "SqlLocalDB.exe";
+    }
 }

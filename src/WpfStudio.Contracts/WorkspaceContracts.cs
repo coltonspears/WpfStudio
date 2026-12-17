@@ -1,8 +1,20 @@
 namespace WpfStudio.Contracts;
 
-/// <summary><paramref name="UseCache"/> starts from the project model saved by the last full load; call RefreshAsync afterwards.</summary>
-public sealed record LoadWorkspaceRequest(string Path, string Configuration = "Debug", string? TargetFramework = null, bool UseCache = false);
-public sealed record WorkspaceSnapshot(string Path, string SdkVersion, IReadOnlyList<WorkspaceProject> Projects, IReadOnlyList<WorkspaceIssue> Issues, IReadOnlyList<string>? Configurations = null, bool Cached = false);
+/// <summary>
+/// <paramref name="UseCache"/> starts from the project model saved by the last full load; call RefreshAsync afterwards.
+/// <paramref name="Projects"/> are the project files of a solution to load, each with the projects it references; the rest of the
+/// solution is neither evaluated nor opened. Null loads everything <paramref name="Path"/> names, which for a solution filter
+/// (.slnf) is what the filter lists.
+/// </summary>
+public sealed record LoadWorkspaceRequest(string Path, string Configuration = "Debug", string? TargetFramework = null, bool UseCache = false,
+    IReadOnlyList<string>? Projects = null);
+/// <summary>
+/// <paramref name="SolutionPath"/> is the solution file behind <paramref name="Path"/>: that file itself, or the solution a solution
+/// filter points at; null for a project opened on its own. <paramref name="SolutionProjects"/> are all the project files that solution
+/// lists, loaded or not, so that the ones left out can still be shown and loaded.
+/// </summary>
+public sealed record WorkspaceSnapshot(string Path, string SdkVersion, IReadOnlyList<WorkspaceProject> Projects, IReadOnlyList<WorkspaceIssue> Issues, IReadOnlyList<string>? Configurations = null, bool Cached = false,
+    string? SolutionPath = null, IReadOnlyList<string>? SolutionProjects = null);
 /// <summary>
 /// <paramref name="IsSdkStyle"/> is false for a legacy project file, which only Visual Studio's MSBuild builds completely.
 /// <paramref name="TargetFrameworkMoniker"/> is the evaluated framework identity, such as <c>.NETFramework,Version=v4.8</c>;
@@ -33,6 +45,52 @@ public sealed record QuickInfoSection(string Kind, IReadOnlyList<QuickInfoRun> R
 /// <summary>What hovering a C# symbol shows: its signature, documentation and related notes. <paramref name="Tags"/> name its kind and accessibility.</summary>
 public sealed record QuickInfoResult(long Version, int Start, int Length, IReadOnlyList<string> Tags, IReadOnlyList<QuickInfoSection> Sections);
 public sealed record XamlCodeAction(string Title, DocumentEdits Edit, IReadOnlyList<DocumentEdits>? AdditionalEdits = null);
+/// <summary>
+/// Where a XAML refactoring is asked for: the document, the caret in <see cref="XamlCompletionRequest.Position"/>, and the selection.
+/// <paramref name="Kind"/> and <paramref name="Choices"/> are set when the refactoring is computed, from the offer and its form.
+/// </summary>
+public sealed record XamlRefactoringRequest(XamlCompletionRequest Document, int SelectionStart = 0, int SelectionLength = 0, string Kind = "",
+    XamlRefactoringChoices? Choices = null);
+/// <summary>
+/// A XAML refactoring that applies at the caret. <paramref name="Kind"/> names it (see <c>XamlRefactoringKinds</c>); <paramref name="Form"/>
+/// holds what its form needs and is null for one that needs no choices.
+/// </summary>
+public sealed record XamlRefactoringOffer(string Kind, string Title, XamlRefactoringForm? Form = null);
+/// <summary>
+/// What a refactoring's form offers. <paramref name="Targets"/> are the dictionaries a resource or style can go to; <paramref name="Setters"/>
+/// the attributes a style can take; <paramref name="Siblings"/> each same-type sibling's attributes, written <c>Name=Value</c>;
+/// <paramref name="Choices"/> the values a dropdown offers, such as the containers to wrap in; <paramref name="BasedOn"/> the element's own
+/// Style, which a new style is based on; <paramref name="TypeName"/> the view model a d:DataContext names.
+/// </summary>
+public sealed record XamlRefactoringForm(string? SuggestedKey = null, IReadOnlyList<XamlResourceTarget>? Targets = null,
+    IReadOnlyList<XamlStyleSetterChoice>? Setters = null, string? TargetType = null, IReadOnlyList<IReadOnlyList<string>>? Siblings = null,
+    IReadOnlyList<string>? Choices = null, string? Mode = null, string? UpdateSourceTrigger = null, string? FallbackValue = null,
+    string? TypeName = null, string? AssemblyName = null, string? BasedOn = null);
+/// <summary>
+/// A dictionary a resource can be written to. <paramref name="Keys"/> are the keys it already holds (an implicit style as
+/// <c>{x:Type Name}</c>); <paramref name="OtherUses"/> how many other identical values in this file it can replace; when
+/// <paramref name="DynamicOnlyReason"/> is set, a StaticResource would be read before the resource exists.
+/// </summary>
+public sealed record XamlResourceTarget(string Id, string Label, IReadOnlyList<string> Keys, int OtherUses = 0, string? DynamicOnlyReason = null);
+/// <summary>An attribute a style can take as a setter, ticked or not to start with; <paramref name="Reason"/> says why it starts unticked.</summary>
+public sealed record XamlStyleSetterChoice(string Property, string Value, bool Selected, string? Reason = null);
+/// <summary>What the user chose in a refactoring's form. Unused fields stay at their defaults.</summary>
+public sealed record XamlRefactoringChoices(string? Key = null, string? Target = null, bool Dynamic = false, bool ReplaceAll = false,
+    IReadOnlyList<string>? Properties = null, bool ApplyToSiblings = false, string? Container = null, string? Mode = null,
+    string? UpdateSourceTrigger = null, string? FallbackValue = null);
+/// <summary>
+/// The edits of a computed refactoring for the change review, or <paramref name="Error"/> saying why there are none.
+/// <paramref name="Open"/> is where to go afterwards, such as a generated member.
+/// </summary>
+public sealed record XamlRefactoringResult(WorkspaceEditResult? Edit, string? Error = null, SourceLocation? Open = null);
+/// <summary>The names of the XAML refactorings, as <see cref="XamlRefactoringOffer.Kind"/> and <see cref="XamlRefactoringRequest.Kind"/> carry them.</summary>
+public static class XamlRefactoringKinds
+{
+    public const string ExtractResource = "ExtractResource", ExtractStyle = "ExtractStyle", Wrap = "Wrap", RemoveWrapper = "RemoveWrapper",
+        CreateProperty = "CreateProperty", CreateCommand = "CreateCommand", ToPropertyElement = "ToPropertyElement", ToAttribute = "ToAttribute",
+        StackPanelToGrid = "StackPanelToGrid", GridToStackPanel = "GridToStackPanel", ExpandElement = "ExpandElement", CollapseElement = "CollapseElement",
+        AddDesignDataContext = "AddDesignDataContext", BindingOptions = "BindingOptions";
+}
 public sealed record DocumentPositionRequest(string Path, int Position, long Version);
 public sealed record DocumentRequest(string Path, long Version);
 public sealed record WorkspaceDiagnostic(string Id, string Message, string Severity, string? Path, int Line, int Column, int Start, int Length,
@@ -52,9 +110,10 @@ public sealed record SyntaxRequest(string Path, string Text, int Start = 0, int 
 public sealed record SourceRange(int Start, int Length);
 /// <summary>
 /// A declaration in one file: <paramref name="Name"/> with its parameters, <paramref name="Type"/> what it returns or holds. <paramref name="Start"/>
-/// and <paramref name="End"/> are the whole declaration; line and column are those of its name.
+/// and <paramref name="End"/> are the whole declaration; line and column are those of its name. <paramref name="Namespace"/> is the
+/// namespace it is declared in, which tells apart two types of one name in one file.
 /// </summary>
-public sealed record OutlineEntry(string Name, string Kind, string? Type, string? Container, int Start, int End, int Line, int Column);
+public sealed record OutlineEntry(string Name, string Kind, string? Type, string? Container, int Start, int End, int Line, int Column, string? Namespace = null);
 /// <summary>What can be made of the expression before the dot. Accepting one replaces everything from <paramref name="Start"/>, where that expression begins, up to the caret.</summary>
 public sealed record PostfixTemplates(int Start, IReadOnlyList<PostfixTemplate> Items);
 /// <summary><paramref name="Body"/> is a snippet body with the expression already in it; <paramref name="Example"/> says what it makes.</summary>
@@ -80,6 +139,12 @@ public sealed record SignatureHelpResult(long Version, int ActiveParameter, IRea
 /// guess. <paramref name="Resolved"/> is false when the name at the position did not resolve to a symbol at all.
 /// </summary>
 public sealed record DefinitionResult(IReadOnlyList<SourceLocation> Locations, string? Status = null, bool Resolved = true);
+/// <summary>
+/// A member of a type that the type's own file does not declare: one in another part of a partial type, or one inherited from a base
+/// type with source. <paramref name="Origin"/> says which, such as <c>MainViewModel.Commands.cs</c> or <c>ViewModelBase</c>.
+/// </summary>
+public sealed record TypeMemberEntry(string Name, string Kind, string? Type, string Origin, bool Inherited, SourceLocation Location);
+public sealed record TypeMembersResult(long Version, IReadOnlyList<TypeMemberEntry> Members);
 public sealed record SymbolReferenceRequest(string Path, int Position, long Version, string? Text = null,
     string? ProjectPath = null, IReadOnlyList<XamlDocumentOverlay>? XamlOverlays = null);
 public sealed record SymbolReferenceResult(IReadOnlyList<SourceLocation> Locations, IReadOnlyList<string> Warnings, bool SymbolFound = true);
@@ -115,8 +180,14 @@ public sealed record CodeLensResult(long Version, IReadOnlyList<CodeLensEntry> E
 /// </summary>
 public sealed record TestMethodEntry(string ProjectPath, string ClassName, string Method, string Path, int Line, int Column, int StartLine, int EndLine);
 public sealed record EditorDecorationsResult(long Version, IReadOnlyList<SemanticSpan> Spans, IReadOnlyList<InlayHint> Hints);
+/// <summary>
+/// <paramref name="ApiChanges"/> are the declarations other projects can use that the edit renames, removes or changes, by project:
+/// uses of them in projects that are not loaded are not edited with it.
+/// </summary>
 public sealed record WorkspaceEditResult(IReadOnlyList<DocumentEdits> Documents, IReadOnlyList<string> Warnings,
-    XamlNameProjectionPlan? NameProjection = null);
+    XamlNameProjectionPlan? NameProjection = null, IReadOnlyList<ApiChange>? ApiChanges = null);
+/// <summary>Declarations of <paramref name="ProjectPath"/> that other projects can use and that an edit renames, removes or changes, as C# shows them.</summary>
+public sealed record ApiChange(string ProjectPath, IReadOnlyList<string> Symbols);
 
 /// <summary>All offsets are zero-based UTF-16; source lines and columns are one-based.</summary>
 public interface IWorkspaceRpc
@@ -137,11 +208,20 @@ public interface IWorkspaceRpc
         => Task.FromResult(new XamlNameProjectionResult(false, "This language worker does not support live XAML name projection."));
     Task<XamlAnalysisResult> AnalyzeXamlAsync(XamlDocumentRequest request, CancellationToken cancellationToken);
     Task<XamlProjectAnalysisResult> AnalyzeXamlProjectAsync(XamlProjectAnalysisRequest request, CancellationToken cancellationToken);
+    /// <summary>Finds unused resources, names and aliases, and StaticResource uses that fail at run time, across the solution.</summary>
+    Task<XamlCleanupResult> AnalyzeXamlCleanupAsync(XamlCleanupRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new XamlCleanupResult(request.Generation, false, [], 0, 0, 0, Status: "This language worker does not support XAML cleanup analysis."));
     Task<RefreshDiskDocumentsResult> RefreshDiskDocumentsAsync(RefreshDiskDocumentsRequest request, CancellationToken cancellationToken);
     Task<XamlCompletionResult> GetXamlCompletionsAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
     Task<IReadOnlyList<SourceLocation>> GetXamlDefinitionAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
     Task<XamlHoverInfo?> GetXamlHoverAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
     Task<IReadOnlyList<XamlCodeAction>> GetXamlCodeActionsAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
+    /// <summary>The XAML refactorings that apply at the caret or selection: extract to resource or style, wrap, convert and the like.</summary>
+    Task<IReadOnlyList<XamlRefactoringOffer>> GetXamlRefactoringsAsync(XamlRefactoringRequest request, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<XamlRefactoringOffer>>([]);
+    /// <summary>Computes the refactoring named by the request's kind with the user's choices. It changes no file.</summary>
+    Task<XamlRefactoringResult> ApplyXamlRefactoringAsync(XamlRefactoringRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new XamlRefactoringResult(null, "This language worker cannot refactor XAML. Restart the workspace."));
     Task CloseDocumentAsync(string path, CancellationToken cancellationToken);
     Task<CompletionResult> GetCompletionsAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
     Task<TextEdit?> GetCompletionEditAsync(CompletionEditRequest request, CancellationToken cancellationToken);
@@ -151,13 +231,26 @@ public interface IWorkspaceRpc
     Task<IReadOnlyList<SourceLocation>> GetDefinitionAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
     /// <summary>As <see cref="GetDefinitionAsync"/>, and says why when there is nowhere to go.</summary>
     Task<DefinitionResult> FindDefinitionAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
+    /// <summary>The members of the type declared at the position that are declared in other files: other parts of it, and its source base types.</summary>
+    Task<TypeMembersResult> GetTypeMembersAsync(DocumentPositionRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new TypeMembersResult(request.Version, []));
     Task<IReadOnlyList<SourceLocation>> FindReferencesAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
     /// <summary>Implementations of an interface or abstract member, overrides of a virtual member, or types derived from the type at the position.</summary>
     Task<IReadOnlyList<SourceLocation>> FindImplementationsAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
+    /// <summary>The calls to a method, property, constructor, event or indexer, including calls through the interface members and base members it implements or overrides.</summary>
+    Task<CallHierarchyResult> FindCallersAsync(CallHierarchyRequest request, CancellationToken cancellationToken);
+    /// <summary>The methods, constructors, properties and events the body of a member calls.</summary>
+    Task<CallHierarchyResult> FindCallsFromAsync(CallHierarchyRequest request, CancellationToken cancellationToken);
     Task<IReadOnlyList<SymbolSearchResult>> SearchSymbolsAsync(SymbolSearchRequest request, CancellationToken cancellationToken);
     Task<SymbolReferenceResult> FindSymbolReferencesAsync(SymbolReferenceRequest request, CancellationToken cancellationToken);
     Task<WorkspaceEditResult> FormatDocumentAsync(DocumentRequest request, CancellationToken cancellationToken);
     Task<WorkspaceEditResult> FormatXamlAsync(XamlFormattingRequest request, CancellationToken cancellationToken);
+    /// <summary>Formats, sorts and removes usings, and applies configured code style to one C# document; computes the edits only.</summary>
+    Task<WorkspaceEditResult> CleanupDocumentAsync(CodeCleanupRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new WorkspaceEditResult([], ["This language worker does not support code cleanup. Restart WpfStudio."]));
+    /// <summary>As <see cref="CleanupDocumentAsync"/> for every C# file of a project or the solution.</summary>
+    Task<WorkspaceEditResult> CleanupScopeAsync(CodeCleanupScopeRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new WorkspaceEditResult([], ["This language worker does not support code cleanup. Restart WpfStudio."]));
     Task<WorkspaceEditResult> RenameAsync(RenameRequest request, CancellationToken cancellationToken);
     Task<WorkspaceEditResult> RefactorAsync(RefactorRequest request, CancellationToken cancellationToken);
     /// <summary>Semantic colouring and inline parameter-name and type hints for a synchronized C# document.</summary>
@@ -179,9 +272,24 @@ public interface IWorkspaceRpc
 }
 
 public enum BuildOperation { Restore, Build, Rebuild, Clean, Run, Test }
-/// <summary><paramref name="SolutionPath"/> is the solution a project is built from; Visual Studio's MSBuild receives its folder as SolutionDir, as Visual Studio passes it.</summary>
+/// <summary>
+/// <paramref name="SolutionPath"/> is the solution a project is built from; Visual Studio's MSBuild receives its folder as SolutionDir, as Visual Studio passes it.
+/// <paramref name="NoDependencies"/> leaves the projects a project references alone: they are not built, cleaned or restored with it.
+/// <paramref name="Projects"/> are the project files of the solution at <paramref name="Path"/> to work on, for a solution only part of which is loaded; null is all of them.
+/// <paramref name="NoBuild"/> makes Run start what the last build produced.
+/// </summary>
 public sealed record BuildRequest(string Path, BuildOperation Operation = BuildOperation.Build, string Configuration = "Debug", string? TargetFramework = null, string? LaunchProfile = null, string? Arguments = null, bool XamlDebuggingInformation = false,
-    string? SolutionPath = null);
+    string? SolutionPath = null, bool NoDependencies = false, IReadOnlyList<string>? Projects = null, bool NoBuild = false);
+/// <summary>What Run and Debug build before they start the startup project.</summary>
+public enum BuildBeforeRun
+{
+    /// <summary>The startup project and the projects it references, as a build of the project does.</summary>
+    StartupProjectAndReferences,
+    /// <summary>The startup project alone: its references are used as they were last built.</summary>
+    StartupProjectOnly,
+    /// <summary>Nothing: the program the last build produced is started.</summary>
+    Nothing
+}
 public sealed record BuildOutputEvent(string Text, bool IsError = false, WorkspaceDiagnostic? Diagnostic = null);
 public sealed record BuildResult(int ExitCode, bool Cancelled, IReadOnlyList<WorkspaceDiagnostic> Diagnostics);
 public sealed record LaunchProfile(string Name, string? CommandName, string? CommandLineArgs, string? WorkingDirectory, IReadOnlyDictionary<string, string> EnvironmentVariables, string? ExecutablePath = null);

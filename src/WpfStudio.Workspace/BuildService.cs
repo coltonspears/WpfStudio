@@ -54,10 +54,31 @@ public sealed partial class BuildService
         if (request.Operation == BuildOperation.Run && !path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Choose an executable startup project before running.", nameof(request));
         request = request with { Path = path };
-        var directory = Path.GetDirectoryName(path)!;
+        var part = await Task.Run(() => SolutionPart.Of(request), cancellationToken).ConfigureAwait(false);
+        // MSBuild finds global.json and the SDK from where it runs, so part of a solution is built from the solution's folder too.
+        var directory = Path.GetDirectoryName(part?.SolutionPath ?? path)!;
         var output = new BuildOutput(progress, directory);
-        if (request.Operation == BuildOperation.Test || !await Task.Run(() => ProjectDiscovery.RequiresFrameworkMSBuild(path), cancellationToken).ConfigureAwait(false))
-            return await RunProcessAsync(ProcessRunner.DotNet(directory, CreateArguments(request).ToArray()), output, cancellationToken).ConfigureAwait(false);
+        if (part is { Projects.Count: 0 })
+        {
+            output.Info($"{Path.GetFileName(path)} names no project of {Path.GetFileName(part.SolutionPath)}, so there is nothing to {request.Operation.ToString().ToLowerInvariant()}.");
+            return new BuildResult(0, false, []);
+        }
+        // MSBuild takes a solution filter in place of a solution and works on the projects it lists and what they reference.
+        var filter = part is { Whole: false } ? ProjectDiscovery.WriteTemporarySolutionFilter(part.SolutionPath, part.Projects) : null;
+        try
+        {
+            if (part is not null) request = request with { Path = path = filter ?? part.SolutionPath, Projects = null };
+            return await RunAsync(request, path, directory, output, cancellationToken).ConfigureAwait(false);
+        }
+        finally { if (filter is not null) ProjectDiscovery.DeleteTemporary(filter); }
+    }
+
+    private async Task<BuildResult> RunAsync(BuildRequest request, string path, string directory, BuildOutput output, CancellationToken cancellationToken)
+    {
+        var legacy = request.Operation != BuildOperation.Test && await Task.Run(() => ProjectDiscovery.RequiresFrameworkMSBuild(path), cancellationToken).ConfigureAwait(false);
+        if (request is { Operation: BuildOperation.Run, NoBuild: true })
+            return await RunLastBuildAsync(request, legacy ? await FindFrameworkMSBuildAsync(cancellationToken).ConfigureAwait(false) : null, output, cancellationToken).ConfigureAwait(false);
+        if (!legacy) return await RunProcessAsync(ProcessRunner.DotNet(directory, CreateArguments(request).ToArray()), output, cancellationToken).ConfigureAwait(false);
         // Legacy project files import WPF markup compilation and other .NET Framework targets that only Visual Studio's MSBuild includes.
         var build = request.Operation == BuildOperation.Run ? request with { Operation = BuildOperation.Build } : request;
         ProcessStartInfo start;
@@ -80,6 +101,41 @@ public sealed partial class BuildService
             msbuild is null ? null : request.SolutionPath, msbuild, cancellationToken).ConfigureAwait(false);
         output.Info("Starting " + launch.Program);
         return await RunProcessAsync(CreateLaunchStartInfo(launch, request.Arguments), output, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Starts the program the last build left, without building. `dotnet run --no-build` does the same but fails with an
+    /// unhandled exception when there is no program yet; this says what is missing and what to do about it.
+    /// </summary>
+    private static async Task<BuildResult> RunLastBuildAsync(BuildRequest request, string? msbuild, BuildOutput output, CancellationToken cancellationToken)
+    {
+        ResolvedLaunch launch;
+        try
+        {
+            launch = await ResolveLaunchAsync(request.Path, request.Configuration, request.TargetFramework, request.LaunchProfile,
+                msbuild is null ? null : request.SolutionPath, msbuild, cancellationToken).ConfigureAwait(false);
+        }
+        catch (FileNotFoundException exception) when (exception.FileName is { Length: > 0 } program)
+        {
+            throw new FileNotFoundException(ProjectBuilds.NoBuildToRun(request.Path, request.Configuration, program), program, exception);
+        }
+        output.Info("Starting the last build of " + launch.Program);
+        return await RunProcessAsync(CreateLaunchStartInfo(launch, request.Arguments), output, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The projects of a solution a request is for, when it names a solution filter or asks for some of a solution's projects.
+    /// <paramref name="Whole"/> says that they turned out to be all of the solution, which then is built as it is.
+    /// </summary>
+    private sealed record SolutionPart(string SolutionPath, IReadOnlyList<SolutionProject> Projects, bool Whole)
+    {
+        public static SolutionPart? Of(BuildRequest request)
+        {
+            if (request.Path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || (request.Projects is null && !ProjectDiscovery.IsSolutionFilter(request.Path))) return null;
+            var layout = ProjectDiscovery.ReadLayout(request.Path);
+            var roots = ProjectDiscovery.RootsOf(layout, request.Projects).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return new(layout.SolutionPath!, layout.Projects.Where(project => roots.Contains(project.Path)).ToArray(), roots.Count == layout.Projects.Count);
+        }
     }
 
     private static async Task<BuildResult> RunProcessAsync(ProcessStartInfo start, BuildOutput output, CancellationToken cancellationToken)
@@ -228,6 +284,9 @@ public sealed partial class BuildService
             else args.AddRange(["--framework", request.TargetFramework]);
         }
         if (request.XamlDebuggingInformation) args.Add("-p:XamlDebuggingInformation=true");
+        // Each command has its own way to leave referenced projects alone: `clean` has no switch for it, and `run` builds
+        // them anyway when given the switch that `build` takes. `test` is not asked to, because it has to build what it runs.
+        if (request.NoDependencies && NoDependenciesArgument(request.Operation) is { } alone) args.Add(alone);
         if (request.Operation == BuildOperation.Run)
         {
             if (!string.IsNullOrWhiteSpace(request.LaunchProfile)) args.AddRange(["--launch-profile", request.LaunchProfile]);
@@ -236,6 +295,14 @@ public sealed partial class BuildService
         else args.Add("--nologo");
         return args;
     }
+
+    private static string? NoDependenciesArgument(BuildOperation operation) => operation switch
+    {
+        BuildOperation.Build or BuildOperation.Rebuild or BuildOperation.Restore => "--no-dependencies",
+        BuildOperation.Clean => "-p:BuildProjectReferences=false",
+        BuildOperation.Run => "-property:BuildProjectReferences=false",
+        _ => null
+    };
 
     /// <summary>Visual Studio MSBuild arguments for a legacy project file, or a solution that contains one. Restore includes packages.config.</summary>
     public static IReadOnlyList<string> CreateFrameworkMSBuildArguments(BuildRequest request)
@@ -253,6 +320,8 @@ public sealed partial class BuildService
         args.Add($"-p:Configuration={request.Configuration}");
         if (!string.IsNullOrWhiteSpace(request.TargetFramework)) args.Add($"-p:TargetFramework={request.TargetFramework}");
         if (request.XamlDebuggingInformation) args.Add("-p:XamlDebuggingInformation=true");
+        // Restore walks project references by a property of its own.
+        if (request.NoDependencies) args.Add(request.Operation == BuildOperation.Restore ? "-p:RestoreRecursive=false" : "-p:BuildProjectReferences=false");
         // Projects use SolutionDir for packages.config restore, $(SolutionDir) imports and output paths.
         if (ProjectDiscovery.SolutionDirArgument(request.Path, request.SolutionPath) is { } solutionDir) args.Add(solutionDir);
         return args;

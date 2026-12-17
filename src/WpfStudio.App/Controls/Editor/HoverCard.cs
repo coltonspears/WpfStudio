@@ -1,14 +1,22 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Automation;
+using System.Windows.Data;
+using System.Windows.Media;
 using ICSharpCode.AvalonEdit;
+using WpfStudio.App.Services;
 using WpfStudio.Contracts;
+using WpfStudio.Runtime.Debugging;
 
 namespace WpfStudio.App.Controls.Editor;
 
-internal sealed record HoverParts(QuickInfoResult? QuickInfo, string? DataTip, string? Xaml, IReadOnlyList<WorkspaceDiagnostic> Diagnostics)
+/// <param name="DataTipValue">The debugger's value as a row that opens like a watch; shown in place of <paramref name="DataTip"/>.</param>
+/// <param name="AddWatch">Adds the data tip's expression to the watches.</param>
+internal sealed record HoverParts(QuickInfoResult? QuickInfo, string? DataTip, string? Xaml, IReadOnlyList<WorkspaceDiagnostic> Diagnostics,
+    DebugVariableViewModel? DataTipValue = null, Func<string, Task>? AddWatch = null)
 {
-    public bool IsEmpty => QuickInfo is null && string.IsNullOrWhiteSpace(DataTip) && string.IsNullOrWhiteSpace(Xaml) && Diagnostics.Count == 0;
+    public bool IsEmpty => QuickInfo is null && DataTipValue is null && string.IsNullOrWhiteSpace(DataTip) && string.IsNullOrWhiteSpace(Xaml) && Diagnostics.Count == 0;
 }
 
 /// <summary>
@@ -23,7 +31,13 @@ internal sealed class HoverCard(TextEditor editor)
         var card = new StackPanel { MaxWidth = 640 };
         void Separate() { if (card.Children.Count > 0) card.Children.Add(new Border { Height = 1, Margin = new Thickness(-10, 8, -10, 8) }.WithResource(Border.BackgroundProperty, "BorderBrush")); }
         if (parts.QuickInfo is { } info) { AddQuickInfo(card, info); }
-        if (!string.IsNullOrWhiteSpace(parts.DataTip))
+        if (parts.DataTipValue is { } value)
+        {
+            Separate();
+            card.Children.Add(Caption("Value while paused"));
+            card.Children.Add(DataTip(value, parts.AddWatch));
+        }
+        else if (!string.IsNullOrWhiteSpace(parts.DataTip))
         {
             Separate();
             card.Children.Add(Caption("Value while paused"));
@@ -158,6 +172,55 @@ internal sealed class HoverCard(TextEditor editor)
         text.Inlines.Add(new Run(diagnostic.Message));
         row.Children.Add(text);
         return row;
+    }
+
+    /// <summary>
+    /// The value as a tree that opens like a watch, with buttons to watch the expression and copy the value. The rows are
+    /// the debugger's own, so an open member stays open when the card is rebuilt as slower parts arrive.
+    /// </summary>
+    private StackPanel DataTip(DebugVariableViewModel value, Func<string, Task>? addWatch)
+    {
+        var rowTemplate = new HierarchicalDataTemplate(typeof(DebugVariableViewModel)) { ItemsSource = new Binding(nameof(DebugVariableViewModel.Children)) };
+        var row = new FrameworkElementFactory(typeof(StackPanel));
+        row.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal);
+        row.AppendChild(Text(nameof(DebugVariableViewModel.Name), FontWeights.SemiBold, "TextBrush", new Thickness(0, 0, 8, 0)));
+        row.AppendChild(Text(nameof(DebugVariableViewModel.Value), FontWeights.Normal, "TextBrush", new Thickness(0)));
+        row.AppendChild(Text(nameof(DebugVariableViewModel.Type), FontWeights.Normal, "MutedBrush", new Thickness(8, 0, 0, 0)));
+        rowTemplate.VisualTree = row;
+        var itemStyle = new Style(typeof(TreeViewItem), editor.TryFindResource(typeof(TreeViewItem)) as Style);
+        itemStyle.Setters.Add(new Setter(TreeViewItem.IsExpandedProperty, new Binding(nameof(DebugVariableViewModel.IsExpanded)) { Mode = BindingMode.TwoWay }));
+        var tree = new TreeView
+        {
+            ItemsSource = new[] { value }, ItemTemplate = rowTemplate, ItemContainerStyle = itemStyle, MaxHeight = 320, BorderThickness = new Thickness(0),
+            Background = Brushes.Transparent, FontFamily = editor.FontFamily, FontSize = Math.Max(11, editor.FontSize - 0.5)
+        };
+        AutomationProperties.SetName(tree, "Value of " + value.Name);
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+        if (addWatch is not null) actions.Children.Add(ActionButton("Add to watch", "Watch this expression in the Debugger pane", () => addWatch(value.Name)));
+        actions.Children.Add(ActionButton("Copy value", "Copy the value as shown", () => { ClipboardService.Shared.TrySetText(value.Value); return Task.CompletedTask; }));
+        var panel = new StackPanel();
+        panel.Children.Add(tree);
+        panel.Children.Add(actions);
+        return panel;
+
+        static FrameworkElementFactory Text(string path, FontWeight weight, string brush, Thickness margin)
+        {
+            var text = new FrameworkElementFactory(typeof(TextBlock));
+            text.SetBinding(TextBlock.TextProperty, new Binding(path) { Mode = BindingMode.OneWay });
+            text.SetValue(TextBlock.FontWeightProperty, weight);
+            text.SetValue(FrameworkElement.MarginProperty, margin);
+            text.SetResourceReference(TextBlock.ForegroundProperty, brush);
+            return text;
+        }
+    }
+
+    private static Button ActionButton(string text, string toolTip, Func<Task> action)
+    {
+        var button = new Button { Content = text, ToolTip = toolTip, Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(8, 1, 8, 1) };
+        button.SetResourceReference(FrameworkElement.StyleProperty, "QuietButton");
+        AutomationProperties.SetName(button, text);
+        button.Click += (_, _) => action().Forget(); // Adding a watch goes through the shell, which reports its own failures.
+        return button;
     }
 
     private TextBlock Caption(string text) =>
