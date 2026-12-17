@@ -179,6 +179,38 @@ public sealed class LocalHistoryStoreTests
     }
 
     [Fact]
+    public async Task AShorterRetentionSaysWhatItWouldRemoveBeforeRemovingIt()
+    {
+        var setup = Create();
+        var store = setup.Store();
+        var kept = setup.File("Kept.cs");
+        await File.WriteAllTextAsync(kept, "now");
+        await store.AddAsync(kept, "twenty days ago", LocalHistoryReason.Saved);
+        await store.AddAsync(setup.File("Gone.cs"), "the last text of a deleted file", LocalHistoryReason.Deleted);
+        await store.AddAsync(setup.File("Old.cs"), "a file on disk with only old versions", LocalHistoryReason.Saved);
+        await File.WriteAllTextAsync(setup.File("Old.cs"), "on disk");
+        setup.Time.Advance(TimeSpan.FromDays(10));
+        await store.AddAsync(setup.File("Recent.cs"), "ten days ago, deleted since", LocalHistoryReason.Saved);
+        setup.Time.Advance(TimeSpan.FromDays(10));
+        await store.AddAsync(kept, "now", LocalHistoryReason.Saved);
+
+        var forecast = await store.ForecastPruneAsync(store.Limits with { RetentionDays = 7 });
+
+        Assert.Equal(new LocalHistoryPruneForecast(4, 4, 2), forecast);
+        Assert.Equal("Keeping history for 7 days removes 4 versions of 4 files now, including the only kept copies of 2 deleted files. This cannot be undone.",
+            LocalHistoryText.ShorterRetentionQuestion(7, forecast));
+        // Asking removes nothing; the current period removes nothing either.
+        Assert.Equal(5, (await setup.Store().ReadAsync()).Entries.Count);
+        Assert.Null(LocalHistoryText.ShorterRetentionQuestion(30, await store.ForecastPruneAsync(store.Limits)));
+        Assert.Equal("Keeping history for 14 days removes 3 versions of 3 files now, including the only kept copy of 1 deleted file. This cannot be undone.",
+            LocalHistoryText.ShorterRetentionQuestion(14, await store.ForecastPruneAsync(store.Limits with { RetentionDays = 14 })));
+
+        await store.SetRetentionDaysAsync(7);
+        Assert.Equal(4, (await store.PruneAsync()).EntriesRemoved);
+        Assert.Equal(["Kept.cs"], (await store.ReadAsync()).Entries.Select(e => e.Path));
+    }
+
+    [Fact]
     public async Task PruningKeepsTheNewestVersionsOfAFile()
     {
         var setup = Create();

@@ -41,6 +41,12 @@ public sealed record LocalHistorySnapshot(IReadOnlyList<LocalHistoryEntry> Entri
 /// <summary>What a pruning pass removed, and how many bytes of versions remain on disk.</summary>
 public sealed record LocalHistoryPruneResult(int EntriesRemoved, int ObjectsRemoved, long BytesKept);
 
+/// <summary>
+/// What a prune would remove: <paramref name="Versions"/> versions of <paramref name="Files"/> files, of which
+/// <paramref name="DeletedFiles"/> are gone from disk and would have no version left.
+/// </summary>
+public sealed record LocalHistoryPruneForecast(int Versions, int Files, int DeletedFiles);
+
 /// <summary>How much history is kept. Every limit is applied when pruning; the size limit of one file also when a version is offered.</summary>
 public sealed record LocalHistoryLimits
 {

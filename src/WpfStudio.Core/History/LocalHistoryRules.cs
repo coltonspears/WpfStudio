@@ -74,6 +74,16 @@ public static class LocalHistoryText
         _ => reason.ToString(),
     };
 
+    /// <summary>The question asked before a shorter retention period removes versions; null when it removes none.</summary>
+    public static string? ShorterRetentionQuestion(int days, LocalHistoryPruneForecast forecast)
+    {
+        if (forecast.Versions == 0) return null;
+        static string Count(int count, string one) => count == 1 ? $"1 {one}" : $"{count} {one}s";
+        var deleted = forecast.DeletedFiles == 0 ? ""
+            : $", including the only kept {(forecast.DeletedFiles == 1 ? "copy" : "copies")} of {Count(forecast.DeletedFiles, "deleted file")}";
+        return $"Keeping history for {days} days removes {Count(forecast.Versions, "version")} of {Count(forecast.Files, "file")} now{deleted}. This cannot be undone.";
+    }
+
     /// <summary>"+3 −1", or empty for a file's first version and for a version that changed no lines.</summary>
     public static string Lines(int? added, int? removed) =>
         (added ?? 0) + (removed ?? 0) == 0 ? "" : ((added > 0 ? $"+{added}" : "") + (removed > 0 ? (added > 0 ? " " : "") + $"−{removed}" : ""));

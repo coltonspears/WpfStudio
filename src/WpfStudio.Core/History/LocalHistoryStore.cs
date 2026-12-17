@@ -190,32 +190,33 @@ public sealed class LocalHistoryStore
         finally { _gate.Release(); }
     }
 
+    /// <summary>
+    /// What a prune under <paramref name="limits"/> would remove now, without removing anything: asked before the user
+    /// shortens the retention period. A file counts as deleted when it is no longer on disk and none of its versions would stay.
+    /// </summary>
+    public async Task<LocalHistoryPruneForecast> ForecastPruneAsync(LocalHistoryLimits limits, CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await RefreshCoreAsync(cancellationToken).ConfigureAwait(false);
+            var live = LiveEntries().ToList();
+            var (keep, _, _) = Plan(limits, live);
+            var keptFiles = live.Where(keep.Contains).Select(line => line.Path!).ToHashSet(PathComparer);
+            var removed = live.Where(line => !keep.Contains(line)).ToList();
+            var files = removed.Select(line => line.Path!).Distinct(PathComparer).ToList();
+            var deleted = await Task.Run(() => files.Count(file => !keptFiles.Contains(file) && (FullPath(file) is not { } full || !File.Exists(full))), cancellationToken).ConfigureAwait(false);
+            return new(removed.Count, files.Count, deleted);
+        }
+        finally { _gate.Release(); }
+    }
+
     private async Task<LocalHistoryPruneResult> PruneCoreAsync(CancellationToken cancellationToken)
     {
         var limits = Limits;
         var cutoff = _time.GetUtcNow() - TimeSpan.FromDays(limits.RetentionDays);
         var live = LiveEntries().ToList();
-        var keep = new HashSet<IndexLine>(ReferenceEqualityComparer.Instance);
-        foreach (var file in live.Where(line => line.Time >= cutoff).GroupBy(line => line.Path!, PathComparer))
-            foreach (var line in file.TakeLast(Math.Max(1, limits.MaxEntriesPerFile))) keep.Add(line);
-        // Oldest first until the distinct texts fit; a text shared by several versions counts once.
-        var sizes = new Dictionary<string, long>(StringComparer.Ordinal);
-        long SizeOf(string hash)
-        {
-            if (sizes.TryGetValue(hash, out var size)) return size;
-            try { size = new FileInfo(ObjectPath(hash)).Length; } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { size = 0; }
-            return sizes[hash] = size;
-        }
-        var kept = live.Where(keep.Contains).ToList();
-        var references = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var line in kept) references[line.Hash!] = references.GetValueOrDefault(line.Hash!) + 1;
-        var total = references.Keys.Sum(SizeOf);
-        foreach (var line in kept.OrderBy(line => line.Time))
-        {
-            if (total <= limits.MaxWorkspaceBytes) break;
-            keep.Remove(line);
-            if (--references[line.Hash!] == 0) { references.Remove(line.Hash!); total -= SizeOf(line.Hash!); }
-        }
+        var (keep, references, sizeOf) = Plan(limits, live);
         var labels = _lines.Where(line => line.Kind == IndexLine.LabelKind && line.Time >= cutoff).ToList();
         var removedEntries = live.Count - keep.Count;
         // Superseded lines, lines of entries removed here and expired labels all go; the rewrite is skipped when nothing would change.
@@ -242,7 +243,35 @@ public sealed class LocalHistoryStore
                 try { File.Delete(file); removedObjects++; }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             }
-        return new(removedEntries, removedObjects, references.Keys.Sum(SizeOf));
+        return new(removedEntries, removedObjects, references.Keys.Sum(sizeOf));
+    }
+
+    // Called with _gate held: the live versions a prune under these limits keeps, how many of them use each text, and the stored size of a text.
+    private (HashSet<IndexLine> Keep, Dictionary<string, int> References, Func<string, long> SizeOf) Plan(LocalHistoryLimits limits, List<IndexLine> live)
+    {
+        var cutoff = _time.GetUtcNow() - TimeSpan.FromDays(limits.RetentionDays);
+        var keep = new HashSet<IndexLine>(ReferenceEqualityComparer.Instance);
+        foreach (var file in live.Where(line => line.Time >= cutoff).GroupBy(line => line.Path!, PathComparer))
+            foreach (var line in file.TakeLast(Math.Max(1, limits.MaxEntriesPerFile))) keep.Add(line);
+        // Oldest first until the distinct texts fit; a text shared by several versions counts once.
+        var sizes = new Dictionary<string, long>(StringComparer.Ordinal);
+        long SizeOf(string hash)
+        {
+            if (sizes.TryGetValue(hash, out var size)) return size;
+            try { size = new FileInfo(ObjectPath(hash)).Length; } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { size = 0; }
+            return sizes[hash] = size;
+        }
+        var kept = live.Where(keep.Contains).ToList();
+        var references = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var line in kept) references[line.Hash!] = references.GetValueOrDefault(line.Hash!) + 1;
+        var total = references.Keys.Sum(SizeOf);
+        foreach (var line in kept.OrderBy(line => line.Time))
+        {
+            if (total <= limits.MaxWorkspaceBytes) break;
+            keep.Remove(line);
+            if (--references[line.Hash!] == 0) { references.Remove(line.Hash!); total -= SizeOf(line.Hash!); }
+        }
+        return (keep, references, SizeOf);
     }
 
     /// <summary>Deletes every kept version and label of this workspace; the retention setting stays.</summary>

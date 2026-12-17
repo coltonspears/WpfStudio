@@ -144,6 +144,50 @@ public sealed class LocalHistoryShellTests
         Assert.True(discarded.IsMissing);
     }
 
+    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    [Fact]
+    public async Task AShorterRetentionAsksBeforeItRemovesVersions()
+    {
+        await using var test = new ShellTestContext();
+        await OpenWorkspaceFileAsync(test, "A.cs", "a\n");
+        var history = test.Shell.History;
+        await history.ShowWorkspaceAsync();
+        // The last text of a file deleted twenty days ago, kept by an earlier session.
+        var earlier = new LocalHistoryStore(Path.GetDirectoryName(history.Folder)!, test.Shell.Workspace!.Path, new FixedTime(DateTimeOffset.UtcNow.AddDays(-20)));
+        await earlier.AddAsync(Path.Combine(test.Root, "Gone.cs"), "class Gone { }\n", LocalHistoryReason.Deleted);
+        await history.ShowWorkspaceAsync();
+        Assert.Equal(30, history.RetentionDays);
+        var questions = new List<string>();
+        test.Dialogs.WhileConfirming = title => { questions.Add(title); return Task.CompletedTask; };
+
+        // Declined: the period and every version stay.
+        history.RetentionDays = 7;
+        await history.RetentionChange;
+        Assert.Equal(["Keep history for less time"], questions);
+        Assert.Equal(30, history.RetentionDays);
+        var store = new LocalHistoryStore(Path.Combine(test.Root, "state", "history"), test.Shell.Workspace.Path);
+        await store.LoadSettingsAsync();
+        Assert.Equal(30, store.Limits.RetentionDays);
+        Assert.Equal(2, (await store.ReadAsync()).Entries.Count);
+
+        // Accepted: the deleted file's version goes.
+        test.Dialogs.Confirmations.Enqueue(true);
+        history.RetentionDays = 7;
+        await history.RetentionChange;
+        await history.ShowWorkspaceAsync();
+        Assert.Equal(7, history.RetentionDays);
+        Assert.Equal(["A.cs"], (await store.ReadAsync()).Entries.Select(entry => entry.Path));
+
+        // A longer period removes nothing, and nothing is asked.
+        history.RetentionDays = 30;
+        await history.RetentionChange;
+        Assert.Equal(2, questions.Count);
+    }
+
     [Fact]
     public async Task ALabelKeepsUnsavedTextAndFiltersTheWorkspaceView()
     {

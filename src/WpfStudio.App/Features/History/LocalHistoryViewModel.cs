@@ -135,16 +135,33 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
 
     public IReadOnlyList<LocalHistoryChoice<int>> RetentionChoices { get; } = [.. LocalHistoryLimits.RetentionChoices.Select(days => new LocalHistoryChoice<int>(days, $"Keep history for {days} days"))];
     [ObservableProperty] public partial int RetentionDays { get; set; } = LocalHistoryLimits.DefaultRetentionDays;
-    partial void OnRetentionDaysChanged(int value)
+    partial void OnRetentionDaysChanged(int oldValue, int newValue)
     {
         if (_loadingSettings || Recorder is not { } recorder) return;
-        _host.GuardAsync(async () =>
+        RetentionChange = _host.GuardAsync(async () =>
         {
-            await recorder.RunAsync(async (store, token) => { await store.SetRetentionDaysAsync(value, token); return true; });
+            // A shorter period removes kept versions at once: the user is told how many, of how many files, and may keep them.
+            if (newValue < oldValue)
+            {
+                var forecast = await recorder.RunAsync((store, token) => store.ForecastPruneAsync(store.Limits with { RetentionDays = newValue }, token));
+                if (LocalHistoryText.ShorterRetentionQuestion(newValue, forecast) is { } question && !await _host.Dialogs.ConfirmAsync("Keep history for less time", question))
+                {
+                    _loadingSettings = true;
+                    try { RetentionDays = oldValue; }
+                    finally { _loadingSettings = false; }
+                    _host.ReportStatus($"Local history still keeps versions for {oldValue} days");
+                    return;
+                }
+            }
+            await recorder.RunAsync(async (store, token) => { await store.SetRetentionDaysAsync(newValue, token); return true; });
             recorder.PruneSoon();
-            _host.ReportStatus($"Local history keeps versions for {value} days");
-        }).Forget();
+            _host.ReportStatus($"Local history keeps versions for {newValue} days");
+        });
+        RetentionChange.Forget();
     }
+
+    /// <summary>The latest change of the retention period, for tests to wait on.</summary>
+    internal Task RetentionChange { get; private set; } = Task.CompletedTask;
 
     /// <summary>Where this workspace's history is kept, shown in the footer.</summary>
     public string Folder => Recorder?.Store.Folder ?? "";
