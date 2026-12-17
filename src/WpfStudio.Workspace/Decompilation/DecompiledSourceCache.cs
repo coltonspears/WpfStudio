@@ -12,6 +12,13 @@ namespace WpfStudio.Workspace.Decompilation;
 internal sealed record DecompiledFileIndex(int Format, string AssemblyPath, string AssemblyName, string Version, string TypeName, bool BodiesAvailable,
     string? ProjectPath, Dictionary<string, int> Declarations, List<DecompiledSymbol> Symbols, List<int> References);
 
+/// <summary>For the shell, which opens decompiled files: navigation inside one goes through the worker's record of its names.</summary>
+public static class DecompiledSources
+{
+    /// <summary>Whether a path is a file of this installation's cache of decompiled types.</summary>
+    public static bool IsDecompiled(string path) => new DecompiledSourceCache(DecompiledSourceCache.DefaultRoot).Contains(path);
+}
+
 /// <summary>A decompiled file in the cache, and its index.</summary>
 internal sealed record DecompiledFile(string Path, string Text, DecompiledFileIndex Index)
 {

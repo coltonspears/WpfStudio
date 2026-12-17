@@ -29,8 +29,9 @@ public sealed partial class WorkspaceEngine
         await EnsurePageProjectionAsync(cancellationToken).ConfigureAwait(false);
         var document = await GetNavigationDocumentAsync(path, request.Version, cancellationToken).ConfigureAwait(false);
         var found = await SymbolFinder.FindSymbolAtPositionAsync(document, request.Position, cancellationToken).ConfigureAwait(false);
-        if (found is null or IErrorTypeSymbol || DecompilationTarget(found) is not { } symbol)
-            return new([], "Place the caret on a type or member to go to its definition.");
+        if (found is null or IErrorTypeSymbol) return new([], "Place the caret on a type or member to go to its definition.");
+        if (DecompilationTarget(found) is not { } symbol)
+            return new([], $"{found.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat)} is not a type or member, so there is nothing to decompile.");
         var solution = document.Project.Solution;
         if (await SymbolFinder.FindSourceDefinitionAsync(symbol, solution, cancellationToken).ConfigureAwait(false) is { } source && source.Locations.Any(location => location.IsInSource))
             return new(await ToLocationsAsync(solution, [source], cancellationToken).ConfigureAwait(false));
