@@ -1,0 +1,206 @@
+using WpfStudio.Api.Models;
+using WpfStudio.Api.Requests;
+
+namespace WpfStudio.Api.Testing;
+
+/// <summary>How a collection or folder is run.</summary>
+public sealed class RunOptions
+{
+    public const int MaxIterations = 1000;
+    public const int MaxDelayMilliseconds = 600_000;
+
+    /// <summary>How many times the whole list of requests is sent.</summary>
+    public int Iterations { get; set; } = 1;
+    /// <summary>The pause between two requests, so a rate-limited server is not flooded.</summary>
+    public int DelayMilliseconds { get; set; }
+    /// <summary>Stop at the first request that fails a test or cannot be sent.</summary>
+    public bool StopOnFailure { get; set; }
+}
+
+public enum RunOutcome { Passed, Failed, Error }
+
+/// <summary>One request of a run: what came back, and how its tests and captures went.</summary>
+public sealed class RequestRunResult
+{
+    public int Iteration { get; init; } = 1;
+    public string RequestId { get; init; } = "";
+    public string Name { get; init; } = "";
+    /// <summary>The folders that lead to the request, joined with " / "; empty at the top of the collection.</summary>
+    public string Folder { get; init; } = "";
+    public string Method { get; init; } = "";
+    /// <summary>The address as typed, with its <c>{{variables}}</c>: a report can be handed on without the values that filled them.</summary>
+    public string Url { get; init; } = "";
+    public int? StatusCode { get; init; }
+    public string ReasonPhrase { get; init; } = "";
+    public long ElapsedMilliseconds { get; init; }
+    public long BodyBytes { get; init; }
+    /// <summary>Why no response arrived; null when one did.</summary>
+    public string? Error { get; init; }
+    public IReadOnlyList<TestResult> Tests { get; init; } = [];
+    public IReadOnlyList<CaptureResult> Captures { get; init; } = [];
+    public IReadOnlyList<string> Warnings { get; init; } = [];
+
+    /// <summary>Failed when a test failed, Error when the request could not be sent. A request without tests passes with any response.</summary>
+    public RunOutcome Outcome => Error is not null ? RunOutcome.Error : Tests.Any(test => !test.Passed) ? RunOutcome.Failed : RunOutcome.Passed;
+    public int TestsPassed => Tests.Count(test => test.Passed);
+    public int TestsFailed => Tests.Count - TestsPassed;
+}
+
+/// <summary>A finished, stopped or cancelled run.</summary>
+public sealed class RunReport
+{
+    public string Collection { get; init; } = "";
+    /// <summary>The folder that was run, or empty for the whole collection.</summary>
+    public string Folder { get; init; } = "";
+    public string Environment { get; init; } = "";
+    public DateTimeOffset StartedAt { get; init; }
+    public long DurationMilliseconds { get; set; }
+    public int Iterations { get; init; } = 1;
+    /// <summary>Requests the run set out to send: the requests times the iterations.</summary>
+    public int Planned { get; init; }
+    public List<RequestRunResult> Results { get; } = [];
+    public bool Cancelled { get; set; }
+    public bool StoppedOnFailure { get; set; }
+    /// <summary>
+    /// The variables captures set during the run, with their last values. The run works on its own copy of the
+    /// variables; the caller stores these where captures go.
+    /// </summary>
+    public List<KeyValue> CapturedVariables { get; } = [];
+    /// <summary>A token the collection's OAuth 2.0 sign-in obtained during the run, for the caller to keep.</summary>
+    public OAuthToken? CollectionToken { get; set; }
+
+    public int Passed => Results.Count(result => result.Outcome == RunOutcome.Passed);
+    public int Failed => Results.Count(result => result.Outcome == RunOutcome.Failed);
+    public int Errors => Results.Count(result => result.Outcome == RunOutcome.Error);
+    public int NotRun => Math.Max(0, Planned - Results.Count);
+    public int Tests => Results.Sum(result => result.Tests.Count);
+    public int TestsPassed => Results.Sum(result => result.TestsPassed);
+    public int TestsFailed => Tests - TestsPassed;
+    public bool Succeeded => Failed == 0 && Errors == 0 && !Cancelled && NotRun == 0;
+
+    /// <summary>"12 requests: 10 passed, 1 failed, 1 could not be sent · 30 of 32 tests passed · 2.4 s".</summary>
+    public string Summary
+    {
+        get
+        {
+            var parts = new List<string> { $"{Passed} passed" };
+            if (Failed > 0) parts.Add($"{Failed} failed");
+            if (Errors > 0) parts.Add($"{Errors} could not be sent");
+            if (NotRun > 0) parts.Add($"{NotRun} not run");
+            var tests = Tests == 0 ? "no tests" : $"{TestsPassed} of {Tests} tests passed";
+            var state = Cancelled ? " · cancelled" : StoppedOnFailure ? " · stopped at the first failure" : "";
+            return $"{Results.Count} request{(Results.Count == 1 ? "" : "s")}: {string.Join(", ", parts)} · {tests} · {DurationMilliseconds / 1000d:0.0} s{state}";
+        }
+    }
+}
+
+/// <summary>Progress of a run: the request about to be sent, or the result of the one that just finished.</summary>
+public sealed record RunProgress(int Completed, int Planned, string? Starting, RequestRunResult? Result);
+
+/// <summary>
+/// Sends the requests of a collection or folder in the order the sidebar shows them, each with its tests and captures,
+/// so that what one request captures is there for the next. The run works on copies of the collection and environment
+/// it is given: nothing the caller holds changes while it runs, and the report says which variables to store.
+/// </summary>
+public sealed class CollectionRunner(ApiSender sender, TimeProvider? time = null)
+{
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+
+    /// <summary>The requests a run sends, in order: at each level the folders first, then the requests, as the sidebar lists them.</summary>
+    public static IReadOnlyList<(ApiRequest Request, string Folder)> Plan(ApiCollection collection, ApiFolder? folder)
+    {
+        var plan = new List<(ApiRequest, string)>();
+        if (folder is null) Walk(collection.Folders, collection.Requests, "");
+        else Walk(folder.Folders, folder.Requests, PathTo(collection.Folders, folder, "") ?? folder.Name);
+        return plan;
+
+        void Walk(List<ApiFolder> folders, List<ApiRequest> requests, string path)
+        {
+            foreach (var child in folders) Walk(child.Folders, child.Requests, path.Length == 0 ? child.Name : path + " / " + child.Name);
+            foreach (var request in requests) plan.Add((request, path));
+        }
+    }
+
+    private static string? PathTo(List<ApiFolder> folders, ApiFolder target, string path)
+    {
+        foreach (var child in folders)
+        {
+            var here = path.Length == 0 ? child.Name : path + " / " + child.Name;
+            if (child.Id == target.Id) return here;
+            if (PathTo(child.Folders, target, here) is { } found) return found;
+        }
+        return null;
+    }
+
+    public async Task<RunReport> RunAsync(ApiCollection collection, ApiFolder? folder, ApiEnvironment? environment, RunOptions options, IProgress<RunProgress>? progress, CancellationToken cancellationToken)
+    {
+        // Copied before the first await, on the caller's thread: the run then owns everything it reads and writes.
+        collection = ApiJson.Clone(collection);
+        environment = environment is null ? null : ApiJson.Clone(environment);
+        if (folder is not null) folder = Find(collection.Folders, folder.Id) ?? throw new ArgumentException("The folder is not in the collection.", nameof(folder));
+        var plan = Plan(collection, folder);
+        var iterations = Math.Clamp(options.Iterations, 1, RunOptions.MaxIterations);
+        var delay = Math.Clamp(options.DelayMilliseconds, 0, RunOptions.MaxDelayMilliseconds);
+        var report = new RunReport
+        {
+            Collection = collection.Name, Folder = folder is null ? "" : PathTo(collection.Folders, folder, "") ?? folder.Name,
+            Environment = environment?.Name ?? "", StartedAt = _time.GetLocalNow(), Iterations = iterations, Planned = plan.Count * iterations,
+        };
+        var started = _time.GetTimestamp();
+        var target = environment?.Variables ?? collection.Variables;
+        var captured = new HashSet<string>(StringComparer.Ordinal);
+        var tokenBefore = collection.Auth.OAuth?.Token?.AccessToken;
+        var first = true;
+        try
+        {
+            for (var iteration = 1; iteration <= iterations && !report.StoppedOnFailure; iteration++)
+            {
+                foreach (var (request, path) in plan)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!first && delay > 0) await Task.Delay(TimeSpan.FromMilliseconds(delay), _time, cancellationToken).ConfigureAwait(false);
+                    first = false;
+                    progress?.Report(new RunProgress(report.Results.Count, report.Planned, request.Name, null));
+                    var result = await RunOneAsync(request, path, iteration, collection, environment, target, captured, cancellationToken).ConfigureAwait(false);
+                    report.Results.Add(result);
+                    progress?.Report(new RunProgress(report.Results.Count, report.Planned, null, result));
+                    if (options.StopOnFailure && result.Outcome != RunOutcome.Passed) { report.StoppedOnFailure = report.Results.Count < report.Planned; break; }
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { report.Cancelled = true; }
+        report.DurationMilliseconds = (long)_time.GetElapsedTime(started).TotalMilliseconds;
+        report.CapturedVariables.AddRange(target.Where(variable => captured.Contains(variable.Key.Trim())).Select(ApiJson.Clone));
+        if (collection.Auth.OAuth?.Token is { } token && token.AccessToken != tokenBefore) report.CollectionToken = token;
+        return report;
+    }
+
+    private async Task<RequestRunResult> RunOneAsync(ApiRequest request, string path, int iteration, ApiCollection collection, ApiEnvironment? environment, List<KeyValue> target, HashSet<string> captured, CancellationToken cancellationToken)
+    {
+        ApiResponse response;
+        try { response = await sender.SendAsync(request, collection, environment, cancellationToken).ConfigureAwait(false); }
+        catch (Exception exception) when (exception is ApiRequestException or IOException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            return new RequestRunResult { Iteration = iteration, RequestId = request.Id, Name = request.Name, Folder = path, Method = request.Method, Url = request.Url, Error = exception.Message };
+        }
+        var outcome = ResponseChecks.Evaluate(request, response, new VariableResolver(collection.Variables, environment?.Variables, _time));
+        var captures = ResponseChecks.Apply(outcome.Captures, target, out _);
+        foreach (var capture in captures.Where(capture => capture.Captured)) captured.Add(capture.Capture.Variable.Trim());
+        return new RequestRunResult
+        {
+            Iteration = iteration, RequestId = request.Id, Name = request.Name, Folder = path, Method = request.Method, Url = request.Url,
+            StatusCode = response.StatusCode, ReasonPhrase = response.ReasonPhrase, ElapsedMilliseconds = response.ElapsedMilliseconds, BodyBytes = response.Body.LongLength,
+            Tests = outcome.Tests, Captures = captures, Warnings = response.Warnings,
+        };
+    }
+
+    private static ApiFolder? Find(List<ApiFolder> folders, string id)
+    {
+        foreach (var folder in folders)
+        {
+            if (folder.Id == id) return folder;
+            if (Find(folder.Folders, id) is { } found) return found;
+        }
+        return null;
+    }
+}

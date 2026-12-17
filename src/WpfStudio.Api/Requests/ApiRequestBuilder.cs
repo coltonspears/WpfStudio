@@ -14,7 +14,12 @@ public sealed record PreparedRequest(HttpRequestMessage Message, Uri Address, IR
 public static class ApiRequestBuilder
 {
     public const string UserAgent = "WpfStudio-ApiClient/1.0";
-    public static IReadOnlyList<string> Methods { get; } = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE"];
+    /// <summary>The verbs the method box offers: the everyday ones first, then the rarer ones, WebDAV's and cache purging. Any other can be typed.</summary>
+    public static IReadOnlyList<string> Methods { get; } =
+    [
+        "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE", "QUERY", "SEARCH", "PURGE", "LINK", "UNLINK",
+        "PROPFIND", "PROPPATCH", "MKCOL", "COPY", "MOVE", "LOCK", "UNLOCK", "REPORT",
+    ];
 
     /// <summary>The sign-in a request uses: its own, or its collection's when it inherits.</summary>
     public static ApiAuth EffectiveAuth(ApiRequest request, ApiCollection? collection) =>
@@ -78,7 +83,7 @@ public static class ApiRequestBuilder
             ApplyAuth(message, EffectiveAuth(request, collection), variables, headers.Select(header => header.Name).ToHashSet(StringComparer.OrdinalIgnoreCase));
             if (!message.Headers.Contains("User-Agent")) message.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
             if (!message.Headers.Contains("Accept")) message.Headers.TryAddWithoutValidation("Accept", "*/*");
-            foreach (var text in new[] { request.Url, request.Body }.Concat(request.Headers.Where(row => row.Enabled).Select(row => row.Value)).Concat(request.Query.Where(row => row.Enabled).Select(row => row.Value)))
+            foreach (var text in new[] { request.Url, request.Body, request.BodyMode == BodyMode.GraphQL ? request.GraphQLVariables : "" }.Concat(request.Headers.Where(row => row.Enabled).Select(row => row.Value)).Concat(request.Query.Where(row => row.Enabled).Select(row => row.Value)))
                 foreach (var name in variables.Unresolved(text))
                 {
                     var warning = $"{{{{{name}}}}} has no value and was sent as typed.";
@@ -106,6 +111,7 @@ public static class ApiRequestBuilder
             case BodyMode.Json: return Text(request.Body, "application/json");
             case BodyMode.Xml: return Text(request.Body, "application/xml");
             case BodyMode.Text: return Text(request.Body, "text/plain");
+            case BodyMode.GraphQL: return new StringContent(GraphQLBody.Compose(request.Body, request.GraphQLVariables, variables.Resolve), new UTF8Encoding(false), "application/json");
             case BodyMode.FormUrlEncoded:
                 return new FormUrlEncodedContent(request.Form.Where(row => row.Enabled && row.Key.Length > 0)
                     .Select(row => new KeyValuePair<string, string>(variables.Resolve(row.Key), variables.Resolve(row.Value))).ToList());
@@ -176,7 +182,19 @@ public static class ApiRequestBuilder
                 var name = variables.Resolve(auth.KeyName).Trim();
                 if (!explicitHeaders.Contains(name)) message.Headers.TryAddWithoutValidation(name, variables.Resolve(auth.KeyValue));
                 break;
+            case AuthKind.OAuth2 when !explicitHeaders.Contains("Authorization") && AuthorizationFor(auth.OAuth?.Token) is { } authorization:
+                message.Headers.TryAddWithoutValidation("Authorization", authorization);
+                break;
         }
+    }
+
+    /// <summary>The Authorization header an OAuth 2.0 token is sent in, or null without a token.</summary>
+    public static string? AuthorizationFor(OAuthToken? token)
+    {
+        if (token is null || token.AccessToken.Trim().Length == 0) return null;
+        // Servers answer "bearer" in any case, and want "Bearer" back.
+        var type = token.TokenType.Trim();
+        return (type.Length == 0 || type.Equals("bearer", StringComparison.OrdinalIgnoreCase) ? "Bearer" : type) + " " + token.AccessToken.Trim();
     }
 
     internal static bool IsContentHeader(string name) => name.StartsWith("Content-", StringComparison.OrdinalIgnoreCase)

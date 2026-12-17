@@ -3,77 +3,87 @@ using WpfStudio.Api.Models;
 
 namespace WpfStudio.Api.Requests;
 
+/// <summary>The command interpreter a curl command is written for: each quotes its arguments and continues its lines differently.</summary>
+public enum CurlShell { Bash, Cmd }
+
 /// <summary>The request as a curl command line, with variables filled in, for a terminal or a bug report.</summary>
 public static class CurlExporter
 {
-    public static string Export(ApiRequest request, ApiCollection? collection, ApiEnvironment? environment)
+    public static string Export(ApiRequest request, ApiCollection? collection, ApiEnvironment? environment, CurlShell shell = CurlShell.Bash) =>
+        Export(RequestSnapshot.Create(request, collection, environment), shell);
+
+    public static string Export(RequestSnapshot request, CurlShell shell = CurlShell.Bash)
     {
-        var variables = new VariableResolver(collection?.Variables, environment?.Variables);
-        var address = ApiRequestBuilder.ResolveAddress(request, collection, variables);
+        Func<string, string> quote = shell == CurlShell.Cmd ? QuoteForCmd : Quote;
         var builder = new StringBuilder("curl");
-        var method = request.Method.Trim().ToUpperInvariant();
-        if (method.Length == 0) method = "GET";
-        if (method != "GET" || request.BodyMode != BodyMode.None)
-            builder.Append(" -X ").Append(IsSafeMethodToken(method) ? method : Quote(method));
-        builder.Append(' ').Append(Quote(address.AbsoluteUri));
-        var explicitHeaders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var row in request.Headers.Where(row => row.Enabled && row.Key.Trim().Length > 0))
-        {
-            var name = variables.Resolve(row.Key).Trim();
-            explicitHeaders.Add(name);
-            Line(builder).Append("-H ").Append(Quote(name + ": " + variables.Resolve(row.Value)));
-        }
-        var auth = ApiRequestBuilder.EffectiveAuth(request, collection);
-        switch (auth.Kind)
-        {
-            case AuthKind.Bearer when !explicitHeaders.Contains("Authorization"):
-                Line(builder).Append("-H ").Append(Quote("Authorization: Bearer " + variables.Resolve(auth.Token).Trim()));
-                break;
-            case AuthKind.Basic when !explicitHeaders.Contains("Authorization"):
-                Line(builder).Append("-u ").Append(Quote(variables.Resolve(auth.UserName) + ":" + variables.Resolve(auth.Password)));
-                break;
-            case AuthKind.ApiKey when auth.KeyLocation == ApiKeyLocation.Header:
-            {
-                var keyName = variables.Resolve(auth.KeyName).Trim();
-                if (keyName.Length > 0 && !explicitHeaders.Contains(keyName))
-                    Line(builder).Append("-H ").Append(Quote(keyName + ": " + variables.Resolve(auth.KeyValue)));
-                break;
-            }
-        }
-        var contentType = request.BodyMode switch { BodyMode.Json => "application/json", BodyMode.Xml => "application/xml", BodyMode.Text => "text/plain", _ => null };
-        if (contentType is not null && !explicitHeaders.Contains("Content-Type")) Line(builder).Append("-H ").Append(Quote("Content-Type: " + contentType));
+        StringBuilder Line() => builder.Append(shell == CurlShell.Cmd ? " ^\n  " : " \\\n  ");
+        if (request.Method != "GET" || request.BodyMode != BodyMode.None)
+            builder.Append(" -X ").Append(IsSafeMethodToken(request.Method) ? request.Method : quote(request.Method));
+        builder.Append(' ').Append(quote(request.Address.AbsoluteUri));
+        foreach (var header in request.Headers) Line().Append("-H ").Append(quote(header.Key + ": " + header.Value));
+        if (request.AuthHeader is { } auth) Line().Append("-H ").Append(quote(auth.Key + ": " + auth.Value));
+        if (request.Basic is { } basic) Line().Append("-u ").Append(quote(basic.UserName + ":" + basic.Password));
+        // --data-urlencode sets the form's content type itself.
+        if (request.HasTextBody && request.ContentType is { } contentType) Line().Append("-H ").Append(quote("Content-Type: " + contentType));
         switch (request.BodyMode)
         {
-            case BodyMode.Json or BodyMode.Xml or BodyMode.Text:
-                Line(builder).Append("--data-raw ").Append(Quote(variables.Resolve(request.Body)));
+            case BodyMode.Json or BodyMode.Xml or BodyMode.Text or BodyMode.GraphQL:
+                Line().Append("--data-raw ").Append(quote(request.Text));
                 break;
             case BodyMode.FormUrlEncoded:
-                foreach (var row in request.Form.Where(row => row.Enabled && row.Key.Length > 0))
-                    Line(builder).Append("--data-urlencode ").Append(Quote(variables.Resolve(row.Key) + "=" + variables.Resolve(row.Value)));
+                foreach (var row in request.Form) Line().Append("--data-urlencode ").Append(quote(row.Key + "=" + row.Value));
                 break;
             case BodyMode.Multipart:
-                foreach (var row in request.Form.Where(row => row.Enabled && row.Key.Length > 0))
+                // --form-string never reads a file, whatever the value starts with; only rows marked as files upload one.
+                foreach (var row in request.Form)
                 {
-                    var key = variables.Resolve(row.Key);
-                    var value = variables.Resolve(row.Value);
-                    if (row.IsFile) Line(builder).Append("-F ").Append(Quote(key + "=@" + value));
-                    else Line(builder).Append("--form-string ").Append(Quote(key + "=" + value));
+                    if (row.IsFile) Line().Append("-F ").Append(quote(row.Key + "=@" + row.Value));
+                    else Line().Append("--form-string ").Append(quote(row.Key + "=" + row.Value));
                 }
                 break;
-            case BodyMode.File when request.BodyFilePath.Length > 0:
-                Line(builder).Append("--data-binary ").Append(Quote("@" + variables.Resolve(request.BodyFilePath)));
+            case BodyMode.File when request.FilePath.Length > 0:
+                Line().Append("--data-binary ").Append(quote("@" + request.FilePath));
                 break;
         }
-        if (!request.Settings.VerifyCertificates) Line(builder).Append("--insecure");
-        if (request.Settings.FollowRedirects) Line(builder).Append("--location");
+        if (!request.VerifyCertificates) Line().Append("--insecure");
+        if (request.FollowRedirects) Line().Append("--location");
         return builder.ToString();
     }
 
     private static bool IsSafeMethodToken(string method) =>
         method.Length > 0 && method.All(c => char.IsAsciiLetterOrDigit(c) || c == '-');
 
-    private static StringBuilder Line(StringBuilder builder) => builder.Append(" \\\n  ");
-
     /// <summary>Single quotes for POSIX shells: nothing inside them is special except the quote itself.</summary>
     internal static string Quote(string value) => "'" + value.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
+
+    /// <summary>
+    /// An argument for cmd.exe, which passes it through two parsers. First the one in curl's C runtime: the argument goes
+    /// in double quotes, a quote inside becomes <c>\"</c>, and backslashes are doubled only where they come before a quote.
+    /// Then cmd's own: every character it treats specially, the quotes included, gets a caret, so cmd never enters its
+    /// quoted mode, where <c>%NAME%</c> would still expand and carets would stop working. A line break is a caret and two
+    /// line breaks: the first continues the line and the second is taken as it is.
+    /// </summary>
+    internal static string QuoteForCmd(string value)
+    {
+        var argument = new StringBuilder("\"");
+        for (var i = 0; i < value.Length; i++)
+        {
+            var backslashes = 0;
+            while (i < value.Length && value[i] == '\\') { backslashes++; i++; }
+            if (i == value.Length) argument.Append('\\', backslashes * 2);
+            else if (value[i] == '"') argument.Append('\\', backslashes * 2 + 1).Append('"');
+            else argument.Append('\\', backslashes).Append(value[i]);
+        }
+        argument.Append('"');
+        var escaped = new StringBuilder(argument.Length + 16);
+        for (var i = 0; i < argument.Length; i++)
+        {
+            var c = argument[i];
+            if (c == '\r' && i + 1 < argument.Length && argument[i + 1] == '\n') continue;
+            if (c == '\n') escaped.Append("^\n\n");
+            else if (c is '(' or ')' or '%' or '!' or '^' or '"' or '<' or '>' or '&' or '|') escaped.Append('^').Append(c);
+            else escaped.Append(c);
+        }
+        return escaped.ToString();
+    }
 }
