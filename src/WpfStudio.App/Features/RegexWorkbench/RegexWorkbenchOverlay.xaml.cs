@@ -24,8 +24,8 @@ public partial class RegexWorkbenchOverlay : UserControl
         SampleEditor.TextArea.TextView.BackgroundRenderers.Add(_matches);
         _error = new(PatternEditor);
         PatternEditor.TextArea.TextView.BackgroundRenderers.Add(_error);
-        PatternEditor.TextChanged += (_, _) => { if (!_pushing && _model is not null) _model.Pattern = PatternEditor.Text; };
-        SampleEditor.TextChanged += (_, _) => { if (!_pushing && _model is not null) _model.Sample = SampleEditor.Text; };
+        PatternEditor.TextChanged += (_, _) => Pull(() => _model!.Pattern = PatternEditor.Text);
+        SampleEditor.TextChanged += (_, _) => Pull(() => _model!.Sample = SampleEditor.Text);
         Loaded += (_, _) => Attach(DataContext as RegexWorkbenchViewModel);
         Unloaded += (_, _) => Attach(null);
         DataContextChanged += (_, _) => { if (IsLoaded) Attach(DataContext as RegexWorkbenchViewModel); };
@@ -67,10 +67,19 @@ public partial class RegexWorkbenchOverlay : UserControl
         }
     }
 
-    /// <summary>Puts the model's text in the editor when it differs, such as a loaded or saved expression; typing never comes back here.</summary>
+    /// <summary>Gives the model what was typed. The change it raises is not pushed back, so a large sample is not copied twice per key.</summary>
+    private void Pull(Action update)
+    {
+        if (_pushing || _model is null) return;
+        _pushing = true;
+        try { update(); }
+        finally { _pushing = false; }
+    }
+
+    /// <summary>Puts the model's text in the editor when it differs, such as a loaded or saved expression.</summary>
     private void Push(TextEditor editor, string text)
     {
-        if (editor.Text == text) return;
+        if (_pushing || editor.Text == text) return;
         _pushing = true;
         try { editor.Text = text; }
         finally { _pushing = false; }

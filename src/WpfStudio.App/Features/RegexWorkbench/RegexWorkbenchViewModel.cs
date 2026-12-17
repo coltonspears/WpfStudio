@@ -413,10 +413,10 @@ public sealed partial class RegexWorkbenchViewModel : ObservableObject
         }
         Problem = evaluation.Problem;
         Summary = evaluation.Summary;
-        var selected = SelectedMatch?.Number;
+        // Read before the list changes: a list box showing the old list clears its selection when the list is replaced.
+        var (selected, group) = (SelectedMatch?.Number, SelectedGroup?.Group.Number);
         Matches = evaluation.Matches.Select(match => new RegexWorkbenchMatchRow(match)).ToArray();
         // The same match number stays selected while typing, without moving the sample's selection under the user.
-        var group = SelectedGroup?.Group.Number;
         var keep = Matches.FirstOrDefault(match => match.Number == selected);
         _quiet = true;
         try

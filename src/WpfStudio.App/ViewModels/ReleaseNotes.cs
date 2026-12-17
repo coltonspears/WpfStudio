@@ -132,6 +132,13 @@ public static class ReleaseNoteCatalog
             "The Exceptions tab chooses which thrown exceptions stop the program, by type, and saves the choice with the workspace; when one stops it, the tab shows its message, stack and inner exceptions.",
             "Debug > Break at function stops at a method by name, Delete all breakpoints (Ctrl+Shift+F9) asks first, the call stack shows each frame's file and line, and DataTips expand like watches with Add to watch and Copy value.",
         ]),
+        new("Unreleased", "Regular expression workbench",
+        [
+            "Tools > Regular expression workbench tries a pattern on sample text with the .NET engine as you type: whether it is valid and where it is not, the matches painted in the sample, and each match's groups and captures.",
+            "Options are check boxes with a note each, disabled with the reason when they cannot apply. Replace, Split and Explain tabs show the replacement, the pieces, and the pattern in plain words.",
+            "The C# code tab writes a [GeneratedRegex] method, a Regex field or a Regex.IsMatch call, and inserts it at the caret as one undo step. The palette opens the C# string literal at the caret in the workbench, with its options.",
+            "Every evaluation has a match timeout and stops when you type again, so a runaway pattern cannot freeze the window. The last pattern and up to 20 saved expressions are kept per workspace.",
+        ]),
         new("Unreleased", "DevOps workbench for Azure DevOps and GitHub",
         [
             "Tools > DevOps works with the pull requests, work items and pipelines of the Git pane's repository on Azure DevOps Services and Server, and on GitHub and GitHub Enterprise Server as pull requests, issues and Actions.",
