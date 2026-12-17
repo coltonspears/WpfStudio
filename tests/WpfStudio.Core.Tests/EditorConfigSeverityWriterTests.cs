@@ -108,4 +108,26 @@ public sealed class EditorConfigSeverityWriterTests
         }
         finally { Directory.Delete(root, recursive: true); }
     }
+
+    [Fact]
+    public void AFileOutsideTheSolutionNeverGetsTheSolutionsFile()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "WpfStudio.SeverityWriter", Guid.NewGuid().ToString("N"));
+        var solution = Path.Combine(root, "Solution");
+        var shared = Path.Combine(root, "Shared", "Linked");
+        Directory.CreateDirectory(solution);
+        Directory.CreateDirectory(shared);
+        try
+        {
+            File.WriteAllText(Path.Combine(solution, ".editorconfig"), "root = true\n");
+            var file = Path.Combine(shared, "Linked.cs");
+            // The solution's file does not cover the source, so a new one goes beside it, or in its project's folder when that holds it.
+            Assert.Equal((Path.Combine(shared, ".editorconfig"), false), EditorConfigSeverityWriter.Target(file, solution));
+            Assert.Equal((Path.Combine(root, "Shared", ".editorconfig"), false), EditorConfigSeverityWriter.Target(file, solution, Path.Combine(root, "Shared")));
+            Assert.Equal((Path.Combine(shared, ".editorconfig"), false), EditorConfigSeverityWriter.Target(file, solution, solution));
+            File.WriteAllText(Path.Combine(root, "Shared", ".editorconfig"), "[*.cs]\n");
+            Assert.Equal((Path.Combine(root, "Shared", ".editorconfig"), true), EditorConfigSeverityWriter.Target(file, solution));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
 }

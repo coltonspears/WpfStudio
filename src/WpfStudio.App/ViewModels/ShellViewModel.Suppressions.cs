@@ -40,13 +40,16 @@ public sealed partial class ShellViewModel
         else EndProgressStatus(title + "…");
     });
 
-    /// <summary>Sets the selected problem's rule to <paramref name="severity"/> in the nearest <c>.editorconfig</c>, or in a new one at the solution's folder.</summary>
+    /// <summary>
+    /// Sets the selected problem's rule to <paramref name="severity"/> in the nearest <c>.editorconfig</c>, or in a new one at the solution's
+    /// folder; for a file outside that folder, in a new one in its project's folder or beside it, since the solution's would not cover it.
+    /// </summary>
     [RelayCommand] private Task SetRuleSeverityAsync(string? severity) => GuardAsync(async () =>
     {
         if (Problems.Selected is not { Path: { } file } diagnostic || !EditorConfigSeverityWriter.IsCSharpRule(file, diagnostic.Id)) { Status = "Select a problem in a C# file to set its rule's severity."; return; }
         if (severity is null || !EditorConfigSeverityWriter.Severities.Contains(severity, StringComparer.Ordinal)) return;
         if (Workspace is null || Path.GetDirectoryName(Workspace.Path) is not { } root) { Status = "Open a solution or project first: the rule's severity goes in its .editorconfig."; return; }
-        var (path, exists) = EditorConfigSeverityWriter.Target(file, root);
+        var (path, exists) = EditorConfigSeverityWriter.Target(file, root, Path.GetDirectoryName(diagnostic.ProjectPath));
         var relative = Path.GetRelativePath(Path.GetDirectoryName(path)!, Path.GetFullPath(file)).Replace('\\', '/');
         var title = $"Set {diagnostic.Id} to {severity}";
         const string note = "Builds follow the .editorconfig at once; reload the workspace for the Problems list to follow it too.";

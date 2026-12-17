@@ -22,8 +22,10 @@ public static partial class EditorConfigSeverityWriter
     /// <summary>
     /// The <c>.editorconfig</c> to write for a file: the nearest one in its folder or a folder above, up to the solution's folder when the
     /// file is inside it, so a file in the user's home folder is never changed for a solution; with none, a new one in the solution's folder.
+    /// A file outside the solution's folder (a linked file, a project elsewhere) is not covered by the solution's file, so with none above it
+    /// the new one goes in <paramref name="projectDirectory"/> when that holds the file, and beside the file otherwise.
     /// </summary>
-    public static (string Path, bool Exists) Target(string filePath, string solutionDirectory)
+    public static (string Path, bool Exists) Target(string filePath, string solutionDirectory, string? projectDirectory = null)
     {
         var file = Path.GetFullPath(filePath);
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(solutionDirectory));
@@ -35,7 +37,10 @@ public static partial class EditorConfigSeverityWriter
             if (File.Exists(candidate)) return (candidate, true);
             if (inside && string.Equals(Path.TrimEndingDirectorySeparator(directory), root, comparison)) break;
         }
-        return (Path.Combine(root, EditorConfigResolver.FileName), false);
+        if (inside) return (Path.Combine(root, EditorConfigResolver.FileName), false);
+        var project = projectDirectory is null ? null : Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectDirectory));
+        var folder = project is not null && file.StartsWith(project + Path.DirectorySeparatorChar, comparison) ? project : Path.GetDirectoryName(file)!;
+        return (Path.Combine(folder, EditorConfigResolver.FileName), false);
     }
 
     /// <summary>
