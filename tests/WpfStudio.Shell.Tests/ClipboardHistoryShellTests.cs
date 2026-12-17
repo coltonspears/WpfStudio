@@ -102,6 +102,7 @@ public sealed class ClipboardHistoryShellTests
         foreach (var text in new[] { "alpha", "beta", "gamma" }) test.Shell.RecordEditorCopy(new(text, DateTimeOffset.Now));
         test.Shell.PasteFromHistoryCommand.Execute(null);
         var picker = test.Shell.ClipboardHistory;
+        Assert.True(test.Shell.Designer.IsOverlayOpen); // The designer's native preview would draw over the picker.
         picker.Filter = "ET";
         Assert.Equal(["beta"], picker.Rows.Select(row => row.FirstLine));
         picker.Filter = "";
@@ -116,6 +117,7 @@ public sealed class ClipboardHistoryShellTests
         Assert.Equal("Clipboard history cleared", test.Shell.Status);
         picker.CloseCommand.Execute(null);
         Assert.False(picker.IsOpen);
+        Assert.False(test.Shell.Designer.IsOverlayOpen);
     });
 
     [Fact]
