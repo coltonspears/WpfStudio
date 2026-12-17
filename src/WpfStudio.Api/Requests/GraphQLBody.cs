@@ -1,19 +1,22 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using WpfStudio.Api.Models;
 
 namespace WpfStudio.Api.Requests;
 
-/// <summary>A GraphQL query and its variables as the JSON object servers expect: <c>{ "query": "…", "variables": { … } }</c>.</summary>
+/// <summary>A GraphQL query and its variables as the JSON object servers expect: <c>{ "query": "…", "variables": { … }, "operationName": "…" }</c>.</summary>
 public static class GraphQLBody
 {
     private static readonly JsonSerializerOptions Compact = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private static readonly JsonDocumentOptions Lenient = new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
 
     /// <param name="resolve">Fills in <c>{{variables}}</c> in the query and in the variables' JSON.</param>
-    public static string Compose(string query, string variables, Func<string, string> resolve)
+    /// <param name="operationName">Which operation of a document with several to run; sent as <c>operationName</c> when given.</param>
+    public static string Compose(string query, string variables, Func<string, string> resolve, string? operationName = null)
     {
         var payload = new JsonObject { ["query"] = resolve(query) };
+        if (!string.IsNullOrWhiteSpace(operationName)) payload["operationName"] = operationName.Trim();
         var text = resolve(variables).Trim();
         if (text.Length > 0)
         {
@@ -24,6 +27,28 @@ public static class GraphQLBody
             payload["variables"] = node;
         }
         return payload.ToJsonString(Compact);
+    }
+
+    /// <summary>
+    /// True for a GraphQL request whose method is GET: the query, variables and operation name then go in the address,
+    /// as the GraphQL over HTTP specification describes, and there is no body.
+    /// </summary>
+    public static bool SendsInAddress(ApiRequest request) => request.BodyMode == BodyMode.GraphQL && request.Method.Trim().Equals("GET", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// A copy of a GET GraphQL request with no body and its query, variables and operation name as enabled query rows,
+    /// so the address is built and encoded the usual way. The rows hold resolved text; resolving it again when the
+    /// address is built changes nothing, since values are already resolved through and what has no value stays as typed.
+    /// </summary>
+    public static ApiRequest ForAddress(ApiRequest request, Func<string, string> resolve)
+    {
+        var payload = (JsonObject)JsonNode.Parse(Compose(request.Body, request.GraphQLVariables, resolve, request.GraphQLOperation))!;
+        var copy = ApiJson.Clone(request);
+        copy.BodyMode = BodyMode.None;
+        copy.Query = [.. request.Query];
+        foreach (var name in new[] { "query", "variables", "operationName" })
+            if (payload[name] is { } value) copy.Query.Add(new KeyValue(name, value is JsonValue text && text.TryGetValue<string>(out var plain) ? plain : value.ToJsonString(Compact)));
+        return copy;
     }
 
     /// <summary>Splits a JSON envelope back into the query and its variables, indented; null when the text is not one.</summary>
