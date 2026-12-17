@@ -1280,6 +1280,27 @@ The tests found two faults an ordinary port would have shipped. The engine bound
 
 Not exercised: clicking through a Framework preview by hand in the running application (native interaction is covered by process tests only), and data-bound DevExpress grids through a scenario factory.
 
+## Blame on every line and a commit graph (2026-12-17)
+
+Written in a Linux container with .NET SDK 10.0.405 and git 2.43.0, building with `-p:EnableWindowsTargeting=true`. WPF cannot run there, so no editor, note, margin, card or graph was drawn, pointed at or clicked.
+
+| Check | Result |
+| --- | --- |
+| `src/WpfStudio.App` build | 0 warnings, 0 errors |
+| `tests/WpfStudio.Core.Tests` build | 0 warnings, 0 errors |
+| `tests/WpfStudio.Shell.Tests` build | 0 warnings, 0 errors (compiled only; this project cannot run on Linux) |
+| `GitBlameLineTextTests` in Core (note text and relative age with a fixed clock, the margin's fixed-width text in a given time zone, runs, age shades, the size limits, the toggles' file) | 8 passed |
+| `GitGraphLanesTests` in Core (linear history, a merge, an octopus merge, two roots, a branch whose newer commits are not listed, more than twelve lanes, a page appended keeping rows and colours, a changed history, parents read from the history record) | 9 passed |
+| `GitFeatureTests` in Core, which read the history record that now keeps the parents' IDs | 37 passed |
+
+Two of the graph tests were seen to fail with the lane state's colour counter left out of a page's continuation and with merging lanes left open.
+
+Compiled only, to run on Windows: `GitBlameLineTests` in Shell (4 cases against real repositories whose commits the test dates): the note for committed and unsaved lines of a `.txt` file with a fixed "now", the runs and shades of that blame, "Not committed yet" from the change margin while blame is behind the text, the toggles reaching open editors, the palette and their file, and the graph of a merge, hidden for a file's history.
+
+Checked by reading: the two View menu items bind `BlameLines.ShowEveryLine` and `BlameLines.ShowCurrentLine`, settable properties of the shell's `BlameLines`; the history row template's `GitGraphCell` binds `Tag.Graph` on its `ListBoxItem`, whose `Tag` the `CommitItem` style sets to the History view model; the brushes the drawing code looks up (`InlayHintBrush`, `MutedBrush`, `AccentBrush`, `SubtleBrush`, `SurfaceBrush`) exist in both themes; the history card is the existing `BlameHistoryCard` template.
+
+Not validated, and to be checked on Windows: the note's place after the line's end (with word wrap, folding, lens rows above the line, and a line wider than the view), that hovering or clicking it opens the card and that Quick Info does not open over it, the card closing as the pointer leaves; the margin's width, text and shading in both themes and at other zoom levels, its card on hover and the commit opening in History on a click; that the View menu's toggles bind when the window loads, so a saved "every line" applies to files opened before the menu is used; the graph's lines meeting between rows at the list's padding (the `Overhang` of 9), with refs that wrap a row to two lines, and when a row is selected; the time Git takes to blame very large files.
+
 ## Git daily work: discard, partial staging, amend, stash, branches and history actions (2026-12-17)
 
 Checked in a Linux container with .NET SDK 10.0.405 and git 2.43.0, building with `-p:EnableWindowsTargeting=true`. WPF cannot run there, so no window, pane, dialog or diff selection was shown or clicked.

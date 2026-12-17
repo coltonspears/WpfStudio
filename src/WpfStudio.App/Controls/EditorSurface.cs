@@ -74,6 +74,7 @@ public sealed partial class EditorSurface : TextEditor
         _annotations = new EditorAnnotations(this);
         InitializePreferenceChrome();
         _folding = new EditorFolding(this);
+        GitBlameLineView.Install(this);
         _hover = new EditorHover(this);
         _typing = new EditorTyping(this);
         _signature = new EditorSignatureHelp(this);
