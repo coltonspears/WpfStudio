@@ -170,7 +170,13 @@
      </DockPanel>
     </TabItem>
    </TabControl>
-   <local:LiveDataCaptureView Grid.ColumnSpan="3" DataContext="{Binding DataCapture}" Visibility="{Binding IsOpen,Converter={StaticResource BooleanToVisibility}}"/>
+   <!-- A template, because a collapsed control is never measured: the review is not built until it is first opened. The fallback keeps it collapsed on the first layout pass, before the binding attaches. -->
+   <ContentControl Grid.ColumnSpan="3" Content="{Binding DataCapture}" Focusable="False" IsTabStop="False"
+                   Visibility="{Binding DataCapture.IsOpen,Converter={StaticResource BooleanToVisibility},FallbackValue=Collapsed}">
+    <ContentControl.ContentTemplate>
+     <DataTemplate><local:LiveDataCaptureView/></DataTemplate>
+    </ContentControl.ContentTemplate>
+   </ContentControl>
   </Grid>
  </DockPanel>
 </UserControl>
