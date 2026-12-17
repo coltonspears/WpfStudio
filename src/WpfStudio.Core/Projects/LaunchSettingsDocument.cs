@@ -79,6 +79,10 @@ public sealed class LaunchSettingsDocument
         var existing = document.ReadProfiles().Select(profile => profile.Name).ToHashSet(StringComparer.Ordinal);
         foreach (var edit in edits)
             if (edit.OriginalName != null && !existing.Contains(edit.OriginalName)) throw new InvalidOperationException($"The profile '{edit.OriginalName}' is no longer in launchSettings.json. Reopen project properties.");
+        // A copy's source is read before anything changes: it may be renamed or deleted in the same edit.
+        var sources = edits.Where(edit => edit.OriginalName == null && edit.CopyOf != null).Select(edit => edit.CopyOf!).Distinct(StringComparer.Ordinal)
+            .Where(name => document.Profiles!.Member(name) != null)
+            .ToDictionary(name => name, name => { var original = document.Profiles!.Member(name)!; return document.Text[original.Start..original.End]; }, StringComparer.Ordinal);
         var kept = edits.Where(edit => edit.OriginalName != null).Select(edit => edit.OriginalName!).ToHashSet(StringComparer.Ordinal);
         foreach (var name in existing.Where(name => !kept.Contains(name))) document = Parse(document.RemoveMember(document.Profiles!, name));
         // Renames go through temporary names, so swapping two names, or reusing a deleted one, never meets a duplicate key.
@@ -88,9 +92,7 @@ public sealed class LaunchSettingsDocument
         for (var i = 0; i < renamed.Length; i++) document = Parse(document.RenameMember(document.Profiles!, temporary[i], renamed[i].Profile.Name));
         foreach (var edit in edits.Where(edit => edit.OriginalName == null))
         {
-            // A copy's source is found under its new name if it was renamed in the same edit.
-            var source = edit.CopyOf == null ? null : edits.FirstOrDefault(other => other.OriginalName == edit.CopyOf)?.Profile.Name;
-            var value = source != null && document.Profiles!.Member(source) is { } original ? document.Text[original.Start..original.End] : "{}";
+            var value = edit.CopyOf != null && sources.TryGetValue(edit.CopyOf, out var source) ? source : "{}";
             document = Parse(document.AddMember(document.Profiles!, edit.Profile.Name, value, raw: true));
         }
         foreach (var edit in edits) document = document.Update(edit.Profile);

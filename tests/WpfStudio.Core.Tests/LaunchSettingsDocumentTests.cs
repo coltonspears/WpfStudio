@@ -98,6 +98,24 @@ public sealed class LaunchSettingsDocumentTests
     }
 
     [Fact]
+    public void ACopyKeepsItsSourceSettingsWhenTheSourceIsDeletedInTheSameChange()
+    {
+        var document = LaunchSettingsDocument.Parse(Settings);
+        var profiles = document.ReadProfiles();
+        IReadOnlyList<LaunchProfileEdit> edits = [
+            new(null, profiles[0] with { Name = "App copy" }, CopyOf: "App"),
+            Keep(profiles[1]),
+        ];
+
+        var changed = document.With(edits);
+
+        AssertValidJson(changed);
+        Assert.Null(LaunchSettingsDocument.Verify(changed, edits));
+        Assert.Equal(["App copy", "Tool"], LaunchSettingsDocument.Parse(changed).ReadProfiles().Select(p => p.Name));
+        Assert.Contains("\"hotReloadEnabled\": true", changed);
+    }
+
+    [Fact]
     public void AddRenameDuplicateAndDeleteProfiles()
     {
         var document = LaunchSettingsDocument.Parse(Settings);
