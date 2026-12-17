@@ -116,9 +116,32 @@ public sealed class QuickLookTests
     [Fact]
     public void VeryLargePicturesAreDecodedReduced()
     {
-        Assert.Null(QuickLookZoom.ReducedDecodeWidth(8192, 4000));
-        Assert.Equal(8192, QuickLookZoom.ReducedDecodeWidth(20000, 10000));
-        Assert.Equal(4096, QuickLookZoom.ReducedDecodeWidth(10000, 20000));
+        Assert.Equal(1, QuickLookDecodeBudget.Scale(8192, 4000));
+        Assert.Equal((8192, 4096), QuickLookDecodeBudget.Reduced(20000, 10000, QuickLookDecodeBudget.Scale(20000, 10000)!.Value));
+        Assert.Equal((4096, 8192), QuickLookDecodeBudget.Reduced(10000, 20000, QuickLookDecodeBudget.Scale(10000, 20000)!.Value));
+        // Within the side limit but over the pixel budget: reduced to 8,192 × 8,192 pixels' worth.
+        var (width, height) = QuickLookDecodeBudget.Reduced(10_000, 10_000, QuickLookDecodeBudget.Scale(10_000, 10_000, maximumSide: 100_000)!.Value);
+        Assert.InRange((long)width * height, QuickLookDecodeBudget.FramePixels - 20_000, QuickLookDecodeBudget.FramePixels + 20_000);
+        Assert.Equal(1, QuickLookDecodeBudget.Scale(8000, 8000, maximumSide: 100_000));
+        // A frame that would shrink below one pixel, or has none, is not shown at all.
+        Assert.Null(QuickLookDecodeBudget.Scale(1_000_000, 1));
+        Assert.Null(QuickLookDecodeBudget.Scale(0, 10));
+    }
+
+    [Fact]
+    public void OnlyTheFramesThatFitTheBudgetAreDecoded()
+    {
+        // A compressed multi-page TIFF: 10,000 pages of 20,000 × 20,000 pixels. Each page alone is reduced to the frame
+        // budget, and only two such pages fit the budget for the whole file.
+        var pages = Enumerable.Repeat((20_000, 20_000), 10_000).ToList();
+        Assert.Equal(2, QuickLookDecodeBudget.FramesToDecode(pages));
+
+        var icons = new List<(int, int)> { (16, 16), (32, 32), (48, 48), (256, 256) };
+        Assert.Equal(4, QuickLookDecodeBudget.FramesToDecode(icons));
+        Assert.Equal(QuickLookDecodeBudget.MaximumFrames, QuickLookDecodeBudget.FramesToDecode(Enumerable.Repeat((64, 64), 5_000).ToList()));
+        // A frame that cannot be shown costs nothing.
+        Assert.Equal(3, QuickLookDecodeBudget.FramesToDecode([(1_000_000, 1), (100, 100), (100, 100)]));
+        Assert.Equal(0, QuickLookDecodeBudget.FramesToDecode([]));
     }
 
     [Fact]

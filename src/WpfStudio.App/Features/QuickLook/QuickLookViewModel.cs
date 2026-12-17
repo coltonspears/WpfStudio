@@ -41,6 +41,7 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
     private double _viewportWidth, _viewportHeight;
     private long _length;
     private string _typeDescription = "";
+    private int _fileFrameCount;
 
     /// <summary>For tests: a stand-in for the Windows clipboard and file associations.</summary>
     public IQuickLookDesktop Windows { get; set; } = QuickLookDesktop.Shared;
@@ -152,7 +153,7 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
     }
 
     private sealed record Content(long Length, QuickLookFileType Type, bool IsPicture, IReadOnlyList<QuickLookFrame> Frames, string Message,
-        IReadOnlyList<QuickLookHexRow> Rows, QuickLookAssemblyInfo? Assembly, IReadOnlyList<string> Siblings);
+        IReadOnlyList<QuickLookHexRow> Rows, QuickLookAssemblyInfo? Assembly, IReadOnlyList<string> Siblings, int FileFrameCount = 0);
 
     /// <summary>Everything that touches the disk or decodes, on a worker thread.</summary>
     private static async Task<Content> InspectAsync(string path, CancellationToken cancellationToken)
@@ -179,7 +180,8 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
                 try
                 {
                     var bytes = await QuickLookImageLoader.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
-                    return new(file.Length, type, true, QuickLookImageLoader.Decode(bytes, QuickLookImageLoader.MaximumSide, cancellationToken), "", [], null, siblings);
+                    var frames = QuickLookImageLoader.Decode(bytes, QuickLookImageLoader.MaximumSide, cancellationToken, out var frameCount);
+                    return new(file.Length, type, true, frames, "", [], null, siblings, frameCount);
                 }
                 catch (Exception exception) when (exception is NotSupportedException or FileFormatException or InvalidDataException or ArgumentException or InvalidOperationException or System.Runtime.InteropServices.COMException or OverflowException)
                 {
@@ -215,6 +217,7 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
         HexNote = !content.IsPicture && content.Length > QuickLookHex.WindowLength
             ? $"Showing the first {QuickLookFormat.Size(QuickLookHex.WindowLength)} of {QuickLookFormat.Size(content.Length)}" : "";
         IsSmallEnoughForText = content.Length <= 16 * 1024 * 1024;
+        _fileFrameCount = content.FileFrameCount;
         foreach (var frame in content.Frames) Frames.Add(frame);
         FrameCount = Frames.Count;
         IsFit = true;
@@ -233,7 +236,10 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
             parts.Add(QuickLookFormat.Pixels(frame.PixelWidth, frame.PixelHeight) + " pixels" + (frame.IsReduced ? " (shown reduced)" : ""));
             parts.Add(frame.DpiText);
             parts.Add(frame.Format.ToString() + ", " + frame.BitsPerPixel.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bits per pixel");
-            if (FrameCount > 1) parts.Add(FrameCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + (Path.EndsWith(".ico", StringComparison.OrdinalIgnoreCase) ? " sizes" : " frames"));
+            var noun = Path.EndsWith(".ico", StringComparison.OrdinalIgnoreCase) ? " sizes" : " frames";
+            if (_fileFrameCount > FrameCount)
+                parts.Add(FrameCount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " of " + _fileFrameCount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + noun + " shown");
+            else if (FrameCount > 1) parts.Add(FrameCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + noun);
         }
         Info = string.Join(" · ", parts.Where(part => part.Length > 0));
     }
@@ -244,7 +250,7 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
         HexRows = []; HexNote = ""; Message = ""; Info = ""; PositionText = "";
         IsPicture = false; IsHex = false; IsSmallEnoughForText = false;
         PointerText = ""; PointerColor = ""; PointerBrush = null;
-        _typeDescription = ""; _length = 0;
+        _typeDescription = ""; _length = 0; _fileFrameCount = 0;
     }
 
     // ------------------------------------------------------------------ Zoom and pointer (called by the view)

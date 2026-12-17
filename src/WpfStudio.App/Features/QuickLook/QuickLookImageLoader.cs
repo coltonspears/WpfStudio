@@ -17,8 +17,8 @@ public sealed record QuickLookFrame(BitmapSource Image, int PixelWidth, int Pixe
 
 /// <summary>
 /// Decodes pictures for quick look and the Markdown preview, always off the UI thread and into frozen bitmaps that any
-/// thread may show. The file is read into memory first and decoded with <see cref="BitmapCacheOption.OnLoad"/>, so it is
-/// never left locked. A picture wider or taller than the limit is decoded reduced, which keeps memory bounded.
+/// thread may show. The file is read into memory first, so it is never left locked. Decoded pixels are bounded by
+/// <see cref="QuickLookDecodeBudget"/>: a large frame is decoded reduced, and only the frames that fit are decoded.
 /// </summary>
 public static class QuickLookImageLoader
 {
@@ -26,8 +26,6 @@ public static class QuickLookImageLoader
     public const long MaximumDecodedFileBytes = 100L * 1024 * 1024;
     /// <summary>The long side of a decoded picture, in pixels.</summary>
     public const int MaximumSide = 8192;
-    /// <summary>A TIFF can hold thousands of pages; the frame list stops here.</summary>
-    public const int MaximumFrames = 256;
 
     /// <summary>Reads the whole file without locking it against writers or deleting.</summary>
     public static async Task<byte[]> ReadAllBytesAsync(string path, CancellationToken cancellationToken)
@@ -38,42 +36,49 @@ public static class QuickLookImageLoader
         return bytes;
     }
 
-    /// <summary>Decodes every frame of a picture file's bytes; call it on a worker thread. Throws when the bytes are not a picture.</summary>
-    public static IReadOnlyList<QuickLookFrame> Decode(byte[] bytes, int maximumSide, CancellationToken cancellationToken)
+    /// <summary>
+    /// Decodes the frames of a picture file's bytes that fit <see cref="QuickLookDecodeBudget"/>, each reduced to its pixel
+    /// budget; call it on a worker thread. <paramref name="frameCount"/> is how many frames the file holds. Throws when the
+    /// bytes are not a picture, or when not even the first frame can be shown.
+    /// </summary>
+    public static IReadOnlyList<QuickLookFrame> Decode(byte[] bytes, int maximumSide, CancellationToken cancellationToken, out int frameCount)
     {
-        // A first look reads the sizes without decoding any pixels, to choose how to decode.
-        using var probeStream = new MemoryStream(bytes, writable: false);
-        var probe = BitmapDecoder.Create(probeStream, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.None);
-        if (probe.Frames.Count == 0) throw new InvalidDataException("The file holds no picture.");
+        // The sizes are read without decoding any pixels. The stream stays open while frames are copied out of it, and
+        // only the frames shown are decoded, each at its reduced size.
+        using var stream = new MemoryStream(bytes, writable: false);
+        var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.None);
+        frameCount = decoder.Frames.Count;
+        if (frameCount == 0) throw new InvalidDataException("The file holds no picture.");
+        var sizes = decoder.Frames.Take(QuickLookDecodeBudget.MaximumFrames).Select(frame => (frame.PixelWidth, frame.PixelHeight)).ToList();
         cancellationToken.ThrowIfCancellationRequested();
-        var first = probe.Frames[0];
-        if (probe.Frames.Count == 1 && QuickLookZoom.ReducedDecodeWidth(first.PixelWidth, first.PixelHeight, maximumSide) is { } width)
+        var first = decoder.Frames[0];
+        if (QuickLookDecodeBudget.Scale(first.PixelWidth, first.PixelHeight, maximumSide) is not { } firstScale)
+            throw new InvalidDataException($"At {QuickLookFormat.Pixels(first.PixelWidth, first.PixelHeight)} pixels it is too large to show, even reduced.");
+        if (frameCount == 1 && firstScale < 1)
         {
+            // One reduced frame: the decoder itself scales while decoding, which JPEG in particular does cheaply.
             var reduced = new BitmapImage();
             reduced.BeginInit();
             reduced.CacheOption = BitmapCacheOption.OnLoad;
             reduced.CreateOptions = BitmapCreateOptions.PreservePixelFormat;
             reduced.StreamSource = new MemoryStream(bytes, writable: false);
-            reduced.DecodePixelWidth = width;
+            reduced.DecodePixelWidth = QuickLookDecodeBudget.Reduced(first.PixelWidth, first.PixelHeight, firstScale).Width;
             reduced.EndInit();
             reduced.Freeze();
             return [new(reduced, first.PixelWidth, first.PixelHeight, first.DpiX, first.DpiY, first.Format, IsReduced: true)];
         }
-        var decoder = BitmapDecoder.Create(new MemoryStream(bytes, writable: false), BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
-        var frames = new List<QuickLookFrame>(Math.Min(decoder.Frames.Count, MaximumFrames));
-        foreach (var frame in decoder.Frames.Take(MaximumFrames))
+        var count = QuickLookDecodeBudget.FramesToDecode(sizes, maximumSide);
+        var frames = new List<QuickLookFrame>(count);
+        for (var index = 0; index < count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            BitmapSource image = frame;
-            var isReduced = false;
-            if (Math.Max(frame.PixelWidth, frame.PixelHeight) > maximumSide)
-            {
-                var scale = (double)maximumSide / Math.Max(frame.PixelWidth, frame.PixelHeight);
-                image = new TransformedBitmap(frame, new ScaleTransform(scale, scale));
-                isReduced = true;
-            }
+            var frame = decoder.Frames[index];
+            if (QuickLookDecodeBudget.Scale(frame.PixelWidth, frame.PixelHeight, maximumSide) is not { } scale) continue;
+            BitmapSource source = scale < 1 ? new TransformedBitmap(frame, new ScaleTransform(scale, scale)) : frame;
+            // Copies the pixels now, so nothing refers to the stream once it is closed.
+            var image = new CachedBitmap(source, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
             image.Freeze();
-            frames.Add(new(image, frame.PixelWidth, frame.PixelHeight, frame.DpiX, frame.DpiY, frame.Format, isReduced));
+            frames.Add(new(image, frame.PixelWidth, frame.PixelHeight, frame.DpiX, frame.DpiY, frame.Format, scale < 1));
         }
         return frames;
     }
@@ -83,7 +88,7 @@ public static class QuickLookImageLoader
     {
         if (new FileInfo(path) is not { Exists: true } file || file.Length > MaximumDecodedFileBytes) return null;
         var bytes = await ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
-        var frames = Decode(bytes, maximumSide, cancellationToken);
+        var frames = Decode(bytes, maximumSide, cancellationToken, out _);
         return frames.OrderByDescending(frame => (long)frame.PixelWidth * frame.PixelHeight).First().Image;
     }, cancellationToken);
 }

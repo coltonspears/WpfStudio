@@ -70,16 +70,6 @@ public static class QuickLookZoom
     }
 
     public static string Percent(double zoom) => Math.Round(zoom * 100).ToString("0", CultureInfo.InvariantCulture) + "%";
-
-    /// <summary>
-    /// The width to decode a picture at so its long side is at most <paramref name="maximum"/> pixels; null when it already
-    /// fits. Decoding wider than any screen only costs memory.
-    /// </summary>
-    public static int? ReducedDecodeWidth(int pixelWidth, int pixelHeight, int maximum = 8192)
-    {
-        if (pixelWidth <= maximum && pixelHeight <= maximum) return null;
-        return pixelWidth >= pixelHeight ? maximum : Math.Max(1, (int)Math.Round((double)pixelWidth * maximum / pixelHeight));
-    }
 }
 
 /// <summary>Sizes and lists in the words the viewer uses.</summary>
