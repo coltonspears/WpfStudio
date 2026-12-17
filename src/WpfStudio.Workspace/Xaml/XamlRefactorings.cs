@@ -43,7 +43,6 @@ internal static partial class XamlRefactorings
         Add(OfferGridToStackPanel(document));
         Add(OfferExpand(document));
         Add(OfferCollapse(document));
-        Add(OfferExtractUserControl(document));
         return offers;
     }
 
@@ -66,7 +65,6 @@ internal static partial class XamlRefactorings
                 Kinds.GridToStackPanel => ApplyGridToStackPanel(document),
                 Kinds.ExpandElement => ApplyExpand(document),
                 Kinds.CollapseElement => ApplyCollapse(document),
-                Kinds.ExtractUserControl => ApplyExtractUserControl(document, choices),
                 _ => Failed("This refactoring is not known to the language worker.")
             };
         }

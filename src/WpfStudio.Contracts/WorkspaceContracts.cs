@@ -48,12 +48,12 @@ public sealed record XamlRefactoringOffer(string Kind, string Title, XamlRefacto
 /// What a refactoring's form offers. <paramref name="Targets"/> are the dictionaries a resource or style can go to; <paramref name="Setters"/>
 /// the attributes a style can take; <paramref name="Siblings"/> each same-type sibling's attributes, written <c>Name=Value</c>;
 /// <paramref name="Choices"/> the values a dropdown offers, such as the containers to wrap in; <paramref name="BasedOn"/> the element's own
-/// Style, which a new style is based on; <paramref name="Blockers"/> what must be resolved before the refactoring can be made.
+/// Style, which a new style is based on; <paramref name="TypeName"/> the view model a d:DataContext names.
 /// </summary>
 public sealed record XamlRefactoringForm(string? SuggestedKey = null, IReadOnlyList<XamlResourceTarget>? Targets = null,
     IReadOnlyList<XamlStyleSetterChoice>? Setters = null, string? TargetType = null, IReadOnlyList<IReadOnlyList<string>>? Siblings = null,
     IReadOnlyList<string>? Choices = null, string? Mode = null, string? UpdateSourceTrigger = null, string? FallbackValue = null,
-    string? TypeName = null, string? AssemblyName = null, string? Folder = null, IReadOnlyList<string>? Blockers = null, string? BasedOn = null);
+    string? TypeName = null, string? AssemblyName = null, string? BasedOn = null);
 /// <summary>
 /// A dictionary a resource can be written to. <paramref name="Keys"/> are the keys it already holds (an implicit style as
 /// <c>{x:Type Name}</c>); <paramref name="OtherUses"/> how many other identical values in this file it can replace; when
@@ -65,7 +65,7 @@ public sealed record XamlStyleSetterChoice(string Property, string Value, bool S
 /// <summary>What the user chose in a refactoring's form. Unused fields stay at their defaults.</summary>
 public sealed record XamlRefactoringChoices(string? Key = null, string? Target = null, bool Dynamic = false, bool ReplaceAll = false,
     IReadOnlyList<string>? Properties = null, bool ApplyToSiblings = false, string? Container = null, string? Mode = null,
-    string? UpdateSourceTrigger = null, string? FallbackValue = null, string? Name = null, string? Folder = null);
+    string? UpdateSourceTrigger = null, string? FallbackValue = null);
 /// <summary>
 /// The edits of a computed refactoring for the change review, or <paramref name="Error"/> saying why there are none.
 /// <paramref name="Open"/> is where to go afterwards, such as a generated member.
@@ -77,7 +77,7 @@ public static class XamlRefactoringKinds
     public const string ExtractResource = "ExtractResource", ExtractStyle = "ExtractStyle", Wrap = "Wrap", RemoveWrapper = "RemoveWrapper",
         CreateProperty = "CreateProperty", CreateCommand = "CreateCommand", ToPropertyElement = "ToPropertyElement", ToAttribute = "ToAttribute",
         StackPanelToGrid = "StackPanelToGrid", GridToStackPanel = "GridToStackPanel", ExpandElement = "ExpandElement", CollapseElement = "CollapseElement",
-        AddDesignDataContext = "AddDesignDataContext", BindingOptions = "BindingOptions", ExtractUserControl = "ExtractUserControl";
+        AddDesignDataContext = "AddDesignDataContext", BindingOptions = "BindingOptions";
 }
 public sealed record DocumentPositionRequest(string Path, int Position, long Version);
 public sealed record DocumentRequest(string Path, long Version);
