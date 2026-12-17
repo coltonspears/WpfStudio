@@ -105,7 +105,7 @@ public sealed class IdeWpfMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio
         catch (TimeoutException) { throw new InvalidOperationException("The preview did not finish rendering in time, so its process was stopped. A view whose constructors or bindings block cannot be previewed; call again to start a new preview process."); }
         catch (Exception ex) when (ex is not (OperationCanceledException or InvalidOperationException))
         {
-            throw new InvalidOperationException($"The XAML preview could not run: {ex.Message} The designer (WPF > Designer) shows the same view to the user, with this error if it persists.", ex);
+            throw new InvalidOperationException($"The XAML preview could not run: {ex.Message} The XAML designer (View > XAML Designer) shows the user the same view, and this error if it persists.", ex);
         }
         finally { StopWhenIdle(preview); }
         if (references?.Warnings is { Count: > 0 } warnings) snapshot = snapshot with { Diagnostics = [.. snapshot.Diagnostics, .. warnings.Take(5).Select(w => new PreviewDiagnostic(w, "Warning"))] };

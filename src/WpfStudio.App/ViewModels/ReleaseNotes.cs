@@ -59,6 +59,12 @@ public static class ReleaseNoteCatalog
             "curl commands, .http files and the test scripts of Postman collections import; collections export as .http files or Postman collections; Copy as writes curl, PowerShell, C#, JavaScript or Python.",
             "Header suggestions, GraphQL bodies, a preview of what the address resolves to, and a JSON tree, search and image preview for responses.",
         ]),
+        new("Unreleased", "Agents can see the WPF view they change",
+        [
+            "With the MCP server on, a coding agent can render a XAML view to a picture, as the designer does, and read the render's errors. Your unsaved edits are included, and the designer you are looking at is not disturbed.",
+            "It can also list a file's or the whole solution's XAML problems: broken binding paths, missing resources, accessibility findings and unused namespace aliases.",
+            "While you run the app with Debug > Run with XAML inspection, the agent can read its element tree, an element's property values and the bindings that fail. These tools only read: they never start, stop or change your app.",
+        ]),
         new("Unreleased", "Symbol directories for the designer",
         [
             "Settings > Symbol directories lists folders the XAML designer searches for assemblies that a project's build output and references do not provide, such as a vendor library installed outside the solution.",
