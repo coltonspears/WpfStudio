@@ -92,7 +92,8 @@ Written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`
 Not validated:
 
 - Anything on Windows: the two status bar buttons and their menus with the mouse and from the keyboard (Tab to the button, Space, arrows), the line ending label following typing after half a second, and the indentation menu's new section.
-- Break at function: the list opening as results arrive while the caret stays at the end of the text, and Enter closing the list first, then adding. This depends on the editable ComboBox template's `PART_EditableTextBox`.
+- Break at function: the list opening as results arrive while the caret and selection stay where they were, and Enter closing the list first, then adding. This depends on the editable ComboBox template's `PART_EditableTextBox`.
+- WPF's editable ComboBox clears its text when the item chosen in it leaves its list. The API rows therefore keep the current target or expression in their lists, and Break at function does not search again for a name picked from its list. A target edited back to the start of another suggestion (by deleting) can still be cleared if a newer response no longer has that suggestion; that was read from the ComboBox source, not seen.
 - The variable name box taking focus when Add is clicked (it was a TextBox; `FocusWhenTrue` now focuses an editable ComboBox, which passes focus to its text box).
 - Converting the line endings of a very large file in the editor: one edit per changed break inside one undo group.
 - By design, not a fault: saving never converts line breaks, but the Code cleanup command (Ctrl+K, Ctrl+E) applies an `.editorconfig` `end_of_line`, so running it on a file converted from the status bar against its `.editorconfig` converts it back.
