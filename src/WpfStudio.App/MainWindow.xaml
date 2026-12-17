@@ -66,6 +66,8 @@
     <KeyBinding Key="F8" Command="{Binding NextBookmarkCommand}" />
     <KeyBinding Key="F8" Modifiers="Shift" Command="{Binding PreviousBookmarkCommand}" />
     <KeyBinding Key="H" Modifiers="Control+Alt" Command="{Binding FindCallersCommand}" />
+    <KeyBinding Key="F12" Modifiers="Control+Alt" Command="{Binding ShowTypeHierarchyCommand}" />
+    <KeyBinding Key="Home" Modifiers="Alt" Command="{Binding GoToBaseCommand}" />
     <KeyBinding Key="Oem5" Modifiers="Alt" Command="{Binding ShowFileStructureCommand}" />
     <KeyBinding Key="M" Modifiers="Alt" Command="{Binding OpenMemberListCommand}" />
     <KeyBinding Key="Back" Modifiers="Control+Shift" Command="{Binding LastEditCommand}" />
