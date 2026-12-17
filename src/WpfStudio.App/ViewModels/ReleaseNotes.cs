@@ -292,6 +292,12 @@ public static class ReleaseNoteCatalog
             "Each finding is Certain or Likely, with the reason. Resources in a library no project here references or in a theme dictionary are at most Likely, as is every unused resource when a file could not be read. A key or name that any C# file mentions, in a string or as an identifier such as nameof(Accent), is not reported, and neither is a lookup that could resolve somewhere the analysis cannot follow. Remove… is offered only where the analysis saw every use it could.",
             "Remove… deletes the selected resources, names and aliases in one edit you review first, and refuses a file that changed since the analysis. Ignore hides a finding for this workspace, and Copy report and Export… give the findings as Markdown or JSON.",
         ]),
+        new("Unreleased", "View snapshots",
+        [
+            "Approve snapshot in the XAML Designer keeps a picture of the view in the selected scenario as its approved look. Compare with snapshot renders it again and shows the two side by side or with the changed pixels highlighted.",
+            "WPF > Compare all view snapshots… renders every view that has approved snapshots and lists what changed, what is new and what is missing. Approve as new snapshot accepts a change; an approved picture is never replaced without it.",
+            "Snapshots are PNG files with a snapshots.json index in each project's Snapshots folder, to commit with the project. They can be kept beside the solution or on this computer only instead.",
+        ]),
         new("Unreleased", "Design-time data in the XAML designer",
         [
             "d:DataContext works in the designer. {d:DesignInstance Type=vm:OrdersViewModel} fills the view model with sample values chosen from its property names and types, without running its constructor, so a view model that needs services still previews with lists, names, dates and totals. IsDesignTimeCreatable=True shows the instance its own constructor builds.",
