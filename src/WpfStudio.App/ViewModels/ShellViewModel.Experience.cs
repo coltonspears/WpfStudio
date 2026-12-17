@@ -154,6 +154,11 @@ public sealed partial class ShellViewModel
         yield return Command("Code", "Cancel code cleanup", CancelCleanupCommand, icon: "Stop");
         yield return Command("Code", "Add .editorconfig…", AddEditorConfigCommand, detail: "From the editor settings and how the solution's files are laid out");
         yield return Command("Code", "Organize usings", RefactorCommand, "OrganizeUsings", detail: "Preview import changes");
+        yield return Command("Code", "Generate constructor…", GenerateMembersCommand, "Constructor", icon: "Braces", detail: "From the fields and properties you choose");
+        yield return Command("Code", "Generate Equals and GetHashCode…", GenerateMembersCommand, "Equality", icon: "Braces", detail: "Value equality over the members you choose, optionally IEquatable and ==");
+        yield return Command("Code", "Generate overrides…", GenerateMembersCommand, "Overrides", icon: "Braces", detail: "Of the virtual and abstract members of the base types");
+        yield return Command("Code", "Extract interface…", GenerateMembersCommand, "ExtractInterface", icon: "Braces", detail: "From the public members you choose; the type implements it");
+        yield return Command("Code", "Pull members up…", GenerateMembersCommand, "PullUp", icon: "Braces", detail: "To a base class or interface declared in the solution");
         yield return Command("Code", "Use var", RefactorCommand, "UseVar");
         yield return Command("Code", "Use explicit type", RefactorCommand, "UseExplicitType");
         yield return Command("Code", "Move string to resource…", MoveToResourceCommand, icon: "Globe", detail: "Put the string at the caret in a .resx and use the generated property");

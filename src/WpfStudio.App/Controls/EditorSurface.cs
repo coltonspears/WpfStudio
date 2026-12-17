@@ -65,6 +65,7 @@ public sealed partial class EditorSurface : TextEditor
         EditorReplace.Attach(_search, TextArea, () => !IsReadOnly, status => { if (status.Length > 0 && ViewModel is { } vm) vm.LanguageStatus = status; });
         _margin = new DebugMargin(this); TextArea.LeftMargins.Insert(0, _margin);
         CoverageMargin.Install(this);
+        LightBulbMargin.Install(this);
         _bookmarkMargin = new BookmarkMargin(this); TextArea.LeftMargins.Insert(0, _bookmarkMargin);
         _diagnostics = new DiagnosticRenderer(this); TextArea.TextView.BackgroundRenderers.Add(_diagnostics);
         TextArea.TextView.LineTransformers.Add(_semantic);

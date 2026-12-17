@@ -259,6 +259,12 @@ public interface IWorkspaceRpc
         => Task.FromResult(new WorkspaceEditResult([], ["This language worker does not support code cleanup. Restart WpfStudio."]));
     Task<WorkspaceEditResult> RenameAsync(RenameRequest request, CancellationToken cancellationToken);
     Task<WorkspaceEditResult> RefactorAsync(RefactorRequest request, CancellationToken cancellationToken);
+    /// <summary>Generate constructor, Equals and GetHashCode or overrides, extract interface and pull members up, where they apply at a position, with their choices.</summary>
+    Task<MemberRefactoringsResult> GetMemberRefactoringsAsync(MemberRefactoringsRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new MemberRefactoringsResult(request.Version, []));
+    /// <summary>Computes, but does not apply, the edits of a member refactoring with the chosen members and options.</summary>
+    Task<WorkspaceEditResult> ApplyMemberRefactoringAsync(ApplyMemberRefactoringRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new WorkspaceEditResult([], ["This language worker does not support member refactorings. Restart WpfStudio."]));
     /// <summary>Semantic colouring and inline parameter-name and type hints for a synchronized C# document.</summary>
     Task<EditorDecorationsResult> GetEditorDecorationsAsync(DocumentRequest request, CancellationToken cancellationToken);
     /// <summary>The pieces of syntax around a selection, smallest first; what "extend selection" grows to.</summary>
