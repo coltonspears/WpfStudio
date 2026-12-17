@@ -75,9 +75,9 @@ public sealed class ResxEditorTests
         Assert.True(await table.SetValueAsync("Greeting", "", "Welcome"));
         await test.Shell.SaveCommand.ExecuteAsync(null);
 
-        await WaitUntilAsync(() => File.ReadAllText(designer).Contains("Looks up a localized string similar to Welcome.", StringComparison.Ordinal), "the regenerated class");
+        await WaitUntilAsync(() => ReadWhileReplaced(designer).Contains("Looks up a localized string similar to Welcome.", StringComparison.Ordinal), "the regenerated class");
         var expected = ResxClassGenerator.Generate(ResxFile.Parse(await File.ReadAllTextAsync(resx)).Entries, Options);
-        Assert.Equal(expected, await File.ReadAllTextAsync(designer));
+        Assert.Equal(expected, ReadWhileReplaced(designer));
     });
 
     [Fact]
@@ -144,6 +144,13 @@ public sealed class ResxEditorTests
         await table.RefreshAsync();
         Assert.Equal(["Greeting", "Farewell"], table.Rows.Select(row => row.Name));
         return table;
+    }
+
+    /// <summary>Reads a file that the app may be replacing at this moment, which <see cref="File.ReadAllText(string)"/> fails on: it does not share the file's deletion.</summary>
+    private static string ReadWhileReplaced(string path)
+    {
+        using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+        return reader.ReadToEnd();
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition, string what)
