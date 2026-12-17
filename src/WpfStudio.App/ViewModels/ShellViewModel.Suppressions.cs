@@ -32,7 +32,11 @@ public sealed partial class ShellViewModel
         var title = target == SuppressionTarget.Source ? $"Suppress {diagnostic.Id} in source" : $"Suppress {diagnostic.Id} in GlobalSuppressions.cs";
         Status = title + "…";
         var result = await _workspace.SuppressDiagnosticAsync(new(path, version, diagnostic.Id, diagnostic.Start, diagnostic.Length, diagnostic.Line, diagnostic.Column, target), _lifetime.Token);
-        if (await ReviewAndApplyAsync(title, result)) Status = target == SuppressionTarget.Source ? $"Suppressed {diagnostic.Id} here. Save the file to keep it." : $"Suppressed {diagnostic.Id} in GlobalSuppressions.cs. Save the file to keep it.";
+        if (await ReviewAndApplyAsync(title, result))
+            Status = target == SuppressionTarget.Source ? $"Suppressed {diagnostic.Id} here. Save the file to keep it."
+                // The worker learns of a new file when the workspace loads again; an existing one it follows as it is edited.
+                : result.Documents.Any(document => document.Create) ? $"Suppressed {diagnostic.Id} in a new GlobalSuppressions.cs. Save it; Problems follows it after Tools > Reload workspace."
+                : $"Suppressed {diagnostic.Id} in GlobalSuppressions.cs. Save the file to keep it.";
         else EndProgressStatus(title + "…");
     });
 

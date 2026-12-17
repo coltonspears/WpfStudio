@@ -29,6 +29,12 @@ public static class ReleaseNoteCatalog
             "With WpfStudio's tools on, Claude Code and Codex sessions connect to them without the token on a command line. Settings > Agents sets each agent's program and arguments.",
             "ColtonGPT is gone, and its saved OpenRouter key is deleted the first time this version starts.",
         ]),
+        new("Unreleased", "Fix all, suppress, and set a rule's severity",
+        [
+            "Ctrl+. now offers a repeatable fix again as Fix all in document, in project or in solution. The review says how many files it changes.",
+            "Right-click a C# problem in Problems to suppress it in source or in the project's GlobalSuppressions.cs, or to set its rule to None, Silent, Suggestion, Warning or Error in the nearest .editorconfig.",
+            "Copy message and Open documentation are on the same menu. Every change goes through the review.",
+        ]),
         new("Unreleased", "Errors in files you don't have open",
         [
             "Problems now lists the C# errors an edit causes in closed files, in the same project and in every project that depends on it, without a build. Undo the edit and they go.",

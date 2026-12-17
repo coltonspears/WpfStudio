@@ -47,6 +47,24 @@ Not validated:
 - Claude Code's `@file#start-end` reference is documented for its VS Code extension; the command-line program may read only `@file`.
 - The questions before closing or switching a solution and before closing WpfStudio, in the real window; and two WpfStudio windows, each with its own connection file, running Claude Code at once.
 
+## Fix all, suppress, and set a rule's severity (2026-12-17)
+
+Ctrl+. offers a code fix that has a fix-all provider again as **Fix all in document**, **in project** and **in solution**, listed after the fix (the quick actions contract has no nesting). The Problems pane's context menu gains **Suppress** (In source, In suppression file), **Set severity** (None, Silent, Suggestion, Warning, Error), **Copy message** and **Open documentation**. `WorkspaceDiagnostic` has a new optional `HelpLink`, and `IWorkspaceRpc` a new `SuppressDiagnosticAsync` after `ApplyCodeActionAsync`.
+
+Done in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting=true`. No WPF code ran: the menu, the change review and the Ctrl+. list were not seen.
+
+- Ran in Workspace.Tests, 29 of 29 passed: `CodeActionFixAllTests` (3: unused usings over a three-file project removed from one document, then from the two files that do not use them for project and solution; the budget running out gives a message naming a smaller scope; refactorings get no fix-all), `DiagnosticSuppressionTests` (16: pragma lines at the line's indentation with CRLF kept; a multi-line span; a last line without a line break; a span inside a multi-line verbatim string; a CS1570 inside a documentation comment, where the pragmas go around the whole comment and the compiled member still has its documentation and no CS1587; suppression-file targets for nested, generic and partial types, a field declared with another, a property accessor and a local function; a test analyzer showing that the written attribute silences one member and not its neighbours; appending to an existing file and refusing a repeat; a problem outside any declaration; a stale span falling back to line and column), `SuppressionWorkerTests` (2, through the real worker on an MSBuild-loaded project: in source by span and by line only, the help link on a live diagnostic, the suppression file refused for a compiler warning and created for IDE0060, a compiler error refused), and the existing `CodeActionCatalogTests` and `LanguageFeatureWorkerTests.QuickActionsListAndComputeReviewedEdits`.
+- Ran in Core.Tests, 21 of 21 passed: `EditorConfigSeverityWriterTests` (a new file with `root = true`; a file without a `[*.cs]` section, with and without a final line break; adding at the end of an existing section rather than the file; updating an existing line in place, once, keeping its key's spelling and spacing; a line in a section for other files left alone; the last applying section changed; CRLF and LF; a UTF-8 byte order mark and non-ASCII text kept; ids and severities outside the list refused; the nearest file chosen, never one above the solution; which problems count as C# rules).
+- Compiled only, with 0 warnings and 0 errors: `WpfStudio.App`, `WpfStudio.Shell.Tests` (new `ProblemRuleActionsTests`, 5 tests: a severity creating `.editorconfig` at the solution root through the review and saving it, updating the nearest one in place, a declined review, a XAML problem getting neither action, copy and documentation through the fake desktop service) and `WpfStudio.App.Tests` (unchanged).
+- Checked by reading: every binding path, command name, icon name (`Settings`, `Copy`, `Globe`) and style in the new menu items of `ProblemsPane.xaml`; that the submenu commands read `Problems.Selected` rather than a binding to the context menu, which a submenu's popup might not find.
+
+Not validated:
+
+- Anything on Windows: the menu and its enabled state as the selection changes, the change review for these edits, the fix-all entries in the real Ctrl+. list and how long a solution-wide fix-all takes on a large solution.
+- The Problems list after a new severity or a new `GlobalSuppressions.cs`: the worker does not reread `.editorconfig` or pick up new files until the workspace reloads, which the status line says (and, for a severity, the review).
+- Fix-all for fixers other than unused usings; providers whose fix-all needs Visual Studio services are skipped when they fail, as single fixes are.
+- Severity for a true compiler error is written like any other, but the compiler ignores it.
+
 ## The Version workflow starts again (2026-12-16)
 
 Every run of **Version** since 2026-12-15 ended before its first step (`startup_failure`), so merges left `Version.props` at 0.1.6; the last run that worked was on 2026-11-24. GitHub stopped it for its trigger, `pull_request_target`. It now uses `pull_request`, and skips pull requests from forks, whose token cannot push. All 64 pull requests merged so far came from this repository.
