@@ -108,6 +108,13 @@
           <MenuItem Header="Save" c:Ui.Icon="Save" Command="{Binding SaveCommand}" InputGestureText="Ctrl+S" />
           <MenuItem Header="Save all" Command="{Binding SaveAllCommand}" InputGestureText="Ctrl+Shift+S" />
           <MenuItem Header="Reload from disk" Command="{Binding ReloadDocumentCommand}" />
+          <MenuItem Header="Compare with" c:Ui.Icon="Diff">
+            <MenuItem Header="File…" Command="{Binding CompareWithFileCommand}" ToolTip="The active file against an open tab or any file on disk" />
+            <MenuItem Header="Clipboard" Command="{Binding CompareWithClipboardCommand}" ToolTip="The clipboard's text against the active file" />
+            <MenuItem Header="Saved version" Command="{Binding CompareWithSavedVersionCommand}" ToolTip="Your unsaved edits against the file on disk" />
+            <Separator />
+            <MenuItem Header="Two files…" Command="{Binding CompareTwoFilesCommand}" />
+          </MenuItem>
           <Separator />
           <MenuItem Header="Local history…" c:Ui.Icon="Clock" Command="{Binding LocalHistoryForFileCommand}" InputGestureText="Alt+Shift+H" />
           <MenuItem Header="Local history of the workspace…" Command="{Binding LocalHistoryForWorkspaceCommand}" />
