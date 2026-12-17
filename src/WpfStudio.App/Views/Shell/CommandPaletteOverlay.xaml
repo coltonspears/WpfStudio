@@ -76,9 +76,11 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                   <c:StudioIcon Kind="{Binding IconKind}" Width="16" Height="16" HorizontalAlignment="Left" Visibility="{Binding IsFile, Converter={StaticResource BooleanToVisibility}}" />
                   <c:Glyph Kind="{Binding Icon}" Width="16" Height="16" HorizontalAlignment="Left" Foreground="{DynamicResource MutedBrush}" />
                   <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" Text="{Binding Preview}" FontFamily="Cascadia Code, Cascadia Mono, Consolas" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" Visibility="{Binding HasPreview, Converter={StaticResource BooleanToVisibility}}" />
                   <TextBlock Grid.Column="2" Text="{Binding Detail}" Foreground="{DynamicResource SubtleBrush}" FontSize="11.5" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="3" Text="{Binding Category}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" Margin="12,0,0,0" VerticalAlignment="Center" />
                   <ItemsControl Grid.Column="4" Style="{StaticResource KeyCaps}" ItemsSource="{Binding Shortcut, Converter={StaticResource ToKeyCaps}}" Margin="12,0,0,0" Visibility="{Binding HasShortcut, Converter={StaticResource BooleanToVisibility}}" />

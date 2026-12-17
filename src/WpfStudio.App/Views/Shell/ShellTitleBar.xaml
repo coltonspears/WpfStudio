@@ -178,9 +178,11 @@
         <MenuItem Header="_Code">
           <MenuItem Header="Go to definition" c:Ui.Icon="Target" Command="{Binding GoToDefinitionCommand}" InputGestureText="F12" />
           <MenuItem Header="Go to implementation" Command="{Binding GoToImplementationCommand}" InputGestureText="Ctrl+F12" />
+          <MenuItem Header="Peek definition" Command="{Binding PeekDefinitionCommand}" InputGestureText="Alt+F12" />
           <MenuItem Header="Find references" Command="{Binding FindReferencesCommand}" InputGestureText="Shift+F12" />
           <MenuItem Header="Go to symbol…" c:Ui.Icon="Braces" Command="{Binding GoToSymbolCommand}" InputGestureText="Ctrl+T" />
           <MenuItem Header="File structure…" Command="{Binding ShowFileStructureCommand}" InputGestureText="Alt+\" />
+          <MenuItem Header="Members of this type…" Command="{Binding OpenMemberListCommand}" InputGestureText="Alt+M" />
           <Separator />
           <MenuItem Header="Next problem in file" c:Ui.Icon="Warning" Command="{Binding NextIssueCommand}" InputGestureText="Alt+PgDn" />
           <MenuItem Header="Previous problem in file" Command="{Binding PreviousIssueCommand}" InputGestureText="Alt+PgUp" />
@@ -189,6 +191,7 @@
           <MenuItem Header="Navigate back" c:Ui.Icon="ArrowLeft" Command="{Binding NavigateBackCommand}" InputGestureText="Ctrl+-" />
           <MenuItem Header="Navigate forward" c:Ui.Icon="ArrowRight" Command="{Binding NavigateForwardCommand}" InputGestureText="Ctrl+Shift+-" />
           <MenuItem Header="Go to last edit" Command="{Binding LastEditCommand}" InputGestureText="Ctrl+Shift+Backspace" />
+          <MenuItem Header="Recent locations…" c:Ui.Icon="Clock" Command="{Binding ShowRecentLocationsCommand}" InputGestureText="Ctrl+Shift+," />
           <Separator />
           <MenuItem Header="Rename symbol…" Command="{Binding RenameSymbolCommand}" InputGestureText="F2" />
           <MenuItem Header="Organize usings…" Command="{Binding RefactorCommand}" CommandParameter="OrganizeUsings" />
@@ -281,6 +284,7 @@
           <MenuItem Header="Close other tabs" Command="{Binding CloseOtherDocumentsCommand}" IsEnabled="{Binding HasDocuments}" />
           <MenuItem Header="Close saved tabs" Command="{Binding CloseSavedDocumentsCommand}" IsEnabled="{Binding HasDocuments}" ToolTip="Close every tab without unsaved edits" />
           <MenuItem Header="Close tabs to the right" Command="{Binding CloseDocumentsToRightCommand}" IsEnabled="{Binding HasDocuments}" />
+          <MenuItem Header="Reopen closed tab" Command="{Binding ReopenClosedTabCommand}" InputGestureText="Alt+Shift+T" />
           <Separator />
           <MenuItem Header="Pin open tabs as a file group…" c:Ui.Icon="Pin" Command="{Binding FileGroups.AddOpenTabsCommand}" IsEnabled="{Binding HasDocuments}" />
           <MenuItem Header="Add file to a file group…" Command="{Binding FileGroups.AddActiveCommand}" IsEnabled="{Binding HasDocuments}" />

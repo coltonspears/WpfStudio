@@ -20,6 +20,8 @@ public interface ICommandPaletteHost : IWorkbenchHost
     Task<IReadOnlyList<SymbolSearchResult>> SearchSymbolsAsync(string query, CancellationToken token);
     /// <summary>Files that were in front, the latest first, without the one that is now.</summary>
     IReadOnlyList<string> RecentFiles { get; }
+    /// <summary>Places edited or jumped from lately, the latest first, each with its code.</summary>
+    IReadOnlyList<PaletteEntry> RecentLocationEntries() => [];
     /// <summary>What the active file declares, or null when there is no file whose structure is known.</summary>
     Task<DocumentOutline?> GetOutlineAsync(CancellationToken token);
     void PaletteOpenChanged();
@@ -28,7 +30,7 @@ public interface ICommandPaletteHost : IWorkbenchHost
 /// <summary>The declarations of the file at <paramref name="Path"/> and where its caret is.</summary>
 public sealed record DocumentOutline(string Path, int Caret, IReadOnlyList<OutlineEntry> Entries);
 
-public enum PaletteMode { Files, Recent, Commands, Symbols, Outline }
+public enum PaletteMode { Files, Recent, Commands, Symbols, Outline, Locations }
 
 /// <summary>
 /// The unified palette: files by name, <c>#</c> for types and members across the solution, <c>@</c> for those of the active
@@ -44,6 +46,8 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
     private DocumentOutline? _outline;
     private bool _outlineKnown;
     private bool _recentOnly, _opening;
+    // Recent locations is a list of its own: no prefix leads to it, and typing filters it.
+    private bool _locationsOnly;
 
     public CommandPaletteViewModel(ICommandPaletteHost host) => _host = host;
 
@@ -55,13 +59,14 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
     public bool IsCommandMode => Mode == PaletteMode.Commands;
     public string ModeLabel => Mode switch
     {
-        PaletteMode.Commands => "Commands", PaletteMode.Symbols => "Symbols", PaletteMode.Outline => "File structure", PaletteMode.Recent => "Recent files", _ => "Files"
+        PaletteMode.Commands => "Commands", PaletteMode.Symbols => "Symbols", PaletteMode.Outline => "File structure", PaletteMode.Recent => "Recent files", PaletteMode.Locations => "Recent locations", _ => "Files"
     };
     [ObservableProperty] public partial PaletteEntry? Selected { get; set; }
     public string Placeholder => Mode switch
     {
         PaletteMode.Commands => "Type a command name",
         PaletteMode.Recent => "Go to a file used recently",
+        PaletteMode.Locations => "Go to a place edited or visited recently",
         _ => "Go to file by name — # for a type or member, @ for this file's members, > to run a command"
     };
     partial void OnQueryChanged(string value) { if (!_opening) Refresh(); }
@@ -72,9 +77,10 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
     public void OpenSymbols() => Open("#");
     public void OpenOutline() => Open("@");
     public void OpenRecent() => Open("", recentOnly: true);
-    private void Open(string query, bool recentOnly = false)
+    public void OpenLocations() => Open("", locationsOnly: true);
+    private void Open(string query, bool recentOnly = false, bool locationsOnly = false)
     {
-        _recentOnly = recentOnly;
+        _recentOnly = recentOnly; _locationsOnly = locationsOnly;
         (_outline, _outlineKnown) = (null, false);
         // The list is made once, when both the query and the mode are set.
         _opening = true;
@@ -98,6 +104,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
     {
         Results.Clear();
         var query = Query.TrimStart();
+        if (_locationsOnly) { Mode = PaletteMode.Locations; RefreshLocations(query.Trim()); return; }
         Mode = query.Length == 0 ? _recentOnly ? PaletteMode.Recent : PaletteMode.Files : query[0] switch
         {
             '>' => PaletteMode.Commands, '#' => PaletteMode.Symbols, '@' => PaletteMode.Outline, _ => _recentOnly ? PaletteMode.Recent : PaletteMode.Files
@@ -178,6 +185,17 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
         var where = $"{Path.GetFileName(location.Path)}:{location.Line}";
         return new(result.Name, result.Container is { Length: > 0 } container ? container + " · " + where : where,
             () => _host.NavigateAsync(location.Path, location.Line, location.Column), result.Kind, Icon: "Braces");
+    }
+
+    /// <summary>Recent locations: the latest first, or those a query matches by file name or code, best first.</summary>
+    private void RefreshLocations(string query)
+    {
+        var places = _host.RecentLocationEntries();
+        var results = query.Length == 0 ? places : places
+            .Select(entry => (entry, score: Best(FuzzyScore(entry.Label, query), entry.Preview.Contains(query, IgnoreCase) ? 40 : null)))
+            .Where(x => x.score != null).OrderByDescending(x => x.score).Select(x => x.entry);
+        foreach (var entry in results.Take(MaximumResults)) Results.Add(entry);
+        Selected = Results.FirstOrDefault();
     }
 
     /// <summary>'@' mode: the active file's declarations in order, or the ones a query matches, best first.</summary>

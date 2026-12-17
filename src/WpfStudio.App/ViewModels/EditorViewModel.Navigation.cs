@@ -73,7 +73,7 @@ public sealed partial class EditorViewModel
 
     private void NavigationStateChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName == nameof(Core.Documents.DocumentState.Content)) { ClosePeekForEdit(); ScheduleNavigation(TypingPause); }
+        if (args.PropertyName == nameof(Core.Documents.DocumentState.Content)) ScheduleNavigation(TypingPause);
         else if (args.PropertyName == nameof(Core.Documents.DocumentState.CaretOffset))
             ScheduleNavigation(IsXaml || _outlineVersion == State.Version ? CaretPause : TypingPause);
     }
@@ -189,11 +189,12 @@ public sealed partial class EditorViewModel
     [ObservableProperty] public partial PeekViewModel? Peek { get; set; }
     partial void OnPeekChanged(PeekViewModel? oldValue, PeekViewModel? newValue)
     {
-        if (oldValue is not null) oldValue.Closed -= ClosePeek;
-        if (newValue is not null) newValue.Closed += ClosePeek;
+        if (oldValue is not null) { oldValue.Closed -= ClosePeek; State.ContentChanged -= ClosePeekForEdit; }
+        if (newValue is not null) { newValue.Closed += ClosePeek; State.ContentChanged += ClosePeekForEdit; }
     }
     private void ClosePeek() => Peek = null;
-    private void ClosePeekForEdit() { if (Peek is not null) Peek = null; }
+    // The card shows the text as it was; an edit under it would leave it pointing at the wrong line.
+    private void ClosePeekForEdit(object? sender, EventArgs args) => Peek = null;
 
     // ------------------------------------------------------------------ Tab state
     /// <summary>A pinned tab sits before the others, shows a pin, and stays when tabs are closed in bulk.</summary>

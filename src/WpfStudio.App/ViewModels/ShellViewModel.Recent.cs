@@ -21,7 +21,7 @@ public sealed partial class ShellViewModel
         if (_recentFiles.Count > RecentFileLimit) _recentFiles.RemoveAt(RecentFileLimit);
     }
 
-    private void RecordEdit(object? sender, EventArgs args) { if (sender is DocumentState state) _edited.Record(new(state.Path, state.CaretOffset, state.CaretLine)); }
+    private void RecordEdit(object? sender, EventArgs args) { if (sender is DocumentState state) { _edited.Record(new(state.Path, state.CaretOffset, state.CaretLine)); RecordEditPlace(state); } }
 
     /// <summary>The files that were in front, the latest first, without the one that is now and those that are gone.</summary>
     private IReadOnlyList<string> RecentFiles() =>

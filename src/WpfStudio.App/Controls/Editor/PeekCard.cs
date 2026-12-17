@@ -98,11 +98,11 @@ internal sealed class PeekCard : Border
     {
         if (e.Key == Key.Escape) { e.Handled = true; _model.Close(); }
         else if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None && _model.Info is null) { e.Handled = true; _model.OpenCommand.Execute(null); }
-        else if (e.Key is Key.Up or Key.Down && Keyboard.Modifiers == ModifierKeys.Alt && _model.HasSeveral)
+        else if ((e.Key == Key.System ? e.SystemKey : e.Key) is Key.Up or Key.Down && Keyboard.Modifiers == ModifierKeys.Alt && _model.HasSeveral)
         {
             // Alt+Up and Alt+Down step through the definitions while the code keeps the plain arrows.
             e.Handled = true;
-            int index = Math.Clamp(_targets.SelectedIndex + (e.Key == Key.Up ? -1 : 1), 0, _model.Targets.Count - 1);
+            int index = Math.Clamp(_targets.SelectedIndex + (e.SystemKey == Key.Up ? -1 : 1), 0, _model.Targets.Count - 1);
             _targets.SelectedIndex = index;
         }
     }
