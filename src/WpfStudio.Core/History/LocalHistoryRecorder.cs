@@ -1,3 +1,4 @@
+using System.Text;
 using System.Threading.Channels;
 using WpfStudio.Core.Text;
 
@@ -28,11 +29,11 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
 
     public LocalHistoryStore Store { get; }
 
-    /// <summary>Queues <paramref name="text"/> as the newest version of <paramref name="path"/>.</summary>
-    public void Record(string path, string text, LocalHistoryReason reason, string? label = null, bool coalesce = false)
+    /// <summary>Queues <paramref name="text"/> as the newest version of <paramref name="path"/>, a file in <paramref name="encoding"/> (null: UTF-8 without a byte order mark).</summary>
+    public void Record(string path, string text, LocalHistoryReason reason, string? label = null, bool coalesce = false, Encoding? encoding = null)
     {
         if (Store.RelativePath(path) is not { } relative || LocalHistoryRules.IsExcluded(relative)) return;
-        Enqueue(async token => { await Store.AddAsync(path, text, reason, label, coalesce, token).ConfigureAwait(false); AfterWrite(); });
+        Enqueue(async token => { await Store.AddAsync(path, text, reason, label, coalesce, token, encoding).ConfigureAwait(false); AfterWrite(); });
     }
 
     /// <summary>Queues the file's text as it is on disk when the queue reaches it; nothing when it is missing or too large.</summary>
@@ -50,19 +51,20 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
                 bytes = new byte[stream.Length];
                 await stream.ReadExactlyAsync(bytes, token).ConfigureAwait(false);
             }
-            await Store.AddAsync(path, TextEncoding.Decode(bytes).Text, reason, coalesce: coalesce, cancellationToken: token).ConfigureAwait(false);
+            var (text, encoding) = TextEncoding.Decode(bytes);
+            await Store.AddAsync(path, text, reason, coalesce: coalesce, cancellationToken: token, encoding: encoding).ConfigureAwait(false);
             AfterWrite();
         });
     }
 
     /// <summary>Queues the last text of a file that is gone; nothing when the file still exists once the queue reaches it.</summary>
-    public void RecordDeleted(string path, string text)
+    public void RecordDeleted(string path, string text, Encoding? encoding = null)
     {
         if (Store.RelativePath(path) is not { } relative || LocalHistoryRules.IsExcluded(relative)) return;
         Enqueue(async token =>
         {
             if (File.Exists(path)) return;
-            await Store.AddAsync(path, text, LocalHistoryReason.Deleted, cancellationToken: token).ConfigureAwait(false);
+            await Store.AddAsync(path, text, LocalHistoryReason.Deleted, cancellationToken: token, encoding: encoding).ConfigureAwait(false);
         });
     }
 

@@ -86,6 +86,26 @@ public sealed class LocalHistoryShellTests
     }
 
     [Fact]
+    public async Task ADeletedFileComesBackWithItsByteOrderMark()
+    {
+        await using var test = new ShellTestContext();
+        test.Shell.Workspace = new WorkspaceSnapshot(Path.Combine(test.Root, "App.sln"), "test", [], []);
+        var path = Path.Combine(test.Root, "Marked.cs");
+        var original = new byte[] { 0xEF, 0xBB, 0xBF }.Concat(System.Text.Encoding.UTF8.GetBytes("class Marked { }\r\n")).ToArray();
+        await File.WriteAllBytesAsync(path, original);
+        await test.Shell.OpenDocumentAsync(path);
+        Assert.True(await test.Shell.CloseDocumentAsync(test.Shell.ActiveDocument!));
+        File.Delete(path);
+
+        await test.Shell.History.ShowWorkspaceAsync();
+        test.Shell.History.OnlyDeleted = true;
+        Assert.Equal("Restore file", test.Shell.History.RestoreLabel);
+        await test.Shell.History.RestoreCommand.ExecuteAsync(null);
+
+        Assert.Equal(original, await File.ReadAllBytesAsync(path));
+    }
+
+    [Fact]
     public async Task EditsDiscardedOnExitAreWrittenBeforeTheShellHasClosed()
     {
         await using var test = new ShellTestContext();

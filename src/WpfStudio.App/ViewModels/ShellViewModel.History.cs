@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using WpfStudio.App.Features.History;
@@ -63,8 +64,8 @@ public sealed partial class ShellViewModel : ILocalHistoryHost
     void ILocalHistoryHost.ReportStatus(string status) => Status = status;
     Task ILocalHistoryHost.OpenDocumentAsync(string path) => OpenDocumentAsync(path);
     string? ILocalHistoryHost.EditorText(string path) => FindOpenDocument(path)?.State.Content;
-    IReadOnlyList<(string Path, string Text)> ILocalHistoryHost.UnsavedDocuments() =>
-        [.. Documents.Where(document => !document.IsReadOnly && document.State.IsDirty).Select(document => (document.State.Path, document.State.Content))];
+    IReadOnlyList<(string Path, string Text, Encoding Encoding)> ILocalHistoryHost.UnsavedDocuments() =>
+        [.. Documents.Where(document => !document.IsReadOnly && document.State.IsDirty).Select(document => (document.State.Path, document.State.Content, document.State.Encoding))];
 
     async Task<bool> ILocalHistoryHost.ReplaceEditorTextAsync(string path, string text)
     {
@@ -72,7 +73,7 @@ public sealed partial class ShellViewModel : ILocalHistoryHost
         if (FindOpenDocument(path) is not { } document) { Status = "The file could not be opened"; return false; }
         if (document.IsReadOnly) { Status = "This file is read-only"; return false; }
         if (document.State.Content == text) { Status = $"{document.State.Name} already has this text"; return false; }
-        _historyCapture.Recorder?.Record(document.State.Path, document.State.Content, LocalHistoryReason.BeforeRestore);
+        _historyCapture.Recorder?.Record(document.State.Path, document.State.Content, LocalHistoryReason.BeforeRestore, encoding: document.State.Encoding);
         ActiveDocument = document;
         // The editor applies a new document text as one replacement of the part that differs, so Ctrl+Z takes it back.
         document.State.Content = text;

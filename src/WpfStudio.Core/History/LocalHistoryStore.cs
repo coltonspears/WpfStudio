@@ -81,8 +81,10 @@ public sealed class LocalHistoryStore
     /// <see cref="CoalesceWindow"/> of the first save of that burst. A version kept before a restore, refactoring, discard or outside
     /// change is listed even when it is the text just saved: the save that follows must not replace that save.
     /// </summary>
-    public async Task<LocalHistoryEntry?> AddAsync(string fullPath, string text, LocalHistoryReason reason, string? label = null, bool coalesce = false, CancellationToken cancellationToken = default)
+    public async Task<LocalHistoryEntry?> AddAsync(string fullPath, string text, LocalHistoryReason reason, string? label = null, bool coalesce = false, CancellationToken cancellationToken = default,
+        Encoding? encoding = null)
     {
+        var (codePage, bom) = StoredEncoding(encoding);
         var relative = RelativePath(fullPath);
         if (relative is null || LocalHistoryRules.IsExcluded(relative) || LocalHistoryRules.IsBinary(text)) return null;
         var bytes = Encoding.UTF8.GetBytes(text);
@@ -98,7 +100,7 @@ public sealed class LocalHistoryStore
             var previous = history.LastOrDefault();
             // The same text again says nothing new, except a deletion, which the workspace view lists, and a snapshot taken
             // before the text is replaced: listed after a save, it keeps the next save from replacing that save.
-            if (previous is not null && previous.Hash == hash && !(reason == LocalHistoryReason.Deleted && previous.Reason != LocalHistoryReason.Deleted)
+            if (previous is not null && previous.Hash == hash && previous.CodePage == codePage && previous.Bom == bom && !(reason == LocalHistoryReason.Deleted && previous.Reason != LocalHistoryReason.Deleted)
                 && !(IsBeforeReplacing(reason) && previous.Reason == LocalHistoryReason.Saved)) return null;
             var now = _time.GetUtcNow();
             string? supersedes = null;
@@ -122,6 +124,7 @@ public sealed class LocalHistoryStore
             {
                 Kind = IndexLine.EntryKind, Id = Guid.NewGuid().ToString("N")[..16], Path = relative, Time = now, Reason = reason,
                 Size = bytes.Length, Hash = hash, Label = label, Added = added, Removed = removed, Supersedes = supersedes, BurstStart = burstStart,
+                CodePage = codePage, Bom = bom,
             };
             await AppendCoreAsync(line, cancellationToken).ConfigureAwait(false);
             return line.ToEntry();
@@ -315,6 +318,33 @@ public sealed class LocalHistoryStore
         if (!File.Exists(marker)) await File.WriteAllTextAsync(marker, WorkspacePath, cancellationToken).ConfigureAwait(false);
     }
 
+    // UTF-8 without a byte order mark, the common case, is stored as nothing.
+    private static (int? CodePage, bool? Bom) StoredEncoding(Encoding? encoding)
+    {
+        if (encoding is null) return (null, null);
+        var bom = encoding.GetPreamble().Length > 0;
+        return encoding.CodePage == 65001 && !bom ? (null, null) : (encoding.CodePage, bom ? true : null);
+    }
+
+    private static Encoding? EncodingOf(int? codePage, bool? bom)
+    {
+        var mark = bom == true;
+        try
+        {
+            return codePage switch
+            {
+                null or 65001 => mark ? new UTF8Encoding(true) : null,
+                1200 => new UnicodeEncoding(bigEndian: false, byteOrderMark: mark),
+                1201 => new UnicodeEncoding(bigEndian: true, byteOrderMark: mark),
+                12000 => new UTF32Encoding(bigEndian: false, byteOrderMark: mark),
+                12001 => new UTF32Encoding(bigEndian: true, byteOrderMark: mark),
+                { } page => CodePagesEncodingProvider.Instance.GetEncoding(page) ?? Encoding.GetEncoding(page),
+            };
+        }
+        // A code page this computer does not have: the text is still readable, and is written back as UTF-8.
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException) { return null; }
+    }
+
     /// <summary>A version kept because the text is about to be replaced by something other than the user's typing.</summary>
     private static bool IsBeforeReplacing(LocalHistoryReason reason) => reason is LocalHistoryReason.BeforeRestore or LocalHistoryReason.BeforeRefactor
         or LocalHistoryReason.BeforeDiscard or LocalHistoryReason.BeforeExternalChange;
@@ -457,6 +487,10 @@ public sealed class LocalHistoryStore
         public string? Supersedes { get; set; }
         /// <summary>When the first save of the burst this save replaced was made; null for a save that replaced none.</summary>
         public DateTimeOffset? BurstStart { get; set; }
-        public LocalHistoryEntry ToEntry() => new(Id!, Path!, Time, Reason, Size, Hash!, Label, Added, Removed);
+        /// <summary>The code page the file was in; null for UTF-8.</summary>
+        public int? CodePage { get; set; }
+        /// <summary>True when the file started with a byte order mark.</summary>
+        public bool? Bom { get; set; }
+        public LocalHistoryEntry ToEntry() => new(Id!, Path!, Time, Reason, Size, Hash!, Label, Added, Removed, EncodingOf(CodePage, Bom));
     }
 }

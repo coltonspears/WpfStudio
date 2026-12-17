@@ -21,8 +21,8 @@ public interface ILocalHistoryHost
     void ReportStatus(string status);
     /// <summary>The editor text of an open document; null when the file is not open.</summary>
     string? EditorText(string path);
-    /// <summary>The documents with unsaved edits, as path and editor text.</summary>
-    IReadOnlyList<(string Path, string Text)> UnsavedDocuments();
+    /// <summary>The documents with unsaved edits, as path, editor text and the encoding the file is saved in.</summary>
+    IReadOnlyList<(string Path, string Text, Encoding Encoding)> UnsavedDocuments();
     Task OpenDocumentAsync(string path);
     /// <summary>
     /// Opens the file and replaces its editor text with <paramref name="text"/> as one undoable edit, without saving,
@@ -333,8 +333,8 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
         var name = item.FileName;
         if (_host.EditorText(item.FullPath) is null && !File.Exists(item.FullPath))
         {
-            // Nothing on disk or in an editor can be overwritten: write the file again, as UTF-8.
-            await AtomicFile.WriteAsync(item.FullPath, Encoding.UTF8.GetBytes(text));
+            // Nothing on disk or in an editor can be overwritten: write the file again, in the encoding and with the byte order mark it had.
+            await AtomicFile.WriteAsync(item.FullPath, WpfStudio.Core.Text.TextEncoding.Encode(text, item.Entry.Encoding ?? new UTF8Encoding(false)).Bytes);
             Close();
             await _host.OpenDocumentAsync(item.FullPath);
             _host.ReportStatus($"Restored {name} from its version of {item.Time}");
@@ -368,7 +368,7 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
         var name = await _host.Dialogs.PromptAsync("Put a label", "Name this moment in the local history of the workspace, for example “before trying the new layout”. Later, the workspace history can show only what changed since.");
         if (string.IsNullOrWhiteSpace(name)) return;
         name = name.Trim();
-        foreach (var (path, text) in _host.UnsavedDocuments()) recorder.Record(path, text, LocalHistoryReason.Label, label: name);
+        foreach (var (path, text, encoding) in _host.UnsavedDocuments()) recorder.Record(path, text, LocalHistoryReason.Label, label: name, encoding: encoding);
         await recorder.AddLabelAsync(name);
         _host.ReportStatus($"Put the label “{name}” on the local history");
         if (IsOpen && ReferenceEquals(recorder, Recorder)) await LoadAsync(recorder);

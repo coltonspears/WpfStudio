@@ -210,6 +210,51 @@ public sealed class LocalHistoryStoreTests
         Assert.Equal(["Kept.cs"], (await store.ReadAsync()).Entries.Select(e => e.Path));
     }
 
+    public static TheoryData<int, bool> Encodings => new() { { 65001, true }, { 65001, false }, { 1200, true }, { 1201, true }, { 12000, true }, { 1252, false } };
+
+    [Theory]
+    [MemberData(nameof(Encodings))]
+    public async Task AVersionKeepsTheEncodingAndByteOrderMarkOfItsFile(int codePage, bool bom)
+    {
+        var setup = Create();
+        var encoding = codePage switch
+        {
+            65001 => new UTF8Encoding(bom),
+            1200 => new UnicodeEncoding(false, bom),
+            1201 => new UnicodeEncoding(true, bom),
+            12000 => new UTF32Encoding(false, bom),
+            _ => CodePagesEncodingProvider.Instance.GetEncoding(codePage)!,
+        };
+        const string Text = "// Café, naïve\nclass A { }\n";
+        var original = WpfStudio.Core.Text.TextEncoding.Encode(Text, encoding).Bytes;
+        var path = setup.File("A.cs");
+        await File.WriteAllBytesAsync(path, original);
+        var recorder = new LocalHistoryRecorder(setup.Store(), _ => { });
+        recorder.RecordFromDisk(path, LocalHistoryReason.Opened);
+        await recorder.FlushAsync();
+        await recorder.DisposeAsync();
+
+        // Read by the next session, then written back as Restore file does.
+        var entry = Assert.Single(await setup.Store().EntriesForAsync(path));
+        var text = await setup.Store().ReadTextAsync(entry);
+        Assert.Equal(Text, text);
+        Assert.Equal(original, WpfStudio.Core.Text.TextEncoding.Encode(text!, entry.Encoding ?? new UTF8Encoding(false)).Bytes);
+        Assert.Equal(codePage == 65001 && !bom, entry.Encoding is null);
+    }
+
+    [Fact]
+    public async Task TheSameTextInAnotherEncodingIsANewVersion()
+    {
+        var setup = Create();
+        var store = setup.Store();
+        var path = setup.File("A.cs");
+        Assert.NotNull(await store.AddAsync(path, "text", LocalHistoryReason.Opened));
+        Assert.Null(await store.AddAsync(path, "text", LocalHistoryReason.Saved, encoding: new UTF8Encoding(false)));
+        var marked = await store.AddAsync(path, "text", LocalHistoryReason.Saved, encoding: new UTF8Encoding(true));
+        Assert.Equal(new UTF8Encoding(true).GetPreamble(), marked!.Encoding!.GetPreamble());
+        Assert.Null(await store.AddAsync(path, "text", LocalHistoryReason.Saved, encoding: Encoding.UTF8));
+    }
+
     [Fact]
     public async Task PruningKeepsTheNewestVersionsOfAFile()
     {
