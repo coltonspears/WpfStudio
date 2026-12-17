@@ -216,6 +216,7 @@ public sealed class XamlAccessibilityTests
     [InlineData("<Button MouseLeftButtonDown=\"Open\" Content=\"Open\"/>")]
     [InlineData("<Window.Resources><ControlTemplate x:Key=\"T\" TargetType=\"Button\"><Border MouseLeftButtonDown=\"Open\"/></ControlTemplate></Window.Resources>")]
     [InlineData("<Border IsHitTestVisible=\"False\" MouseLeftButtonDown=\"Open\"/>")]
+    [InlineData("<TreeView><TreeView.ItemTemplate><HierarchicalDataTemplate><DockPanel><DockPanel.InputBindings><MouseBinding Gesture=\"LeftDoubleClick\" Command=\"{Binding Open}\"/></DockPanel.InputBindings></DockPanel></HierarchicalDataTemplate></TreeView.ItemTemplate></TreeView>")]
     public void ElementsTheKeyboardCanReachOrThatArePointerGesturesAreLeftAlone(string body) => Assert.DoesNotContain("WSA006", Ids(Window(body)));
 
     // ------------------------------------------------------------------ WSA007 and WSA008: focus

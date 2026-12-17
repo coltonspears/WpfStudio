@@ -73,7 +73,8 @@ internal static partial class XamlAccessibility
     {
         foreach (var element in document.OfKind(NotFocusable))
         {
-            if (IsResource(element) || InControlTemplate(element) || IsTrue(Property(element, "Focusable")) || Property(element, "Focusable") is { } focusable && IsMarkup(focusable.Value.Text)) continue;
+            // In an item template the item's container takes the focus, and its keyboard handling may be the list's: unknown.
+            if (IsResource(element) || InTemplate(element) || IsTrue(Property(element, "Focusable")) || Property(element, "Focusable") is { } focusable && IsMarkup(focusable.Value.Text)) continue;
             if (IsHidden(element) || element.Attributes.Any(attribute => KeyEvents.Contains(SplitName(attribute.Name).Local))) continue;
             var bindings = PropertyElement(element, "InputBindings");
             if (bindings is not null && bindings.Children.Any(child => child.LocalName == "KeyBinding")) continue;
