@@ -36,7 +36,13 @@ public static class RegexWorkbenchExplainer
     {
         var (numbers, names) = GroupsOf(pattern, options);
         var parser = new Parser(pattern, options, numbers, names);
-        return parser.ParseTop();
+        // The explanation is a help, never a reason for the workbench to stop: if the parser trips on something it does not
+        // expect, the whole pattern is listed as not explained and the matches are still shown.
+        try { return parser.ParseTop(); }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or FormatException or OverflowException or IndexOutOfRangeException)
+        {
+            return [new($"not explained: `{pattern}` (the explanation could not read it)", 0, pattern.Length, [], IsExplained: false)];
+        }
     }
 
     /// <summary>The indented lines of <see cref="Explain"/>.</summary>
@@ -226,7 +232,9 @@ public static class RegexWorkbenchExplainer
                     {
                         var digitsStart = _pos - 1;
                         while (char.IsAsciiDigit(Peek())) _pos++;
-                        var number = int.Parse(_p[digitsStart.._pos], CultureInfo.InvariantCulture);
+                        // Too many digits for an int is never a group; the engine says what is wrong with it.
+                        if (!int.TryParse(_p.AsSpan(digitsStart, _pos - digitsStart), NumberStyles.None, CultureInfo.InvariantCulture, out var number))
+                            return NotExplained(start, _pos - start);
                         if (groupNumbers.Contains(number) || (_pos - digitsStart == 1 && groupNumbers.Count == 0))
                             return Leaf($"the same text that group {number} last captured (a backreference)", start);
                         return NotExplained(start, _pos - start);

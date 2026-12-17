@@ -250,4 +250,34 @@ public sealed class RegexWorkbenchExplainerTests
             Assert.All(RegexWorkbenchExplainer.Lines(pattern), line => Assert.True(line.IsExplained, $"{pattern}: {line.Text}"));
         }
     }
+
+    [Theory]
+    [InlineData(@"a\123456789012", "not explained: `\\123456789012`")]
+    [InlineData(@"a\99999999999999999999", "not explained: `\\99999999999999999999`")]
+    public void ABackreferenceNumberTooLargeForAnIntIsNotExplainedRatherThanThrown(string pattern, string expected)
+    {
+        var lines = RegexWorkbenchExplainer.Lines(pattern);
+        Assert.Equal(2, lines.Count);
+        Assert.Equal("the character `a`", lines[0].Text);
+        Assert.Equal(expected, lines[1].Text);
+        Assert.False(lines[1].IsExplained);
+        // The engine's message is what the workbench shows for it.
+        Assert.NotNull(RegexWorkbenchEvaluator.Evaluate(new(pattern, RegexOptions.None, "a", TimeSpan.FromSeconds(1)), CancellationToken.None).Error);
+    }
+
+    [Theory]
+    [InlineData("a{123456789012}")]
+    [InlineData("a{1,99999999999999999999}")]
+    [InlineData("(?<123456789012>a)")]
+    [InlineData(@"(a)\k<123456789012>")]
+    [InlineData("(?(123456789012)a|b)")]
+    [InlineData(@"\x4")]
+    [InlineData(@"\u12")]
+    [InlineData(@"[\777]")]
+    public void OversizedOrShortNumbersInThePatternDoNotThrow(string pattern)
+    {
+        var lines = RegexWorkbenchExplainer.Lines(pattern);
+        Assert.NotEmpty(lines);
+        Assert.DoesNotContain(lines, line => line.Text.Contains("could not read it", StringComparison.Ordinal));
+    }
 }
