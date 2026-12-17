@@ -85,6 +85,12 @@ public static class ReleaseNoteCatalog
             "Operations that take longer than they should are written to Logs/performance.log in the data folder as they happen, with what the garbage collector did meanwhile. A stall of half a second or more is also noted in Output.",
             "The measurements stay on this machine and contain names and durations only: no source text, file names or keys.",
         ]),
+        new("Unreleased", "Find unused XAML",
+        [
+            "WPF > Find unused XAML… opens a Cleanup tab in WPF Explorer that lists, for the whole solution or one project, StaticResource lookups that will fail at run time, resources nothing uses, dictionaries nothing merges, keys declared twice in the same set of merged dictionaries, x:Name values nothing refers to and unused namespace aliases.",
+            "Each finding is Certain or Likely, with the reason. Resources in a library no project here references or in a theme dictionary are at most Likely, as is every unused resource when a file could not be read. A key or name that any C# file mentions is not reported, and neither is a lookup that could resolve somewhere the analysis cannot follow.",
+            "Remove… deletes the selected resources, names and aliases in one edit you review first, and refuses a file that changed since the analysis. Ignore hides a finding for this workspace, and Copy report and Export… give the findings as Markdown or JSON.",
+        ]),
         new("Unreleased", "Design-time data in the XAML designer",
         [
             "d:DataContext works in the designer. {d:DesignInstance Type=vm:OrdersViewModel} fills the view model with sample values chosen from its property names and types, without running its constructor, so a view model that needs services still previews with lists, names, dates and totals. IsDesignTimeCreatable=True shows the instance its own constructor builds.",
