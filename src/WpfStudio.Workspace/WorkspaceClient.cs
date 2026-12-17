@@ -425,6 +425,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     // These two read only the text they are sent, so they need not wait for a model.
     public Task<IReadOnlyList<SourceRange>> GetSelectionRangesAsync(SyntaxRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.GetSelectionRangesAsync(request, cancellationToken));
     public Task<IReadOnlyList<OutlineEntry>> GetOutlineAsync(SyntaxRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.GetOutlineAsync(request, cancellationToken));
+    public Task<CodeMetricsResult> GetCodeMetricsAsync(CodeMetricsRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetCodeMetricsAsync(request, cancellationToken), cancellationToken);
     public Task<EditorDecorationsResult> GetEditorDecorationsAsync(DocumentRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetEditorDecorationsAsync(request, cancellationToken), cancellationToken);
     public Task<CodeLensResult> GetCodeLensAsync(DocumentRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetCodeLensAsync(request, cancellationToken), cancellationToken);
     public Task<ProjectErrorsResult> GetProjectErrorsAsync(CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetProjectErrorsAsync(cancellationToken), cancellationToken);

@@ -296,6 +296,9 @@ public interface IWorkspaceRpc
     Task<IReadOnlyList<SourceRange>> GetSelectionRangesAsync(SyntaxRequest request, CancellationToken cancellationToken);
     /// <summary>The types and members a C# text declares, in order.</summary>
     Task<IReadOnlyList<OutlineEntry>> GetOutlineAsync(SyntaxRequest request, CancellationToken cancellationToken);
+    /// <summary>Code metrics of one project's C# code, per type and member, generated code left out. Only ever asked for by the user.</summary>
+    Task<CodeMetricsResult> GetCodeMetricsAsync(CodeMetricsRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new CodeMetricsResult(request.Generation, false, request.ProjectPath, "", [], [], Status: "This language worker cannot calculate code metrics. Restart WpfStudio."));
     /// <summary>C# and XAML reference counts for the declarations in a synchronized C# document.</summary>
     Task<CodeLensResult> GetCodeLensAsync(DocumentRequest request, CancellationToken cancellationToken);
     /// <summary>Errors in the projects edits have reached, including in files that are not open.</summary>

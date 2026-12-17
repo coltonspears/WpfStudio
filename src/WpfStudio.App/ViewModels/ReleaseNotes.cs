@@ -464,6 +464,13 @@ public static class ReleaseNoteCatalog
             "Ctrl+. adds names, labels, free access keys, Buttons for mouse-only elements, or an ignore comment.",
             "Accessibility report in the command palette checks the whole solution and can be copied as Markdown; Accessibility checks settings turns rules off or changes their level.",
         ]),
+        new("Unreleased", "Code metrics and hotspots",
+        [
+            "Code > Code metrics… shows maintainability index, cyclomatic complexity, depth of inheritance, class coupling and lines for the solution, a project or the current file, in a sortable, searchable tree of projects, namespaces, types and members.",
+            "Code that is too complex or hard to maintain is marked; Only show what needs attention hides the rest, and the limits are remembered per solution.",
+            "The Hotspots tab ranks the complex code whose files changed most in the last 3, 6 or 12 months or all time, with a reason for each score.",
+            "Go to any row with Enter or a double-click, and copy either tab as text or save it as CSV. Nothing is measured until you press Calculate.",
+        ]),
         new("2026-10-28", "Editor polish and settings",
         [
             "Restyled code folding.",

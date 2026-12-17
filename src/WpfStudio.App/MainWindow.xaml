@@ -284,5 +284,8 @@
         </ContentControl>
       </Border>
     </Grid>
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="38" Focusable="False" IsTabStop="False" DataContext="{Binding CodeMetrics}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}" xmlns:metrics="clr-namespace:WpfStudio.App.Features.CodeMetrics">
+      <ContentControl.ContentTemplate><DataTemplate><metrics:CodeMetricsOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
   </Grid>
 </Window>
