@@ -110,6 +110,8 @@ public sealed partial class XamlCleanupViewModel : ObservableObject
             .OrderBy(project => project.Name, StringComparer.OrdinalIgnoreCase).Select(project => new XamlCleanupScope(project.Name, project.ProjectPath))]);
         Scope = Scopes.FirstOrDefault(scope => string.Equals(scope.ProjectPath, selected, StringComparison.OrdinalIgnoreCase)) ?? Scopes[0];
         if (string.Equals(workspace?.Path, _workspacePath, StringComparison.OrdinalIgnoreCase)) return;
+        // A run for the previous workspace is stopped: its result would be dropped anyway, and it must not keep the tab busy.
+        if (IsRunning) { AnalyzeCancelCommand.Execute(null); IsRunning = false; }
         _generation++;
         _workspacePath = workspace?.Path;
         _result = null; _all = []; _ignored = new(StringComparer.Ordinal);

@@ -33,7 +33,13 @@ public sealed class XamlCleanupViewModelTests
         public IReadOnlyList<XamlDocumentOverlay> OpenXamlOverlays() => [];
         public XamlCleanupResult Result = new(1, true, [Unused("Spare"), Unused("Old", "Likely")], 12, 1, 1500, Limits: ["1 XAML file could not be read"]);
         public XamlCleanupRequest? Request;
-        public Task<XamlCleanupResult> AnalyzeXamlCleanupAsync(XamlCleanupRequest request, CancellationToken token) { Request = request; return Task.FromResult(Result with { Generation = request.Generation }); }
+        /// <summary>When set, the analysis waits for it, as a slow worker would.</summary>
+        public TaskCompletionSource<XamlCleanupResult>? Pending;
+        public Task<XamlCleanupResult> AnalyzeXamlCleanupAsync(XamlCleanupRequest request, CancellationToken token)
+        {
+            Request = request;
+            return Pending is { } pending ? pending.Task.WaitAsync(token) : Task.FromResult(Result with { Generation = request.Generation });
+        }
         public (string Path, int Line)? Navigated;
         public Task NavigateAsync(string path, int line, int column) { Navigated = (path, line); return Task.CompletedTask; }
         public string Current = Text;
@@ -147,5 +153,30 @@ public sealed class XamlCleanupViewModelTests
         Assert.Equal("<ResourceDictionary>\n    <SolidColorBrush x:Key=\"Old\" Color=\"Red\"/>\n</ResourceDictionary>", Assert.Single(host.Reviewed!).After);
         Assert.Equal(2, cleanup.Items.Count);
         Assert.False(cleanup.IsStale);
+    }
+
+    [Fact]
+    public async Task ChangingWorkspaceStopsARunInsteadOfStayingBusy()
+    {
+        var host = new Host { Pending = new() };
+        var cleanup = new XamlCleanupViewModel();
+        cleanup.Attach(host);
+        cleanup.SetWorkspace(host.Workspace);
+        var run = cleanup.AnalyzeCommand.ExecuteAsync(null);
+        Assert.True(cleanup.IsRunning);
+
+        host.Workspace = host.Workspace! with { Path = @"C:\Other\Other.sln" };
+        cleanup.SetWorkspace(host.Workspace);
+        Assert.False(cleanup.IsRunning);
+        await run;
+        Assert.False(cleanup.AnalyzeCommand.IsRunning);
+        Assert.False(cleanup.IsRunning);
+        Assert.False(cleanup.HasResults);
+
+        // The next run for the new workspace starts and finishes normally.
+        host.Pending = null;
+        await cleanup.AnalyzeCommand.ExecuteAsync(null);
+        Assert.Equal(2, cleanup.Items.Count);
+        Assert.False(cleanup.IsRunning);
     }
 }
