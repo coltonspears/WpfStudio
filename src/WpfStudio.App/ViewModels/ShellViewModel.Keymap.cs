@@ -37,7 +37,7 @@ public sealed partial class ShellViewModel
                 if (Status != _chordWaitStatus) _statusBeforeChord = Status;
                 Status = _chordWaitStatus = step.Pending + " was pressed. Waiting for the second key…";
                 break;
-            case ChordOutcome.Completed when Status == _chordWaitStatus:
+            case ChordOutcome.Completed or ChordOutcome.TimedOut when Status == _chordWaitStatus:
                 Status = _statusBeforeChord ?? "Ready";
                 break;
             case ChordOutcome.Cancelled when Status == _chordWaitStatus:

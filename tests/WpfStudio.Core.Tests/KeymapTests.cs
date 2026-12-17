@@ -108,6 +108,10 @@ public sealed class KeymapTests
         // Too late: this Ctrl+K starts a new wait instead of finishing the old one.
         Assert.Equal(ChordOutcome.Armed, state.Press(ctrlK, 5_000).Outcome);
         Assert.Equal("bookmark", state.Press(ctrlK, 5_500).CommandId);
+        // A wait that ran out is reported once, and the key goes through.
+        Assert.Equal(ChordOutcome.Armed, state.Press(ctrlK, 5_600).Outcome);
+        Assert.Equal(ChordOutcome.TimedOut, state.Press(S("Ctrl+C").First, 9_000).Outcome);
+        Assert.Null(state.Armed);
 
         Assert.Equal(ChordOutcome.None, state.Press(ctrlK, 6_000, mayStart: false).Outcome);
         Assert.Equal(ChordOutcome.None, state.Press(ctrlK, 6_000, isRepeat: true).Outcome);

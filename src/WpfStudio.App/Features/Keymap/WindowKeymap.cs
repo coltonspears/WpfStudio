@@ -125,7 +125,7 @@ public sealed class WindowKeymap
                 }
             }
             for (int index = bindings.Count; index < singles.Count; index++)
-                AddBinding(bindings[0].Binding.Command, bindings[0].Parameter, singles[index], refused);
+                AddBinding(Resolve(group.Key).Command, bindings[0].Parameter, singles[index], refused);
         }
         var bound = _originals.Select(original => original.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var id in map.Commands.Where(id => !bound.Contains(id)))
@@ -159,7 +159,8 @@ public sealed class WindowKeymap
     /// <summary>The command and parameter of a command id: a key binding's, or else the property at the id's path on the window's data context.</summary>
     private (ICommand? Command, object? Parameter) Resolve(string id)
     {
-        if (_originals.FirstOrDefault(original => original.Id == id) is { } original) return (original.Binding.Command, original.Parameter);
+        // A key binding taken off the window loses its data context, and with it its command: then the path is followed.
+        if (_originals.FirstOrDefault(original => original.Id == id) is { Binding.Command: { } command } original) return (command, original.Parameter);
         var (path, parameter) = ShortcutCatalog.Split(id);
         object? current = _window.DataContext;
         foreach (var name in path.Split('.'))
@@ -194,7 +195,7 @@ public sealed class WindowKeymap
 
     private static EditorSurface? FocusedEditor()
     {
-        for (var current = Keyboard.FocusedElement as DependencyObject; current is not null; current = System.Windows.Media.VisualTreeHelper.GetParent(current) ?? LogicalTreeHelper.GetParent(current))
+        for (var current = Keyboard.FocusedElement as DependencyObject; current is not null; current = current is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(current) : LogicalTreeHelper.GetParent(current))
             if (current is EditorSurface editor) return editor;
         return null;
     }

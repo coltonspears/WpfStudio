@@ -10,9 +10,11 @@ public enum ChordOutcome
     Completed,
     /// <summary>A chord was waiting and this stroke does not finish one: the wait ends and the stroke goes through as usual.</summary>
     Cancelled,
+    /// <summary>A chord had waited longer than the timeout: it is forgotten and this stroke goes through as usual.</summary>
+    TimedOut,
 }
 
-/// <param name="Pending">The first stroke when armed or cancelled; the whole chord when completed.</param>
+/// <param name="Pending">The first stroke when armed; both strokes when completed or cancelled.</param>
 public readonly record struct ChordStep(ChordOutcome Outcome, string? CommandId = null, string Pending = "");
 
 /// <summary>
@@ -58,6 +60,7 @@ public sealed class KeyChordState
     public ChordStep Press(KeyStroke stroke, long nowMilliseconds, bool mayStart = true, bool isRepeat = false)
     {
         if (stroke.IsModifierKey) return new(ChordOutcome.None);
+        bool timedOut = false;
         if (_armed is { } first)
         {
             _armed = null;
@@ -67,8 +70,9 @@ public sealed class KeyChordState
                     return new(ChordOutcome.Completed, id, new Shortcut(first, stroke).ToString());
                 return new(ChordOutcome.Cancelled, null, new Shortcut(first, stroke).ToString());
             }
+            timedOut = true;
         }
-        if (!mayStart || isRepeat || !_chords.ContainsKey(stroke)) return new(ChordOutcome.None);
+        if (!mayStart || isRepeat || !_chords.ContainsKey(stroke)) return new(timedOut ? ChordOutcome.TimedOut : ChordOutcome.None);
         _armed = stroke;
         _armedAt = nowMilliseconds;
         return new(ChordOutcome.Armed, null, stroke.ToString());

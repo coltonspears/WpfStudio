@@ -83,7 +83,7 @@ public static class KeyChords
                 router.Stepped?.Invoke(step);
                 router.Execute(step.CommandId!);
                 break;
-            case ChordOutcome.Cancelled:
+            case ChordOutcome.Cancelled or ChordOutcome.TimedOut:
                 router.Stepped?.Invoke(step);
                 break;
         }
