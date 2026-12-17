@@ -106,7 +106,7 @@ public static partial class PostmanScripts
     private static bool Same(ResponseTest a, ResponseTest b) => a.Subject == b.Subject && a.Operator == b.Operator && a.Target == b.Target && a.Expected == b.Expected;
 
     /// <summary>A variable whose name says it holds a credential is created as a secret.</summary>
-    internal static bool LooksSecret(string name) =>
+    public static bool LooksSecret(string name) =>
         new[] { "token", "secret", "password", "passwd", "apikey", "api_key", "api-key", "cookie", "session", "credential" }.Any(word => name.Contains(word, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>pm.response.json().a[0]["b"], or alias.a.b where alias holds pm.response.json(): the JSON path it reads.</summary>
