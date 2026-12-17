@@ -80,6 +80,13 @@ public sealed partial class WindowLayoutsViewModel : ObservableObject
         if (_surface is not null) _ = _host.GuardAsync(ReconcileAsync);
     }
 
+    /// <summary>The window put a whole arrangement in place by itself (the saved layout at start-up): no rule's layout is showing, and the rules are looked at again.</summary>
+    public void ArrangementReplaced()
+    {
+        _activeRuleLayout = null; _before = null;
+        if (_surface is not null && _situation != default) _ = _host.GuardAsync(ReconcileAsync);
+    }
+
     /// <summary>
     /// For the saved layout when the window closes or the person saves the current layout while a rule's layout shows: the
     /// arrangement to keep is the one from before the rule applied, with today's tabs, and the rule's layout gets what is on

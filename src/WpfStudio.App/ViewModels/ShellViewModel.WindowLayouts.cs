@@ -25,6 +25,8 @@ public sealed partial class ShellViewModel
         Debugger.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(DebuggerViewModel.IsActive)) _dispatcher.Post(UpdateWindowLayoutSituation); };
         Tests.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(TestsViewModel.IsRunning)) _dispatcher.Post(UpdateWindowLayoutSituation); };
         PropertyChanged += WindowLayoutShellChanged;
+        // The window restores the saved layout after the session's tabs open: whatever a rule showed before that is gone.
+        LayoutRestoreRequested += layouts.ArrangementReplaced;
         // The designer's native preview would cover the overlay, as it would the other forms.
         layouts.Dialog.PropertyChanged += (_, args) =>
         {
@@ -36,7 +38,8 @@ public sealed partial class ShellViewModel
 
     private void WindowLayoutShellChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName == nameof(ActiveDocument)) UpdateWindowLayoutSituation();
+        // Posted: the active tab changes inside the docking window's own activation, which must finish before a layout replaces it.
+        if (args.PropertyName == nameof(ActiveDocument)) _dispatcher.Post(UpdateWindowLayoutSituation);
     }
 
     private void UpdateWindowLayoutSituation()
