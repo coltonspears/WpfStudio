@@ -236,6 +236,20 @@ public static class ReleaseNoteCatalog
             "Solution Explorer nests code-behind under its XAML, Designer files under .resx, and partial files such as ShellViewModel.Tools.cs under their main file. Turn this off from the Solution Explorer toolbar.",
             "Help > About shows the version, runtime and data folder, with a button that copies them for bug reports.",
         ]),
+        new("Unreleased", "Format on save, code cleanup and .editorconfig",
+        [
+            "Saving can format the whole file or only the lines you changed, for C# and XAML, and never waits more than 2 seconds.",
+            "Code cleanup (Ctrl+K, Ctrl+E) formats, sorts and removes usings, adds accessibility modifiers your .editorconfig asks for and tidies whitespace, as one undo step, for a file, a project or the solution.",
+            "The editor, XAML formatting and saving follow .editorconfig indentation, line endings, final newline, trailing whitespace, charset and max_line_length; the status bar shows and converts a file's indentation.",
+            "Code > Add .editorconfig writes one from the code you already have.",
+        ]),
+        new("Unreleased", "Know where you are",
+        [
+            "A bar above C# editors names the type and member the caret is in, with filterable lists that include members other partial parts and base types declare (Alt+M opens the member list); above XAML editors it shows the element path, and it keeps working on broken markup.",
+            "Alt+F12 peeks at a definition in a card under the line.",
+            "Right-click a tab to close the others, those to its right or the saved ones, to pin it, to copy its path or to open its folder; pinned tabs come first and stay open.",
+            "Alt+Shift+T reopens closed tabs where they were, and Ctrl+Shift+, lists the places you edited or visited lately, with their code.",
+        ]),
         new("Unreleased", "Stash, stage lines and tidy history",
         [
             "Discard a file, the selected files or every change from the Git pane. WpfStudio names what is lost and asks first, sends new files to the Recycle Bin, and saves open documents first.",
