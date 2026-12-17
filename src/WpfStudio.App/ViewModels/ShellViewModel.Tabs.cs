@@ -188,7 +188,7 @@ public sealed partial class ShellViewModel
             var text = _store.Find(place.Path)?.Content ?? _placeTexts.GetValueOrDefault(place.Path);
             if (text is null && !File.Exists(place.Path)) continue;
             int offset = text is null ? 0 : Math.Min(place.Offset, text.Length);
-            int line = text is null ? 1 : LineOf(text, offset);
+            int line = text is null ? 1 : LocationLine(text, offset);
             var target = new NavigationLocation(place.Path, offset, line);
             entries.Add(new PaletteEntry($"{Path.GetFileName(place.Path)}:{line}", RelatedFileLocator.RelativeDirectory(place.Path, root),
                 async () => { RecordNavigationOrigin(); await ReplayLocationAsync(target); }, place.IsEdit ? "Edited" : "Visited",
@@ -197,7 +197,7 @@ public sealed partial class ShellViewModel
         return entries;
     }
 
-    private static int LineOf(string text, int offset)
+    private static int LocationLine(string text, int offset)
     {
         int line = 1;
         for (int i = text.IndexOf('\n'); i >= 0 && i < offset; i = text.IndexOf('\n', i + 1)) line++;
