@@ -235,6 +235,12 @@ public static class ReleaseNoteCatalog
             "Vulnerabilities lists packages with known advisories, transitive ones included, with what brings them in and a link to each advisory, and fixes them by updating the reference or referencing a newer version directly. It can check once each time a solution opens; that is off until you turn it on.",
             "Consolidate sets a package used at several versions to one version, and Convert to central package management moves every version into Directory.Packages.props. Installed can show transitive and deprecated packages.",
         ]),
+        new("Unreleased", "Compare any two files",
+        [
+            "File > Compare with compares the active file with an open tab or any file, with the clipboard, or with its saved version while it has unsaved edits. Two files… compares any pair.",
+            "Comparisons open in the same diff view as Git and local history, in their own window, with labels that name each side, its encoding and its line endings. They refresh as you edit and when the files change on disk.",
+            "A difference only in line endings, the final line break or the encoding is named instead of hidden or shown as every line changed. Binary files are refused and files over 2 MB ask first.",
+        ]),
         new("Unreleased", "Workbench essentials",
         [
             "File > Close solution closes every tab and unloads the solution, returning to the start page.",
