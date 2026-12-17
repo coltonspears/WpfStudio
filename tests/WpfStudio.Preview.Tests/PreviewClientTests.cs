@@ -70,12 +70,16 @@ public sealed class PreviewClientTests
     [Fact]
     public async Task TimeoutTerminatesHungConstructorAndAllowsRecovery()
     {
-        await using var client = new PreviewClient(HostPath, TimeSpan.FromSeconds(4));
+        await using var client = new PreviewClient(HostPath, TimeSpan.FromMinutes(1));
         Assert.True((await client.RenderAsync(WithAssembly(Request()))).Success);
         using var process = Process.GetProcessById(client.ProcessId!.Value);
+        // Only the request that hangs gets a short limit. Starting a preview process, before it and again after it, can take
+        // longer than that on a busy machine, and a limit that ends the start would fail the test for the wrong reason.
+        client.RequestTimeout = TimeSpan.FromSeconds(4);
         await Assert.ThrowsAsync<TimeoutException>(() => client.RenderAsync(HangingRequest()));
         await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Null(client.ProcessId);
+        client.RequestTimeout = TimeSpan.FromMinutes(1);
         Assert.True((await client.RenderAsync(Request(3))).Success);
     }
 
