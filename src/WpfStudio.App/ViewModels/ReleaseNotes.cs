@@ -458,6 +458,12 @@ public static class ReleaseNoteCatalog
             "A Branches tab: filter, switch, check out a remote branch as a tracking branch, merge, rename, delete with any lost commits named, set or clear the upstream, and fetch with prune. Pull can merge or rebase, remembered per repository.",
             "History can cherry-pick, revert, reset, create a branch or tag at a commit, compare a commit with the working tree, and search all history by message, author, file or changed text. A Compare tab shows any branch, tag or commit beside the working files.",
         ]),
+        new("Unreleased", "Know what is wrong before you confirm",
+        [
+            "More forms say why a value would be refused while you type it, and keep the button that would use it off until it is fixed: launch profile variables, package IDs and versions, a pull request's target branch and work items, the branch name template, Wrap in, the memory profiler's DAC and the performance profiler's extra providers.",
+            "Launch profiles offer well-known .NET environment variables, and say when the program or working folder is not there yet without stopping you from saving.",
+            "Running a pipeline opens a small form that lists the remote's branches; any other branch or tag can still be typed.",
+        ]),
         new("Unreleased", "Catch accessibility problems as you type",
         [
             "XAML editors and Problems now point out what a screen reader or keyboard user cannot use: unnamed icon buttons, unlabelled inputs, access keys that go nowhere or twice, mouse-only elements, hidden focus, low-contrast text and headerless columns.",

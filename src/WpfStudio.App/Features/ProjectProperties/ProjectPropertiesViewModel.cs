@@ -3,6 +3,7 @@ using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.Contracts;
+using WpfStudio.Core.ChoiceInputs;
 using WpfStudio.Core.Documents;
 using WpfStudio.Core.Projects;
 using WpfStudio.Workspace.Runtimes;
@@ -279,6 +280,7 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
             {
                 var item = new LaunchProfileItem(profile, profile.Name);
                 item.Changed += ProfileChanged;
+                item.CheckPaths(ProjectDirectory);
                 Profiles.Add(item);
             }
             MarkDefault();
@@ -304,7 +306,7 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
                 : Profiles.Count(other => string.Equals(other.Name.Trim(), name, StringComparison.OrdinalIgnoreCase)) > 1 ? "Another profile has this name."
                 : profile.IsExecutable && profile.ExecutablePath.Trim().Length == 0 ? "Choose the program this profile starts."
                 : profile.EnvironmentVariables.Where(row => row.Name.Trim().Length > 0).GroupBy(row => row.Name.Trim(), StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1) ? "An environment variable is listed twice."
-                : "";
+                : profile.EnvironmentVariables.Select(row => ChoiceInputEnvironment.Problem(row.Name, row.Value)).FirstOrDefault(problem => problem != null) ?? "";
         }
     }
 
@@ -351,6 +353,7 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
     private void AddItem(LaunchProfileItem item)
     {
         item.Changed += ProfileChanged;
+        item.CheckPaths(ProjectDirectory);
         Profiles.Add(item);
         MarkDefault();
         SelectedProfile = item;
