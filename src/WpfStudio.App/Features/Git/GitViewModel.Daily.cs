@@ -37,7 +37,7 @@ public sealed partial class GitViewModel
 
     /// <summary>How Pull integrates the upstream, remembered per repository.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(PullToolTip))] public partial GitPullMode PullMode { get; set; }
-    public IReadOnlyList<GitPullMode> PullModes { get; } = [GitPullMode.FastForwardOnly, GitPullMode.Merge, GitPullMode.Rebase];
+    public IReadOnlyList<GitChoice<GitPullMode>> PullModes { get; } = [.. new[] { GitPullMode.FastForwardOnly, GitPullMode.Merge, GitPullMode.Rebase }.Select(mode => new GitChoice<GitPullMode>(mode, GitWorkflow.PullModeText(mode)))];
     public string PullToolTip => $"Save documents, then pull ({GitWorkflow.PullModeText(PullMode)}). Requires no uncommitted changes to tracked files.";
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(StashAndRetryCommand))] public partial bool CanStashAndRetry { get; set; }
 
@@ -92,6 +92,20 @@ public sealed partial class GitViewModel
         var label = $"Pull ({GitWorkflow.PullModeText(mode)})";
         return NetworkAsync(label, (signIn, token) => OfferStash(label, t => _service.PullAsync(RepositoryRoot!, mode, t, signIn), save: true, changesWorkspaceFiles: true)(token),
             cancel, save: true, changesWorkspaceFiles: true);
+    }
+
+    // ------------------------------------------------------------------ File history and compare
+
+    [RelayCommand(CanExecute = nameof(CanUseChange))]
+    private void ShowFileHistory(GitChange? change) { if (change is not null) CommitHistory.ShowFileHistory(change.Path); }
+
+    /// <summary>Opens the Compare tab on one changed file, to choose the branch, tag or commit to compare it with.</summary>
+    [RelayCommand(CanExecute = nameof(CanUseChange))]
+    private void CompareFile(GitChange? change)
+    {
+        if (change is null) return;
+        Compare.Open(null, change.Path);
+        SelectedTab = CompareTab;
     }
 
     // ------------------------------------------------------------------ Stash and retry

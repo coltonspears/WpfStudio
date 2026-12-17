@@ -34,7 +34,7 @@ public sealed partial class CommitHistoryViewModel(GitService service, IGitOpera
     [ObservableProperty] public partial GitDiff? CommitDiff { get; set; }
 
     public bool IsHistoryFiltered => HistoryFilter.Trim().Length > 0;
-    public bool HistoryFilterHasNoMatches => IsHistoryFiltered && VisibleHistory.Count == 0 && History.Count > 0;
+    public bool HistoryFilterHasNoMatches => IsHistoryFiltered && SearchKind == GitHistorySearchKind.Loaded && VisibleHistory.Count == 0 && History.Count > 0;
     public string HistoryHeading => SearchHeading ?? (IsHistoryFiltered
         ? $"{VisibleHistory.Count} of {History.Count} loaded commits match"
         : $"{History.Count}{(HasMoreHistory ? "+" : "")} commit{(History.Count == 1 ? "" : "s")} on {host.Branch}");

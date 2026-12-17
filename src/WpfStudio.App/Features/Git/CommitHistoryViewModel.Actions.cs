@@ -17,8 +17,9 @@ public sealed partial class CommitHistoryViewModel
     private IReadOnlyList<GitCommit>? _searchResults;
     private string _searchDescription = "";
 
-    public IReadOnlyList<GitHistorySearchKind> SearchKinds { get; } =
-        [GitHistorySearchKind.Loaded, GitHistorySearchKind.Message, GitHistorySearchKind.Author, GitHistorySearchKind.Path, GitHistorySearchKind.Text];
+    public IReadOnlyList<GitChoice<GitHistorySearchKind>> SearchKinds { get; } =
+        [.. new[] { GitHistorySearchKind.Loaded, GitHistorySearchKind.Message, GitHistorySearchKind.Author, GitHistorySearchKind.Path, GitHistorySearchKind.Text }
+            .Select(kind => new GitChoice<GitHistorySearchKind>(kind, GitWorkflow.HistorySearchText(kind)))];
     /// <summary>What the filter box searches: the loaded commits as you type, or all history when Enter is pressed.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(SearchPlaceholder)), NotifyCanExecuteChangedFor(nameof(SearchHistoryCommand))]
     public partial GitHistorySearchKind SearchKind { get; set; }
@@ -162,6 +163,16 @@ public sealed partial class CommitHistoryViewModel
 
     [RelayCommand(CanExecute = nameof(CanAct))]
     private void CompareWithWorkingTree(GitCommit? commit) => host.ShowCompare(Target(commit).Id, null);
+
+    /// <summary>The commit's version of one file against the working tree.</summary>
+    [RelayCommand]
+    private void CompareFileWithWorkingTree(GitCommitFile? file)
+    {
+        if (file is not null && CommitDetails is { } details && file.Status != 'D') host.ShowCompare(details.Id, file.Path);
+    }
+
+    [RelayCommand]
+    private void ShowCommitFileHistory(GitCommitFile? file) { if (file is not null) ShowFileHistory(file.Path); }
 
     // ------------------------------------------------------------------ Branch or tag here
 

@@ -1,0 +1,51 @@
+<UserControl x:Class="WpfStudio.App.Features.Git.GitStashesView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:c="clr-namespace:WpfStudio.App.Controls" xmlns:b="clr-namespace:WpfStudio.App.Behaviors"
+ xmlns:git="clr-namespace:WpfStudio.Core.Git;assembly=WpfStudio.Core">
+ <!-- DataContext: the GitViewModel. -->
+ <Grid Margin="10,10,10,8">
+  <Grid.ColumnDefinitions><ColumnDefinition Width="320" MinWidth="240"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+  <StackPanel>
+   <TextBlock Text="STASH CHANGES" Style="{StaticResource SectionLabel}" Margin="0,0,0,8"/>
+   <TextBox Text="{Binding StashMessage, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="Message (optional)" AutomationProperties.Name="Stash message"/>
+   <CheckBox Content="Include untracked files" IsChecked="{Binding StashIncludeUntracked}" Margin="0,10,0,0"
+             ToolTip="Also put new files Git does not track yet into the stash, removing them from the working tree until the stash is applied."/>
+   <CheckBox Content="Keep staged changes" IsChecked="{Binding StashKeepStaged}" Margin="0,6,0,0"
+             ToolTip="Stash everything, but leave what is staged in the index and working tree as well."/>
+   <Button Content="Stash" c:Ui.Icon="Stack" Style="{StaticResource AccentButton}" Command="{Binding StashChangesCommand}" HorizontalAlignment="Stretch" Margin="0,12,0,0"
+           ToolTip="Save documents, then put the uncommitted changes aside and return the files to the last commit."/>
+   <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,10,0,0"
+              Text="A stash keeps changes out of the way until you apply it. Apply keeps the stash; Pop removes it once it applies cleanly. Conflicts open in the resolver on the Changes tab."/>
+  </StackPanel>
+  <DockPanel Grid.Column="2">
+   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+     <Button Content="Apply" c:Ui.Icon="Check" Command="{Binding ApplyStashCommand}" Margin="0,0,6,0" ToolTip="Apply the selected stash to the working tree and keep it in the list."/>
+     <Button Content="Pop" c:Ui.Icon="ArrowUp" Command="{Binding PopStashCommand}" Margin="0,0,6,0" ToolTip="Apply the selected stash and remove it when it applied without conflicts."/>
+     <Button Content="Show changes" c:Ui.Icon="Eye" Command="{Binding ShowStashCommand}" Margin="0,0,6,0" ToolTip="Show the stash's changes to tracked files in History."/>
+     <Button Style="{StaticResource IconButton}" c:Ui.Icon="Trash" Command="{Binding DropStashCommand}" ToolTip="Drop the selected stash (asks first)" AutomationProperties.Name="Drop stash"/>
+    </StackPanel>
+    <TextBlock Text="{Binding StashesHeading}" Style="{StaticResource SectionLabel}" Margin="0" VerticalAlignment="Center"/>
+   </DockPanel>
+   <TextBlock DockPanel.Dock="Bottom" Text="{Binding SelectedStash.Details, FallbackValue=''}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" Margin="2,6,0,0"/>
+   <Grid>
+    <ListBox ItemsSource="{Binding Stashes}" SelectedItem="{Binding SelectedStash}" AutomationProperties.Name="Stashes" b:Interaction.ActivateCommand="{Binding ShowStashCommand}"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled" Visibility="{Binding Stashes.Count, Converter={StaticResource Presence}}">
+     <ListBox.ItemTemplate>
+      <DataTemplate DataType="{x:Type git:GitStash}">
+       <DockPanel Margin="0,3" ToolTip="{Binding Selector}">
+        <c:Glyph DockPanel.Dock="Left" Kind="Stack" Width="15" Height="15" Margin="0,1,8,0" VerticalAlignment="Top" Foreground="{DynamicResource MutedBrush}"/>
+        <StackPanel>
+         <TextBlock Text="{Binding Message}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+         <TextBlock Text="{Binding Details}" Foreground="{DynamicResource MutedBrush}" FontSize="11" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+        </StackPanel>
+       </DockPanel>
+      </DataTemplate>
+     </ListBox.ItemTemplate>
+    </ListBox>
+    <TextBlock Text="No stashes. Stash changes to put them aside while you switch branches or pull." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="2,4,0,0"
+               Visibility="{Binding Stashes.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}"/>
+   </Grid>
+  </DockPanel>
+ </Grid>
+</UserControl>

@@ -67,6 +67,12 @@ public sealed record GitLastCommit(string Id, string Message, string? PushedTo, 
 /// <param name="ChangedFiles">Files with uncommitted changes (a hard reset discards them).</param>
 public sealed record GitResetImpact(IReadOnlyList<string> Commits, IReadOnlyList<string> ChangedFiles, string? PushedTo);
 
+/// <summary>One choice in a dropdown: the value bound to the view model and the words shown for it.</summary>
+public sealed record GitChoice<T>(T Value, string Text)
+{
+    public override string ToString() => Text;
+}
+
 /// <summary>A multi-step Git operation that stopped for conflicts and must be continued or aborted.</summary>
 public enum GitOperation { None, Merge, Rebase, CherryPick, Revert }
 
