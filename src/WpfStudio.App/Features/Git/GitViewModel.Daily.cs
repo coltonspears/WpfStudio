@@ -141,8 +141,14 @@ public sealed partial class GitViewModel
         _stashRetry = null; CanStashAndRetry = false;
         return MutateAsync(retry.Label + " after stashing", async token =>
         {
-            var stashed = await _service.StashAsync(RepositoryRoot!, "Before " + retry.Label.ToLowerInvariant(), includeUntracked: false, keepIndex: false, token);
-            var output = await retry.Action(token);
+            var message = "Before " + retry.Label.ToLowerInvariant();
+            var stashed = await _service.StashAsync(RepositoryRoot!, message, includeUntracked: false, keepIndex: false, token);
+            string output;
+            try { output = await retry.Action(token); }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                throw new InvalidOperationException($"{exception.Message}\n\nYour changes were stashed as \"{message}\" before this failed. Apply or pop that stash in Stashes to get them back.", exception);
+            }
             return stashed + "\n" + output + "\nYour changes are in the newest stash. Apply or pop it in Stashes to get them back.";
         }, cancel, retry.Save, retry.ChangesWorkspaceFiles);
     }

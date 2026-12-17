@@ -286,4 +286,31 @@ public sealed partial class GitDailyWorkTests
         Assert.Equal([f.File("file.cs")], bin.Recycled);
         Assert.Equal("original\n", await File.ReadAllTextAsync(f.File("file.cs")));
     }
+
+    [Fact]
+    public async Task StashAndRetryThatFailsSaysWhereTheChangesAreAndRefreshes()
+    {
+        using var f = await Fixture.CreateAsync();
+        await f.InitialCommitAsync();
+        var remote = await f.AddRemoteAsync();
+        var other = Path.Combine(f.Container, "other");
+        await f.RunInAsync(f.Container, "clone", "-q", remote, other);
+        await f.RunInAsync(other, "-c", "user.name=O", "-c", "user.email=o@example.invalid", "commit", "-q", "--allow-empty", "-m", "Theirs");
+        await f.RunInAsync(other, "push", "-q");
+        await f.RunAsync("commit", "-q", "--allow-empty", "-m", "Mine");   // diverged: a fast-forward pull fails
+        await File.WriteAllTextAsync(f.File("file.cs"), "dirty\n");
+        using var model = new GitViewModel(f.Service, new NoDesktop());
+        await model.SetWorkspaceAsync(f.Root);
+        await model.PullWithModeCommand.ExecuteAsync(null);
+        Assert.Contains("Commit or stash", model.Error);
+        Assert.True(model.CanStashAndRetry);
+
+        await model.StashAndRetryCommand.ExecuteAsync(null);
+        Assert.Contains("stash", model.Error);
+        Assert.Contains("Before pull", model.Error);
+        Assert.Contains("Stashes", model.Error);
+        Assert.Equal("original\n", await File.ReadAllTextAsync(f.File("file.cs")));
+        Assert.Empty(model.Unstaged);
+        Assert.Single(model.Stashes);
+    }
 }
