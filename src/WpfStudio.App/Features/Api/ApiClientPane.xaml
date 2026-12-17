@@ -402,6 +402,7 @@
           <StackPanel Orientation="Horizontal">
             <Button Style="{StaticResource ToolbarButton}" c:Ui.Icon="Play" Content="Run" Command="{Binding RunCollectionCommand}" CommandParameter="{x:Null}" ToolTip="Run the collection or folder chosen in the sidebar: every request in order, with its tests" />
             <Button Style="{StaticResource ToolbarButton}" c:Ui.Icon="Braces" Content="Generate C# models" Command="{Binding GenerateFromCollectionCommand}" CommandParameter="{x:Null}" ToolTip="Generate C# classes for System.Text.Json or Newtonsoft.Json from OpenAPI schemas, a JSON sample or a JSON Schema" />
+            <Button Style="{StaticResource ToolbarButton}" c:Ui.Icon="Plug" Content="{Binding MockServer.ButtonLabel}" Command="{Binding MockServer.OpenCommand}" ToolTip="Serve canned responses on this computer from a collection, an OpenAPI description or routes you write" />
           </StackPanel>
         </DockPanel>
       </Border>
@@ -547,5 +548,6 @@
     </Grid>
 
     <api:ApiCodeGeneratorView Grid.ColumnSpan="3" DataContext="{Binding CodeGenerator}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
+    <api:MockServerView Grid.ColumnSpan="3" DataContext="{Binding MockServer}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
   </Grid>
 </UserControl>
