@@ -30,6 +30,18 @@ public sealed class BookmarkAnchorTests
     }
 
     [Fact]
+    public void SeveralEditsAtOnceLeaveTheLinesBetweenThemInPlace()
+    {
+        // A replace across a file sets its whole text once: foo becomes bar on lines 1 and 3, and line 2 is untouched.
+        Assert.Equal([1, 2, 3], LineAnchors.Follow("foo\nkeep\nfoo\n", "bar\nkeep\nbar\n", [1, 2, 3]));
+        // An edit that adds a line above and one that removes a line below: the lines between move by the first only, and
+        // a bookmark on the removed line goes to the line that took its place.
+        Assert.Equal([1, 3, 4, 5, 6, 6], LineAnchors.Follow(Text + "six\n", "one\nnew\ntwo\nthree\nfour\nsix\n", [1, 2, 3, 4, 5, 6]));
+        // Two lines changed with unchanged ones between, in CRLF text.
+        Assert.Equal([2, 3, 4], LineAnchors.Follow("a\r\nx\r\nb\r\nx\r\nc\r\n", "a\r\ny\r\nb\r\ny\r\nc\r\n", [2, 3, 4]));
+    }
+
+    [Fact]
     public void TypingWithinALineOrBelowItMovesNothing()
     {
         Assert.Equal([2, 3], LineAnchors.Follow(Text, "one\ntwo and more\nthree\nfour\nfive\n", [2, 3]));
