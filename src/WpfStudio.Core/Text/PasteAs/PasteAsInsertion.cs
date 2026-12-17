@@ -9,8 +9,16 @@ namespace WpfStudio.Core.Text.PasteAs;
 /// </summary>
 public sealed record PasteAsPlan(IReadOnlyList<TextReplacement> Edits, int Caret)
 {
-    /// <summary>The document after the edits.</summary>
-    public string ApplyTo(string document) => WhitespaceCleanup.Apply(document, Edits);
+    /// <summary>
+    /// The document after the edits, applied as the editor applies them: from the last offset back, and edits that share
+    /// an offset in their listed order, so each later one goes in before the earlier one's text.
+    /// </summary>
+    public string ApplyTo(string document)
+    {
+        var builder = new StringBuilder(document);
+        foreach (var edit in Edits.OrderByDescending(edit => edit.Start)) builder.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.Text);
+        return builder.ToString();
+    }
 }
 
 /// <summary>How pasted text goes into a document: over the selection, at the caret, above the line or as a column.</summary>
@@ -135,7 +143,10 @@ public static class PasteAsInsertion
             newCaret = offset + delta;
             position = NextLineStart(document, end);
         }
-        if (appended.Length > 0) edits.Add(new(document.Length, 0, appended.ToString()));
+        // When the last line's text also goes in at the document's end, the added lines join that edit: two insertions at
+        // one offset would go in in the wrong order.
+        if (appended.Length > 0 && edits.Count > 0 && edits[^1] is { Start: var last, Length: 0 } tail && last == document.Length) edits[^1] = tail with { Text = tail.Text + appended };
+        else if (appended.Length > 0) edits.Add(new(document.Length, 0, appended.ToString()));
         return new(edits, newCaret);
     }
 
@@ -148,17 +159,28 @@ public static class PasteAsInsertion
         var newline = NewLine(document);
         var present = new HashSet<string>(StringComparer.Ordinal);
         var insertAt = -1;
+        // Usings inside #if … #endif count for one build only: they are not taken as present, and nothing goes in among them.
+        var conditional = 0;
         for (var start = 0; start < document.Length;)
         {
             var end = LineEnd(document, start);
             var line = document.AsSpan(start, end - start).Trim();
             var next = NextLineStart(document, end);
-            if (line.StartsWith("using ", StringComparison.Ordinal) && line.EndsWith(';') && !line.Contains('(') && !line.Contains('='))
+            if (line.StartsWith('#'))
             {
-                present.Add(line[6..^1].Trim().ToString());
-                insertAt = next < 0 ? document.Length : next;
+                var directive = line[1..].TrimStart();
+                if (directive.StartsWith("if", StringComparison.Ordinal) && (directive.Length == 2 || !char.IsLetterOrDigit(directive[2]))) conditional++;
+                else if (directive.StartsWith("endif", StringComparison.Ordinal) && conditional > 0) conditional--;
             }
-            else if (!(line.IsEmpty || line.StartsWith("//", StringComparison.Ordinal) || line[0] == '#' || line.StartsWith("global using ", StringComparison.Ordinal))) break;
+            else if (line.StartsWith("using ", StringComparison.Ordinal) && line.EndsWith(';') && !line.Contains('(') && !line.Contains('='))
+            {
+                if (conditional == 0)
+                {
+                    present.Add(line[6..^1].Trim().ToString());
+                    insertAt = next < 0 ? document.Length : next;
+                }
+            }
+            else if (!(line.IsEmpty || line.StartsWith("//", StringComparison.Ordinal) || line.StartsWith("global using ", StringComparison.Ordinal))) break;
             if (next < 0) break;
             start = next;
         }

@@ -210,6 +210,33 @@ public sealed class PasteAsTests
     }
 
     [Fact]
+    public void AColumnCopyPastedAtTheDocumentsEndKeepsItsLinesInOrder()
+    {
+        // The first line goes in at the very end and the second is added after it: one edit, as the editor applies
+        // insertions that share an offset last first.
+        var plan = PasteAsInsertion.Rectangular("x", 1, "a\nb", 4, "\n");
+        Assert.Equal("xa\n b", plan.ApplyTo("x"));
+        Assert.Equal("xa\n b".Length, plan.Caret);
+        Assert.Single(plan.Edits);
+        var twoLines = PasteAsInsertion.Rectangular("p\nq", 3, "1\n2\n3", 4, "\n");
+        Assert.Equal("p\nq1\n 2\n 3", twoLines.ApplyTo("p\nq"));
+    }
+
+    [Fact]
+    public void UsingsInsideConditionalBlocksAreNeitherCountedNorJoined()
+    {
+        const string document = "using System;\n#if DEBUG\nusing System.Diagnostics;\nusing System.Text.Json.Serialization;\n#endif\n\nnamespace N;\n";
+        var edit = PasteAsInsertion.Usings(document, ["System.Text.Json.Serialization"])!.Value;
+        Assert.Equal("using System;\nusing System.Text.Json.Serialization;\n#if DEBUG\nusing System.Diagnostics;\nusing System.Text.Json.Serialization;\n#endif\n\nnamespace N;\n", WhitespaceCleanup.Apply(document, [edit]));
+        // With only conditional usings, the new ones go at the top.
+        const string onlyConditional = "#if DEBUG\nusing System.Diagnostics;\n#endif\nnamespace N;\n";
+        var top = PasteAsInsertion.Usings(onlyConditional, ["System"])!.Value;
+        Assert.Equal(0, top.Start);
+        // #nullable and #region are not conditional: a using after them still counts.
+        Assert.Null(PasteAsInsertion.Usings("#nullable enable\nusing System;\n", ["System"]));
+    }
+
+    [Fact]
     public void AColumnCopyCountsTabsByVisualColumn()
     {
         const string document = "\tab\n        cd";
