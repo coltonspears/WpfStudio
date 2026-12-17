@@ -56,7 +56,8 @@ public sealed partial class TestsViewModel
     public void BuildSucceeded()
     {
         if (!RunsAffectedAfterBuild || IsRunning || _host.WorkspacePath is null) return;
-        _dispatcher.Post(() => { if (!IsHostBusy && !IsRunning) RunAffectedTestsAsync(quiet: true, _host.Lifetime).Forget(); });
+        // Another operation that started meanwhile keeps the workspace, and then this run does not start.
+        _dispatcher.Post(() => { if (!IsRunning) RunAffectedTestsAsync(quiet: true, _host.Lifetime).Forget(); });
     }
 
     private void NoteChanged(string path)

@@ -73,6 +73,12 @@ public static class ReleaseNoteCatalog
             "The Git pane says why a new branch name would be refused as you type it, the New WPF item form does the same for a name, and the New task form offers the workspace's folders for the working folder.",
             "The performance profiler offers well-known event providers as a checklist with a level each, beside the text that can still name any other.",
         ]),
+        new("Unreleased", "Run the tests your change affects",
+        [
+            "Run affected tests (Ctrl+Alt+T, the Run affected button in the Tests pane, or Build > Run affected tests) runs only the tests the files you changed can affect, and says how many before it runs. When none is affected it says so instead.",
+            "Changes are the files saved since the tests last ran in full, or what Git reports since the last commit; the pane can run the affected tests after each successful build.",
+            "The Tests pane groups tests by project, namespace, class, trait, outcome or duration, shows each test's traits and categories, and narrows the list to failed, not run or slow tests, or to one trait. A whole group runs or debugs from its row.",
+        ]),
         new("Unreleased", "A quicker start",
         [
             "WpfStudio, the designer's preview host and the profiling worker are now compiled ahead of time, as the language worker already was, so they no longer compile their own code each time they start. A published package shows its window about a tenth sooner.",
