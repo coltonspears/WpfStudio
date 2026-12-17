@@ -114,6 +114,12 @@ public static class ReleaseNoteCatalog
         [
             "A solution whose project files changed opens from its saved project model in seconds. MSBuild corrects it in the background, and Output says when it is out of date.",
         ]),
+        new("Unreleased", "Packages for the whole solution",
+        [
+            "Tools > NuGet packages can work on the entire solution. Updates lists every package with a newer version and updates the ones you tick, or all of them, in one reviewed change followed by one restore.",
+            "Vulnerabilities lists packages with known advisories, transitive ones included, with what brings them in and a link to each advisory, and fixes them by updating the reference or referencing a newer version directly. It can check once each time a solution opens; that is off until you turn it on.",
+            "Consolidate sets a package used at several versions to one version, and Convert to central package management moves every version into Directory.Packages.props. Installed can show transitive and deprecated packages.",
+        ]),
         new("Unreleased", "Workbench essentials",
         [
             "File > Close solution closes every tab and unloads the solution, returning to the start page.",
