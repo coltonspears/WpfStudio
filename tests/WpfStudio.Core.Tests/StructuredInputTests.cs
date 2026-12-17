@@ -159,4 +159,21 @@ public sealed class StructuredInputTests
         Assert.False(PropertyValueChoices.IsColor(""));
         Assert.Equal(PropertyValueChoices.ColorNames.Count, PropertyValueChoices.ColorNames.Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
+
+    [Fact]
+    public void SqlServersOfferSavedOnesFirstThenLocalServersThenLocalDbInstances()
+    {
+        Assert.Equal(["prod-sql,1433", "LOCALHOST", @".\SQLEXPRESS", @"(localdb)\MSSQLLocalDB", @"(localdb)\ProjectsV13"],
+            SqlServerChoices.Servers(["prod-sql,1433", " ", null, "LOCALHOST", "prod-sql,1433"], ["MSSQLLocalDB", "ProjectsV13"]));
+        Assert.Equal(["localhost", @".\SQLEXPRESS", SqlServerChoices.DefaultLocalDb], SqlServerChoices.Servers([], []));
+    }
+
+    [Fact]
+    public void LocalDbInfoIsReadAsOneInstanceNamePerLineAndMessagesAreLeftOut()
+    {
+        Assert.Equal(["MSSQLLocalDB", "ProjectsV13", "Team_1"], SqlServerChoices.ParseLocalDbInfo("MSSQLLocalDB\r\nProjectsV13\r\n\r\n  Team_1  \r\nmssqllocaldb\r\n"));
+        Assert.Empty(SqlServerChoices.ParseLocalDbInfo(null));
+        Assert.Empty(SqlServerChoices.ParseLocalDbInfo("LocalDB is not supported on this platform."));
+        Assert.Equal(SqlServerChoices.MaximumLocalDbInstances, SqlServerChoices.ParseLocalDbInfo(string.Join("\n", Enumerable.Range(0, 80).Select(i => "Instance" + i))).Count);
+    }
 }

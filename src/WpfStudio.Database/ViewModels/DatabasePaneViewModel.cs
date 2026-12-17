@@ -14,7 +14,7 @@ public partial class DatabasePaneViewModel : ObservableObject, IAsyncDisposable
     private bool _initialized;
     public DatabasePaneViewModel(IDatabaseService database, IConnectionProfileStore profiles, IFileDialogService files, IUserDialogService dialogs, IQueryRecoveryStore recovery)
     {
-        Connections = new ConnectionProfilesViewModel(profiles, Report);
+        Connections = new ConnectionProfilesViewModel(profiles, Report, database);
         Queries = new QueryDocumentsViewModel(database, Connections, files, dialogs, recovery, _databaseLifetime.Token, Report);
         Explorer = new SchemaExplorerViewModel(database, Connections, Queries, _databaseLifetime.Token, Report);
     }
@@ -43,7 +43,7 @@ public partial class DatabasePaneViewModel : ObservableObject, IAsyncDisposable
         _disposed = true;
         _databaseLifetime.Cancel();
         var operations = new List<Task>();
-        foreach (var command in new IAsyncRelayCommand[] { Queries.ExecuteCommand, Explorer.ConnectCommand, Explorer.OpenDefinitionCommand })
+        foreach (var command in new IAsyncRelayCommand[] { Queries.ExecuteCommand, Explorer.ConnectCommand, Explorer.OpenDefinitionCommand, Connections.LoadDatabasesCommand, Connections.LoadServersCommand })
         {
             command.Cancel();
             if (command.ExecutionTask is { IsCompleted: false } task) operations.Add(task);
