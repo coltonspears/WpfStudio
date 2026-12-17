@@ -46,12 +46,12 @@ public static class FormattingEligibility
     }
 
     /// <summary>
-    /// Why a file is saved without formatting, or null when it may be formatted. The reason is shown in the status bar.
+    /// Why a file is left unformatted, or null when it may be formatted. The reason is shown in the status bar.
     /// </summary>
     public static string? SkipReason(string path, string text, EditorConfigProperties? properties)
     {
-        if (text.Length > MaximumLength) return $"{Path.GetFileName(path)} is larger than {MaximumLength / 1024} KB, so it was saved without formatting.";
-        if (IsGenerated(path, text, properties)) return $"{Path.GetFileName(path)} is generated code, so it was saved without formatting.";
+        if (text.Length > MaximumLength) return $"{Path.GetFileName(path)} is larger than {MaximumLength / 1024} KB, so it was not formatted.";
+        if (IsGenerated(path, text, properties)) return $"{Path.GetFileName(path)} is generated code, so it was not formatted.";
         return null;
     }
 }

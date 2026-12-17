@@ -17,7 +17,7 @@ public sealed record FormattingSettings
     public FormatOnSaveMode FormatOnSave { get; init; } = FormatOnSaveMode.Off;
     public bool FormatCSharpOnSave { get; init; } = true;
     public bool FormatXamlOnSave { get; init; } = true;
-    /// <summary>Run the code cleanup profile when saving a C# file, before it is written.</summary>
+    /// <summary>Run the code cleanup profile when saving a C# or XAML file, before it is written.</summary>
     public bool CleanupOnSave { get; init; }
     /// <summary>The cleanup profile: each step the user ticked.</summary>
     public bool CleanupFormat { get; init; } = true;

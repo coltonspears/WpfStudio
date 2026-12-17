@@ -1,12 +1,19 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
+using ICSharpCode.AvalonEdit;
+using WpfStudio.App.Controls;
+using WpfStudio.Runtime.Terminal;
 
 namespace WpfStudio.App.Behaviors;
 
 /// <summary>
 /// Two-key shortcuts as Visual Studio has them, which a WPF key binding cannot express: Ctrl+K, then Ctrl+E (or E) runs
 /// the bound command. The first key is swallowed and waits for one more key; any other key ends the wait and is handled
-/// as usual, so Ctrl+E alone still opens recent files.
+/// as usual, so Ctrl+E alone still opens recent files. In a text box, the terminal or a text view other than a code
+/// editor, Ctrl+K and Ctrl+E keep their own meaning (Ctrl+K deletes to the end of the line in a shell).
 /// </summary>
 public static class KeyChords
 {
@@ -40,10 +47,21 @@ public static class KeyChords
             }
             return;
         }
-        if (key == Key.K && modifiers == ModifierKeys.Control && !e.IsRepeat)
+        if (key == Key.K && modifiers == ModifierKeys.Control && !e.IsRepeat && MayStartChord(e.OriginalSource as DependencyObject))
         {
             element.SetValue(PendingProperty, true);
             e.Handled = true;
         }
+    }
+
+    // A code editor takes the chord; a text box, the terminal and other text views keep the keys for themselves.
+    private static bool MayStartChord(DependencyObject? source)
+    {
+        for (var current = source; current is not null; current = current is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(current) : LogicalTreeHelper.GetParent(current))
+        {
+            if (current is EditorSurface) return true;
+            if (current is TextBoxBase or PasswordBox or TextEditor or TerminalSurface) return false;
+        }
+        return true;
     }
 }
