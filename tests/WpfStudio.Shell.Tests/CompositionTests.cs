@@ -41,6 +41,11 @@ public sealed class CompositionTests
             Assert.Same(provider.GetRequiredService<MemoryProfilerViewModel>(), shell.MemoryProfiler);
             Assert.Same(provider.GetRequiredService<PerformanceProfilerViewModel>(), shell.PerformanceProfiler);
             Assert.Same(provider.GetRequiredService<McpSettingsViewModel>(), shell.Agents);
+            Assert.Same(provider.GetRequiredService<CodingAgentsViewModel>(), shell.CodingAgents);
+            Assert.IsType<ConPtyAgentStarter>(provider.GetRequiredService<IAgentProcessStarter>());
+            // The chat pane coding agents replaced is gone from the container, with its OpenRouter client.
+            Assert.DoesNotContain(Studio(data), registration => (registration.ServiceType.FullName ?? "").Contains("ColtonGpt", StringComparison.OrdinalIgnoreCase)
+                || (registration.ImplementationType?.FullName ?? "").Contains("OpenRouter", StringComparison.OrdinalIgnoreCase));
             // The MCP server is off until the user turns it on: building the application starts nothing and writes nothing.
             Assert.False(provider.GetRequiredService<McpServerController>().IsRunning);
             // One trace service behind the workbench and the agent tools, so each sees what the other records and opens.
@@ -70,7 +75,8 @@ public sealed class CompositionTests
             await provider.GetRequiredService<IConnectionProfileStore>().SaveAsync([]);
             await provider.GetRequiredService<IQueryRecoveryStore>().SaveAsync([new(Guid.NewGuid(), "Query", "SELECT 1;", "", null)]);
             await provider.GetRequiredService<McpSettingsStore>().SaveAsync(new());
-            foreach (var file in new[] { "settings.json", "sql-connections.json", "sql-recovery.json", "mcp.json" }) Assert.True(File.Exists(Path.Combine(data, file)), file);
+            await provider.GetRequiredService<WpfStudio.Core.Agents.AgentSettingsStore>().SaveAsync(new());
+            foreach (var file in new[] { "settings.json", "sql-connections.json", "sql-recovery.json", "mcp.json", "agents.json" }) Assert.True(File.Exists(Path.Combine(data, file)), file);
             await provider.GetRequiredService<WorkspaceStateStore<UserTaskItem>>().SaveAsync(Path.Combine(data, "App.sln"), [new("Item")]);
             await provider.GetRequiredService<WorkspaceStateStore<FileGroup>>().SaveAsync(Path.Combine(data, "App.sln"), [new("Group", [])]);
             foreach (var folder in new[] { "tasks", "file-groups" }) Assert.NotEmpty(Directory.GetFiles(Path.Combine(data, folder)));

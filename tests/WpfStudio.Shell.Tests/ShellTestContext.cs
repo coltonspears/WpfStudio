@@ -19,6 +19,8 @@ internal sealed class ShellTestContext : IAsyncDisposable
     public XamlCompletionService Xaml { get; }
     public ShellViewModel Shell { get; }
     private readonly ServiceProvider _services;
+    /// <summary>The container the shell came from, for a test that needs a service the shell does not expose.</summary>
+    internal IServiceProvider Services => _services;
     internal FakeDesktop Desktop { get; } = new();
     internal FakeTheme Theme { get; } = new();
     public ShellTestContext(WpfStudio.Runtime.Design.IPreviewClient? previewClient = null, Action<IServiceCollection>? configure = null)

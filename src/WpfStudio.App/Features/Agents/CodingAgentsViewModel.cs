@@ -539,6 +539,7 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
         }
         SelectedSession = session;
         await Task.WhenAny(session.Ready, Task.Delay(ReadyTimeout, _lifetime.Token));
+        session.AssumeReady();
         if (_disposed || session.Process is not { } process || !session.IsRunning) { Status = session.Agent.Name + " ended before it could be given the text."; return; }
         var text = TerminalPaste.Encode(prompt(session.Agent), session.Paste.Enabled);
         if (text.Length == 0) return;

@@ -66,6 +66,9 @@ public sealed partial class AgentSessionViewModel(CodingAgent agent, string titl
         return process;
     }
 
+    /// <summary>After one wait for a program that never asks for bracketed paste, later hand-overs type at once.</summary>
+    internal void AssumeReady() => _ready.TrySetResult();
+
     internal void Ended(string detail)
     {
         State = AgentSessionState.Exited; Detail = detail;
