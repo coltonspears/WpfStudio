@@ -206,6 +206,54 @@ public sealed class SolutionExplorerFileOperationsTests : IDisposable
     }
 
     [Fact]
+    public async Task ALinkedFileIsNeverDeletedRenamedOrMovedOnlyRemovedFromTheProject()
+    {
+        var shared = Write("public static class Version { }\n", "Shared", "Version.cs");
+        var projectText = "<Project ToolsVersion=\"15.0\">\n  <ItemGroup>\n    <Compile Include=\"Models\\Order.cs\" />\n    <Compile Include=\"..\\Shared\\Version.cs\">\n      <Link>Version.cs</Link>\n    </Compile>\n  </ItemGroup>\n</Project>\n";
+        var projectPath = Write(projectText, "Shop", "Shop.csproj");
+        var order = Write("namespace Shop.Models;\n\npublic class Order { }\n", "Shop", "Models", "Order.cs");
+        var project = new WorkspaceProject("shop", "Shop", projectPath, "net10.0", null, true,
+            [new WorkspaceFile(order, "Order.cs", "Compile"), new WorkspaceFile(shared, "Version.cs", "Compile")], IsSdkStyle: false);
+        var host = new FileHost { WorkspacePath = Write("", "Shop.sln") };
+        var explorer = new SolutionExplorerViewModel(host, [project], new FakeDesktop(), new FakeDesktop());
+        explorer.AttachFileOperations();
+        explorer.Rebuild(keepState: false);
+        ExplorerNode.ExpandAll(explorer.Nodes);
+
+        var link = Find(explorer.Nodes, shared) ?? throw new InvalidOperationException("The linked file is not in the tree");
+        Assert.True(link.IsLinkedItem);
+        Assert.False(link.IsProjectItem);
+        Assert.False(link.CanPasteInto);
+        static IEnumerable<ExplorerNode> All(IEnumerable<ExplorerNode> nodes) => nodes.SelectMany(node => All(node.Children).Prepend(node));
+        // The folders the tree shows on the way to the linked file are neither items nor places to put things.
+        var above = All(explorer.Nodes).Where(node => node.Kind == ExplorerNodeKind.Folder && !Path.GetFullPath(node.Path).StartsWith(At("Shop") + Path.DirectorySeparatorChar, StringComparison.Ordinal)).ToArray();
+        Assert.NotEmpty(above);
+        Assert.All(above, folder => { Assert.False(folder.IsProjectItem); Assert.False(folder.IsContainer); });
+
+        explorer.SelectedNode = link;
+        host.Dialogs.Confirmations.Enqueue(true);
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.DeleteCommand.ExecuteAsync(null));
+        Assert.Contains("can only be removed from the project", refused.Message);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.RenameCommand.ExecuteAsync(null));
+        Assert.Null(explorer.Form);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.DropCommand.ExecuteAsync(new ExplorerDrop([link], Find(explorer.Nodes, At("Shop", "Models"))!, false)));
+        // Pasting into a folder above the link is refused too.
+        Select(explorer, order);
+        explorer.CopyItemCommand.Execute(null);
+        explorer.SelectedNode = above[0];
+        await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.PasteCommand.ExecuteAsync(null));
+        Assert.Empty(host.Recycled);
+        Assert.True(File.Exists(shared));
+        Assert.Equal(["Version.cs"], Directory.EnumerateFiles(At("Shared")).Select(Path.GetFileName));
+
+        explorer.SelectedNode = link;
+        await explorer.RemoveLinkFromProjectCommand.ExecuteAsync(null);
+        Assert.True(File.Exists(shared));
+        Assert.DoesNotContain("Version.cs", File.ReadAllText(projectPath), StringComparison.Ordinal);
+        Assert.Contains("Models\\Order.cs", File.ReadAllText(projectPath), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task PastingOntoATakenNameAsksAndKeepsBothNeverReplacing()
     {
         var (explorer, host) = Open(true, SdkProject, "Models/Order.cs", "Archive/Order.cs");

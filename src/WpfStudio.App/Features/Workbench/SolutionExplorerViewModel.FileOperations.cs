@@ -22,7 +22,7 @@ public sealed record ExplorerDrop(IReadOnlyList<ExplorerNode> Items, ExplorerNod
 public sealed partial class SolutionExplorerViewModel
 {
     private ExplorerTreePatch? _patch;
-    private (IReadOnlyList<string> Paths, bool Cut)? _fileClipboard;
+    private (IReadOnlyList<string> Paths, bool Cut, string? ProjectPath)? _fileClipboard;
     private readonly Dictionary<string, ScaffoldProjectContext?> _projectContexts = new(StringComparer.OrdinalIgnoreCase);
     private (string? Sdk, IReadOnlyList<ProjectTemplate> Templates)? _templates;
 
@@ -142,7 +142,9 @@ public sealed partial class SolutionExplorerViewModel
     // ------------------------------------------------------------------ Rename
     [RelayCommand] private Task RenameAsync() => _host.GuardAsync(async () =>
     {
+        if (SelectedNode is { IsLinkedItem: true } linked) { RequireOwnItems([(linked.Path, linked.ProjectPath)], "renamed"); return; }
         if (SelectedNode is not { IsProjectItem: true } node) { _host.ReportStatus("Select a file or folder to rename"); return; }
+        RequireOwnItems([(node.Path, node.ProjectPath)], "renamed");
         var isFolder = node.Kind == ExplorerNodeKind.Folder;
         var project = ProjectOf(node);
         var oldName = node.Name;
@@ -224,11 +226,13 @@ public sealed partial class SolutionExplorerViewModel
     // ------------------------------------------------------------------ Delete
     [RelayCommand] private Task DeleteAsync() => _host.GuardAsync(async () =>
     {
+        if (SelectedNode is { IsLinkedItem: true } linked) { RequireOwnItems([(linked.Path, linked.ProjectPath)], "deleted"); return; }
         if (SelectedNode is not { IsProjectItem: true } node) { _host.ReportStatus("Select a file or folder to delete"); return; }
         var host = FileHost;
         var boundary = Boundary();
         var plan = FileMoves.Deletion([node.Path], FileProbe.Disk);
         if (plan.Problem is { } problem) throw new InvalidOperationException(problem);
+        RequireOwnItems(plan.Paths.Select(path => (path, node.ProjectPath)), "deleted");
         foreach (var path in plan.Paths)
         {
             boundary.Require(path);
@@ -257,6 +261,21 @@ public sealed partial class SolutionExplorerViewModel
             + (projectUpdated ? "" : ", but the project file was not saved. Check the project file."));
     });
 
+    /// <summary>Takes a linked file out of the project, after review. The file itself stays where it is, for the projects that share it.</summary>
+    [RelayCommand] private Task RemoveLinkFromProjectAsync() => _host.GuardAsync(async () =>
+    {
+        if (SelectedNode is not { IsLinkedItem: true } node || ProjectOf(node) is not { } project) { _host.ReportStatus("Select a linked file to remove from its project"); return; }
+        var host = FileHost;
+        var editor = new ProjectFileEditor(project.ProjectPath, await host.ReadProjectFileAsync(project.ProjectPath));
+        if (editor.RemoveItems([node.Path]) is not { } change)
+        {
+            _host.ReportStatus($"{Path.GetFileName(project.ProjectPath)} does not name {node.Name} directly. Edit the project file to remove it.");
+            return;
+        }
+        if (!await host.ReviewAndApplyAsync($"Update {Path.GetFileName(project.ProjectPath)}", [change], Notes(editor), save: true)) { _host.ReportStatus("Nothing was removed: the project file change was declined."); return; }
+        host.ProjectFilesChanged($"Removed {node.Name} from {project.Name}. The file itself was not changed.");
+    });
+
     // ------------------------------------------------------------------ Cut, copy, paste, duplicate, drag
     [RelayCommand] private void CutItem() => Remember(cut: true);
     [RelayCommand] private void CopyItem() => Remember(cut: false);
@@ -264,7 +283,7 @@ public sealed partial class SolutionExplorerViewModel
     private void Remember(bool cut)
     {
         if (SelectedNode is not { IsProjectItem: true } node) { _host.ReportStatus($"Select a file or folder to {(cut ? "cut" : "copy")}"); return; }
-        _fileClipboard = ([node.Path], cut);
+        _fileClipboard = ([node.Path], cut, node.ProjectPath);
         OnPropertyChanged(nameof(HasFileClipboard));
         _host.ReportStatus($"{(cut ? "Cut" : "Copied")} {node.Name}. Select a folder and paste (Ctrl+V).");
     }
@@ -273,6 +292,7 @@ public sealed partial class SolutionExplorerViewModel
     {
         if (_fileClipboard is not { } clipboard) { _host.ReportStatus("Cut or copy a file or folder first"); return; }
         var (project, directory) = TargetFolder();
+        if (clipboard.Cut) RequireOwnItems(clipboard.Paths.Select(path => (path, clipboard.ProjectPath)), "moved");
         if (await TransferAsync(clipboard.Paths, project, directory, copy: !clipboard.Cut, clipboard.Cut ? "Moved" : "Pasted") && clipboard.Cut)
         {
             // What was cut is now somewhere else; pasting it again would find nothing.
@@ -290,8 +310,11 @@ public sealed partial class SolutionExplorerViewModel
     /// <summary>Drag and drop: the items move into the target's folder, or are copied with Ctrl.</summary>
     [RelayCommand] private Task DropAsync(ExplorerDrop? drop) => _host.GuardAsync(async () =>
     {
-        if (drop is null || drop.Items.Count == 0 || drop.Items.Any(item => !item.IsProjectItem)) return;
+        if (drop is null || drop.Items.Count == 0) return;
+        RequireOwnItems(drop.Items.Select(item => (item.Path, item.ProjectPath)), drop.Copy ? "copied" : "moved");
+        if (drop.Items.Any(item => !item.IsProjectItem)) return;
         if (ProjectOf(drop.Target) is not { } project || drop.Target.Directory is not { } directory) return;
+        if (ProjectScope.FolderProblem(project.ProjectPath, directory) is { } outside) throw new InvalidOperationException(outside);
         // A move that lets go where it started is no move at all.
         if (!drop.Copy && drop.Items.All(item => string.Equals(Path.GetDirectoryName(item.Path), directory, StringComparison.OrdinalIgnoreCase))) return;
         await TransferAsync(drop.Items.Select(item => item.Path).ToArray(), project, directory, drop.Copy, drop.Copy ? "Copied" : "Moved");
@@ -395,8 +418,19 @@ public sealed partial class SolutionExplorerViewModel
         if (SelectedNode is not { } node || ProjectOf(node) is not { } project || node.Directory is not { } directory)
             throw new InvalidOperationException("Select a project or a folder in Solution Explorer first.");
         if (!Directory.Exists(directory)) throw new DirectoryNotFoundException($"The folder {directory} no longer exists. Reload the workspace.");
+        if (ProjectScope.FolderProblem(project.ProjectPath, directory) is { } outside) throw new InvalidOperationException(outside);
         Boundary().Require(Path.Combine(directory, "x"));
         return (project, directory);
+    }
+
+    /// <summary>Throws unless each path lies inside the folder of the project whose tree it was chosen in: a linked file is never changed on disk.</summary>
+    private static void RequireOwnItems(IEnumerable<(string Path, string? ProjectPath)> items, string action)
+    {
+        foreach (var (path, projectPath) in items)
+        {
+            if (projectPath is null) throw new InvalidOperationException($"{Path.GetFileName(path)} does not belong to a project, so it is not {action} here.");
+            if (ProjectScope.ItemProblem(projectPath, path, action) is { } problem) throw new InvalidOperationException(problem);
+        }
     }
 
     private WorkspaceProject? ProjectOf(ExplorerNode node) => _projects.FirstOrDefault(project => project.ProjectPath == node.ProjectPath);

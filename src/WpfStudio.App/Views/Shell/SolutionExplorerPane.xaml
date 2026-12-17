@@ -63,6 +63,7 @@
             </MenuItem>
             <MenuItem Header="Add project reference…" c:Ui.Icon="Link" Command="{Binding Explorer.AddProjectReferenceCommand}" Visibility="{Binding Explorer.SelectedNode.CanReferenceProjects, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Remove from solution" Command="{Binding Explorer.RemoveProjectFromSolutionCommand}" Visibility="{Binding Explorer.CanRemoveSelectedProject, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Remove from project" Command="{Binding Explorer.RemoveLinkFromProjectCommand}" Visibility="{Binding Explorer.SelectedNode.IsLinkedItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Rename" Command="{Binding Explorer.RenameCommand}" InputGestureText="F2" Visibility="{Binding Explorer.SelectedNode.IsProjectItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Delete" c:Ui.Icon="Trash" Command="{Binding Explorer.DeleteCommand}" InputGestureText="Del" Visibility="{Binding Explorer.SelectedNode.IsProjectItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Cut" Command="{Binding Explorer.CutItemCommand}" InputGestureText="Ctrl+X" Visibility="{Binding Explorer.SelectedNode.IsProjectItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
