@@ -76,7 +76,8 @@ internal static class StructuralSearchRunner
 
     /// <summary>
     /// Computes the replacement in each document of the scope, or of the request's targets. Every file is searched again as it
-    /// is now; a chosen match is found again by its key, so edits elsewhere in its file do not lose it. <paramref name="version"/>
+    /// is now. Chosen matches are found again by their keys only in a file whose text is still what the search saw: once it
+    /// changed, a key could name another match with the same text, so they are left out and counted. <paramref name="version"/>
     /// gives the editor version of an open file, 0 for a closed one.
     /// </summary>
     public static async Task<StructuralSearchReplaceResult> ReplaceAsync(StructuralSearchReplaceRequest request, IReadOnlyList<Document> documents,
@@ -88,7 +89,7 @@ internal static class StructuralSearchRunner
         var targets = request.Targets?.GroupBy(target => Path.GetFullPath(target.Path), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
         var edits = new List<DocumentEdits>();
-        int replaced = 0, nested = 0, failed = 0, changed = 0, missing = 0;
+        int replaced = 0, nested = 0, failed = 0, changed = 0, missing = 0, stale = 0, staleFiles = 0;
         foreach (var document in documents)
         {
             token.ThrowIfCancellationRequested();
@@ -101,6 +102,8 @@ internal static class StructuralSearchRunner
                 changed++;
                 // The text changed, or its file now reads as generated: whatever was chosen in it is gone or no longer offered.
                 if (found is null) { missing += target.Keys?.Count ?? 0; continue; }
+                // The chosen matches were chosen in other text: never guess which code they are now.
+                if (target.Keys is { } chosenBefore) { stale += chosenBefore.Count; staleFiles++; continue; }
             }
             if (found is not { } current) continue;
             var chosen = current.Found;
@@ -121,9 +124,12 @@ internal static class StructuralSearchRunner
         var warnings = new List<string>();
         if (nested != 0) warnings.Add($"{Count(nested, "match")} inside another match {(nested == 1 ? "was" : "were")} left out; search again after applying to replace {(nested == 1 ? "it" : "them")}.");
         if (failed != 0) warnings.Add($"{Count(failed, "match")} could not be rewritten: the replacement filled with {(failed == 1 ? "its" : "their")} code would not be valid C#.");
-        if (changed != 0) warnings.Add($"{Count(changed, "file")} changed since the search and {(changed == 1 ? "was" : "were")} searched again.");
+        if (changed - staleFiles != 0)
+            warnings.Add($"{Count(changed - staleFiles, "file")} changed since the search and {(changed - staleFiles == 1 ? "was" : "were")} searched again.");
+        if (stale != 0)
+            warnings.Add($"{Count(stale, "chosen match", "chosen matches")} in {Count(staleFiles, "file")} changed since the search {(stale == 1 ? "was" : "were")} left out; search again and choose {(stale == 1 ? "it" : "them")} anew.");
         if (missing != 0) warnings.Add($"{Count(missing, "chosen match", "chosen matches")} {(missing == 1 ? "is" : "are")} no longer there.");
-        return new(new(edits, warnings), replaced, nested, failed, changed, missing);
+        return new(new(edits, warnings), replaced, nested, failed, changed, missing + stale);
     }
 
     private static string Count(int count, string one, string? many = null) => count == 1 ? "1 " + one : $"{count} {many ?? one + (one.EndsWith("ch", StringComparison.Ordinal) ? "es" : "s")}";

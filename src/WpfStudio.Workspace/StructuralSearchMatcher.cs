@@ -204,7 +204,7 @@ internal sealed class StructuralSearchMatcher
     }
 
     /// <summary>A statement that stands as the body of an if, else, loop, using, lock or fixed, where a block of one statement means the same.</summary>
-    private static bool IsEmbedded(SyntaxNode statement) => statement.Parent is IfStatementSyntax or ElseClauseSyntax or WhileStatementSyntax or DoStatementSyntax
+    internal static bool IsEmbedded(SyntaxNode statement) => statement.Parent is IfStatementSyntax or ElseClauseSyntax or WhileStatementSyntax or DoStatementSyntax
         or ForStatementSyntax or CommonForEachStatementSyntax or UsingStatementSyntax or LockStatementSyntax or FixedStatementSyntax;
 
     private static SyntaxTokenList Modifiers(SyntaxNode node) => node switch

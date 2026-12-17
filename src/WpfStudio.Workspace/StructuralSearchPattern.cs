@@ -174,6 +174,8 @@ internal sealed partial class StructuralSearchPattern
         private readonly List<(int Substituted, int Original, int SubstitutedLength, int OriginalLength)> _pieces = [];
         private readonly string _original;
         private int _offset;
+        /// <summary>True for a replacement already filled with the matched code: <c>$name$</c> in it is that code's own text, never a placeholder.</summary>
+        private bool _filled;
 
         private ParsedText(string original, StructuralSearchShape shape) { _original = original; Shape = shape; }
 
@@ -194,6 +196,17 @@ internal sealed partial class StructuralSearchPattern
             if (strict.Errors.Count == 0 || shape == StructuralSearchShape.Expression) return strict;
             var loose = Parse(text, shape, loose: true);
             return loose.Errors.Count == 0 ? loose : strict;
+        }
+
+        /// <summary>
+        /// Reads a filled replacement as <paramref name="shape"/>, as it is: the code a placeholder bound can hold <c>$name$</c>
+        /// itself, in a string or a comment, which must come out exactly as it went in.
+        /// </summary>
+        public static ParsedText ParseFilled(string text, StructuralSearchShape shape)
+        {
+            var parsed = new ParsedText(text, shape) { _filled = true };
+            parsed.Run([], loose: false);
+            return parsed;
         }
 
         private static ParsedText Parse(string text, StructuralSearchShape shape, bool loose)
@@ -229,7 +242,7 @@ internal sealed partial class StructuralSearchPattern
             builder.Append(open);
             _offset = open.Length;
             int copied = 0, occurrence = 0;
-            foreach (Match match in PlaceholderSyntax().Matches(_original))
+            foreach (Match match in _filled ? Enumerable.Empty<Match>() : PlaceholderSyntax().Matches(_original))
             {
                 Copy(builder, copied, match.Index);
                 string identifier = Prefix + match.Groups[1].Value;

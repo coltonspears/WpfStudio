@@ -46,7 +46,10 @@ internal static class StructuralSearchRewriter
         int shift = 0;
         foreach (var change in changes)
         {
-            spans.Add(new(change.Span.Start + shift, change.NewText!.Length));
+            // From the end of the code before it on the line, so a block put after if (c) can go on lines of its own.
+            int space = 0;
+            while (change.Span.Start - space > 0 && text[change.Span.Start - space - 1] is ' ' or '\t') space++;
+            spans.Add(new(change.Span.Start + shift - space, change.NewText!.Length + space));
             shift += change.NewText!.Length - change.Span.Length;
         }
         var formatted = await Formatter.FormatAsync(changed, spans, cancellationToken: token).ConfigureAwait(false);
@@ -96,12 +99,13 @@ internal static class StructuralSearchRewriter
         }
         builder.Append(replacement, copied, replacement.Length - copied);
         var filled = builder.ToString();
-        var parsed = StructuralSearchPattern.ParsedText.Parse(filled, pattern.Shape);
+        // Read as it is: the code put in can hold $name$ itself, in a string or a comment, which is not a placeholder.
+        var parsed = StructuralSearchPattern.ParsedText.ParseFilled(filled, pattern.Shape);
         if (parsed.Errors.Count != 0) return null;
         var root = parsed.Root;
         // The brackets added around placeholders where C# does not need them come out again.
         var added = root.DescendantNodesAndSelf().OfType<ParenthesizedExpressionSyntax>()
-            .Where(node => brackets.Contains(parsed.ToOriginal(node.SpanStart)) && !NeedsParentheses(node.Expression, node)).ToArray();
+            .Where(node => brackets.Contains(parsed.ToOriginal(node.SpanStart)) && !NeedsParentheses(node.Expression, node) && !RunsTogetherWithout(node)).ToArray();
         if (added.Length != 0)
             root = root.ReplaceNodes(added, (original, rewritten) => ((ParenthesizedExpressionSyntax)rewritten).Expression.WithTriviaFrom(rewritten));
         string result;
@@ -110,17 +114,42 @@ internal static class StructuralSearchRewriter
             case StructuralSearchShape.Statements:
                 var statements = ((BlockSyntax)root).Statements;
                 result = statements.Count == 0 ? "" : root.ToFullString()[(statements[0].SpanStart - root.FullSpan.Start)..(statements[^1].Span.End - root.FullSpan.Start)];
+                // The body of an if, else or loop without braces takes one statement: several, or a declaration, get a block
+                // so they all stay under it (if (c) Save(); rewritten as Save(); Audit(); must not run Audit() always).
+                if (StructuralSearchMatcher.IsEmbedded(match.First) && statements is not [not (LocalDeclarationStatementSyntax or LocalFunctionStatementSyntax or LabeledStatementSyntax)])
+                    result = "{\n" + result + "\n}";
                 break;
             case StructuralSearchShape.Expression:
                 result = root.ToString();
                 // The match's place may need brackets the pattern's did not: !x.Equals(y) rewritten as x == y.
-                if (match.First is ExpressionSyntax place && root is ExpressionSyntax rewritten && NeedsParentheses(rewritten, place)) result = "(" + result + ")";
+                // So may its neighbours in the file: a-Negate(b) rewritten as a--b would read as a decrement.
+                if (match.First is ExpressionSyntax place && root is ExpressionSyntax rewritten
+                    && (NeedsParentheses(rewritten, place) || RunTogether(place.GetFirstToken().GetPreviousToken(), rewritten.GetFirstToken().WithoutTrivia())
+                        || RunTogether(rewritten.GetLastToken().WithoutTrivia(), place.GetLastToken().GetNextToken())))
+                    result = "(" + result + ")";
                 break;
             default:
                 result = root.ToString();
                 break;
         }
         return result;
+    }
+
+    // ------------------------------------------------------------------ token boundaries
+
+    /// <summary>
+    /// True when taking away <paramref name="brackets"/> would put two tokens side by side that C# reads as one: -(-a) is not
+    /// --a, a-(-b) is not a--b, &amp;(&amp;x) is not &amp;&amp;x.
+    /// </summary>
+    private static bool RunsTogetherWithout(ParenthesizedExpressionSyntax brackets) =>
+        !brackets.GetLeadingTrivia().Any() && RunTogether(brackets.GetFirstToken().GetPreviousToken(), brackets.Expression.GetFirstToken())
+        || !brackets.GetTrailingTrivia().Any() && RunTogether(brackets.Expression.GetLastToken(), brackets.GetLastToken().GetNextToken());
+
+    /// <summary>True when <paramref name="left"/> written right before <paramref name="right"/>, with nothing between, reads as other tokens.</summary>
+    private static bool RunTogether(SyntaxToken left, SyntaxToken right)
+    {
+        if (left.IsKind(SyntaxKind.None) || right.IsKind(SyntaxKind.None) || left.HasTrailingTrivia || right.HasLeadingTrivia) return false;
+        return SyntaxFactory.ParseTokens(left.Text + right.Text).First().Text != left.Text;
     }
 
     // ------------------------------------------------------------------ precedence

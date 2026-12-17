@@ -698,19 +698,110 @@ public sealed class StructuralSearchTests
     }
 
     [Fact]
-    public async Task AFileChangedSinceTheSearchIsSearchedAgainAndChosenMatchesFoundByKey()
+    public async Task ChosenMatchesInAFileChangedSinceTheSearchAreLeftOutNotGuessed()
     {
         var source = Method("var d = a == null; var e = b == null;");
         var before = One(source);
         var found = await FindAsync(before, "$x$ == null");
         var chosen = found.Matches[1];
-        // Code is added above the matches after the search: offsets move, the key still finds the second one.
+        // Code is added above the matches after the search: the file is not what the choice was made in.
         var edited = "// added\n" + source.Replace("var d", "var q = 1; var d", StringComparison.Ordinal);
-        var after = One(edited);
-        var (text, result) = await ReplaceAsync(edited, "$x$ == null", "$x$ is null", targets: [new(chosen.Path, chosen.FileHash, [chosen.Key])], solution: after);
+        var (text, result) = await ReplaceAsync(edited, "$x$ == null", "$x$ is null", targets: [new(chosen.Path, chosen.FileHash, [chosen.Key])], solution: One(edited));
         Assert.Equal(1, result.Changed);
+        Assert.Equal(0, result.Replaced);
+        Assert.Equal(1, result.Missing);
+        Assert.Equal(edited, text);
+        Assert.Contains(result.Edit!.Warnings, warning => warning.Contains("search again", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task AChosenMatchIsNeverTakenOverByAnIdenticalOneAfterAnEdit()
+    {
+        var source = Method("var d = a == null;\nvar e = a == null;");
+        var found = await FindAsync(One(source), "$x$ == null");
+        var first = found.Matches[0];
+        // The chosen first one is deleted; the second has the same text, and would now be the first of its kind.
+        var edited = source.Replace("var d = a == null;\n", "", StringComparison.Ordinal);
+        var (text, result) = await ReplaceAsync(edited, "$x$ == null", "$x$ is null", targets: [new(first.Path, first.FileHash, [first.Key])], solution: One(edited));
+        Assert.Equal(0, result.Replaced);
+        Assert.Equal(1, result.Missing);
+        Assert.Contains("var e = a == null;", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReplaceAllStillSearchesAChangedFileAgain()
+    {
+        var source = Method("var d = a == null; var e = b == null;");
+        var found = await FindAsync(One(source), "$x$ == null");
+        var edited = "// added\n" + source;
+        var (text, result) = await ReplaceAsync(edited, "$x$ == null", "$x$ is null", targets: [new(found.Matches[0].Path, found.Matches[0].FileHash, null)], solution: One(edited));
+        Assert.Equal(1, result.Changed);
+        Assert.Equal(2, result.Replaced);
+        Assert.Contains("var d = a is null; var e = b is null;", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CodeThatLooksLikeAPlaceholderIsCopiedAsItIs()
+    {
+        var call = await ReplaceAsync(Method("Use(\"$price$\", a);"), "Use($args$)", "Log($args$)");
+        Assert.Contains("Log(\"$price$\", a);", call.Text, StringComparison.Ordinal);
+        var expression = await ReplaceAsync(Method("var d = \"$x$\" + text == null; // $x$"), "$x$ == null", "$x$ is null");
+        Assert.Contains("var d = \"$x$\" + text is null; // $x$", expression.Text, StringComparison.Ordinal);
+        var statements = await ReplaceAsync(Method("Save(\"$y$\");"), "Save($v$);", "Save($v$); Audit($v$);");
+        Assert.Contains("Audit(\"$y$\");", statements.Text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("if (a != null) Save();", "if (a != null)\n        {\n            Save(); Audit();\n        }")]
+    [InlineData("if (a != null) { Save(); }", "if (a != null) { Save(); Audit(); }")]
+    [InlineData("if (a != null) Load(); else Save();", "else\n        {\n            Save(); Audit();\n        }")]
+    [InlineData("foreach (var item in s) Save();", "foreach (var item in s)\n        {\n            Save(); Audit();\n        }")]
+    [InlineData("while (a != null) Save();", "while (a != null)\n        {\n            Save(); Audit();\n        }")]
+    [InlineData("done: Save();", "done: Save(); Audit();")]
+    [InlineData("Load(); Save();", "Load(); Save(); Audit();")]
+    public async Task SeveralStatementsReplacingTheBodyOfAnIfOrLoopStayItsBody(string body, string expected)
+    {
+        var (text, result) = await ReplaceAsync(Method(body), "Save();", "Save(); Audit();");
         Assert.Equal(1, result.Replaced);
-        Assert.Contains("var d = a == null; var e = b is null;", text, StringComparison.Ordinal);
+        Assert.Contains(expected, text, StringComparison.Ordinal);
+        Assert.DoesNotContain(CSharpSyntaxTree.ParseText(text).GetDiagnostics(), diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+    }
+
+    [Fact]
+    public async Task ADeclarationReplacingTheBodyOfAnIfGetsABlock()
+    {
+        var (text, _) = await ReplaceAsync(Method("if (a != null) Save();"), "Save();", "var saved = Save();");
+        Assert.DoesNotContain(CSharpSyntaxTree.ParseText(text).GetDiagnostics(), diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.Contains("{\n            var saved = Save();\n        }", text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("var d = Negate(-a);", "Negate($x$)", "-$x$", "var d = -(-a);")]
+    [InlineData("var d = Negate(--a);", "Negate($x$)", "-$x$", "var d = -(--a);")]
+    [InlineData("var d = Plus(+a);", "Plus($x$)", "+$x$", "var d = +(+a);")]
+    [InlineData("var d = Not(!a);", "Not($x$)", "!$x$", "var d = !!a;")]
+    [InlineData("var d = Negate(~a);", "Negate($x$)", "-$x$", "var d = -~a;")]
+    [InlineData("var d = Sub(a, -b);", "Sub($x$, $y$)", "$x$-$y$", "var d = a - (-b);")]
+    [InlineData("var d = Add(a, +b);", "Add($x$, $y$)", "$x$+$y$", "var d = a + (+b);")]
+    [InlineData("var d = Sub(a, -b);", "Sub($x$, $y$)", "$x$ - $y$", "var d = a - -b;")]
+    [InlineData("var d = a-Negate(b);", "Negate($x$)", "-$x$", "var d = a-(-b);")]
+    [InlineData("var d = a+Plus(b);", "Plus($x$)", "+$x$", "var d = a+(+b);")]
+    [InlineData("var d = a-Negate(b);", "Negate($x$)", "0 - $x$", "var d = a-(0 - b);")]
+    public async Task OperatorsThatWouldRunTogetherKeepTheirBrackets(string body, string pattern, string replacement, string expected)
+    {
+        var (text, result) = await ReplaceAsync(Method(body), pattern, replacement);
+        Assert.Equal(1, result.Replaced);
+        Assert.Contains(expected, text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AddressAndIndirectionThatWouldRunTogetherKeepTheirBrackets()
+    {
+        var source = "unsafe class C\n{\n    void M(int x, int** p)\n    {\n        var q = Address(&x);\n        var r = Deref(*p);\n    }\n}\n";
+        var (address, _) = await ReplaceAsync(source, "Address($x$)", "&$x$");
+        Assert.Contains("var q = &(&x);", address, StringComparison.Ordinal);
+        var (deref, _) = await ReplaceAsync(source, "Deref($x$)", "*$x$");
+        Assert.Contains("var r = **p;", deref, StringComparison.Ordinal);
     }
 
     [Fact]
