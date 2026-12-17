@@ -22,6 +22,13 @@ public static class ReleaseNoteCatalog
             "Visual Studio solution filters (.slnf) open like solutions, and Save as solution filter writes one of the loaded projects, keeping the rest of a filter it replaces.",
             "A rename or quick action that changes something a project you did not load can use asks first and names that project.",
         ]),
+        new("Unreleased", "Run with Hot Reload",
+        [
+            "Debug > Run with Hot Reload (Alt+F10) runs the startup project under dotnet watch. Save a C# file and the running app picks up the change without restarting.",
+            "A chip on the run toolbar says whether the change was applied, needs a restart or does not compile, and a banner offers Restart when a change needs one or the app exited.",
+            "Edits apply when they are saved, so Save automatically in Settings > Files and saving makes it feel live. XAML edits are not hot reloaded: restart to see them.",
+            "Stop or Shift+F5 ends the app and dotnet watch together.",
+        ]),
         new("Unreleased", "A list of your tests",
         [
             "View > Tests lists the xUnit, NUnit and MSTest tests of the solution. Run or debug one, a class, a project or all of them, run only those that failed, or the same ones again.",

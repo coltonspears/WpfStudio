@@ -42,6 +42,7 @@
     <KeyBinding Key="PageUp" Modifiers="Alt+Shift" Command="{Binding PreviousUncoveredCommand}" />
     <KeyBinding Key="F5" Command="{Binding DebugCommand}" />
     <KeyBinding Key="F5" Modifiers="Control" Command="{Binding RunCommand}" />
+    <KeyBinding Key="F10" Modifiers="Alt" Command="{Binding RunWithHotReloadCommand}" />
     <KeyBinding Key="F5" Modifiers="Shift" Command="{Binding Debugger.StopCommand}" />
     <KeyBinding Key="F7" Command="{Binding SwitchRelatedCommand}" />
     <KeyBinding Key="F7" Modifiers="Shift" Command="{Binding ToggleSplitCommand}" />

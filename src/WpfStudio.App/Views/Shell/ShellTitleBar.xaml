@@ -280,6 +280,7 @@
         <MenuItem Header="_Debug">
           <MenuItem Header="Start / continue" c:Ui.Icon="Play" Command="{Binding DebugCommand}" InputGestureText="F5" />
           <MenuItem Header="Run without debugging" c:Ui.Icon="PlayOutline" Command="{Binding RunCommand}" InputGestureText="Ctrl+F5" />
+          <MenuItem Header="Run with Hot Reload" c:Ui.Icon="Refresh" Command="{Binding RunWithHotReloadCommand}" InputGestureText="Alt+F10" ToolTip="Run under dotnet watch: saved C# edits apply to the running app, XAML edits need a restart. Stop (Shift+F5) ends it." />
           <MenuItem Header="Run with XAML inspection" Command="{Binding RunWithInspectionCommand}" />
           <MenuItem Header="Debug with XAML inspection" Command="{Binding DebugWithInspectionCommand}" />
           <MenuItem Header="Attach to process…" c:Ui.Icon="Plug" Command="{Binding ShowToolCommand}" CommandParameter="Debugger" />
