@@ -80,6 +80,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         catch { StopWorker(); throw; }
         finally { _lifecycle.Release(); }
     }
+    public Task<ProjectDependencyUseResult> GetProjectDependencyUseAsync(ProjectDependencyUseRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetProjectDependencyUseAsync(request, cancellationToken), cancellationToken);
 
     public async Task<WorkspaceSnapshot> RestartAsync(CancellationToken cancellationToken = default)
     {

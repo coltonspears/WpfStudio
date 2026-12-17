@@ -351,6 +351,12 @@ public static class ReleaseNoteCatalog
         [
             "A solution whose project files changed opens from its saved project model in seconds. MSBuild corrects it in the background, and Output says when it is out of date.",
         ]),
+        new("Unreleased", "Project dependencies",
+        [
+            "Tools > Project dependencies… lists each project's references and the packages they bring in, from its last restore, with a filter and, for any package, every way it reaches the project.",
+            "References that nothing in the project's code or XAML uses are marked as appearing unused. Where that cannot be known, such as analyzers, build files or a project that does not compile, the reference says so and why.",
+            "Remove reference… shows the project file change for review, then restores the project.",
+        ]),
         new("Unreleased", "Packages for the whole solution",
         [
             "Tools > NuGet packages can work on the entire solution. Updates lists every package with a newer version and updates the ones you tick, or all of them, in one reviewed change followed by one restore.",
