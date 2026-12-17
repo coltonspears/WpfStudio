@@ -232,11 +232,12 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
     }
 
     // ------------------------------------------------------------------ Editing
+    // A refused edit shows the stored text again, so the row never shows a value the file does not hold.
     internal void RequestValue(ResxRowViewModel row, string culture, string value) =>
-        _host.GuardAsync(() => SetValueAsync(row.Name, culture, value)).Forget(_host.ReportFault);
+        _host.GuardAsync(async () => { if (!await SetValueAsync(row.Name, culture, value)) row.Revert(); }).Forget(_host.ReportFault);
 
     internal void RequestComment(ResxRowViewModel row, string comment) =>
-        _host.GuardAsync(() => SetCommentAsync(row.Name, comment)).Forget(_host.ReportFault);
+        _host.GuardAsync(async () => { if (!await SetCommentAsync(row.Name, comment)) row.Revert(); }).Forget(_host.ReportFault);
 
     /// <summary>
     /// Sets a value. A culture value that is emptied is removed from its file, so that culture shows the neutral text again;

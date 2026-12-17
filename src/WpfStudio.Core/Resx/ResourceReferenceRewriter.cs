@@ -87,11 +87,15 @@ public static partial class ResourceReferenceRewriter
         var declarations = XmlnsPattern().Matches(text[root.Start..root.End]).ToDictionary(match => match.Groups[1].Value, match => match.Groups[2].Value, StringComparer.Ordinal);
         bool sameAssembly = target.AssemblyName.Equals(xamlAssembly, StringComparison.OrdinalIgnoreCase);
         string clr = $"clr-namespace:{target.Namespace}" + (sameAssembly ? "" : $";assembly={target.AssemblyName}");
-        string? prefix = declarations.FirstOrDefault(pair => SameClrNamespace(pair.Value, target, sameAssembly)).Key;
-        string? xPrefix = declarations.FirstOrDefault(pair => pair.Value == XamlNamespace).Key;
+        // A prefix an element inside declares again means something else there, so the root's mapping is only used, and a new
+        // prefix only chosen, when no other element declares it.
+        var elsewhere = XmlnsPattern().Matches(text[root.End..]).Select(match => match.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+        string? prefix = declarations.FirstOrDefault(pair => !elsewhere.Contains(pair.Key) && SameClrNamespace(pair.Value, target, sameAssembly)).Key;
+        string? xPrefix = declarations.FirstOrDefault(pair => !elsewhere.Contains(pair.Key) && pair.Value == XamlNamespace).Key;
+        var taken = new HashSet<string>(declarations.Keys.Concat(elsewhere), StringComparer.Ordinal);
         var additions = new List<string>();
-        if (xPrefix is null) { xPrefix = declarations.ContainsKey("x") ? FreePrefix("xaml", declarations) : "x"; additions.Add($"xmlns:{xPrefix}=\"{XamlNamespace}\""); declarations[xPrefix] = XamlNamespace; }
-        if (prefix is null) { prefix = FreePrefix("p", declarations); additions.Add($"xmlns:{prefix}=\"{clr}\""); }
+        if (xPrefix is null) { xPrefix = taken.Contains("x") ? FreePrefix("xaml", taken) : "x"; additions.Add($"xmlns:{xPrefix}=\"{XamlNamespace}\""); taken.Add(xPrefix); }
+        if (prefix is null) { prefix = FreePrefix("p", taken); additions.Add($"xmlns:{prefix}=\"{clr}\""); }
         var replacement = $"{{{xPrefix}:Static {prefix}:{target.ClassName}.{property}}}";
         var result = string.Concat(text.AsSpan(0, value.Start), replacement, text.AsSpan(value.End));
         if (additions.Count == 0) return result;
@@ -111,11 +115,11 @@ public static partial class ResourceReferenceRewriter
             : assembly is not null && assembly.Equals(target.AssemblyName, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string FreePrefix(string preferred, IReadOnlyDictionary<string, string> declarations)
+    private static string FreePrefix(string preferred, IReadOnlySet<string> taken)
     {
-        if (!declarations.ContainsKey(preferred)) return preferred;
-        foreach (var candidate in new[] { "res", "strings" }) if (!declarations.ContainsKey(candidate)) return candidate;
-        for (int n = 2; ; n++) if (!declarations.ContainsKey("res" + n)) return "res" + n;
+        if (!taken.Contains(preferred)) return preferred;
+        foreach (var candidate in new[] { "res", "strings" }) if (!taken.Contains(candidate)) return candidate;
+        for (int n = 2; ; n++) if (!taken.Contains("res" + n)) return "res" + n;
     }
 
     /// <summary>A new line indented like the root's last attribute when its attributes stand on lines of their own, else a space.</summary>

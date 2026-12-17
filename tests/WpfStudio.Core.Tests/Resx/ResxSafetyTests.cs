@@ -91,4 +91,15 @@ public sealed class ResxSafetyTests
         XDocument.Parse(text);
         Assert.Equal("tab\tline\r\nemoji \U0001F600", ResxFile.Parse(text).Find("Fine")!.Value);
     }
+
+    [Fact]
+    public void ANewPrefixIsNotOneANestedElementAlreadyUses()
+    {
+        var xaml = "<Window xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\">\n  <Grid xmlns:p=\"clr-namespace:Other\">\n    <TextBlock Text=\"Hello\" />\n  </Grid>\n</Window>";
+        var start = xaml.IndexOf("Hello", StringComparison.Ordinal);
+        var result = ResourceReferenceRewriter.RewriteXaml(xaml, new(start, 5), new("Shop.Localization", "Strings", "Shop", true), "Hello", "Shop");
+        Assert.DoesNotContain("{x:Static p:", result);
+        Assert.Contains("xmlns:res=\"clr-namespace:Shop.Localization\"", result);
+        Assert.Contains("{x:Static res:Strings.Hello}", result);
+    }
 }
