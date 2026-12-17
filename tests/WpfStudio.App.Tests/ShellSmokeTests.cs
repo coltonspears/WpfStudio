@@ -283,7 +283,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             }
             shell.ShowToolCommand.Execute("Database"); await Idle();
             var database = manager.Layout.Descendents().OfType<LayoutAnchorable>().Single(t => t.ContentId == "Database");
-            var databaseView = (DatabasePane)database.Content;
+            var databaseView = Descendants<DatabasePane>((DependencyObject)database.Content).Single();
             Assert.Same(shell.Database, databaseView.DataContext);
             Assert.Same(shell.Database.Queries.ExecuteCommand, databaseView.InputBindings.OfType<KeyBinding>().Single(k => k.Key == Key.F5).Command);
             shell.Database.Queries.SelectedDocument!.SqlText = "";

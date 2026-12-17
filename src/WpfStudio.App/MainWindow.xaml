@@ -104,6 +104,9 @@
                          Background="{DynamicResource WindowBrush}" Foreground="{DynamicResource TextBrush}" GridSplitterWidth="5" GridSplitterHeight="5"
                          DocumentPaneControlStyle="{DynamicResource StudioDocumentPaneStyle}" AnchorablePaneControlStyle="{DynamicResource StudioAnchorablePaneStyle}"
                          DocumentHeaderTemplate="{DynamicResource StudioDocumentHeaderTemplate}" AnchorableHeaderTemplate="{DynamicResource StudioAnchorableHeaderTemplate}" AnchorableTitleTemplate="{DynamicResource StudioAnchorableTitleTemplate}">
+      <!-- A pane that is not showing when the window opens is built the first time it is shown, in the same way as the
+           overlays below. Three stay as they are: Search, whose box the window registers by name; Agents, which listens
+           for its view model's focus requests from the start; and Terminal, which is a few lines around its sessions. -->
       <layout:LayoutRoot>
         <layout:LayoutPanel Orientation="Vertical">
           <layout:LayoutPanel Orientation="Horizontal">
@@ -112,7 +115,9 @@
                 <shell:SolutionExplorerPane x:Name="SolutionExplorer" />
               </layout:LayoutAnchorable>
               <layout:LayoutAnchorable Title="File Groups" ContentId="FileGroups" CanClose="False" CanHide="True" CanAutoHide="True">
-                <shell:FileGroupsPane />
+                <ContentControl Focusable="False" IsTabStop="False" Content="{Binding}">
+                  <ContentControl.ContentTemplate><DataTemplate><shell:FileGroupsPane /></DataTemplate></ContentControl.ContentTemplate>
+                </ContentControl>
               </layout:LayoutAnchorable>
             </layout:LayoutAnchorablePane>
             <layout:LayoutDocumentPane>
@@ -134,16 +139,24 @@
               <shell:OutputPane />
             </layout:LayoutAnchorable>
             <layout:LayoutAnchorable Title="Problems" ContentId="Problems" CanClose="False" CanHide="True">
-              <shell:ProblemsPane />
+              <ContentControl Focusable="False" IsTabStop="False" Content="{Binding}">
+                <ContentControl.ContentTemplate><DataTemplate><shell:ProblemsPane /></DataTemplate></ContentControl.ContentTemplate>
+              </ContentControl>
             </layout:LayoutAnchorable>
             <layout:LayoutAnchorable Title="Task List" ContentId="TaskList" CanClose="False" CanHide="True">
-              <shell:TaskListPane />
+              <ContentControl Focusable="False" IsTabStop="False" Content="{Binding}">
+                <ContentControl.ContentTemplate><DataTemplate><shell:TaskListPane /></DataTemplate></ContentControl.ContentTemplate>
+              </ContentControl>
             </layout:LayoutAnchorable>
             <layout:LayoutAnchorable Title="Tasks" ContentId="Tasks" CanClose="False" CanHide="True">
-              <shell:TasksPane />
+              <ContentControl Focusable="False" IsTabStop="False" Content="{Binding}">
+                <ContentControl.ContentTemplate><DataTemplate><shell:TasksPane /></DataTemplate></ContentControl.ContentTemplate>
+              </ContentControl>
             </layout:LayoutAnchorable>
             <layout:LayoutAnchorable Title="Tests" ContentId="Tests" CanClose="False" CanHide="True">
-              <shell:TestsPane />
+              <ContentControl Focusable="False" IsTabStop="False" Content="{Binding}">
+                <ContentControl.ContentTemplate><DataTemplate><shell:TestsPane /></DataTemplate></ContentControl.ContentTemplate>
+              </ContentControl>
             </layout:LayoutAnchorable>
             <layout:LayoutAnchorable Title="Search" ContentId="Search" CanClose="False" CanHide="True">
               <shell:SearchPane x:Name="WorkspaceSearch" />
@@ -152,10 +165,14 @@
               <term:TerminalPane DataContext="{Binding Terminal}" />
             </layout:LayoutAnchorable>
             <layout:LayoutAnchorable Title="Debugger" ContentId="Debugger" CanClose="False" CanHide="True">
-              <debug:DebuggerPane DataContext="{Binding Debugger}" />
+              <ContentControl Focusable="False" IsTabStop="False" DataContext="{Binding Debugger}" Content="{Binding}">
+                <ContentControl.ContentTemplate><DataTemplate><debug:DebuggerPane /></DataTemplate></ContentControl.ContentTemplate>
+              </ContentControl>
             </layout:LayoutAnchorable>
             <layout:LayoutAnchorable Title="SQL Server" ContentId="Database" CanClose="False" CanHide="True">
-              <sql:DatabasePane DataContext="{Binding Database}" />
+              <ContentControl Focusable="False" IsTabStop="False" DataContext="{Binding Database}" Content="{Binding}">
+                <ContentControl.ContentTemplate><DataTemplate><sql:DatabasePane /></DataTemplate></ContentControl.ContentTemplate>
+              </ContentControl>
             </layout:LayoutAnchorable>
           </layout:LayoutAnchorablePane>
         </layout:LayoutPanel>
