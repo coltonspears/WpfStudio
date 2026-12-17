@@ -126,8 +126,11 @@ public sealed class UserSnippetLibrary : IDisposable
     {
         // A parent watched for the snippets folder to appear reports every folder made beside it; only the folders on the way count.
         if (sender is FileSystemWatcher { IncludeSubdirectories: false } && e.Name is not (".wpfstudio" or "snippets")) return;
-        if (sender is FileSystemWatcher { IncludeSubdirectories: true } && Path.HasExtension(e.FullPath) && !UserSnippets.IsSnippetFile(e.FullPath)
-            && !(e is RenamedEventArgs renamed && UserSnippets.IsSnippetFile(renamed.OldFullPath))) return;
+        // Inside the snippets folder, a file of another kind that appears or is written changes nothing. A folder does, whatever its
+        // name (moving in "CSharp.v1" raises one event for the folder and none for its files), and so does anything removed or
+        // renamed, which can no longer be told apart from a folder of snippets.
+        if (sender is FileSystemWatcher { IncludeSubdirectories: true } && e.ChangeType is WatcherChangeTypes.Created or WatcherChangeTypes.Changed
+            && Path.HasExtension(e.FullPath) && !UserSnippets.IsSnippetFile(e.FullPath) && !Directory.Exists(e.FullPath)) return;
         Schedule();
     }
 
