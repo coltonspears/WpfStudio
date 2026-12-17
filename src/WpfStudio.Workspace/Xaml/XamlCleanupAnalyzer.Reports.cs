@@ -129,8 +129,10 @@ internal sealed partial class XamlCleanupAnalyzer
                     var reason = $"Nothing uses this {type}: no StaticResource or DynamicResource in the solution's XAML reaches it, and no C# names '{Short(declaration.Key)}'.";
                     if (reasons.Count > 0) reason += " Not certain: " + string.Join("; ", reasons) + ".";
                     var key = declaration.Element.Attribute(Language, "Key")!;
+                    // Only what the analysis saw every possible use of is offered for removal.
                     Add(document, XamlCleanupKinds.UnusedResource, reasons.Count == 0 ? Certain : Likely, declaration.Key, key.ValueStart, key.ValueEnd - key.ValueStart,
-                        reason, "Remove it.", XamlCleanupRemovals.Element(document.Text, declaration.Element));
+                        reason, reasons.Count == 0 ? "Remove it." : "Check the reasons above before removing it by hand.",
+                        reasons.Count == 0 ? XamlCleanupRemovals.Element(document.Text, declaration.Element) : null);
                 }
         }
     }
@@ -205,8 +207,16 @@ internal sealed partial class XamlCleanupAnalyzer
             .Any(other => !offered.Contains(other) && other.Key == removed.Key && Normal(other) == Normal(removed)));
         foreach (var (loser, winner, root, identical) in hidden)
         {
+            // What can reach this copy without passing through the scopes seen here: the hiding is then not proven everywhere.
+            var blind = new List<string>();
+            if (_incomplete is not null) blind.Add(_incomplete);
+            if (_input.CSharp.MentionsKey(loser.Key) || _usedEverywhere.Contains(loser.Key)) blind.Add($"'{Short(loser.Key)}' is also looked up by C# or from markup this analysis cannot place");
+            if (_loadedByName.Contains(loser.Document) || _input.CSharp.MentionsFile(FileName(loser.Document)))
+                blind.Add($"{FileName(loser.Document)} is loaded by a path this analysis does not follow");
+            if (OnlyOutsideConsumers(loser.Document)) blind.Add("its library is referenced by no project in this solution, so consumers outside it may merge it alone");
+            if (loser.Document.IsTheme) blind.Add("controls can look theme resources up from code this analysis cannot see");
             bool removable = false;
-            if (identical && !_references.Any(reference => ReferenceEquals(reference.Document, loser.Document) && reference.Key == loser.Key))
+            if (identical && blind.Count == 0 && !_references.Any(reference => ReferenceEquals(reference.Document, loser.Document) && reference.Key == loser.Key))
             {
                 offered.Add(loser);
                 removable = offered.Where(removed => removed.Key == loser.Key).All(StillSeen);
@@ -215,9 +225,10 @@ internal sealed partial class XamlCleanupAnalyzer
             var where = winner.Document.Position(winner.Element.Start).Line;
             var reason = $"'{Short(loser.Key)}' is also declared in {FileName(winner.Document)} at line {where}; in {root.Describe()} that one wins, so this one is hidden there.";
             if (identical) reason += " Identical: one can go.";
+            if (blind.Count > 0) reason += " Not certain: " + string.Join("; ", blind) + ".";
             var key = loser.Element.Attribute(Language, "Key")!;
-            Add(loser.Document, XamlCleanupKinds.DuplicateKey, Certain, loser.Key, key.ValueStart, key.ValueEnd - key.ValueStart, reason,
-                identical ? removable ? "Remove this copy." : "Remove one copy; another copy is needed where a dictionary is merged on its own or in another order, so check where both are merged." : "Rename one if both are meant to be used, or remove the hidden one.",
+            Add(loser.Document, XamlCleanupKinds.DuplicateKey, blind.Count == 0 ? Certain : Likely, loser.Key, key.ValueStart, key.ValueEnd - key.ValueStart, reason,
+                identical ? removable ? "Remove this copy." : blind.Count > 0 ? "Check the reasons above before removing a copy by hand." : "Remove one copy; another copy is needed where a dictionary is merged on its own or in another order, so check where both are merged." : "Rename one if both are meant to be used, or remove the hidden one.",
                 removable ? XamlCleanupRemovals.Element(loser.Document.Text, loser.Element) : null, winner.Document, winner.Element.Start, identical);
         }
     }
@@ -279,12 +290,21 @@ internal sealed partial class XamlCleanupAnalyzer
                 {
                     var name = attribute.Value.Text;
                     if (name.Length == 0 || name.Contains('{') || name.StartsWith("PART_", StringComparison.Ordinal) || XamlSchemaService.IgnoredElement(element)) continue;
+                    // A control from another assembly can look its template parts up by any name, with code this analysis never sees.
+                    if (InControlTemplate(element)) continue;
                     if (_nameWords.Contains(name) || _input.CSharp.MentionsName(name)) continue;
                     Add(document, XamlCleanupKinds.UnusedName, Likely, name, attribute.ValueStart, attribute.ValueEnd - attribute.ValueStart,
                         WithLimits($"Nothing in the solution's XAML or C# refers to '{Short(name)}'. UI automation, tests or reflection may still find the element by this name."),
-                        "Remove the name.", XamlCleanupRemovals.Attribute(document.Text, attribute));
+                        "Remove the name.", _incomplete is null ? XamlCleanupRemovals.Attribute(document.Text, attribute) : null);
                 }
         }
+    }
+
+    private static bool InControlTemplate(Element element)
+    {
+        for (var current = element.Parent; current is not null; current = current.Parent)
+            if (current.LocalName == "ControlTemplate") return true;
+        return false;
     }
 
     private void ReportUnusedNamespaces()
