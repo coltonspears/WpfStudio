@@ -1,5 +1,6 @@
 using System.IO;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
 using WpfStudio.App.Features.History;
 using WpfStudio.Contracts;
 using WpfStudio.Core.History;
@@ -29,6 +30,16 @@ public sealed partial class ShellViewModel : ILocalHistoryHost
         {
             if (args.PropertyName == nameof(Designer.IsOverlayOpen) && History.IsOpen && !Designer.IsOverlayOpen) Designer.IsOverlayOpen = true;
         };
+    }
+
+    /// <summary>
+    /// Waits, briefly, for the versions still queued to be written. The shell calls this as it closes: the edits the user
+    /// just discarded were queued a moment ago, and the process ends as soon as the shell is gone.
+    /// </summary>
+    private async Task FinishHistoryAsync()
+    {
+        try { await _historyCapture.StoppedAsync().WaitAsync(TimeSpan.FromSeconds(6)); }
+        catch (Exception exception) { _logger.LogWarning(exception, "Local history did not finish writing before WpfStudio closed"); }
     }
 
     /// <summary>File › Local history…: the versions of the active file.</summary>

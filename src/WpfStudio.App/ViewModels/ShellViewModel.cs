@@ -584,6 +584,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         LayoutSaveRequested?.Invoke(); await SaveSettingsAsync();
         await Database.CompleteCloseAsync();
         _lifetime.Cancel(); await DocumentSessions.StopRecoveryLoopAsync();
+        await FinishHistoryAsync();
         foreach (var doc in Documents) await _store.DeleteRecoveryAsync(doc.State.Path);
         return true;
     }
@@ -611,6 +612,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         Features.Dispose();
         Updates.Dispose();
         WorkspaceLifecycle.Cancel(); _lifetime.Cancel(); await DocumentSessions.StopRecoveryLoopAsync();
+        await FinishHistoryAsync();
         DocumentSessions.DisposeAllDocuments();
         // Dispose UI-bound commands while the shell still owns its dispatcher
         // context; DI may continue its remaining asynchronous disposal off-thread.

@@ -34,6 +34,8 @@ public sealed class LocalHistoryCapture : IDisposable
     // The disk version each pending outside change was last kept at, so the banner's many property notifications keep each version once.
     private readonly Dictionary<ExternalChange, string?> _keptDiskVersions = new(ReferenceEqualityComparer.Instance);
     private readonly CancellationTokenRegistration _stopOnShutdown;
+    // Queues that were told to write what they hold and stop: a closed workspace's, and at exit the open one's.
+    private readonly List<Task> _stopping = [];
     private bool _disposed;
 
     public LocalHistoryCapture(ObservableCollection<EditorViewModel> documents, DocumentStore store, WorkspaceEditTransaction edits, ExternalChangesViewModel externalChanges,
@@ -59,7 +61,7 @@ public sealed class LocalHistoryCapture : IDisposable
     {
         if (string.Equals(Recorder?.Store.WorkspacePath, workspace?.Path is { } next ? Path.GetFullPath(next) : null, StringComparison.OrdinalIgnoreCase)) return;
         // The previous workspace's queue still writes what it holds, on its own.
-        Recorder?.StopAsync(TimeSpan.FromSeconds(30)).Forget();
+        if (Recorder is { } previous) Stop(previous, TimeSpan.FromSeconds(30));
         Recorder = null;
         if (workspace is not null && !_disposed)
         {
@@ -74,7 +76,8 @@ public sealed class LocalHistoryCapture : IDisposable
 
     /// <summary>
     /// The shell cancels its lifetime once every save-or-discard question is answered, so the edits still unsaved now are
-    /// the ones the user discarded. They are kept, then the queue finishes what it holds; nothing waits for it.
+    /// the ones the user discarded. They are kept, then the queue finishes what it holds; the shell waits for that
+    /// with <see cref="StoppedAsync"/> before it lets the process end.
     /// </summary>
     private void ShuttingDown()
     {
@@ -86,7 +89,23 @@ public sealed class LocalHistoryCapture : IDisposable
                 recorder.Record(document.State.Path, document.State.Content, LocalHistoryReason.BeforeDiscard);
         }
         catch (Exception) { /* Keeping discarded edits is a courtesy; closing must go on. */ }
-        recorder.StopAsync(TimeSpan.FromSeconds(5)).Forget();
+        Stop(recorder, TimeSpan.FromSeconds(5));
+    }
+
+    private void Stop(LocalHistoryRecorder recorder, TimeSpan timeout)
+    {
+        var stopped = recorder.StopAsync(timeout);
+        stopped.Forget();
+        lock (_stopping) { _stopping.RemoveAll(task => task.IsCompleted); _stopping.Add(stopped); }
+    }
+
+    /// <summary>
+    /// Completes once every queue that was told to stop has written what it held or run out of its time. The process
+    /// ends soon after the shell closes, and a version still queued then would be lost.
+    /// </summary>
+    public Task StoppedAsync()
+    {
+        lock (_stopping) return Task.WhenAll(_stopping.ToArray());
     }
 
     private void ReportFailure(Exception failure) => _dispatcher.Post(() => _reportFailure("Local history could not keep a version: " + failure.Message));
@@ -172,6 +191,6 @@ public sealed class LocalHistoryCapture : IDisposable
         _keptDiskVersions.Clear();
         _messenger.UnregisterAll(this);
         _stopOnShutdown.Dispose();
-        Recorder?.StopAsync(TimeSpan.FromSeconds(5)).Forget();
+        if (Recorder is { } recorder) Stop(recorder, TimeSpan.FromSeconds(5));
     }
 }

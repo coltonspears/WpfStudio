@@ -84,6 +84,23 @@ public sealed class LocalHistoryShellTests
     }
 
     [Fact]
+    public async Task EditsDiscardedOnExitAreWrittenBeforeTheShellHasClosed()
+    {
+        await using var test = new ShellTestContext();
+        var path = await OpenWorkspaceFileAsync(test, "Draft.cs", "class Draft { }\n");
+        test.Shell.ActiveDocument!.State.Content = "class Draft { int Unsaved; }\n";
+        test.Dialogs.SaveDecisions.Enqueue(SaveDecision.Discard);
+
+        Assert.True(await test.Shell.TryCloseAsync());
+
+        // Read straight from the folder, as the next session would: the process ends once the shell has closed, so
+        // nothing may still be waiting in the queue.
+        var store = new LocalHistoryStore(Path.Combine(test.Root, "state", "history"), test.Shell.Workspace!.Path);
+        var discarded = Assert.Single(await store.EntriesForAsync(path), entry => entry.Reason == LocalHistoryReason.BeforeDiscard);
+        Assert.Equal("class Draft { int Unsaved; }\n", await store.ReadTextAsync(discarded));
+    }
+
+    [Fact]
     public async Task ALabelKeepsUnsavedTextAndFiltersTheWorkspaceView()
     {
         await using var test = new ShellTestContext();
