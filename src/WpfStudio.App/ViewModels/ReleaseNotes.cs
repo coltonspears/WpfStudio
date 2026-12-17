@@ -51,6 +51,12 @@ public static class ReleaseNoteCatalog
             "In a XAML Grid, Ctrl+. inserts or removes rows and columns and renumbers the cells. Cells outside their Grid and unused namespace aliases are pointed out, and a missing xmlns can be added from the type that needs it.",
             "The marker bar and the postfix templates can be turned off in Settings > Text editor.",
         ]),
+        new("Unreleased", "Your own snippets and Surround with",
+        [
+            "Visual Studio .snippet files and .json snippets in .wpfstudio/snippets in the repository, or in your own snippets folder, join completion, Tab expansion and Insert snippet. A snippet of yours overrides a built-in one with the same shortcut.",
+            "Snippets are read again when their files change, or with Reload snippets in the command palette; a file that cannot be read is named in Output with the reason.",
+            "Edit > Surround with… (Alt+Shift+S) wraps the selected lines in if, try, using, lock, a loop, #region or #if, or a snippet of yours, re-indented and in one undo step. Selected XAML elements go into a Border, Grid, StackPanel, ScrollViewer or Viewbox.",
+        ]),
         new("Unreleased", "Tests, a runner and OAuth 2.0 in the API client",
         [
             "A request's Tests section checks the status, time, headers, body or a JSON value of each response, and captures values into variables for the requests after it. Results show beside each row and on the response.",

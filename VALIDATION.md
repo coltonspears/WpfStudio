@@ -96,6 +96,22 @@ Not validated:
 
 Not validated: NUnit and MSTest are covered by hand-written results files and by the names of their attributes, not by real projects; the filter for NUnit fixtures with arguments was only checked for its syntax. Projects for several frameworks are covered by how their tests are found and by a unit test of how their results are merged, not by a run. Tests on .NET Framework and legacy projects were not tried.
 
+## Your own snippets and Surround with (2026-12-17)
+
+Visual Studio `.snippet` files and JSON snippets from `.wpfstudio/snippets` and the data folder's `snippets`, and **Edit > Surround with…** (Alt+Shift+S). Written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`; no WPF code ran.
+
+- Ran natively: `UserSnippetTests` in `WpfStudio.Core.Tests`, 17 tests, all passed, beside the 12 existing `CodeSnippetTests`, which still pass. They cover the supported part of the schema (header, literal and object declarations, mirrors, `Editable="false"`, `ClassName()`, unknown markers kept as text, `$$`, another `Delimiter`, `xml` code offered in XAML, Expansion and SurroundsWith), files that are not XML, a DTD (refused), a wrong root, snippets skipped one by one inside a file (another language, no code, Refactoring, SurroundsWith without `$selected$`), the JSON form with comments and trailing commas, loading both folders from disk with a subfolder whose name has a space, the override order (repository, personal, built-in), a duplicate shortcut in one folder, a bad file named with its reason, and the indentation of Surround with: spaces, tabs, a tab measured in columns beside spaces, LF and CRLF, a selection ending at the start of a line, part of a line, blank lines, `#region` at the code's own level, a snippet with `$selected$` inside a line, and dollar signs in the selection kept as text.
+- Also ran: the folder watcher of `UserSnippetLibrary`, from a scratch console program outside the repository on Linux: with neither folder present, creating `.wpfstudio`, then `.wpfstudio/snippets`, then a bad file in it led to one line in the report naming that file. That is inotify, not Windows.
+- Compiled only (they need Windows): `SnippetSurroundTests` in `WpfStudio.Shell.Tests`, 6 tests: a C# selection wrapped in `if` with the first field selected and one undo step; `for` on a CRLF document with the mirrors following a typed name; a XAML snippet of your own around two elements; the shell's Surround with listing the C# wrappers and taking the caret's line; the XAML message when nothing can be wrapped; and the library reading both folders, not repeating a problem, and reading again when a file arrives (polled up to 20 s). `RequestedSnippetsWrapTheSelection` in `EditorSnippetTests` now runs through the new path and should pass unchanged. The application builds with 0 warnings and 0 errors.
+- Checked by reading: the Edit menu item binds `SurroundWithCommand` on the shell and uses no resources; the `KeyBinding` for Alt+Shift+S is the only one on S with Alt+Shift, no top-level menu has S as its access key, and Ctrl+Alt+S was not used because AltGr+S types a letter on some layouts (Polish ś); the palette entries reuse the existing `Command` helper and icons that exist (`Braces`, `Refresh`, `FolderOpen`, `Markup`).
+
+Not validated:
+
+- Nothing of this ran in the real application. On Windows try first: Alt+Shift+S on a C# selection, typing the condition and pressing Tab, Shift+Tab and Enter; the same with nothing selected; Ctrl+Z after it; Alt+Shift+S on two selected XAML elements, and on the root element (the message).
+- A real Visual Studio snippet folder (`Documents\Visual Studio 2022\Code Snippets\Visual C#\My Code Snippets`) copied into the personal folder, and Visual Studio's own C# snippets, which use functions this reader does not run.
+- The watcher on Windows, on a network drive and when a whole folder is renamed or deleted; and how the first read at start-up, which starts when the first document opens and runs on the thread pool, shows in the start-up time (it should not, and was not measured).
+- Whether the editor's selection survives opening the command palette in every case; Surround with relies on it, as Insert snippet's "wraps the selection" already did.
+
 ## API client tests, runner, OAuth 2.0, imports and Copy as (2026-12-17)
 
 Checked in a Linux container with the .NET SDK 10.0.405 and `EnableWindowsTargeting`; WPF did not run, so no window of this feature has been seen.

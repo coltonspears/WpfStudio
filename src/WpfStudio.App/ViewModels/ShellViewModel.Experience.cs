@@ -21,6 +21,7 @@ public sealed partial class ShellViewModel
     {
         Documents.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasDocuments));
         InitializeSplitDesigner();
+        InitializeSnippets();
     }
 
     // ------------------------------------------------------------------ Theme
@@ -156,9 +157,13 @@ public sealed partial class ShellViewModel
         yield return Command("WPF", "Insert observable property…", InsertPropertyCommand, icon: "Plus");
         yield return Command("WPF", "Insert relay command…", InsertCommandCommand, icon: "Plus");
         yield return Command("Edit", "Insert snippet…", InsertSnippetCommand, icon: "Braces", detail: "MVVM, WPF and C# templates; or type a shortcut and press Tab");
+        yield return Command("Edit", "Surround with…", SurroundWithCommand, shortcut: "Alt+Shift+S", icon: "Braces", detail: "Wrap the selected lines in if, try, using, a loop, #region or a snippet of your own; XAML elements in a Border, Grid or panel");
+        yield return Command("Edit", "Reload snippets", ReloadSnippetsCommand, icon: "Refresh", detail: "Read .wpfstudio/snippets and your own snippets folder again");
+        yield return Command("Edit", "Open your snippets folder", OpenSnippetsFolderCommand, icon: "FolderOpen", detail: "Visual Studio .snippet files and .json snippets for you alone");
+        foreach (var entry in SurroundEntries()) yield return entry;
         if (ActiveDocument is { IsReadOnly: false } editor)
             foreach (var snippet in WpfStudio.Core.Text.SnippetCatalog.For(editor.State.Extension))
-                yield return new PaletteEntry("Snippet: " + snippet.Title, snippet.Shortcut + " ⇥" + (snippet.WrapsSelection ? " · wraps the selection" : ""),
+                yield return new PaletteEntry("Snippet: " + snippet.Title, SnippetDetail(snippet),
                     () => { if (Documents.Contains(editor)) { ActiveDocument = editor; editor.InsertSnippet(snippet); } return Task.CompletedTask; }, "Snippets", Icon: "Braces");
         yield return Command("WPF", "Rename resource key…", RenameResourceCommand, icon: "Tag");
         yield return Command("WPF", "Refresh WPF index", RefreshWpfCommand, icon: "Refresh");
