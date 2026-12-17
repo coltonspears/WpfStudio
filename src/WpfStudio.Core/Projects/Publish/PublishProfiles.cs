@@ -88,7 +88,8 @@ public static class PublishProfiles
         {
             Configuration = Value(document, "Configuration") ?? project.Configuration,
             TargetFramework = Value(document, "TargetFramework") ?? project.TargetFramework,
-            RuntimeIdentifier = Value(document, "RuntimeIdentifier") ?? project.RuntimeIdentifier,
+            // An empty RuntimeIdentifier the profile declares is Portable, over a runtime the project declares.
+            RuntimeIdentifier = document.ReadDeclared("RuntimeIdentifier") ?? Value(document, "RuntimeIdentifier") ?? project.RuntimeIdentifier,
             SelfContained = Flag(document, "SelfContained") ?? project.SelfContained,
             SingleFile = Flag(document, "PublishSingleFile") ?? project.SingleFile,
             CompressSingleFile = Flag(document, "EnableCompressionInSingleFile") ?? project.CompressSingleFile,
@@ -102,9 +103,10 @@ public static class PublishProfiles
     }
 
     /// <summary>
-    /// The property values to write for <paramref name="settings"/>, as <see cref="ProjectPropertyDocument.With"/> takes them (null
-    /// removes). A property the profile already declares is updated; one it does not declare is added only when the value differs
-    /// from what the project gives without it, or for a new profile, which says everything as Visual Studio writes it.
+    /// The property values to write for <paramref name="settings"/>: null removes a declaration, and an empty string writes an
+    /// empty element (only RuntimeIdentifier, for Portable over a runtime the project declares). A property the profile already
+    /// declares is updated; one it does not declare is added only when the value differs from what the project gives without it,
+    /// or for a new profile, which says everything as Visual Studio writes it.
     /// </summary>
     public static IReadOnlyDictionary<string, string?> Changes(string text, PublishSettings settings, PublishSettings project, bool newProfile = false)
     {
@@ -123,7 +125,12 @@ public static class PublishProfiles
         }
         Text("Configuration", settings.Configuration, "");
         Text("TargetFramework", settings.TargetFramework, project.TargetFramework);
-        if (settings.IsPortable) { if (Declared("RuntimeIdentifier")) changes["RuntimeIdentifier"] = null; }
+        if (settings.IsPortable)
+        {
+            // Without a declaration the project's runtime would apply, so Portable over it is said with an empty value.
+            if (project.RuntimeIdentifier.Length > 0) { if (document.ReadDeclared("RuntimeIdentifier") is not "") changes["RuntimeIdentifier"] = ""; }
+            else if (Declared("RuntimeIdentifier")) changes["RuntimeIdentifier"] = null;
+        }
         else Text("RuntimeIdentifier", settings.RuntimeIdentifier, project.RuntimeIdentifier);
         Bool("SelfContained", settings.SelfContained, project.SelfContained);
         Bool("PublishSingleFile", settings.SingleFile, project.SingleFile);
@@ -147,7 +154,32 @@ public static class PublishProfiles
 
     /// <summary>The profile's text with <paramref name="settings"/> written into it; see <see cref="Changes"/>.</summary>
     public static string Write(string text, PublishSettings settings, PublishSettings project, bool newProfile = false) =>
-        ProjectPropertyDocument.Parse(text).With(Changes(text, settings, project, newProfile));
+        WithChanges(text, Changes(text, settings, project, newProfile));
+
+    private const string EmptyMarker = "WpfStudio-empty-value-3f9c1e";
+
+    /// <summary>
+    /// <see cref="ProjectPropertyDocument.With"/>, which removes a property set to an empty string, with empty strings written as
+    /// empty elements instead: the value goes in as a marker, which is then taken out of the one element that holds it.
+    /// </summary>
+    private static string WithChanges(string text, IReadOnlyDictionary<string, string?> changes)
+    {
+        var empty = changes.Where(change => change.Value is "").Select(change => change.Key).ToArray();
+        if (empty.Length == 0) return ProjectPropertyDocument.Parse(text).With(changes);
+        if (text.Contains(EmptyMarker, StringComparison.Ordinal)) throw new InvalidOperationException("The profile holds text this dialog uses while writing it; edit it by hand.");
+        var marked = changes.ToDictionary(change => change.Key, change => change.Value is "" ? EmptyMarker : change.Value, StringComparer.Ordinal);
+        var result = ProjectPropertyDocument.Parse(text).With(marked);
+        var tag = ">" + EmptyMarker + "</";
+        if (CountOf(result, tag) != empty.Length) throw new InvalidOperationException("The profile could not be written.");
+        return result.Replace(tag, "></", StringComparison.Ordinal);
+    }
+
+    private static int CountOf(string text, string value)
+    {
+        var count = 0;
+        for (var at = text.IndexOf(value, StringComparison.Ordinal); at >= 0; at = text.IndexOf(value, at + value.Length, StringComparison.Ordinal)) count++;
+        return count;
+    }
 
     /// <summary>A new folder profile as Visual Studio starts one, before the settings are written into it.</summary>
     public static string NewProfileText(string newLine = "\r\n") => string.Join(newLine,
@@ -169,7 +201,7 @@ public static class PublishProfiles
         var (before, _, exists) = await VerifiedFileWriter.ReadAsync(path, cancellationToken).ConfigureAwait(false);
         var source = exists ? before : NewProfileText();
         var changes = Changes(source, settings, project, newProfile: !exists);
-        var after = ProjectPropertyDocument.Parse(source).With(changes);
+        var after = WithChanges(source, changes);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         // A new profile is checked against its starting text; an existing one must still hold the text it was changed from.
         await VerifiedFileWriter.WriteAsync(path, before, after, written => ProjectPropertyDocument.Verify(source, written, changes), cancellationToken).ConfigureAwait(false);

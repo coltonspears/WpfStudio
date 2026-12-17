@@ -134,4 +134,51 @@ public sealed class PublishProfilesTests : IDisposable
         await PublishProfiles.SaveAsync(path, Facts.Baseline with { Configuration = "Release" }, Facts.Baseline, CancellationToken.None);
         Assert.Equal("<Project>\n  <PropertyGroup>\n    <Configuration>Release</Configuration>\n  </PropertyGroup>\n</Project>\n", await File.ReadAllTextAsync(path));
     }
+
+    [Fact]
+    public void PortableOverARuntimeTheProjectDeclaresIsWrittenAsAnEmptyRuntimeAndReadBackAsPortable()
+    {
+        var project = Facts.Baseline with { RuntimeIdentifier = "win-x64" };
+        var settings = PublishProfiles.Apply(project, Profile()) with { RuntimeIdentifier = "" };
+
+        var written = PublishProfiles.Write(VisualStudioProfile, settings, project);
+
+        Assert.Equal(VisualStudioProfile.Replace("<RuntimeIdentifier>win-x64</RuntimeIdentifier>", "<RuntimeIdentifier></RuntimeIdentifier>", StringComparison.Ordinal), written);
+        Assert.Equal("", PublishProfiles.Apply(project, Profile(written)).RuntimeIdentifier);
+        // Written again, it stays as it is.
+        Assert.Equal(written, PublishProfiles.Write(written, settings, project));
+    }
+
+    [Fact]
+    public async Task SavingPortableIntoAProfileWithoutARuntimeKeepsPortableAndTheCommandAgrees()
+    {
+        var project = Facts.Baseline with { RuntimeIdentifier = "win-x64" };
+        var facts = Facts with { Baseline = project };
+        var text = VisualStudioProfile.Replace("    <RuntimeIdentifier>win-x64</RuntimeIdentifier>\r\n", "", StringComparison.Ordinal);
+        Assert.DoesNotContain("RuntimeIdentifier", text);
+        var path = Path.Combine(_folder, "Portable.pubxml");
+        await File.WriteAllTextAsync(path, text);
+        var before = PublishProfiles.Apply(project, Profile(text, "Portable"));
+        Assert.Equal("win-x64", before.RuntimeIdentifier);
+        var portable = before with { RuntimeIdentifier = "" };
+        // Not saved yet: the command clears the project's runtime itself.
+        Assert.Contains("-p:RuntimeIdentifier=", PublishCommandLine.Arguments(facts, portable, before, "Portable"));
+
+        var saved = await PublishProfiles.SaveAsync(path, portable, project, CancellationToken.None);
+
+        Assert.Contains("<RuntimeIdentifier></RuntimeIdentifier>", await File.ReadAllTextAsync(path));
+        var reloaded = PublishProfiles.Apply(project, saved);
+        Assert.Equal("", reloaded.RuntimeIdentifier);
+        // Saved: the profile says Portable, so the command passes no runtime and no -r.
+        var arguments = PublishCommandLine.Arguments(facts, reloaded, reloaded, "Portable");
+        Assert.DoesNotContain(arguments, argument => argument.StartsWith("-p:RuntimeIdentifier", StringComparison.Ordinal) || argument == "-r");
+    }
+
+    [Fact]
+    public void PortableWithoutAProjectRuntimeStillRemovesTheProfilesRuntime()
+    {
+        var written = PublishProfiles.Write(VisualStudioProfile, PublishProfiles.Apply(Facts.Baseline, Profile()) with { RuntimeIdentifier = "" }, Facts.Baseline);
+        Assert.DoesNotContain("RuntimeIdentifier", written);
+        Assert.Equal("", PublishProfiles.Apply(Facts.Baseline, Profile(written)).RuntimeIdentifier);
+    }
 }
