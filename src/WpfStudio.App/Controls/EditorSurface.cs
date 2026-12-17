@@ -88,6 +88,7 @@ public sealed partial class EditorSurface : TextEditor
         TextArea.TextEntering += _completion.OnTextEntering;
         CommandManager.AddPreviewExecutedHandler(TextArea, _completion.OnPreviewExecuted);
         InitializeEditing();
+        MultiCaretLayer.Install(this);
         PreviewMouseDown += (_, _) => { _completion.CancelPending(); _hover.Cancel(); };
         LostKeyboardFocus += (_, _) => { _completion.CancelPending(); _lineSuggestion.Cancel(); _signature.Close(); };
         PreviewKeyDown += OnPreviewKeyDown;

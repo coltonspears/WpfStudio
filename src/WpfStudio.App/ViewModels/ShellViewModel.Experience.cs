@@ -138,6 +138,12 @@ public sealed partial class ShellViewModel
         yield return Command("Code", "Open copied stack trace", OpenStackTraceCommand, icon: "Bug", detail: "Finds the source lines of a stack trace on the clipboard");
         yield return Command("Edit", "Extend selection", ExtendSelectionCommand, shortcut: "Shift+Alt+=", detail: "Name, expression, statement, block and on");
         yield return Command("Edit", "Shrink selection", ShrinkSelectionCommand, shortcut: "Shift+Alt+-");
+        yield return Command("Edit", "Add next occurrence", AddNextOccurrenceCommand, shortcut: "Shift+Alt+.", detail: "Selects the word at the caret, then each next place it occurs, with a caret in each");
+        yield return Command("Edit", "Select every occurrence", SelectAllOccurrencesCommand, shortcut: "Shift+Alt+;", detail: "A caret at every occurrence of the selection, or of the word at the caret");
+        yield return Command("Edit", "Remove the caret added last", RemoveLastCaretCommand, shortcut: "Shift+Alt+,");
+        yield return Command("Edit", "Add a caret on the line above", AddCaretAboveCommand, shortcut: "Ctrl+Alt+Up", detail: "Ctrl+Alt+Click adds or removes a caret anywhere");
+        yield return Command("Edit", "Add a caret on the line below", AddCaretBelowCommand, shortcut: "Ctrl+Alt+Down");
+        yield return Command("Edit", "Back to one caret", SingleCaretCommand, shortcut: "Esc");
         yield return Command("Code", "Navigate back", NavigateBackCommand, shortcut: "Ctrl+-", icon: "ArrowLeft");
         yield return Command("Code", "Navigate forward", NavigateForwardCommand, shortcut: "Ctrl+Shift+-", icon: "ArrowRight");
         yield return Command("Code", "Rename symbol…", RenameSymbolCommand, shortcut: "F2");

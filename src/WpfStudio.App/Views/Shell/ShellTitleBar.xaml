@@ -128,6 +128,14 @@
           <MenuItem Header="Select all" Command="ApplicationCommands.SelectAll" InputGestureText="Ctrl+A" />
           <MenuItem Header="Extend selection" Command="{Binding ExtendSelectionCommand}" InputGestureText="Shift+Alt+=" />
           <MenuItem Header="Shrink selection" Command="{Binding ShrinkSelectionCommand}" InputGestureText="Shift+Alt+-" />
+          <MenuItem Header="Carets" ToolTip="Ctrl+Alt+Click adds or removes a caret anywhere">
+            <MenuItem Header="Add next occurrence" Command="{Binding AddNextOccurrenceCommand}" InputGestureText="Shift+Alt+." />
+            <MenuItem Header="Select every occurrence" Command="{Binding SelectAllOccurrencesCommand}" InputGestureText="Shift+Alt+;" />
+            <MenuItem Header="Remove the caret added last" Command="{Binding RemoveLastCaretCommand}" InputGestureText="Shift+Alt+," />
+            <MenuItem Header="Add a caret on the line above" Command="{Binding AddCaretAboveCommand}" InputGestureText="Ctrl+Alt+Up" />
+            <MenuItem Header="Add a caret on the line below" Command="{Binding AddCaretBelowCommand}" InputGestureText="Ctrl+Alt+Down" />
+            <MenuItem Header="Back to one caret" Command="{Binding SingleCaretCommand}" InputGestureText="Esc" />
+          </MenuItem>
           <Separator />
           <MenuItem Header="Find in file…" c:Ui.Icon="Search" Command="ApplicationCommands.Find" InputGestureText="Ctrl+F" />
           <MenuItem Header="Find in workspace…" Command="{Binding FindInWorkspaceCommand}" />
