@@ -1,8 +1,12 @@
+using CommunityToolkit.Mvvm.Messaging;
+using Microsoft.Extensions.Options;
 using WpfStudio.App.Features.Packages;
+using WpfStudio.App.Features.Performance;
 using WpfStudio.App.Features.Profiling;
 using WpfStudio.App.Features.XamlRefactoring;
 using WpfStudio.Contracts;
 using WpfStudio.Contracts.Profiling;
+using WpfStudio.Core;
 using WpfStudio.Core.ChoiceInputs;
 using Kinds = WpfStudio.Contracts.XamlRefactoringKinds;
 
@@ -126,6 +130,32 @@ public sealed class ChoiceInputShellTests : IDisposable
         try { NuGetPackageService.CreateChangeArguments(Project, id, "1.0.0", remove: false); commandTakes = true; }
         catch (ArgumentException) { commandTakes = false; }
         Assert.Equal(commandTakes, ChoiceInputPackages.IdProblem(id) is null);
+    }
+
+    [Fact]
+    public async Task ProvidersTheRecorderCannotReadStopRecordingButNotOpeningATrace()
+    {
+        var data = Directory.CreateTempSubdirectory("WpfStudio-ChoiceInput-").FullName;
+        try
+        {
+            await using var model = new PerformanceProfilerViewModel(new FakeTraceProfiler(), new DumpFiles(), new FakeDesktop(), new InlineDispatcher(), new WeakReferenceMessenger(), Options.Create(new StudioPaths { DataDirectory = data }));
+            model.SelectedProcess = new ProfileProcess(42, "Demo", 0, 0, "");
+            Assert.True(model.StartCommand.CanExecute(null));
+            Assert.True(model.LaunchCommand.CanExecute(null));
+
+            model.ExtraProviders = "MyCompany-Orders:0xF:9";
+            Assert.Contains("is not a level", model.ProvidersProblem, StringComparison.Ordinal);
+            Assert.False(model.StartCommand.CanExecute(null));
+            Assert.False(model.LaunchCommand.CanExecute(null));
+            Assert.True(model.OpenTraceCommand.CanExecute(null));
+
+            // What was accepted before still is, written either way.
+            model.ExtraProviders = "MyCompany-MyApp, Microsoft-Extensions-Logging:4:4";
+            Assert.Null(model.ProvidersProblem);
+            Assert.True(model.StartCommand.CanExecute(null));
+            Assert.True(model.LaunchCommand.CanExecute(null));
+        }
+        finally { Directory.Delete(data, true); }
     }
 
     private sealed class PackageService : INuGetPackageService

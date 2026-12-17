@@ -339,5 +339,27 @@ public sealed class ChoiceInputTests : IDisposable
         else Assert.Contains(expected, note, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("", null)]
+    [InlineData("MyCompany-MyApp", null)]
+    [InlineData("MyCompany-MyApp, Microsoft-Extensions-Logging:4:4", null)]
+    [InlineData("Microsoft-Extensions-Logging:0x4:4", null)]
+    [InlineData("X::Warning", null)]
+    [InlineData("X:0xF:5:key=v", null)]
+    [InlineData("X:0x1:+1", null)]
+    [InlineData(":0x1", "has no provider name")]
+    [InlineData("a=1", "is not a provider name")]
+    [InlineData("X:zz", "is not a keyword mask")]
+    [InlineData("X:0x1:6", "is not a level")]
+    [InlineData("X:0x1:-1", "is not a level")]
+    [InlineData("X:0x1:Loud", "is not a level")]
+    [InlineData("Good, X:1:4:novalue", "is not key=value")]
+    public void ExtraProvidersAreCheckedByTheRecordersRules(string text, string? expected)
+    {
+        var problem = ChoiceInputProviders.Problem(text);
+        if (expected is null) Assert.Null(problem);
+        else Assert.Contains(expected, problem, StringComparison.Ordinal);
+    }
+
     private static string? Dac(string text) => ChoiceInputRuntime.DacProblem(text, File.Exists, Directory.Exists);
 }
