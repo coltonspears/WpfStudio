@@ -101,7 +101,44 @@ public sealed partial class WorkspaceEngine
             try { snapshot = await CaptureSymbolSnapshotAsync(new SymbolReferenceRequest(origin, 0, 0, null, null, request.XamlOverlays), acceptRecentVerification: true, token).ConfigureAwait(false); }
             catch (InvalidOperationException) when (attempt < 2 && !token.IsCancellationRequested) { await EnsurePageProjectionAsync(token).ConfigureAwait(false); }
         }
-        var xaml = snapshot.Files.Select(file => new UnusedCodeXamlFile(file.Project.Id, file.Path, file.Text, file.Occurrences)).ToArray();
+        var xaml = snapshot.Files.Select(file => new UnusedCodeXamlFile(file.Project.Id, file.Path, file.Text, file.Occurrences)).ToList();
+        // The scan can stop short of a large solution's XAML, and leaves out files it could not tie to a project. Their words are searched
+        // all the same, so a name in any XAML file under a project's folder keeps its declaration from being called certainly unused.
+        xaml.AddRange(await Task.Run(() => UnusedXamlOnDisk(snapshot.Solution, xaml.Select(file => file.Path), token), token).ConfigureAwait(false));
         return new(request.RunId, snapshot.Solution, xaml, snapshot.Complete ? [] : BoundedWarnings(snapshot.Warnings).Take(8).ToArray());
+    }
+
+    /// <summary>XAML files in the projects' folders that the symbol scan did not return, with their text (null when unreadable).</summary>
+    private static List<UnusedCodeXamlFile> UnusedXamlOnDisk(Solution solution, IEnumerable<string> known, CancellationToken token)
+    {
+        var seen = new HashSet<string>(known.Select(Path.GetFullPath), StringComparer.OrdinalIgnoreCase);
+        var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var found = new List<UnusedCodeXamlFile>();
+        foreach (var project in solution.Projects.Where(project => project.Language == LanguageNames.CSharp))
+        {
+            if (Path.GetDirectoryName(project.FilePath) is not { } folder || !folders.Add(folder)) continue;
+            var pending = new Stack<string>([folder]);
+            while (pending.TryPop(out var directory))
+            {
+                token.ThrowIfCancellationRequested();
+                try
+                {
+                    foreach (var child in Directory.EnumerateDirectories(directory))
+                        if (Path.GetFileName(child) is var name && !name.StartsWith('.') && !name.Equals("bin", StringComparison.OrdinalIgnoreCase)
+                            && !name.Equals("obj", StringComparison.OrdinalIgnoreCase) && !name.Equals("node_modules", StringComparison.OrdinalIgnoreCase)
+                            && !File.GetAttributes(child).HasFlag(FileAttributes.ReparsePoint)) pending.Push(child);
+                    foreach (var path in Directory.EnumerateFiles(directory, "*.xaml"))
+                    {
+                        if (!seen.Add(Path.GetFullPath(path))) continue;
+                        string? text;
+                        try { text = File.ReadAllText(path); }
+                        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { text = null; }
+                        found.Add(new(project.Id, path, text, []));
+                    }
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+            }
+        }
+        return found;
     }
 }

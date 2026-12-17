@@ -13,8 +13,9 @@ internal sealed record UnusedCodeXamlFile(ProjectId Project, string Path, string
 
 /// <summary>
 /// What to search: candidates are declared in <paramref name="Projects"/> (and in <paramref name="FilePath"/> when it is set); uses are
-/// looked for in those projects and every project that depends on them. <paramref name="XamlLimits"/> are reasons the XAML is not
-/// completely known; with any, nothing XAML could use is called certainly unused.
+/// looked for in those projects and every project that depends on them. <paramref name="XamlLimits"/> are what the XAML language service
+/// could not resolve; they are reported, and a name in the text of any XAML file still makes a declaration only probably unused. A XAML
+/// file without text could not be read: then nothing is called certainly unused.
 /// </summary>
 internal sealed record UnusedCodeInput(Solution Solution, IReadOnlyList<ProjectId> Projects, string? FilePath, UnusedCodeSettings Settings,
     IReadOnlyList<UnusedCodeXamlFile> Xaml, IReadOnlyList<string> XamlLimits, int MaximumFindings = 5000, Func<Project, bool>? IsTestProject = null,
@@ -79,6 +80,9 @@ internal static partial class UnusedCodeFinder
         public Family? Family { get; set; }
         public bool Read, Written, SelfUse, DocUse, TestUse;
         public string? Hint, HintWhere, TestWhere;
+
+        /// <summary>Whether the position lies in the candidate's own declaration (for a dependency property, any of its family's).</summary>
+        public bool Contains(string path, int position) => Self.Any(self => self.Span.Contains(position) && string.Equals(self.Path, path, StringComparison.OrdinalIgnoreCase));
 
         public void Note(string hint, string? where)
         {
@@ -316,6 +320,30 @@ internal static partial class UnusedCodeFinder
                         lock (Limits) { Limits.Add($"{item.Document.Name} could not be read"); _codeIncomplete = true; }
                     }
                 }).ConfigureAwait(false);
+            // A project missing a reference or a generated part binds what uses it to nothing: its uses cannot be trusted to be seen.
+            await Parallel.ForEachAsync(scanned, new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = token }, async (id, cancel) =>
+            {
+                if (Solution.GetProject(id) is not { Language: LanguageNames.CSharp } project || await project.GetCompilationAsync(cancel).ConfigureAwait(false) is not { } compilation) return;
+                if (compilation.GetDeclarationDiagnostics(cancel).FirstOrDefault(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error && MissingIds.Contains(diagnostic.Id)) is { } missing)
+                    _broken[id] = $"{Trimmed(project.Name)} does not compile completely ({missing.Id}: {missing.GetMessage(System.Globalization.CultureInfo.InvariantCulture)})";
+            }).ConfigureAwait(false);
+            foreach (var reason in _broken.Values.Order(StringComparer.Ordinal).Take(4)) Limits.Add(reason);
+        }
+
+        /// <summary>Errors that mean a type, a namespace, a reference or a partial method's other part is missing.</summary>
+        private static readonly HashSet<string> MissingIds = ["CS0246", "CS0234", "CS0012", "CS0518", "CS0400", "CS0759", "CS8795"];
+        private readonly ConcurrentDictionary<ProjectId, string> _broken = new();
+
+        private static string Trimmed(string projectName) => projectName.LastIndexOf('(') is > 0 and var framework && projectName.EndsWith(')') ? projectName[..framework] : projectName;
+
+        /// <summary>The project of the candidate, or one depending on it, that does not compile completely.</summary>
+        private string? BrokenFor(Candidate candidate)
+        {
+            if (_broken.IsEmpty) return null;
+            if (_broken.TryGetValue(candidate.Project.Id, out var own)) return own;
+            foreach (var dependent in Solution.GetProjectDependencyGraph().GetProjectsThatTransitivelyDependOnThisProject(candidate.Project.Id))
+                if (_broken.TryGetValue(dependent, out var reason)) return reason;
+            return null;
         }
 
         private async Task ScanDocumentAsync(Document document, bool generated, Dictionary<string, List<Candidate>>.AlternateLookup<ReadOnlySpan<char>> lookup, CancellationToken cancellationToken)
@@ -333,7 +361,9 @@ internal static partial class UnusedCodeFinder
                 if (token.ContainsDirectives && !generated)
                     foreach (var trivia in token.LeadingTrivia)
                         if (trivia.IsKind(SyntaxKind.DisabledTextTrivia)) Words(trivia.ToString(), trivia.SpanStart, lookup, (candidate, start) =>
-                            candidate.Note("Its name appears in code that an #if leaves out", Where(tree, start)));
+                        {
+                            if (!candidate.Contains(path, start)) candidate.Note("Its name appears in code that an #if leaves out", Where(tree, start));
+                        });
                 switch (token.Kind())
                 {
                     case SyntaxKind.IdentifierToken:
@@ -347,8 +377,11 @@ internal static partial class UnusedCodeFinder
                         or SyntaxKind.MultiLineRawStringLiteralToken or SyntaxKind.Utf8StringLiteralToken or SyntaxKind.Utf8SingleLineRawStringLiteralToken
                         or SyntaxKind.Utf8MultiLineRawStringLiteralToken or SyntaxKind.CharacterLiteralToken:
                         if (generated) continue;
+                        // A declaration's own text naming it, as a dependency property's registration does, is not a use.
                         Words(token.Text, token.SpanStart, lookup, (candidate, start) =>
-                            candidate.Note("Its name appears in a string, which reflection or a binding could use", Where(tree, start)));
+                        {
+                            if (!candidate.Contains(path, start)) candidate.Note("Its name appears in a string, which reflection or a binding could use", Where(tree, start));
+                        });
                         break;
                 }
             }
@@ -447,7 +480,7 @@ internal static partial class UnusedCodeFinder
         {
             lock (candidate)
             {
-                if (use != UseKind.Xaml && candidate.Self.Any(self => self.Span.Contains(position) && string.Equals(self.Path, path, StringComparison.OrdinalIgnoreCase)))
+                if (use != UseKind.Xaml && candidate.Contains(path, position))
                 { candidate.SelfUse = true; return; }
                 switch (use)
                 {
@@ -508,7 +541,9 @@ internal static partial class UnusedCodeFinder
 
         public (IReadOnlyList<UnusedCodeFinding> Findings, bool Truncated) Evaluate(CancellationToken token)
         {
-            var xamlIncomplete = input.XamlLimits.Count > 0 || input.Xaml.Any(file => file.Text is null);
+            // Every readable XAML file's words were searched, so a use the XAML language service could not resolve still left a hint;
+            // only a file that could not be read at all leaves the XAML unknown.
+            var xamlIncomplete = input.Xaml.Any(file => file.Text is null);
             if (input.XamlLimits.Count > 0) Limits.AddRange(input.XamlLimits);
             if (input.Xaml.Any(file => file.Text is null)) Limits.Add("Some XAML files could not be read");
             // A member whose name may be used somewhere hidden makes its type probably used too.
@@ -553,6 +588,7 @@ internal static partial class UnusedCodeFinder
             if (hint is null && _dataGrid is not null && candidate.Symbol is IPropertySymbol { IsStatic: false, DeclaredAccessibility: Accessibility.Public })
             { hint = "A DataGrid that makes its own columns shows every public property"; where = _dataGrid; }
             if (hint is not null) return (UnusedCodeGroups.Probably, hint + (test ? ". Tests refer to it too" : ""), where, !test && !written);
+            if (BrokenFor(candidate) is { } broken) return (UnusedCodeGroups.Probably, broken + ", so a use there may not have been recognized", null, !test && !written);
             if (test)
                 return input.Settings.TestOnly ? (UnusedCodeGroups.TestsOnly, "Only tests refer to it", members.Select(member => member.TestWhere).FirstOrDefault(found => found is not null), false) : null;
             if (written)
@@ -578,7 +614,7 @@ internal static partial class UnusedCodeFinder
             string container = symbol.ContainingType?.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)
                 ?? (symbol.ContainingNamespace is { IsGlobalNamespace: false } ns ? ns.ToDisplayString() : "");
             string display = symbol is IMethodSymbol or INamedTypeSymbol ? symbol.ToDisplayString(DisplayFormat) : symbol.Name;
-            string projectName = candidate.Project.Name is var name && name.LastIndexOf('(') is > 0 and var framework && name.EndsWith(')') ? name[..framework] : candidate.Project.Name;
+            string projectName = Trimmed(candidate.Project.Name);
             return new(verdict.Group, candidate.Kind, candidate.TypeKind, symbol.Name, display, container, AccessibilityText(symbol), verdict.Reason, verdict.Where,
                 location.SourceTree!.FilePath, line.Line + 1, line.Character + 1, location.SourceSpan.Start, location.SourceSpan.Length,
                 candidate.Project.FilePath ?? "", projectName, symbol.GetDocumentationCommentId() ?? symbol.ToDisplayString(), verdict.CanRemove);

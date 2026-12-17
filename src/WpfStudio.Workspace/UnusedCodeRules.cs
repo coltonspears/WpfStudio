@@ -76,7 +76,7 @@ internal static class UnusedCodeRules
                 break;
             case IMethodSymbol method:
                 if (method.MethodKind != MethodKind.Ordinary || method.IsOverride || method.IsExtern || method.IsPartialDefinition
-                    || method.PartialImplementationPart is not null || method.PartialDefinitionPart is not null) return Verdict.Kept;
+                    || method.PartialImplementationPart is not null || method.PartialDefinitionPart is not null || IsWrittenPartial(method)) return Verdict.Kept;
                 if (PatternNames.Contains(method.Name) || IsDesignerPair(method)) return Verdict.Kept;
                 if (IsImplementation(method)) return Verdict.Kept;
                 break;
@@ -164,4 +164,9 @@ internal static class UnusedCodeRules
                 && SymbolEqualityComparer.Default.Equals(implementation.OriginalDefinition, member.OriginalDefinition)) return true;
         return false;
     }
+
+    /// <summary>A method declared partial whose other part the compiler has not seen, as when a source generator did not run.</summary>
+    private static bool IsWrittenPartial(IMethodSymbol method) => method.DeclaringSyntaxReferences.Any(reference =>
+        reference.GetSyntax() is Microsoft.CodeAnalysis.CSharp.Syntax.MethodDeclarationSyntax declaration
+        && declaration.Modifiers.Any(modifier => modifier.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.PartialKeyword)));
 }

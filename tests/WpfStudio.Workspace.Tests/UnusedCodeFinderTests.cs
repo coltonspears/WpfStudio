@@ -351,6 +351,29 @@ public sealed class UnusedCodeFinderTests
     }
 
     [Fact]
+    public async Task ADependencyPropertyRegisteredByAStringIsNotKeptByThatString()
+    {
+        var result = await FindAsync("""
+            using System.Windows;
+            class Gauge : FrameworkElement
+            {
+                public static readonly DependencyProperty SpareProperty = DependencyProperty.Register("Spare", typeof(double), typeof(Gauge));
+                public double Spare { get => (double)GetValue(SpareProperty); set => SetValue(SpareProperty, value); }
+                public void Show() => System.Console.WriteLine("Spare");
+            }
+            class Dial : FrameworkElement
+            {
+                public static readonly DependencyProperty AngleProperty = DependencyProperty.Register("Angle", typeof(double), typeof(Dial));
+                public double Angle { get => (double)GetValue(AngleProperty); set => SetValue(AngleProperty, value); }
+            }
+            static class Program { static void Main() { new Gauge().Show(); _ = new Dial(); } }
+            """);
+        // Its own registration names Angle; nothing else does. Spare is also named in a string outside its declarations.
+        result.Unused("AngleProperty", "Only its own members refer to it");
+        Assert.Contains("string", result.Probably("Spare").Reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AnAttachedPropertyUsedThroughItsAccessorKeepsItsField()
     {
         var result = await FindAsync("""
@@ -439,11 +462,41 @@ public sealed class UnusedCodeFinderTests
     }
 
     [Fact]
-    public async Task IncompleteXamlMakesEverythingOnlyProbablyUnused()
+    public async Task UnresolvedXamlIsReportedButTheWordsOfEveryFileStillDecide()
     {
-        var result = await new UnusedCodeFixture().Code("class Spare {} static class Program { static void Main() {} }").FindAsync(xamlLimits: ["XAML reference coverage exceeds the 512-file/context limit."]);
-        Assert.Contains("could not be read", result.Probably("Spare").Reason, StringComparison.Ordinal);
+        var result = await new UnusedCodeFixture().Code("class Spare {} class Shown {} static class Program { static void Main() {} }")
+            .Xaml("<Grid xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"><TextBlock Text=\"{Binding Shown}\" /></Grid>")
+            .FindAsync(xamlLimits: ["XAML reference coverage exceeds the 512-file/context limit."]);
+        result.Unused("Spare");
+        Assert.Equal("View.xaml line 1", result.Probably("Shown").Where);
         Assert.Contains(result.Limits, limit => limit.Contains("512", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AnUnreadableXamlFileMakesEverythingOnlyProbablyUnused()
+    {
+        var result = await new UnusedCodeFixture().Code("class Spare {} static class Program { static void Main() {} }").Xaml(UnusedCodeFixture.Unreadable).FindAsync();
+        Assert.Contains("could not be read", result.Probably("Spare").Reason, StringComparison.Ordinal);
+        Assert.Contains(result.Limits, limit => limit.Contains("XAML", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AnAttachedPropertyNamedInXamlByItsBareNameIsProbablyUsed()
+    {
+        const string code = """
+            using System.Windows;
+            public static class Behave
+            {
+                public static readonly DependencyProperty ShownProperty = DependencyProperty.RegisterAttached("Shown", typeof(bool), typeof(Behave));
+                public static bool GetShown(DependencyObject target) => (bool)target.GetValue(ShownProperty);
+                public static void SetShown(DependencyObject target, bool value) => target.SetValue(ShownProperty, value);
+            }
+            static class Program { static void Main() {} }
+            """;
+        // A Setter whose style has no TargetType cannot be resolved; its Property names the attached property's whole family.
+        var result = await new UnusedCodeFixture().Code(code)
+            .Xaml("<Style xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"><Setter Property=\"Shown\" Value=\"True\" /></Style>").FindAsync();
+        Assert.Contains("its member", result.Probably("Behave").Reason, StringComparison.Ordinal);
     }
 
     // ------------------------------------------------------------------ tests, writes, projects
@@ -516,6 +569,31 @@ public sealed class UnusedCodeFinderTests
             .FindAsync(new(LibraryPublicMembers: true), project: "Lib");
         result.Lacks("Formatter", "Format");
         result.Unused("Spare");
+    }
+
+    [Fact]
+    public async Task AProjectMissingAReferenceMakesWhatItCouldUseOnlyProbablyUnused()
+    {
+        // App cannot see the type it implements, so its call through that interface binds to nothing.
+        var result = await new UnusedCodeFixture()
+            .Project("Lib").Project("App", OutputKind.ConsoleApplication, "Lib").Project("Other", OutputKind.ConsoleApplication)
+            .Code("namespace Lib; public class Store { public void Save() {} }", project: "Lib")
+            .Code("class Host : Missing.IHost { public void Run() {} } static class Program { static void Main() {} }", project: "App")
+            .Code("class Spare {} static class Program { static void Main() {} }", project: "Other")
+            .FindAsync(new(LibraryPublicMembers: true));
+        Assert.Contains("App does not compile completely (CS0246", result.Probably("Host").Reason, StringComparison.Ordinal);
+        Assert.Contains("App does not compile completely", result.Probably("Store").Reason, StringComparison.Ordinal);
+        result.Unused("Spare");
+        Assert.Contains(result.Limits, limit => limit.StartsWith("App does not compile completely", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task APartialMethodWhoseGeneratedPartIsMissingIsKept()
+    {
+        var result = await FindAsync("partial class Shop { partial void OnTotalChanged(int value) {} void Spare() {} } static class Program { static void Main() => new Shop(); }");
+        result.Lacks("OnTotalChanged");
+        // Without the generated part the project does not compile, so nothing in it is called certainly unused.
+        Assert.Contains("CS0759", result.Probably("Spare").Reason, StringComparison.Ordinal);
     }
 
     [Fact]

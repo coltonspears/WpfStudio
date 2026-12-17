@@ -31,6 +31,9 @@ internal sealed class UnusedCodeFixture
         return this;
     }
 
+    /// <summary>Text for <see cref="Xaml"/> that stands for a XAML file that could not be read.</summary>
+    public const string Unreadable = "\0unreadable";
+
     public UnusedCodeFixture Xaml(string text, string file = "View.xaml", string project = "App")
     {
         Ensure(project);
@@ -79,6 +82,7 @@ internal sealed class UnusedCodeFixture
         foreach (var (owner, path, text) in _xaml)
         {
             var context = solution.Projects.Single(item => item.Name == owner);
+            if (text == Unreadable) { xaml.Add(new(context.Id, PathOf(owner, path), null, [])); continue; }
             var compilation = (await context.GetCompilationAsync(token))!;
             var bindings = new XamlLanguageService().GetSymbolOccurrences(text, compilation, token);
             var events = new XamlEventService().GetSymbolOccurrences(text, compilation, token);
