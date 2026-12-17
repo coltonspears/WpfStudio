@@ -182,6 +182,7 @@ internal sealed partial class XamlCleanupAnalyzer
         var normalized = new Dictionary<XamlCleanupDeclaration, string>();
         string Normal(XamlCleanupDeclaration declaration) => normalized.TryGetValue(declaration, out var text) ? text
             : normalized[declaration] = Normalize(declaration.Document.Text[declaration.Element.Start..declaration.Element.End]);
+        var hidden = new List<(XamlCleanupDeclaration Loser, XamlCleanupDeclaration Winner, XamlCleanupDictionary Root, bool Identical)>();
         foreach (var root in roots)
         {
             _token.ThrowIfCancellationRequested();
@@ -192,36 +193,76 @@ internal sealed partial class XamlCleanupAnalyzer
                 if (distinct.Length < 2) continue;
                 var winner = distinct[0];
                 foreach (var loser in distinct.Skip(1))
-                {
-                    if (!loser.Document.WellFormed || !reported.Add(loser)) continue;
-                    bool identical = Normal(loser) == Normal(winner);
-                    // Removing the hidden copy is only safe when every dictionary that can see it also sees an identical one.
-                    // Its own file's lookups find it first, so a use there also keeps it.
-                    bool removable = identical && !_references.Any(reference => ReferenceEquals(reference.Document, loser.Document) && reference.Key == loser.Key)
-                        && reachers.GetValueOrDefault(loser, []).All(scope => Flatten(scope).Declarations
-                            .Any(other => !ReferenceEquals(other, loser) && other.Key == loser.Key && Normal(other) == Normal(loser)));
-                    var where = winner.Document.Position(winner.Element.Start).Line;
-                    var reason = $"'{Short(loser.Key)}' is also declared in {FileName(winner.Document)} at line {where}; in {root.Describe()} that one wins, so this one is hidden there.";
-                    if (identical) reason += " Identical: one can go.";
-                    var key = loser.Element.Attribute(Language, "Key")!;
-                    Add(loser.Document, XamlCleanupKinds.DuplicateKey, Certain, loser.Key, key.ValueStart, key.ValueEnd - key.ValueStart, reason,
-                        identical ? removable ? "Remove this copy." : "Remove one copy; this one is also the only one in another dictionary, so check where that dictionary is merged." : "Rename one if both are meant to be used, or remove the hidden one.",
-                        removable ? XamlCleanupRemovals.Element(loser.Document.Text, loser.Element) : null, winner.Document, winner.Element.Start, identical);
-                }
+                    if (loser.Document.WellFormed && reported.Add(loser)) hidden.Add((loser, winner, root, Normal(loser) == Normal(winner)));
             }
+        }
+        // Removing a hidden copy is only safe when every dictionary that can see it still sees an identical one. Removals are
+        // offered together, so one copy may only be offered once the copies already offered are counted as gone: two scopes that
+        // merge the same dictionaries in opposite orders each hide a different copy, and removing both would leave neither.
+        // Its own file's lookups find a copy first, so a use there also keeps it.
+        var offered = new HashSet<XamlCleanupDeclaration>();
+        bool StillSeen(XamlCleanupDeclaration removed) => reachers.GetValueOrDefault(removed, []).All(scope => Flatten(scope).Declarations
+            .Any(other => !offered.Contains(other) && other.Key == removed.Key && Normal(other) == Normal(removed)));
+        foreach (var (loser, winner, root, identical) in hidden)
+        {
+            bool removable = false;
+            if (identical && !_references.Any(reference => ReferenceEquals(reference.Document, loser.Document) && reference.Key == loser.Key))
+            {
+                offered.Add(loser);
+                removable = offered.Where(removed => removed.Key == loser.Key).All(StillSeen);
+                if (!removable) offered.Remove(loser);
+            }
+            var where = winner.Document.Position(winner.Element.Start).Line;
+            var reason = $"'{Short(loser.Key)}' is also declared in {FileName(winner.Document)} at line {where}; in {root.Describe()} that one wins, so this one is hidden there.";
+            if (identical) reason += " Identical: one can go.";
+            var key = loser.Element.Attribute(Language, "Key")!;
+            Add(loser.Document, XamlCleanupKinds.DuplicateKey, Certain, loser.Key, key.ValueStart, key.ValueEnd - key.ValueStart, reason,
+                identical ? removable ? "Remove this copy." : "Remove one copy; another copy is needed where a dictionary is merged on its own or in another order, so check where both are merged." : "Rename one if both are meant to be used, or remove the hidden one.",
+                removable ? XamlCleanupRemovals.Element(loser.Document.Text, loser.Element) : null, winner.Document, winner.Element.Start, identical);
         }
     }
 
+    /// <summary>
+    /// Markup with only its layout taken out: whitespace between attributes collapses and whitespace-only text between tags goes,
+    /// while attribute values, text content and CDATA keep every character, so "Hello  world" and "Hello world" stay different.
+    /// </summary>
     private static string Normalize(string markup)
     {
         var text = new StringBuilder(markup.Length);
-        bool space = false;
-        foreach (var c in markup)
+        bool inTag = false, space = false;
+        char quote = '\0';
+        for (int i = 0; i < markup.Length; i++)
         {
-            if (char.IsWhiteSpace(c)) { space = true; continue; }
-            if (space && text.Length > 0 && text[^1] != '>' && c != '<' && c != '/' && c != '>') text.Append(' ');
-            space = false;
-            text.Append(c);
+            char c = markup[i];
+            if (quote != '\0')
+            {
+                text.Append(c);
+                if (c == quote) quote = '\0';
+            }
+            else if (inTag)
+            {
+                if (char.IsWhiteSpace(c)) { space = true; continue; }
+                if (space && text[^1] is not ('<' or '=') && c is not ('/' or '>' or '=')) text.Append(' ');
+                space = false;
+                text.Append(c);
+                if (c is '"' or '\'') quote = c;
+                else if (c == '>') inTag = false;
+            }
+            else if (markup.AsSpan(i).StartsWith("<![CDATA[", StringComparison.Ordinal))
+            {
+                int end = markup.IndexOf("]]>", i, StringComparison.Ordinal);
+                end = end < 0 ? markup.Length : end + 3;
+                text.Append(markup, i, end - i);
+                i = end - 1;
+            }
+            else if (c == '<') { inTag = true; space = false; text.Append(c); }
+            else
+            {
+                int end = markup.IndexOf('<', i);
+                if (end < 0) end = markup.Length;
+                if (!markup.AsSpan(i, end - i).IsWhiteSpace()) text.Append(markup, i, end - i);
+                i = end - 1;
+            }
         }
         return text.ToString();
     }

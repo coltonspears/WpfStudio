@@ -179,6 +179,40 @@ public sealed class XamlCleanupAnalyzerTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void OppositeMergeOrdersNeverOfferEveryCopyForRemoval()
+    {
+        const string merged = "<ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source=\"{0}.xaml\"/><ResourceDictionary Source=\"{1}.xaml\"/>"
+            + "</ResourceDictionary.MergedDictionaries></ResourceDictionary>";
+        var findings = Analyze(
+            Application(string.Format(merged, "A", "B")),
+            Dictionary("App", "A.xaml", "<SolidColorBrush x:Key=\"Accent\" Color=\"Red\"/>"),
+            Dictionary("App", "B.xaml", "<SolidColorBrush x:Key=\"Accent\" Color=\"Red\"/>"),
+            Window(string.Format(merged, "B", "A"), "<Button Background=\"{StaticResource Accent}\"/>"));
+        var duplicates = Of(findings, XamlCleanupKinds.DuplicateKey).ToArray();
+        Assert.Equal(2, duplicates.Length);
+        Assert.All(duplicates, duplicate => Assert.True(duplicate.Identical));
+        // Either copy alone can go, but removing both would leave the window's lookup with nothing.
+        Assert.Single(duplicates, duplicate => duplicate.RemoveStart >= 0);
+    }
+
+    [Fact]
+    public void WhitespaceInsideValuesMakesCopiesDifferent()
+    {
+        IEnumerable<XamlCleanupFinding> Duplicates(string a, string b) => Of(Analyze(
+            Application("<ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source=\"A.xaml\"/><ResourceDictionary Source=\"B.xaml\"/>"
+                + "</ResourceDictionary.MergedDictionaries></ResourceDictionary>"),
+            Dictionary("App", "A.xaml", a), Dictionary("App", "B.xaml", b),
+            Window("", "<Button ToolTip=\"{StaticResource Tip}\"/>")), XamlCleanupKinds.DuplicateKey);
+        var attribute = Assert.Single(Duplicates("<ToolTip x:Key=\"Tip\" Content=\"Hello  world\"/>", "<ToolTip x:Key=\"Tip\" Content=\"Hello world\"/>"));
+        Assert.False(attribute.Identical);
+        Assert.Equal(-1, attribute.RemoveStart);
+        Assert.False(Assert.Single(Duplicates("<ToolTip x:Key=\"Tip\">Hello  world</ToolTip>", "<ToolTip x:Key=\"Tip\">Hello world</ToolTip>")).Identical);
+        Assert.False(Assert.Single(Duplicates("<ToolTip x:Key=\"Tip\"><![CDATA[a  b]]></ToolTip>", "<ToolTip x:Key=\"Tip\"><![CDATA[a b]]></ToolTip>")).Identical);
+        // Layout between attributes and elements is not part of the value.
+        Assert.True(Assert.Single(Duplicates("<ToolTip x:Key=\"Tip\"\n    Content=\"Hello  world\" >\n  </ToolTip>", "<ToolTip  x:Key=\"Tip\" Content=\"Hello  world\"></ToolTip>")).Identical);
+    }
+
+    [Fact]
     public void ReportsNamesNothingRefersTo()
     {
         var findings = Analyze([Exe()],
