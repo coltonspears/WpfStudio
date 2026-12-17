@@ -165,6 +165,38 @@ public sealed class PackageEditFileTests : IDisposable
     }
 
     [Fact]
+    public async Task AWriteThatFailsPartWayPutsBackTheFilesAlreadyWrittenAndNamesTheOneThatFailed()
+    {
+        var first = Path.Combine(_root, "A.csproj");
+        await File.WriteAllTextAsync(first, "<Project />");
+        // A file where the new props file's folder should be: creating it fails after A.csproj is written.
+        var blocker = Path.Combine(_root, "blocked");
+        await File.WriteAllTextAsync(blocker, "");
+        var props = Path.Combine(blocker, "Directory.Packages.props");
+        var plan = new PackageEditPlan([new(first, "<Project />", "<Project></Project>", ""), new(props, "", "<Project />", "new")], []);
+        var error = await Assert.ThrowsAsync<IOException>(() => PackageEditFiles.WriteAsync(plan, default));
+        Assert.Contains(props, error.Message);
+        Assert.Contains("The 1 file already written was put back.", error.Message);
+        Assert.Equal("<Project />", await File.ReadAllTextAsync(first));
+    }
+
+    [Fact]
+    public async Task AReadOnlyFileStopsTheWholeWrite()
+    {
+        var first = Path.Combine(_root, "A.csproj"); var second = Path.Combine(_root, "B.csproj");
+        await File.WriteAllTextAsync(first, "<Project />"); await File.WriteAllTextAsync(second, "<Project />");
+        File.SetAttributes(second, FileAttributes.ReadOnly);
+        try
+        {
+            var plan = new PackageEditPlan([new(first, "<Project />", "<Project></Project>", ""), new(second, "<Project />", "<Project></Project>", "")], []);
+            var error = await Assert.ThrowsAsync<IOException>(() => PackageEditFiles.WriteAsync(plan, default));
+            Assert.Contains("B.csproj is read-only", error.Message);
+            Assert.Equal("<Project />", await File.ReadAllTextAsync(first));
+        }
+        finally { File.SetAttributes(second, FileAttributes.Normal); }
+    }
+
+    [Fact]
     public async Task UndoLeavesAFileThatWasEditedAgainAlone()
     {
         var path = Path.Combine(_root, "A.csproj");
