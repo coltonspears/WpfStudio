@@ -53,6 +53,12 @@ public static class ReleaseNoteCatalog
             "Building and running tests is a new level, Build and test, which is off until you turn it on. Starting the program under the debugger needs Start programs.",
             "An agent saves your unsaved edits only if you turn on Agents may save open documents. Until then it asks you to save, and leaves your own breakpoints as they are.",
         ]),
+        new("Unreleased", "Encoding, line endings and suggestions",
+        [
+            "The status bar's encoding is a button: reopen the file in another encoding, or save it in UTF-8, UTF-8 with BOM, UTF-16 or Windows-1252.",
+            "The status bar shows CRLF, LF or Mixed line endings and converts them in one step that Undo reverses. Indentation can now be chosen for a file without converting its lines.",
+            "The New task form suggests commands and environment variable names, Break at function suggests your methods as you type, and an API test's target suggests the last response's headers and JSON paths. You can still type anything.",
+        ]),
         new("Unreleased", "Faster ways through code",
         [
             "Postfix templates: after a dot in C#, the list also offers to wrap what is before it. orders.foreach becomes a loop, ready.if a condition and GetOrders().var a variable, with the names ready to change.",

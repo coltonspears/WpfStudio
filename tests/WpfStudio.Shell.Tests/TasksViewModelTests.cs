@@ -192,6 +192,19 @@ public sealed class TasksViewModelTests
 
     // ------------------------------------------------------------------ Harness
 
+    [Fact]
+    public Task TheNewTaskFormSuggestsCommonCommandsAndTheOnesTheTasksUse() => WithTasksAsync((tasks, _, _) =>
+    {
+        tasks.NewTaskCommand.Execute(null);
+
+        Assert.Equal(TaskFieldChoices.WellKnownCommands, tasks.Editor.Commands.Take(TaskFieldChoices.WellKnownCommands.Count));
+        Assert.Contains("echo fine", tasks.Editor.Commands);
+        Assert.Contains("ping -n 60 127.0.0.1", tasks.Editor.Commands);
+        Assert.Equal(TaskFieldChoices.WellKnownVariables, tasks.Editor.VariableNames.Take(TaskFieldChoices.WellKnownVariables.Count));
+        Assert.Contains("TASK_MODE", tasks.Editor.VariableNames);
+        return Task.CompletedTask;
+    });
+
     private static async Task Until(Func<bool> condition)
     {
         var deadline = DateTime.UtcNow.AddSeconds(10);
