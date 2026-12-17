@@ -173,8 +173,10 @@ internal static class TypeHierarchy
 
     private static async Task<(IReadOnlyList<INamedTypeSymbol> Types, bool Truncated)> DerivedAsync(INamedTypeSymbol type, Solution solution, CancellationToken cancellationToken)
     {
-        // Every class derives from object, every struct from ValueType: listing them all would be the whole solution.
-        if (type.SpecialType != SpecialType.None) return ([], true);
+        // Every class derives from object, every struct from ValueType, every enum and delegate from theirs: listing them all would
+        // be the whole solution. Framework interfaces such as IDisposable are special types too, and their implementations are wanted.
+        if (type.SpecialType is SpecialType.System_Object or SpecialType.System_ValueType or SpecialType.System_Enum
+            or SpecialType.System_Delegate or SpecialType.System_MulticastDelegate) return ([], true);
         IEnumerable<INamedTypeSymbol> found = type.TypeKind switch
         {
             TypeKind.Interface => (await SymbolFinder.FindDerivedInterfacesAsync(type, solution, transitive: true, cancellationToken: cancellationToken).ConfigureAwait(false))
@@ -182,11 +184,29 @@ internal static class TypeHierarchy
             TypeKind.Class => await SymbolFinder.FindDerivedClassesAsync(type, solution, transitive: true, cancellationToken: cancellationToken).ConfigureAwait(false),
             _ => []
         };
-        // A file compiled into several projects declares the type once in each: list it once.
-        var distinct = found.Select(t => t.OriginalDefinition).Where(t => !SymbolEqualityComparer.Default.Equals(t, type))
-            .DistinctBy(t => IdOf(t) ?? Display(t)).OrderBy(Display, StringComparer.Ordinal).ToArray();
+        var all = found.Select(t => t.OriginalDefinition).Where(t => !SymbolEqualityComparer.Default.Equals(t, type)).ToArray();
+        // The search finds framework types too (hundreds implement IDisposable), and the solution's own are what is asked for.
+        // A framework type stays only when one of those derives from it, so that it keeps its place under its real base.
+        var between = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var declared in all.Where(InSource))
+            for (var above = declared.BaseType?.OriginalDefinition; above is not null && !InSource(above); above = above.BaseType?.OriginalDefinition)
+                if (IdOf(above) is { } id) between.Add(id);
+        // A file compiled into several projects declares the type once in each: list it once. Two projects that each declare a
+        // type of the same full name in a file of their own have two types, and both are listed.
+        var distinct = all.Where(t => InSource(t) || (IdOf(t) is { } id && between.Contains(id)))
+            .DistinctBy(DeclarationKey).OrderBy(Display, StringComparer.Ordinal).ToArray();
         var limit = Math.Max(1, DerivedLimit);
         return distinct.Length > limit ? (distinct[..limit], true) : (distinct, false);
+    }
+
+    private static bool InSource(INamedTypeSymbol type) => type.DeclaringSyntaxReferences.Length > 0;
+
+    /// <summary>A type's id with the place of its source, which is the same in every project that compiles that source.</summary>
+    private static string DeclarationKey(INamedTypeSymbol type)
+    {
+        var source = type.DeclaringSyntaxReferences.Select(reference => reference.SyntaxTree.FilePath + "@" + reference.Span.Start)
+            .Order(StringComparer.OrdinalIgnoreCase).FirstOrDefault();
+        return (IdOf(type) ?? Display(type)) + "|" + (source ?? type.ContainingAssembly?.Identity.Name);
     }
 
     /// <summary>The row a derived type hangs under: its base class, else an interface it extends or implements directly, when that is in the tree.</summary>

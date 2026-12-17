@@ -222,6 +222,57 @@ public sealed class TypeHierarchyTests
     }
 
     [Fact]
+    public async Task AFrameworkInterfaceListsTheSolutionsImplementations()
+    {
+        using var workspace = new AdhocWorkspace();
+        var app = AddProject(workspace, "App", "namespace App; public sealed class Handle : System.IDisposable { public void Dispose() { } } public sealed class Plain { } public sealed class Spool : System.IO.MemoryStream { }");
+        var solution = workspace.CurrentSolution;
+        var compilation = (await solution.GetProject(app.Id)!.GetCompilationAsync())!;
+
+        // IDisposable is one of the compiler's special types, as object is, but only object's subtypes are the whole solution.
+        // Of the hundreds of types that implement it, the solution's own are listed, with the framework types between them and it.
+        var disposable = await TypeHierarchy.BuildAsync(compilation.GetSpecialType(SpecialType.System_IDisposable), solution, CancellationToken.None);
+        Assert.False(disposable.Truncated);
+        var implementing = disposable.Nodes.Where(node => node.Relation == TypeHierarchyRelation.Derived).ToArray();
+        Assert.Equal(["Handle", "MemoryStream", "Spool", "Stream"], implementing.Select(node => TypeHierarchy.Display(node.Type)).Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal(["Dispose"], Names(implementing.Single(node => TypeHierarchy.Display(node.Type) == "Handle")));
+
+        // A framework class asked about lists the solution's types under the framework types they really derive from.
+        var stream = await TypeHierarchy.BuildAsync(compilation.GetTypeByMetadataName("System.IO.Stream")!, solution, CancellationToken.None);
+        var below = stream.Nodes.Where(node => node.Relation == TypeHierarchyRelation.Derived).ToArray();
+        Assert.Equal(["MemoryStream", "Spool"], below.Select(node => TypeHierarchy.Display(node.Type)).ToArray());
+        Assert.Same(below[0], stream.Nodes[below[1].Parent]);
+
+        foreach (var universal in new[] { SpecialType.System_Object, SpecialType.System_ValueType, SpecialType.System_Enum, SpecialType.System_MulticastDelegate })
+        {
+            var all = await TypeHierarchy.BuildAsync(compilation.GetSpecialType(universal), solution, CancellationToken.None);
+            Assert.True(all.Truncated);
+            Assert.DoesNotContain(all.Nodes, node => node.Relation == TypeHierarchyRelation.Derived);
+        }
+    }
+
+    [Fact]
+    public async Task TypesOfTheSameNameInTwoProjectsAreBothListedAndOneFileInTwoProjectsOnce()
+    {
+        using var workspace = new AdhocWorkspace();
+        var library = AddProject(workspace, "Library", "namespace Lib; public class ViewModelBase { }");
+        // Two applications each declare App.MainViewModel in a file of their own: two types with one documentation id.
+        var first = AddProject(workspace, "First", "namespace App; public sealed class MainViewModel : Lib.ViewModelBase { }", library.Id);
+        var second = AddProject(workspace, "Second", "namespace App; public sealed class MainViewModel : Lib.ViewModelBase { }", library.Id);
+        // One file compiled into two projects, as a multi-targeted or linked file is: one declaration.
+        var shared = Path.Combine(Path.GetTempPath(), "WpfStudio.Fixture", "Shared", "SharedViewModel.cs");
+        AddProject(workspace, "ThirdA", "namespace App; public sealed class SharedViewModel : Lib.ViewModelBase { }", library.Id, shared);
+        AddProject(workspace, "ThirdB", "namespace App; public sealed class SharedViewModel : Lib.ViewModelBase { }", library.Id, shared);
+        var solution = workspace.CurrentSolution;
+        var root = (await solution.GetProject(library.Id)!.GetCompilationAsync())!.GetTypeByMetadataName("Lib.ViewModelBase")!;
+
+        var derived = (await TypeHierarchy.BuildAsync(root, solution, CancellationToken.None)).Nodes.Where(node => node.Relation == TypeHierarchyRelation.Derived).ToArray();
+        Assert.Equal(["MainViewModel", "MainViewModel", "SharedViewModel"], derived.Select(node => TypeHierarchy.Display(node.Type)).ToArray());
+        var projects = derived.Take(2).Select(node => solution.GetDocument(TypeHierarchy.DeclarationOf(node.Type, solution)!.SourceTree)!.Project.Id).ToHashSet();
+        Assert.Equal([first.Id, second.Id], projects.OrderBy(id => id == first.Id ? 0 : 1).ToArray());
+    }
+
+    [Fact]
     public async Task DerivedTypesAreCutAtTheLimitAndTheCutIsReported()
     {
         using var fixture = RoslynFixture.Create(Chain.Replace("public abstract class Shape", "public abstract class Sh$$ape", StringComparison.Ordinal));
@@ -358,13 +409,13 @@ public sealed class TypeHierarchyTests
     private static readonly IReadOnlyList<MetadataReference> PlatformReferences = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
         .Split(Path.PathSeparator).Select(path => MetadataReference.CreateFromFile(path)).ToArray();
 
-    private static Project AddProject(AdhocWorkspace workspace, string name, string source, ProjectId? reference = null)
+    private static Project AddProject(AdhocWorkspace workspace, string name, string source, ProjectId? reference = null, string? sourcePath = null)
     {
         var project = workspace.AddProject(ProjectInfo.Create(ProjectId.CreateNewId(), VersionStamp.Create(), name, name, LanguageNames.CSharp,
             filePath: Path.Combine(Path.GetTempPath(), "WpfStudio.Fixture", name, name + ".csproj"),
             compilationOptions: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary), metadataReferences: PlatformReferences,
             projectReferences: reference is null ? [] : [new ProjectReference(reference)]));
-        var path = Path.Combine(Path.GetTempPath(), "WpfStudio.Fixture", name, name + ".cs");
+        var path = sourcePath ?? Path.Combine(Path.GetTempPath(), "WpfStudio.Fixture", name, name + ".cs");
         workspace.AddDocument(DocumentInfo.Create(DocumentId.CreateNewId(project.Id), name + ".cs",
             loader: TextLoader.From(TextAndVersion.Create(SourceText.From(source), VersionStamp.Create(), path)), filePath: path));
         return workspace.CurrentSolution.GetProject(project.Id)!;
