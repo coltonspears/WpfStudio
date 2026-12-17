@@ -129,10 +129,18 @@ public sealed class XamlColourResources
     /// property, a brush otherwise), most used first.
     /// </summary>
     public IReadOnlyList<string> KeysWith(XamlColour colour, bool colorTyped, string? currentPath = null) =>
-        [.. _byKey.Keys.Select(key => Resolve(key, currentPath)!)
-            .Where(resolution => resolution.Definitions[0].IsColor == colorTyped && resolution.Definitions[0].Colour == colour)
-            .Select(resolution => resolution.Key)
-            .OrderByDescending(key => UsageCounts.GetValueOrDefault(key)).ThenBy(key => key, StringComparer.Ordinal)];
+        KeysByColour(colorTyped, currentPath).TryGetValue(colour, out var keys) ? keys : [];
+
+    /// <summary>
+    /// For each colour, the keys whose first definition has it, of one kind, most used first. A picker reads this once when it opens,
+    /// so that following the colour as it is dragged is a lookup.
+    /// </summary>
+    public IReadOnlyDictionary<XamlColour, IReadOnlyList<string>> KeysByColour(bool colorTyped, string? currentPath = null) =>
+        _byKey.Keys.Select(key => Resolve(key, currentPath)!)
+            .Where(resolution => resolution.Definitions[0].IsColor == colorTyped && resolution.Definitions[0].Colour is not null)
+            .GroupBy(resolution => resolution.Definitions[0].Colour!.Value)
+            .ToDictionary(group => group.Key, group => (IReadOnlyList<string>)[.. group.Select(resolution => resolution.Key)
+                .OrderByDescending(key => UsageCounts.GetValueOrDefault(key)).ThenBy(key => key, StringComparer.Ordinal)]);
 
     private Dictionary<string, int> UsageCounts => _usageCounts ??=
         _index.Usages.GroupBy(usage => usage.Key, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);

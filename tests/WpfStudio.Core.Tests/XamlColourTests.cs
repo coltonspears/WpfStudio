@@ -253,6 +253,16 @@ public sealed class XamlColourTests
         Assert.Equal("", At("M 0,0 L 1,1"));
     }
 
+    [Fact]
+    public void DynamicResourceIsPreferredOnlyWhereTheFileUsesItMoreForThatKey()
+    {
+        const string text = """<Grid Background="{DynamicResource Accent}" Tag="{DynamicResource Other}"><Border Background="{DynamicResource ResourceKey=Accent}" BorderBrush="{StaticResource Accent}" Fill="{StaticResource Other}"/></Grid>""";
+        Assert.True(XamlColourScanner.PrefersDynamic(text, "Accent"));
+        Assert.False(XamlColourScanner.PrefersDynamic(text, "Other"));
+        Assert.False(XamlColourScanner.PrefersDynamic(text, "Unused"));
+        Assert.False(XamlColourScanner.PrefersDynamic(text, "Acc"));
+    }
+
     private const string Namespaces = "xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"";
 
     private static async Task<WpfIndexSnapshot> IndexAsync(Dictionary<string, string> files)
@@ -299,6 +309,10 @@ public sealed class XamlColourTests
         Assert.True(resources.Resolve("BaseColor")!.Definitions[0].IsColor);
         Assert.Equal(["BaseColor"], resources.KeysWith(Argb(0xFF1E1E1E), colorTyped: true));
         Assert.Empty(resources.KeysWith(Argb(0xFF1E1E1E), colorTyped: false, window.Definitions.Single(definition => definition.FileName == "Light.xaml").Path));
+        var brushes = resources.KeysByColour(colorTyped: false);
+        Assert.Equal(["WindowBrush"], brushes[Argb(0xFF1E1E1E)]);
+        Assert.Equal(["Accent"], brushes[Argb(0x802D7DD2)]);
+        Assert.False(brushes.ContainsKey(Argb(0xFFFFFFFF))); // Light.xaml's is not the first definition.
         var colours = resources.ProjectColours();
         Assert.Contains(colours, use => use.Colour == Argb(0xFF1E1E1E) && use.Keys.Contains("BaseColor") && use.Keys.Contains("WindowBrush"));
         Assert.Equal(colours.OrderByDescending(use => use.Uses).Select(use => use.Uses), colours.Select(use => use.Uses));

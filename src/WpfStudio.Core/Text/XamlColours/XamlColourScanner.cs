@@ -57,6 +57,15 @@ public static partial class XamlColourScanner
         return match.Success ? (match.Groups[2].Value, match.Groups[2].Index, match.Groups[1].Value == "DynamicResource") : null;
     }
 
+    /// <summary>Whether <paramref name="text"/> refers to <paramref name="key"/> with DynamicResource more often than with StaticResource.</summary>
+    public static bool PrefersDynamic(string text, string key)
+    {
+        int dynamic = 0, @static = 0;
+        foreach (Match match in Regex.Matches(text, @"\{\s*(StaticResource|DynamicResource)\s+(?:ResourceKey\s*=\s*)?" + Regex.Escape(key) + @"\s*\}", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)))
+            if (match.Groups[1].Value == "DynamicResource") dynamic++; else @static++;
+        return dynamic > @static;
+    }
+
     private static XamlColourToken? TokenFor(string text, XamlValueSite site)
     {
         string value = text.Substring(site.Start, site.Length);

@@ -69,6 +69,7 @@ public sealed partial class EditorSurface : TextEditor
         _diagnostics = new DiagnosticRenderer(this); TextArea.TextView.BackgroundRenderers.Add(_diagnostics);
         TextArea.TextView.LineTransformers.Add(_semantic);
         _hints = new InlayHintGenerator(this); TextArea.TextView.ElementGenerators.Add(_hints);
+        WpfStudio.App.Features.XamlColours.XamlColourAdorner.Install(this);
         _annotations = new EditorAnnotations(this);
         InitializePreferenceChrome();
         _folding = new EditorFolding(this);
