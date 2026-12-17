@@ -23,6 +23,8 @@ public sealed class PlainSecretProtector : ISecretProtector
 /// <summary>The environments, and which one requests use.</summary>
 public sealed class EnvironmentFile
 {
+    /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
+    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
     public List<ApiEnvironment> Environments { get; set; } = [];
     public string? ActiveEnvironmentId { get; set; }
 }
@@ -30,12 +32,16 @@ public sealed class EnvironmentFile
 /// <summary>The request tabs that were open, so they come back with unsaved edits intact.</summary>
 public sealed class SessionFile
 {
+    /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
+    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
     public List<SessionTab> Tabs { get; set; } = [];
     public int SelectedIndex { get; set; }
 }
 
 public sealed class SessionTab
 {
+    /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
+    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
     public ApiRequest Request { get; set; } = new();
     public string? CollectionId { get; set; }
     /// <summary>The saved request this tab edits, or null for a request not saved to a collection yet.</summary>
@@ -59,6 +65,9 @@ public sealed class ApiStore(string directory, ISecretProtector protector)
     /// <summary>Messages about files that could not be read, collected while loading so the workbench can show them.</summary>
     public List<string> Problems { get; } = [];
 
+    // Files that could not be read and could not be set aside either: saving would replace them, so they are not saved in this run.
+    private readonly HashSet<string> _keepUnsaved = new(StringComparer.OrdinalIgnoreCase);
+
     public async Task<List<ApiCollection>> LoadCollectionsAsync(CancellationToken cancellationToken = default)
     {
         var result = new List<ApiCollection>();
@@ -75,8 +84,9 @@ public sealed class ApiStore(string directory, ISecretProtector protector)
                     result.Add(Reveal(collection));
                 }
             }
+            // The file is left where it is: only collections that were read are ever saved, so it is never replaced.
             catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
-            { Problems.Add($"{Path.GetFileName(path)} could not be read: {exception.Message}"); }
+            { Problems.Add($"{Path.GetFileName(path)} could not be read and is left as it is: {exception.Message}"); }
         }
         return result.OrderBy(collection => collection.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
@@ -162,15 +172,42 @@ public sealed class ApiStore(string directory, ISecretProtector protector)
             await using var stream = File.OpenRead(path);
             return await JsonSerializer.DeserializeAsync<T>(stream, ApiJson.Options, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        catch (JsonException exception)
         {
-            Problems.Add($"{name} could not be read: {exception.Message}");
+            SetAside(path, name, exception.Message);
+            return null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _keepUnsaved.Add(name);
+            Problems.Add($"{name} could not be read, so it will not be saved over until WpfStudio is started again: {exception.Message}");
             return null;
         }
     }
 
+    /// <summary>
+    /// Moves a file that could not be read, perhaps one written by a newer WpfStudio, out of the way under another name, so
+    /// the empty one that replaces it does not destroy it. When it cannot be moved, it is not saved over in this run.
+    /// </summary>
+    private void SetAside(string path, string name, string reason)
+    {
+        var aside = $"{path}.unreadable-{DateTime.Now:yyyyMMdd-HHmmss}";
+        try
+        {
+            File.Move(path, aside);
+            Problems.Add($"{name} could not be read ({reason}). It was kept as {Path.GetFileName(aside)} in {Directory}, and a new {name} was started.");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _keepUnsaved.Add(name);
+            Problems.Add($"{name} could not be read ({reason}) and could not be set aside ({exception.Message}), so it will not be saved over until WpfStudio is started again.");
+        }
+    }
+
     private Task WriteAsync<T>(string name, T value, CancellationToken cancellationToken) =>
-        AtomicFile.WriteAsync(Path.Combine(Directory, name), JsonSerializer.SerializeToUtf8Bytes(value, ApiJson.Options), cancellationToken);
+        _keepUnsaved.Contains(name)
+            ? Task.FromException(new IOException($"{name} could not be read when WpfStudio started, and saving it now would replace it."))
+            : AtomicFile.WriteAsync(Path.Combine(Directory, name), JsonSerializer.SerializeToUtf8Bytes(value, ApiJson.Options), cancellationToken);
 
     // ------------------------------------------------------------------ secrets
 
