@@ -55,6 +55,7 @@ public static class CodeActionCatalog
                 { if (Create<DiagnosticAnalyzer>(type) is { } instance) analyzers.Add(instance); }
             }
         }
+        refactorings.AddRange(WpfRefactorings.WpfRefactoringCatalog.Create());
         var byId = new Dictionary<string, List<CodeFixProvider>>(StringComparer.Ordinal);
         foreach (var provider in fixes)
         {
