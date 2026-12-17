@@ -1,0 +1,103 @@
+using WpfStudio.Contracts;
+using WpfStudio.Core.History;
+
+namespace WpfStudio.Shell.Tests;
+
+public sealed class LocalHistoryShellTests
+{
+    private static async Task<string> OpenWorkspaceFileAsync(ShellTestContext test, string name, string content)
+    {
+        test.Shell.Workspace = new WorkspaceSnapshot(Path.Combine(test.Root, "App.sln"), "test", [], []);
+        var path = await test.CreateFileAsync(name, content);
+        await test.Shell.OpenDocumentAsync(path);
+        return path;
+    }
+
+    [Fact]
+    public async Task OpeningAndSavingAFileKeepItsVersionsOutsideTheWorkspace()
+    {
+        await using var test = new ShellTestContext();
+        var path = await OpenWorkspaceFileAsync(test, "Customer.cs", "class Customer { }\n");
+        var editor = test.Shell.ActiveDocument!;
+        editor.State.Content = "class Customer { int Id; }\n";
+        await test.Shell.SaveCommand.ExecuteAsync(null);
+
+        await test.Shell.History.ShowFileAsync(path);
+
+        Assert.True(test.Shell.IsLocalHistoryOpen);
+        Assert.Equal([LocalHistoryReason.Saved, LocalHistoryReason.Opened], test.Shell.History.Items.Select(item => item.Entry.Reason));
+        Assert.Equal("+1 −1", LocalHistoryText.Lines(test.Shell.History.Items[0].Entry.Added, test.Shell.History.Items[0].Entry.Removed));
+        // Kept under the data folder, never next to the source.
+        Assert.StartsWith(Path.Combine(test.Root, "state", "history"), test.Shell.History.Folder, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(["Customer.cs"], Directory.EnumerateFiles(test.Root).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task RestoringReplacesTheEditorTextInOneStepAndDoesNotSave()
+    {
+        await using var test = new ShellTestContext();
+        var path = await OpenWorkspaceFileAsync(test, "View.xaml.cs", "first\n");
+        var editor = test.Shell.ActiveDocument!;
+        editor.State.Content = "second\n";
+        await test.Shell.SaveCommand.ExecuteAsync(null);
+        editor.State.Content = "second, unsaved\n";
+
+        await test.Shell.History.ShowFileAsync(path);
+        test.Shell.History.SelectedItem = test.Shell.History.Items.Single(item => item.Entry.Reason == LocalHistoryReason.Opened);
+        Assert.Equal("Restore this version", test.Shell.History.RestoreLabel);
+        var version = editor.State.Version;
+        await test.Shell.History.RestoreCommand.ExecuteAsync(null);
+
+        Assert.Equal("first\n", editor.State.Content);
+        Assert.Equal(version + 1, editor.State.Version);
+        Assert.True(editor.State.IsDirty);
+        Assert.Equal("second\n", await File.ReadAllTextAsync(path));
+        Assert.False(test.Shell.IsLocalHistoryOpen);
+
+        // The unsaved text the restore replaced is kept, so the restore itself can be undone from the history too.
+        await test.Shell.History.ShowFileAsync(path);
+        Assert.Equal(LocalHistoryReason.BeforeRestore, test.Shell.History.Items[0].Entry.Reason);
+    }
+
+    [Fact]
+    public async Task DiscardedEditsAndDeletedFilesCanBeRestored()
+    {
+        await using var test = new ShellTestContext();
+        var path = await OpenWorkspaceFileAsync(test, "Old.cs", "class Old { }\n");
+        var editor = test.Shell.ActiveDocument!;
+        editor.State.Content = "class Old { int Edited; }\n";
+        Assert.True(await test.Shell.CloseDocumentAsync(editor, discardChanges: true));
+        File.Delete(path);
+
+        await test.Shell.History.ShowWorkspaceAsync();
+        test.Shell.History.OnlyDeleted = true;
+        var deleted = Assert.Single(test.Shell.History.Items);
+        Assert.True(deleted.IsMissing);
+        // Kept as discarded edits when the tab closed, and possibly once more as deleted, if the check ran after the delete.
+        Assert.Contains(deleted.Entry.Reason, new[] { LocalHistoryReason.BeforeDiscard, LocalHistoryReason.Deleted });
+        Assert.Equal("Restore file", test.Shell.History.RestoreLabel);
+
+        await test.Shell.History.RestoreCommand.ExecuteAsync(null);
+
+        Assert.Equal("class Old { int Edited; }\n", await File.ReadAllTextAsync(path));
+        Assert.Equal(path, test.Shell.ActiveDocument?.State.Path);
+    }
+
+    [Fact]
+    public async Task ALabelKeepsUnsavedTextAndFiltersTheWorkspaceView()
+    {
+        await using var test = new ShellTestContext();
+        await OpenWorkspaceFileAsync(test, "A.cs", "a\n");
+        test.Shell.ActiveDocument!.State.Content = "a, unsaved\n";
+        test.Dialogs.Prompts.Enqueue("before the new layout");
+
+        await test.Shell.History.PutLabelCommand.ExecuteAsync(null);
+        await test.Shell.History.ShowWorkspaceAsync();
+
+        var label = Assert.Single(test.Shell.History.Items, item => item.HasLabel);
+        Assert.Equal("before the new layout", label.Label);
+        Assert.Equal(2, test.Shell.History.SinceChoices.Count);
+        test.Shell.History.Since = test.Shell.History.SinceChoices[1];
+        Assert.Empty(test.Shell.History.Items);
+    }
+}

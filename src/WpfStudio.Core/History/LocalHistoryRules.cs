@@ -80,10 +80,11 @@ public static class LocalHistoryText
 
     /// <summary>
     /// The workspace view's filter: <paramref name="query"/> matches anywhere in the path or label, case ignored;
-    /// <paramref name="since"/> keeps only versions from that moment on (a label's time).
+    /// <paramref name="since"/> keeps only versions kept after that moment (a label's time); the unsaved text kept with
+    /// a label is kept just before it, so it is not "changed since".
     /// </summary>
     public static bool Matches(LocalHistoryEntry entry, string? query, DateTimeOffset? since) =>
-        (since is null || entry.Time >= since)
+        (since is null || entry.Time > since)
         && (string.IsNullOrWhiteSpace(query) || entry.Path.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase)
             || entry.Label?.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase) == true);
 }
