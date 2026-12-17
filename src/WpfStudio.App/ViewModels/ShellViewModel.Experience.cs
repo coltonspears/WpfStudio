@@ -162,6 +162,7 @@ public sealed partial class ShellViewModel
                     () => { if (Documents.Contains(editor)) { ActiveDocument = editor; editor.InsertSnippet(snippet); } return Task.CompletedTask; }, "Snippets", Icon: "Braces");
         yield return Command("WPF", "Rename resource key…", RenameResourceCommand, icon: "Tag");
         yield return Command("WPF", "Refresh WPF index", RefreshWpfCommand, icon: "Refresh");
+        yield return Command("WPF", "Insert control…", InsertControlCommand, icon: "Plus", detail: "A WPF control, a control of this project or a layout pattern, at the caret of a XAML file");
         yield return Command("WPF", "Import asset…", ImportAssetCommand, icon: "Image");
         yield return Command("WPF", "Show pack URI", ShowPackUriCommand, icon: "Link");
         // The solution's commands keep their short names, which rank first for "build"; the detail says what they cover.

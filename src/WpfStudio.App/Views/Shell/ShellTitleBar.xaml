@@ -228,6 +228,7 @@
         <MenuItem Header="_WPF">
           <MenuItem Header="New WPF item…" c:Ui.Icon="NewFile" Command="{Binding NewWpfItemCommand}" InputGestureText="Ctrl+Shift+N" />
           <MenuItem Header="Switch view ⇄ view model" c:Ui.Icon="Swap" Command="{Binding SwitchRelatedCommand}" InputGestureText="F7" />
+          <MenuItem Header="Insert control…" c:Ui.Icon="Plus" Command="{Binding InsertControlCommand}" ToolTip="Search WPF controls and layout patterns and insert one at the caret of a XAML file" />
           <Separator />
           <MenuItem Header="Insert observable property…" c:Ui.Icon="Plus" Command="{Binding InsertPropertyCommand}" />
           <MenuItem Header="Insert relay command…" c:Ui.Icon="Plus" Command="{Binding InsertCommandCommand}" />
