@@ -218,6 +218,9 @@
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding Accessibility}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><a11y:XamlAccessibilityOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding ProjectDependencies}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" xmlns:deps="clr-namespace:WpfStudio.App.Features.Dependencies">
+      <ContentControl.ContentTemplate><DataTemplate><deps:ProjectDependenciesOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
 
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="40" Focusable="False" IsTabStop="False" Content="{Binding}" Visibility="{Binding IsPreviewOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><shell:ChangeReviewOverlay /></DataTemplate></ContentControl.ContentTemplate>

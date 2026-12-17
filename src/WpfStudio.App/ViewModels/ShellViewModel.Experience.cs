@@ -236,6 +236,7 @@ public sealed partial class ShellViewModel
         yield return Command("View", "Save window layout", SaveLayoutCommand, icon: "Sidebar");
         yield return Command("View", "Reset window layout", ResetLayoutCommand, icon: "Sidebar");
         yield return Command("Tools", "NuGet packages", OpenPackagesCommand, icon: "Package", detail: "Search, install, update, remove");
+        yield return Command("Tools", "Project dependencies", OpenProjectDependenciesCommand, icon: "Nodes", detail: "What each project references, why, and what appears unused");
         if (Features.Git is { HasRemote: true } git)
         {
             yield return Command("Tools", git.RemoteText, git.OpenRemoteCommand, icon: "Link", detail: git.Remote!.WebUrl);
