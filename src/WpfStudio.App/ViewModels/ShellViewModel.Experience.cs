@@ -123,6 +123,7 @@ public sealed partial class ShellViewModel
         yield return Command("File", "Put label on local history…", PutLocalHistoryLabelCommand, icon: "Tag", detail: "Name this moment, to see what changed since");
         yield return Command("File", "Close document", CloseActiveCommand, shortcut: "Ctrl+W");
         yield return Command("Edit", "Find in workspace…", FindInWorkspaceCommand, icon: "Search");
+        yield return Command("Edit", "Structural search and replace…", OpenStructuralSearchCommand, icon: "Braces", detail: "Find C# by its shape, such as $x$ == null, and rewrite every match");
         foreach (var entry in EditorEssentialCommands()) yield return entry;
         yield return Command("Edit", "Undo last workspace edit", UndoWorkspaceEditCommand);
         yield return Command("Code", "Go to definition", GoToDefinitionCommand, shortcut: "F12", icon: "Target");
