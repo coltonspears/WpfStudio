@@ -140,6 +140,30 @@ public sealed class FormatOnSaveShellTests
     }
 
     [Fact]
+    public async Task TheCharsetChangesOnlyWhenTheFileIsWrittenInIt()
+    {
+        await using var test = new ShellTestContext();
+        await test.CreateFileAsync(".editorconfig", "root = true\n[*.txt]\ncharset = latin1\n");
+        string path = await test.CreateFileAsync("Notes.txt", "a");
+        await test.Shell.OpenDocumentAsync(path);
+        var editor = test.Shell.ActiveDocument!;
+        string original = editor.State.Encoding.WebName;
+        Assert.NotEqual("iso-8859-1", original);
+        editor.State.Content = "b";
+        await File.WriteAllTextAsync(path, "changed outside");
+
+        // The user declines to overwrite the external change: nothing is written, and the encoding stays.
+        await test.Shell.SaveCommand.ExecuteAsync(null);
+        Assert.Equal("changed outside", await File.ReadAllTextAsync(path));
+        Assert.Equal(original, editor.State.Encoding.WebName);
+
+        test.Dialogs.Confirmations.Enqueue(true);
+        await test.Shell.SaveCommand.ExecuteAsync(null);
+        Assert.Equal("b", await File.ReadAllTextAsync(path));
+        Assert.Equal("iso-8859-1", editor.State.Encoding.WebName);
+    }
+
+    [Fact]
     public async Task GeneratedFilesAreSavedWithoutFormattingAndTheStatusSaysWhy()
     {
         await using var test = new ShellTestContext();
