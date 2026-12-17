@@ -31,19 +31,20 @@ public sealed partial class ResponseTestRowViewModel : ObservableObject
     /// <summary>The header names and JSON paths of the tab's last response, which the target box suggests.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(TargetSuggestions))] public partial ResponseTargets Targets { get; set; } = ResponseTargets.Empty;
     /// <summary>What the target box offers for the subject: the last response's headers or JSON paths; any other can be typed.</summary>
-    public IReadOnlyList<string> TargetSuggestions => KeepCurrent(Subject switch
+    public IReadOnlyList<string> TargetSuggestions => Subject switch
     {
-        TestSubject.Header => Targets.HeaderNames.Count > 0 ? Targets.HeaderNames : ResponseTargets.CommonHeaders,
-        TestSubject.JsonValue => Targets.JsonPaths,
+        TestSubject.Header => KeepCurrent(Targets.HeaderNames.Count > 0 ? Targets.HeaderNames : ResponseTargets.CommonHeaders, Target),
+        TestSubject.JsonValue => KeepCurrent(Targets.JsonPaths, Target),
         _ => [],
-    }, Target);
+    };
 
     /// <summary>
     /// <paramref name="suggestions"/> with <paramref name="current"/> first when it is not among them. An editable dropdown
-    /// whose chosen item leaves its list clears its text, and with it the test; a new response must not do that.
+    /// whose chosen item leaves its list clears its text, and with it the test; a new response must not do that, and neither
+    /// must one with nothing to suggest (a body that is not JSON), so the current value stays even in an otherwise empty list.
     /// </summary>
     internal static IReadOnlyList<string> KeepCurrent(IReadOnlyList<string> suggestions, string current) =>
-        suggestions.Count == 0 || current.Length == 0 || suggestions.Contains(current, StringComparer.Ordinal) ? suggestions : [current, .. suggestions];
+        current.Length == 0 || suggestions.Contains(current, StringComparer.Ordinal) ? suggestions : [current, .. suggestions];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(NeedsExpected), nameof(ExpectedSuggestions), nameof(ExpectedPlaceholder))] public partial TestOperator Operator { get; set; }
     [ObservableProperty] public partial string Expected { get; set; }
     /// <summary>How the last send went for this test: <see cref="CheckState"/>.</summary>
@@ -114,12 +115,12 @@ public sealed partial class ResponseCaptureRowViewModel : ObservableObject
     [ObservableProperty] public partial string Expression { get; set; }
     /// <summary>The header names and JSON paths of the tab's last response, which the expression box suggests.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ExpressionSuggestions))] public partial ResponseTargets Targets { get; set; } = ResponseTargets.Empty;
-    public IReadOnlyList<string> ExpressionSuggestions => ResponseTestRowViewModel.KeepCurrent(Source switch
+    public IReadOnlyList<string> ExpressionSuggestions => Source switch
     {
-        CaptureSource.Header => Targets.HeaderNames.Count > 0 ? Targets.HeaderNames : ResponseTargets.CommonHeaders,
-        CaptureSource.JsonValue => Targets.JsonPaths,
+        CaptureSource.Header => ResponseTestRowViewModel.KeepCurrent(Targets.HeaderNames.Count > 0 ? Targets.HeaderNames : ResponseTargets.CommonHeaders, Expression),
+        CaptureSource.JsonValue => ResponseTestRowViewModel.KeepCurrent(Targets.JsonPaths, Expression),
         _ => [],
-    }, Expression);
+    };
     [ObservableProperty] public partial bool Secret { get; set; }
     [ObservableProperty] public partial string State { get; set; } = CheckState.None;
     /// <summary>The value stored, masked for a secret, or why nothing was.</summary>

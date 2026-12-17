@@ -266,6 +266,10 @@ public sealed class ApiClientTests : IAsyncLifetime
         checks.ShowTargets(new WpfStudio.Api.Testing.ResponseTargets([], ["$.name"]));
         Assert.Equal(["$.id", "$.name"], row.TargetSuggestions);
         Assert.Equal("$.id", row.Target);
+        // So does a target when the response has nothing to suggest at all, as a body that is not JSON has not.
+        checks.ShowTargets(new WpfStudio.Api.Testing.ResponseTargets([], []));
+        Assert.Equal(["$.id"], row.TargetSuggestions);
+        Assert.Equal("$.id", row.Target);
         row.Subject = TestSubject.Status;
         Assert.Empty(row.TargetSuggestions);
         // Rows added later suggest the same.

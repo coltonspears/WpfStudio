@@ -34,9 +34,12 @@ public sealed partial class ShellViewModel
         var (encodingBefore, chosenBefore, hashBefore) = (state.Encoding, state.EncodingChosen, state.DiskHash);
         state.Encoding = choice.Encoding;
         state.EncodingChosen = true;
-        // The save keeps the encoding it was given when it does not write, so a save that did not happen is undone here.
-        var written = await SaveDocumentAsync(editor) || (state.DiskHash is not null && state.DiskHash != hashBefore);
-        if (!written) { state.Encoding = encodingBefore; state.EncodingChosen = chosenBefore; return; }
+        // The save keeps the encoding it was given when it does not write, so a save that did not happen is undone here: one
+        // that was declined, and one that threw (overwriting an outside change can still fail to write).
+        var written = false;
+        try { written = await SaveDocumentAsync(editor) || (state.DiskHash is not null && state.DiskHash != hashBefore); }
+        finally { if (!written) { state.Encoding = encodingBefore; state.EncodingChosen = chosenBefore; } }
+        if (!written) return;
         // A code page that cannot hold the text gives way to UTF-8 with BOM rather than write "?" for those characters.
         Status = TextEncodings.Same(state.Encoding, choice.Encoding) ? $"Saved {state.Name} as {choice.Label}"
             : $"{state.Name} has characters {choice.Label} cannot store, so it was saved as {TextEncodings.Label(state.Encoding)} instead.";
