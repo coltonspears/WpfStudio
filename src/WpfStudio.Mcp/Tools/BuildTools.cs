@@ -63,7 +63,7 @@ public sealed class BuildToolProvider(IBuildHost host, IStudioHost studio) : IMc
     public string Instructions =>
         """
         You edit files with your own tools; WpfStudio reads them from disk and analyses them as you go. The loop for a change:
-        1. editor_state first when the user is working in the IDE: a file listed there as dirty has edits that are not on disk yet. editor_read shows them. Only the user saves them, unless they turned on 'Agents may save open documents' (Settings > Agents (MCP)): then editor_save_all writes them, and build_run, tests_run and debug_start save first. Without it those refuse while a document has unsaved edits, and name them.
+        1. editor_state first when the user is working in the IDE: a file listed there as dirty has edits that are not on disk yet. editor_read shows them. Only the user saves them, unless they turned on 'Agents may save open documents' (Settings > Agents): then editor_save_all writes them, and build_run, tests_run and debug_start save first. Without it those refuse while a document has unsaved edits, and name them.
         2. After editing, problems_list (or code_diagnostics for one file) says whether the code compiles, without building. It is the fast check: use it after every edit.
         3. build_run builds for real, through the IDE, and returns the errors and warnings. tests_run then runs the tests; tests_results has the failures in full.
         4. For a failure you cannot explain from the code: debug_set_breakpoint, debug_start, then debug_state and debug_evaluate where it stops.

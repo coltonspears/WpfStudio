@@ -55,7 +55,7 @@ public sealed class EditorToolProvider(IEditorHost host, IStudioHost studio) : I
     public string Summary => "See which files are open, where the caret and selection are, read a document with its unsaved edits, and save all.";
     public string Instructions =>
         """
-        The user edits in the IDE while you edit files on disk. A document that editor_state lists as dirty holds text that is not on disk: read it with editor_read, not from the file, and do not overwrite that file while it is dirty, or the user is asked which version to keep. Saving is the user's: editor_save_all works only when they turned on 'Agents may save open documents' under Settings > Agents (MCP); otherwise ask them to save.
+        The user edits in the IDE while you edit files on disk. A document that editor_state lists as dirty holds text that is not on disk: read it with editor_read, not from the file, and do not overwrite that file while it is dirty, or the user is asked which version to keep. Saving is the user's: editor_save_all works only when they turned on 'Agents may save open documents' under Settings > Agents; otherwise ask them to save.
         A file you change on disk that is open without unsaved edits is reloaded by the IDE by itself.
         "This", "here" or "the selected code" in what the user says usually means the active document, its caret and its selection: editor_state has them.
         """;
@@ -124,7 +124,7 @@ internal sealed class EditorTools(IEditorHost host, IStudioHost studio, StudioMc
 
     [McpServerTool(Name = "editor_save_all", Title = "Save all open documents", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
     [McpToolAccess(McpAccess.Control)]
-    [Description("Saves every document that has unsaved edits in the IDE's editor, the same as the IDE's Save all, and returns which files were written. It works only when the user turned on 'Agents may save open documents' under Settings > Agents (MCP), because saving replaces what was on disk with text the user may not have meant to keep; otherwise it is refused and changes nothing. Use it before you edit files the user has changed in the editor, and before a build you run yourself outside the IDE, so that the disk has what the user sees. When a file also changed on disk, the IDE asks the user which version to keep and this call waits for the answer.")]
+    [Description("Saves every document that has unsaved edits in the IDE's editor, the same as the IDE's Save all, and returns which files were written. It works only when the user turned on 'Agents may save open documents' under Settings > Agents, because saving replaces what was on disk with text the user may not have meant to keep; otherwise it is refused and changes nothing. Use it before you edit files the user has changed in the editor, and before a build you run yourself outside the IDE, so that the disk has what the user sees. When a file also changed on disk, the IDE asks the user which version to keep and this call waits for the answer.")]
     public async Task<SaveAllResult> SaveAll(CancellationToken cancellationToken)
     {
         if (!options.AllowSaveDocuments) throw new McpException("Saving the user's open documents is not allowed, so nothing was saved. Ask the user to save the documents editor_state lists as dirty. " + DocumentSaving.Hint);

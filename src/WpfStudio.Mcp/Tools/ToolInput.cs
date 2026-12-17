@@ -14,7 +14,7 @@ public sealed record StudioProgress(string Message, int? Done = null, int? Total
 internal static class ToolInput
 {
     public const string NoWorkspace = "No solution or folder is open in WpfStudio. Ask the user to open one, then try again.";
-    public const string AllowBuildHint = "The user can allow building and testing in WpfStudio under Settings > Agents > Allow building and testing.";
+    public const string AllowBuildHint = "The user can allow building and testing in WpfStudio under Settings > Agents > Build and test.";
     private static readonly TimeSpan ProgressInterval = TimeSpan.FromSeconds(1);
 
     /// <summary>The folder relative paths are read against: the open folder, or the folder of the open solution or project.</summary>

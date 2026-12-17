@@ -6,11 +6,11 @@ namespace WpfStudio.Mcp.Tools;
 /// </summary>
 public static class DocumentSaving
 {
-    /// <summary>The setting's name as the Agents (MCP) page shows it.</summary>
+    /// <summary>The setting's name as the Settings > Agents page shows it.</summary>
     public const string Setting = "Agents may save open documents";
 
     /// <summary>What the user turns on to let tools save, in a sentence for the model to pass on.</summary>
-    public const string Hint = "The user can allow it with '" + Setting + "' under Settings > Agents (MCP).";
+    public const string Hint = "The user can allow it with '" + Setting + "' under Settings > Agents.";
 
     /// <summary>Refuses <paramref name="action"/> when saving is not allowed and documents hold unsaved edits.</summary>
     /// <exception cref="InvalidOperationException">With a sentence that lists the unsaved documents and names the setting.</exception>
