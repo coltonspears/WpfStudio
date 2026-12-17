@@ -94,7 +94,7 @@ public static class XamlRefactoringKinds
 public sealed record DocumentPositionRequest(string Path, int Position, long Version);
 public sealed record DocumentRequest(string Path, long Version);
 public sealed record WorkspaceDiagnostic(string Id, string Message, string Severity, string? Path, int Line, int Column, int Start, int Length,
-    string? ProjectPath = null, string? ProjectName = null);
+    string? ProjectPath = null, string? ProjectName = null, string? HelpLink = null);
 /// <summary>
 /// The compiler errors of every project an edit can have broken, whether or not the files they are in are open. <paramref name="Total"/>
 /// is how many there are when <paramref name="Errors"/> was cut short, and <paramref name="PendingProjects"/> how many projects are still to be checked.
@@ -269,6 +269,8 @@ public interface IWorkspaceRpc
     Task<CodeActionsResult> GetCodeActionsAsync(CodeActionsRequest request, CancellationToken cancellationToken);
     /// <summary>Computes, but does not apply, the edits of an action returned by <see cref="GetCodeActionsAsync"/>.</summary>
     Task<WorkspaceEditResult> ApplyCodeActionAsync(ApplyCodeActionRequest request, CancellationToken cancellationToken);
+    /// <summary>Computes, but does not apply, the edits that suppress one C# problem in source or in the project's suppression file.</summary>
+    Task<WorkspaceEditResult> SuppressDiagnosticAsync(SuppressDiagnosticRequest request, CancellationToken cancellationToken);
 }
 
 public enum BuildOperation { Restore, Build, Rebuild, Clean, Run, Test }
