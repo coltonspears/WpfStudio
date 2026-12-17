@@ -227,7 +227,7 @@ public sealed class HttpFileTests
         Assert.Contains("# Captures petId from json value $.id in WpfStudio.", text, StringComparison.Ordinal);
 
         var (back, _) = HttpFile.Import(text, "shop.http");
-        Assert.Equal(["Findpet", "Create", "Query"], back.Requests.Select(request => request.Name));
+        Assert.Equal(["Find pet", "Create", "Query"], back.Requests.Select(request => request.Name));
         Assert.Equal("{\n  \"name\": \"Rex\"\n}\n ### not a separator", back.Requests[1].Body);
         Assert.Equal(BodyMode.GraphQL, back.Requests[2].BodyMode);
         Assert.Equal("""{"a":1}""", back.Requests[2].GraphQLVariables);

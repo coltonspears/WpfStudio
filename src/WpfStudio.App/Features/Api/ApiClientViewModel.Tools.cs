@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.Api.Export;
 using WpfStudio.Api.Import;
@@ -6,6 +7,7 @@ using WpfStudio.Api.Models;
 using WpfStudio.Api.Storage;
 using WpfStudio.Api.Requests;
 using WpfStudio.Api.Testing;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.App.Features.Api;
 
@@ -57,12 +59,12 @@ public sealed partial class ApiClientViewModel
     // ------------------------------------------------------------------ export
 
     [RelayCommand]
-    private Task ExportHttpFileAsync(ApiTreeNode? node) => ExportAsAsync(node, "an .http file", "HTTP request file (*.http)|*.http", ".http", HttpFile.Export);
+    private Task ExportHttpFileAsync(ApiTreeNode? node) => ExportAsAsync(node, "an .http file", "HTTP request file (*.http)|*.http", ".http", HttpFile.Export, ExportNotes.Http);
 
     [RelayCommand]
-    private Task ExportPostmanAsync(ApiTreeNode? node) => ExportAsAsync(node, "a Postman collection", "Postman collection v2.1 (*.json)|*.json", ".postman_collection.json", PostmanExporter.Export);
+    private Task ExportPostmanAsync(ApiTreeNode? node) => ExportAsAsync(node, "a Postman collection", "Postman collection v2.1 (*.json)|*.json", ".postman_collection.json", PostmanExporter.Export, ExportNotes.Postman);
 
-    private async Task ExportAsAsync(ApiTreeNode? node, string what, string filter, string extension, Func<ApiCollection, ApiFolder?, string> export)
+    private async Task ExportAsAsync(ApiTreeNode? node, string what, string filter, string extension, Func<ApiCollection, ApiFolder?, string> export, Func<ApiCollection, ApiFolder?, IReadOnlyList<string>> leftOut)
     {
         node ??= SelectedNode;
         if (node is null) return;
@@ -72,8 +74,9 @@ public sealed partial class ApiClientViewModel
         if (path is null) return;
         try
         {
-            await File.WriteAllTextAsync(path, export(node.Collection, folder), _lifetime.Token);
-            Status = $"Exported {name} as {what}. Secret variables and typed-in credentials were left out.";
+            // Written whole or not at all: a failed export leaves the file that was there as it was.
+            await AtomicFile.WriteAsync(path, Encoding.UTF8.GetBytes(export(node.Collection, folder)), _lifetime.Token);
+            Status = ExportNotes.Status(name, what, leftOut(node.Collection, folder));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { Status = "The export could not be written: " + exception.Message; }
         catch (OperationCanceledException) { }
@@ -162,7 +165,7 @@ public sealed partial class ApiClientViewModel
         if (path is null) return;
         try
         {
-            await File.WriteAllTextAsync(path, junit ? RunReportExporter.ToJUnitXml(report) : RunReportExporter.ToJson(report), _lifetime.Token);
+            await AtomicFile.WriteAsync(path, Encoding.UTF8.GetBytes(junit ? RunReportExporter.ToJUnitXml(report) : RunReportExporter.ToJson(report)), _lifetime.Token);
             Status = "Saved the results to " + path;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { Status = "The results could not be saved: " + exception.Message; }

@@ -1,9 +1,11 @@
 using System.IO;
 using CommunityToolkit.Mvvm.Input;
+using WpfStudio.Api.Export;
 using WpfStudio.Api.Import;
 using WpfStudio.Api.Models;
 using WpfStudio.Api.Storage;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.App.Features.Api;
 
@@ -291,8 +293,13 @@ public sealed partial class ApiClientViewModel
         var path = await _files.SaveFileAsync("Export the collection", "WpfStudio collection (*.json)|*.json", SafeFileName(collection.Name) + ".api.json");
         if (path is null) return;
         var specification = collection.HasSpecification ? await _store.LoadSpecificationAsync(collection.Id, _lifetime.Token) : null;
-        await File.WriteAllTextAsync(path, ApiImporter.Export(collection, specification), _lifetime.Token);
-        Status = $"Exported {collection.Name}. Secret variables and typed-in credentials were left out.";
+        try
+        {
+            await AtomicFile.WriteAsync(path, System.Text.Encoding.UTF8.GetBytes(ApiImporter.Export(collection, specification)), _lifetime.Token);
+            Status = $"Exported {collection.Name}. " + ExportNotes.AsWritten;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { Status = "The export could not be written: " + exception.Message; }
+        catch (OperationCanceledException) { }
     }
 
     private static string SafeFileName(string name) => string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));

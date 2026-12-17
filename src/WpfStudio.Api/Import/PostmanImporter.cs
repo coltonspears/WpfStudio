@@ -29,7 +29,7 @@ public static class PostmanImporter
             Auth = Auth(document.Object("auth"), inheritByDefault: false),
         };
         foreach (var variable in (document.Array("variable") ?? []).OfType<JsonObject>())
-            collection.Variables.Add(new KeyValue(variable.Text("key") ?? variable.Text("id") ?? "", variable["value"].AsParameterText(), !variable.Flag("disabled")) { Secret = variable.Text("type") == "secret" });
+            collection.Variables.Add(new KeyValue(variable.Text("key") ?? variable.Text("id") ?? "", variable["value"].AsParameterText(), !variable.Flag("disabled")) { Secret = variable.Text("type") == "secret", Description = Description(variable["description"]) });
         var scripts = new ScriptCount();
         Items(document.Array("item"), collection.Folders, collection.Requests, scripts);
         // Scripts on the collection or a folder run for every request in it; they are not carried over.
