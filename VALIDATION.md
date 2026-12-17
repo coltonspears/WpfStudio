@@ -951,6 +951,17 @@ A `.resx` opens as a table of its names, neutral text, one column per culture fi
 
 Not validated, and to be checked on Windows before this is relied on: the table as drawn and edited (cell editing, the larger box, Alt+Enter, the missing-translation colour, both themes, scrolling a large file), the culture list, culture files opening as background tabs, the regenerated class on a real project build, the C# rename offered after renaming a resource, Ctrl+. in C#, the XAML path end to end, and the Shell suite.
 
+## GraphQL in the API client (2026-12-17)
+
+Checked in a Linux container with the .NET SDK 10.0.405 and `EnableWindowsTargeting`; WPF did not run, so no window of this feature has been seen.
+
+- `WpfStudio.Api`, `WpfStudio.App` and `WpfStudio.Shell.Tests` build with 0 warnings and 0 errors.
+- 64 new tests in `WpfStudio.Api.Tests` pass (`GraphQLParsingTests`, `GraphQLEditingTests`, `GraphQLBuildingTests`): the lexer (block strings, escapes, comments, bad characters), the tolerant parser on broken input and on every prefix of a document, the standard introspection query against the schema, SDL with descriptions, interfaces, unions, enums, inputs, directives and `extend`, introspection JSON in its three shapes, the messages for a server that wants credentials, answers with HTML or turns introspection off, the schema cache per endpoint (no user name or query string on disk, a damaged file ignored), completion at many caret positions (fields, aliases, arguments, enum values, input fields, variables, fragments, types after `on`, directives, nothing inside strings or comments), validation with positions and "Did you mean", building and removing fields with required arguments as typed variables, placeholder variables, CRLF kept, Prettify (comments kept, idempotent), and `operationName` in the POST body and the GET address against a test server and in the request snapshot. All 317 tests in `WpfStudio.Api.Tests` pass, including the two existing GraphQL body tests.
+- Compiled, not run: the seven Shell tests in `GraphQLApiClientTests` (fetching the schema with the request's headers and finding it again in a new session without them on disk, a server with introspection turned off, checks and completion, ticking fields into the query and its variables, the operation sent as `operationName` and kept across a restart, the subscription note and Prettify, the explorer's search and details).
+- Read, not run: every binding path, command, converter, style, icon and resource key in `GraphQLBodyView.xaml`, checked against the view models, `ApiStyles.xaml` and the theme.
+
+Not validated: any of the new UI on screen, including the completion popup, the squiggles and their tooltips, the operation list, the explorer's tree and its virtualization; real GraphQL servers (GitHub, Shopify, Hasura, Apollo) and their introspection answers; a schema of thousands of types in the explorer and in completion; loading a schema file through the Windows file dialog, which the Shell tests cannot drive.
+
 ## API client, network proxy and C# model generation (2026-11-17)
 
 **Tools > API client** sends HTTP requests Postman-style, keeps them in collections with environments and history, imports OpenAPI 3.0/3.1 and Swagger 2.0 (JSON or YAML) and Postman collections, and generates C# models for System.Text.Json or Newtonsoft.Json with quicktype's options. **Settings > Network** sets the proxy for the API client, ColtonGPT and runtime downloads; a collection or request can choose another.

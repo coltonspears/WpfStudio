@@ -91,6 +91,8 @@ public sealed class ApiRequest
     public string Body { get; set; } = "";
     /// <summary>The variables of a GraphQL body, as a JSON object; empty for none.</summary>
     public string GraphQLVariables { get; set; } = "";
+    /// <summary>Which operation of a GraphQL document with several is sent, as <c>operationName</c>; null to send none.</summary>
+    public string? GraphQLOperation { get; set; }
     public List<KeyValue> Form { get; set; } = [];
     public string BodyFilePath { get; set; } = "";
     public ApiAuth Auth { get; set; } = new();

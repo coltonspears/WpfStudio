@@ -109,6 +109,7 @@ public sealed partial class ApiRequestTabViewModel : ObservableObject
             CollectionId = collectionId; SavedRequestId = savedRequestId;
             Name = request.Name; Method = request.Method; Body = request.Body; BodyMode = request.BodyMode; BodyFilePath = request.BodyFilePath; Description = request.Description;
             GraphQLVariables = request.GraphQLVariables;
+            GraphQLOperation = request.GraphQLOperation;
             Checks.Load(request.Tests, request.Captures);
             TimeoutSeconds = request.Settings.TimeoutSeconds; FollowRedirects = request.Settings.FollowRedirects; VerifyCertificates = request.Settings.VerifyCertificates; UseCookies = request.Settings.UseCookies;
             RequestSchema = request.RequestSchema; ResponseSchema = request.ResponseSchema;
@@ -140,6 +141,7 @@ public sealed partial class ApiRequestTabViewModel : ObservableObject
         Form = Form.ToModels(),
         BodyFilePath = BodyFilePath,
         GraphQLVariables = GraphQLVariables,
+        GraphQLOperation = GraphQLOperation,
         Auth = Auth.ToModel(),
         Proxy = Proxy.ToModel(),
         Settings = new RequestSettings { TimeoutSeconds = Math.Max(0, TimeoutSeconds), FollowRedirects = FollowRedirects, VerifyCertificates = VerifyCertificates, UseCookies = UseCookies },

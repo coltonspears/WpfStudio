@@ -252,6 +252,13 @@ public static class ReleaseNoteCatalog
             "The coverage view shows line and branch coverage by assembly, namespace, type and method, how much of what you changed since the last commit is covered, and which files were edited since the run. Export it as Cobertura XML or an HTML page.",
             "Projects that reference coverlet.collector are measured with coverlet, the others with the Microsoft collector of Microsoft.NET.Test.Sdk 17.3 or later. The last result comes back when the solution opens again.",
         ]),
+        new("Unreleased", "GraphQL in the API client",
+        [
+            "Fetch schema sends the introspection query with the request's address, headers, sign-in and environment, and keeps the schema for that endpoint until you refresh it. When a server turns introspection off, load its schema from a .graphql or introspection .json file instead.",
+            "The GraphQL query completes fields, arguments, enum values, variables, fragments and types, and underlines unknown names, missing required arguments, wrong values and undeclared or unused variables. Prettify lays it out.",
+            "The schema explorer lists types and fields with their descriptions and searches them. Ticking a field adds it to the query, and its required arguments become typed variables with placeholders.",
+            "A document with several operations sends the chosen one as operationName. With GET, the query and variables go in the address. Subscriptions are not sent, and the editor says so.",
+        ]),
         new("Unreleased", "API client and C# model generation",
         [
             "Tools > API client sends HTTP requests: an address bar kept in step with the Params table, headers, JSON, text, XML, form and file bodies, bearer, basic and API-key sign-in, and a response viewer with timing, headers, cookies and Copy as curl.",
