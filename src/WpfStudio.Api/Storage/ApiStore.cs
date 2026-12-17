@@ -91,8 +91,77 @@ public sealed class ApiStore(string directory, ISecretProtector protector)
         return result.OrderBy(collection => collection.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
-    public Task SaveCollectionAsync(ApiCollection collection, CancellationToken cancellationToken = default) =>
+    // Saves and updates of collections and environments take turns, so an update never reads a file a save is replacing.
+    private readonly SemaphoreSlim _writes = new(1, 1);
+
+    public async Task SaveCollectionAsync(ApiCollection collection, CancellationToken cancellationToken = default)
+    {
+        await _writes.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try { await WriteCollectionAsync(collection, cancellationToken).ConfigureAwait(false); }
+        finally { _writes.Release(); }
+    }
+
+    private Task WriteCollectionAsync(ApiCollection collection, CancellationToken cancellationToken) =>
         AtomicFile.WriteAsync(CollectionPath(collection.Id), JsonSerializer.SerializeToUtf8Bytes(Conceal(collection), ApiJson.Options), cancellationToken);
+
+    /// <summary>
+    /// Applies one change, such as a captured value or a renewed token, to the collection as it is on disk now, and saves
+    /// it when <paramref name="change"/> says it changed something. Another WpfStudio window may have saved the
+    /// collection since it was loaded here; writing a whole copy from memory would undo that. False, with nothing
+    /// written, when the collection is no longer on disk or cannot be read.
+    /// </summary>
+    public async Task<bool> UpdateCollectionAsync(string id, Func<ApiCollection, bool> change, CancellationToken cancellationToken = default)
+    {
+        await _writes.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var path = CollectionPath(id);
+            if (!File.Exists(path)) return false;
+            ApiCollection? current;
+            try
+            {
+                await using var stream = File.OpenRead(path);
+                current = await JsonSerializer.DeserializeAsync<ApiCollection>(stream, ApiJson.Options, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException) { return false; }
+            if (current is null) return false;
+            current.Id = id;
+            current.HasSpecification = File.Exists(SpecificationPath(id));
+            if (change(Reveal(current))) await WriteCollectionAsync(current, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        finally { _writes.Release(); }
+    }
+
+    /// <summary>
+    /// Applies one change to the environments as they are on disk now, as <see cref="UpdateCollectionAsync"/> does for a
+    /// collection. False, with nothing written, when the file cannot be read.
+    /// </summary>
+    public async Task<bool> UpdateEnvironmentsAsync(Func<EnvironmentFile, bool> change, CancellationToken cancellationToken = default)
+    {
+        const string name = "environments.json";
+        await _writes.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var path = Path.Combine(Directory, name);
+            if (_keepUnsaved.Contains(name)) return false;
+            EnvironmentFile? file = new();
+            if (File.Exists(path))
+            {
+                try
+                {
+                    await using var stream = File.OpenRead(path);
+                    file = await JsonSerializer.DeserializeAsync<EnvironmentFile>(stream, ApiJson.Options, cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException) { return false; }
+                if (file is null) return false;
+            }
+            foreach (var environment in file.Environments) RevealVariables(environment.Variables);
+            if (change(file)) await WriteEnvironmentsAsync(file, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        finally { _writes.Release(); }
+    }
 
     public Task DeleteCollectionAsync(string id) => Task.Run(() =>
     {
@@ -115,7 +184,14 @@ public sealed class ApiStore(string directory, ISecretProtector protector)
         return file;
     }
 
-    public Task SaveEnvironmentsAsync(EnvironmentFile file, CancellationToken cancellationToken = default)
+    public async Task SaveEnvironmentsAsync(EnvironmentFile file, CancellationToken cancellationToken = default)
+    {
+        await _writes.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try { await WriteEnvironmentsAsync(file, cancellationToken).ConfigureAwait(false); }
+        finally { _writes.Release(); }
+    }
+
+    private Task WriteEnvironmentsAsync(EnvironmentFile file, CancellationToken cancellationToken)
     {
         var copy = ApiJson.Clone(file);
         foreach (var environment in copy.Environments) ConcealVariables(environment.Variables);

@@ -77,6 +77,96 @@ public sealed class StoreSafetyTests : IDisposable
         Assert.True((bool?)savedSession["tabs"]![0]!["pinned"]);
     }
 
+    [Fact]
+    public async Task ASendOrRunWritesOnlyItsValueIntoTheCollectionAsItIsOnDiskNow()
+    {
+        var store = new ApiStore(_directory, PlainSecretProtector.Instance);
+        var collection = new ApiCollection
+        {
+            Name = "Shop",
+            Variables = [new KeyValue("orderId", "1")],
+            Auth = new ApiAuth { OAuth = new OAuthSettings { Token = new OAuthToken { AccessToken = "old" } } },
+            Requests = [new ApiRequest { Name = "List", Auth = new ApiAuth { OAuth = new OAuthSettings() } }],
+        };
+        await store.SaveCollectionAsync(collection);
+        var requestId = collection.Requests[0].Id;
+        // Another WpfStudio window adds a request and a variable after this one loaded the collection.
+        var other = Assert.Single(await new ApiStore(_directory, PlainSecretProtector.Instance).LoadCollectionsAsync());
+        other.Requests.Add(new ApiRequest { Name = "Added elsewhere" });
+        other.Variables.Add(new KeyValue("region", "eu"));
+        await store.SaveCollectionAsync(other);
+
+        var token = new OAuthToken { AccessToken = "new" };
+        Assert.True(await store.UpdateCollectionAsync(collection.Id, saved =>
+            StoreMerge.SetVariables(saved.Variables, [new KeyValue("orderId", "42")]) | StoreMerge.SetCollectionToken(saved, token) | StoreMerge.SetRequestToken(saved, requestId, token)));
+
+        var result = Assert.Single(await store.LoadCollectionsAsync());
+        Assert.Equal(["List", "Added elsewhere"], result.Requests.Select(request => request.Name));
+        Assert.Equal("42", result.Variables.Single(variable => variable.Key == "orderId").Value);
+        Assert.Equal("eu", result.Variables.Single(variable => variable.Key == "region").Value);
+        Assert.Equal("new", result.Auth.OAuth!.Token!.AccessToken);
+        Assert.Equal("new", result.Requests[0].Auth.OAuth!.Token!.AccessToken);
+    }
+
+    [Fact]
+    public async Task ASendWritesOnlyItsValueIntoTheEnvironmentsAsTheyAreOnDiskNow()
+    {
+        var store = new ApiStore(_directory, PlainSecretProtector.Instance);
+        var dev = new ApiEnvironment { Name = "Dev", Variables = [new KeyValue("token", "a")] };
+        await store.SaveEnvironmentsAsync(new EnvironmentFile { Environments = [dev], ActiveEnvironmentId = dev.Id });
+        var other = await new ApiStore(_directory, PlainSecretProtector.Instance).LoadEnvironmentsAsync();
+        other.Environments.Add(new ApiEnvironment { Name = "Staging" });
+        other.Environments[0].Variables.Add(new KeyValue("host", "dev.example.com"));
+        await store.SaveEnvironmentsAsync(other);
+
+        Assert.True(await store.UpdateEnvironmentsAsync(file => StoreMerge.SetVariables(file.Environments.Single(environment => environment.Id == dev.Id).Variables, [new KeyValue("token", "b")])));
+
+        var result = await store.LoadEnvironmentsAsync();
+        Assert.Equal(["Dev", "Staging"], result.Environments.Select(environment => environment.Name));
+        Assert.Equal("b", result.Environments[0].Variables.Single(variable => variable.Key == "token").Value);
+        Assert.Equal("dev.example.com", result.Environments[0].Variables.Single(variable => variable.Key == "host").Value);
+        Assert.Equal(dev.Id, result.ActiveEnvironmentId);
+    }
+
+    [Fact]
+    public async Task ADeletedOrUnreadableCollectionIsNeverWrittenBack()
+    {
+        var store = new ApiStore(_directory, PlainSecretProtector.Instance);
+        var deleted = new ApiCollection { Name = "Deleted" };
+        var broken = new ApiCollection { Name = "Broken" };
+        await store.SaveCollectionAsync(deleted);
+        await store.SaveCollectionAsync(broken);
+        await store.DeleteCollectionAsync(deleted.Id);
+        var brokenPath = Assert.Single(Directory.GetFiles(Path.Combine(_directory, "collections"), "*.json"));
+        await File.WriteAllTextAsync(brokenPath, "{ not json");
+
+        Assert.False(await store.UpdateCollectionAsync(deleted.Id, saved => StoreMerge.SetVariables(saved.Variables, [new KeyValue("a", "1")])));
+        Assert.False(await store.UpdateCollectionAsync(broken.Id, saved => StoreMerge.SetVariables(saved.Variables, [new KeyValue("a", "1")])));
+
+        Assert.Equal([brokenPath], Directory.GetFiles(Path.Combine(_directory, "collections"), "*.json"));
+        Assert.Equal("{ not json", await File.ReadAllTextAsync(brokenPath));
+    }
+
+    [Fact]
+    public void AnEditorOpenDuringASendKeepsTheValueAndTokenTheSendStored()
+    {
+        List<KeyValue> opened = [new("orderId", "1"), new("host", "a")];
+        // While the editor was open a send captured orderId and a new variable, and renewed the token.
+        List<KeyValue> current = [new("orderId", "42"), new("host", "a"), new("cursor", "c9")];
+        // The user changed host in the editor and left orderId alone.
+        List<KeyValue> edited = [new("orderId", "1"), new("host", "b")];
+
+        var saved = StoreMerge.KeepNewerValues(opened, current, edited);
+
+        Assert.Equal(["orderId=42", "host=b", "cursor=c9"], saved.Select(variable => variable.Key + "=" + variable.Value));
+        var before = new OAuthToken { AccessToken = "old" };
+        var renewed = new OAuthToken { AccessToken = "renewed" };
+        Assert.Same(renewed, StoreMerge.KeepNewerToken(before, renewed, ApiJson.Clone(before)));
+        var signedInInEditor = new OAuthToken { AccessToken = "mine" };
+        Assert.Same(signedInInEditor, StoreMerge.KeepNewerToken(before, renewed, signedInInEditor));
+        Assert.Null(StoreMerge.KeepNewerToken(before, before, null));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using WpfStudio.Api.Export;
 using WpfStudio.Api.Import;
 using WpfStudio.Api.Models;
+using WpfStudio.Api.Storage;
 using WpfStudio.Api.Requests;
 using WpfStudio.Api.Testing;
 
@@ -130,26 +131,25 @@ public sealed partial class ApiClientViewModel
         catch (ArgumentException exception) { Status = "The run could not start: " + exception.Message; return null; }
         if (_lifetime.IsCancellationRequested) return report;
         // What the run captured and the collection token it renewed are kept, as they are after a single send.
-        if (report.CapturedVariables.Count > 0)
+        // Only these values are written, into the files as they are now: another window may have saved them since.
+        var captured = report.CapturedVariables;
+        if (captured.Count > 0 && environment is not null)
         {
-            var target = environment?.Variables ?? collection.Variables;
-            foreach (var captured in report.CapturedVariables)
-            {
-                var existing = target.FirstOrDefault(variable => variable.Key.Trim() == captured.Key.Trim());
-                if (existing is null) target.Add(captured);
-                else { existing.Value = captured.Value; existing.Enabled = true; existing.Secret |= captured.Secret; }
-            }
-            if (environment is not null) await SaveQuietlyAsync(SaveEnvironmentsAsync, "Environments");
+            StoreMerge.SetVariables(environment.Variables, captured);
+            await UpdateEnvironmentAsync(environment, variables => StoreMerge.SetVariables(variables, captured));
         }
-        if (report.CollectionToken is { } token && collection.Auth.OAuth is { } settings) settings.Token = token;
-        // Requests with their own OAuth sign-in keep their new tokens too: with rotating refresh tokens the old one is spent.
+        bool Apply(ApiCollection target)
+        {
+            var changed = environment is null && StoreMerge.SetVariables(target.Variables, captured);
+            if (report.CollectionToken is { } token) changed |= StoreMerge.SetCollectionToken(target, token);
+            // Requests with their own OAuth sign-in keep their new tokens too: with rotating refresh tokens the old one is spent.
+            foreach (var (id, renewed) in report.RequestTokens) changed |= StoreMerge.SetRequestToken(target, id, renewed);
+            return changed;
+        }
+        if (Apply(collection)) await UpdateCollectionAsync(collection, Apply);
         foreach (var (id, renewed) in report.RequestTokens)
-        {
-            if (collection.AllRequests().FirstOrDefault(entry => entry.Request.Id == id).Request is { Auth.OAuth: { } own }) own.Token = ApiJson.Clone(renewed);
             foreach (var tab in Tabs.Where(tab => tab.CollectionId == collection.Id && tab.SavedRequestId == id)) tab.Auth.TokenRenewed(ApiJson.Clone(renewed));
-        }
         if (report.RequestTokens.Count > 0) ScheduleSessionSave();
-        if (report.CollectionToken is not null || report.RequestTokens.Count > 0 || environment is null && report.CapturedVariables.Count > 0) await SaveCollectionAsync(collection);
         foreach (var tab in Tabs) tab.PreviewVariables();
         Status = report.Summary;
         return report;
