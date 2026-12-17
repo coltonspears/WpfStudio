@@ -109,6 +109,10 @@
           <MenuItem Header="Save all" Command="{Binding SaveAllCommand}" InputGestureText="Ctrl+Shift+S" />
           <MenuItem Header="Reload from disk" Command="{Binding ReloadDocumentCommand}" />
           <Separator />
+          <MenuItem Header="Local history…" c:Ui.Icon="Clock" Command="{Binding LocalHistoryForFileCommand}" InputGestureText="Alt+Shift+H" />
+          <MenuItem Header="Local history of the workspace…" Command="{Binding LocalHistoryForWorkspaceCommand}" />
+          <MenuItem Header="Put label on local history…" c:Ui.Icon="Tag" Command="{Binding PutLocalHistoryLabelCommand}" />
+          <Separator />
           <MenuItem Header="Close document" Command="{Binding CloseActiveCommand}" InputGestureText="Ctrl+W" />
           <MenuItem Header="Close solution" c:Ui.Icon="Close" Command="{Binding CloseSolutionCommand}" IsEnabled="{Binding HasWorkspace}" />
           <Separator />

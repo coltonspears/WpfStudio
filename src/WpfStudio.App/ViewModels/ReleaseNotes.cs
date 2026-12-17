@@ -56,6 +56,13 @@ public static class ReleaseNoteCatalog
             "Settings > Agents (MCP) lets a coding agent such as Claude Code use these tools through the Model Context Protocol: record and read traces, snapshot the managed heap, find declarations and show you a file or a trace. It is off by default, listens on this computer only and requires a token.",
             "WpfStudio now also needs the ASP.NET Core 10 runtime, which the .NET 10 SDK installs.",
         ]),
+        new("Unreleased", "Local history",
+        [
+            "WpfStudio keeps a version of the workspace's files each time you open, save or reload them, before a refactoring or another program changes them, and when unsaved edits are discarded, so what Git never saw can still be brought back.",
+            "File > Local history… (Alt+Shift+H) shows a file's versions by day and compares the selected one with the current text or the version before. Restoring puts it in the editor as one change that Ctrl+Z undoes, and nothing is saved until you save.",
+            "The workspace history lists recent versions of every file, deleted files included, and what changed since a label you put on it.",
+            "History stays on this computer in WpfStudio's data folder, never in the repository, for 30 days unless you choose otherwise. Files that usually hold secrets, build output and binary files are not kept.",
+        ]),
         new("Unreleased", "Check for updates",
         [
             "Help > Check for updates asks GitHub for the newest WpfStudio release and shows its notes. Nothing is sent until you ask.",

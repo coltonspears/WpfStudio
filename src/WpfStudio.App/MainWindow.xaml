@@ -11,6 +11,7 @@
         xmlns:sql="clr-namespace:WpfStudio.Database.Views;assembly=WpfStudio.Database"
         xmlns:shell="clr-namespace:WpfStudio.App.Views.Shell"
         xmlns:debugging="clr-namespace:WpfStudio.App.Features.Debugging"
+        xmlns:history="clr-namespace:WpfStudio.App.Features.History"
         Title="{Binding WindowTitle}" Icon="/WpfStudio;component/Resources/WpfStudio.ico"
         Width="1480" Height="940" MinWidth="1000" MinHeight="680" WindowStartupLocation="CenterScreen"
         b:Interaction.CloseGuard="{Binding}">
@@ -48,6 +49,7 @@
     <KeyBinding Key="E" Modifiers="Control" Command="{Binding ShowRecentFilesCommand}" />
     <KeyBinding Key="Oem5" Modifiers="Alt" Command="{Binding ShowFileStructureCommand}" />
     <KeyBinding Key="Back" Modifiers="Control+Shift" Command="{Binding LastEditCommand}" />
+    <KeyBinding Key="H" Modifiers="Alt+Shift" Command="{Binding LocalHistoryForFileCommand}" />
     <KeyBinding Key="PageDown" Modifiers="Alt" Command="{Binding NextIssueCommand}" />
     <KeyBinding Key="PageUp" Modifiers="Alt" Command="{Binding PreviousIssueCommand}" />
     <KeyBinding Key="OemPlus" Modifiers="Alt+Shift" Command="{Binding ExtendSelectionCommand}" />
@@ -148,6 +150,8 @@
     <debugging:BreakpointSettingsOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding Breakpoints.Settings}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
 
     <shell:ChangeReviewOverlay Grid.RowSpan="4" Panel.ZIndex="40" Visibility="{Binding IsPreviewOpen, Converter={StaticResource BooleanToVisibility}}" />
+
+    <history:LocalHistoryOverlay Grid.RowSpan="4" Panel.ZIndex="38" DataContext="{Binding History}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
 
     <shell:AboutOverlay Grid.RowSpan="4" Panel.ZIndex="55" Visibility="{Binding IsAboutOpen, Converter={StaticResource BooleanToVisibility}}" />
 

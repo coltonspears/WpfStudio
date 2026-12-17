@@ -23,7 +23,8 @@ public sealed partial class DocumentState : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDirty), nameof(Title))] public partial string? DiskHash { get; private set; }
     public long Version { get; private set; }
     public bool IsDirty => DiskHash == null || Content != SavedText;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDirty), nameof(Title))] private partial string SavedText { get; set; } = "";
+    /// <summary>The text last loaded from or written to disk, as far as the editor knows.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDirty), nameof(Title))] public partial string SavedText { get; private set; } = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDirty), nameof(Title))] public partial string Content { get; set; } = "";
     [ObservableProperty] public partial int CaretOffset { get; set; }
     [ObservableProperty] public partial int CaretLine { get; set; } = 1;
