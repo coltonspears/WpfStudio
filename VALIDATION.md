@@ -926,6 +926,31 @@ Through the shipped C#, on 26 stops in freshly written code: 3.0.0 offered 7 and
 
 Not checked: use by a person at a keyboard, and whether the two newly seen Shell timeouts also occur on an untouched `main`.
 
+## Pick up where you left off: reopening tabs per solution and Git branch (2026-12-17)
+
+Written and checked in a Linux container with .NET SDK 10.0.405, building with `EnableWindowsTargeting`. No WPF code ran: no tab was reopened in a real window, no branch was switched under a running WpfStudio, and the settings page was never shown.
+
+| Suite | Result |
+| --- | --- |
+| Core, `SessionRestoreTests` | 25 passed, natively |
+| Shell, `SessionRestoreShellTests` (8 tests) | Compiles; not run, because Shell tests need Windows |
+| App | Compiles with 0 warnings and 0 errors; not run |
+
+What the native tests cover: sessions kept per workspace and branch and read back as written (a branch name's case counts, a workspace path's does not), the latest of overlapping saves winning with no temporary file left, an unreadable file read as no session, forgetting a workspace's sessions on every branch and no other's, pruning after 90 days with the clock passed in, keeping at most 40 tabs (the active, pinned and most recently used, in order), skipping missing files and falling back to the most recent tab when the active one is gone, a saved line and column clamped into changed text with Windows line endings, the status and branch messages, which command lines keep the tabs closed, the branch read from `HEAD` (a detached HEAD has none) including a worktree's `.git` file, and the settings defaults. Three of them were seen failing with the trimming and the line-ending handling taken out; taking out the stale-save check did not make the overlapping-saves test fail, so that check is covered by reading only.
+
+What the Shell tests cover, once Windows CI runs them: tabs come back in order with the active one in front and its caret placed; a missing file is skipped and counted; with the setting off nothing comes back until Reopen last session's tabs; a branch switch offers the other branch's tabs and Reopen brings them back; Keep current tabs leaves the tabs; no question while a tab has unsaved changes; reopening never closes a tab with unsaved changes; and Forget leaves nothing to reopen. They set the workspace directly and call the branch check instead of waiting for the file watcher.
+
+Checked by reading: the new settings view uses only `Card`, `SectionLabel`, `Caption` and the `CheckBox` default style from `StudioTheme.xaml`, and the `BorderBrush` brush, as `FormattingSettingsView` does; its bindings (`Session.ReopenTabsOnOpen`, `Session.KeepTabsPerBranch`) are public read-write properties of the shell's `Session`; the Window menu item binds `Session.ReopenLastSessionCommand`; the palette icons `Restart`, `Trash` and `Git` exist; no shortcut was added.
+
+Not validated, to do on Windows:
+
+- Opening a solution: that the tab in front appears first with focus, that the dock shows the tabs in their saved order, that the others arrive without stealing focus or the caret while you type, and that the scroll position comes back.
+- Start-up with the last solution: that the session runs after the layout is restored and sets the carets, pins and tab in front of the files the shell reopened.
+- Closing a solution and closing WpfStudio: that the tabs and carets as they were are what comes back.
+- A branch switch from the Git pane and from a terminal reaching the file watcher once, the question in the status bar, and both palette answers.
+- The two settings toggles on the Files and saving page.
+- The 8 Shell tests.
+
 ## Know where you are: navigation bar, peek definition, tab commands and recent locations (2026-12-17)
 
 Checked in a Linux container with .NET SDK 10.0.405, building with `EnableWindowsTargeting`. No WPF code ran: the bar, the peek card, the tab menu, the pin glyph and the Recent locations list were never shown.
