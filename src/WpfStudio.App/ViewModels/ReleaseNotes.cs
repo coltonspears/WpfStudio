@@ -338,6 +338,12 @@ public static class ReleaseNoteCatalog
             "Reference counts and Git history above declarations no longer flicker on every character.",
             "Editing a method body or a comment no longer re-analyzes other open files or the project's XAML, and only searches again for declarations whose names the edit used. On large solutions this is most of the work a keystroke caused.",
         ]),
+        new("Unreleased", "Colours and shapes in XAML",
+        [
+            "XAML files show a swatch before each colour, including StaticResource and DynamicResource references to colour resources; a key defined in several themes lists each one in the swatch's tooltip.",
+            "Click a colour's swatch, or run Pick colour… from the command palette, to change it with a colour picker that keeps how the colour was written, offers the project's colours and can use a resource of the same colour instead. Enter applies it as one undo step and Esc leaves the text as it was.",
+            "Hovering path markup such as Data=\"M 0,0 L 10,10\" shows the shape and its size.",
+        ]),
         new("Unreleased", "Refactor XAML",
         [
             "Ctrl+. in a XAML file, and Refactor > XAML in the editor's menu, list refactorings after the quick fixes, and every change opens the change review first.",

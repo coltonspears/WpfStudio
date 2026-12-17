@@ -1099,6 +1099,28 @@ Checking found three things. The method of the JSON-RPC library that the worker'
 
 Review of the pull request found a fourth. A reset cleared a counter in place, field by field, so a measurement recorded at that moment could leave its count in the new period and its duration in the old one. A counter's period is now replaced whole. The case for it, three threads recording through 200 resets, failed on the first version with a count of 77 against a total of 75 ms, and passes now. The cost of recording was measured again afterwards, and the first figures, taken from a debug build of the library, were replaced.
 
+## XAML colour swatches, colour picker and geometry preview (2026-12-17)
+
+The XAML editor draws a swatch before each colour literal in a property that takes a brush or a colour, and before each `StaticResource` or `DynamicResource` reference the WPF index resolves to a `SolidColorBrush` or `Color` with a literal value (one level of indirection). Clicking a literal's swatch, or **Pick colour…** in the command palette, opens a colour picker that writes its change as one edit in the literal's own form; clicking a resource's swatch runs go to definition. Hovering path markup adds the shape WPF draws for it to the hover card. Swatches are computed off the UI thread from the model's text, for the visible lines and 80 lines either side, 250 ms after typing stops; an edit cancels the search and shifts the swatches already shown; files over 1 MB get none.
+
+**This entry was not produced on Windows.** The change was written and checked in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran: not the swatches, the picker, the hover preview or `Geometry.Parse`.
+
+| Check | Result |
+| --- | --- |
+| `WpfStudio.Core.Tests`, `WpfStudio.App` and `WpfStudio.Shell.Tests` built one after another with `-m:2` | 0 warnings, 0 errors each |
+| `XamlColourTests`, natively on Linux | 51 of 51 passed: every literal form and what must not parse, sc# in a German culture, the 141 named colours, the original's form and case kept when a colour changes (#RGB to #ARGB, #RRGGBB or #AARRGGBB only when needed, named to hex), HSV both ways for a grid of colours, colours found in brush and colour properties, setters, `GradientStop`, `<Color>` and property elements, and not in `Text="#1"`, `x:Uid`, `Tag`, `Margin`, comments, CDATA, bindings or `{}` escapes; only the requested range reported while a comment before it still counts; unfinished text; a 2 MB file returns nothing; path markup in `Data`, `Figures` and `StreamGeometry` and not in a resource reference or `Text`; resources through a real WPF index with Dark and Light definitions, the indirection, `Opacity`, the keys by colour and kind, and the project's colours most used first; DynamicResource preferred only where the file uses it more for that key |
+| The suite with the 1 MB limit and comment skipping taken out, run before its last case was added | 2 of 50 failed (the 2 MB file, the range after a comment), as they should |
+| `XamlColourEditorTests` in the shell suite | Compiles. Its 6 cases did not run: the suite needs the Windows desktop runtime, which the container does not have |
+
+Checked by reading: every brush the swatches, picker and hover preview take by `SetResourceReference` exists in `StudioTheme.xaml` (`RaisedBrush`, `StrongBorderBrush`, `TextBrush`, `MutedBrush`, `SubtleBrush`, `DangerBrush`, `BorderBrush`); each binding path of the picker against `XamlColourPickerModel`, and that the two-way ones have public setters; that the `Eye` icon exists; that the only line added to `EditorSurface.cs` is the `Install` call after the inlay hint generator.
+
+Not validated, and to be checked on Windows before this is relied on:
+
+- How the swatches sit on the text line at different font sizes, and that clicking one does not move the caret or start a selection.
+- The picker's layout, dragging in the square and bars, the number boxes, keyboard (Enter applies, Esc cancels) and closing by a click elsewhere; the "Use resource" choice with a real project.
+- The hover preview's drawing in both themes, and `Geometry.Parse` on a background thread with its result frozen.
+- Typing and scrolling cost in a large XAML file with many colours.
+
 ## XAML refactorings (2026-12-17)
 
 Ctrl+. in a XAML file listed only the quick fixes, in the editor's context menu. It now opens the list C# uses, with refactorings after the fixes: extract to resource, extract to style, wrap in and remove wrapper, attribute and property element, StackPanel and Grid, self-closing and open tags, binding options, Add d:DataContext, and creating the property or command a binding names. The editor's Refactor menu lists them too. Refactorings that need choices open an overlay form, and every edit goes through the change review.
