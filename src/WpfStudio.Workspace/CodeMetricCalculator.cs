@@ -104,8 +104,35 @@ internal static class CodeMetricCalculator
             if (node is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax && model.GetDeclaredSymbol(node, token) is INamedTypeSymbol symbol)
                 declarations.Add(MeasureDeclaration((MemberDeclarationSyntax)node, symbol, model, path, token));
         }
+        if (root is CompilationUnitSyntax unit && MeasureTopLevelStatements(unit, model, path, token) is { } program) declarations.Insert(0, program);
         return new(declarations);
     }
+
+    /// <summary>
+    /// A file's top-level statements, with the local functions among them, as the one member of the type the compiler puts its
+    /// entry point in (<c>Program</c>), so a console project's entry point is measured like any method. A partial
+    /// <c>Program</c> declared elsewhere is the same type.
+    /// </summary>
+    private static DeclarationMeasure? MeasureTopLevelStatements(CompilationUnitSyntax unit, SemanticModel model, string path, CancellationToken token)
+    {
+        var statements = unit.Members.OfType<GlobalStatementSyntax>().ToArray();
+        if (statements.Length == 0) return null;
+        var entry = model.GetDeclaredSymbol(unit, token) as IMethodSymbol ?? model.GetEnclosingSymbol(statements[0].Statement.SpanStart, token) as IMethodSymbol;
+        if (entry?.ContainingType is not { } program) return null;
+        var tree = unit.SyntaxTree;
+        var code = new Code();
+        foreach (var statement in statements) code.Add(statement, tree);
+        var coupling = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
+        code.Couple(model, program, coupling, token);
+        var (line, column) = Position(tree, statements[0].GetFirstToken());
+        int sourceLines = Lines(tree, Microsoft.CodeAnalysis.Text.TextSpan.FromBounds(statements[0].SpanStart, statements[^1].Span.End));
+        var member = new MemberMeasure(TopLevelStatements, "Method", path, line, column, 1 + code.Complexity, sourceLines, code.Lines.Count, code.Volume(), coupling);
+        return new(program, new(Namespace(program), program.ToDisplayString(TypeFormat), KindOf(program), path, line, column, Depth(program)),
+            0, sourceLines, 0, new(SymbolEqualityComparer.Default), [member]);
+    }
+
+    /// <summary>The name a file's top-level statements are shown under.</summary>
+    internal const string TopLevelStatements = "<top-level statements>";
 
     private static DeclarationMeasure MeasureDeclaration(MemberDeclarationSyntax declaration, INamedTypeSymbol symbol, SemanticModel model, string path, CancellationToken token)
     {

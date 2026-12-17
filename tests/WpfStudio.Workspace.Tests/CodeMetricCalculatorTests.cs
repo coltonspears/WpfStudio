@@ -266,15 +266,72 @@ public sealed class CodeMetricCalculatorTests
             Assert.Single(result.Types).Members.Select(member => (member.Name, member.Kind)));
     }
 
+    [Fact]
+    public async Task TopLevelStatementsAreTheEntryPointOfProgram()
+    {
+        var result = await MeasureProgramAsync(("Program.cs", """
+            using System;                                   // 0
+                                                            // 1
+            var count = args.Length;                        // 2: a line
+            if (count > 0)                                  // 3: a line, +1
+                Console.WriteLine(Describe(count));         // 4: a line
+            foreach (var argument in args)                  // 5: a line, +1
+                Console.WriteLine(argument ?? "none");      // 6: a line, +1
+                                                            // 7
+            static string Describe(int value)               // 8: a local function is not a line of its own
+            {                                               // 9
+                return value > 1 ? "many" : "one";          // 10: a line, +1
+            }                                               // 11
+            """));
+        var program = Assert.Single(result.Types);
+        Assert.Equal(("", "Program", "Class", 1), (program.Namespace, program.Name, program.Kind, program.DepthOfInheritance));
+        Assert.Equal((0, 0, 10), (program.Complexity, program.ExecutableLines, program.SourceLines));
+        var entry = Assert.Single(program.Members);
+        Assert.Equal(("<top-level statements>", "Method", 3, 1), (entry.Name, entry.Kind, entry.Line, entry.Column));
+        Assert.Equal((5, 6, 10), (entry.Complexity, entry.ExecutableLines, entry.SourceLines));
+        Assert.True(entry.HalsteadVolume > 0);
+        Assert.Contains("System.Console", entry.Coupling.Select(index => result.CoupledTypeNames[index]));
+
+        var tree = CodeMetricTree.Build(result);
+        var member = tree.DescendantsAndSelf().Single(node => node.Level == CodeMetricLevel.Member);
+        Assert.Equal((5, 6), (member.CyclomaticComplexity, member.ExecutableLines));
+    }
+
+    [Fact]
+    public async Task AFileWithTopLevelStatementsAndTypesReportsBoth()
+    {
+        var result = await MeasureProgramAsync(
+            ("Program.cs", """
+                var greeter = new Greeter();
+                if (args.Length > 0) greeter.Greet(args[0]);
+                class Greeter
+                {
+                    public void Greet(string name) { if (name.Length > 0) System.Console.WriteLine(name); }
+                }
+                """),
+            ("Program.Part.cs", "partial class Program { static int Twice(int value) => value * 2; }"));
+        Assert.Equal(["Program", "Greeter"], result.Types.Select(type => type.Name));
+        var program = result.Types[0];
+        Assert.Equal([("<top-level statements>", 2), ("Twice(int)", 1)], program.Members.Select(member => (member.Name, member.Complexity)));
+        Assert.Equal(2, program.Members[0].ExecutableLines);
+        Assert.Equal(("Program.cs", 1), (Path.GetFileName(program.Path), program.Line));
+        Assert.Equal(("Greet(string)", 2), (Assert.Single(result.Types[1].Members).Name, result.Types[1].Members[0].Complexity));
+        Assert.Contains("Greeter", program.Members[0].Coupling.Select(index => result.CoupledTypeNames[index]));
+    }
+
     private static Task<CodeMetricsResult> MeasureAsync(params (string Name, string Source)[] files) => MeasureAsync(null, files);
 
-    private static async Task<CodeMetricsResult> MeasureAsync(string? onlyFile, params (string Name, string Source)[] files)
+    private static Task<CodeMetricsResult> MeasureProgramAsync(params (string Name, string Source)[] files) => MeasureAsync(null, OutputKind.ConsoleApplication, files);
+
+    private static Task<CodeMetricsResult> MeasureAsync(string? onlyFile, params (string Name, string Source)[] files) => MeasureAsync(onlyFile, OutputKind.DynamicallyLinkedLibrary, files);
+
+    private static async Task<CodeMetricsResult> MeasureAsync(string? onlyFile, OutputKind kind, (string Name, string Source)[] files)
     {
         using var workspace = new AdhocWorkspace();
         var project = workspace.AddProject(ProjectInfo.Create(ProjectId.CreateNewId(), VersionStamp.Create(), "Fixture", "Fixture", LanguageNames.CSharp,
             filePath: Path.Combine(Folder, "Fixture.csproj"),
             parseOptions: new CSharpParseOptions(LanguageVersion.Preview),
-            compilationOptions: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable),
+            compilationOptions: new CSharpCompilationOptions(kind, nullableContextOptions: NullableContextOptions.Enable),
             metadataReferences: PlatformReferences));
         foreach (var (name, source) in files)
         {
