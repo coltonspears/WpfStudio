@@ -168,6 +168,24 @@ public sealed class XamlRefactoringTests
     }
 
     [Fact]
+    public void ARelativePathStaysInFilesOfItsOwnFolder()
+    {
+        var app = $"<Application {Ns}><Application.Resources /></Application>";
+        XamlResourceFile[] files = [new("/work/App/App.xaml", app, 3, "App.xaml", true)];
+        Assert.Equal(["element", "root"], Offer($"<Window {Ns}><TextBlock FontFamily=\"../Fonts/#Inter|\" /></Window>", Kinds.ExtractResource, files).Form!.Targets!.Select(target => target.Id));
+        Assert.Equal(["element", "root", "app"], Offer($"<Window {Ns}><TextBlock FontFamily=\"Segoe UI|\" /></Window>", Kinds.ExtractResource, files).Form!.Targets!.Select(target => target.Id));
+        Assert.Equal(["element", "root", "app"], Offer($"<Window {Ns}><TextBlock FontFamily=\"/Shop;component/Fonts/#Inter|\" /></Window>", Kinds.ExtractResource, files).Form!.Targets!.Select(target => target.Id));
+
+        var image = $"<Window {Ns}><StackPanel><|Image Source=\"Images/logo.png\" Stretch=\"None\" /></StackPanel></Window>";
+        Assert.Equal("Source=\"Images/logo.png\" is a path relative to this file, and App.xaml (the whole application) is in another folder, where it would point elsewhere. Choose a place in this file, or leave Source out.",
+            Result(image, Kinds.ExtractStyle, new(Key: "Logo", Target: "app", Properties: ["Source", "Stretch"]), files).Error);
+        Assert.Null(Result(image, Kinds.ExtractStyle, new(Key: "Logo", Target: "app", Properties: ["Stretch"]), files).Error);
+        Assert.Null(Result(image, Kinds.ExtractStyle, new(Key: "Logo", Target: "root", Properties: ["Source", "Stretch"]), files).Error);
+        var sameFolder = new XamlRefactoringInput("/work/App/MainWindow.xaml", image.Replace("|", "", StringComparison.Ordinal), 7, image.IndexOf('|', StringComparison.Ordinal), 0, 0, files);
+        Assert.Null(XamlRefactorings.Apply(sameFolder, Kinds.ExtractStyle, new(Key: "Logo", Target: "app", Properties: ["Source", "Stretch"])).Error);
+    }
+
+    [Fact]
     public void AnElementUnderAPropertyElementBecomesAResourceAndThePropertyAnAttribute()
     {
         var before = Lines($"""
