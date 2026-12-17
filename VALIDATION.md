@@ -952,6 +952,39 @@ Not validated, to do on Windows:
 - **Ctrl+Shift+,**: the two lines of code under each place in the palette, and filtering them.
 - The 9 Shell tests and `PeekCardTests`.
 
+## Manage user secrets (2026-12-17)
+
+Written in a Linux container with .NET SDK 10.0.405, building with `EnableWindowsTargeting`. No WPF code ran: the overlay, the Build menu item and the palette entry were never shown.
+
+| Suite | Result |
+| --- | --- |
+| Core, `UserSecretsTests` (26 tests, 71 cases with the theory rows) | 71 passed, natively. With the changed-on-disk check, the malformed-file guard and the placeholder rule turned off, 14 cases failed as they should |
+| Shell, `UserSecretsViewModelTests` (17 tests) | Compiles. The Shell project needs the Windows desktop runtime, so it was not run as a project; the same test file, compiled against the overlay's view model files without WPF in a throwaway project outside the repository, passed 17 of 17. With the copy status quoting the value and Save always overwriting, 4 failed as they should |
+| App, Shell.Tests, Core.Tests | Build with 0 warnings and 0 errors |
+
+Every test points the secrets root at its own temporary folder (`UserSecretsLocation` takes the root; the shell's `UserSecretsRoot` can be set the same way); none reads or writes the user secrets folder of the machine. Where the root is on a real machine is tested through `UserSecretsLocation.DefaultRoot` with a fake environment.
+
+Where a secret value goes, all of it checked by reading every string that reaches a status, an error, a dialog or a review, and by the Shell test `NoStatusErrorDialogOrReviewTitleHoldsASecretValue`, which drives add, a refused key, copy, delete, undo, save, a conflict, reload, two moves and a malformed file and then searches every status, error, confirmation, review title and note for the values:
+
+- `secrets.json` under the user secrets root, written by `UserSecretsStore` through `AtomicFile` (its temporary file sits beside it and is gone after the move; outside Windows the file and folder are made private to the user).
+- The overlay's view model while it is open (rows, the last read file, deleted rows for Undo, the add box, the appsettings rows), and the screen when a value is shown. Closing the overlay clears all of it. The changed-on-disk check keeps a SHA-256 of the file in memory, not the text.
+- The clipboard, only on **Copy value**.
+- For **Move to user secrets**, the change review shows the appsettings diff, which holds the value being removed from that file. The value was already in the repository's file; local history may still hold earlier versions of that appsettings file, as it holds any workspace file, while `secrets.json` is never kept (it is outside the workspace and excluded by name).
+- **Open file** puts the raw file in an editor because the user asked; from then on it is an ordinary open file (unsaved edits go to the editor's crash recovery folder in the profile, as for any file).
+
+Not reached by a value: the status bar, the Output pane and the log (`GuardAsync` reports exception messages, and every message here names keys, files or lines; parser messages that can quote a character are replaced by "not valid JSON near line N"), confirmations, review titles and notes, workspace state, and the project folder (only the emptied appsettings file and the project file change there).
+
+Checked by reading: every `StaticResource` key the overlay uses exists (`OverlayCard`, `Card`, `Caption`, `SectionLabel`, `IconButton`, `QuietButton`, `AccentButton`, `ActivityBar`, `BooleanToVisibility`, `Presence`, and the overlay's own `KeyText` and `RowButton`), every `DynamicResource` brush is in `StudioTheme.xaml` (`OverlayBrush`, `BorderBrush`, `AccentBrush`, `MutedBrush`, `DangerBrush`, `DangerSoftBrush`, `WarningBrush`, `WarningSoftBrush`, `CodeFont`), every icon exists in `Glyph` (`Braces`, `Close`, `FolderOpen`, `Refresh`, `Save`, `Plus`, `Restart`, `Eye`, `Copy`, `Trash`), every binding path is a public member of `UserSecretsViewModel` or its row types with a public setter where the binding is two-way, and the host in `MainWindow.xaml` is built lazily like the hosts around it.
+
+Not validated, to do on Windows:
+
+- The overlay itself: layout at the default and a small window size, the masked and shown values, editing in place, the editable key box offering appsettings keys, Enter in the value box, Esc, and focus.
+- **Build > Manage user secrets…** and the palette entry opening it on the current project; switching projects in the list, with and without unsaved changes.
+- Enable user secrets and Move to user secrets through the real change review, and the project model refreshing afterwards.
+- That a WPF app reads the saved `secrets.json` at `%APPDATA%\Microsoft\UserSecrets\<id>\secrets.json`, and that `dotnet user-secrets list` shows the same keys.
+- **Open file** opening the file in an editor and the overlay closing.
+- The 17 Shell tests, as a project.
+
 ## Code Assist, experimental and off by default (2026-11-03)
 
 **Settings > Experimental** adds Code Assist, which ranks C# member completions with small local ONNX models, and separately offers line suggestions. See [Code Assist](docs/code-assist.md).

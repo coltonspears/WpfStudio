@@ -279,6 +279,13 @@ public static class ReleaseNoteCatalog
             "Quick Info on hover for C# symbols.",
             "Rebuilt settings window.",
         ]),
+        new("Unreleased", "Manage user secrets",
+        [
+            "Build > Manage user secrets… shows the current project's secrets.json as a table of keys, with values masked until you show them. Add, edit, copy and delete secrets, then Save; nothing goes into the repository.",
+            "A project without a UserSecretsId gets one from Enable user secrets, after you review the change to the project file.",
+            "Values in appsettings.json that look like secrets are listed, and Move to user secrets puts one in secrets.json and empties it in the file.",
+            "A secrets.json changed on disk is not overwritten without asking, and one that is not valid JSON is never rewritten.",
+        ]),
         new("2026-10-28", "Faster startup and preview dependencies",
         [
             "Preview loads referenced controls and resources through the owning project's dependencies.",
