@@ -1058,6 +1058,23 @@ The WPF check uses real capture, shared-root and exclusive-release estimates, fi
 
 The Release self-contained portable publish includes x64 and x86 profiling workers, their dependencies and license inventory, and the new guides. Graph estimates describe managed collection eligibility, preserve shared/permanent ownership, and do not forecast OS working-set reductions. Large-heap performance, native allocations, saved heap-index reloading and automated lifetime-based leak ranking remain future acceptance work.
 
+## Find unused code (2026-12-17)
+
+**Code > Find unused code…** finds types and members nothing in the solution's C# or XAML uses. The language worker collects the candidates once per search, reads each project's documents once (only tokens whose text names a candidate are bound), takes XAML uses from the same scan Find references and CodeLens use, and resolves element types, property elements, attached properties, `x:Class`, qualified names in values and setters itself. The shell asks project by project for progress; the requests of one search share that work in one session.
+
+What was checked on Linux (the WPF shell cannot run here):
+
+| Check | Result |
+| --- | --- |
+| `UnusedCodeFinderTests`, `UnusedCodeXamlTests`, `UnusedCodeRemovalTests` (in-memory solutions with WPF reference assemblies) and `UnusedCodeIntegrationTests` (a real worker on a WPF project with XAML) | 89 passed |
+| The same tests with the XAML resolution, the Toolkit follow-back, the reflection hint, interface implementations, linked-file projects, the missing-reference check and the partial-method rule turned off | each turned-off rule failed its tests |
+| `UnusedCodeViewModelTests` (Shell) | builds; runs on Windows only |
+| This repository's own `WpfStudio.sln`, 47 projects, 4 cores shared with other builds | loaded in 31 s; the search, sent project by project as the shell does, took 42.5 s; one request for the whole solution took 22.0 s; both judged 15,859 declarations and listed the same 1,338 |
+
+On this Linux machine the WPF projects load without their Windows Desktop references, so the worker reports that they do not compile completely and lists nearly everything they could use as probably unused (2 unused, 3 used only by tests, 1,333 probably unused). Before that check existed, the same run listed members of `IdeMcpHost` and Toolkit `partial void On…Changed` methods as unused, because their interfaces and generated parts could not be seen: those are the false reports it now prevents. The numbers on Windows, with the solution built, are not measured here.
+
+Limits: a declaration used only from outside the solution (another repository, a plugin loaded by name, XAML loaded at run time from elsewhere) is not seen, which is why public members of libraries are off by default; uses through `dynamic` or an unresolved name make a declaration only probably unused; the change review cannot delete files, so a file emptied by Remove stays with a note.
+
 ## Real-solution application resources and Window ancestry (2026-09-29)
 
 Loading the user's ColtonStack solution and `Views/MainWindow.xaml` through the actual WPF shell reproduced `Cannot find resource named 'Brush.Background'` in Source mode. Compiled mode rendered successfully. Source mode was not loading the compiled `App.xaml` dictionary, which merges the application's theme. After enabling those resources, the source preview also reported unavailable `AncestorType=Window` bindings because the root Window had been replaced with a ContentControl.
