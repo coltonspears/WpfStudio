@@ -201,6 +201,7 @@
           <MenuItem Header="Peek definition" Command="{Binding PeekDefinitionCommand}" InputGestureText="Alt+F12" />
           <MenuItem Header="Find references" Command="{Binding FindReferencesCommand}" InputGestureText="Shift+F12" />
           <MenuItem Header="Go to symbol…" c:Ui.Icon="Braces" Command="{Binding GoToSymbolCommand}" InputGestureText="Ctrl+T" />
+          <MenuItem Header="Service registrations…" c:Ui.Icon="Plug" Command="{Binding DiRegistrations.OpenCommand}" />
           <MenuItem Header="File structure…" Command="{Binding ShowFileStructureCommand}" InputGestureText="Alt+\" />
           <MenuItem Header="Members of this type…" Command="{Binding OpenMemberListCommand}" InputGestureText="Alt+M" />
           <Separator />

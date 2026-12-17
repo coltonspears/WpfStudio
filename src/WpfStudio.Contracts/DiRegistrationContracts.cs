@@ -35,10 +35,11 @@ public sealed record DiRegistrationEntry(int Id, string Service, string ServiceK
 /// <summary>
 /// A constructor parameter and what the container gives it. <paramref name="Status"/> is one of <see cref="DiRegistrationStatuses"/>;
 /// <paramref name="Registrations"/> are the ids of the registrations that supply it, the one that wins last. <paramref name="Note"/>
-/// says in words why it is supplied or why the finder cannot tell.
+/// says in words why it is supplied or why the finder cannot tell. <paramref name="IsList"/> marks an IEnumerable&lt;T&gt;, which gets every
+/// registration of T.
 /// </summary>
 public sealed record DiRegistrationParameter(string Name, string Type, string ServiceKey, string Status, IReadOnlyList<int> Registrations,
-    SourceLocation? Location = null, string? Note = null, string? Key = null);
+    SourceLocation? Location = null, string? Note = null, string? Key = null, bool IsList = false);
 
 /// <summary>
 /// A place that asks for a service: a constructor parameter, a GetService call, a keyed parameter or a generic call that resolves its

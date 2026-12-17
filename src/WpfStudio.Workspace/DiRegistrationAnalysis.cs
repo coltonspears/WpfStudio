@@ -82,7 +82,7 @@ internal sealed class DiRegistrationAnalysis
                 locations.Add(location);
                 if (resolved.List) lists.Add(i);
                 contracts.Add(new(parameter.Name, Display(parameter.Type), Key(parameter.Type), resolved.Status, resolved.Ids,
-                    location is null ? null : ToSource(location, parameter.Name), resolved.Note, DiRegistrationUseReader.KeyedServiceKey(parameter)?.Text));
+                    location is null ? null : ToSource(location, parameter.Name), resolved.Note, DiRegistrationUseReader.KeyedServiceKey(parameter)?.Text, resolved.List));
             }
             _parameters[entry.Id] = (contracts, locations, lists);
         }
