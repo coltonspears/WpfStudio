@@ -265,6 +265,7 @@ public sealed partial class CommitHistoryViewModel(GitService service, IGitOpera
         while (VisibleHistory.Count > visible) VisibleHistory.RemoveAt(VisibleHistory.Count - 1);
         OnPropertyChanged(nameof(HistoryHeading));
         OnPropertyChanged(nameof(HistoryFilterHasNoMatches));
+        UpdateGraph();
     }
 
     private void Quietly(Action action)
