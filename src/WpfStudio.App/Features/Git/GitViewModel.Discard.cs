@@ -51,7 +51,7 @@ public sealed partial class GitViewModel
     /// <summary>Discards every change, staged or not, and moves untracked files to the Recycle Bin.</summary>
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanDiscardAll))]
     private Task DiscardAllAsync(CancellationToken cancel) =>
-        DiscardAsync([.. Staged.Concat(Unstaged).GroupBy(change => change.Path, StringComparer.Ordinal).Select(group => (group.First(), true))], cancel);
+        DiscardAsync([.. Staged.Concat(Unstaged).Select(change => (change, true))], cancel, all: true);
 
     private static IEnumerable<GitChange> Chosen(GitChange change, IList? selected)
     {
@@ -59,34 +59,65 @@ public sealed partial class GitViewModel
         return many is { Count: > 1 } && many.Contains(change) ? many : [change];
     }
 
-    private Task DiscardAsync(IReadOnlyList<(GitChange Change, bool IncludeStaged)> items, CancellationToken cancel)
+    /// <param name="all">Discard every change, including files that only changed when open documents were saved.</param>
+    private Task DiscardAsync(IReadOnlyList<(GitChange Change, bool IncludeStaged)> items, CancellationToken cancel, bool all = false)
     {
-        var label = items.Count == 1 ? "Discard " + items[0].Change.Path : $"Discard {items.Count} files";
+        var label = all ? "Discard all changes" : items.Count == 1 ? "Discard " + items[0].Change.Path : $"Discard {items.Count} files";
         return MutateAsync(label, async token =>
         {
             var root = RepositoryRoot!;
+            // Saved first, so what the question names and counts is what is on disk, unsaved edits included.
+            if (!await ((IGitOperationHost)this).SaveOpenDocumentsAsync(token)) throw new InvalidOperationException("Nothing was discarded because open documents could not be saved.");
+            var current = (await _service.LoadAsync(root, token, historyLimit: 1)).Changes;
+            // Every entry at a chosen path is taken, so a file re-created over a staged deletion ("D" and "??") is recycled, not overwritten.
+            var chosen = items.GroupBy(item => item.Change.Path, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.Any(item => item.IncludeStaged), StringComparer.Ordinal);
+            var fresh = all
+                ? current.Select(change => (change, true)).ToList()
+                : current.Where(change => chosen.ContainsKey(change.Path)).Select(change => (change, chosen[change.Path])).ToList();
             var hasHead = await _service.HasCommitsAsync(root, token);
-            var plan = GitDiscardPlan.Create(items, hasHead);
+            var plan = GitDiscardPlan.Create(fresh, hasHead);
             if (plan.IsEmpty)
                 throw new InvalidOperationException(plan.Refused.Count > 0 ? "Conflicted files are not discarded. Resolve them, or abort the merge." : "There is nothing to discard.");
             var summary = await _service.DescribeDiscardAsync(root, plan, hasHead, RecycleBin.Name, token);
             var names = ListOf(plan.Paths);
-            if (!await ConfirmAsync("Discard changes?", $"Discard {summary}\n\n{names}\n\nOpen documents are saved first, so unsaved edits to these files are discarded too. This cannot be undone from WpfStudio."))
+            if (!await ConfirmAsync("Discard changes?", $"Discard {summary}\n\n{names}\n\nOpen documents were saved first, so their edits to these files are discarded too. This cannot be undone from WpfStudio."))
                 throw new OperationCanceledException();
-            if (!await ((IGitOperationHost)this).SaveOpenDocumentsAsync(token)) throw new InvalidOperationException("Nothing was discarded because open documents could not be saved.");
             await BeforeDiscardAsync(plan.Paths, token);
-            var recycled = 0;
+            var recycled = new List<string>();
             foreach (var path in plan.Recycle)
             {
                 var full = Path.GetFullPath(Path.Combine(root, path));
                 if (!File.Exists(full) && !Directory.Exists(full)) continue;
-                // Throws, keeping the file, when it cannot be recycled: nothing after this runs, so nothing is half done for this file.
-                RecycleBin.Recycle(full);
-                recycled++;
+                // Keeps the file when it cannot be recycled, and stops: the files after it and every Git step are left alone.
+                try { RecycleBin.Recycle(full); }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    var stopped = new InvalidOperationException(await StoppedPartWayAsync(root, plan, recycled, path, exception), exception);
+                    throw recycled.Count > 0 ? GitFilesChanged.Set(stopped) : stopped;
+                }
+                recycled.Add(path);
             }
             var output = await _service.DiscardAsync(root, plan, token);
-            return $"Discarded {summary}" + (recycled > 0 ? $" {recycled} moved to {RecycleBin.Name}." : "") + (output.Length > 0 ? "\n" + output : "");
+            return $"Discarded {summary}" + (recycled.Count > 0 ? $" {recycled.Count} moved to {RecycleBin.Name}." : "") + (output.Length > 0 ? "\n" + output : "");
         }, cancel, changesWorkspaceFiles: true);
+    }
+
+    /// <summary>
+    /// Says what a discard did before a file could not be recycled. New files already recycled are unstaged too, so none is left
+    /// staged without its working copy; nothing else is discarded.
+    /// </summary>
+    private async Task<string> StoppedPartWayAsync(string root, GitDiscardPlan plan, IReadOnlyList<string> recycled, string failed, Exception exception)
+    {
+        var text = $"{failed} could not be moved to {RecycleBin.Name}, so the discard stopped there: {exception.Message}";
+        if (recycled.Count == 0) return text + "\n\nNothing was discarded.";
+        var unstage = plan.RemoveFromIndex.Intersect(recycled, StringComparer.Ordinal).ToList();
+        var unstaged = "";
+        if (unstage.Count > 0)
+        {
+            try { await _service.DiscardAsync(root, new GitDiscardPlan([], [], unstage, [], []), CancellationToken.None); unstaged = " (new files among them were unstaged)"; }
+            catch (Exception git) when (git is InvalidOperationException or System.ComponentModel.Win32Exception or IOException) { unstaged = $" (new files among them are still staged: {git.Message})"; }
+        }
+        return text + $"\n\nAlready moved to {RecycleBin.Name}{unstaged}:\n{ListOf(recycled)}\n\nNo other file was changed.";
     }
 
     // ------------------------------------------------------------------ Lines
@@ -115,6 +146,7 @@ public sealed partial class GitViewModel
     private Task ApplyLinesAsync(PatchSelection lines, bool staged, bool discard, CancellationToken cancel)
     {
         var change = SelectedChange!;
+        var shown = CurrentDiff!;
         var label = (discard ? "Discard" : staged ? "Unstage" : "Stage") + " lines of " + change.Path;
         // Staging only reads the working file, so documents are saved first; a discard asks before anything happens, then saves.
         return MutateAsync(label, async token =>
@@ -129,6 +161,11 @@ public sealed partial class GitViewModel
                 await BeforeDiscardAsync([change.Path], token);
             }
             else if (!staged && !await ((IGitOperationHost)this).SaveOpenDocumentsAsync(token)) throw new InvalidOperationException("Nothing was staged because open documents could not be saved.");
+            // The selection holds line numbers in the diff on screen. If saving (or anything else) changed either side since, the same
+            // numbers could pick other lines, even ones with the same text, so both whole versions must still be what was shown.
+            var now = await _service.GetDiffAsync(RepositoryRoot!, change, staged, token);
+            if (!string.Equals(now.Before, shown.Before, StringComparison.Ordinal) || !string.Equals(now.After, shown.After, StringComparison.Ordinal))
+                throw new InvalidOperationException($"{change.Path} changed since the diff was shown (saving open documents can change it), so nothing was {(discard ? "discarded" : staged ? "unstaged" : "staged")}. Look at the diff again and select the lines anew.");
             return await _service.ApplyLinesAsync(RepositoryRoot!, change, lines, staged, discard, token);
         }, cancel, changesWorkspaceFiles: discard);
     }

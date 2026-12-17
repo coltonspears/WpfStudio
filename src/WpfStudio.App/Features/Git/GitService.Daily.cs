@@ -66,6 +66,8 @@ public sealed partial class GitService
         var untracked = change.IndexStatus == '?';
         if (discard && (untracked || (change.IndexStatus == ' ' && change.WorkTreeStatus == 'A')))
             throw new InvalidOperationException("This file is not tracked yet. Discard the whole file instead; it goes to the Recycle Bin.");
+        if (discard && await HasConvertedMixedLineEndingsAsync(root, change.Path, cancellationToken))
+            throw new InvalidOperationException("This file mixes Windows and Unix line endings, and Git converts line endings here, so discarding lines would rewrite the endings of the whole file. Discard the whole file instead, or make its line endings consistent first.");
         // An untracked file has no diff until Git knows of it: mark it as to be added, which stages no content.
         if (untracked) await RunAsync(root, ["add", "--intent-to-add", "--", change.Path], cancellationToken);
         try
@@ -90,6 +92,23 @@ public sealed partial class GitService
             // Nothing was staged: the file goes back to being untracked, as it was.
             if (untracked) await RunAsync(root, ["rm", "--cached", "--quiet", "--force", "--", change.Path], CancellationToken.None, allowFailure: true);
         }
+    }
+
+    /// <summary>
+    /// True when the working file has both CRLF and lone LF line endings and Git converts line endings for it (core.autocrlf, or a
+    /// text or eol attribute). <c>git apply</c> then writes the whole file back through that conversion, changing lines not picked.
+    /// </summary>
+    private async Task<bool> HasConvertedMixedLineEndingsAsync(string root, string path, CancellationToken cancellationToken)
+    {
+        // Each entry reads "i/<index> w/<working> attr/<attributes>\t<path>".
+        var entry = (await RunAsync(root, ["ls-files", "--eol", "-z", "--", path], cancellationToken, readOnly: true)).Output.Split('\0')[0];
+        var fields = entry.Split('\t', 2)[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (!fields.Contains("w/mixed", StringComparer.Ordinal)) return false;
+        var attributes = fields.FirstOrDefault(field => field.StartsWith("attr/", StringComparison.Ordinal))?["attr/".Length..] ?? "";
+        if (attributes.Contains("-text", StringComparison.Ordinal)) return false;
+        if (attributes.Contains("text", StringComparison.Ordinal) || attributes.Contains("eol", StringComparison.Ordinal)) return true;
+        var autocrlf = (await RunAsync(root, ["config", "--get", "core.autocrlf"], cancellationToken, readOnly: true, allowFailure: true)).Output.Trim();
+        return autocrlf.Equals("true", StringComparison.OrdinalIgnoreCase) || autocrlf.Equals("input", StringComparison.OrdinalIgnoreCase);
     }
 
     // ------------------------------------------------------------------ Commit options
@@ -185,6 +204,13 @@ public sealed partial class GitService
         if (!status.Any(x => x.IsStaged)) throw new InvalidOperationException("Stage the changes to fold in first.");
         if ((await RunAsync(root, ["merge-base", "--is-ancestor", commit, "HEAD"], cancellationToken, allowFailure: true)).ExitCode != 0)
             throw new InvalidOperationException("That commit is not on the current branch.");
+        // The rebase would drop merge commits after the target, and with them any change made only in the merge itself.
+        if ((await RunAsync(root, ["rev-list", "--merges", "--max-count=1", commit + "..HEAD"], cancellationToken, readOnly: true)).Output.Trim().Length > 0)
+            throw new InvalidOperationException("A merge commit comes after that commit. Fixing it up would rewrite the merge and could lose changes made in it, so choose a commit after the last merge, or amend in the terminal.");
+        // Every commit the rebase rewrites must be local only: rewriting a published one duplicates it under a new ID.
+        var rewritten = (await RunAsync(root, ["rev-list", "--count", "HEAD", "--not", commit + "^@"], cancellationToken, readOnly: true)).Output.Trim();
+        var local = (await RunAsync(root, ["rev-list", "--count", "HEAD", "--not", commit + "^@", "--remotes"], cancellationToken, readOnly: true)).Output.Trim();
+        if (rewritten != local) throw new InvalidOperationException("A commit after that one is already on a remote. Folding changes in would rewrite published history.");
         var isRoot = (await RunAsync(root, ["rev-parse", "--verify", "--quiet", commit + "^"], cancellationToken, allowFailure: true)).ExitCode != 0;
         var (commitArguments, rebaseArguments) = GitWorkflow.Fixup(commit, isRoot);
         var output = new StringBuilder((await RunAsync(root, commitArguments, cancellationToken, noEditor: true)).Display).AppendLine();
@@ -199,12 +225,15 @@ public sealed partial class GitService
         return output.ToString().Trim();
     }
 
-    /// <summary>Commits on the current branch that no remote has, newest first, as fixup targets.</summary>
+    /// <summary>
+    /// Commits on the current branch that no remote has, newest first, as fixup targets: only those after the last merge, since a
+    /// fixup rebase cannot keep a merge commit.
+    /// </summary>
     public async Task<IReadOnlyList<GitCommit>> GetUnpushedCommitsAsync(string root, int limit, CancellationToken cancellationToken = default)
     {
-        var log = await RunAsync(root, ["log", $"-{Math.Max(1, limit)}", "--no-merges", "--no-show-signature", "--decorate=full", HistoryFormat, "HEAD", "--not", "--remotes", "--"],
+        var log = await RunAsync(root, ["log", $"-{Math.Max(1, limit)}", "--first-parent", "--no-show-signature", "--decorate=full", HistoryFormat, "HEAD", "--not", "--remotes", "--"],
             cancellationToken, allowFailure: true, readOnly: true);
-        return log.ExitCode == 0 ? GitOutput.ParseHistory(log.Output) : [];
+        return log.ExitCode == 0 ? [.. GitOutput.ParseHistory(log.Output).TakeWhile(commit => commit.ParentCount <= 1)] : [];
     }
 
     // ------------------------------------------------------------------ Stash
@@ -255,6 +284,7 @@ public sealed partial class GitService
     public async Task<string> PullAsync(string root, GitPullMode mode, CancellationToken cancellationToken = default, bool signIn = false)
     {
         await RequireCleanAsync(root, cancellationToken);
+        await RequirePullUnobstructedAsync(root, signIn, cancellationToken);
         var result = await RunAsync(root, GitWorkflow.Pull(mode), cancellationToken, allowFailure: true, signIn: signIn, noEditor: true);
         if (result.ExitCode == 0) return result.Display;
         if (await GetOperationAsync(root, cancellationToken) != GitOperation.None)
@@ -273,6 +303,20 @@ public sealed partial class GitService
         var log = await RunAsync(root, ["log", "-50", "--no-show-signature", "--format=%h %s", "refs/heads/" + branch, "--not", "--exclude=" + branch, "--branches", "--remotes", "--tags", "--"],
             cancellationToken, readOnly: true);
         return log.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    }
+
+    /// <summary>
+    /// The remote branches, as last fetched, that are the only other place holding commits of <paramref name="branch"/>: no other
+    /// local branch or tag has them. Empty when one does. Such a remote-tracking branch may already be gone on the server.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> GetRemoteOnlyHoldersAsync(string root, string branch, CancellationToken cancellationToken = default)
+    {
+        RequireName(branch);
+        var newest = (await RunAsync(root, ["rev-list", "--max-count=1", "refs/heads/" + branch, "--not", "--exclude=" + branch, "--branches", "--tags", "--"],
+            cancellationToken, readOnly: true)).Output.Trim();
+        if (newest.Length == 0) return [];
+        var holders = await RunAsync(root, ["for-each-ref", "--format=%(refname:short)", "--contains", newest, "refs/remotes"], cancellationToken, readOnly: true);
+        return holders.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 
     /// <summary>Deletes a local branch. The caller has confirmed what <see cref="GetUniqueCommitsAsync"/> said would be lost.</summary>
@@ -294,6 +338,7 @@ public sealed partial class GitService
     {
         RequireName(remoteBranch);
         await RequireBranchNameAsync(root, localName, cancellationToken);
+        await RequireTreeUnobstructedAsync(root, "refs/remotes/" + remoteBranch, "Checking out " + remoteBranch, cancellationToken);
         return (await RunAsync(root, ["switch", "--no-guess", "--track", "-c", localName, "refs/remotes/" + remoteBranch], cancellationToken)).Display;
     }
 
@@ -311,6 +356,7 @@ public sealed partial class GitService
     {
         await RequireBranchNameAsync(root, name, cancellationToken);
         var commit = await RevParseAsync(root, startPoint, cancellationToken) ?? throw new InvalidOperationException($"\"{startPoint}\" is not a branch, tag or commit here.");
+        if (switchTo) await RequireTreeUnobstructedAsync(root, commit, "Switching to " + name, cancellationToken);
         // Git refuses by itself, keeping the files, when switching would overwrite a local change.
         return (await RunAsync(root, switchTo ? ["switch", "--no-guess", "-c", name, commit] : ["branch", "--", name, commit], cancellationToken)).Display;
     }
@@ -342,6 +388,7 @@ public sealed partial class GitService
         GitWorkflow.RequireCommit(commit);
         if (await GetOperationAsync(root, cancellationToken) != GitOperation.None) throw new InvalidOperationException("Finish or abort the operation in progress first.");
         await RequireCleanAsync(root, cancellationToken);
+        await RequireUnobstructedAsync(root, await ChangedPathsAsync(root, commit, cancellationToken), arguments[0] == "revert" ? "Reverting" : "Cherry-picking", cancellationToken);
         var result = await RunAsync(root, arguments, cancellationToken, allowFailure: true, noEditor: true);
         if (result.ExitCode == 0) return result.Display;
         if (await GetOperationAsync(root, cancellationToken) != GitOperation.None)
@@ -358,12 +405,15 @@ public sealed partial class GitService
         var head = await RevParseAsync(root, "HEAD", cancellationToken);
         // The branch falls behind what was published when a commit it leaves is on a remote.
         var pushed = head is null || head == commit ? null : await GetPushedToAsync(root, head, cancellationToken);
-        return new(log.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), [.. status.Select(change => change.Path).Distinct(StringComparer.Ordinal)], pushed);
+        var overwritten = await GetObstructionsAsync(root, await TreePathsAsync(root, commit, cancellationToken), cancellationToken);
+        return new(log.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), [.. status.Select(change => change.Path).Distinct(StringComparer.Ordinal)], pushed, overwritten);
     }
 
     public async Task<string> ResetAsync(string root, GitResetMode mode, string commit, CancellationToken cancellationToken = default)
     {
         if (await GetOperationAsync(root, cancellationToken) != GitOperation.None) throw new InvalidOperationException("Finish or abort the operation in progress first.");
+        // git reset --hard writes over untracked and ignored files the commit tracks, without asking.
+        if (mode == GitResetMode.Hard) await RequireTreeUnobstructedAsync(root, commit, "A hard reset", cancellationToken, untrackedToo: true);
         var output = (await RunAsync(root, GitWorkflow.Reset(mode, commit), cancellationToken)).Display;
         return output.Length > 0 ? output : $"The branch now points at {commit[..8]}.";
     }
@@ -420,5 +470,70 @@ public sealed partial class GitService
     private static void RequireName(string name)
     {
         if (string.IsNullOrWhiteSpace(name) || name.StartsWith('-') || name.Contains('\0') || name.Contains('\n')) throw new InvalidOperationException("Choose a branch, tag or commit from the list.");
+    }
+
+    // ------------------------------------------------------------------ Untracked and ignored files in the way
+
+    /// <summary>Every file <paramref name="commit"/> tracks.</summary>
+    private static async Task<IReadOnlyList<string>> TreePathsAsync(string root, string commit, CancellationToken cancellationToken) =>
+        (await RunAsync(root, ["ls-tree", "-r", "--name-only", "-z", "--end-of-options", commit], cancellationToken, readOnly: true)).Output.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>
+    /// The untracked and ignored files that writing <paramref name="incoming"/> into the working tree would replace or remove: the same
+    /// path, a folder where a file comes in, or a file where a folder comes in. Git refuses for an untracked file on its own, but a hard
+    /// reset writes over both, and a switch, merge, pull, cherry-pick or revert writes over an ignored file without asking.
+    /// </summary>
+    /// <param name="ignoredOnly">Only ignored files: for commands where Git itself refuses, with its own message, to write over an untracked one.</param>
+    public static async Task<IReadOnlyList<string>> GetObstructionsAsync(string root, IReadOnlyCollection<string> incoming, CancellationToken cancellationToken = default, bool ignoredOnly = false)
+    {
+        if (incoming.Count == 0) return [];
+        string[] list = ignoredOnly ? ["ls-files", "--others", "--ignored", "--exclude-standard", "-z"] : ["ls-files", "--others", "-z"];
+        var others = (await RunAsync(root, list, cancellationToken, readOnly: true)).Output.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+        if (others.Length == 0) return [];
+        var files = new HashSet<string>(incoming, StringComparer.Ordinal);
+        var folders = new HashSet<string>(incoming.SelectMany(Folders), StringComparer.Ordinal);
+        return [.. others.Where(path => files.Contains(path) || folders.Contains(path) || Folders(path).Any(files.Contains)).Order(StringComparer.Ordinal)];
+    }
+
+    private static IEnumerable<string> Folders(string path)
+    {
+        for (var index = path.IndexOf('/', StringComparison.Ordinal); index > 0; index = path.IndexOf('/', index + 1)) yield return path[..index];
+    }
+
+    /// <summary>
+    /// Refuses <paramref name="action"/> when it would write over ignored files, or, with <paramref name="untrackedToo"/>, untracked
+    /// ones as well, naming them. Switch, merge, pull, cherry-pick and revert need only the ignored check: Git refuses for untracked
+    /// files itself, with its own message, but silently replaces ignored ones. A hard reset replaces both.
+    /// </summary>
+    private static async Task RequireUnobstructedAsync(string root, IReadOnlyCollection<string> incoming, string action, CancellationToken cancellationToken, bool untrackedToo = false)
+    {
+        var obstructions = await GetObstructionsAsync(root, incoming, cancellationToken, ignoredOnly: !untrackedToo);
+        if (obstructions.Count == 0) return;
+        var names = string.Join("\n", obstructions.Take(8).Select(path => "  • " + path)) + (obstructions.Count > 8 ? $"\n  … and {obstructions.Count - 8} more" : "");
+        var kind = untrackedToo ? "Git does not track (untracked or ignored)" : "Git ignores";
+        throw new InvalidOperationException($"{action} would write over {(obstructions.Count == 1 ? "a file" : "files")} {kind}:\n{names}\nMove or rename {(obstructions.Count == 1 ? "it" : "them")} first. WpfStudio never replaces them.");
+    }
+
+    /// <summary>As <see cref="RequireUnobstructedAsync"/> for taking everything <paramref name="commit"/> tracks.</summary>
+    private static async Task RequireTreeUnobstructedAsync(string root, string commit, string action, CancellationToken cancellationToken, bool untrackedToo = false) =>
+        await RequireUnobstructedAsync(root, await TreePathsAsync(root, commit, cancellationToken), action, cancellationToken, untrackedToo);
+
+    /// <summary>The files <paramref name="commit"/> changed relative to its first parent (everything, for a root commit).</summary>
+    private static async Task<IReadOnlyList<string>> ChangedPathsAsync(string root, string commit, CancellationToken cancellationToken)
+    {
+        var parent = await RevParseAsync(root, commit + "^", cancellationToken) ?? await EmptyTreeAsync(root, cancellationToken);
+        return (await RunAsync(root, ["diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", parent, commit, "--"], cancellationToken, readOnly: true)).Output
+            .Split('\0', StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    /// <summary>
+    /// Fetches what a pull would bring in, then refuses when it would write over ignored files (Git refuses for untracked ones). The pull's own fetch
+    /// that follows finds nothing new unless the remote moved in between.
+    /// </summary>
+    private static async Task RequirePullUnobstructedAsync(string root, bool signIn, CancellationToken cancellationToken)
+    {
+        await RunAsync(root, ["fetch"], cancellationToken, signIn: signIn);
+        if (await RevParseAsync(root, "@{upstream}", cancellationToken) is { } upstream)
+            await RequireTreeUnobstructedAsync(root, upstream, "Pull", cancellationToken);
     }
 }

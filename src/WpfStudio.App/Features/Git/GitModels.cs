@@ -67,6 +67,23 @@ public static class GitLocalChanges
     public static bool Is(Exception exception) => exception.Data.Contains(Mark);
 }
 
+/// <summary>
+/// Marks a failure that came after the action had already changed working files (stashed them, or moved some to the Recycle Bin),
+/// so the editors reload them. A plain refusal changes nothing and is not marked.
+/// </summary>
+public static class GitFilesChanged
+{
+    private const string Mark = "WpfStudio.GitFilesChanged";
+
+    public static TException Set<TException>(TException exception) where TException : Exception
+    {
+        exception.Data[Mark] = true;
+        return exception;
+    }
+
+    public static bool Is(Exception exception) => exception.Data.Contains(Mark);
+}
+
 /// <summary>The last commit, for amending and undoing it.</summary>
 /// <param name="PushedTo">A remote branch that already has this commit; null when it is only local.</param>
 /// <param name="Files">What the commit holds now, relative to its parent: added, modified, deleted paths.</param>
@@ -79,7 +96,8 @@ public sealed record GitLastCommit(string Id, string Message, string? PushedTo, 
 /// <summary>What moving the branch to another commit leaves behind, for Reset's confirmation.</summary>
 /// <param name="Commits">Commits on the branch after the target, newest first, as "abc1234 Subject".</param>
 /// <param name="ChangedFiles">Files with uncommitted changes (a hard reset discards them).</param>
-public sealed record GitResetImpact(IReadOnlyList<string> Commits, IReadOnlyList<string> ChangedFiles, string? PushedTo);
+/// <param name="Overwritten">Untracked or ignored files a hard reset would write over or remove, because the target commit tracks them.</param>
+public sealed record GitResetImpact(IReadOnlyList<string> Commits, IReadOnlyList<string> ChangedFiles, string? PushedTo, IReadOnlyList<string> Overwritten);
 
 /// <summary>One choice in a dropdown: the value bound to the view model and the words shown for it.</summary>
 public sealed record GitChoice<T>(T Value, string Text)

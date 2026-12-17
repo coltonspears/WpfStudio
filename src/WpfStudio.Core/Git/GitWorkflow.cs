@@ -76,7 +76,10 @@ public static class GitWorkflow
         GitHistorySearchKind.Text => "Added or removed text", _ => "Loaded commits"
     };
 
-    /// <summary>Folds staged changes into an earlier commit: a fixup commit, then a non-interactive autosquash rebase onto its parent.</summary>
+    /// <summary>
+    /// Folds staged changes into an earlier commit: a fixup commit, then a non-interactive autosquash rebase onto its parent.
+    /// The rebase drops merge commits, so the caller refuses a commit with a merge after it.
+    /// </summary>
     public static (string[] Commit, string[] Rebase) Fixup(string commit, bool isRoot)
     {
         RequireCommit(commit);

@@ -42,6 +42,8 @@ public sealed partial class GitDailyWorkTests
         Assert.Equal(new[] { f.File("file.cs"), f.File("new λ.txt") }.Order(StringComparer.Ordinal), seen.Order(StringComparer.Ordinal));
         Assert.Empty(model.Unstaged);
         Assert.Empty(model.Staged);
+        // A refresh at the end of the last action may still be loading a diff or history; the repository is deleted next.
+        await model.WhenLoadedAsync();
     }
 
     [Fact]
@@ -55,6 +57,8 @@ public sealed partial class GitDailyWorkTests
         await model.DiscardFileCommand.ExecuteAsync(model.Unstaged.Single());
         Assert.Contains("confirmation", model.Error);
         Assert.Equal("changed\n", await File.ReadAllTextAsync(f.File("file.cs")));
+        // A refresh at the end of the last action may still be loading a diff or history; the repository is deleted next.
+        await model.WhenLoadedAsync();
     }
 
     [Fact]
@@ -75,6 +79,8 @@ public sealed partial class GitDailyWorkTests
         await model.DiscardFileCommand.ExecuteAsync(model.Unstaged[0]);
         Assert.Equal("original\n", await File.ReadAllTextAsync(f.File("file.cs")));
         Assert.Equal("second\n", await File.ReadAllTextAsync(f.File("second.cs")));
+        // A refresh at the end of the last action may still be loading a diff or history; the repository is deleted next.
+        await model.WhenLoadedAsync();
     }
 
     [Fact]
@@ -96,6 +102,8 @@ public sealed partial class GitDailyWorkTests
         Assert.Equal("", model.Error);
         Assert.Equal("a\nb\nc\nd\ne\nf\ng\nh\ni\nJ\n", await f.RunAsync("show", ":file.cs"));
         Assert.Equal("A\nb\nc\nd\ne\nf\ng\nh\ni\nJ\n", await File.ReadAllTextAsync(f.File("file.cs")));
+        // A refresh at the end of the last action may still be loading a diff or history; the repository is deleted next.
+        await model.WhenLoadedAsync();
     }
 
     [Fact]
@@ -142,6 +150,8 @@ public sealed partial class GitDailyWorkTests
         await WaitForAsync(() => model.LastCommit is not null);
         model.IsAmending = false;
         Assert.Equal("Draft", model.CommitMessage);
+        // A refresh at the end of the last action may still be loading a diff or history; the repository is deleted next.
+        await model.WhenLoadedAsync();
     }
 
     [Fact]
@@ -159,6 +169,8 @@ public sealed partial class GitDailyWorkTests
         Assert.Equal("Add a", model.CommitMessage);
         Assert.Equal("a.txt", model.Staged.Single().Path);
         Assert.Equal("1", (await f.RunAsync("rev-list", "--count", "HEAD")).Trim());
+        // A refresh at the end of the last action may still be loading a diff or history; the repository is deleted next.
+        await model.WhenLoadedAsync();
     }
 
     [Fact]
@@ -188,6 +200,8 @@ public sealed partial class GitDailyWorkTests
         await model.PopStashCommand.ExecuteAsync(null);
         Assert.Equal("dirty\n", await File.ReadAllTextAsync(f.File("file.cs")));
         Assert.Empty(model.Stashes);
+        // A refresh at the end of the last action may still be loading a diff or history; the repository is deleted next.
+        await model.WhenLoadedAsync();
     }
 
     [Fact]
@@ -219,6 +233,8 @@ public sealed partial class GitDailyWorkTests
         await model.DropStashCommand.ExecuteAsync(null);
         Assert.Empty(model.Stashes);
         Assert.Equal(2, dialogs.Titles.Count);
+        // A refresh at the end of the last action may still be loading a diff or history; the repository is deleted next.
+        await model.WhenLoadedAsync();
     }
 
     [Fact]
@@ -260,6 +276,8 @@ public sealed partial class GitDailyWorkTests
         Assert.Null(branches.NameProblem);
         await branches.RenameCommand.ExecuteAsync(null);
         Assert.Contains(branches.VisibleRefs, r => r.Name == "topic-renamed");
+        // A refresh at the end of the last action may still be loading a diff or history; the repository is deleted next.
+        await model.WhenLoadedAsync();
     }
 
     [Fact]
@@ -292,6 +310,8 @@ public sealed partial class GitDailyWorkTests
         Assert.Equal("original\n", await File.ReadAllTextAsync(f.File("file.cs")));
         Assert.Equal([f.File("file.cs")], seen);
         Assert.Equal("Initial commit", model.CommitHistory.History[0].Subject);
+        // A refresh at the end of the last action may still be loading a diff or history; the repository is deleted next.
+        await model.WhenLoadedAsync();
     }
 
     [Fact]
@@ -342,6 +362,8 @@ public sealed partial class GitDailyWorkTests
         history.SearchKind = GitHistorySearchKind.Loaded;
         Assert.False(history.IsSearchResult);
         Assert.Contains("side.txt", history.HistoryFilter);
+        // A refresh at the end of the last action may still be loading a diff or history; the repository is deleted next.
+        await model.WhenLoadedAsync();
     }
 
     [Fact]
@@ -366,6 +388,8 @@ public sealed partial class GitDailyWorkTests
         await WaitForAsync(() => model.Compare.Diff is not null);
         Assert.Equal(("original\n", "changed\n"), (model.Compare.Diff!.Before, model.Compare.Diff.After));
         Assert.Equal("file.cs", file.Path);
+        // A refresh at the end of the last action may still be loading a diff or history; the repository is deleted next.
+        await model.WhenLoadedAsync();
     }
 
     private static async Task WaitForAsync(Func<bool> condition)

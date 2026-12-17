@@ -199,7 +199,8 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
     private Task SwitchBranchAsync(CancellationToken cancel)
     {
         IsBranchPickerOpen = false;
-        return MutateOfferingStashAsync("Switch branch", token => _service.SwitchBranchAsync(RepositoryRoot!, SelectedBranch!, cancellationToken: token), cancel, save: true, changesWorkspaceFiles: true);
+        var branch = SelectedBranch!;   // taken now: a refresh resets the selection before Stash and retry runs this again
+        return MutateOfferingStashAsync("Switch branch", token => _service.SwitchBranchAsync(RepositoryRoot!, branch, cancellationToken: token), cancel, save: true, changesWorkspaceFiles: true);
     }
 
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanCreateBranch))]
@@ -311,7 +312,21 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
         var version = _workspaceVersion;
         if (save && _saveBeforeOperation is not null && !await _saveBeforeOperation(token))
             throw new InvalidOperationException("The Git action was cancelled because open documents could not be saved.");
-        AppendOutput(await action(token));
+        string output;
+        try { output = await action(token); }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // The pane shows the repository as it is now, whatever happened. Editors reload only when the failure says it came after
+            // working files were changed; a refusal or a failed Git command that changed nothing leaves them alone.
+            try { await RefreshCoreAsync(token); } catch (Exception refresh) when (refresh is InvalidOperationException or OperationCanceledException or System.ComponentModel.Win32Exception or System.IO.IOException) { }
+            if (GitFilesChanged.Is(exception) && version == _workspaceVersion)
+            {
+                if (changesWorkspaceFiles) WorkspaceFilesChanged?.Invoke();
+                RepositoryChanged?.Invoke();
+            }
+            throw;
+        }
+        AppendOutput(output);
         try { await RefreshCoreAsync(token); }
         finally
         {

@@ -283,6 +283,8 @@ public sealed partial class GitService
     {
         if (string.IsNullOrWhiteSpace(branch) || branch.StartsWith('-')) throw new InvalidOperationException("Choose a branch to merge.");
         await RequireCleanAsync(root, cancellationToken);
+        if (await RevParseAsync(root, branch, cancellationToken) is { } source)
+            await RequireTreeUnobstructedAsync(root, source, "Merging " + branch, cancellationToken);
         var result = await RunAsync(root, ["merge", "--no-edit", "--no-ff", "--", branch], cancellationToken, allowFailure: true);
         if (result.ExitCode == 0) return result.Display;
         if (await GetOperationAsync(root, cancellationToken) == GitOperation.Merge)
@@ -479,6 +481,7 @@ public sealed partial class GitService
     public async Task<string> PullAsync(string root, CancellationToken cancellationToken = default, bool signIn = false)
     {
         await RequireCleanAsync(root, cancellationToken);
+        await RequirePullUnobstructedAsync(root, signIn, cancellationToken);
         return (await RunAsync(root, ["pull", "--ff-only"], cancellationToken, signIn: signIn)).Display;
     }
 
@@ -490,6 +493,8 @@ public sealed partial class GitService
         if (string.IsNullOrWhiteSpace(branch) || branch.StartsWith('-')) throw new InvalidOperationException("Enter a valid branch name.");
         await RunAsync(root, ["check-ref-format", "--branch", branch], cancellationToken);
         await RequireCleanAsync(root, cancellationToken);
+        if (!create && await RevParseAsync(root, "refs/heads/" + branch, cancellationToken) is { } target)
+            await RequireTreeUnobstructedAsync(root, target, "Switching to " + branch, cancellationToken);
         return (await RunAsync(root, create ? ["switch", "--no-guess", "-c", branch] : ["switch", "--no-guess", "--", branch], cancellationToken)).Display;
     }
 
