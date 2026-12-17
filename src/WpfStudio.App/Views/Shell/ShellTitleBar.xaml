@@ -179,6 +179,7 @@
           <MenuItem Header="Reference counts (CodeLens)" IsCheckable="True" IsChecked="{Binding ShowCodeLens}" ToolTip="C# references and XAML bindings or handlers, above each C# type and member" />
           <MenuItem Header="Git history above members" IsCheckable="True" IsChecked="{Binding ShowInlineBlame}" ToolTip="Who last changed each C# type and member; click it for the commits behind it" />
           <MenuItem Header="Quick Info on hover" IsCheckable="True" IsChecked="{Binding ShowQuickInfo}" ToolTip="Signature, documentation and kind of the C# symbol under the pointer" />
+          <MenuItem Header="Sticky scroll" IsCheckable="True" IsChecked="{Binding StickyScroll.IsEnabled}" ToolTip="Pin the header lines of the C# blocks and XAML elements around the top of the editor while you scroll" />
           <Separator />
           <MenuItem Header="Zoom in" c:Ui.Icon="ZoomIn" Command="{Binding Editor.ZoomInCommand}" InputGestureText="Ctrl+Wheel" />
           <MenuItem Header="Zoom out" c:Ui.Icon="ZoomOut" Command="{Binding Editor.ZoomOutCommand}" InputGestureText="Ctrl+Wheel" />

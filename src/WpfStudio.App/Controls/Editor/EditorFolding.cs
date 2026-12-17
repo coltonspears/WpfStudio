@@ -75,7 +75,7 @@ internal sealed class EditorFolding
         if (_manager is null || _owner.ViewModel is not { } vm) return;
         if (_owner.Document.TextLength > MaximumFoldingCharacters) { _manager.Clear(); SetHoveredFold(null); return; }
         if (vm.State.Extension == ".cs")
-            _manager.UpdateFoldings(CSharpFolding.Find(_owner.Text).Select(region => new NewFolding(region.Start, region.End) { Name = region.Title }), -1);
+            _manager.UpdateFoldings(CSharpFoldingCache.Find(_owner.Text).Select(region => new NewFolding(region.Start, region.End) { Name = region.Title }), -1);
         else _xmlFolding.UpdateFoldings(_manager, _owner.Document); // Keeps the previous foldings while XML is malformed.
         // A removed section keeps its last offsets and no longer follows edits, so it must not stay the one drawn as hovered.
         if (_hoveredFold is { } hovered && !_manager.AllFoldings.Contains(hovered)) SetHoveredFold(null);
