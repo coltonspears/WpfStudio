@@ -86,6 +86,11 @@ public sealed class EditorConfigSeverityWriterTests
     public void IdsAndSeveritiesOutsideTheListAreRefused(string id, string severity) =>
         Assert.Throws<ArgumentException>(() => EditorConfigSeverityWriter.Apply("", id, severity));
 
+    [Theory]
+    [InlineData(@"C:\src\Program.cs", "CA1822", true), InlineData("/src/Program.CS", "IDE0005", true)]
+    [InlineData(@"C:\src\MainWindow.xaml", "XAMLBIND001", false), InlineData(@"C:\src\App.csproj", "NU1701", false), InlineData(null, "CS0168", false), InlineData("/src/A.cs", "", false)]
+    public void OnlyRulesInCSharpFilesCanBeConfigured(string? path, string id, bool expected) => Assert.Equal(expected, EditorConfigSeverityWriter.IsCSharpRule(path, id));
+
     [Fact]
     public void TheNearestFileInsideTheSolutionIsChosenOrANewOneAtItsRoot()
     {

@@ -135,6 +135,10 @@ public sealed partial class ShellViewModel
         yield return Command("Code", "Go to last edit", LastEditCommand, shortcut: "Ctrl+Shift+Backspace", icon: "ArrowLeft", detail: "Again for the edit before it");
         yield return Command("Code", "Next problem in file", NextIssueCommand, shortcut: "Alt+PgDn", icon: "Warning");
         yield return Command("Code", "Previous problem in file", PreviousIssueCommand, shortcut: "Alt+PgUp", icon: "Warning");
+        yield return Command("Code", "Suppress the selected problem in source", SuppressInSourceCommand, icon: "Warning", detail: "#pragma warning lines around the problem selected in Problems");
+        yield return Command("Code", "Suppress the selected problem in the suppression file", SuppressInSuppressionFileCommand, icon: "Warning", detail: "A SuppressMessage attribute in the project's GlobalSuppressions.cs");
+        foreach (var severity in WpfStudio.Core.EditorConfig.EditorConfigSeverityWriter.Severities)
+            yield return Command("Code", "Set the selected problem's rule to " + severity, SetRuleSeverityCommand, severity, icon: "Settings", detail: "In the nearest .editorconfig");
         yield return Command("Code", "Open copied stack trace", OpenStackTraceCommand, icon: "Bug", detail: "Finds the source lines of a stack trace on the clipboard");
         yield return Command("Edit", "Extend selection", ExtendSelectionCommand, shortcut: "Shift+Alt+=", detail: "Name, expression, statement, block and on");
         yield return Command("Edit", "Shrink selection", ShrinkSelectionCommand, shortcut: "Shift+Alt+-");

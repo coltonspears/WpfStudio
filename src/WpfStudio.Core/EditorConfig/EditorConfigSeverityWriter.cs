@@ -38,8 +38,14 @@ public static partial class EditorConfigSeverityWriter
         return (Path.Combine(root, EditorConfigResolver.FileName), false);
     }
 
+    /// <summary>
+    /// True for a problem whose rule an <c>.editorconfig</c> severity, a <c>#pragma warning</c> or a <c>SuppressMessage</c> can reach: one with a
+    /// rule id, in a C# file. Problems in XAML, and those MSBuild reports about the project, are not.
+    /// </summary>
+    public static bool IsCSharpRule(string? path, string? diagnosticId) => path is not null && path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) && IsValidId(diagnosticId);
+
     /// <summary>True for an id that can be written into a key: letters, digits and underscores, as every analyzer id is.</summary>
-    public static bool IsValidId(string? diagnosticId) => !string.IsNullOrEmpty(diagnosticId) && diagnosticId.Length <= 64 && IdPattern().IsMatch(diagnosticId);
+    public static bool IsValidId([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? diagnosticId) => !string.IsNullOrEmpty(diagnosticId) && diagnosticId.Length <= 64 && IdPattern().IsMatch(diagnosticId);
 
     /// <summary>
     /// The text of the <c>.editorconfig</c> with the rule set. <paramref name="text"/> is null for a file that does not exist yet, which is
