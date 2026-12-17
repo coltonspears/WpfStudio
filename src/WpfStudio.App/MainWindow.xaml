@@ -32,6 +32,8 @@
     <KeyBinding Key="W" Modifiers="Control" Command="{Binding CloseActiveCommand}" />
     <KeyBinding Key="B" Modifiers="Control+Shift" Command="{Binding BuildCommand}" />
     <KeyBinding Key="T" Modifiers="Control+Shift" Command="{Binding RunTestAtCaretCommand}" />
+    <KeyBinding Key="PageDown" Modifiers="Alt+Shift" Command="{Binding NextUncoveredCommand}" />
+    <KeyBinding Key="PageUp" Modifiers="Alt+Shift" Command="{Binding PreviousUncoveredCommand}" />
     <KeyBinding Key="F5" Command="{Binding DebugCommand}" />
     <KeyBinding Key="F5" Modifiers="Control" Command="{Binding RunCommand}" />
     <KeyBinding Key="F5" Modifiers="Shift" Command="{Binding Debugger.StopCommand}" />
