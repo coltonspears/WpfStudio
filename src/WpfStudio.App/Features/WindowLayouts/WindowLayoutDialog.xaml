@@ -37,7 +37,7 @@
                 <TextBlock Text="Default, Debugging and Focus are built in: they keep their names and cannot be deleted. The order here is the order of View › Layout › Apply layout." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,10" />
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                  <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" Height="200" DisplayMemberPath="Name" AutomationProperties.Name="Window layouts" />
+                  <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" Height="200" DisplayMemberPath="Name" b:Interaction.FocusWhenVisible="True" AutomationProperties.Name="Window layouts" />
                   <StackPanel Grid.Column="1" Margin="8,0,0,0">
                     <Button Style="{StaticResource IconButton}" c:Ui.Icon="ArrowUp" Command="{Binding MoveUpCommand}" ToolTip="Move up" AutomationProperties.Name="Move up" />
                     <Button Style="{StaticResource IconButton}" c:Ui.Icon="ArrowDown" Command="{Binding MoveDownCommand}" ToolTip="Move down" AutomationProperties.Name="Move down" Margin="0,4,0,0" />
