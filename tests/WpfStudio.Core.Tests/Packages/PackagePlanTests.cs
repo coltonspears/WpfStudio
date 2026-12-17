@@ -124,6 +124,10 @@ public sealed class PackagePlanTests
         var shadowed = new PackageEditPlanner(Read).ConvertToCentral([File("E/E.csproj", "<Project><ItemGroup><PackageReference Include=\"Polly\" Version=\"8.4.0\" /></ItemGroup></Project>")], Path.Combine(_root, "Directory.Packages.props"));
         Assert.True(shadowed.IsEmpty);
         Assert.Contains(nearer, Assert.Single(shadowed.Skipped));
+        var outside = File("shared/Lib/Lib.csproj", "<Project><ItemGroup><PackageReference Include=\"Polly\" Version=\"8.4.0\" /></ItemGroup></Project>");
+        var away = new PackageEditPlanner(Read).ConvertToCentral([File("sln/App/App.csproj", "<Project />"), outside], Path.Combine(_root, "sln", "Directory.Packages.props"));
+        Assert.True(away.IsEmpty);
+        Assert.Contains("Lib.csproj is outside", Assert.Single(away.Skipped));
         File("Directory.Packages.props", CentralProps);
         Assert.Contains("already exists", Assert.Single(new PackageEditPlanner(Read).ConvertToCentral([a], Path.Combine(_root, "Directory.Packages.props")).Skipped));
     }

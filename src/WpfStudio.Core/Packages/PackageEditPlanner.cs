@@ -108,9 +108,13 @@ public sealed class PackageEditPlanner(Func<string, string?> readText)
         if (Read(propsPath) is not null) return Refuse($"{propsPath} already exists. Add the remaining versions to it by hand.");
         var versions = new SortedDictionary<string, (string Id, HashSet<string> Versions, List<string> Projects)>(StringComparer.OrdinalIgnoreCase);
         var newLine = "\n";
+        var propsDirectory = Path.TrimEndingDirectorySeparator(Path.GetDirectoryName(Path.GetFullPath(propsPath))!) + Path.DirectorySeparatorChar;
         foreach (var project in projectPaths)
         {
             if (Read(project) is not { } text) return Refuse($"{Path.GetFileName(project)} could not be read.");
+            // NuGet only imports a Directory.Packages.props from the project's folder or above it.
+            if (!Path.GetFullPath(project).StartsWith(propsDirectory, StringComparison.OrdinalIgnoreCase))
+                return Refuse($"{Path.GetFileName(project)} is outside {Path.GetDirectoryName(propsDirectory)}, so the new {CentralPackageManagement.PropsFileName} would not apply to it. Nothing was changed; central management for this solution needs a props file in a folder above every project, set up by hand.");
             var central = CentralPackageManagement.Detect(project, Read);
             if (central.IsEnabled) return Refuse($"{Path.GetFileName(project)} already uses central package management.");
             // The project's own setting wins over the new file, and a nearer props file is imported instead of it: either would leave the
