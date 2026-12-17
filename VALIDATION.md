@@ -478,9 +478,22 @@ Checked in a Linux container with .NET SDK 10.0.405 and git 2.43.0, building wit
 | `tests/WpfStudio.Core.Tests` build | 0 warnings, 0 errors |
 | `tests/WpfStudio.Shell.Tests` build | 0 warnings, 0 errors (compiled only; this project cannot run on Linux) |
 | `GitParityTests` in Core (patch building, discard plans, ref names, stash and ref parsing, workflow commands, each against real repositories) | 47 passed |
-| `GitDailyWorkTests` in Shell (12 service and 12 view-model tests against real repositories) | 24 passed, twice, in a scratch net10.0 project that compiles the App's Git sources and these test files unchanged, since the Shell project itself cannot run here |
+| `GitDailyWorkTests` in Shell (12 service, 12 view-model and 20 safety cases against real repositories) | 44 passed in a scratch net10.0 project that compiles the App's Git sources and these test files unchanged, since the Shell project itself cannot run here |
 
 The tests found one fault: deleting a branch never listed the commits only that branch had, because `--exclude` before `--branches` takes a name relative to `refs/heads/`. They also showed that the new refusal type for local changes would have broken two existing tests that expect exactly `InvalidOperationException` saying "Commit or stash"; the refusal stays that type and wording, marked so Stash and retry can recognise it.
+
+After review, a failing test came first for each of these faults, and every one of those tests now passes (`GitDailyWorkTests.Safety.cs`):
+- A hard reset read the files it names before saving open documents. Discard did the same for the size of the change it describes.
+- Git writes over ignored files without asking. Hard reset, switch, merge, cherry-pick, revert, checking out a remote branch, creating a branch and switching to it, and pull in every mode wrote over an ignored file, or an untracked one, that the incoming commit tracks. Each now refuses and names the files.
+- Fix up rewrote across merge commits and dropped what only the merge changed. It now refuses when a merge comes after the target, or when any rewritten commit is on a remote.
+- Discard all, or discarding a staged deletion, wrote over a file re-created at that path.
+- A failed Stash and retry did not say where the changes were.
+- A discard that stopped part way did not name what was already in the Recycle Bin.
+- Line operations acted on lines that saving open documents had changed since the diff was shown.
+- A line discard in a file with mixed line endings, under `core.autocrlf`, rewrote the endings of the whole file.
+- A branch delete said nothing is lost when only a stale remote-tracking branch held its commits.
+
+The pane now refreshes after a failed action too. Stash with untracked files was tested and keeps ignored files, and applying a stash never writes over an untracked file.
 
 Checked by reading only: every new binding path, command, resource key, converter and glyph in `GitPane.xaml` and the new `GitStashesView`, `GitBranchesView`, `GitCompareView`, `GitCommitOptions`, `GitLineActions` and `GitRefForm` controls; the diff view's line selection (`DiffView.Selection.cs`); the Recycle Bin call (`GitRecycleBin.cs`, Windows only).
 
