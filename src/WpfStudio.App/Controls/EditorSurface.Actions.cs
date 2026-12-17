@@ -32,12 +32,16 @@ public sealed partial class EditorSurface
         catch (Exception ex) { vm.LanguageStatus = ex.Message; }
         if (!ReferenceEquals(_quickActions, menu) || !menu.IsOpen || vm != ViewModel) return;
         menu.Items.Clear();
-        var entries = vm.IsXaml
+        // A string at the caret can move to a .resx whatever the language worker offers.
+        if (vm.CanMoveStringAt(CaretOffset))
+            menu.Items.Add(new MenuItem { Header = new TextBlock { Text = "Move to resource…" }, Command = vm.MoveToResourceCommand, ToolTip = "Put this string in a .resx and use the generated property" });
+        var entries = (vm.IsXaml
             ? vm.QuickFixes.Select(item => (Fix: true, item.Title, Command: (ICommand)item.ApplyCommand, Parameter: (object)item.Action))
                 .Concat(vm.XamlRefactorings.Select(item => (Fix: false, item.Title, Command: (ICommand)item.ApplyCommand, Parameter: (object)item)))
-            : vm.CodeActions.Select(item => (Fix: item.IsFix, item.Title, Command: (ICommand)item.ApplyCommand, Parameter: (object)item.Action));
+            : vm.CodeActions.Select(item => (Fix: item.IsFix, item.Title, Command: (ICommand)item.ApplyCommand, Parameter: (object)item.Action))).ToArray();
+        if (menu.Items.Count != 0 && entries.Length != 0) menu.Items.Add(new Separator());
         bool? fixes = null;
-        foreach (var item in entries.ToArray())
+        foreach (var item in entries)
         {
             if (fixes is not null && fixes != item.Fix) menu.Items.Add(new Separator());
             fixes = item.Fix;

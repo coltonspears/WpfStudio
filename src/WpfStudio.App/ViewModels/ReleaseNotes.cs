@@ -194,6 +194,13 @@ public static class ReleaseNoteCatalog
             "Settings > Debugging turns Just My Code, stepping over properties and operators, and stopping at entry on or off for programs F5 starts. The Debugger pane lists loaded modules and whether their symbols loaded.",
             "Opening a solution checks that the runtimes its programs need and the SDK its global.json asks for are installed. A banner lists what is missing and installs it from Microsoft's official installer after checking its SHA-512 hash.",
         ]),
+        new("Unreleased", "Resources and translations in a table",
+        [
+            "A .resx opens as a table with the neutral text, one column per language and the comment; Table and XML in the editor's bar switch between the table and the file's text. Filter the names and values, or show only the rows a language is missing.",
+            "Table edits change the open files' text, so Undo, Save, Save all and autosave work as in the XML. Add, rename, duplicate and delete resources, and add a language with a list of cultures. Renaming can also rename the property in C#.",
+            "Saving a .resx regenerates its Designer.cs in Visual Studio's format, and a .resx without one can get a strongly typed class after you review the change.",
+            "Refactor > Move to resource (or Ctrl+. in C#) moves the string at the caret to a .resx and uses its generated property, in C# and in XAML with x:Static.",
+        ]),
         new("Unreleased", "Quieter typing",
         [
             "Reference counts and Git history above declarations no longer flicker on every character.",

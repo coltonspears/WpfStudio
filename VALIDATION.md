@@ -619,6 +619,21 @@ Review of the pull request found four more, each reproduced on Wine before it wa
 
 After `main` gained the API client and **Settings > Network**, the branch was merged with it, and the DevOps workbench's requests now go through that proxy as the API client's do. On the merged code the whole solution built with 0 warnings and 0 errors, the Core suite gave the same 574 of 594, the Api suite passed 104 of 104, and the 40 view checks on Wine passed again with no binding or resource errors. No request went through a proxy: the DevOps requests going through a real one is not validated. Reading `main`'s smoke test for the merge showed that the App suite's list of retained panes had never been given the DevOps pane, so that case would have failed on Windows; it now lists it, and a shell case checks the pane's view model and title.
 
+## .resx table editor and Move to resource (2026-12-17)
+
+A `.resx` opens as a table of its names, neutral text, one column per culture file and comments, editing the open documents' text so undo, saving and autosave keep working. Saving regenerates the strongly typed `Designer.cs` in Visual Studio's format, a `.resx` without one can get a class, and **Move to resource** turns a C# string literal or XAML attribute text into a resource and a reference to its property.
+
+**This entry was not produced on the Windows workstation the rest of this record describes.** The change was written and checked in a Linux container with no Windows machine and no Wine. The App and test projects were compiled there with .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran: not the application, the table, the form or the Shell suite.
+
+| Check | Result |
+| --- | --- |
+| `WpfStudio.App`, `WpfStudio.Core.Tests` and `WpfStudio.Shell.Tests` | 0 warnings, 0 errors |
+| New Core cases, natively on Linux | 58 of 58 passed: reading `.resx` files (comments, CDATA, entities, `xml:space`, empty elements, file references, types), splicing values, comments, new, renamed, duplicated and removed entries without touching other text, culture discovery, name checks and suggestions, the generated class compared byte for byte with whole internal and public files in Visual Studio's format (written by hand from that format, not produced by Visual Studio here), regenerating unchanged text, keeping a file's header, long strings cut as Visual Studio cuts them, string literals and attribute text found at the caret (and interpolated, raw and markup extension text refused), the C# and XAML rewrites, and reading a project's generator items. The rest of the Core suite was not run |
+| New Shell cases | Compiled, not run: a table edit changing the document and undo restoring it, adding a language, saving the `.resx` regenerating `Designer.cs`, and moving a C# string to a resource through the form and the change review |
+| The new XAML (table, form, context bar chip, menu items) | Read: every resource key, icon, converter and binding path exists, and no two-way binding goes to a read-only property |
+
+Not validated, and to be checked on Windows before this is relied on: the table as drawn and edited (cell editing, the larger box, Alt+Enter, the missing-translation colour, both themes, scrolling a large file), the culture list, culture files opening as background tabs, the regenerated class on a real project build, the C# rename offered after renaming a resource, Ctrl+. in C#, the XAML path end to end, and the Shell suite.
+
 ## API client, network proxy and C# model generation (2026-11-17)
 
 **Tools > API client** sends HTTP requests Postman-style, keeps them in collections with environments and history, imports OpenAPI 3.0/3.1 and Swagger 2.0 (JSON or YAML) and Postman collections, and generates C# models for System.Text.Json or Newtonsoft.Json with quicktype's options. **Settings > Network** sets the proxy for the API client, ColtonGPT and runtime downloads; a collection or request can choose another.

@@ -12,6 +12,7 @@
         xmlns:shell="clr-namespace:WpfStudio.App.Views.Shell"
         xmlns:debugging="clr-namespace:WpfStudio.App.Features.Debugging"
         xmlns:history="clr-namespace:WpfStudio.App.Features.History"
+        xmlns:resources="clr-namespace:WpfStudio.App.Features.Resources"
         Title="{Binding WindowTitle}" Icon="/WpfStudio;component/Resources/WpfStudio.ico"
         Width="1480" Height="940" MinWidth="1000" MinHeight="680" WindowStartupLocation="CenterScreen"
         b:Interaction.CloseGuard="{Binding}">
@@ -166,6 +167,8 @@
     <shell:XamlRefactoringOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding XamlRefactoringForm}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
 
     <shell:ProjectLoadPickerOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding ProjectPicker}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
+
+    <resources:MoveToResourceOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding ResxEditing.MoveToResource}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
 
     <debugging:BreakpointSettingsOverlay Grid.RowSpan="4" Panel.ZIndex="35" DataContext="{Binding Breakpoints.Settings}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" />
 

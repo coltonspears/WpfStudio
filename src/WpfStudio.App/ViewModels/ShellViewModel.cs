@@ -76,6 +76,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         features.Attach(this);
         InitializeHistory();
         InitializeExperience();
+        InitializeResources();
         InitializeWorkbench();
         InitializeSettings();
         InitializeProjectScope();
