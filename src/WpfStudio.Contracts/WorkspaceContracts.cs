@@ -231,6 +231,9 @@ public interface IWorkspaceRpc
     Task<IReadOnlyList<SourceLocation>> GetDefinitionAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
     /// <summary>As <see cref="GetDefinitionAsync"/>, and says why when there is nowhere to go.</summary>
     Task<DefinitionResult> FindDefinitionAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
+    /// <summary>Go to definition for a symbol declared in an assembly: its type decompiled into a cached read-only file. Cancellable.</summary>
+    Task<DecompiledSourceResult> GetDecompiledSourceAsync(DecompiledSourceRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new DecompiledSourceResult([], "This language worker cannot decompile. Restart the language service."));
     /// <summary>The members of the type declared at the position that are declared in other files: other parts of it, and its source base types.</summary>
     Task<TypeMembersResult> GetTypeMembersAsync(DocumentPositionRequest request, CancellationToken cancellationToken)
         => Task.FromResult(new TypeMembersResult(request.Version, []));
