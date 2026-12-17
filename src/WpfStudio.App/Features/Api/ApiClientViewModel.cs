@@ -5,14 +5,16 @@ using CommunityToolkit.Mvvm.Input;
 using WpfStudio.Api.Models;
 using WpfStudio.Api.Requests;
 using WpfStudio.Api.Storage;
+using WpfStudio.Api.Testing;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Net;
 
 namespace WpfStudio.App.Features.Api;
 
 /// <summary>
-/// The API client: collections of saved requests, request tabs, environments, history, and C# model generation. It
-/// sends through the proxy in Settings › Network unless a collection or request chooses another.
+/// The API client: collections of saved requests, request tabs, environments, history, tests and captures, collection
+/// runs, and C# model generation. It sends through the proxy in Settings › Network unless a collection or request
+/// chooses another.
 /// </summary>
 public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposable
 {
@@ -21,6 +23,7 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
     private readonly IFileDialogService _files;
     private readonly IUserDialogService _dialogs;
     private readonly IClipboardService _clipboard;
+    private readonly IDesktopService? _desktop;
     private readonly StudioWebProxy _proxy;
     private readonly List<ApiCollection> _collections = [];
     private readonly CancellationTokenSource _lifetime = new();
@@ -31,9 +34,10 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
     private bool _disposed;
     private Action<string>? _openFile;
 
-    public ApiClientViewModel(ApiStore store, StudioWebProxy proxy, IFileDialogService files, IUserDialogService dialogs, IClipboardService clipboard)
+    /// <param name="desktop">Opens the browser for an OAuth sign-in; without it only the grants that need no browser work.</param>
+    public ApiClientViewModel(ApiStore store, StudioWebProxy proxy, IFileDialogService files, IUserDialogService dialogs, IClipboardService clipboard, IDesktopService? desktop = null)
     {
-        _store = store; _proxy = proxy; _files = files; _dialogs = dialogs; _clipboard = clipboard;
+        _store = store; _proxy = proxy; _files = files; _dialogs = dialogs; _clipboard = clipboard; _desktop = desktop;
         Sender = new ApiSender(() => _proxy.Current);
         CodeGenerator = new ApiCodeGeneratorViewModel(this, store, files, clipboard);
         Environments.Add(NoEnvironment);
@@ -58,10 +62,14 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
     [ObservableProperty] public partial EnvironmentsEditorViewModel? EnvironmentsEditor { get; set; }
     [ObservableProperty] public partial CollectionSettingsViewModel? CollectionSettings { get; set; }
     [ObservableProperty] public partial SaveRequestViewModel? SaveDialog { get; set; }
+    /// <summary>The collection runner, while it is open.</summary>
+    [ObservableProperty] public partial ApiRunnerViewModel? Runner { get; set; }
 
     public bool HasTabs => Tabs.Count > 0;
     public bool HasCollections => _collections.Count > 0;
     public string ProxySummary => "Settings › Network: " + _proxy.Current.Describe();
+    /// <summary>The environment requests use, or null for none.</summary>
+    internal ApiEnvironment? CurrentEnvironment => ActiveEnvironment is { Id.Length: > 0 } environment ? environment : null;
     /// <summary>The folder model files are offered to be saved in: the open solution's.</summary>
     public string? WorkspaceDirectory { get; private set; }
 
@@ -155,7 +163,13 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
     {
         // The combo box clears its selection while its list is replaced; requests then use no environment, not a missing one.
         if (value is null) { ActiveEnvironment = NoEnvironment; return; }
-        if (_initialized && !_restoring) SaveEnvironmentsAsync().Forget(fault => Report("Environments could not be saved: " + fault.Message));
+        foreach (var tab in Tabs) tab.PreviewVariables();
+        if (_initialized && !_restoring)
+        {
+            var active = value.Id.Length == 0 ? null : value.Id;
+            _store.UpdateEnvironmentsAsync(file => { var changed = file.ActiveEnvironmentId != active; file.ActiveEnvironmentId = active; return changed; }, _lifetime.Token)
+                .Forget(fault => Report("Environments could not be saved: " + fault.Message));
+        }
     }
 
     partial void OnFilterChanged(string value) { foreach (var node in Tree) node.ApplyFilter(value.Trim()); }
@@ -204,23 +218,73 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
     {
         var request = tab.ToModel();
         var collection = FindCollection(tab.CollectionId);
-        var environment = ActiveEnvironment.Id.Length == 0 ? null : ActiveEnvironment;
+        var environment = CurrentEnvironment;
+        // The sender renews OAuth tokens on what it is given, off this thread: it gets copies, and new tokens are copied back.
+        var sent = collection is null ? null : ApiJson.Clone(collection);
+        // The token objects, not their text: a renewal can return the same access token with a new refresh token or expiry.
+        var requestToken = request.Auth.OAuth?.Token;
+        var collectionToken = sent?.Auth.OAuth?.Token;
         Status = $"Sending {request.Method} {request.Url}…";
         ApiResponse? response = null;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         try
         {
-            response = await Sender.SendAsync(request, collection, environment, linked.Token);
-            tab.Response = ApiResponseViewModel.From(response);
-            Status = $"{response.StatusCode} {response.ReasonPhrase} in {response.ElapsedMilliseconds:N0} ms · {ApiResponseViewModel.FormatSize(response.Body.LongLength)}";
+            response = await Sender.SendAsync(request, sent, environment, linked.Token);
+            var checks = request.Tests.Count == 0 && request.Captures.Count == 0 ? ChecksOutcome.Empty
+                : await Task.Run(() => ResponseChecks.Evaluate(request, response, new VariableResolver(sent?.Variables, environment?.Variables)), linked.Token);
+            checks = await StoreCapturesAsync(checks, collection, environment);
+            tab.ShowResponse(ApiResponseViewModel.From(response), checks);
+            Status = $"{response.StatusCode} {response.ReasonPhrase} in {response.ElapsedMilliseconds:N0} ms · {ApiResponseViewModel.FormatSize(response.Body.LongLength)}"
+                + (checks.Tests.Count > 0 ? " · " + checks.Summary : "");
         }
         catch (ApiRequestException exception) { tab.Response = ApiResponseViewModel.Failed(exception.Message); Status = "The request failed: " + exception.Message; }
         catch (OperationCanceledException) when (!_lifetime.IsCancellationRequested) { tab.Response = ApiResponseViewModel.Failed("Cancelled before a response arrived."); Status = "Request cancelled"; }
         catch (Exception exception) when (exception is IOException or InvalidOperationException or UnauthorizedAccessException) { tab.Response = ApiResponseViewModel.Failed(exception.Message); Status = "The request failed: " + exception.Message; }
         if (_lifetime.IsCancellationRequested) return;
+        await KeepRenewedTokensAsync(tab, request, requestToken, collection, sent, collectionToken);
         History.Insert(0, new HistoryEntry { Request = request, CollectionId = collection?.Id, StatusCode = response?.StatusCode, ElapsedMilliseconds = response?.ElapsedMilliseconds ?? 0 });
         while (History.Count > ApiStore.HistoryLimit) History.RemoveAt(History.Count - 1);
         await SaveQuietlyAsync(() => _store.SaveHistoryAsync(History, _lifetime.Token), "History");
+    }
+
+    /// <summary>
+    /// Stores captured values in the active environment, or in the collection's variables when no environment is
+    /// active, and saves them. Returns the results with the secrecy they were stored with.
+    /// </summary>
+    private async Task<ChecksOutcome> StoreCapturesAsync(ChecksOutcome checks, ApiCollection? collection, ApiEnvironment? environment)
+    {
+        if (!checks.Captures.Any(capture => capture.Captured)) return checks;
+        var target = environment?.Variables ?? collection?.Variables;
+        if (target is null)
+        {
+            Report("Values were captured but not stored: choose an environment or save the request to a collection first.");
+            return checks;
+        }
+        var captures = ResponseChecks.Apply(checks.Captures, target, out var changed);
+        if (changed)
+        {
+            // Only the captured values are written, into the file as it is now: it may have changed since it was loaded.
+            var names = captures.Where(capture => capture.Captured).Select(capture => capture.Capture.Variable.Trim()).ToHashSet();
+            var values = target.Where(variable => names.Contains(variable.Key.Trim())).Select(ApiJson.Clone).ToList();
+            if (environment is not null) await UpdateEnvironmentAsync(environment, variables => StoreMerge.SetVariables(variables, values));
+            else await UpdateCollectionAsync(collection!, saved => StoreMerge.SetVariables(saved.Variables, values));
+            foreach (var tab in Tabs) tab.PreviewVariables();
+        }
+        return checks with { Captures = captures };
+    }
+
+    /// <summary>Keeps OAuth tokens the sender got or renewed: on the tab and its saved request, or on the collection.</summary>
+    private async Task KeepRenewedTokensAsync(ApiRequestTabViewModel tab, ApiRequest request, OAuthToken? requestToken, ApiCollection? collection, ApiCollection? sent, OAuthToken? collectionToken)
+    {
+        if (request.Auth.OAuth?.Token is { } token && !ReferenceEquals(token, requestToken))
+        {
+            tab.Auth.TokenRenewed(ApiJson.Clone(token));
+            if (collection is not null && tab.SavedRequestId is { } id && StoreMerge.SetRequestToken(collection, id, token))
+                await UpdateCollectionAsync(collection, saved => StoreMerge.SetRequestToken(saved, id, token));
+            ScheduleSessionSave();
+        }
+        if (collection is not null && sent?.Auth.OAuth?.Token is { } renewed && !ReferenceEquals(renewed, collectionToken) && StoreMerge.SetCollectionToken(collection, renewed))
+            await UpdateCollectionAsync(collection, saved => StoreMerge.SetCollectionToken(saved, renewed));
     }
 
     internal void CopyCurl(ApiRequestTabViewModel tab)
@@ -314,6 +378,29 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
 
     internal Task SaveEnvironmentsAsync() =>
         _store.SaveEnvironmentsAsync(new EnvironmentFile { Environments = Environments.Where(environment => environment.Id.Length > 0).ToList(), ActiveEnvironmentId = ActiveEnvironment.Id.Length == 0 ? null : ActiveEnvironment.Id }, _lifetime.Token);
+
+    /// <summary>
+    /// Writes a change that was already made in memory, such as a captured value or a renewed token, into the
+    /// collection's file as it is on disk now, so that whatever another window saved there is kept. A collection that
+    /// was deleted, or whose file can no longer be read, is not written; the status says so.
+    /// </summary>
+    internal async Task<bool> UpdateCollectionAsync(ApiCollection collection, Func<ApiCollection, bool> change)
+    {
+        var applied = false;
+        if (!_collections.Contains(collection) || !await SaveQuietlyAsync(async () => applied = await _store.UpdateCollectionAsync(collection.Id, change, _lifetime.Token), collection.Name)) return false;
+        if (!applied) Status = $"{collection.Name} was not saved: its file was removed or can no longer be read, so the new value is kept only until WpfStudio closes.";
+        return applied;
+    }
+
+    /// <summary>As <see cref="UpdateCollectionAsync"/>, for one environment's variables in the environments file.</summary>
+    internal async Task<bool> UpdateEnvironmentAsync(ApiEnvironment environment, Func<List<KeyValue>, bool> change)
+    {
+        var applied = false;
+        if (!await SaveQuietlyAsync(async () => applied = await _store.UpdateEnvironmentsAsync(
+                file => file.Environments.FirstOrDefault(saved => saved.Id == environment.Id) is { } saved && change(saved.Variables), _lifetime.Token), "Environments")) return false;
+        if (!applied) Status = "Environments were not saved: the file can no longer be read, so the new value is kept only until WpfStudio closes.";
+        return applied;
+    }
 
     private async Task<bool> SaveQuietlyAsync(Func<Task> save, string what)
     {

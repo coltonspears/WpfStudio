@@ -23,6 +23,8 @@ public sealed class PlainSecretProtector : ISecretProtector
 /// <summary>The environments, and which one requests use.</summary>
 public sealed class EnvironmentFile
 {
+    /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
+    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
     public List<ApiEnvironment> Environments { get; set; } = [];
     public string? ActiveEnvironmentId { get; set; }
 }
@@ -30,12 +32,16 @@ public sealed class EnvironmentFile
 /// <summary>The request tabs that were open, so they come back with unsaved edits intact.</summary>
 public sealed class SessionFile
 {
+    /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
+    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
     public List<SessionTab> Tabs { get; set; } = [];
     public int SelectedIndex { get; set; }
 }
 
 public sealed class SessionTab
 {
+    /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
+    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
     public ApiRequest Request { get; set; } = new();
     public string? CollectionId { get; set; }
     /// <summary>The saved request this tab edits, or null for a request not saved to a collection yet.</summary>
@@ -59,6 +65,9 @@ public sealed class ApiStore(string directory, ISecretProtector protector)
     /// <summary>Messages about files that could not be read, collected while loading so the workbench can show them.</summary>
     public List<string> Problems { get; } = [];
 
+    // Files that could not be read and could not be set aside either: saving would replace them, so they are not saved in this run.
+    private readonly HashSet<string> _keepUnsaved = new(StringComparer.OrdinalIgnoreCase);
+
     public async Task<List<ApiCollection>> LoadCollectionsAsync(CancellationToken cancellationToken = default)
     {
         var result = new List<ApiCollection>();
@@ -75,14 +84,84 @@ public sealed class ApiStore(string directory, ISecretProtector protector)
                     result.Add(Reveal(collection));
                 }
             }
+            // The file is left where it is: only collections that were read are ever saved, so it is never replaced.
             catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
-            { Problems.Add($"{Path.GetFileName(path)} could not be read: {exception.Message}"); }
+            { Problems.Add($"{Path.GetFileName(path)} could not be read and is left as it is: {exception.Message}"); }
         }
         return result.OrderBy(collection => collection.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
-    public Task SaveCollectionAsync(ApiCollection collection, CancellationToken cancellationToken = default) =>
+    // Saves and updates of collections and environments take turns, so an update never reads a file a save is replacing.
+    private readonly SemaphoreSlim _writes = new(1, 1);
+
+    public async Task SaveCollectionAsync(ApiCollection collection, CancellationToken cancellationToken = default)
+    {
+        await _writes.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try { await WriteCollectionAsync(collection, cancellationToken).ConfigureAwait(false); }
+        finally { _writes.Release(); }
+    }
+
+    private Task WriteCollectionAsync(ApiCollection collection, CancellationToken cancellationToken) =>
         AtomicFile.WriteAsync(CollectionPath(collection.Id), JsonSerializer.SerializeToUtf8Bytes(Conceal(collection), ApiJson.Options), cancellationToken);
+
+    /// <summary>
+    /// Applies one change, such as a captured value or a renewed token, to the collection as it is on disk now, and saves
+    /// it when <paramref name="change"/> says it changed something. Another WpfStudio window may have saved the
+    /// collection since it was loaded here; writing a whole copy from memory would undo that. False, with nothing
+    /// written, when the collection is no longer on disk or cannot be read.
+    /// </summary>
+    public async Task<bool> UpdateCollectionAsync(string id, Func<ApiCollection, bool> change, CancellationToken cancellationToken = default)
+    {
+        await _writes.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var path = CollectionPath(id);
+            if (!File.Exists(path)) return false;
+            ApiCollection? current;
+            try
+            {
+                await using var stream = File.OpenRead(path);
+                current = await JsonSerializer.DeserializeAsync<ApiCollection>(stream, ApiJson.Options, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException) { return false; }
+            if (current is null) return false;
+            current.Id = id;
+            current.HasSpecification = File.Exists(SpecificationPath(id));
+            if (change(Reveal(current))) await WriteCollectionAsync(current, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        finally { _writes.Release(); }
+    }
+
+    /// <summary>
+    /// Applies one change to the environments as they are on disk now, as <see cref="UpdateCollectionAsync"/> does for a
+    /// collection. False, with nothing written, when the file cannot be read.
+    /// </summary>
+    public async Task<bool> UpdateEnvironmentsAsync(Func<EnvironmentFile, bool> change, CancellationToken cancellationToken = default)
+    {
+        const string name = "environments.json";
+        await _writes.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var path = Path.Combine(Directory, name);
+            if (_keepUnsaved.Contains(name)) return false;
+            EnvironmentFile? file = new();
+            if (File.Exists(path))
+            {
+                try
+                {
+                    await using var stream = File.OpenRead(path);
+                    file = await JsonSerializer.DeserializeAsync<EnvironmentFile>(stream, ApiJson.Options, cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException) { return false; }
+                if (file is null) return false;
+            }
+            foreach (var environment in file.Environments) RevealVariables(environment.Variables);
+            if (change(file)) await WriteEnvironmentsAsync(file, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        finally { _writes.Release(); }
+    }
 
     public Task DeleteCollectionAsync(string id) => Task.Run(() =>
     {
@@ -105,7 +184,14 @@ public sealed class ApiStore(string directory, ISecretProtector protector)
         return file;
     }
 
-    public Task SaveEnvironmentsAsync(EnvironmentFile file, CancellationToken cancellationToken = default)
+    public async Task SaveEnvironmentsAsync(EnvironmentFile file, CancellationToken cancellationToken = default)
+    {
+        await _writes.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try { await WriteEnvironmentsAsync(file, cancellationToken).ConfigureAwait(false); }
+        finally { _writes.Release(); }
+    }
+
+    private Task WriteEnvironmentsAsync(EnvironmentFile file, CancellationToken cancellationToken)
     {
         var copy = ApiJson.Clone(file);
         foreach (var environment in copy.Environments) ConcealVariables(environment.Variables);
@@ -162,15 +248,42 @@ public sealed class ApiStore(string directory, ISecretProtector protector)
             await using var stream = File.OpenRead(path);
             return await JsonSerializer.DeserializeAsync<T>(stream, ApiJson.Options, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        catch (JsonException exception)
         {
-            Problems.Add($"{name} could not be read: {exception.Message}");
+            SetAside(path, name, exception.Message);
+            return null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _keepUnsaved.Add(name);
+            Problems.Add($"{name} could not be read, so it will not be saved over until WpfStudio is started again: {exception.Message}");
             return null;
         }
     }
 
+    /// <summary>
+    /// Moves a file that could not be read, perhaps one written by a newer WpfStudio, out of the way under another name, so
+    /// the empty one that replaces it does not destroy it. When it cannot be moved, it is not saved over in this run.
+    /// </summary>
+    private void SetAside(string path, string name, string reason)
+    {
+        var aside = $"{path}.unreadable-{DateTime.Now:yyyyMMdd-HHmmss}";
+        try
+        {
+            File.Move(path, aside);
+            Problems.Add($"{name} could not be read ({reason}). It was kept as {Path.GetFileName(aside)} in {Directory}, and a new {name} was started.");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _keepUnsaved.Add(name);
+            Problems.Add($"{name} could not be read ({reason}) and could not be set aside ({exception.Message}), so it will not be saved over until WpfStudio is started again.");
+        }
+    }
+
     private Task WriteAsync<T>(string name, T value, CancellationToken cancellationToken) =>
-        AtomicFile.WriteAsync(Path.Combine(Directory, name), JsonSerializer.SerializeToUtf8Bytes(value, ApiJson.Options), cancellationToken);
+        _keepUnsaved.Contains(name)
+            ? Task.FromException(new IOException($"{name} could not be read when WpfStudio started, and saving it now would replace it."))
+            : AtomicFile.WriteAsync(Path.Combine(Directory, name), JsonSerializer.SerializeToUtf8Bytes(value, ApiJson.Options), cancellationToken);
 
     // ------------------------------------------------------------------ secrets
 
@@ -194,8 +307,24 @@ public sealed class ApiStore(string directory, ISecretProtector protector)
     private void ConcealRequest(ApiRequest request) { ConcealAuth(request.Auth); request.Proxy.Password = Protect(request.Proxy.Password); }
     private void RevealRequest(ApiRequest request) { RevealAuth(request.Auth); request.Proxy.Password = Unprotect(request.Proxy.Password); }
 
-    private void ConcealAuth(ApiAuth auth) { auth.Token = Protect(auth.Token); auth.Password = Protect(auth.Password); auth.KeyValue = Protect(auth.KeyValue); }
-    private void RevealAuth(ApiAuth auth) { auth.Token = Unprotect(auth.Token); auth.Password = Unprotect(auth.Password); auth.KeyValue = Unprotect(auth.KeyValue); }
+    private void ConcealAuth(ApiAuth auth)
+    {
+        auth.Token = Protect(auth.Token); auth.Password = Protect(auth.Password); auth.KeyValue = Protect(auth.KeyValue);
+        if (auth.OAuth is not { } oauth) return;
+        oauth.ClientSecret = Protect(oauth.ClientSecret); oauth.Password = Protect(oauth.Password);
+        if (oauth.Token is { } token) { token.AccessToken = Protect(token.AccessToken); token.RefreshToken = Protect(token.RefreshToken); }
+    }
+
+    private void RevealAuth(ApiAuth auth)
+    {
+        auth.Token = Unprotect(auth.Token); auth.Password = Unprotect(auth.Password); auth.KeyValue = Unprotect(auth.KeyValue);
+        if (auth.OAuth is not { } oauth) return;
+        oauth.ClientSecret = Unprotect(oauth.ClientSecret); oauth.Password = Unprotect(oauth.Password);
+        if (oauth.Token is not { } token) return;
+        token.AccessToken = Unprotect(token.AccessToken); token.RefreshToken = Unprotect(token.RefreshToken);
+        // A token that could not be read back is no token: the next send asks for a new one.
+        if (token.AccessToken.Length == 0) oauth.Token = null;
+    }
 
     private void ConcealVariables(List<KeyValue> variables) { foreach (var variable in variables.Where(variable => variable.Secret)) variable.Value = Protect(variable.Value); }
     private void RevealVariables(List<KeyValue> variables) { foreach (var variable in variables.Where(variable => variable.Secret)) variable.Value = Unprotect(variable.Value); }

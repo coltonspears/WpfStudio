@@ -108,6 +108,27 @@ public sealed class McpServerControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task BuildingAndTestingStayOffForOldSettingsAndComeBackOnceAllowed()
+    {
+        // A file saved before the level existed has no field for it.
+        await File.WriteAllTextAsync(SettingsFile, """{ "Enabled": false, "Port": 7341, "AllowControl": true, "AllowLaunch": true }""");
+        await using (var first = Controller())
+        {
+            await first.InitializeAsync();
+            Assert.False(first.Configuration.AllowBuild);
+            Assert.False(first.Configuration.AllowSaveDocuments);
+            Assert.True(first.Configuration.AllowLaunch);
+            await first.ApplyAsync(configuration => configuration with { AllowBuild = true, AllowSaveDocuments = true });
+        }
+        Assert.Contains("\"AllowBuild\": true", await File.ReadAllTextAsync(SettingsFile));
+        Assert.Contains("\"AllowSaveDocuments\": true", await File.ReadAllTextAsync(SettingsFile));
+        await using var second = Controller();
+        await second.InitializeAsync();
+        Assert.True(second.Configuration.AllowBuild);
+        Assert.True(second.Configuration.AllowSaveDocuments);
+    }
+
+    [Fact]
     public async Task ReplacingTheTokenLocksOutClientsThatHaveTheOldOne()
     {
         int port = FreePort();
@@ -150,12 +171,21 @@ public sealed class McpServerControllerTests : IDisposable
     }
 
     [Fact]
-    public async Task TheSettingsPageFollowsTheServerAndKeepsTheTokenOffTheScreen()
+    public Task TheSettingsPageFollowsTheServerAndKeepsTheTokenOffTheScreen() => UiThread.RunAsync(SettingsPageFollowsTheServerAsync);
+
+    /// <summary>
+    /// Runs on one UI thread with the application's dispatcher, as the page does in the application. There the refresh
+    /// that the controller posts after each change waits for that thread, so it never runs between two of the user's
+    /// changes. With <see cref="InlineDispatcher"/> it ran on whichever pool thread finished the change, at the same time
+    /// as the test's next assignment: a change made while the refresh was loading the page was dropped, and nothing
+    /// started the server.
+    /// </summary>
+    private async Task SettingsPageFollowsTheServerAsync(IUiDispatcher dispatcher)
     {
         int port = FreePort();
         var desktop = new FakeDesktop();
         await using var controller = Controller();
-        using var page = new McpSettingsViewModel(controller, desktop, new Dialogs(), desktop, new InlineDispatcher());
+        using var page = new McpSettingsViewModel(controller, desktop, new Dialogs(), desktop, dispatcher);
         await controller.InitializeAsync();
         Assert.Equal("Off", page.StatusText);
         Assert.False(page.IsEnabled);
@@ -175,7 +205,7 @@ public sealed class McpServerControllerTests : IDisposable
 
         page.Port = port;
         page.IsEnabled = true;
-        await WaitAsync(() => page.IsRunning);
+        await WaitAsync(() => page.IsRunning, () => State(page, controller));
         Assert.Equal("Running", page.StatusText);
         Assert.Equal($"http://127.0.0.1:{port}/mcp", page.Endpoint);
         Assert.Contains($"http://127.0.0.1:{port}/mcp", page.Setup);
@@ -192,15 +222,21 @@ public sealed class McpServerControllerTests : IDisposable
         Assert.Equal([Path.Combine(_data, "traces")], desktop.Revealed);
 
         page.IsEnabled = false;
-        await WaitAsync(() => !page.IsRunning);
+        await WaitAsync(() => !page.IsRunning, () => State(page, controller));
         Assert.Equal("Off", page.StatusText);
     }
 
-    private static async Task WaitAsync(Func<bool> condition)
+    /// <param name="state">What the page and the controller show when the wait gives up, so the failure names its cause:
+    /// a change the page never passed on, a port another program took, or a server that is slow to start.</param>
+    private static async Task WaitAsync(Func<bool> condition, Func<string> state)
     {
         var deadline = DateTime.UtcNow.AddSeconds(30);
-        while (!condition()) { Assert.True(DateTime.UtcNow < deadline, "The server did not reach the expected state in 30 s."); await Task.Delay(20); }
+        while (!condition()) { if (DateTime.UtcNow >= deadline) Assert.Fail("The server did not reach the expected state in 30 s. " + state()); await Task.Delay(20); }
     }
+
+    private static string State(McpSettingsViewModel page, McpServerController controller) =>
+        $"Page: enabled {page.IsEnabled}, running {page.IsRunning}, port {page.Port}, status '{page.StatusText}', error '{page.Error}', message '{page.Message}'. " +
+        $"Controller: enabled {controller.Configuration.Enabled}, running {controller.IsRunning}, port {controller.Configuration.Port}, error '{controller.Error}'.";
 
     private sealed class Dialogs : IUserDialogService
     {

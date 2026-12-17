@@ -23,22 +23,19 @@ public sealed partial class ShellViewModel
     ];
     private bool _gitToolOpened;
     private bool _packagesToolOpened;
-    private EditorViewModel? _assistantContextDocument;
+    /// <summary>The editor last used. A tool pane takes the focus from it, and a task or an agent started from that pane still means this file.</summary>
+    private EditorViewModel? _lastEditor;
     public StudioFeatures Features { get; }
     [ObservableProperty] public partial bool IsSettingsOpen { get; set; }
     partial void OnIsSettingsOpenChanged(bool value) { UpdateDesignerOverlay(); RefreshShownSymbolDirectories(); }
     partial void OnActiveDocumentChanged(EditorViewModel? value)
     {
         value?.RefreshCountsIfBehind();
-        if (value != null) { ActiveWorkbench = null; _assistantContextDocument = value; }
+        if (value != null) { ActiveWorkbench = null; _lastEditor = value; }
         NotifyActiveDocumentChanged();
-        UpdateAssistantContext();
     }
-    private void UpdateAssistantContext()
-    {
-        var document = ActiveDocument ?? (Documents.Contains(_assistantContextDocument!) ? _assistantContextDocument : null);
-        Features.Assistant.SetEditorContext(document?.State.Path, document?.State.Content, document?.SelectedText);
-    }
+    /// <summary>The active editor, or the one that was active before a tool pane took the focus, while its tab is still open.</summary>
+    private EditorViewModel? CurrentEditor => ActiveDocument ?? (_lastEditor is { } last && Documents.Contains(last) ? last : null);
     public void ActivateWorkbench(string? name)
     {
         ActiveWorkbench = name;
@@ -62,11 +59,11 @@ public sealed partial class ShellViewModel
         // Lists the processes that can be recorded and picks up what agents recorded or opened before the tab existed.
         else if (name == Workbenches.Performance) _ = GuardAsync(PerformanceProfiler.InitializeAsync);
     }
-    [RelayCommand] private Task OpenSettingsAsync(string? page) => GuardAsync(async () =>
+    [RelayCommand] private Task OpenSettingsAsync(string? page) => GuardAsync(() =>
     {
-        await Features.Assistant.InitializeAsync();
         if (!string.IsNullOrEmpty(page)) SettingsPage = page;
         IsSettingsOpen = true;
+        return Task.CompletedTask;
     });
     [RelayCommand] private void CloseSettings() => IsSettingsOpen = false;
     [RelayCommand] private Task OpenPackagesAsync() => GuardAsync(async () =>
@@ -107,7 +104,6 @@ public sealed partial class ShellViewModel
         }
         await Features.DevOps.ActivateAsync();
     }
-    [RelayCommand] private Task OpenAssistantAsync() => GuardAsync(async () => { UpdateAssistantContext(); ToolRequested?.Invoke(Workbenches.Assistant); await Features.Assistant.InitializeAsync(); });
     [RelayCommand] private Task RefactorAsync(string? action) => GuardAsync(async () =>
     {
         if (ActiveDocument is not { IsReadOnly: false } document || document.State.Extension != ".cs" || action == null) { Status = "Open a C# source document to use this refactoring"; return; }
@@ -120,7 +116,9 @@ public sealed partial class ShellViewModel
         var state = editor.State;
         Status = action.Title + "…";
         var result = await _workspace.ApplyCodeActionAsync(new(state.Path, state.Version, action.Id), _lifetime.Token);
-        if (await ReviewAndApplyAsync(action.Title, result)) Status = "Applied: " + action.Title;
+        if (await ConfirmUnloadedProjectsAsync(action.Title, result) is not { } note) return;
+        if (note.Length > 0) result = result with { Warnings = [note, .. result.Warnings] };
+        if (await ReviewAndApplyAsync(action.Title, result)) Status = "Applied: " + action.Title + (note.Length > 0 ? " · " + note : "");
         else EndProgressStatus(action.Title + "…");
     }
     private async Task HandleEditorActionAsync(EditorViewModel document, EditorAction action)
@@ -132,6 +130,7 @@ public sealed partial class ShellViewModel
             case EditorAction.OpenDesigner: await OpenDesignerCommand.ExecuteAsync(null); break;
             case EditorAction.Implementation: await GoToImplementationCommand.ExecuteAsync(null); break;
             case EditorAction.References: await FindReferencesCommand.ExecuteAsync(null); break;
+            case EditorAction.Callers: await FindCallersCommand.ExecuteAsync(null); break;
             case EditorAction.RunTest: await RunTestAtCaretCommand.ExecuteAsync(null); break;
             case EditorAction.DebugTest: await DebugTestAtCaretCommand.ExecuteAsync(null); break;
             case EditorAction.Rename: await RenameSymbolCommand.ExecuteAsync(null); break;
@@ -145,14 +144,12 @@ public sealed partial class ShellViewModel
             case EditorAction.AddWatch: await Breakpoints.AddWatchCommand.ExecuteAsync(null); break;
             case EditorAction.DisableBreakpoint: await Breakpoints.DisableCommand.ExecuteAsync(null); break;
             case EditorAction.ShowBreakpoints: Breakpoints.ShowCommand.Execute(null); break;
+            case EditorAction.RunToCursor: await RunToCursorCommand.ExecuteAsync(null); break;
             case EditorAction.SwitchRelated: await SwitchRelatedCommand.ExecuteAsync(null); break;
             case EditorAction.InsertProperty: await InsertPropertyCommand.ExecuteAsync(null); break;
             case EditorAction.InsertCommand: await InsertCommandCommand.ExecuteAsync(null); break;
             case EditorAction.InsertSnippet: InsertSnippet(); break;
-            case EditorAction.AskColtonGpt:
-                await OpenAssistantCommand.ExecuteAsync(null);
-                Features.Assistant.ContextMode = document.SelectionLength > 0 ? "Selected text" : "No editor context";
-                break;
+            case EditorAction.SendToAgent: await SendToAgentCommand.ExecuteAsync(null); break;
         }
     }
 }

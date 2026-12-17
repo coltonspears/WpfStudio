@@ -34,7 +34,7 @@ public sealed class WorkbenchIdTests
     [InlineData(Workbenches.Explorer, "Explorer")]
     [InlineData(Workbenches.FileGroups, "FileGroups")]
     [InlineData(Workbenches.WpfTools, "WpfTools")]
-    [InlineData(Workbenches.Assistant, "ColtonGPT")]
+    [InlineData(Workbenches.Agents, "Agents")]
     [InlineData(Workbenches.Output, "Output")]
     [InlineData(Workbenches.Problems, "Problems")]
     [InlineData(Workbenches.TaskList, "TaskList")]
@@ -67,10 +67,20 @@ public sealed class WorkbenchIdTests
     public void OlderToolNamesResolve(string name, string id) => Assert.Equal(id, Workbenches.Canonical(name));
 
     [Fact]
+    public void ALayoutSavedWithTheChatPanePutsTheAgentsPaneInItsPlace()
+    {
+        Assert.Equal(Workbenches.Agents, Workbenches.FromSavedLayout("ColtonGPT"));
+        Assert.All(Workbenches.All, id => Assert.Equal(id, Workbenches.FromSavedLayout(id)));
+        Assert.DoesNotContain("ColtonGPT", Workbenches.All);
+        Assert.Contains(@"ContentId=""Agents""", ShellXaml());
+        Assert.DoesNotContain("ColtonGPT", ShellXaml());
+    }
+
+    [Fact]
     public void TheGlyphConverterSharesTheIds()
     {
         Assert.Equal("Bug", ContentGlyphConverter.KindFor(Workbenches.Debugger));
-        Assert.Equal("Chat", ContentGlyphConverter.KindFor(Workbenches.Assistant));
+        Assert.Equal("Chat", ContentGlyphConverter.KindFor(Workbenches.Agents));
         Assert.Equal("PullRequest", ContentGlyphConverter.KindFor(Workbenches.DevOps));
         Assert.Equal("Request", ContentGlyphConverter.KindFor(Workbenches.ApiClient));
         Assert.Equal("Gauge", ContentGlyphConverter.KindFor(Workbenches.Performance));

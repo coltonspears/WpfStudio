@@ -72,7 +72,8 @@ internal sealed partial class RunningInspector
         {
             PropertyId = id, EditToken = token, CanEdit = !_editingDisposed && info.CanEdit,
             EditableValue = info.EditableValue, IsNull = info.IsNull, IsOverridden = info.IsOverridden,
-            EditUnavailableReason = _editingDisposed ? "The inspection session has ended." : info.Reason
+            EditUnavailableReason = _editingDisposed ? "The inspection session has ended." : info.Reason,
+            StandardValues = property.ReadOnly ? null : ScalarPropertyValues.StandardValues(property.PropertyType)
         };
     }
 

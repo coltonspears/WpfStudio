@@ -138,7 +138,10 @@
             <TextBlock Text="Arguments" Style="{StaticResource FieldLabel}" />
             <TextBox Text="{Binding Arguments, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="Quote an argument that has spaces" AutomationProperties.Name="Arguments" />
             <TextBlock Text="Working folder" Style="{StaticResource FieldLabel}" />
-            <TextBox Text="{Binding WorkingDirectory, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="${workspaceFolder}" AutomationProperties.Name="Working folder" />
+            <!-- Suggests the folder variables and the projects' folders; any other folder or variable can still be typed. -->
+            <ComboBox IsEditable="True" ItemsSource="{Binding WorkingDirectories}" Text="{Binding WorkingDirectory, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}"
+                      c:Ui.Placeholder="${workspaceFolder}" AutomationProperties.Name="Working folder" MaxDropDownHeight="260"
+                      ToolTip="Where the task runs. Empty runs it in the workspace folder. Variables such as ${projectDir} are expanded when the task runs." />
             <DockPanel Margin="0,8,0,3">
               <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" c:Ui.Icon="Plus" Content="Add" Command="{Binding AddVariableCommand}" MinHeight="22" Padding="6,0" Margin="0"
                       ToolTip="Add an environment variable for this task" AutomationProperties.Name="Add environment variable" />

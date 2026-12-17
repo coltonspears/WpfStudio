@@ -20,7 +20,13 @@
       <TextBlock DockPanel.Dock="Left" Text="{Binding ProjectErrors.Status}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0" Visibility="{Binding ProjectErrors.Status, Converter={StaticResource Presence}}" ToolTip="Errors are also looked for in files that are not open, in the projects your edits reach." />
       <TextBlock Text="{Binding XamlAnalysis.Status}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding XamlAnalysis.Status}" />
     </DockPanel>
-    <DataGrid Grid.Row="1" ItemsSource="{Binding Problems.Visible}" SelectedItem="{Binding Problems.Selected}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" b:Interaction.ActivateCommand="{Binding NavigateDiagnosticCommand}">
+    <DataGrid Grid.Row="1" ItemsSource="{Binding Problems.Visible}" SelectedItem="{Binding Problems.Selected}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" b:Interaction.ActivateCommand="{Binding NavigateDiagnosticCommand}" b:Interaction.SelectOnRightClick="True">
+      <DataGrid.ContextMenu>
+        <ContextMenu>
+          <MenuItem Header="Ask the agent to fix this" c:Ui.Icon="Chat" Command="{Binding AskAgentAboutProblemsCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                    ToolTip="Type the selected problems into the coding agent's prompt; you press Enter" />
+        </ContextMenu>
+      </DataGrid.ContextMenu>
       <DataGrid.Columns>
         <DataGridTemplateColumn Header="" Width="34">
           <DataGridTemplateColumn.CellTemplate>

@@ -2,6 +2,7 @@
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:f="clr-namespace:WpfStudio.App.Features.Performance" xmlns:v="clr-namespace:WpfStudio.App.Features.Performance.Visuals"
  xmlns:p="clr-namespace:WpfStudio.App.Features.Profiling" xmlns:c="clr-namespace:WpfStudio.App.Controls" xmlns:b="clr-namespace:WpfStudio.App.Behaviors"
+ xmlns:ci="clr-namespace:WpfStudio.Core.Inputs;assembly=WpfStudio.Core"
  Background="{DynamicResource SurfaceBrush}">
  <UserControl.InputBindings>
   <KeyBinding Key="D1" Modifiers="Control" Command="{Binding ShowViewCommand}" CommandParameter="0"/>
@@ -108,10 +109,27 @@
      <CheckBox Content="Allocations" IsChecked="{Binding RecordAllocations}" VerticalAlignment="Center" Margin="0,0,18,0" ToolTip="Sample what allocates, with the stack that did. Adds a little work to every allocation of about 100 KB."/>
      <CheckBox Content="Activities (spans)" IsChecked="{Binding RecordSpans}" VerticalAlignment="Center" Margin="0,0,18,0"
       ToolTip="Record the start and stop of every System.Diagnostics.Activity: HTTP requests, database commands, and the application's own. The process then creates activities it would otherwise skip, and HTTP calls it makes carry a traceparent header."/>
-     <TextBlock Text="More providers" VerticalAlignment="Center" Margin="0,0,6,0"/>
-     <TextBox Text="{Binding ExtraProviders, UpdateSourceTrigger=PropertyChanged}" Width="320" c:Ui.Placeholder="MyCompany-MyApp, Microsoft-Extensions-Logging:4:4" AutomationProperties.Name="More event providers"
-      ToolTip="EventSource names to record as custom events, in dotnet-trace syntax: Name[:Keywords[:Level]], separated by commas"/>
     </WrapPanel>
+    <!-- Well-known providers as a checklist over the text below: checking one or choosing its level edits the text, which stays what is recorded and can name any other provider. -->
+    <TextBlock Text="More providers, recorded as custom events" FontWeight="SemiBold" Margin="0,10,0,4"/>
+    <ItemsControl ItemsSource="{Binding ProviderChoices}" Focusable="False" AutomationProperties.Name="Well-known event providers">
+     <ItemsControl.ItemTemplate>
+      <DataTemplate DataType="{x:Type f:EventProviderRow}">
+       <DockPanel Margin="0,1">
+        <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Source={x:Static ci:EventProviderChoices.Levels}}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Level}"
+                  IsEnabled="{Binding IsChecked}" Width="170" Margin="8,0,0,0" AutomationProperties.Name="{Binding Name, StringFormat=Level of {0}}" ToolTip="The least important events recorded"/>
+        <CheckBox IsChecked="{Binding IsChecked}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}" ToolTip="{Binding Description}">
+         <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Name, Mode=OneWay}" FontFamily="{StaticResource CodeFont}"/><Run Text="  "/><Run Text="{Binding Description, Mode=OneWay}" Foreground="{DynamicResource SubtleBrush}"/></TextBlock>
+        </CheckBox>
+       </DockPanel>
+      </DataTemplate>
+     </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <DockPanel Margin="0,6,0,0">
+     <TextBlock Text="As text" VerticalAlignment="Center" Margin="0,0,6,0"/>
+     <TextBox Text="{Binding ExtraProviders, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="MyCompany-MyApp, Microsoft-Extensions-Logging:0x4:4" AutomationProperties.Name="More event providers"
+      ToolTip="Any EventSource, in dotnet-trace syntax: Name[:Keywords[:Level]], separated by commas. The checklist above edits this text."/>
+    </DockPanel>
     <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="Every recording samples the stack of every managed thread about a thousand times a second and records garbage collections, exceptions, lock waits, JIT compilation and thread pool changes. The process is not paused and needs no restart. Modern .NET (Core 3.0 and later) is recorded through its runtime and saved as a .nettrace file. .NET Framework 4 and later is recorded with Windows event tracing and saved as an .etl file: that needs WpfStudio to run as administrator, also shows native code and what Windows measured of every wait, and writes tens of megabytes even for a few seconds, because Windows samples the whole machine meanwhile. Other tools open both kinds of file."/>
     <TextBlock Style="{StaticResource SubtleNote}" Margin="0,4,0,0"><Run Text="Recordings are kept in "/><Run Text="{Binding TraceDirectory, Mode=OneWay}"/></TextBlock>
    </StackPanel>
@@ -246,7 +264,7 @@
       <c:Glyph Kind="Plug" Width="18" Height="18" Foreground="{DynamicResource AccentBrush}" Margin="0,0,10,0" VerticalAlignment="Top" DockPanel.Dock="Left"/>
       <StackPanel>
        <TextBlock Text="Agents can do this too" Style="{StaticResource SectionTitle}"/>
-       <TextBlock Style="{StaticResource Note}" FontSize="12" Margin="0,4,0,0" Text="Turn on the MCP server under Settings, Agents (MCP), and a coding agent can record a process, read the findings, the hot spots and the call tree, and show you what it found here. A recording an agent makes appears in this workbench, and a trace open here is one it can read."/>
+       <TextBlock Style="{StaticResource Note}" FontSize="12" Margin="0,4,0,0" Text="Turn on the MCP server under Settings, Agents, and a coding agent can record a process, read the findings, the hot spots and the call tree, and show you what it found here. A recording an agent makes appears in this workbench, and a trace open here is one it can read."/>
       </StackPanel>
      </DockPanel>
     </Border>

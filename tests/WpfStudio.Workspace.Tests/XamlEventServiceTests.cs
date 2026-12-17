@@ -188,6 +188,33 @@ public sealed class XamlEventServiceTests
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), $"Bounded batch took {watch.Elapsed}.");
     }
 
+    [Fact]
+    public void SymbolOccurrencesAreReadAgainOnlyWhenTheTextOrTheCompilationChanges()
+    {
+        var service = new XamlEventService();
+        var compilation = Compilation();
+        var text = Xaml("<Button Click='PrivateClick'/>");
+        var first = service.GetSymbolOccurrences(text, compilation);
+        Assert.Equal("PrivateClick", Assert.Single(first.Occurrences).Symbol.Name);
+        // Nothing changed: the same result, not a second probe compilation.
+        Assert.Same(first, service.GetSymbolOccurrences(new string(text.ToCharArray()), compilation));
+
+        // A XAML edit is read again.
+        var edited = service.GetSymbolOccurrences(Xaml("<Button Click='Overload'/>"), compilation);
+        Assert.Equal("Overload", Assert.Single(edited.Occurrences).Symbol.Name);
+
+        // A C# edit makes a new compilation, which is read again: here the handler is renamed away.
+        var code = compilation.SyntaxTrees.First();
+        var changed = compilation.ReplaceSyntaxTree(code, CSharpSyntaxTree.ParseText(
+            code.ToString().Replace("void PrivateClick(", "void RenamedClick(", StringComparison.Ordinal), path: code.FilePath));
+        var after = service.GetSymbolOccurrences(text, changed);
+        Assert.NotSame(first, after);
+        Assert.Empty(after.Occurrences);
+        Assert.False(after.IsComplete);
+        // The earlier compilation still answers as it did.
+        Assert.Same(first, service.GetSymbolOccurrences(text, compilation));
+    }
+
     private static CSharpCompilation Compilation(string extra = "")
     {
         var text = """

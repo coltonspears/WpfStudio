@@ -98,14 +98,18 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
     /// <summary>What a load produced before it replaces the engine's state: a solution, evaluations and timings.</summary>
     private sealed record Acquired(Microsoft.CodeAnalysis.Workspace? Workspace, Solution? Solution, string Sdk, bool Cached, IReadOnlyList<string> Paths,
         ConcurrentQueue<WorkspaceIssue> Issues, Func<string, Task<ProjectDiscovery.EvaluatedProject?>> Evaluate, LoadTimings Timings,
-        IReadOnlyDictionary<string, WorkspaceProject> CachedModels, bool OutOfDate = false);
+        IReadOnlyDictionary<string, WorkspaceProject> CachedModels, WorkspaceLayout Layout, bool OutOfDate = false);
 
     private static async Task<Acquired> AcquireAsync(LoadWorkspaceRequest request, CancellationToken cancellationToken)
     {
         var path = Path.GetFullPath(request.Path);
         var issues = new ConcurrentQueue<WorkspaceIssue>();
         var timings = new LoadTimings();
-        var paths = ProjectDiscovery.GetProjectPaths(path);
+        var layout = ProjectDiscovery.ReadLayout(path);
+        foreach (var issue in layout.Issues) issues.Enqueue(new WorkspaceIssue(issue));
+        // The projects the load starts from. MSBuild adds the ones they reference; the rest of the solution is not touched at all.
+        var paths = ProjectDiscovery.RootsOf(layout, request.Projects);
+        bool partial = layout.SolutionPath is not null && paths.Count < layout.Projects.Count;
         // Each evaluation is a separate `dotnet msbuild` process that does not depend on the Roslyn
         // solution. Start them now so they overlap the solution load instead of running one by one after it.
         var evaluations = new ConcurrentDictionary<string, Task<ProjectDiscovery.EvaluatedProject?>>(StringComparer.OrdinalIgnoreCase);
@@ -118,9 +122,14 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             finally { evaluationSlots.Release(); }
         }, cancellationToken));
         foreach (var projectPath in paths) _ = Evaluate(projectPath);
+        // In a whole solution the referenced projects are listed anyway. In part of one, reading the project files finds most of
+        // them early; one that only MSBuild can see is evaluated once it has loaded.
+        if (partial)
+            foreach (var projectPath in ProjectDiscovery.ReferenceClosure(paths, ProjectDiscovery.ReadProjectReferences(paths, cancellationToken))) _ = Evaluate(projectPath);
         var sdk = "Unavailable";
         MSBuildWorkspace? workspace = null;
         Solution? loaded = null;
+        string? filter = null;
         try
         {
             sdk = await ToolchainResolver.RegisterAsync(path, cancellationToken).ConfigureAwait(false);
@@ -129,9 +138,20 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             if (!string.IsNullOrWhiteSpace(request.TargetFramework)) properties["TargetFramework"] = request.TargetFramework;
             workspace = MSBuildWorkspace.Create(properties);
             workspace.RegisterWorkspaceFailedHandler(args => issues.Enqueue(new WorkspaceIssue(args.Diagnostic.Message, args.Diagnostic.Kind == WorkspaceDiagnosticKind.Failure ? "Error" : "Warning")));
-            if (path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
+            if (layout.SolutionPath is not { } solutionPath)
                 loaded = (await workspace.OpenProjectAsync(path, cancellationToken: cancellationToken).ConfigureAwait(false)).Solution;
-            else loaded = await workspace.OpenSolutionAsync(path, cancellationToken: cancellationToken).ConfigureAwait(false);
+            // A filter that lists nothing opens nothing. Handed to the loader, an empty list would stand for the whole solution.
+            else if (paths.Count == 0) loaded = workspace.CurrentSolution;
+            else if (!partial) loaded = await workspace.OpenSolutionAsync(solutionPath, cancellationToken: cancellationToken).ConfigureAwait(false);
+            else
+            {
+                // The loader reads a solution filter in place of a solution: one build host for all the chosen projects, with the
+                // solution's own folder as SolutionDir. The filter is written here, so a filter file the user opened is never the
+                // one it parses: theirs may have comments, or name a project the solution has lost.
+                var chosen = paths.ToHashSet(StringComparer.OrdinalIgnoreCase);
+                filter = ProjectDiscovery.WriteTemporarySolutionFilter(solutionPath, layout.Projects.Where(project => chosen.Contains(project.Path)));
+                loaded = await workspace.OpenSolutionAsync(filter, cancellationToken: cancellationToken).ConfigureAwait(false);
+            }
             timings.Mark("projects");
         }
         catch (OperationCanceledException) { workspace?.Dispose(); throw; }
@@ -140,7 +160,8 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             issues.Enqueue(new WorkspaceIssue($"Language workspace could not load: {ex.Message}. File navigation remains available.", "Error"));
             workspace?.Dispose(); workspace = null; loaded = null;
         }
-        return new(workspace, loaded, sdk, false, paths, issues, Evaluate, timings, new Dictionary<string, WorkspaceProject>());
+        finally { if (filter is not null) ProjectDiscovery.DeleteTemporary(filter); }
+        return new(workspace, loaded, sdk, false, paths, issues, Evaluate, timings, new Dictionary<string, WorkspaceProject>(), layout);
     }
 
     // The model saved by the last full load. One behind the disk still answers at once, because a refresh follows every cached start.
@@ -153,13 +174,14 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             var sdk = await ToolchainResolver.RegisterAsync(path, cancellationToken).ConfigureAwait(false);
             var entry = await SolutionCache.ReadAsync(request, sdk, cancellationToken).ConfigureAwait(false);
             if (entry is null) return null;
-            var paths = ProjectDiscovery.GetProjectPaths(path);
+            var layout = ProjectDiscovery.ReadLayout(path);
+            var paths = ProjectDiscovery.RootsOf(layout, request.Projects);
             var (workspace, solution) = SolutionCache.Create(entry);
             timings.Mark("cached projects");
             var evaluations = entry.Evaluations.ToDictionary(item => item.ProjectPath, item => Task.FromResult<ProjectDiscovery.EvaluatedProject?>(item.Project), StringComparer.OrdinalIgnoreCase);
             return new(workspace, solution, sdk, true, paths, new(),
                 projectPath => evaluations.GetValueOrDefault(projectPath) ?? Task.FromResult<ProjectDiscovery.EvaluatedProject?>(null), timings,
-                entry.Models.ToDictionary(model => model.ProjectPath, StringComparer.OrdinalIgnoreCase), SolutionCache.IsOutOfDate(entry));
+                entry.Models.ToDictionary(model => model.ProjectPath, StringComparer.OrdinalIgnoreCase), layout, SolutionCache.IsOutOfDate(entry));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -287,10 +309,11 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             foreach (var projectPath in loadedProjects.Select(project => project.FilePath).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Where(item => !evaluated.ContainsKey(item)))
                 if (await Evaluate(projectPath).ConfigureAwait(false) is { } reference) evaluated[projectPath] = reference;
             var saved = models.ToArray();
-            Task.Run(() => SolutionCache.Write(request, sdk, fresh, evaluated, saved), CancellationToken.None)
+            Task.Run(() => SolutionCache.Write(request, sdk, fresh, evaluated, saved, acquired.Layout.SolutionPath), CancellationToken.None)
                 .Forget(fault => Console.Error.WriteLine("Workspace cache: " + fault.Message));
         }
-        return new WorkspaceSnapshot(path, sdk, models, issues.ToArray(), configurations.OrderBy(value => value == "Debug" ? 0 : value == "Release" ? 1 : 2).ThenBy(value => value, StringComparer.OrdinalIgnoreCase).ToArray(), acquired.Cached);
+        return new WorkspaceSnapshot(path, sdk, models, issues.ToArray(), configurations.OrderBy(value => value == "Debug" ? 0 : value == "Release" ? 1 : 2).ThenBy(value => value, StringComparer.OrdinalIgnoreCase).ToArray(), acquired.Cached,
+            acquired.Layout.SolutionPath, acquired.Layout.SolutionPath is null ? null : acquired.Layout.Projects.Select(project => project.Path).ToArray());
     }
 
     private async Task WarmPageProjectionAsync()

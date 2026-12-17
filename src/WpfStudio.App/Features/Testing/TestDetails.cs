@@ -27,6 +27,10 @@ public sealed class TestDetails(TestResult result)
     public string Message => result.Message;
     public IReadOnlyList<TestFrame> Frames { get; } = StackTraceText.Parse(result.StackTrace).Select(frame => new TestFrame(frame)).ToArray();
     public string Output => result.Output;
+    public bool Failed => result.Outcome == TestOutcome.Failed;
+    /// <summary>The class, method and case, as a test runner names the test.</summary>
+    public string FullName => result.ClassName + "." + result.Method + (result.Case.Length > 0 && !result.Case.StartsWith('(') ? " " + result.Case : result.Case);
+    public string StackTrace => result.StackTrace;
     /// <summary>All of it as text, for a bug report.</summary>
     public string Text => string.Join(Environment.NewLine + Environment.NewLine, new[] { result.ClassName + "." + result.Method + (result.Case.Length > 0 ? " " + result.Case : ""), result.Message, result.StackTrace, result.Output }.Where(part => part.Length > 0));
 }

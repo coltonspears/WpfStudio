@@ -1,0 +1,113 @@
+<UserControl x:Class="WpfStudio.App.Views.Shell.SolutionExplorerFormOverlay"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:workbench="clr-namespace:WpfStudio.App.Features.Workbench"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:b="clr-namespace:WpfStudio.App.Behaviors">
+  <!-- The forms of Solution Explorer's file and project commands. The DataContext is the SolutionExplorerViewModel;
+       its Form is an ExplorerNameForm, a ProjectReferenceForm or a NewProjectForm, each shown by its template below. -->
+  <UserControl.Resources>
+    <DataTemplate DataType="{x:Type workbench:ExplorerNameForm}">
+      <StackPanel>
+        <StackPanel.InputBindings>
+          <KeyBinding Key="Enter" Command="{Binding AcceptCommand}" />
+        </StackPanel.InputBindings>
+        <TextBlock Text="KIND" Style="{StaticResource SectionLabel}" Visibility="{Binding ShowKinds, Converter={StaticResource BooleanToVisibility}}" />
+        <ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind}" Margin="0,0,0,12" AutomationProperties.Name="Kind" Visibility="{Binding ShowKinds, Converter={StaticResource BooleanToVisibility}}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate DataType="{x:Type workbench:ExplorerItemKind}">
+              <StackPanel Orientation="Horizontal">
+                <c:StudioIcon Kind="{Binding Icon}" Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" Margin="10,0,0,0" VerticalAlignment="Center" />
+              </StackPanel>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock Text="NAME" Style="{StaticResource SectionLabel}" />
+        <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" FontSize="13" b:Interaction.FocusWhenVisible="True" AutomationProperties.Name="Name" />
+        <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding HasProblem, Converter={StaticResource BooleanToVisibility}}" />
+        <CheckBox Content="{Binding TypeRenameLabel}" IsChecked="{Binding RenameType}" Margin="0,12,0,0" Visibility="{Binding OfferTypeRename, Converter={StaticResource BooleanToVisibility}}" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
+          <Button Content="Cancel" Command="{Binding CancelCommand}" />
+          <Button Content="{Binding AcceptLabel}" Command="{Binding AcceptCommand}" Style="{StaticResource AccentButton}" Margin="8,2,0,2" />
+        </StackPanel>
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type workbench:ProjectReferenceForm}">
+      <StackPanel>
+        <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="{Binding HasChoices, Converter={StaticResource BooleanToVisibility}}">
+          <ItemsControl ItemsSource="{Binding Choices}" AutomationProperties.Name="Projects">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type workbench:ProjectReferenceChoice}">
+                <StackPanel Margin="0,4">
+                  <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding IsEnabled}" ToolTip="{Binding Path}">
+                    <StackPanel Orientation="Horizontal">
+                      <c:StudioIcon Kind="Project" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </CheckBox>
+                  <TextBlock Text="{Binding Reason}" Style="{StaticResource Caption}" Margin="22,2,0,0" TextWrapping="Wrap" Visibility="{Binding HasReason, Converter={StaticResource BooleanToVisibility}}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
+          <Button Content="Cancel" Command="{Binding CancelCommand}" />
+          <Button Content="Apply" Command="{Binding AcceptCommand}" Style="{StaticResource AccentButton}" Margin="8,2,0,2" Visibility="{Binding HasChoices, Converter={StaticResource BooleanToVisibility}}" />
+        </StackPanel>
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type workbench:NewProjectForm}">
+      <StackPanel>
+        <StackPanel.InputBindings>
+          <KeyBinding Key="Enter" Command="{Binding AcceptCommand}" />
+        </StackPanel.InputBindings>
+        <TextBlock Text="TEMPLATE" Style="{StaticResource SectionLabel}" />
+        <ComboBox ItemsSource="{Binding Templates}" SelectedItem="{Binding SelectedTemplate}" Margin="0,0,0,12" AutomationProperties.Name="Template">
+          <ComboBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding ShortName}" Style="{StaticResource Caption}" Margin="10,0,0,0" VerticalAlignment="Center" />
+              </StackPanel>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock Text="NAME" Style="{StaticResource SectionLabel}" />
+        <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" FontSize="13" Margin="0,0,0,12" b:Interaction.FocusWhenVisible="True" c:Ui.Placeholder="Shop.Core" AutomationProperties.Name="Project name" />
+        <TextBlock Text="LOCATION" Style="{StaticResource SectionLabel}" />
+        <DockPanel Margin="0,0,0,12">
+          <Button DockPanel.Dock="Right" Content="Browse…" Command="{Binding BrowseCommand}" Margin="8,0,0,0" />
+          <TextBox Text="{Binding Location, UpdateSourceTrigger=PropertyChanged, Delay=200}" AutomationProperties.Name="Location" ToolTip="The project gets a folder of its own, named after it, in this folder" />
+        </DockPanel>
+        <TextBlock Text="TARGET FRAMEWORK" Style="{StaticResource SectionLabel}" />
+        <ComboBox ItemsSource="{Binding Frameworks}" SelectedItem="{Binding SelectedFramework}" AutomationProperties.Name="Target framework" />
+        <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="{Binding HasProblem, Converter={StaticResource BooleanToVisibility}}" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
+          <Button Content="Cancel" Command="{Binding CancelCommand}" />
+          <Button Content="Create" Command="{Binding AcceptCommand}" Style="{StaticResource AccentButton}" Margin="8,2,0,2" />
+        </StackPanel>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Grid Background="{DynamicResource OverlayBrush}">
+    <Grid.InputBindings>
+      <KeyBinding Key="Escape" Command="{Binding CancelFormCommand}" />
+    </Grid.InputBindings>
+    <Border Style="{StaticResource OverlayCard}" Width="520" VerticalAlignment="Center" Padding="28,24" AutomationProperties.Name="{Binding Form.Title}">
+      <StackPanel>
+        <DockPanel Margin="0,0,0,4">
+          <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CancelFormCommand}" ToolTip="Cancel (Esc)" />
+          <TextBlock Text="{Binding Form.Title}" FontSize="20" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <TextBlock Text="{Binding Form.Intro}" Style="{StaticResource Caption}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,18" />
+        <ContentControl Content="{Binding Form}" Focusable="False" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

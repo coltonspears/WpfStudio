@@ -1,0 +1,183 @@
+<UserControl x:Class="WpfStudio.App.Features.Resources.ResxTableView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:resources="clr-namespace:WpfStudio.App.Features.Resources"
+             AutomationProperties.Name="Resources table">
+  <!-- The table over a .resx family. The DataContext is a ResxTableViewModel; the culture columns are made in code-behind
+       because there is one per culture file. -->
+  <UserControl.Resources>
+    <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+      <Setter Property="Margin" Value="0,8,0,3" />
+    </Style>
+    <!-- One line of a value; a value of several lines opens in the larger editor below the table. -->
+    <Style x:Key="CellText" TargetType="TextBlock">
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="TextWrapping" Value="NoWrap" />
+      <Setter Property="MaxHeight" Value="18" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="4,0" />
+    </Style>
+    <Style x:Key="TypedCellText" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding IsString}" Value="False">
+          <Setter Property="FontStyle" Value="Italic" />
+          <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <DataTemplate x:Key="ExpandCell" DataType="{x:Type resources:ResxRowViewModel}">
+      <Button Style="{StaticResource IconButton}" c:Ui.Icon="Expand" Width="20" Height="20" Padding="2"
+              Command="{Binding DataContext.ExpandRowCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"
+              ToolTip="Edit in a larger box (Alt+Enter)" AutomationProperties.Name="{Binding Name, StringFormat=Edit {0} in a larger box}" />
+    </DataTemplate>
+    <DataTemplate x:Key="CultureHeader" DataType="{x:Type resources:ResxColumn}">
+      <StackPanel Orientation="Horizontal">
+        <TextBlock Text="{Binding Header}" VerticalAlignment="Center" ToolTip="{Binding Path}" />
+        <Button Style="{StaticResource IconButton}" c:Ui.Icon="Close" Width="18" Height="18" Padding="2" Margin="6,0,0,0"
+                Command="{Binding DataContext.RemoveLanguageCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"
+                ToolTip="Remove this language" AutomationProperties.Name="{Binding Header, StringFormat=Remove {0}}" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+  <UserControl.InputBindings>
+    <KeyBinding Key="Z" Modifiers="Control" Command="{Binding UndoCommand}" />
+    <KeyBinding Key="Y" Modifiers="Control" Command="{Binding RedoCommand}" />
+  </UserControl.InputBindings>
+  <DockPanel Background="{DynamicResource EditorBrush}">
+    <!-- Toolbar -->
+    <DockPanel DockPanel.Dock="Top" Margin="10,5,8,2">
+      <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Refresh" Width="26" Height="26" Command="{Binding RefreshCommand}" ToolTip="Read the files again" AutomationProperties.Name="Read the files again" />
+      <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Redo" Command="{Binding RedoCommand}" ToolTip="Redo the table's last undone change (Ctrl+Y)" Margin="2,0" />
+      <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Undo" Command="{Binding UndoCommand}" ToolTip="Undo the table's last change, in every file it touched (Ctrl+Z)" Margin="2,0" />
+      <TextBox DockPanel.Dock="Left" Width="200" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=150}" c:Ui.Placeholder="Filter names, values and comments" AutomationProperties.Name="Filter resources" VerticalAlignment="Center" />
+      <ToggleButton DockPanel.Dock="Left" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Warning" Content="Missing translations" IsChecked="{Binding MissingOnly}" Margin="6,0,0,0"
+                    ToolTip="Show only the strings some language has no text for" AutomationProperties.Name="Show only missing translations" />
+      <ComboBox DockPanel.Dock="Left" Style="{StaticResource ToolbarCombo}" ItemsSource="{Binding SortOrders}" SelectedItem="{Binding SortOrder}" Width="110" Margin="4,0"
+                ToolTip="Order of the rows" AutomationProperties.Name="Order of the rows" />
+      <Button DockPanel.Dock="Left" Style="{StaticResource QuietButton}" c:Ui.Icon="Plus" Content="Add" Command="{Binding AddKeyCommand}" ToolTip="Add a resource" Margin="4,0,2,0" />
+      <Button DockPanel.Dock="Left" Style="{StaticResource QuietButton}" Content="Rename…" Command="{Binding RenameKeyCommand}" ToolTip="Rename the selected resource in every language" Margin="2,0" />
+      <Button DockPanel.Dock="Left" Style="{StaticResource QuietButton}" c:Ui.Icon="Copy" Content="Duplicate" Command="{Binding DuplicateKeyCommand}" ToolTip="Copy the selected resource, with its translations, under a new name" Margin="2,0" />
+      <Button DockPanel.Dock="Left" Style="{StaticResource QuietButton}" c:Ui.Icon="Trash" Content="Delete" Command="{Binding DeleteKeyCommand}" ToolTip="Delete the selected resource from every language; Undo brings it back" Margin="2,0" />
+      <Button DockPanel.Dock="Left" Style="{StaticResource QuietButton}" c:Ui.Icon="Globe" Content="Add language…" Command="{Binding AddLanguageCommand}" ToolTip="Add a culture file, such as Strings.fr.resx" Margin="2,0" />
+      <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis" />
+    </DockPanel>
+
+    <!-- The generated class -->
+    <DockPanel DockPanel.Dock="Top" Margin="12,0,8,4">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding CanCreateClass, Converter={StaticResource BooleanToVisibility}}">
+        <CheckBox Content="Public" IsChecked="{Binding CreatePublicClass}" VerticalAlignment="Center" Margin="0,0,8,0" ToolTip="A public class can be used from XAML with {x:Static} and from other projects" />
+        <Button Style="{StaticResource QuietButton}" Content="Create strongly typed class" Command="{Binding CreateClassCommand}" ToolTip="Add a Designer.cs with a property per resource, updated each time the .resx is saved" />
+      </StackPanel>
+      <TextBlock Text="{Binding ClassSummary}" Style="{StaticResource Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding ClassSummary}" />
+    </DockPanel>
+
+    <!-- A file that cannot be read -->
+    <Border DockPanel.Dock="Top" Margin="10,0,8,4" Padding="8,5" CornerRadius="4" Background="{DynamicResource WarningSoftBrush}" Visibility="{Binding Problem, Converter={StaticResource Presence}}">
+      <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" />
+    </Border>
+
+    <!-- Add or rename a resource -->
+    <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="10,0,8,6" Padding="12,8" Visibility="{Binding IsKeyFormOpen, Converter={StaticResource BooleanToVisibility}}">
+      <Border.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding CancelKeyCommand}" />
+      </Border.InputBindings>
+      <StackPanel>
+        <TextBlock Text="{Binding KeyFormTitle}" FontWeight="SemiBold" />
+        <TextBlock Text="Name" Style="{StaticResource FieldLabel}" />
+        <TextBox Text="{Binding KeyName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Resource name">
+          <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding AcceptKeyCommand}" /></TextBox.InputBindings>
+        </TextBox>
+        <TextBlock Text="{Binding KeyError}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding KeyError, Converter={StaticResource Presence}}" />
+        <StackPanel Visibility="{Binding IsRenaming, Converter={StaticResource Presence}, ConverterParameter=Invert}">
+          <TextBlock Text="Neutral value" Style="{StaticResource FieldLabel}" />
+          <TextBox Text="{Binding KeyValue, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" MinHeight="24" MaxHeight="120" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Neutral value" />
+          <TextBlock Text="Comment" Style="{StaticResource FieldLabel}" />
+          <TextBox Text="{Binding KeyComment, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Comment" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+          <Button Content="Cancel" Command="{Binding CancelKeyCommand}" />
+          <Button Content="{Binding KeyFormTitle}" Command="{Binding AcceptKeyCommand}" Style="{StaticResource AccentButton}" Margin="8,0,0,0" MaxWidth="260" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- Add a language -->
+    <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="10,0,8,6" Padding="12,8" Visibility="{Binding IsLanguageFormOpen, Converter={StaticResource BooleanToVisibility}}">
+      <Border.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding CancelLanguageCommand}" />
+      </Border.InputBindings>
+      <StackPanel>
+        <TextBlock Text="Add a language" FontWeight="SemiBold" />
+        <TextBlock Text="Culture" Style="{StaticResource FieldLabel}" />
+        <ComboBox IsEditable="True" IsTextSearchEnabled="True" TextSearch.TextPath="Name" ItemsSource="{Binding LanguageChoices}" Text="{Binding NewLanguage, UpdateSourceTrigger=PropertyChanged}"
+                  MaxDropDownHeight="320" AutomationProperties.Name="Culture" ToolTip="Type a culture name, such as fr or de-DE, or pick one">
+          <ComboBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ComboBox.ItemsPanel>
+          <ComboBox.ItemTemplate>
+            <DataTemplate DataType="{x:Type resources:ResxCultureChoice}"><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock Text="{Binding LanguageError}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding LanguageError, Converter={StaticResource Presence}}" />
+        <TextBlock Text="The new file starts with the neutral file's header and no entries; every string shows as missing until it is translated." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+          <Button Content="Cancel" Command="{Binding CancelLanguageCommand}" />
+          <Button Content="Add language" Command="{Binding AcceptLanguageCommand}" Style="{StaticResource AccentButton}" Margin="8,0,0,0" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- The larger editor of one resource -->
+    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="12,8" MaxHeight="360" Visibility="{Binding ExpandedRow, Converter={StaticResource Presence}}">
+      <Border.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding CloseExpandedCommand}" />
+        <KeyBinding Key="Enter" Modifiers="Control" Command="{Binding ApplyExpandedCommand}" />
+      </Border.InputBindings>
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button Content="Close" Command="{Binding CloseExpandedCommand}" />
+            <Button Content="Apply" Command="{Binding ApplyExpandedCommand}" Style="{StaticResource AccentButton}" Margin="8,0,0,0" ToolTip="Ctrl+Enter" />
+          </StackPanel>
+          <TextBlock Text="{Binding ExpandedRow.Name, StringFormat=Edit {0}}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,6,0,0">
+          <StackPanel>
+            <TextBlock Text="Neutral" Style="{StaticResource FieldLabel}" />
+            <TextBox Text="{Binding ExpandedValue, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" MinHeight="56" AutomationProperties.Name="Neutral value" />
+            <ItemsControl ItemsSource="{Binding ExpandedDrafts}" Focusable="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type resources:ResxDraft}">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Header}" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" MinHeight="56" AutomationProperties.Name="{Binding Header}"
+                             c:Ui.Placeholder="No text: the neutral value is shown" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="Comment" Style="{StaticResource FieldLabel}" />
+            <TextBox Text="{Binding ExpandedComment, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" AutomationProperties.Name="Comment" />
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+
+    <!-- The rows -->
+    <DataGrid x:Name="Table" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+              CanUserSortColumns="False" CanUserReorderColumns="False" HeadersVisibility="Column" SelectionMode="Single" GridLinesVisibility="Horizontal"
+              EnableRowVirtualization="True" EnableColumnVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.IsVirtualizingWhenGrouping="True"
+              ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Resources">
+      <DataGrid.ContextMenu>
+        <ContextMenu>
+          <MenuItem Header="Edit in a larger box" InputGestureText="Alt+Enter" c:Ui.Icon="Expand" Command="{Binding ExpandRowCommand}" />
+          <MenuItem Header="Rename…" Command="{Binding RenameKeyCommand}" />
+          <MenuItem Header="Duplicate" c:Ui.Icon="Copy" Command="{Binding DuplicateKeyCommand}" />
+          <MenuItem Header="Delete" c:Ui.Icon="Trash" Command="{Binding DeleteKeyCommand}" />
+          <Separator />
+          <MenuItem Header="Add resource" c:Ui.Icon="Plus" Command="{Binding AddKeyCommand}" />
+          <MenuItem Header="Add language…" c:Ui.Icon="Globe" Command="{Binding AddLanguageCommand}" />
+        </ContextMenu>
+      </DataGrid.ContextMenu>
+    </DataGrid>
+  </DockPanel>
+</UserControl>

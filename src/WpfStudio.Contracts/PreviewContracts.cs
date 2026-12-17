@@ -73,12 +73,13 @@ public sealed record PreviewNodeRequest(long Version, string NodeId);
 /// <summary><paramref name="PreferAuthored"/> selects the deepest element declared in the source
 /// rather than a template or framework part under the point, when one contains it.</summary>
 public sealed record PreviewPickRequest(long Version, double X, double Y, bool PreferAuthored = false);
+/// <summary><paramref name="StandardValues"/> are the names of the property's enumeration, for the editor to offer; null for any other type, and from a host that does not report them.</summary>
 public sealed record PreviewProperty(string Name, string Type, string Value, string ValueSource, bool IsExpression,
     bool IsAnimated, bool IsCoerced, bool CanEdit, string? BindingPath = null, string? BindingStatus = null,
     string? DataContextType = null, bool IsOverridden = false, string? OwnerType = null,
     string? OwnerAssembly = null, bool IsAttached = false, string? EditableValue = null, bool CanWriteSource = false,
     string? ContentProperty = null, WpfStudio.Inspection.Protocol.BindingSourcesSnapshot? BindingSources = null,
-    WpfStudio.Inspection.Protocol.InspectionBinding? Binding = null);
+    WpfStudio.Inspection.Protocol.InspectionBinding? Binding = null, IReadOnlyList<string>? StandardValues = null);
 public sealed record PreviewInspection(long Version, PreviewNode? Node, IReadOnlyList<PreviewProperty> Properties,
     IReadOnlyList<PreviewDiagnostic> Diagnostics, string? Status = null,
     WpfStudio.Inspection.Protocol.LayoutSnapshot? Layout = null, PreviewLayoutEditContext? LayoutEditing = null);

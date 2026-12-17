@@ -48,12 +48,14 @@ public sealed class ApiSender : IDisposable
     private const int MaxHandlers = 12;
     private static readonly JsonWriterOptions IndentedJson = new() { Indented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private readonly Func<ProxyConfiguration> _applicationProxy;
+    private readonly TimeProvider _time;
     private readonly Dictionary<HandlerKey, PooledClient> _clients = [];
     private readonly Lock _gate = new();
     private bool _disposed;
 
     /// <param name="applicationProxy">The proxy in Settings, read at each send so a change there applies to the next request.</param>
-    public ApiSender(Func<ProxyConfiguration> applicationProxy) => _applicationProxy = applicationProxy;
+    /// <param name="time">The clock OAuth 2.0 tokens expire by.</param>
+    public ApiSender(Func<ProxyConfiguration> applicationProxy, TimeProvider? time = null) { _applicationProxy = applicationProxy; _time = time ?? TimeProvider.System; }
 
     public CookieContainer Cookies { get; private set; } = new();
 
@@ -77,6 +79,8 @@ public sealed class ApiSender : IDisposable
         var variables = new VariableResolver(collection?.Variables, environment?.Variables);
         var proxy = ProxyFor(request, collection);
         if (proxy.Configuration.Validate() is { } proxyError) throw new ApiRequestException(proxyError + " (" + proxy.Source + ")");
+        // A request that signs in with OAuth 2.0 gets its token first; the new token stays in the request's or collection's sign-in for the caller to save.
+        await OAuthClient.EnsureTokenAsync(this, request, collection, environment, _time, cancellationToken).ConfigureAwait(false);
         using var prepared = ApiRequestBuilder.Build(request, collection, variables);
         var lease = AcquireClient(new HandlerKey(proxy.Configuration, request.Settings.VerifyCertificates, request.Settings.FollowRedirects, request.Settings.UseCookies));
         try

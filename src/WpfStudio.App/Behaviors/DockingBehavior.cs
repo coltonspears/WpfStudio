@@ -231,10 +231,18 @@ public static class DockingBehavior
             restoring = true;
             try
             {
+                var placed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var serializer = new XmlLayoutSerializer(manager) { UnresolvedContentHandling = UnresolvedContentHandling.Remove };
                 serializer.LayoutSerializationCallback += (_, args) =>
                 {
                     var id = args.Model.ContentId;
+                    // A pane that replaced another takes its place in a layout saved before it existed, and only once.
+                    if (id is not null && Workbenches.FromSavedLayout(id) is var current && current != id && staticContent.ContainsKey(current))
+                    {
+                        args.Model.ContentId = id = current;
+                        args.Model.Title = staticTitles[current];
+                    }
+                    if (id == Workbenches.Agents && !placed.Add(id)) { args.Content = null!; args.Cancel = true; return; }
                     if (id == Workbenches.Welcome && shell.Documents.Count > 0) { args.Cancel = true; return; }
                     var editor = shell.Documents.FirstOrDefault(x => string.Equals(x.ContentId, id, StringComparison.OrdinalIgnoreCase));
                     if (editor is not null) args.Content = editor;

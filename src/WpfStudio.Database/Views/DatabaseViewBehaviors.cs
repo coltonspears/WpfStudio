@@ -31,6 +31,21 @@ public static class DatabaseViewBehaviors
         if (args.NewValue is true) Loaded(sender, new RoutedEventArgs());
     }
 
+    /// <summary>Runs a command when a combo box's list opens, for lists that are read only when someone wants to choose from them.</summary>
+    public static readonly DependencyProperty OpenedCommandProperty = DependencyProperty.RegisterAttached("OpenedCommand", typeof(ICommand), typeof(DatabaseViewBehaviors), new PropertyMetadata(null, OnOpenedCommand));
+    public static ICommand? GetOpenedCommand(DependencyObject value) => (ICommand?)value.GetValue(OpenedCommandProperty);
+    public static void SetOpenedCommand(DependencyObject value, ICommand? command) => value.SetValue(OpenedCommandProperty, command);
+    private static void OnOpenedCommand(DependencyObject value, DependencyPropertyChangedEventArgs args)
+    {
+        if (value is not ComboBox box) return;
+        box.DropDownOpened -= DropDownOpened;
+        if (args.NewValue is not null) box.DropDownOpened += DropDownOpened;
+    }
+    private static void DropDownOpened(object? sender, EventArgs args)
+    {
+        if (sender is ComboBox box && GetOpenedCommand(box) is { } command && command.CanExecute(null)) command.Execute(null);
+    }
+
     public static readonly DependencyProperty SelectedNodeProperty = DependencyProperty.RegisterAttached("SelectedNode", typeof(object), typeof(DatabaseViewBehaviors), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
     public static readonly DependencyProperty TrackSelectionProperty = DependencyProperty.RegisterAttached("TrackSelection", typeof(bool), typeof(DatabaseViewBehaviors), new PropertyMetadata(false, OnSelectedNode));
     public static bool GetTrackSelection(DependencyObject value) => (bool)value.GetValue(TrackSelectionProperty);

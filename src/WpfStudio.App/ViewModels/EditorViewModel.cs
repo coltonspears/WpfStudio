@@ -15,7 +15,7 @@ using XamlOutline = WpfStudio.Workspace.Xaml.XamlOutline;
 
 namespace WpfStudio.App.ViewModels;
 
-public enum EditorAction { Definition, Implementation, References, RunTest, DebugTest, Rename, Format, OrganizeUsings, UseVar, UseExplicitType, ToggleBreakpoint, BreakpointSettings, BreakpointCondition, BreakpointHitCount, BreakpointLogMessage, AddWatch, DisableBreakpoint, ShowBreakpoints, SwitchRelated, InsertProperty, InsertCommand, InsertSnippet, AskColtonGpt, OpenDesigner }
+public enum EditorAction { Definition, Implementation, References, RunTest, DebugTest, Rename, Format, OrganizeUsings, UseVar, UseExplicitType, ToggleBreakpoint, BreakpointSettings, BreakpointCondition, BreakpointHitCount, BreakpointLogMessage, AddWatch, DisableBreakpoint, ShowBreakpoints, SwitchRelated, InsertProperty, InsertCommand, InsertSnippet, SendToAgent, OpenDesigner, Callers, RunToCursor }
 public sealed record BreakpointMarker(int Line, bool Enabled, bool Bound, string Condition, string Status, string HitCondition = "", string LogMessage = "")
 {
     public bool IsTracepoint => LogMessage.Length > 0;
@@ -472,6 +472,15 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
             return SelectedText.Trim() is { Length: > 0 } selected ? selected : null;
         return WpfStudio.Core.Text.DebugExpressionLocator.Find(State.Content, offset)?.Expression;
     }
+    /// <summary>Evaluates an expression while paused, as a value whose members can be opened; set by the shell. Preferred to <see cref="DataTipEvaluator"/> when set.</summary>
+    public Func<string, CancellationToken, Task<WpfStudio.Runtime.Debugging.DebugVariableViewModel?>>? DataTipValueEvaluator { get; set; }
+    /// <summary>Adds an expression to the debugger's watches, from a data tip; set by the shell.</summary>
+    public Func<string, Task>? DataTipWatch { get; set; }
+    public async Task<WpfStudio.Runtime.Debugging.DebugVariableViewModel?> DataTipValueAsync(int offset, CancellationToken token = default)
+    {
+        if (DataTipValueEvaluator is not { } evaluate || DebugExpressionAt(offset) is not { } expression) return null;
+        return await evaluate(expression, token);
+    }
     public async Task<string?> DataTipAsync(int offset, CancellationToken token = default)
     {
         if (DataTipEvaluator is not { } evaluate || DebugExpressionAt(offset) is not { } expression) return null;
@@ -519,7 +528,11 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
         long selectionRevision = QuickFixContextRevision;
         try
         {
-            var actions = await _workspace.GetXamlCodeActionsAsync(new(State.Path, State.Content, Math.Clamp(offset, 0, State.Content.Length), version, XamlProjectPath, resources.Overlays), token);
+            var document = new XamlCompletionRequest(State.Path, State.Content, Math.Clamp(offset, 0, State.Content.Length), version, XamlProjectPath, resources.Overlays);
+            var refactoringRequest = XamlRefactoringRequestAt(document, offset);
+            var refactorings = FetchXamlRefactoringsAsync(refactoringRequest, token);
+            var actions = await _workspace.GetXamlCodeActionsAsync(document, token);
+            var offers = await refactorings;
             await _dispatcher.InvokeAsync(() =>
             {
                 if (!IsCurrentAnalysis(version, revision, resources.Generation, token) || !_workspace.IsConnected || caret != State.CaretOffset || selectionRevision != QuickFixContextRevision) return;
@@ -527,6 +540,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
                 _quickFixResourceGeneration = resources.Generation;
                 foreach (var action in actions.Where(action => action.Edit.Version == version && action.Edit.Path.Equals(State.Path, StringComparison.OrdinalIgnoreCase)))
                     QuickFixes.Add(new(action, ApplyCodeActionCommand));
+                ShowXamlRefactorings(refactoringRequest, offers);
             }, token);
         }
         catch (OperationCanceledException) { }
@@ -603,6 +617,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
         _quickFixRequest?.Dispose();
         _quickFixRequest = null;
         QuickFixes.Clear();
+        XamlRefactorings.Clear();
         CodeActions.Clear();
         _codeActionsVersion = -1;
     }

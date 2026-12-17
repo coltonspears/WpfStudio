@@ -1,0 +1,112 @@
+<UserControl x:Class="WpfStudio.App.Features.WpfExplorer.XamlCleanupView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:b="clr-namespace:WpfStudio.App.Behaviors">
+  <!-- The Cleanup tab of WPF Explorer. Its DataContext is WpfExplorer.Cleanup (XamlCleanupViewModel). -->
+  <UserControl.Resources>
+    <!-- Findings by kind, then by file; the worker already sorts them in that order. -->
+    <CollectionViewSource x:Key="FindingsByKind" Source="{Binding Items}">
+      <CollectionViewSource.GroupDescriptions>
+        <PropertyGroupDescription PropertyName="KindTitle" />
+        <PropertyGroupDescription PropertyName="RelativePath" />
+      </CollectionViewSource.GroupDescriptions>
+    </CollectionViewSource>
+  </UserControl.Resources>
+  <DockPanel Background="{DynamicResource SurfaceBrush}">
+    <StackPanel DockPanel.Dock="Top" Margin="12,8,12,4">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Cancel" Command="{Binding AnalyzeCancelCommand}"
+                Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibility}}" />
+        <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" c:Ui.Icon="Search" Content="Analyze" Command="{Binding AnalyzeCommand}" Margin="6,0,0,0"
+                ToolTip="Look for XAML nobody uses. Uses are looked for in the whole solution, whatever the scope." />
+        <ComboBox ItemsSource="{Binding Scopes}" SelectedItem="{Binding Scope}" DisplayMemberPath="Title" ToolTip="Where findings are reported: the whole solution or one project" AutomationProperties.Name="Scope" />
+      </DockPanel>
+      <TextBlock Text="{Binding Summary}" Style="{StaticResource Caption}" Margin="0,6,0,0" />
+      <Border Background="{DynamicResource WarningSoftBrush}" CornerRadius="4" Padding="8,4" Margin="0,6,0,0" Visibility="{Binding IsStale, Converter={StaticResource BooleanToVisibility}}">
+        <DockPanel>
+          <c:Glyph DockPanel.Dock="Left" Kind="Warning" Width="14" Height="14" Margin="0,0,6,0" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Top" />
+          <TextBlock Text="XAML or C# changed since this analysis. Analyze again before removing anything." TextWrapping="Wrap" FontSize="11" />
+        </DockPanel>
+      </Border>
+      <TextBlock Text="{Binding Limits}" Style="{StaticResource Caption}" Foreground="{DynamicResource SubtleBrush}" Margin="0,4,0,0" Visibility="{Binding Limits, Converter={StaticResource Presence}}" />
+      <WrapPanel Margin="-4,6,0,0" IsEnabled="{Binding CanAct}">
+        <Button Style="{StaticResource QuietButton}" c:Ui.Icon="Trash" Content="Remove…" Command="{Binding RemoveCommand}" CommandParameter="{Binding SelectedItems, ElementName=Findings}"
+                ToolTip="Remove the selected unused resources, identical duplicates, names and aliases after a review of every change" />
+        <Button Style="{StaticResource QuietButton}" c:Ui.Icon="Eye" Content="Ignore" Command="{Binding IgnoreCommand}" CommandParameter="{Binding SelectedItems, ElementName=Findings}"
+                ToolTip="Hide the selected findings in this workspace" />
+        <Button Style="{StaticResource QuietButton}" c:Ui.Icon="Copy" Content="Copy report" Command="{Binding CopyReportCommand}" ToolTip="Copy the listed findings as Markdown" />
+        <Button Style="{StaticResource QuietButton}" c:Ui.Icon="Export" Content="Export…" Command="{Binding ExportCommand}" ToolTip="Save the listed findings as JSON" />
+        <CheckBox Content="Show ignored" IsChecked="{Binding ShowIgnored}" VerticalAlignment="Center" Margin="8,0,0,0" />
+      </WrapPanel>
+    </StackPanel>
+    <Grid>
+      <ListBox x:Name="Findings" ItemsSource="{Binding Source={StaticResource FindingsByKind}}" SelectionMode="Extended" b:Interaction.ActivateCommand="{Binding OpenCommand}"
+               HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+               VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Cleanup findings">
+        <ListBox.ContextMenu>
+          <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+            <MenuItem Header="Open" c:Ui.Icon="File" Command="{Binding OpenCommand}" CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <MenuItem Header="Remove…" c:Ui.Icon="Trash" Command="{Binding RemoveCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <Separator />
+            <MenuItem Header="Ignore" c:Ui.Icon="Eye" Command="{Binding IgnoreCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <MenuItem Header="Stop ignoring" Command="{Binding StopIgnoringCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <Separator />
+            <MenuItem Header="Copy report" c:Ui.Icon="Copy" Command="{Binding CopyReportCommand}" />
+          </ContextMenu>
+        </ListBox.ContextMenu>
+        <ListBox.GroupStyle>
+          <!-- First level: the kind of finding. -->
+          <GroupStyle>
+            <GroupStyle.HeaderTemplate>
+              <DataTemplate>
+                <DockPanel Margin="4,10,10,3">
+                  <Border DockPanel.Dock="Right" Style="{StaticResource Badge}" Background="{DynamicResource RaisedBrush}">
+                    <TextBlock Text="{Binding ItemCount}" FontSize="10.5" Foreground="{DynamicResource MutedBrush}" />
+                  </Border>
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                </DockPanel>
+              </DataTemplate>
+            </GroupStyle.HeaderTemplate>
+          </GroupStyle>
+          <!-- Second level: the file. -->
+          <GroupStyle>
+            <GroupStyle.HeaderTemplate>
+              <DataTemplate>
+                <DockPanel Margin="10,4,10,2" ToolTip="{Binding Name}">
+                  <c:StudioIcon DockPanel.Dock="Left" Kind="{Binding Name, Converter={StaticResource FileIconKind}}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource MutedBrush}" FontSize="11.5" VerticalAlignment="Center" />
+                </DockPanel>
+              </DataTemplate>
+            </GroupStyle.HeaderTemplate>
+          </GroupStyle>
+        </ListBox.GroupStyle>
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <DockPanel Margin="18,1,2,3" ToolTip="{Binding ToolTip}">
+              <DockPanel.Style>
+                <Style TargetType="DockPanel">
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsIgnored}" Value="True"><Setter Property="Opacity" Value="0.5" /></DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </DockPanel.Style>
+              <Border DockPanel.Dock="Right" Style="{StaticResource Badge}" Margin="8,0,0,0" VerticalAlignment="Top">
+                <Border.ToolTip>Certain: nothing this analysis can see uses it. Likely: the reason says what it could not see.</Border.ToolTip>
+                <TextBlock Text="{Binding Confidence}" FontSize="10.5" />
+              </Border>
+              <TextBlock DockPanel.Dock="Left" Text="{Binding Line}" Width="38" Margin="0,0,8,0" TextAlignment="Right" FontFamily="{StaticResource CodeFont}" FontSize="11.5" Foreground="{DynamicResource SubtleBrush}" />
+              <StackPanel>
+                <TextBlock Text="{Binding Subject}" FontWeight="SemiBold" FontFamily="{StaticResource CodeFont}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Reason}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" />
+                <TextBlock Text="{Binding Related}" FontSize="11" Foreground="{DynamicResource AccentBrush}" Margin="0,2,0,0" Visibility="{Binding Related, Converter={StaticResource Presence}}" />
+              </StackPanel>
+            </DockPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Caption}" TextAlignment="Center" Margin="24,32,24,0" VerticalAlignment="Top" IsHitTestVisible="False"
+                 Visibility="{Binding Items.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+    </Grid>
+  </DockPanel>
+</UserControl>

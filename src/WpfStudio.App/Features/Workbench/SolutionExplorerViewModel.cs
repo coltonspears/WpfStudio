@@ -39,6 +39,10 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsFiltered))] public partial string Filter { get; set; } = "";
     /// <summary>Nests code-behind under its XAML (MainWindow.xaml.cs under MainWindow.xaml) and partial files under their main file.</summary>
     [ObservableProperty] public partial bool NestRelatedFiles { get; set; } = true;
+    /// <summary>All the projects of the open solution, loaded or not, in its order. Those not loaded are shown greyed so they can be loaded again.</summary>
+    public IReadOnlyList<string> SolutionProjects { get; set; } = [];
+    /// <summary>The solution the workspace file names: itself, or the solution a solution filter points at. It names the solution node.</summary>
+    public string? SolutionPath { get; set; }
     public bool IsFiltered => Filter.Trim().Length > 0;
     /// <summary>The "No workspace open" prompt; a filter with no matches shows its own message instead.</summary>
     public bool ShowPlaceholder => Nodes.Count == 0 && !IsFiltered;
@@ -92,12 +96,29 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
         var filter = Filter.Trim();
         var projects = _projects.Select(project => filter.Length == 0 ? ExplorerNode.ForProject(project, NestRelatedFiles) : ExplorerNode.ForFilteredProject(project, filter, NestRelatedFiles))
             .OfType<ExplorerNode>().ToArray();
-        if (_host.WorkspacePath is { } workspace && projects.Length > 0 && !Path.GetExtension(workspace).Equals(".csproj", StringComparison.OrdinalIgnoreCase))
-            Nodes.Add(ExplorerNode.ForSolution(workspace, projects));
-        else foreach (var project in projects) Nodes.Add(project);
+        var (children, loadedDetail) = WithUnloadedProjects(projects, filter.Length > 0);
+        if (_host.WorkspacePath is { } workspace && children.Length > 0 && !Path.GetExtension(workspace).Equals(".csproj", StringComparison.OrdinalIgnoreCase))
+            Nodes.Add(ExplorerNode.ForSolution(workspace, children, SolutionPath, loadedDetail));
+        else foreach (var project in children) Nodes.Add(project);
         // A filtered tree shows every match; the unfiltered layout comes back when the filter is cleared.
         if (filter.Length > 0) ExplorerNode.ExpandAll(Nodes);
         else if (keepState) ExplorerNode.RestoreState(Nodes, state);
+    }
+
+    /// <summary>
+    /// The project nodes with the solution's unloaded projects among them, in the solution's order, and the solution node's
+    /// "3 of 12 projects loaded" when some are left out. A filtered tree lists matches only, so it leaves them out.
+    /// </summary>
+    private (ExplorerNode[] Children, string? Detail) WithUnloadedProjects(ExplorerNode[] projects, bool filtered)
+    {
+        var loaded = _projects.Select(project => project.ProjectPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var unloaded = SolutionProjects.Where(path => !loaded.Contains(path)).ToArray();
+        if (unloaded.Length == 0) return (projects, null);
+        var detail = $"{SolutionProjects.Count(loaded.Contains)} of {SolutionProjects.Count} projects loaded";
+        if (filtered) return (projects, detail);
+        var order = SolutionProjects.Select((path, index) => (path, index)).ToDictionary(item => item.path, item => item.index, StringComparer.OrdinalIgnoreCase);
+        return (projects.Concat(unloaded.Select(ExplorerNode.ForUnloadedProject))
+            .OrderBy(node => order.TryGetValue(node.Path, out var index) ? index : int.MaxValue).ToArray(), detail);
     }
 
     /// <summary>Empties the tree and forgets the filter, as when the solution closes or another one starts loading.</summary>

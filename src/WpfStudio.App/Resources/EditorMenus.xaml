@@ -3,6 +3,7 @@
   <MenuItem Header="Go to definition" c:Ui.Icon="Target" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.Definition}" InputGestureText="F12"/>
   <MenuItem Header="Go to implementation" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.Implementation}" InputGestureText="Ctrl+F12" IsEnabled="{Binding IsCSharp}"/>
   <MenuItem Header="Find references" c:Ui.Icon="Search" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.References}" InputGestureText="Shift+F12"/>
+  <MenuItem Header="Find callers" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.Callers}" InputGestureText="Ctrl+Alt+H" IsEnabled="{Binding IsCSharp}"/>
   <MenuItem Header="Switch view ⇄ view model" c:Ui.Icon="Swap" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.SwitchRelated}" InputGestureText="F7"/>
   <MenuItem Header="Open XAML designer" c:Ui.Icon="Layers" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.OpenDesigner}" IsEnabled="{Binding IsXaml}"/>
   <MenuItem Header="Quick fixes" InputGestureText="Ctrl+." ItemsSource="{Binding QuickFixes}" IsEnabled="{Binding HasItems, RelativeSource={RelativeSource Self}}">
@@ -27,11 +28,24 @@
   </MenuItem>
   <Separator/>
   <MenuItem Header="Refactor" c:Ui.Icon="Braces">
+   <MenuItem Header="XAML" ItemsSource="{Binding XamlRefactorings}" IsEnabled="{Binding HasItems, RelativeSource={RelativeSource Self}}" ToolTip="Extract, wrap and convert the XAML at the caret or selection">
+    <MenuItem.ItemTemplate>
+     <DataTemplate><TextBlock Text="{Binding Title}"/></DataTemplate>
+    </MenuItem.ItemTemplate>
+    <MenuItem.ItemContainerStyle>
+     <Style TargetType="MenuItem">
+      <Setter Property="Command" Value="{Binding ApplyCommand}"/>
+      <Setter Property="CommandParameter" Value="{Binding}"/>
+     </Style>
+    </MenuItem.ItemContainerStyle>
+   </MenuItem>
    <MenuItem Header="Rename symbol…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.Rename}" InputGestureText="F2"/>
    <MenuItem Header="Organize usings…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.OrganizeUsings}"/>
    <MenuItem Header="Use var…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.UseVar}"/>
    <MenuItem Header="Use explicit type…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.UseExplicitType}"/>
+   <MenuItem Header="Move to resource…" Command="{Binding MoveToResourceCommand}" IsEnabled="{Binding CanMoveToResource, Mode=OneWay}" ToolTip="Move the string at the caret to a .resx and use the generated property"/>
    <Separator/><MenuItem Header="Format document" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.Format}" InputGestureText="Ctrl+Shift+F"/>
+   <MenuItem Header="Code cleanup" Command="{Binding CleanupCommand}" InputGestureText="Ctrl+K, Ctrl+E"/>
   </MenuItem>
   <MenuItem Header="Run test" c:Ui.Icon="Flask" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.RunTest}" InputGestureText="Ctrl+Shift+T" IsEnabled="{Binding IsCSharp}" ToolTip="The test around the caret, or every test in this file"/>
   <MenuItem Header="Debug test" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.DebugTest}" IsEnabled="{Binding IsCSharp}"/>
@@ -41,6 +55,7 @@
    <Separator/>
    <MenuItem Header="Insert snippet…" c:Ui.Icon="Braces" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.InsertSnippet}"/>
   </MenuItem>
+  <MenuItem Header="Run to cursor" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.RunToCursor}" InputGestureText="Ctrl+F10" IsEnabled="{Binding IsCSharp}" ToolTip="Run to this line, starting debugging if needed (Ctrl+F10)" AutomationProperties.Name="Run to cursor"/>
   <MenuItem Header="Breakpoint" c:Ui.Icon="Bug">
    <MenuItem Header="Toggle breakpoint" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.ToggleBreakpoint}" InputGestureText="F9"/>
    <MenuItem Header="Settings…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.BreakpointSettings}" ToolTip="Condition, hit count and tracepoint message in one place"/>
@@ -53,7 +68,7 @@
    <MenuItem Header="Add watch" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.AddWatch}"/>
   </MenuItem>
   <Separator/>
-  <MenuItem Header="Ask ColtonGPT…" c:Ui.Icon="Chat" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.AskColtonGpt}"/>
+  <MenuItem Header="Send to agent" c:Ui.Icon="Chat" InputGestureText="Ctrl+Shift+A" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.SendToAgent}" ToolTip="Type a reference to this file and the selected lines into the coding agent's prompt"/>
   <Separator/>
   <MenuItem Header="Cut" Command="ApplicationCommands.Cut" InputGestureText="Ctrl+X" CommandTarget="{Binding PlacementTarget.TextArea, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
   <MenuItem Header="Copy" Command="ApplicationCommands.Copy" InputGestureText="Ctrl+C" CommandTarget="{Binding PlacementTarget.TextArea, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>

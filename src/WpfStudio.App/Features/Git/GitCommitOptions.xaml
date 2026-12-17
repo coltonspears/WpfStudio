@@ -1,0 +1,60 @@
+<UserControl x:Class="WpfStudio.App.Features.Git.GitCommitOptions"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:c="clr-namespace:WpfStudio.App.Controls" xmlns:git="clr-namespace:WpfStudio.Core.Git;assembly=WpfStudio.Core">
+ <!-- DataContext: the GitViewModel. Sits under the commit message and button. -->
+ <StackPanel>
+  <!-- Why Commit is disabled, in words. -->
+  <TextBlock Text="{Binding CommitBlockedReason}" Style="{StaticResource Caption}" Margin="0,0,0,6" Visibility="{Binding CommitBlockedReason, Converter={StaticResource Presence}}"/>
+  <DockPanel>
+   <Grid DockPanel.Dock="Right" Width="150">
+    <ComboBox ItemsSource="{Binding RecentMessages}" SelectedItem="{Binding ReusedMessage}" IsDropDownOpen="{Binding IsMessageHistoryOpen}" MaxDropDownHeight="320"
+              AutomationProperties.Name="Recent commit messages" ToolTip="Reuse one of the last 20 commit messages">
+     <ComboBox.ItemTemplate>
+      <DataTemplate>
+       <TextBlock Text="{Binding}" MaxWidth="420" MaxHeight="34" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" FontSize="11.5"/>
+      </DataTemplate>
+     </ComboBox.ItemTemplate>
+    </ComboBox>
+    <TextBlock Text="Recent messages" Foreground="{DynamicResource SubtleBrush}" FontSize="11.5" Margin="9,0,24,0" VerticalAlignment="Center" IsHitTestVisible="False"
+               Visibility="{Binding ReusedMessage, Converter={StaticResource Presence}, ConverterParameter=Invert}"/>
+   </Grid>
+   <CheckBox Content="Amend last commit" IsChecked="{Binding IsAmending}" VerticalAlignment="Center"
+             ToolTip="Replace the last commit with one holding its changes plus what is staged, using the message in the box. A commit already on a remote asks first."/>
+  </DockPanel>
+  <TextBlock Text="{Binding AmendSummary}" Style="{StaticResource Caption}" Margin="0,6,0,0" Visibility="{Binding IsAmending, Converter={StaticResource BooleanToVisibility}}"/>
+  <WrapPanel Margin="0,6,0,0">
+   <Button Content="Commit and push" c:Ui.Icon="ArrowUp" Style="{StaticResource QuietButton}" Command="{Binding CommitAndPushCommand}" Margin="0,0,4,0" ToolTipService.ShowOnDisabled="True">
+    <Button.ToolTip>
+     <TextBlock>
+      <TextBlock.Style>
+       <Style TargetType="TextBlock">
+        <Setter Property="Text" Value="{Binding CommitAndPushBlockedReason}"/>
+        <Style.Triggers>
+         <DataTrigger Binding="{Binding CommitAndPushBlockedReason}" Value=""><Setter Property="Text" Value="Commit, then push the branch to its remote. Never force pushes."/></DataTrigger>
+        </Style.Triggers>
+       </Style>
+      </TextBlock.Style>
+     </TextBlock>
+    </Button.ToolTip>
+   </Button>
+   <Button Content="Undo last commit" c:Ui.Icon="Restart" Style="{StaticResource QuietButton}" Command="{Binding UndoLastCommitCommand}"
+           ToolTip="Move the branch back one commit, keeping its changes staged and its message in the box. Refused for a commit that is already on a remote."/>
+  </WrapPanel>
+  <DockPanel Margin="0,4,0,0">
+   <Button DockPanel.Dock="Right" Content="Fix up" Style="{StaticResource QuietButton}" Command="{Binding FixupIntoCommand}" Margin="4,0,0,0"
+           ToolTip="Fold the staged changes into the chosen commit and rewrite the commits after it. Only commits not yet on a remote are offered; asks first."/>
+   <Grid>
+    <ComboBox ItemsSource="{Binding FixupTargets}" SelectedItem="{Binding FixupTarget}" IsDropDownOpen="{Binding IsFixupListOpen}" MaxDropDownHeight="320"
+              AutomationProperties.Name="Commit to fix up">
+     <ComboBox.ItemTemplate>
+      <DataTemplate DataType="{x:Type git:GitCommit}">
+       <TextBlock TextTrimming="CharacterEllipsis" MaxWidth="420"><Run Text="{Binding ShortId, Mode=OneWay}" FontFamily="{StaticResource CodeFont}" Foreground="{DynamicResource SubtleBrush}"/><Run Text="  "/><Run Text="{Binding Subject, Mode=OneWay}"/></TextBlock>
+      </DataTemplate>
+     </ComboBox.ItemTemplate>
+    </ComboBox>
+    <TextBlock Text="Fix up into an unpushed commit…" Foreground="{DynamicResource SubtleBrush}" FontSize="11.5" Margin="9,0,24,0" VerticalAlignment="Center" IsHitTestVisible="False"
+               TextTrimming="CharacterEllipsis" Visibility="{Binding FixupTarget, Converter={StaticResource Presence}, ConverterParameter=Invert}"/>
+   </Grid>
+  </DockPanel>
+ </StackPanel>
+</UserControl>

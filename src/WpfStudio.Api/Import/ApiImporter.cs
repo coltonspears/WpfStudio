@@ -8,8 +8,8 @@ namespace WpfStudio.Api.Import;
 public sealed record ImportResult(ApiCollection? Collection, ApiEnvironment? Environment, string? Specification, IReadOnlyList<string> Warnings, string Format);
 
 /// <summary>
-/// Recognizes what is being imported, OpenAPI or Swagger in JSON or YAML, a Postman collection or environment, or a
-/// collection exported from WpfStudio, and reads it.
+/// Recognizes what is being imported, OpenAPI or Swagger in JSON or YAML, a Postman collection or environment, a
+/// collection exported from WpfStudio, a <c>.http</c> file or a curl command, and reads it.
 /// </summary>
 public static class ApiImporter
 {
@@ -17,6 +17,18 @@ public static class ApiImporter
 
     public static ImportResult Import(string text, string location)
     {
+        // Neither is JSON or YAML, so they are recognized before the text is parsed as either.
+        if (HttpFile.LooksLikeHttpFile(location))
+        {
+            var (requests, warnings) = HttpFile.Import(text, location);
+            return new ImportResult(requests, null, null, warnings, requests.Source!.Format);
+        }
+        if (CurlImporter.LooksLikeCurl(text))
+        {
+            var (request, warnings) = CurlImporter.Parse(text);
+            var collection = new ApiCollection { Name = request.Name, Requests = [request], Source = new ApiSource { Format = "curl command", Location = location } };
+            return new ImportResult(collection, null, null, warnings, "curl command");
+        }
         var document = StructuredText.Parse(text);
         if (document.Text("format") == ExportFormat)
         {
@@ -40,7 +52,7 @@ public static class ApiImporter
             return new ImportResult(collection, null, null, warnings, collection.Source!.Format);
         }
         if (PostmanImporter.IsEnvironment(document)) return new ImportResult(null, PostmanImporter.ImportEnvironment(document), null, [], "Postman environment");
-        throw new FormatException("This is not an OpenAPI or Swagger document, a Postman collection or environment, or an exported WpfStudio collection.");
+        throw new FormatException("This is not an OpenAPI or Swagger document, a Postman collection or environment, an exported WpfStudio collection, a .http file or a curl command.");
     }
 
     private static void Reidentify(List<ApiFolder> folders)
@@ -58,27 +70,44 @@ public static class ApiImporter
     /// </summary>
     public static string Export(ApiCollection collection, string? specification)
     {
-        var copy = ApiJson.Clone(collection);
-        foreach (var variable in copy.Variables.Where(variable => variable.Secret)) variable.Value = "";
-        Scrub(copy.Auth); ScrubProxy(copy.Proxy);
-        foreach (var (request, _) in copy.AllRequests()) { Scrub(request.Auth); ScrubProxy(request.Proxy); }
         var document = new JsonObject
         {
             ["format"] = ExportFormat,
             ["version"] = 1,
-            ["collection"] = JsonSerializer.SerializeToNode(copy, ApiJson.Options),
+            ["collection"] = JsonSerializer.SerializeToNode(WithoutSecrets(collection), ApiJson.Options),
         };
         if (specification is not null) document["specification"] = specification;
         return document.ToJsonString(ApiJson.Options);
-
-        static void Scrub(ApiAuth auth)
-        {
-            if (!IsReference(auth.Token)) auth.Token = "";
-            if (!IsReference(auth.Password)) auth.Password = "";
-            if (!IsReference(auth.KeyValue)) auth.KeyValue = "";
-        }
-        static void ScrubProxy(ProxyOverride proxy) { if (!IsReference(proxy.Password)) proxy.Password = ""; }
-        static bool IsReference(string value) => value.Trim() is var trimmed
-            && (trimmed.Length == 0 || trimmed.StartsWith("{{", StringComparison.Ordinal) && trimmed.EndsWith("}}", StringComparison.Ordinal) && trimmed.IndexOf("}}", StringComparison.Ordinal) == trimmed.Length - 2);
     }
+
+    /// <summary>
+    /// A copy of the collection as it may leave this computer: secret variables emptied, and the credentials and tokens
+    /// of every sign-in and proxy removed. Every export starts from this.
+    /// </summary>
+    public static ApiCollection WithoutSecrets(ApiCollection collection)
+    {
+        var copy = ApiJson.Clone(collection);
+        foreach (var variable in copy.Variables.Where(variable => variable.Secret)) variable.Value = "";
+        Scrub(copy.Auth); ScrubProxy(copy.Proxy);
+        foreach (var (request, _) in copy.AllRequests()) { Scrub(request.Auth); ScrubProxy(request.Proxy); }
+        return copy;
+
+        static void ScrubProxy(ProxyOverride proxy) { if (!IsReference(proxy.Password)) proxy.Password = ""; }
+    }
+
+    /// <summary>Removes what a sign-in holds in clear: tokens, passwords, keys and client secrets typed in, and any OAuth 2.0 token obtained. References to variables stay.</summary>
+    internal static void Scrub(ApiAuth auth)
+    {
+        if (!IsReference(auth.Token)) auth.Token = "";
+        if (!IsReference(auth.Password)) auth.Password = "";
+        if (!IsReference(auth.KeyValue)) auth.KeyValue = "";
+        if (auth.OAuth is not { } oauth) return;
+        if (!IsReference(oauth.ClientSecret)) oauth.ClientSecret = "";
+        if (!IsReference(oauth.Password)) oauth.Password = "";
+        oauth.Token = null;
+    }
+
+    /// <summary>True for an empty value or one that is exactly one <c>{{variable}}</c>: neither is a secret.</summary>
+    internal static bool IsReference(string value) => value.Trim() is var trimmed
+        && (trimmed.Length == 0 || trimmed.StartsWith("{{", StringComparison.Ordinal) && trimmed.EndsWith("}}", StringComparison.Ordinal) && trimmed.IndexOf("}}", StringComparison.Ordinal) == trimmed.Length - 2);
 }

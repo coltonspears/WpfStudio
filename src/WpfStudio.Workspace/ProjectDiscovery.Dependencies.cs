@@ -28,12 +28,13 @@ public static partial class ProjectDiscovery
     /// <summary>
     /// True when the project, a project of the solution, or a project either one references is a legacy project file.
     /// The .NET SDK cannot build those completely, so the whole build goes to Visual Studio's MSBuild.
+    /// With <paramref name="projects"/>, only those projects of the solution and what they reference count.
     /// </summary>
-    public static bool RequiresFrameworkMSBuild(string workspacePath)
+    public static bool RequiresFrameworkMSBuild(string workspacePath, IReadOnlyList<string>? projects = null)
     {
         try
         {
-            var pending = new Queue<string>(GetProjectPaths(workspacePath));
+            var pending = new Queue<string>(projects ?? GetProjectPaths(workspacePath));
             var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             while (pending.TryDequeue(out var projectPath))
             {
@@ -48,7 +49,7 @@ public static partial class ProjectDiscovery
             }
             return false;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException or ArgumentException) { return false; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException or ArgumentException or InvalidDataException) { return false; }
     }
 
     /// <summary>

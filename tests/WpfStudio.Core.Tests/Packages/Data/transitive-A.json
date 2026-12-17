@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "parameters": "--include-transitive",
+  "projects": [
+    {
+      "path": "/work/cap/A/A.csproj",
+      "frameworks": [
+        {
+          "framework": "net10.0",
+          "topLevelPackages": [
+            {
+              "id": "Newtonsoft.Json",
+              "requestedVersion": "12.0.1",
+              "resolvedVersion": "12.0.1"
+            },
+            {
+              "id": "System.Net.Http",
+              "requestedVersion": "4.3.0",
+              "resolvedVersion": "4.3.0"
+            },
+            {
+              "id": "WindowsAzure.Storage",
+              "requestedVersion": "9.3.3",
+              "resolvedVersion": "9.3.3"
+            }
+          ],
+          "transitivePackages": [
+            {
+              "id": "Microsoft.NETCore.Platforms",
+              "resolvedVersion": "1.1.0"
+            },
+            {
+              "id": "Microsoft.NETCore.Targets",
+              "resolvedVersion": "1.1.0"
+            },
+            {
+              "id": "NETStandard.Library",
+              "resolvedVersion": "1.6.1"
+            },
+            {
+              "id": "runtime.native.System",
+              "resolvedVersion": "4.3.0"
+            },
+            {
+              "id": "runtime.native.System.Net.Http",
+              "resolvedVersion": "4.3.0"
+            },
+            {
+              "id": "runtime.native.System.Security.Cryptography.OpenSsl",
+              "resolvedVersion": "4.3.0"
+            }
+          ]
+        },
+        {
+          "framework": "net8.0",
+          "topLevelPackages": [
+            {
+              "id": "Newtonsoft.Json",
+              "requestedVersion": "12.0.1",
+              "resolvedVersion": "12.0.1"
+            },
+            {
+              "id": "System.Net.Http",
+              "requestedVersion": "4.3.0",
+              "resolvedVersion": "4.3.0"
+            },
+            {
+              "id": "WindowsAzure.Storage",
+              "requestedVersion": "9.3.3",
+              "resolvedVersion": "9.3.3"
+            }
+          ],
+          "transitivePackages": [
+            {
+              "id": "Microsoft.NETCore.Platforms",
+              "resolvedVersion": "1.1.0"
+            },
+            {
+              "id": "Microsoft.NETCore.Targets",
+              "resolvedVersion": "1.1.0"
+            },
+            {
+              "id": "NETStandard.Library",
+              "resolvedVersion": "1.6.1"
+            },
+            {
+              "id": "runtime.native.System",
+              "resolvedVersion": "4.3.0"
+            },
+            {
+              "id": "runtime.native.System.Net.Http",
+              "resolvedVersion": "4.3.0"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

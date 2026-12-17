@@ -20,6 +20,7 @@ public sealed partial class ShellViewModel
     private void InitializeExperience()
     {
         Documents.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasDocuments));
+        InitializeSplitDesigner();
     }
 
     // ------------------------------------------------------------------ Theme
@@ -35,10 +36,9 @@ public sealed partial class ShellViewModel
 
     // ------------------------------------------------------------------ Workspace summary
     public string WorkspaceName => Workspace == null ? "" : Path.GetFileNameWithoutExtension(Workspace.Path);
-    public string WorkspaceSummary => Workspace == null ? "" : $"{Workspace.Projects.Count} project{(Workspace.Projects.Count == 1 ? "" : "s")} · .NET SDK {Workspace.SdkVersion}";
+    public string WorkspaceSummary => Workspace == null ? "" : $"{LoadedProjects.Summary(Workspace)} · .NET SDK {Workspace.SdkVersion}";
     public string CommandCenterText => Workspace == null ? "Search files and commands" : WorkspaceName;
     public bool HasDocuments => Documents.Count > 0;
-    public bool IsColtonGptReady => Features.Assistant.Settings.HasApiKey;
     private void NotifyWorkspaceSummary()
     {
         OnPropertyChanged(nameof(WorkspaceName)); OnPropertyChanged(nameof(WorkspaceSummary)); OnPropertyChanged(nameof(CommandCenterText));
@@ -118,11 +118,16 @@ public sealed partial class ShellViewModel
         yield return Command("File", "Save", SaveCommand, shortcut: "Ctrl+S", icon: "Save");
         yield return Command("File", "Save all", SaveAllCommand, shortcut: "Ctrl+Shift+S");
         yield return Command("File", "Reload document from disk", ReloadDocumentCommand);
+        yield return Command("File", "Local history for this file", LocalHistoryForFileCommand, shortcut: "Alt+Shift+H", icon: "Clock", detail: "Every version kept of the active file: compare and restore");
+        yield return Command("File", "Local history for the workspace", LocalHistoryForWorkspaceCommand, icon: "Clock", detail: "Recent versions of every file, deleted files included");
+        yield return Command("File", "Put label on local history…", PutLocalHistoryLabelCommand, icon: "Tag", detail: "Name this moment, to see what changed since");
         yield return Command("File", "Close document", CloseActiveCommand, shortcut: "Ctrl+W");
         yield return Command("Edit", "Find in workspace…", FindInWorkspaceCommand, icon: "Search");
+        foreach (var entry in EditorEssentialCommands()) yield return entry;
         yield return Command("Edit", "Undo last workspace edit", UndoWorkspaceEditCommand);
         yield return Command("Code", "Go to definition", GoToDefinitionCommand, shortcut: "F12", icon: "Target");
         yield return Command("Code", "Go to implementation", GoToImplementationCommand, shortcut: "Ctrl+F12", icon: "Target", detail: "Implementations, overrides or derived types");
+        foreach (var entry in NavigationBarCommands()) yield return entry;
         yield return Command("Code", "Find references", FindReferencesCommand, shortcut: "Shift+F12", icon: "Search");
         yield return Command("Code", "Go to symbol…", GoToSymbolCommand, shortcut: "Ctrl+T", icon: "Braces", detail: "Search types and members across the solution");
         yield return Command("Code", "File structure…", ShowFileStructureCommand, shortcut: "Alt+\\", icon: "Braces", detail: "Types and members of this file, or the named elements and resources of XAML");
@@ -137,9 +142,15 @@ public sealed partial class ShellViewModel
         yield return Command("Code", "Navigate forward", NavigateForwardCommand, shortcut: "Ctrl+Shift+-", icon: "ArrowRight");
         yield return Command("Code", "Rename symbol…", RenameSymbolCommand, shortcut: "F2");
         yield return Command("Code", "Format document", FormatCommand, icon: "Braces");
+        yield return Command("Code", "Code cleanup", CleanupActiveDocumentCommand, shortcut: "Ctrl+K, Ctrl+E", icon: "Braces", detail: "The cleanup profile from Settings, on this document");
+        yield return Command("Code", "Code cleanup of this project…", CleanupProjectCommand, icon: "Braces", detail: "Every C# file of the active document's project, through the change review");
+        yield return Command("Code", "Code cleanup of the whole solution…", CleanupSolutionCommand, icon: "Braces", detail: "Every C# file of the solution, through the change review");
+        yield return Command("Code", "Cancel code cleanup", CancelCleanupCommand, icon: "Stop");
+        yield return Command("Code", "Add .editorconfig…", AddEditorConfigCommand, detail: "From the editor settings and how the solution's files are laid out");
         yield return Command("Code", "Organize usings", RefactorCommand, "OrganizeUsings", detail: "Preview import changes");
         yield return Command("Code", "Use var", RefactorCommand, "UseVar");
         yield return Command("Code", "Use explicit type", RefactorCommand, "UseExplicitType");
+        yield return Command("Code", "Move string to resource…", MoveToResourceCommand, icon: "Globe", detail: "Put the string at the caret in a .resx and use the generated property");
         yield return Command("WPF", "New WPF item…", NewWpfItemCommand, shortcut: "Ctrl+Shift+N", icon: "NewFile", detail: "View + view model, control, dictionary or converter");
         yield return Command("WPF", "Switch view ⇄ view model", SwitchRelatedCommand, shortcut: "F7", icon: "Swap");
         yield return Command("WPF", "Insert observable property…", InsertPropertyCommand, icon: "Plus");
@@ -153,30 +164,48 @@ public sealed partial class ShellViewModel
         yield return Command("WPF", "Refresh WPF index", RefreshWpfCommand, icon: "Refresh");
         yield return Command("WPF", "Import asset…", ImportAssetCommand, icon: "Image");
         yield return Command("WPF", "Show pack URI", ShowPackUriCommand, icon: "Link");
-        yield return Command("Build", "Build", BuildCommand, shortcut: "Ctrl+Shift+B", icon: "Build");
-        yield return Command("Build", "Rebuild", RebuildCommand);
-        yield return Command("Build", "Clean", CleanCommand, icon: "Trash");
+        // The solution's commands keep their short names, which rank first for "build"; the detail says what they cover.
+        var solutionScope = IsPartiallyLoaded ? "The loaded projects of the solution" : "The whole solution";
+        yield return Command("Build", "Build", BuildCommand, shortcut: "Ctrl+Shift+B", icon: "Build", detail: solutionScope);
+        yield return Command("Build", "Rebuild", RebuildCommand, detail: solutionScope);
+        yield return Command("Build", "Clean", CleanCommand, icon: "Trash", detail: solutionScope);
+        yield return Command("Build", "Build project", BuildCurrentProjectCommand, shortcut: "Ctrl+B", icon: "Build", detail: CurrentProject is { } current ? current.Name + " and the projects it references" : "The project of the file you are editing");
+        yield return Command("Build", "Rebuild project", RebuildCurrentProjectCommand, detail: CurrentProject?.Name ?? "");
+        yield return Command("Build", "Clean project", CleanCurrentProjectCommand, icon: "Trash", detail: CurrentProject?.Name ?? "");
+        yield return Command("Build", "Build startup project", BuildStartupProjectCommand, icon: "Build", detail: StartupProject is { } startup ? startup.Name + " and the projects it references" : "");
+        if (CanChooseProjects)
+        {
+            yield return Command("Build", "Choose projects to load…", ChooseProjectsToLoadCommand, icon: "Folder", detail: Workspace is { } loaded ? LoadedProjects.Summary(loaded) : "");
+            yield return Command("Build", "Load all projects", LoadAllProjectsCommand, icon: "Folder");
+            yield return Command("File", "Save as solution filter…", SaveSolutionFilterCommand, icon: "Save", detail: "A .slnf of the loaded projects, for Visual Studio or to open here");
+        }
         yield return Command("Build", "Restore packages", RestoreCommand, icon: "Package");
         yield return Command("Build", "Cancel running operation", CancelOperationCommand, icon: "Stop");
+        yield return Command("Build", "Project properties…", OpenSelectedProjectPropertiesCommand, shortcut: "Alt+Enter", icon: "Settings", detail: "Target framework, build options, versions, publish options and launch profiles");
         yield return Command("Debug", "Start debugging", DebugCommand, shortcut: "F5", icon: "Play");
         yield return Command("Debug", "Run without debugging", RunCommand, shortcut: "Ctrl+F5", icon: "PlayOutline");
         yield return Command("Debug", "Stop debugging", Debugger.StopCommand, shortcut: "Shift+F5", icon: "Stop");
+        yield return Command("Debug", "Restart debugging", RestartDebuggingCommand, shortcut: "Ctrl+Shift+F5", icon: "Restart", detail: "Stop, build and start the program again");
+        yield return Command("Debug", "Run to cursor", RunToCursorCommand, shortcut: "Ctrl+F10", icon: "Play", detail: "Run to the caret line, starting debugging if needed");
         yield return Command("Debug", "Toggle breakpoint", Breakpoints.ToggleCommand, shortcut: "F9");
         yield return Command("Debug", "Breakpoint settings…", Breakpoints.EditSettingsCommand, icon: "Bug", detail: "Condition, hit count and tracepoint message of the caret line's breakpoint");
         yield return Command("Debug", "Breakpoint condition…", Breakpoints.ConditionCommand, icon: "Bug", detail: "Break only when a C# expression is true");
         yield return Command("Debug", "Breakpoint hit count…", Breakpoints.HitCountCommand, icon: "Bug", detail: "Break on a hit number, from a hit, or every Nth hit");
         yield return Command("Debug", "Tracepoint log message…", Breakpoints.LogMessageCommand, icon: "Bug", detail: "Log a message with {expressions} and continue");
         yield return Command("Debug", "Add watch", Breakpoints.AddWatchCommand, icon: "Eye", detail: "Watch the expression at the caret or the selection");
+        yield return Command("Debug", "Break at function…", BreakAtFunctionCommand, icon: "Bug", detail: "Break whenever a method with a given name is called");
+        yield return Command("Debug", "Delete all breakpoints", Breakpoints.DeleteAllCommand, shortcut: "Ctrl+Shift+F9", icon: "Trash", detail: "Every breakpoint of this workspace, after asking");
         yield return Command("Debug", "Show breakpoints", Breakpoints.ShowCommand, icon: "Bug", detail: "Conditions, enabled state and binding status");
         yield return Command("Debug", "Install or reinstall the debugger", Debugger.InstallAdapterCommand, icon: "Bug", detail: "Download netcoredbg into your WpfStudio profile");
         yield return Command("Debug", "Attach to process…", ShowToolCommand, Workbenches.Debugger, icon: "Plug");
         yield return Command("View", "Solution Explorer", ShowToolCommand, Workbenches.Explorer, icon: "Folder");
         yield return Command("View", "WPF Explorer", ShowToolCommand, Workbenches.WpfTools, icon: "Layers");
         yield return Command("View", "XAML Designer", OpenDesignerCommand, icon: "Layers");
+        yield return Command("View", "Split XAML and preview", ToggleSplitCommand, shortcut: "Shift+F7", icon: "SplitView", detail: "Show the active XAML file's live preview beside its markup, or hide it");
         yield return Command("View", "Live XAML", ShowToolCommand, Workbenches.LiveInspection, icon: "Layers");
         yield return Command("Debug", "Run with XAML inspection", RunWithInspectionCommand, icon: "PlayOutline");
         yield return Command("Debug", "Debug with XAML inspection", DebugWithInspectionCommand, icon: "Play");
-        yield return Command("View", "ColtonGPT", OpenAssistantCommand, icon: "Chat", detail: "Ask about code with optional editor context");
+        yield return Command("View", "Agents", OpenAgentsCommand, icon: "Chat", detail: "Claude Code, Codex, Cursor and other coding agents, running in this window");
         yield return Command("View", "Output", ShowToolCommand, Workbenches.Output, icon: "Output");
         yield return Command("View", "Problems", ShowToolCommand, Workbenches.Problems, icon: "Warning");
         yield return Command("View", "Search results", ShowToolCommand, Workbenches.Search, icon: "Search");
@@ -186,10 +215,10 @@ public sealed partial class ShellViewModel
         yield return Command("Tools", "Memory profiler", ShowToolCommand, Workbenches.Profiler, icon: "Layers", detail: "Dumps, live snapshots, GC roots and reference-removal estimates");
         yield return Command("Tools", "Performance profiler", ShowToolCommand, Workbenches.Performance, icon: "Gauge", detail: "Record a .NET process: flame graph, call tree, hot spots, thread timeline and findings");
         yield return Command("Tools", "Open performance trace…", OpenPerformanceTraceCommand, icon: "FolderOpen", detail: "A .nettrace or .etl file recorded here, by dotnet-trace, by PerfView or by an agent");
-        yield return Command("Tools", "Agents (MCP server) settings", OpenSettingsCommand, AgentsPage, icon: "Plug", detail: "Let a coding agent record traces, read snapshots and open files in this IDE");
+        yield return Command("Tools", "Agents and MCP server settings", OpenSettingsCommand, AgentsPage, icon: "Plug", detail: "Coding agents, and the tools they may use in this IDE: traces, snapshots, the open solution");
         yield return Command("Tools", "API client", OpenApiClientCommand, icon: "Request", detail: "Send HTTP requests, import OpenAPI or Postman collections, generate C# models");
         yield return Command("Tools", "Generate C# models from JSON or OpenAPI", OpenModelGeneratorCommand, icon: "Braces", detail: "System.Text.Json or Newtonsoft.Json classes, with quicktype's options");
-        yield return Command("Tools", "Network and proxy settings", OpenSettingsCommand, NetworkPage, icon: "Globe", detail: "The proxy for the API client, ColtonGPT and downloads");
+        yield return Command("Tools", "Network and proxy settings", OpenSettingsCommand, NetworkPage, icon: "Globe", detail: "The proxy for the API client, the DevOps workbench and downloads");
         yield return Command("Tools", "Symbol directories settings", OpenSettingsCommand, SymbolsPage, icon: "FolderOpen", detail: "Folders the XAML designer searches for assemblies a project's build does not provide");
         yield return MemoryCommand("Capture memory snapshot", MemoryProfiler.CaptureCommand, icon: "Camera", detail: "Snapshot the selected process's managed heap");
         yield return MemoryCommand("Open memory dump…", MemoryProfiler.OpenDumpCommand, icon: "FolderOpen");
@@ -220,7 +249,7 @@ public sealed partial class ShellViewModel
         yield return Command("Tools", "DevOps: Access and settings", OpenDevOpsTabCommand, "3", icon: "Plug", detail: "What the signed-in token can do, and the workbench's preferences");
         if (devOps.IsConnected)
             yield return Command("Tools", "DevOps: Create pull request", devOps.CreatePullRequestCommand, icon: "PullRequest", detail: "From " + Features.Git.Branch);
-        yield return Command("Tools", "Settings", OpenSettingsCommand, shortcut: "Ctrl+,", icon: "Settings", detail: "Appearance, text editor, code intelligence, files, ColtonGPT and shortcuts");
+        yield return Command("Tools", "Settings", OpenSettingsCommand, shortcut: "Ctrl+,", icon: "Settings", detail: "Appearance, text editor, code intelligence, files, agents and shortcuts");
         yield return Command("Tools", "Text editor settings", OpenSettingsCommand, EditorPage, icon: "Text", detail: "Font, tabs and indentation, display and editing");
         yield return Command("Tools", "Keyboard shortcuts", OpenSettingsCommand, ShortcutsPage, icon: "Keyboard", detail: "Every command with a shortcut");
         yield return Command("View", "Zoom in", Editor.ZoomInCommand, shortcut: "Ctrl+Mouse wheel", icon: "ZoomIn", detail: "A larger editor font");

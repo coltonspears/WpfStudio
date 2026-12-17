@@ -26,13 +26,16 @@ public sealed partial class DesignerViewModel
         Scenarios.SelectionPending = true;
         Invalidate();
         Status = "Refresh to load the selected preview mode.";
+        if (value == PreviewMode.Compiled) RefreshCompiledChoices();
     }
     partial void OnViewTypeNameChanged(string value)
     {
+        ViewTypes.NotifyTextChanged();
         if (IsCompiledPreview) { Scenarios.SelectionPending = true; Invalidate(); Status = "Refresh to load the selected compiled view."; }
     }
     partial void OnApplicationResourcePathChanged(string value)
     {
+        ApplicationResources.NotifyTextChanged();
         if (UsesApplicationResources) { Scenarios.SelectionPending = true; Invalidate(); Status = "Refresh to load the selected application resources."; }
     }
     private static string ReadViewType(string text)

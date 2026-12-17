@@ -31,16 +31,13 @@ public sealed partial class EditorSurface
     {
         FontFamily = preferences.EditorFont;
         FontSize = preferences.FontSize;
-        Options.IndentationSize = preferences.TabSize;
-        Options.ConvertTabsToSpaces = preferences.InsertSpaces;
         // Hidden rather than removed, so the breakpoint and change margins keep their places beside it.
         foreach (var numbers in TextArea.LeftMargins.OfType<LineNumberMargin>()) numbers.Visibility = preferences.ShowLineNumbers ? Visibility.Visible : Visibility.Collapsed;
         Options.HighlightCurrentLine = preferences.HighlightCurrentLine;
         WordWrap = preferences.WordWrap;
         Options.ShowSpaces = Options.ShowTabs = preferences.ShowWhitespace;
         Options.ShowEndOfLine = preferences.ShowLineEndings;
-        Options.ShowColumnRuler = preferences.ShowColumnRuler;
-        Options.ColumnRulerPosition = preferences.ColumnRulerPosition;
+        ApplyIndentation(ViewModel, preferences); // Indentation and the column guide follow the document's .editorconfig.
         Options.AllowScrollBelowDocument = preferences.ScrollBelowDocument;
         Options.CutCopyWholeLine = preferences.CutCopyWholeLine;
         Options.EnableTextDragDrop = preferences.EnableTextDragDrop;

@@ -6,7 +6,8 @@ namespace WpfStudio.Api.Import;
 
 /// <summary>
 /// Reads Postman collections (v2.0 and v2.1) and environments, so work saved in Postman comes across: folders, requests,
-/// headers, bodies, sign-in and variables. Scripts and tests are Postman's own JavaScript and are left behind.
+/// headers, bodies, sign-in and variables. Scripts are Postman's own JavaScript and are never run: the common lines of
+/// test scripts become declared tests and captures (see <see cref="PostmanScripts"/>), and the rest is left behind.
 /// </summary>
 public static class PostmanImporter
 {
@@ -28,11 +29,13 @@ public static class PostmanImporter
             Auth = Auth(document.Object("auth"), inheritByDefault: false),
         };
         foreach (var variable in (document.Array("variable") ?? []).OfType<JsonObject>())
-            collection.Variables.Add(new KeyValue(variable.Text("key") ?? variable.Text("id") ?? "", variable["value"].AsParameterText(), !variable.Flag("disabled")) { Secret = variable.Text("type") == "secret" });
-        var scripts = 0;
-        Items(document.Array("item"), collection.Folders, collection.Requests, ref scripts);
-        if (document.Array("event") is { Count: > 0 }) scripts++;
-        if (scripts > 0) warnings.Add($"{scripts} pre-request or test script(s) were not imported: the API client sends requests as they are.");
+            collection.Variables.Add(new KeyValue(variable.Text("key") ?? variable.Text("id") ?? "", variable["value"].AsParameterText(), !variable.Flag("disabled")) { Secret = variable.Text("type") == "secret", Description = Description(variable["description"]) });
+        var scripts = new ScriptCount();
+        Items(document.Array("item"), collection.Folders, collection.Requests, scripts);
+        // Scripts on the collection or a folder run for every request in it; they are not carried over.
+        if (document.Array("event") is { Count: > 0 } events) scripts.Skipped += events.Count;
+        if (scripts.Checks > 0) warnings.Add($"{scripts.Recognized} of {scripts.Checks} checks in test scripts became tests and captures.");
+        if (scripts.Skipped > 0) warnings.Add($"{scripts.Skipped} pre-request, folder or collection script(s) were not imported: scripts are never run here.");
         return (collection, warnings);
     }
 
@@ -43,20 +46,43 @@ public static class PostmanImporter
             .Select(value => new KeyValue(value.Text("key") ?? "", value["value"].AsParameterText(), value["enabled"] is null || value.Flag("enabled")) { Secret = value.Text("type") == "secret" }).ToList(),
     };
 
-    private static void Items(JsonArray? items, List<ApiFolder> folders, List<ApiRequest> requests, ref int scripts)
+    private sealed class ScriptCount { public int Checks; public int Recognized; public int Skipped; }
+
+    private static void Items(JsonArray? items, List<ApiFolder> folders, List<ApiRequest> requests, ScriptCount scripts)
     {
         foreach (var item in (items ?? []).OfType<JsonObject>())
         {
-            if (item.Array("event") is { Count: > 0 }) scripts++;
             if (item.Array("item") is { } children)
             {
+                if (item.Array("event") is { Count: > 0 } events) scripts.Skipped += events.Count;
                 var folder = new ApiFolder { Name = item.Text("name") ?? "Folder", Description = Description(item["description"]) };
-                Items(children, folder.Folders, folder.Requests, ref scripts);
+                Items(children, folder.Folders, folder.Requests, scripts);
                 folders.Add(folder);
             }
-            else if (item["request"] is { } request) requests.Add(Request(item.Text("name") ?? "Request", request));
+            else if (item["request"] is { } node)
+            {
+                var request = Request(item.Text("name") ?? "Request", node);
+                foreach (var script in (item.Array("event") ?? []).OfType<JsonObject>())
+                {
+                    var text = Script(script.Object("script")?["exec"]);
+                    if (text.Trim().Length == 0) continue;
+                    if (script.Text("listen") != "test") { scripts.Skipped++; continue; }
+                    var outcome = PostmanScripts.Read(text, request);
+                    scripts.Checks += outcome.Total;
+                    scripts.Recognized += outcome.Recognized;
+                }
+                requests.Add(request);
+            }
         }
     }
+
+    // exec is a list of lines, or in older exports one string.
+    private static string Script(JsonNode? exec) => exec switch
+    {
+        JsonArray lines => string.Join("\n", lines.Select(line => line?.ToString() ?? "")),
+        JsonValue text => text.ToString(),
+        _ => "",
+    };
 
     private static ApiRequest Request(string name, JsonNode node)
     {
@@ -138,15 +164,12 @@ public static class PostmanImporter
                 request.BodyFilePath = body.Object("file").Text("src") ?? "";
                 break;
             case "graphql":
-                request.BodyMode = BodyMode.Json;
+                request.BodyMode = BodyMode.GraphQL;
                 var graphql = body.Object("graphql");
-                var payload = new JsonObject { ["query"] = graphql.Text("query") ?? "" };
-                if (graphql.Text("variables") is { Length: > 0 } variables)
-                {
-                    try { payload["variables"] = JsonNode.Parse(variables); }
-                    catch (System.Text.Json.JsonException) { payload["variables"] = variables; }
-                }
-                request.Body = payload.ToJsonString(ApiJson.Readable);
+                request.Body = graphql.Text("query") ?? "";
+                request.GraphQLVariables = graphql.Text("variables") ?? "";
+                // The JSON envelope the body kind sends already says application/json.
+                request.Headers.RemoveAll(header => header.Key.Equals("Content-Type", StringComparison.OrdinalIgnoreCase) && header.Value.Trim().Equals("application/json", StringComparison.OrdinalIgnoreCase));
                 break;
         }
     }
@@ -171,9 +194,31 @@ public static class PostmanImporter
             "bearer" => new ApiAuth { Kind = AuthKind.Bearer, Token = Value("token") },
             "basic" => new ApiAuth { Kind = AuthKind.Basic, UserName = Value("username"), Password = Value("password") },
             "apikey" => new ApiAuth { Kind = AuthKind.ApiKey, KeyName = Value("key") is { Length: > 0 } key ? key : "X-API-Key", KeyValue = Value("value"), KeyLocation = Value("in") == "query" ? ApiKeyLocation.Query : ApiKeyLocation.Header },
-            "oauth2" => new ApiAuth { Kind = AuthKind.Bearer, Token = Value("accessToken") },
+            "oauth2" => OAuth(Value),
             _ => new ApiAuth { Kind = inheritByDefault ? AuthKind.Inherit : AuthKind.None },
         };
+    }
+
+    /// <summary>Postman's OAuth 2.0 settings. A token Postman had obtained is not brought across: it is asked for again here.</summary>
+    private static ApiAuth OAuth(Func<string, string> value)
+    {
+        var grant = value("grant_type") switch
+        {
+            "client_credentials" => OAuthGrant.ClientCredentials,
+            "password_credentials" => OAuthGrant.Password,
+            "authorization_code" or "authorization_code_with_pkce" => OAuthGrant.AuthorizationCode,
+            _ => (OAuthGrant?)null,
+        };
+        // Implicit grants and settings without a token endpoint: what is usable is the token itself.
+        if (grant is null || value("accessTokenUrl").Length == 0) return new ApiAuth { Kind = AuthKind.Bearer, Token = value("accessToken") };
+        var settings = new OAuthSettings
+        {
+            Grant = grant.Value, TokenUrl = value("accessTokenUrl"), AuthorizationUrl = value("authUrl"), ClientId = value("clientId"), ClientSecret = value("clientSecret"),
+            Scopes = value("scope"), UserName = value("username"), Password = value("password"),
+            ClientAuthentication = value("client_authentication") == "body" ? OAuthClientAuthentication.Body : OAuthClientAuthentication.BasicHeader,
+        };
+        if (value("redirect_uri") is { Length: > 0 } redirect && Uri.TryCreate(redirect, UriKind.Absolute, out var uri) && uri.IsLoopback) settings.RedirectUri = redirect;
+        return new ApiAuth { Kind = AuthKind.OAuth2, OAuth = settings };
     }
 
     private static string Description(JsonNode? node) => node switch

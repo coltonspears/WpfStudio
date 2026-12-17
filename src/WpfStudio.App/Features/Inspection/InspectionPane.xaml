@@ -97,7 +97,22 @@
        <TextBlock FontWeight="SemiBold" Margin="0,0,0,5"><Run Text="Temporary value"/><Run Text=" · "/><Run Text="{Binding SelectedProperty.Name,Mode=OneWay}"/></TextBlock>
        <DockPanel>
         <CheckBox DockPanel.Dock="Right" Content="Null" IsChecked="{Binding EditAsNull}" IsEnabled="{Binding HasPropertySelection}" Margin="10,0,0,0" VerticalAlignment="Center"/>
-        <TextBox Text="{Binding EditedValue,UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding HasPropertySelection}" MinHeight="30" MaxHeight="80" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Temporary property value"/>
+        <!-- A property whose type has known values gets a dropdown that still takes typing; every other property keeps the text box. Both edit EditedValue. -->
+        <Grid>
+         <ComboBox IsEditable="True" ItemsSource="{Binding ValueChoices.Items}" Text="{Binding ValueChoices.Text,UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding HasPropertySelection}" Margin="0" MinHeight="30" MaxDropDownHeight="260"
+                   Visibility="{Binding ValueChoices.HasItems,Converter={StaticResource BooleanToVisibility}}" VerticalAlignment="Top" AutomationProperties.Name="Temporary property value"
+                   ToolTip="Choose one of the values this property takes, or type another">
+          <ComboBox.Style>
+           <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Style.Triggers>
+             <DataTrigger Binding="{Binding ValueChoicesAreColors}" Value="True"><Setter Property="ItemTemplate" Value="{StaticResource ColorChoice}"/></DataTrigger>
+            </Style.Triggers>
+           </Style>
+          </ComboBox.Style>
+         </ComboBox>
+         <TextBox Text="{Binding EditedValue,UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding HasPropertySelection}" MinHeight="30" MaxHeight="80" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Temporary property value"
+                  Visibility="{Binding ValueChoices.HasItems,Converter={StaticResource Presence},ConverterParameter=Invert}"/>
+        </Grid>
        </DockPanel>
        <WrapPanel Margin="0,6,0,0">
         <Button Content="Validate" Command="{Binding ValidatePropertyCommand}" Margin="0,0,6,4"/>

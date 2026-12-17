@@ -38,11 +38,15 @@
           </ListBox.ItemTemplate>
         </ListBox>
         <TextBlock Text="NAME" Style="{StaticResource SectionLabel}" />
-        <TextBox Text="{Binding ScaffoldName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" FontSize="13" b:Interaction.FocusWhenVisible="True" c:Ui.Placeholder="CustomerView">
+        <TextBox Text="{Binding ScaffoldName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,4" FontSize="13" b:Interaction.FocusWhenVisible="True" c:Ui.Placeholder="CustomerView" AutomationProperties.Name="Item name">
           <TextBox.InputBindings>
             <KeyBinding Key="Enter" Command="{Binding CreateWpfItemCommand}" />
           </TextBox.InputBindings>
         </TextBox>
+        <!-- The same rule the files are created with, said while the name is typed. -->
+        <TextBlock Text="{Binding ScaffoldNameProblem, Mode=OneWay}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,0,0,4"
+                   Visibility="{Binding ScaffoldNameProblem, Converter={StaticResource Presence}}" />
+        <Border Height="8" />
         <CheckBox Content="Also add a view-model DataTemplate to a shared dictionary" IsChecked="{Binding AddDataTemplate}" Margin="0,0,0,4" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
           <Button Content="Cancel" Command="{Binding CancelScaffoldCommand}" />

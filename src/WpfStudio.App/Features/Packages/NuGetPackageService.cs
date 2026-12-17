@@ -4,12 +4,13 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using WpfStudio.Core.Packages;
 using WpfStudio.Workspace;
 
 namespace WpfStudio.App.Features.Packages;
 
 /// <summary>NuGet V3 browsing and SDK-owned project mutations. No NuGet credentials are read or copied by the IDE.</summary>
-public sealed class NuGetPackageService : INuGetPackageService, IDisposable
+public sealed partial class NuGetPackageService : INuGetPackageService, IDisposable
 {
     private readonly HttpClient _http;
     private readonly IPackageProcessRunner _process;
@@ -19,7 +20,10 @@ public sealed class NuGetPackageService : INuGetPackageService, IDisposable
     private static readonly Regex ExactVersion = new(@"^\d+(?:\.\d+){1,3}(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?(?:\+[A-Za-z0-9.-]+)?$", RegexOptions.CultureInvariant);
 
     public NuGetPackageService() : this(new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, new PackageProcessRunner(), true) { }
+    /// <summary>The application's service, which keeps the pane's settings in <paramref name="settings"/>.</summary>
+    public NuGetPackageService(PackageSettingsStore settings) : this() => _settings = settings;
     public NuGetPackageService(HttpClient http, IPackageProcessRunner process) : this(http, process, false) { }
+    public NuGetPackageService(HttpClient http, IPackageProcessRunner process, PackageSettingsStore settings) : this(http, process, false) => _settings = settings;
     private NuGetPackageService(HttpClient http, IPackageProcessRunner process, bool ownsHttp)
     { _http = http; _process = process; _ownsHttp = ownsHttp; }
 
