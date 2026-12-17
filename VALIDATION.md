@@ -454,6 +454,30 @@ Not validated, for a Windows machine:
 - Changed-lines coverage against a real repository: it uses the Git pane's own status and committed text, which were not run here.
 - A report of tens of megabytes in the application; the reader streams, and 200,000 lines were read in a test.
 
+## Build insights (2026-12-17)
+
+**Build > Build with timing report** and **Rebuild with timing report** (and the command palette) run the same build as **Build** and **Rebuild** with one MSBuild file logger added, `-flp9:PerformanceSummary;Verbosity=normal;Encoding=UTF-8;LogFile=<temp file>`, and with `DOTNET_CLI_UI_LANGUAGE=en` and `VSLANG=1033` set for that one process, so the log is in English whatever the machine's language. The log is read into a report of projects, targets and tasks, a short "What stands out" list, and a comparison with the last timed run of the same scope, configuration and kind; the last 20 runs of a workspace are kept in `build-insights/` under the data folder. The reader and the rules are in `WpfStudio.Core/Build/Insights`, the capture in `WpfStudio.Workspace/BuildService.Insights.cs` (with one added line at the start of `BuildService.RunProcessAsync`), the overlay in `Features/BuildInsights`, and the shell's part in `ShellViewModel.BuildInsights.cs`. The build coordinator is not changed.
+
+**Where this was checked.** Written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran: the overlay, the menu items and the palette entries have not been seen.
+
+| Check | Result |
+| --- | --- |
+| `WpfStudio.Core`, `WpfStudio.Core.Tests`, `WpfStudio.App`, `WpfStudio.Shell.Tests` built | 0 warnings, 0 errors |
+| `WpfStudio.Core.Tests.Build.Insights`, natively on Linux | 41 of 41: the ten captured logs read into projects, states, restore, targets, tasks, warnings and errors; the reader with de-DE, fr-FR, ar-SA and the invariant culture on the test thread and with CRLF line ends; a German log (outcome taken from the errors); a killed build (projects seen until then, no timings); WPF temporary projects folded into their owner; each rule firing on the numbers it names and staying silent otherwise; history (limit, corrupt file, which earlier run is compared); the comparison; text and CSV export. Through `BuildService`: a normal build receives exactly the arguments and environment they did before; only the first build of a timed run gets the logger; a cancelled timed build is reported as cancelled; and a real timed `dotnet build` of a project in a folder with a space, twice, reads Built then Up to date. With the hook line in `RunProcessAsync` disabled, the four `BuildService` cases fail |
+| `BuildInsightsShellTests` (Shell) | Compiled only; CI is their first run. Four cases: a timed build runs the normal build's arguments plus the logger and shows the report (diagnostics, search, copy, CSV, close, temporary log deleted); a normal **Build** before and after a timed one passes no extra arguments; a cancelled timed build shows what it saw and says it did not finish; the history lists the earlier run and the report compares with it |
+
+**The logs the tests read are real.** Each was written by `dotnet build` 10.0.405 here: one project and two projects (first build, up to date, failed), a German build (`DOTNET_CLI_UI_LANGUAGE=de`), a build over a minute (a target running `sleep 62`), a build killed after 12 seconds, and a `dotnet new wpf` project with `EnableWindowsTargeting` (first and up to date). Only the build folder was replaced by `/home/dev/src`. They are in `tests/WpfStudio.Core.Tests/Build/Insights/Data` with a `.txt` extension because the repository ignores `*.log`.
+
+**Checked by reading.** Every `StaticResource` in `BuildInsightsOverlay.xaml` (`OverlayCard`, `IconButton`, `QuietButton`, `AccentButton`, `Caption`, `SectionLabel`, `BooleanToVisibility`, `Presence`) exists in `Resources/StudioTheme.xaml`; every `DynamicResource` brush is in `Services/Palette.cs`; every icon (`Gauge`, `Close`, `Copy`, `Save`, `Info`) is in `Controls/Glyph.cs`; read-only sources are bound one way. The overlay is hosted in `MainWindow.xaml` like the file group picker and hides the designer's native preview while open.
+
+What the numbers cannot say: project times are MSBuild's inclusive times, which include waiting for referenced projects; target and task times are summed over all projects; there are no times per analyzer or source generator (a binary log would have them, and was not used because reading one needs MSBuild's own libraries); a cancelled or killed build writes no performance summary, so its report has projects and diagnostics but no times; and whether the compiler ran although no input changed cannot be told from this log, so no rule says so.
+
+Not validated, for a Windows machine:
+
+- The overlay as it looks in both themes, its tabs, sorting, the history list, Esc and focus, and **Copy as text** and **Save as CSV…** in the real application.
+- A timed build of a large solution and of a .NET Framework project, and whether `VSLANG` keeps Visual Studio's MSBuild in English on a machine with another language.
+- A temporary folder whose path contains `;`, which would end the logger's parameters early.
+
 ## CI passes on windows-latest (2026-11-23)
 
 From PR #53 on, every CI run on `windows-latest` failed or was cancelled. Each failing case was traced on the runner, and each fix removes its cause. Where the product was wrong, the product changed. Where a test assumed something the runner does not give it, the test changed. No case was skipped, disabled or quarantined, and no assertion was loosened. Where a test waited a fixed time for something asynchronous, or did not wait at all, it now waits for that thing itself:

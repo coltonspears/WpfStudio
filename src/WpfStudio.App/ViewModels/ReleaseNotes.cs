@@ -225,6 +225,13 @@ public static class ReleaseNoteCatalog
             "Find References reads a solution's XAML about three times faster. On WpfStudio's own solution a search went from about 1.2 s to 0.35 s when nothing had been edited since the last one, and XAML errors after an edit come a few milliseconds sooner.",
             "Reference counts above declarations no longer search the whole solution again after every pause in a file with a member whose references cannot all be found in time, such as a Dispose method. In WpfStudio's editor view model each pause cost 13 s of background work for that; now it is about 1.2 s.",
         ]),
+        new("Unreleased", "Build with timing report",
+        [
+            "Build > Build with timing report (and Rebuild with timing report) runs the usual build and then shows where its time went: each project with its time, share and state, and the slowest targets and tasks, with plain names for XAML markup compilation, the temporary assembly and reference resolution.",
+            "A short list says what stands out in the numbers, such as one project taking more than half of the build or a restore longer than the rest, and nothing more.",
+            "The last 20 timed builds of a workspace are kept: the report compares with the previous one of the same scope, configuration and kind (build or rebuild), opens earlier ones from History, and copies as a text table or saves as CSV.",
+            "A normal Build is unchanged. A cancelled build shows what it saw until it stopped, without timings, which MSBuild writes only when a build ends.",
+        ]),
         new("Unreleased", "Faster solution opening",
         [
             "A solution whose project files changed opens from its saved project model in seconds. MSBuild corrects it in the background, and Output says when it is out of date.",
