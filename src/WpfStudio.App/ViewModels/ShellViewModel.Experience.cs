@@ -179,6 +179,7 @@ public sealed partial class ShellViewModel
         yield return Command("WPF", "Edit a copy of the template…", EditTemplateCopyCommand, icon: "Layers", detail: "Copy the default template of the WPF control at the caret into resources");
         yield return Command("WPF", "Edit a copy of the style…", EditStyleCopyCommand, icon: "Layers", detail: "Copy the default style of the WPF control at the caret into resources");
         yield return Command("WPF", "Insert observable property…", InsertPropertyCommand, icon: "Plus");
+        yield return Command("WPF", "Element properties…", OpenXamlPropertyGridCommand, shortcut: "F4", icon: "SymbolProperty", detail: "Edit the XAML element at the caret with an editor for each property");
         yield return Command("WPF", "Insert relay command…", InsertCommandCommand, icon: "Plus");
         yield return Command("Edit", "Insert snippet…", InsertSnippetCommand, icon: "Braces", detail: "MVVM, WPF and C# templates; or type a shortcut and press Tab");
         yield return Command("Edit", "Surround with…", SurroundWithCommand, shortcut: "Alt+Shift+S", icon: "Braces", detail: "Wrap the selected lines in if, try, using, a loop, #region or a snippet of your own; XAML elements in a Border, Grid or panel");
