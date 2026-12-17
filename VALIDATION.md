@@ -354,6 +354,40 @@ Nothing here could be tried before CI, so the first runs were for finding out. R
 - **A lock recognized by where the thread blocks** is a deduction. Waiting for one of the runtime's own locks looks the same, and so may a wait method the compiler folded into its caller; the event says how it was recognized.
 - **A recording another tool made.** A whole-machine `.etl` from PerfView or `xperf` is read with the busiest .NET process chosen; none was opened.
 
+## Pickers and checks in more forms (2026-12-17)
+
+A further pass after *Dropdowns and checks wherever the valid values are known*. Every `TextBox`, editable `ComboBox` and text prompt under `src/` was listed again; files other open changes were editing were left alone, and so were search boxes, filters, messages and other free text. Eleven inputs changed. In each, the reason a value would be refused is said under the box while it is typed, the command that would use it is off until it is fixed, and values that were accepted before still are:
+
+| Input | Before | Now |
+| --- | --- | --- |
+| Project properties, launch profile: environment variable name | Text; a row with no name was dropped on save without a word | Editable dropdown of twelve well-known .NET and ASP.NET Core variables with what each does; a value with no name, a name with `=` or a control character holds **Apply** and says why |
+| Launch profile: program and working folder | Text | A path that is not there, or is a folder where a file is wanted (or the reverse), is a warning under the box, checked off the UI thread after a pause; it does not hold **Apply**, since the program may not be built yet. `$(…)` and `%NAME%` are not checked |
+| Packages: package ID | Checked when **Install** ran | The command's own rule under the box while typed; **Install** off until it passes |
+| Packages: version | Checked when **Install** ran | Floating versions, ranges, MSBuild properties and one-number versions named under the box with **Install** off; a version the feed does not list is a warning only |
+| DevOps, new pull request: target branch | Editable dropdown of the remote's branches; a wrong name was refused by the server | The same list, filled with the repository's default branch if missing; a branch the remote does not have, the source branch itself, or a name that differs only in case is named under the box, with **Create** off. A list of 1,000 or more branches is treated as unknown, and so is a list that has not loaded |
+| New pull request: linked work items | Text; anything that was not a number was skipped | A token that is not a number is named under the box, with **Create** off |
+| DevOps pipelines: **Run** | A text prompt for the branch | A form in the pane: an editable dropdown of the remote's branches, read when the form opens and cancelled when it closes; a name Git would refuse holds **Run**, a name the list lacks (a tag, say) is a warning. Enter runs and Esc closes |
+| DevOps access: branch name template | Text; a template without `{id}` was refused on **Save** | Editable dropdown of three templates; a template without `{id}` holds **Save**, and an unknown placeholder or a lone brace is a warning, since such templates were saved before |
+| XAML refactoring, Wrap in: container | Text; a bad name failed when applied | Angle brackets, spaces, a property element, two prefixes or an invalid name are named under the box, with **Apply** off |
+| Memory profiler: DAC path from the options | Failed when a dump was opened | Checked off the UI thread when it changes; a missing file, a folder or a relative path holds **Open dump** and **Capture** and says why; a file not named like a DAC is a warning |
+| Performance profiler: more providers | Refused when recording started | Each entry checked by the recorder's rules (name, hexadecimal keywords, level 0 to 5 or its name, key=value) under the box; **Start** and **Launch** off until it reads; **Open trace** is not held |
+
+Left as they were, with the reason: files that other open changes edit (the API client, the designer, the Git, Settings, Tests, Tasks, Problems and Search panes, New item, the run toolbar, status and title bars, the debugger pane, breakpoint conditions, the inspection pane, XAML cleanup, and the shell's rename and generate prompts); Solution Explorer forms; DevOps hidden states (the workbench holds no list of the project's states); the work item **Create branch** prompt (Git checks the name); the local history label and file group names, the profile name and arguments, and every search box and filter, which are free text.
+
+**This entry was not produced on the Windows workstation the rest of this record describes.** The change was written and checked in a Linux container with no Windows machine and no Wine. It was compiled there with .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran: not the application, not a changed view, and not the Shell suite.
+
+| Check | Result |
+| --- | --- |
+| `WpfStudio.App`, through the Shell test project | 0 warnings, 0 errors |
+| `WpfStudio.Core.Tests` and `WpfStudio.Shell.Tests` | Compile with 0 warnings, 0 errors |
+| `ChoiceInputTests` in the Core suite, natively on Linux | 104 of 104 passed: environment variable names, Windows paths and their notes, the package ID and version rules, branch targets, work item numbers, run branches and branch templates, Wrap in containers, DAC paths and names, the provider entries, and the pause that drops a superseded check |
+| The same suite with two rules broken on purpose (the `=` in a variable name, and level 6 for a provider) | 2 failed, naming those cases; the rules were then put back |
+| New Shell cases (14) and the changed pipeline run case | Compiled, not run: each conversion's message and held command through its view model, Install getting the ID and version as typed, the box's rules matching what the package command is given, the pull request target and work items, the run form with its branch list, the branch template, launch profile variables and path warnings that do not hold **Apply**, the DAC path, Wrap in, and the provider entries. They wait for a condition with a two-minute limit and never sleep a fixed time |
+
+Checked by reading: each new binding names a public member of its DataContext; `Presence`, `BooleanToVisibility`, `DangerBrush`, `WarningBrush`, `CodeFont`, `Caption`, `Card`, `IconButton`, `AccentButton` and `FocusWhenTrue` exist where they are used; no new `MessageBox`, `Dispatcher.Invoke`, `.Result` or `.Wait()` in `src/`.
+
+Not validated, and to be checked on Windows: every changed control as drawn and with the keyboard (arrows, type-ahead, Enter, Esc, typing past the list); the run form's focus when it opens; the environment variable dropdown inside the profile grid; the path warnings on a real project; the branch lists against Azure DevOps and GitHub; both themes; and the Shell suite.
+
 ## Debugger parity with Visual Studio (2026-12-17)
 
 Run to cursor (Ctrl+F10), Restart debugging (Ctrl+Shift+F5), changing a local's or a watch's value while paused, an Immediate tab, exception settings by type with a fuller exception report, breakpoints on a function by name, Delete all breakpoints (Ctrl+Shift+F9), frame locations and thread ids in the call stack, DataTips that expand with Add to watch and Copy value, and Just My Code and step filtering in the Debug menu.
