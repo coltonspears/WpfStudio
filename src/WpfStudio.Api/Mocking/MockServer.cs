@@ -140,7 +140,7 @@ public sealed class MockServer(MockServerOptions? options = null) : IAsyncDispos
                 var reader = new MockHttpReader(stream, _options);
                 request = await reader.ReadAsync(() => stream.WriteAsync("HTTP/1.1 100 Continue\r\n\r\n"u8.ToArray(), timeout.Token).AsTask(), timeout.Token).ConfigureAwait(false);
                 if (request is null) return;
-                await AnswerAsync(stream, request, time, watch, timeout.Token).ConfigureAwait(false);
+                await AnswerAsync(stream, request, time, watch, timeout).ConfigureAwait(false);
             }
             catch (MockHttpException exception)
             {
@@ -157,7 +157,8 @@ public sealed class MockServer(MockServerOptions? options = null) : IAsyncDispos
         finally { Interlocked.Decrement(ref _active); }
     }
 
-    private async Task AnswerAsync(Stream stream, MockHttpRequest request, DateTimeOffset time, Stopwatch watch, CancellationToken cancellationToken)
+    /// <param name="deadline">The request's time limit, which also ends when the server stops.</param>
+    private async Task AnswerAsync(Stream stream, MockHttpRequest request, DateTimeOffset time, Stopwatch watch, CancellationTokenSource deadline)
     {
         var settings = _settings;
         var info = new MockRequestInfo(request.Method, request.Target, request.Headers);
@@ -222,8 +223,15 @@ public sealed class MockServer(MockServerOptions? options = null) : IAsyncDispos
             headers.Add(new KeyValue("Access-Control-Allow-Origin", "*"));
             headers.Add(new KeyValue("Access-Control-Expose-Headers", "*"));
         }
-        if (delay > 0) await _options.Delay(TimeSpan.FromMilliseconds(delay), cancellationToken).ConfigureAwait(false);
-        await MockHttpWriter.WriteAsync(stream, status, headers, body, info.Method != "HEAD", cancellationToken).ConfigureAwait(false);
+        if (delay > 0)
+        {
+            // The delay is the route's own wait, not a slow client: the time limit stops for it and starts again for the write, so a
+            // delay longer than the limit still gets its response. Stopping the server still ends the wait.
+            deadline.CancelAfter(Timeout.InfiniteTimeSpan);
+            await _options.Delay(TimeSpan.FromMilliseconds(delay), deadline.Token).ConfigureAwait(false);
+            deadline.CancelAfter(_options.RequestTimeout);
+        }
+        await MockHttpWriter.WriteAsync(stream, status, headers, body, info.Method != "HEAD", deadline.Token).ConfigureAwait(false);
         var logged = request.Body.Length > MockServerOptions.LogBodyLimit ? request.Body.AsSpan(0, MockServerOptions.LogBodyLimit) : request.Body;
         Log(new MockLogEntry(time, info.Method, request.Target, routeLabel, status, watch.ElapsedMilliseconds, request.Headers, Encoding.UTF8.GetString(logged), request.Body.Length));
     }

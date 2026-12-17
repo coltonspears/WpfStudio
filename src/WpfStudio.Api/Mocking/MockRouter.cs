@@ -45,9 +45,17 @@ public sealed class MockRequestInfo
         return (path.Length == 0 ? "/" : path, query);
     }
 
+    /// <summary>A query name or value as sent by a form: <c>+</c> is a space, and percent escapes are undone.</summary>
     internal static string Decode(string text)
     {
         try { return Uri.UnescapeDataString(text.Replace('+', ' ')); }
+        catch (UriFormatException) { return text; }
+    }
+
+    /// <summary>A path segment: percent escapes are undone, and <c>+</c> stays a plus, as it is in a path.</summary>
+    internal static string DecodePath(string text)
+    {
+        try { return Uri.UnescapeDataString(text); }
         catch (UriFormatException) { return text; }
     }
 }
@@ -86,7 +94,7 @@ public sealed partial class MockRouter
     /// <summary>The route that answers the request, with the path parameters it captured; null when none does.</summary>
     public (MockRoute Route, IReadOnlyDictionary<string, string> Parameters)? Match(MockRequestInfo request)
     {
-        var segments = Segments(request.Path).Select(MockRequestInfo.Decode).ToArray();
+        var segments = Segments(request.Path).Select(MockRequestInfo.DecodePath).ToArray();
         Compiled? best = null;
         Dictionary<string, string>? bestParameters = null;
         foreach (var route in _routes)
@@ -218,7 +226,7 @@ public sealed partial class MockRouter
             if (segment == "*" && i == segments.Length - 1) result.Add(new Segment(SegmentKind.Rest, "*"));
             else if (segment.Length > 2 && segment[0] == '{' && segment[^1] == '}' && !segment.StartsWith("{{", StringComparison.Ordinal)) result.Add(new Segment(SegmentKind.Parameter, segment[1..^1].Trim()));
             else if (segment.Length > 1 && segment[0] == ':') result.Add(new Segment(SegmentKind.Parameter, segment[1..]));
-            else result.Add(new Segment(SegmentKind.Literal, MockRequestInfo.Decode(segment)));
+            else result.Add(new Segment(SegmentKind.Literal, MockRequestInfo.DecodePath(segment)));
         }
         return result;
     }

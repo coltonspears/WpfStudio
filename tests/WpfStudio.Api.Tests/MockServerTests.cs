@@ -173,6 +173,52 @@ public sealed class MockServerTests
     }
 
     [Fact]
+    public async Task ADelayLongerThanTheRequestTimeLimitStillAnswers()
+    {
+        // The time limit is for a client that is slow to send or to read. A route's own delay may be longer, up to the cap on delays.
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var options = new MockServerOptions
+        {
+            RequestTimeout = TimeSpan.FromSeconds(2),
+            Delay = async (_, cancellationToken) => { asked.TrySetResult(); await release.Task.WaitAsync(cancellationToken); },
+        };
+        var slow = Route("GET", "/slow", "slow");
+        slow.Responses[0].DelayMilliseconds = 60_000;
+        await using var mock = Start(new MockDefinition { Routes = [slow] }, options: options);
+
+        var answer = mock.Client.GetStringAsync("/slow");
+        await asked.Task.WaitAsync(Deadline);
+        // The one wait on the clock here: the time limit has to pass while the route is still delaying.
+        await Task.Delay(options.RequestTimeout + TimeSpan.FromMilliseconds(500));
+        release.SetResult();
+
+        Assert.Equal("slow", await answer.WaitAsync(Deadline));
+        var entry = Assert.Single(await mock.LoggedAsync(1));
+        Assert.Equal(200, entry.StatusCode);
+    }
+
+    [Fact]
+    public async Task APlusInAPathIsAPlusAndInAQueryASpace()
+    {
+        var search = Route("GET", "/search", "found");
+        search.Query.Add(new KeyValue("q", "a b"));
+        await using var mock = Start(new MockDefinition
+        {
+            Routes = [Route("GET", "/items/{id}", "item {{id}}"), Route("GET", "/sum/1+1", "two"), search],
+        });
+
+        Assert.Equal("item C++", await mock.Client.GetStringAsync("/items/C++"));
+        Assert.Equal("item a b", await mock.Client.GetStringAsync("/items/a%20b"));
+        Assert.Equal("item a+b", await mock.Client.GetStringAsync("/items/a%2Bb"));
+        Assert.Equal("two", await mock.Client.GetStringAsync("/sum/1+1"));
+        using var space = await mock.Client.GetAsync("/sum/1%201");
+        Assert.Equal(HttpStatusCode.NotFound, space.StatusCode);
+        Assert.Equal("found", await mock.Client.GetStringAsync("/search?q=a+b"));
+        Assert.Equal("found", await mock.Client.GetStringAsync("/search?q=a%20b"));
+    }
+
+    [Fact]
     public async Task ReadsAChunkedRequestBodyAndLogsIt()
     {
         await using var mock = Start(new MockDefinition { Routes = [Route("POST", "/upload", "stored", 201)] });
