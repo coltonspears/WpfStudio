@@ -42,6 +42,7 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial bool IsEnabled { get; set; }
     [ObservableProperty] public partial int Port { get; set; } = StudioMcpOptions.DefaultPort;
     [ObservableProperty] public partial bool AllowControl { get; set; } = true;
+    [ObservableProperty] public partial bool AllowBuild { get; set; }
     [ObservableProperty] public partial bool AllowLaunch { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(TokenText), nameof(RevealLabel), nameof(SetupPreview), nameof(SetupNote))] public partial bool ShowToken { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Setup), nameof(SetupPreview))] public partial int SelectedClient { get; set; }
@@ -78,6 +79,7 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
     partial void OnIsEnabledChanged(bool value) => Apply(configuration => configuration with { Enabled = value });
     partial void OnPortChanged(int value) => Apply(configuration => configuration with { Port = value });
     partial void OnAllowControlChanged(bool value) => Apply(configuration => configuration with { AllowControl = value });
+    partial void OnAllowBuildChanged(bool value) => Apply(configuration => configuration with { AllowBuild = value });
     partial void OnAllowLaunchChanged(bool value) => Apply(configuration => configuration with { AllowLaunch = value });
 
     private void Apply(Func<McpConfiguration, McpConfiguration> change)
@@ -138,7 +140,7 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
         try
         {
             var configuration = _controller.Configuration;
-            IsEnabled = configuration.Enabled; Port = configuration.Port; AllowControl = configuration.AllowControl; AllowLaunch = configuration.AllowLaunch;
+            IsEnabled = configuration.Enabled; Port = configuration.Port; AllowControl = configuration.AllowControl; AllowBuild = configuration.AllowBuild; AllowLaunch = configuration.AllowLaunch;
         }
         finally { _loading = false; }
         IsRunning = _controller.IsRunning;
@@ -154,7 +156,7 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
 
     private static McpProviderItem ProviderItem(IMcpToolProvider provider, McpConfiguration configuration)
     {
-        var options = new StudioMcpOptions { Port = configuration.Port, Token = "", TraceDirectory = "", AllowControl = configuration.AllowControl, AllowLaunch = configuration.AllowLaunch };
+        var options = new StudioMcpOptions { Port = configuration.Port, Token = "", TraceDirectory = "", AllowControl = configuration.AllowControl, AllowBuild = configuration.AllowBuild, AllowLaunch = configuration.AllowLaunch };
         var tools = provider.CreateTools(options).Where(tool => options.Allows(tool.Access)).Select(tool => tool.Tool.ProtocolTool.Name).Order(StringComparer.Ordinal).ToArray();
         return new(provider.Title, provider.Summary, string.Join("  ", tools), tools.Length);
     }

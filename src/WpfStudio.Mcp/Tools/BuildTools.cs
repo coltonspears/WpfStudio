@@ -18,7 +18,7 @@ public sealed record BuildReport(BuildAction Action, string Target, string Confi
 
 /// <param name="Running">A build, a test run, a launch or a solution load holds the workspace.</param>
 /// <param name="Activity">What the IDE's status bar says it is doing.</param>
-/// <param name="Last">The last build that ran to its end in this session, whoever started it.</param>
+/// <param name="Last">The last build build_run ran to its end in this session.</param>
 public sealed record BuildActivity(bool Running, string? Activity, string Configuration, IReadOnlyList<string> Configurations, BuildReport? Last);
 
 /// <summary>The IDE's build. Every member may be called from any thread.</summary>
@@ -108,7 +108,7 @@ internal sealed class BuildTools(IBuildHost host, IStudioHost studio, StudioMcpO
         new(await host.CancelAsync(cancellationToken).ConfigureAwait(false) ? "Cancelling. build_status says when the IDE is free again." : "Nothing was running.");
 
     [McpServerTool(Name = "build_status", Title = "Build state and last build", ReadOnly = true, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Says whether the IDE is building, testing, launching or loading right now, which build configurations the solution has and which is selected, and how the last build of this session ended (the user's or yours) with its first errors. Use it before build_run or tests_run when a call was refused as busy, and to read a build the user ran.")]
+    [Description("Says whether the IDE is building, testing, launching or loading right now, which build configurations the solution has and which is selected, and how the last build_run of this session ended, with its first errors. Use it before build_run or tests_run when a call was refused as busy. For a build the user ran, problems_list with origin build has what it reported.")]
     public async Task<BuildStatus> Status(CancellationToken cancellationToken)
     {
         var activity = await host.GetActivityAsync(cancellationToken).ConfigureAwait(false);

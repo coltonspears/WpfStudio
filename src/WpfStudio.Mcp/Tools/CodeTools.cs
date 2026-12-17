@@ -173,7 +173,7 @@ internal sealed class CodeTools(ICodeHost host, IStudioHost studio)
 
     [McpServerTool(Name = "code_rename", Title = "Rename a symbol everywhere", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [McpToolAccess(McpAccess.Control)]
-    [Description("Renames a symbol and every use of it across the solution, in C# and in XAML. Without apply it changes nothing and returns the plan: the files and how many edits each gets, and warnings such as a name conflict. With apply it makes the change the way the IDE's own rename does and saves the changed files, so that your tools read the new text from disk; a file that already had unsaved edits in the editor is changed there and left unsaved (editor_save_all writes it). The user can take the whole rename back with 'Undo last workspace edit'. Prefer it to editing names by hand: it cannot miss a use or touch a namesake.")]
+    [Description("Renames a symbol and every use of it across the solution, in C# and in XAML. Without apply it changes nothing and returns the plan: the files and how many edits each gets, and warnings such as a name conflict. With apply the IDE shows the user its change review, as for its own rename, and the call waits for their answer: applied is false when they declined. Once accepted, the changed files are saved, so that your tools read the new text from disk; a file that already had unsaved edits in the editor is changed there and left unsaved (editor_save_all writes it). The user can take the whole rename back with 'Undo last workspace edit'. Prefer it to editing names by hand: it cannot miss a use or touch a namesake.")]
     public async Task<RenameResult> Rename(
         [Description("The new name: one identifier.")] string newName,
         [Description(PathHelp)] string? path = null, [Description(LineHelp)] int? line = null, [Description(ColumnHelp)] int? column = null, [Description(SymbolHelp)] string? symbol = null,
@@ -187,7 +187,8 @@ internal sealed class CodeTools(ICodeHost host, IStudioHost studio)
         var files = rename.Files.OrderByDescending(f => f.Edits).ThenBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToArray();
         var unsaved = files.Where(f => rename.Applied && !f.Saved).ToArray();
         string? note = files.Length == 0 ? "The rename changes nothing: the symbol already has that name, or there is no symbol that can be renamed at that place."
-            : !rename.Applied ? "This is the plan; nothing was changed. Call again with apply set to true to make the rename."
+            : !rename.Applied && apply ? "The user declined the rename in the IDE's change review, or the code changed while it was open. Nothing was changed."
+            : !rename.Applied ? "This is the plan; nothing was changed. Call again with apply set to true: the user is asked to accept it in the IDE."
             : unsaved.Length > 0 ? $"The rename was made. {unsaved.Length} of the files had unsaved edits in the editor and hold the change there only, so the file on disk still has the old name: editor_save_all writes them, editor_read shows their text."
             : "The rename was made and saved. problems_list says whether everything still compiles.";
         return new(rename.Applied, newName, files.Length, files.Sum(f => f.Edits),
@@ -197,7 +198,7 @@ internal sealed class CodeTools(ICodeHost host, IStudioHost studio)
 
     [McpServerTool(Name = "code_format", Title = "Format a file", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
     [McpToolAccess(McpAccess.Control)]
-    [Description("Formats a C# or XAML file with the IDE's formatter and the solution's .editorconfig, the same as the IDE's Format document, and saves it. Only whitespace and layout change. A file that has unsaved edits in the editor is formatted there and left unsaved. Use it after writing code so that the file matches the project's style.")]
+    [Description("Formats a C# or XAML file with the IDE's formatter and the solution's .editorconfig, the same as the IDE's Format document, and saves it. The file is opened in the editor, where the user sees the change. Only whitespace and layout change. A file that has unsaved edits in the editor is formatted there and left unsaved. Use it after writing code so that the file matches the project's style.")]
     public async Task<FormatResult> Format(
         [Description("A .cs or .xaml file: a full path, or one relative to the folder of the open solution.")] string path,
         CancellationToken cancellationToken = default)

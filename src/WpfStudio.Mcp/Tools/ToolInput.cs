@@ -21,15 +21,22 @@ internal static class ToolInput
     public static string? Folder(StudioWorkspace workspace) =>
         workspace.Path is not { Length: > 0 } path ? null : Directory.Exists(path) ? path : Path.GetDirectoryName(path);
 
-    /// <summary>A full path from a full path, or from one relative to the workspace folder. The file need not exist.</summary>
+    /// <summary>
+    /// A full path from a full path, or from one relative to the workspace folder. The file need not exist, but it must lie
+    /// in the folder of the open solution: these tools read and change the user's code, and nothing else on the machine.
+    /// </summary>
     public static async Task<string> FilePathAsync(IStudioHost studio, string path, CancellationToken cancellationToken)
     {
         path = (path ?? "").Trim();
         if (path.Length == 0) throw new McpException("Give a file path: a full path, or one relative to the folder of the open solution.");
-        if (Path.IsPathFullyQualified(path)) return Path.GetFullPath(path);
         var workspace = await studio.GetWorkspaceAsync(cancellationToken).ConfigureAwait(false);
-        string folder = Folder(workspace) ?? throw new McpException($"'{path}' is a relative path, and no solution or folder is open to read it against. Give the full path.");
-        return Path.GetFullPath(Path.Combine(folder, path));
+        string folder = Folder(workspace) ?? throw new McpException(NoWorkspace);
+        string full;
+        try { full = Path.GetFullPath(Path.IsPathFullyQualified(path) ? path : Path.Combine(folder, path)); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { throw new McpException($"'{path}' is not a valid file path."); }
+        if (!IsAtOrUnder(full, Path.GetFullPath(folder)))
+            throw new McpException($"{full} is outside the folder of the open solution ({folder}). These tools work on the solution's own files only.");
+        return full;
     }
 
     /// <summary>A project of the open workspace by its name, its file name or its path.</summary>
@@ -148,8 +155,9 @@ internal static class ToolInput
         {
             _sent = _clock.Elapsed;
             float seconds = (float)Math.Round(_clock.Elapsed.TotalSeconds);
+            // Progress must only grow, so it counts seconds; the IDE's own count goes into the message.
             client!.Report(_latest is { } latest
-                ? new() { Progress = latest.Done ?? seconds, Total = latest.Done is null ? null : latest.Total, Message = $"{what}: {Clip(latest.Message, 200)}" }
+                ? new() { Progress = seconds, Message = $"{what}: {Clip(latest.Message, 200)}" + (latest.Done is { } done ? latest.Total is { } total ? $" ({done:N0} of {total:N0})" : $" ({done:N0})" : "") }
                 : new() { Progress = seconds, Message = $"{what}: {seconds:N0} s" });
         }
     }

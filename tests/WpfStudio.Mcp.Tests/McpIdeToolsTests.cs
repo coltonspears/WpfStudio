@@ -1,0 +1,303 @@
+using ModelContextProtocol;
+using WpfStudio.Mcp.Tools;
+
+namespace WpfStudio.Mcp.Tests;
+
+/// <summary>
+/// The tools for building, testing, code, the editor and the debugger as an agent meets them: a real server over HTTP and
+/// an IDE that answers with what each test put in.
+/// </summary>
+public sealed class McpIdeToolsTests
+{
+    [Fact]
+    public async Task BuildingAndTestingAreOfferedOnlyWhenTheUserAllowedThem()
+    {
+        // Options made before the level existed have it off.
+        Assert.False(new StudioMcpOptions { Token = "t", TraceDirectory = "d" }.AllowBuild);
+        Assert.False(new StudioMcpOptions { Token = "t", TraceDirectory = "d", AllowBuild = true, AllowControl = false }.Allows(McpAccess.Build));
+        using var ide = new FakeIde();
+        await using (var standard = await McpTestServer.StartAsync(ide.Providers()))
+        {
+            var agent = await standard.ConnectAsync();
+            var names = (await agent.ListToolsAsync()).Select(t => t.Name).ToHashSet();
+            Assert.Superset(new HashSet<string> { "build_status", "build_cancel", "problems_list", "code_diagnostics", "tests_list", "tests_results", "tests_cancel", "code_rename", "editor_save_all", "debug_set_breakpoint", "debug_evaluate" }, names);
+            Assert.DoesNotContain("build_run", names);
+            Assert.DoesNotContain("tests_run", names);
+            Assert.DoesNotContain("debug_start", names);
+            Assert.IsType<McpProtocolException>(await Record.ExceptionAsync(async () => await agent.CallToolAsync("build_run")));
+            // What the model reads says how the user turns it on.
+            Assert.Contains("Settings > Agents (MCP)", (await agent.CallAsync("build_status")).Str("note"));
+            Assert.Contains("Settings > Agents", agent.ServerInstructions);
+            Assert.DoesNotContain(ide.Calls, c => c.StartsWith("build ", StringComparison.Ordinal));
+        }
+        await using (var readOnly = await McpTestServer.StartAsync(ide.Providers(), allowControl: false, allowBuild: true))
+        {
+            var tools = await (await readOnly.ConnectAsync()).ListToolsAsync();
+            Assert.All(tools, t => Assert.True(t.ProtocolTool.Annotations!.ReadOnlyHint, t.Name));
+            Assert.DoesNotContain(tools, t => t.Name is "build_run" or "tests_run" or "code_rename");
+        }
+        await using var building = await McpTestServer.StartAsync(ide.Providers(), allowBuild: true);
+        var names2 = (await (await building.ConnectAsync()).ListToolsAsync()).Select(t => t.Name).ToArray();
+        Assert.Contains("build_run", names2);
+        Assert.Contains("tests_run", names2);
+        Assert.DoesNotContain("debug_start", names2);
+    }
+
+    [Fact]
+    public async Task ABuildReturnsItsErrorsFirstAndCanBeCancelled()
+    {
+        using var ide = new FakeIde();
+        ide.Build = async (call, progress, token) =>
+        {
+            progress.Report(new("Restoring Shop"));
+            // A notification sent just before the answer can arrive after it, and the client drops it then.
+            await Task.Delay(1200, token);
+            IReadOnlyList<Contracts.WorkspaceDiagnostic> found = [
+                FakeIde.Problem("Warning", "CS0168", "unused", ide.Cart, 3, 5, ide.ShopProject),
+                FakeIde.Problem("Error", "CS0103", "The name 'x' does not exist", ide.Cart, 4, 9, ide.ShopProject),
+                FakeIde.Problem("Warning", "NU1603", "package version", null, 0, 0, ide.ShopProject),
+            ];
+            return new BuildReport(call.Action, call.ProjectPath ?? "Shop.sln", call.Configuration ?? "Debug", false, false, 1, TimeSpan.FromSeconds(3.21), DateTimeOffset.Now, found);
+        };
+        await using var test = await McpTestServer.StartAsync(ide.Providers(), allowBuild: true);
+        var agent = await test.ConnectAsync();
+
+        var reports = new Reports();
+        var outcome = await agent.CallAsync("build_run", new { project = "shop", operation = "rebuild", configuration = "release", maxDiagnostics = 2 }, reports);
+        Assert.Contains($"build Rebuild {ide.ShopProject} Release", ide.Calls);
+        Assert.False(outcome.GetProperty("succeeded").GetBoolean());
+        Assert.Equal(1, outcome.GetProperty("errors").GetInt32());
+        Assert.Equal(2, outcome.GetProperty("warnings").GetInt32());
+        var rows = outcome.Items("diagnostics").ToArray();
+        Assert.Equal(["error", "warning"], rows.Select(r => r.Str("severity")));
+        Assert.Equal(4, rows[0].GetProperty("line").GetInt32());
+        Assert.True(outcome.GetProperty("truncated").GetBoolean());
+        Assert.Contains("problems_list", outcome.Str("note"));
+        await reports.FirstAsync(r => r.Message!.Contains("Restoring Shop", StringComparison.Ordinal));
+
+        Assert.Contains("Debug, Release", await agent.FailAsync("build_run", new { configuration = "Fast" }));
+        Assert.Contains("Shop, Shop.Tests", await agent.FailAsync("build_run", new { project = "Nope" }));
+
+        // Cancelling the call cancels the build in the IDE.
+        var cancelled = new TaskCompletionSource();
+        ide.Build = async (_, _, token) =>
+        {
+            await using (token.Register(cancelled.SetResult)) await Task.Delay(Timeout.Infinite, token);
+            throw new InvalidOperationException("unreachable");
+        };
+        using var stop = new CancellationTokenSource();
+        var call = agent.CallToolAsync("build_run", cancellationToken: stop.Token).AsTask();
+        await Task.Delay(300);
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call);
+        await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        // The IDE's refusal reaches the model as it is.
+        ide.Build = (_, _, _) => throw new InvalidOperationException("WpfStudio is running a test run. Wait for it to end, or call build_cancel.");
+        Assert.Contains("build_cancel", await agent.FailAsync("build_run"));
+    }
+
+    [Fact]
+    public async Task ProblemsAreFilteredPagedAndSayHowFreshTheyAre()
+    {
+        using var ide = new FakeIde();
+        ide.Problems = new([
+            new(FakeIde.Problem("Warning", "CS0168", "unused variable", ide.Cart, 3, 5, ide.ShopProject), ProblemOrigin.Live),
+            new(FakeIde.Problem("Error", "CS0103", "The name 'x' does not exist", ide.Cart, 4, 9, ide.ShopProject), ProblemOrigin.Live),
+            new(FakeIde.Problem("Error", "XAML0010", "Binding path 'Totl' not found", ide.View, 2, 1, ide.ShopProject), ProblemOrigin.Xaml),
+            new(FakeIde.Problem("Error", "MSB3027", "Could not copy", null, 0, 0, ide.TestsProject), ProblemOrigin.Build),
+        ], false, "Checking 2 projects for errors…", DateTimeOffset.Now);
+        await using var test = await McpTestServer.StartAsync(ide.Providers());
+        var agent = await test.ConnectAsync();
+
+        var all = await agent.CallAsync("problems_list", new { limit = 2, waitForAnalysisMs = 250 });
+        Assert.Contains("problems wait 250", ide.Calls);
+        Assert.Equal(4, all.GetProperty("total").GetInt32());
+        Assert.Equal(3, all.GetProperty("errors").GetInt32());
+        Assert.Equal(2, all.GetProperty("nextOffset").GetInt32());
+        Assert.False(all.GetProperty("analysisComplete").GetBoolean());
+        Assert.Contains("Checking 2 projects", all.Str("note"));
+        Assert.All(all.Items("problems"), row => Assert.Equal("error", row.Str("severity")));
+        // A build row has no place, and says so by leaving it out rather than with line 0.
+        var build = (await agent.CallAsync("problems_list", new { origin = "build" })).Items("problems").Single();
+        Assert.False(build.TryGetProperty("line", out _));
+        Assert.Equal("Shop.Tests", build.Str("project"));
+
+        var inFolder = await agent.CallAsync("problems_list", new { file = "src/Shop", severity = "error" });
+        Assert.Equal(2, inFolder.GetProperty("total").GetInt32());
+        Assert.Equal(["CS0103", "XAML0010"], inFolder.Items("problems").Select(r => r.Str("code")).Order());
+        Assert.Equal("xaml", (await agent.CallAsync("problems_list", new { code = "xaml0010" })).Items("problems").Single().Str("origin"));
+        ide.Problems = ide.Problems with { AnalysisComplete = true };
+        Assert.Contains("Nothing matches", (await agent.CallAsync("problems_list", new { text = "nothing like this" })).Str("note"));
+
+        // Paths outside the solution's folder are refused, whichever way they are written.
+        Assert.Contains("outside the folder", await agent.FailAsync("problems_list", new { file = "../elsewhere" }));
+        Assert.Contains("outside the folder", await agent.FailAsync("code_diagnostics", new { path = Path.GetTempPath() + "other.cs" }));
+        Assert.Contains("neither", await agent.FailAsync("code_diagnostics", new { path = "notes.txt" }));
+        Assert.Contains("between 0 and 60000", await agent.FailAsync("problems_list", new { waitForAnalysisMs = 70000 }));
+
+        ide.FileDiagnostics = new([FakeIde.Problem("Info", "IDE0090", "Simplify new", ide.Cart, 2, 1), FakeIde.Problem("Error", "CS1002", "; expected", ide.Cart, 4, 20)], true, true, null);
+        var file = await agent.CallAsync("code_diagnostics", new { path = "src/Shop/Cart.cs" });
+        Assert.Contains("analyze " + ide.Cart, ide.Calls);
+        Assert.Equal(ide.Cart, file.Str("path"));
+        Assert.Equal("editor", file.Str("source"));
+        Assert.True(file.GetProperty("unsavedEdits").GetBoolean());
+        Assert.Equal(["CS1002", "IDE0090"], file.Items("problems").Select(r => r.Str("code")));
+
+        ide.Workspace = ide.Workspace with { Path = null, Projects = [] };
+        Assert.Contains("No solution or folder is open", await agent.FailAsync("code_diagnostics", new { path = ide.Cart }));
+    }
+
+    [Fact]
+    public async Task TestsAreChosenByNameRunWithProgressAndTheirFailuresRead()
+    {
+        using var ide = new FakeIde();
+        await using var test = await McpTestServer.StartAsync(ide.Providers(), allowBuild: true);
+        var agent = await test.ConnectAsync();
+
+        var list = await agent.CallAsync("tests_list", new { className = "OrderTests.Nested" });
+        Assert.Equal("Ships", list.Items("tests").Single().Str("method"));
+        Assert.Equal(1, (await agent.CallAsync("tests_list", new { outcome = "failed" })).GetProperty("total").GetInt32());
+        Assert.Equal(2, (await agent.CallAsync("tests_list", new { text = "adds", limit = 1 })).GetProperty("total").GetInt32());
+
+        var reports = new Reports();
+        ide.Run = async (choices, failedOnly, progress, token) =>
+        {
+            progress.Report(new("Running the tests of Shop.Tests…", 1, 2));
+            await Task.Delay(1500, token);
+            return new(true, "1 of 2 tests failed", TimeSpan.FromSeconds(1.5), [.. ide.Tests.Tests.Take(2)], []);
+        };
+        var run = await agent.CallAsync("tests_run", new { classes = new[] { "CartTests" }, methods = new[] { "OrderTests.Adds" } }, reports);
+        Assert.Contains("tests run Shop.Tests:Shop.Tests.CartTests:* | Shop.Tests:Shop.Tests.OrderTests:Adds", ide.Calls);
+        Assert.True(run.GetProperty("completed").GetBoolean());
+        Assert.Equal(1, run.GetProperty("failed").GetInt32());
+        var failure = run.Items("failures").Single();
+        Assert.Equal("Removes", failure.Str("method"));
+        Assert.Contains("22 more lines", failure.Str("stack"));
+        Assert.Contains("(1 of 2)", (await reports.FirstAsync(r => r.Message!.Contains("Shop.Tests", StringComparison.Ordinal))).Message);
+
+        Assert.Contains("tests_list", await agent.FailAsync("tests_run", new { methods = new[] { "CartTests.Missing" } }));
+        Assert.Contains("failedOnly", await agent.FailAsync("tests_run", new { classes = new[] { "OrderTests" }, failedOnly = true }));
+        Assert.Contains("Shop.Tests", await agent.FailAsync("tests_run", new { projects = new[] { "Shop" } }));
+
+        // One test in full: message, stack trace and output.
+        var one = (await agent.CallAsync("tests_results", new { test = "CartTests.Removes" })).Items("results").Single();
+        Assert.Contains("Expected: 1", one.Str("message"));
+        Assert.Equal(30, one.Str("stack").Split('\n').Length);
+        var page = await agent.CallAsync("tests_results", new { limit = 1 });
+        Assert.Equal("failed", page.Items("results").Single().Str("outcome"));
+        Assert.Equal(1, page.GetProperty("nextOffset").GetInt32());
+
+        // A run that outlives the call is not cancelled with it.
+        var started = new TaskCompletionSource<CancellationToken>();
+        ide.Run = async (_, _, _, token) => { started.SetResult(token); await Task.Delay(5000, CancellationToken.None); return new(true, "", TimeSpan.Zero, [], []); };
+        var background = await agent.CallAsync("tests_run", new { wait = false });
+        Assert.False(background.GetProperty("completed").GetBoolean());
+        Assert.False((await started.Task).CanBeCanceled);
+    }
+
+    [Fact]
+    public async Task ASymbolIsNamedOrPlacedAndARenameIsPlannedBeforeItIsMade()
+    {
+        using var ide = new FakeIde();
+        string other = ide.Write("src/Shop/Legacy/Cart.cs", "namespace Shop.Legacy; public class Cart { }");
+        ide.Symbol("Cart", "Class", "Shop", ide.Cart, 2, 14);
+        ide.Symbol("Cart", "Class", "Shop.Legacy", other, 1, 37);
+        ide.Symbol("Total", "Method", "Shop.Cart", ide.Cart, 4, 16);
+        await using var test = await McpTestServer.StartAsync(ide.Providers());
+        var agent = await test.ConnectAsync();
+
+        string ambiguous = await agent.FailAsync("code_references", new { symbol = "Cart" });
+        Assert.Contains("2 declarations", ambiguous);
+        Assert.Contains(other + ":1", ambiguous);
+        ide.References = new([new(ide.Cart, 40, 4, 4, 3, "Cart", LineText: "    var c = new Cart();"), new(ide.View, 10, 4, 2, 7, "Cart"), new(ide.Cart, 20, 4, 2, 14, "Cart", LineText: "public class Cart")], []);
+        var references = await agent.CallAsync("code_references", new { symbol = "Legacy.Cart", limit = 2 });
+        Assert.Contains($"references {other}:1:37", ide.Calls);
+        Assert.Equal(3, references.GetProperty("total").GetInt32());
+        Assert.Equal(2, references.GetProperty("files").GetInt32());
+        Assert.Equal(2, references.GetProperty("nextOffset").GetInt32());
+        Assert.Equal([2, 4], references.Items("byFile").Single().Items("references").Select(r => r.GetProperty("line").GetInt32()));
+        await agent.CallAsync("code_definition", new { path = "src/Shop/Cart.cs", line = 4, column = 16 });
+        Assert.Contains($"definition {ide.Cart}:4:16", ide.Calls);
+        Assert.Contains("1-based", await agent.FailAsync("code_definition", new { path = "src/Shop/Cart.cs", line = 0, column = 1 }));
+        Assert.Contains("Say which symbol", await agent.FailAsync("code_symbol_info", new { path = "src/Shop/Cart.cs" }));
+        Assert.Contains("Nothing declared", await agent.FailAsync("code_implementations", new { symbol = "Missing" }));
+
+        ide.Rename = new([new(ide.Cart, 3, Saved: true), new(ide.View, 1, Saved: false)], ["Shop.Tests uses it through reflection"], false);
+        var plan = await agent.CallAsync("code_rename", new { symbol = "Total", newName = "Sum" });
+        Assert.False(plan.GetProperty("applied").GetBoolean());
+        Assert.Equal(4, plan.GetProperty("edits").GetInt32());
+        Assert.False(plan.Items("changes").First().TryGetProperty("saved", out _));
+        Assert.Contains("apply", plan.Str("note"));
+        var made = await agent.CallAsync("code_rename", new { symbol = "Total", newName = "Sum", apply = true });
+        Assert.Contains($"rename {ide.Cart}:4:16 to Sum apply", ide.Calls);
+        Assert.Contains("editor_save_all", made.Str("note"));
+        Assert.Contains("not a name", await agent.FailAsync("code_rename", new { symbol = "Total", newName = "two words" }));
+    }
+
+    [Fact]
+    public async Task TheEditorsUnsavedTextIsReadAndBounded()
+    {
+        using var ide = new FakeIde();
+        ide.Editor = new([new(ide.Cart, true, false), new(ide.View, false, true)], ide.Cart, 4, 9, new(4, 5, 4, 10, "Total"));
+        ide.Open[ide.Cart] = new("namespace Shop;\npublic class Cart\n{\n    public int Total() => 42;\n}\n", true);
+        await using var test = await McpTestServer.StartAsync(ide.Providers());
+        var agent = await test.ConnectAsync();
+
+        var state = await agent.CallAsync("editor_state");
+        Assert.Equal(1, state.GetProperty("dirtyCount").GetInt32());
+        Assert.Equal("Total", state.GetProperty("selection").Str("text"));
+        Assert.True(state.Items("documents").Last().GetProperty("changedOnDisk").GetBoolean());
+
+        var open = await agent.CallAsync("editor_read", new { path = "src/Shop/Cart.cs", startLine = 4, endLine = 4 });
+        Assert.Equal("editor", open.Str("source"));
+        Assert.Equal("    public int Total() => 42;", open.Str("text"));
+        var disk = await agent.CallAsync("editor_read", new { path = "notes.txt", startLine = 2 });
+        Assert.Equal("disk", disk.Str("source"));
+        Assert.Equal("two\nthree\nfour\nfive", disk.Str("text"));
+        Assert.Equal(5, disk.GetProperty("totalLines").GetInt32());
+        ide.Write("big.txt", string.Join('\n', Enumerable.Range(1, 2500)));
+        var cut = await agent.CallAsync("editor_read", new { path = "big.txt" });
+        Assert.Equal(2001, cut.GetProperty("nextStartLine").GetInt32());
+        Assert.Contains("past its end", await agent.FailAsync("editor_read", new { path = "notes.txt", startLine = 9 }));
+        Assert.Contains("outside the folder", await agent.FailAsync("editor_read", new { path = "/etc/hostname" }));
+
+        ide.Saved = new([ide.Cart], [ide.View]);
+        var saved = await agent.CallAsync("editor_save_all");
+        Assert.Equal(1, saved.GetProperty("savedCount").GetInt32());
+        Assert.Contains("still hold unsaved edits", saved.Str("note"));
+    }
+
+    [Fact]
+    public async Task TheDebuggerIsDrivenThroughTheIde()
+    {
+        using var ide = new FakeIde();
+        await using var test = await McpTestServer.StartAsync(ide.Providers(), allowLaunch: true);
+        var agent = await test.ConnectAsync();
+
+        Assert.Contains("debug_start", (await agent.CallAsync("debug_state")).Str("note"));
+        var set = await agent.CallAsync("debug_set_breakpoint", new { path = "src/Shop/Cart.cs", line = 4, condition = "x > 1", hitCount = ">=2" });
+        Assert.Equal("Pending", set.Str("status"));
+        Assert.Equal(5, set.GetProperty("boundLine").GetInt32());
+        Assert.Contains("not understood", await agent.FailAsync("debug_set_breakpoint", new { path = "src/Shop/Cart.cs", line = 4, hitCount = "often" }));
+        Assert.Contains("C# files", await agent.FailAsync("debug_set_breakpoint", new { path = "src/Shop/CartView.xaml", line = 1 }));
+        Assert.Equal(1, (await agent.CallAsync("debug_breakpoints", new { file = "src/Shop/Cart.cs" })).GetProperty("total").GetInt32());
+
+        ide.DebugNext = new(DebugRunState.Stopped, "Paused · breakpoint", "breakpoint", Frames: [new(0, "Shop.Cart.Total()", ide.Cart, 4), new(1, "Program.Main()", null, 0)],
+            Locals: [new("cart", "{Shop.Cart}", "Shop.Cart", 7), new("count", "3", "int", 0)]);
+        ide.Members[7] = [new("Items", "Count = 2", "List<Item>", 8)];
+        var stopped = await agent.CallAsync("debug_start", new { waitMs = 100 });
+        Assert.Contains("debug wait 100", ide.Calls);
+        Assert.Equal("stopped", stopped.Str("state"));
+        Assert.Equal(7, stopped.Items("locals").First().GetProperty("reference").GetInt32());
+        Assert.False(stopped.Items("frames").Last().TryGetProperty("line", out _));
+        Assert.Equal("Items", (await agent.CallAsync("debug_variables", new { reference = 7 })).Items("variables").Single().Str("name"));
+        Assert.Contains("no longer valid", await agent.FailAsync("debug_variables", new { reference = 99 }));
+        var value = await agent.CallAsync("debug_evaluate", new { expression = "cart", frame = 1 });
+        Assert.Contains("evaluate cart in frame 1", ide.Calls);
+        Assert.Equal(7, value.GetProperty("reference").GetInt32());
+        Assert.Contains("no frame 5", await agent.FailAsync("debug_state", new { frame = 5 }));
+        Assert.Contains("is ended", (await agent.CallAsync("debug_stop")).Str("message"));
+        Assert.Contains("Nothing was being debugged", (await agent.CallAsync("debug_stop")).Str("message"));
+    }
+}
