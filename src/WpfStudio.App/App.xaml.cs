@@ -68,7 +68,7 @@ public partial class App : Application
                 finally { Shutdown(); }
             };
 #pragma warning restore VSTHRD101
-            window.Show();
+            await window.ShowWhenBoundAsync();
             perf.Record(PerfAreas.Startup, "window shown, since the process started", SinceProcessStart());
             try { await shell.InitializeAsync(e.Args); }
             catch (Exception ex) { shell.Status = ex.Message; shell.AppendOutput(ex.ToString()); }

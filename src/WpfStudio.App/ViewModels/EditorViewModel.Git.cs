@@ -18,7 +18,7 @@ public sealed partial class EditorViewModel
     /// <summary>The committed version of this file; null outside a repository or before it is read.</summary>
     public GitFileBase? GitBase { get; private set; }
     public IReadOnlyList<LineChange> LineChanges { get; private set; } = [];
-    /// <summary>Blame for <see cref="BlameVersion"/>; empty while not computed, when Git history is hidden, or outside C#.</summary>
+    /// <summary>Blame for <see cref="BlameVersion"/>; empty while not computed, or when neither Git history above C# members nor line blame is shown.</summary>
     public IReadOnlyList<BlameLine> Blame { get; private set; } = [];
     public long BlameVersion { get; private set; } = -1;
     /// <summary>Git history may still arrive for this text, so a row that has nothing else to show keeps its place.</summary>
@@ -30,8 +30,7 @@ public sealed partial class EditorViewModel
     [ObservableProperty] public partial bool ShowInlineBlame { get; set; } = true;
     partial void OnShowInlineBlameChanged(bool value)
     {
-        if (value) ScheduleBlame();
-        else { Blame = []; GitChanged?.Invoke(); }
+        BlameNeedChanged();
         UpdateLensRows();
     }
 
@@ -101,8 +100,8 @@ public sealed partial class EditorViewModel
         _gitBlame.Cancel();
         bool failed = _blameFailed;
         _blameDue = _blameFailed = false;
-        // Blame is shown above C# declarations only.
-        if (!ShowInlineBlame || !IsCSharp || _git is not { } git || GitBase is not { IsTracked: true, HeadCommit: not null } gitBase)
+        // Blame is shown above C# declarations and, in any file, beside the lines (EditorViewModel.BlameLines.cs).
+        if (!WantsBlame || _git is not { } git || GitBase is not { IsTracked: true, HeadCommit: not null } gitBase)
         {
             if (failed || Blame.Count > 0 || BlameVersion >= 0)
             {

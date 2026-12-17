@@ -14,6 +14,12 @@ public static class ReleaseNoteCatalog
             "Typing over a member's name or modifiers leaves its row in place. It used to go until the references were counted again, which moved the code up and back down.",
             "A member whose references could not be counted in time keeps its row and shows a dash.",
         ]),
+        new("Unreleased", "Generate constructors, equality and overrides, and move members",
+        [
+            "Ctrl+. on a type or a member's declaration now offers Generate constructor, Generate Equals and GetHashCode, Generate overrides, Extract interface and Pull members up. So do the Code menu and the command palette.",
+            "Each asks first in a small form: tick the members, choose the options, name the interface or pick the base class or interface. The change review shows the result, and any error it would cause, before anything is written.",
+            "A light bulb beside the caret line shows when Ctrl+. has something to offer there, amber for a fix. Click it to open the menu.",
+        ]),
         new("Unreleased", "Work on one project of a large solution",
         [
             "Build > Build project (Ctrl+B) builds the project of the file you are editing with the projects it references. Right-click a project and choose Project only to build it without them.",
@@ -22,11 +28,24 @@ public static class ReleaseNoteCatalog
             "Visual Studio solution filters (.slnf) open like solutions, and Save as solution filter writes one of the loaded projects, keeping the rest of a filter it replaces.",
             "A rename or quick action that changes something a project you did not load can use asks first and names that project.",
         ]),
+        new("Unreleased", "Run with Hot Reload",
+        [
+            "Debug > Run with Hot Reload (Alt+F10) runs the startup project under dotnet watch. Save a C# file and the running app picks up the change without restarting.",
+            "A chip on the run toolbar says whether the change was applied, needs a restart or does not compile, and a banner offers Restart when a change needs one or the app exited.",
+            "Edits apply when they are saved, so Save automatically in Settings > Files and saving makes it feel live. XAML edits are not hot reloaded: restart to see them.",
+            "Stop or Shift+F5 ends the app and dotnet watch together.",
+        ]),
         new("Unreleased", "A list of your tests",
         [
             "View > Tests lists the xUnit, NUnit and MSTest tests of the solution. Run or debug one, a class, a project or all of them, run only those that failed, or the same ones again.",
             "Select a test to read its message, output and stack trace. A click on a call opens the line.",
             "Run test and Debug stand above every test in the editor, beside what it did last. Ctrl+Shift+T runs the test around the caret.",
+        ]),
+        new("Unreleased", "Visual Studio shortcuts, and your own",
+        [
+            "Visual Studio's two-key shortcuts work: Ctrl+K, Ctrl+C and Ctrl+K, Ctrl+U comment and uncomment, Ctrl+K, Ctrl+D formats, Ctrl+R, Ctrl+R renames, Ctrl+K, Ctrl+K toggles a bookmark, and Ctrl+M, Ctrl+M and Ctrl+M, Ctrl+O fold code. The status bar shows the first key while it waits for the second.",
+            "Settings > Keyboard shortcuts can change any shortcut there. Record one key, or two in a row; a shortcut another command has is named, and Reassign takes it. Reset puts back one command or all of them.",
+            "Your shortcuts are kept in keymap.json in the data folder. The command palette shows them; the menus still show the defaults.",
         ]),
         new("Unreleased", "Coding agents in the IDE",
         [
@@ -35,10 +54,22 @@ public static class ReleaseNoteCatalog
             "With WpfStudio's tools on, Claude Code and Codex sessions connect to them without the token on a command line. Settings > Agents sets each agent's program and arguments.",
             "ColtonGPT is gone, and its saved OpenRouter key is deleted the first time this version starts.",
         ]),
+        new("Unreleased", "Fix all, suppress, and set a rule's severity",
+        [
+            "Ctrl+. now offers a repeatable fix again as Fix all in document, in project or in solution. The review says how many files it changes.",
+            "Right-click a C# problem in Problems to suppress it in source or in the project's GlobalSuppressions.cs, or to set its rule to None, Silent, Suggestion, Warning or Error in the nearest .editorconfig.",
+            "Copy message and Open documentation are on the same menu. Every change goes through the review.",
+        ]),
         new("Unreleased", "Errors in files you don't have open",
         [
             "Problems now lists the C# errors an edit causes in closed files, in the same project and in every project that depends on it, without a build. Undo the edit and they go.",
             "Dependent projects are checked when you pause, and only after a change they can see. Problems says how many are still to be checked.",
+        ]),
+        new("Unreleased", "Type hierarchy and go to base",
+        [
+            "Code > Type hierarchy (Ctrl+Alt+F12) shows what the type at the caret derives from and what derives from it, in the Search pane: interfaces and base types above it, the solution's derived types and implementations below it.",
+            "Each row names the members that override or implement something declared there. A filter narrows the tree, Enter opens a row, and Ctrl+Alt+F12 on a row shows that type's hierarchy. In XAML it works on the element at the caret.",
+            "Go to base (Alt+Home) jumps from a member to the member it overrides or implements, and from a type to its base type.",
         ]),
         new("Unreleased", "Coding agents work through the IDE",
         [
@@ -46,6 +77,12 @@ public static class ReleaseNoteCatalog
             "It can rename across C# and XAML, which you accept in the change review, format a file, and set breakpoints, step and evaluate in the debugger. You see each of these where you would have done it yourself.",
             "Building and running tests is a new level, Build and test, which is off until you turn it on. Starting the program under the debugger needs Start programs.",
             "An agent saves your unsaved edits only if you turn on Agents may save open documents. Until then it asks you to save, and leaves your own breakpoints as they are.",
+        ]),
+        new("Unreleased", "Encoding, line endings and suggestions",
+        [
+            "The status bar's encoding is a button: reopen the file in another encoding, or save it in UTF-8, UTF-8 with BOM, UTF-16 or Windows-1252.",
+            "The status bar shows CRLF, LF or Mixed line endings and converts them in one step that Undo reverses. Indentation can now be chosen for a file without converting its lines.",
+            "The New task form suggests commands and environment variable names, Break at function suggests your methods as you type, and an API test's target suggests the last response's headers and JSON paths. You can still type anything.",
         ]),
         new("Unreleased", "Faster ways through code",
         [
@@ -57,6 +94,12 @@ public static class ReleaseNoteCatalog
             "In a XAML Grid, Ctrl+. inserts or removes rows and columns and renumbers the cells. Cells outside their Grid and unused namespace aliases are pointed out, and a missing xmlns can be added from the type that needs it.",
             "The marker bar and the postfix templates can be turned off in Settings > Text editor.",
         ]),
+        new("Unreleased", "Your own snippets and Surround with",
+        [
+            "Visual Studio .snippet files and .json snippets in .wpfstudio/snippets in the repository, or in your own snippets folder, join completion, Tab expansion and Insert snippet. A snippet of yours overrides a built-in one with the same shortcut.",
+            "Snippets are read again when their files change, or with Reload snippets in the command palette; a file that cannot be read is named in Output with the reason.",
+            "Edit > Surround with… (Alt+Shift+S) wraps the selected lines in if, try, using, lock, a loop, #region or #if, or a snippet of yours, re-indented and in one undo step. Selected XAML elements go into a Border, Grid, StackPanel, ScrollViewer or Viewbox.",
+        ]),
         new("Unreleased", "Tests, a runner and OAuth 2.0 in the API client",
         [
             "A request's Tests section checks the status, time, headers, body or a JSON value of each response, and captures values into variables for the requests after it. Results show beside each row and on the response.",
@@ -65,11 +108,23 @@ public static class ReleaseNoteCatalog
             "curl commands, .http files and the test scripts of Postman collections import; collections export as .http files or Postman collections; Copy as writes curl, PowerShell, C#, JavaScript or Python.",
             "Header suggestions, GraphQL bodies, a preview of what the address resolves to, and a JSON tree, search and image preview for responses.",
         ]),
+        new("Unreleased", "Agents can see the WPF view they change",
+        [
+            "With the MCP server on, a coding agent can render a XAML view to a picture, as the designer does, and read the render's errors. Your unsaved edits are included, and the designer you are looking at is not disturbed.",
+            "It can also list a file's or the whole solution's XAML problems: broken binding paths, missing resources, accessibility findings and unused namespace aliases.",
+            "While you run the app with Debug > Run with XAML inspection, the agent can read its element tree, an element's property values and the bindings that fail. These tools only read: they never start, stop or change your app.",
+        ]),
         new("Unreleased", "Symbol directories for the designer",
         [
             "Settings > Symbol directories lists folders the XAML designer searches for assemblies that a project's build output and references do not provide, such as a vendor library installed outside the solution.",
             "The folders are searched last and in the order listed, so nothing in them replaces a library the build provides. A preview's diagnostics name every library it took from one.",
             "An open preview follows a change to the list. The debugger does not use these folders: it reads PDB files from beside each assembly.",
+        ]),
+        new("Unreleased", "XAML Hot Reload",
+        [
+            "While an app started with Run or Debug with XAML inspection is running, saving a XAML file, or pausing for a moment while typing, sets the property values you changed on every running element built from it: margins, brushes, text, Grid.Row and the like.",
+            "Live XAML shows what each edit did. Added or removed elements, bindings, resource references, event handlers, styles and templates need a restart, and Restart app closes the app and launches it again with inspection.",
+            "It is on by default; turn it off with Debug > XAML Hot Reload or on the Debugging settings page.",
         ]),
         new("Unreleased", "Choose instead of typing",
         [
@@ -79,10 +134,22 @@ public static class ReleaseNoteCatalog
             "The Git pane says why a new branch name would be refused as you type it, the New WPF item form does the same for a name, and the New task form offers the workspace's folders for the working folder.",
             "The performance profiler offers well-known event providers as a checklist with a level each, beside the text that can still name any other.",
         ]),
+        new("Unreleased", "Run the tests your change affects",
+        [
+            "Run affected tests (Ctrl+Alt+T, the Run affected button in the Tests pane, or Build > Run affected tests) runs only the tests the files you changed can affect, and says how many before it runs. When none is affected it says so instead.",
+            "Changes are the files saved since the tests last ran in full, or what Git reports since the last commit; the pane can run the affected tests after each successful build.",
+            "The Tests pane groups tests by project, namespace, class, trait, outcome or duration, shows each test's traits and categories, and narrows the list to failed, not run or slow tests, or to one trait. A whole group runs or debugs from its row.",
+        ]),
         new("Unreleased", "A quicker start",
         [
             "WpfStudio, the designer's preview host and the profiling worker are now compiled ahead of time, as the language worker already was, so they no longer compile their own code each time they start. A published package shows its window about a tenth sooner.",
             "The download is about 21 MB larger for it.",
+        ]),
+        new("Unreleased", "Change signature, and three everyday C# refactorings",
+        [
+            "Ctrl+F6, or Code > Change signature…, lists the parameters of the method, constructor, delegate, indexer or local function at the caret. Move, rename, remove and add parameters, with a live preview of the new signature, then review the change to the declaration, its overrides and implementations, every call, the param tags and the crefs.",
+            "A parameter that is still used is not removed, and calls that need a closer look, such as a method passed as a delegate, are listed in the review.",
+            "The Refactor menu also converts a member or accessor to an expression body or a block body, inverts an if, and introduces a parameter from the selected expression, passing it from every call.",
         ]),
         new("Unreleased", "Files and projects in Solution Explorer",
         [
@@ -93,12 +160,25 @@ public static class ReleaseNoteCatalog
             "Legacy project files, which list every file, are edited for each change after you review the edit. The review comes before anything moves, and a change that cannot be saved puts everything back.",
             "A file a project links from outside its own folder is never deleted, renamed or moved from that project: Remove from project takes it out of the project file only.",
         ]),
+        new("Unreleased", "Capture the running app's data as preview data",
+        [
+            "In Live XAML, Capture as preview data… copies the selected element's DataContext from the running app into a design data file for its view. Properties are only read: no method or command runs, lists keep their first 20 items, and the depth stops at 4.",
+            "Properties named like a password, secret, token, API key or connection string are saved empty, and the review lists them. Every value has a checkbox, so you can leave out anything else before saving.",
+            "Saving writes DesignData/<ViewModel>.xaml beside the view, points the view's d:DataContext at it and lists it in the project, after you review each change. Capturing again updates the same file, and Open in designer shows the view with it.",
+            "A view model that needs services in its constructor is still captured: the preview fills it without running the constructor.",
+        ]),
         new("Unreleased", "Performance profiler for .NET Framework",
         [
             "The performance profiler now records .NET Framework applications too, with Windows event tracing: the same timeline, flame graph, call tree, hot spots, events and findings, and the same tools for coding agents. Recordings are standard .etl files.",
             "Windows lets only an administrator record this way, so WpfStudio has to be started as administrator for it. A process you cannot record yet says so in the process list.",
             "In these traces the time a thread spent on a processor and the time it waited are both measured. Code outside .NET is shown by its module, as [native code in clr.dll].",
             "Settings > Agents (MCP) shows the setup text for Cursor and VS Code as it should be pasted, instead of escaped characters.",
+        ]),
+        new("Unreleased", "Find repeated XAML values",
+        [
+            "Repeated values, in the WPF Explorer's Cleanup tab and in the WPF menu, lists colours, margins, corner radii, font sizes, font families, durations and widths written out by hand in many places, and attributes that elements of one type repeat, as candidates for a style.",
+            "Each group offers the existing resources its places can reach, or a new one in App.xaml, a merged dictionary or each file's own resources, and says why a place cannot use it. Every change opens the change review before it is written.",
+            "On a literal value, Ctrl+. offers Use resource for a resource with the same value, and after a search, Use resource everywhere.",
         ]),
         new("Unreleased", "Go to line, replace in files, bookmarks and callers",
         [
@@ -107,6 +187,12 @@ public static class ReleaseNoteCatalog
             "Ctrl+Shift+H replaces across the listed matches, all of them, one line or one file, after showing every change for review. Generated files are left alone, and a file changed since the search is skipped.",
             "Ctrl+F2 bookmarks a line, F8 and Shift+F8 go to the next and previous bookmark, and the Task List has a Bookmarks tab. Bookmarks follow edits and are kept with the workspace.",
             "Ctrl+Alt+H lists the calls to the C# method, property, constructor or event at the caret, including calls through interfaces and base classes. From a call, the same key goes one caller further up, and a trail above the list leads back.",
+        ]),
+        new("Unreleased", "Sticky scroll",
+        [
+            "While you scroll a C# or XAML file, the lines that open the namespace, type, member and blocks, or the XAML elements, around the top of the editor stay pinned above the text. Click one to go to it.",
+            "The end of a block pushes its pinned line up and out. At most five lines are pinned, the innermost kept; choose 1 to 10 in Settings > Text editor, or turn it off with View > Sticky scroll.",
+            "The XAML path above the editor names elements by x:Name, as DataGrid#Items, or by their Header, Content, Text or x:Key, as TabItem[Header=Build].",
         ]),
         new("Unreleased", "Performance profiler, and tools for coding agents",
         [
@@ -117,12 +203,25 @@ public static class ReleaseNoteCatalog
             "Settings > Agents (MCP) lets a coding agent such as Claude Code use these tools through the Model Context Protocol: record and read traces, snapshot the managed heap, find declarations and show you a file or a trace. It is off by default, listens on this computer only and requires a token.",
             "WpfStudio now also needs the ASP.NET Core 10 runtime, which the .NET 10 SDK installs.",
         ]),
+        new("Unreleased", "API client: response history, live streams and requests from code",
+        [
+            "Each request keeps its last 20 responses for the solution, with secrets masked. History on the response side shows one, or compares two side by side; Save as example keeps one, and each new response is compared with it.",
+            "A text/event-stream response shows its events as they arrive, with a filter, a count and Stop. A ws:// or wss:// address connects a WebSocket, with a log of what was sent and received and messages saved with the request.",
+            "In code, in the sidebar, lists the HttpClient calls, Refit interfaces, controllers and minimal APIs in the solution's C#. Open one as a request, add them to a collection named after the project, or go back to the code.",
+        ]),
         new("Unreleased", "Local history",
         [
             "WpfStudio keeps a version of the workspace's files each time you open, save or reload them, before a refactoring or another program changes them, and when unsaved edits are discarded, so what Git never saw can still be brought back.",
             "File > Local history… (Alt+Shift+H) shows a file's versions by day and compares the selected one with the current text or the version before. Restoring puts it in the editor as one change that Ctrl+Z undoes, without saving it, and keeps the text it replaced.",
             "The workspace history lists recent versions of every file, deleted files included, and what changed since a label you put on it.",
             "History stays on this computer in WpfStudio's data folder, never in the repository, for 30 days unless you choose otherwise. Files that usually hold secrets, build output and binary files are not kept.",
+        ]),
+        new("Unreleased", "More tools for coding agents",
+        [
+            "Agents connected to the MCP server can list the fixes and refactorings Ctrl+. offers and apply one; the change opens in the review you already use, and nothing happens until you accept it.",
+            "They can run tests with coverage and read which lines no test ran, search the workspace as Find in workspace does without changing the Search pane, and run a task from tasks.json in its own terminal tab and read the end of its output.",
+            "They can also list each project's NuGet packages with what the Packages pane found, read Git status, diffs and history without changing anything, and send a saved API request. Secret variables and credential headers never appear in what they read back.",
+            "Running a task needs the Start programs level under Settings > Agents, running tests with coverage needs Build and test, and sending a request needs Control for a GET, HEAD or OPTIONS request and Start programs as well for any other method.",
         ]),
         new("Unreleased", "Check for updates",
         [
@@ -146,12 +245,25 @@ public static class ReleaseNoteCatalog
             "Run saved and built-in work item queries, search, open a work item to change its state, assign it, comment or start a branch for it, and create work items or issues.",
             "Follow pipeline runs as they go, open a failed run on its first failed step with the log, then queue, cancel, retry and approve runs. The Git pane shows the current branch's pull request.",
         ]),
+        new("Unreleased", "A local mock server for the API client",
+        [
+            "Mock server on the API client's toolbar answers requests on 127.0.0.1 with canned responses, so an application can run before its back end exists or be tried against errors on demand.",
+            "Make the routes from a collection's saved requests, from the OpenAPI description it was imported from, or by hand: a method and a path such as /orders/{id}, conditions, and responses with a status, content type, headers, body and delay, given in turn or picked by the x-mock-response header.",
+            "Use in environment points baseUrl at the mock, CORS lets a browser page call it, and a log shows each request it received. It listens on this computer only and stops when the solution closes or WpfStudio exits.",
+        ]),
         new("Unreleased", "Code coverage",
         [
             "The Tests pane runs the selected tests, or all of them, with coverage. The test at the caret and the failed tests have the same command in the command palette and the Build menu.",
             "A bar beside each line in the editor says whether it ran: green, amber when some of its branches were never taken, red when no test reached it. Alt+Shift+PageDown and Alt+Shift+PageUp go to the next and previous code that did not run.",
             "The coverage view shows line and branch coverage by assembly, namespace, type and method, how much of what you changed since the last commit is covered, and which files were edited since the run. Export it as Cobertura XML or an HTML page.",
             "Projects that reference coverlet.collector are measured with coverlet, the others with the Microsoft collector of Microsoft.NET.Test.Sdk 17.3 or later. The last result comes back when the solution opens again.",
+        ]),
+        new("Unreleased", "GraphQL in the API client",
+        [
+            "Fetch schema sends the introspection query with the request's address, headers, sign-in and environment, and keeps the schema for that endpoint until you refresh it. When a server turns introspection off, load its schema from a .graphql or introspection .json file instead.",
+            "The GraphQL query completes fields, arguments, enum values, variables, fragments and types, and underlines unknown names, missing required arguments, wrong values and undeclared or unused variables. Prettify lays it out.",
+            "The schema explorer lists types and fields with their descriptions and searches them. Ticking a field adds it to the query, and its required arguments become typed variables with placeholders.",
+            "A document with several operations sends the chosen one as operationName. With GET, the query and variables go in the address. Subscriptions are not sent, and the editor says so.",
         ]),
         new("Unreleased", "API client and C# model generation",
         [
@@ -160,6 +272,12 @@ public static class ReleaseNoteCatalog
             "Import OpenAPI 3.0, 3.1 and Swagger 2.0 documents in JSON or YAML, from a file or a URL, into a collection with a request per operation. Postman collections and environments import too.",
             "Generate C# for System.Text.Json or Newtonsoft.Json from OpenAPI schemas, a response or any JSON sample, or a JSON Schema, with quicktype's options and a live preview. Save one file or one per type into your project.",
             "Settings > Network chooses the proxy for the API client, ColtonGPT and runtime downloads, with hosts that skip it and sign-in. A collection or a single request can use its own proxy, or none.",
+        ]),
+        new("Unreleased", "Several startup projects",
+        [
+            "Choose Several projects… at the end of the startup project dropdown, or Build > Choose startup projects…, to start an API or worker beside your WPF client. Set each project to None, Start or Start without debugging, pick its launch profile, put them in order and save the set under a name; the dropdown then shows the set's name.",
+            "Run without debugging (Ctrl+F5) builds what the set needs once, then starts each project in order as its own program, with its Output lines prefixed by the project's name. Start debugging (F5) puts the debugger on the project set to Start and runs the others without it; only one project can start with the debugger.",
+            "Stop, Stop debugging (Shift+F5) and Cancel running operation end every program of the set. When one exits on its own the others keep running, and the status bar says which are still running.",
         ]),
         new("Unreleased", "Project properties and launch profiles",
         [
@@ -174,11 +292,23 @@ public static class ReleaseNoteCatalog
             "Operations that take longer than they should are written to Logs/performance.log in the data folder as they happen, with what the garbage collector did meanwhile. A stall of half a second or more is also noted in Output.",
             "The measurements stay on this machine and contain names and durations only: no source text, file names or keys.",
         ]),
+        new("Unreleased", "Element properties",
+        [
+            "WPF > Element properties… (F4) edits the XAML element at the caret through a searchable list of its properties, those it sets first, then grouped by layout, appearance, text and the rest.",
+            "Each property has an editor for its type: dropdowns for enumerations, font weights and font families, not set / true / false for booleans, number boxes that refuse anything else (with Auto for widths and heights), one or four boxes for margins and corner radii, a colour swatch with a checked hex box and the solution's brush resources, and Grid.Row and Grid.Column bounded by the parent Grid.",
+            "Every change is written to the file at once as one undo step; Reset removes the attribute. Bindings and other markup extensions stay editable as text. Parent, Previous and Next move to another element, and the caret follows.",
+        ]),
         new("Unreleased", "Find unused XAML",
         [
             "WPF > Find unused XAML… opens a Cleanup tab in WPF Explorer that lists, for the whole solution or one project, StaticResource lookups that will fail at run time, resources nothing uses, dictionaries nothing merges, keys declared twice in the same set of merged dictionaries, x:Name values nothing refers to and unused namespace aliases.",
             "Each finding is Certain or Likely, with the reason. Resources in a library no project here references or in a theme dictionary are at most Likely, as is every unused resource when a file could not be read. A key or name that any C# file mentions, in a string or as an identifier such as nameof(Accent), is not reported, and neither is a lookup that could resolve somewhere the analysis cannot follow. Remove… is offered only where the analysis saw every use it could.",
             "Remove… deletes the selected resources, names and aliases in one edit you review first, and refuses a file that changed since the analysis. Ignore hides a finding for this workspace, and Copy report and Export… give the findings as Markdown or JSON.",
+        ]),
+        new("Unreleased", "View snapshots",
+        [
+            "Approve snapshot in the XAML Designer keeps a picture of the view in the selected scenario as its approved look. Compare with snapshot renders it again and shows the two side by side or with the changed pixels highlighted.",
+            "WPF > Compare all view snapshots… renders every view that has approved snapshots and lists what changed, what is new and what is missing. Approve as new snapshot accepts a change; an approved picture is never replaced without it.",
+            "Snapshots are PNG files with a snapshots.json index in each project's Snapshots folder, to commit with the project. They can be kept beside the solution or on this computer only instead.",
         ]),
         new("Unreleased", "Design-time data in the XAML designer",
         [
@@ -189,12 +319,25 @@ public static class ReleaseNoteCatalog
             "A preview that fails because of a design-time value is shown without design-time values, with the reason as a warning.",
             "Completion, hover, F12 and binding diagnostics follow a d:DataContext declared with x:Static, StaticResource or Binding, as they already did for d:DesignInstance.",
         ]),
+        new("Unreleased", "Insert a control from a searchable list",
+        [
+            "WPF > Insert control…, the command palette or MVVM > Insert control… in a XAML editor's context menu lists WPF controls, your project's own controls and common layout patterns. Type to filter; the ones you used last come first, and the XAML is shown before you insert it.",
+            "Enter writes the element at the caret, indented to fit, as a snippet you Tab through. Bindings use your view model's property names when the view's DataContext type is known, such as a DataGrid with a column per property, and placeholders otherwise.",
+            "A control of your project gets its xmlns prefix, declared on the root element when the file lacks it. With the caret inside a tag or attribute value nothing is inserted and the status bar says why.",
+            "New WPF item adds a window, a page, a custom control with its style in Themes/Generic.xaml, an attached property, a behavior (with Microsoft.Xaml.Behaviors.Wpf) and a view with a view model that needs no package.",
+        ]),
         new("Unreleased", "XAML and its preview in one tab",
         [
             "Split, in a XAML editor's context bar, View > Split XAML and preview or Shift+F7, shows the live preview beside the markup in the same tab. Typing updates it, the caret selects the element in the preview, and a click in the preview moves the caret.",
             "Turn the split between side by side and stacked, swap the sides, fold either side to a bar, and drag the splitter. Each file's split and arrangement are remembered for the workspace and come back with the tab.",
             "Split every XAML file, in the split's menu, opens XAML files you have not split or unsplit before in the arrangement you chose last. Open designer in the split's header shows the full designer with the outline and properties.",
             "One split previews at a time, the active tab's. A split that is hidden or folded holds no native preview and does no rendering.",
+        ]),
+        new("Unreleased", "Named window layouts",
+        [
+            "View > Layout > Save layout as… keeps the arrangement of the tool panes under a name. Apply layout, numbered in the menu and listed in the command palette, brings it back without touching your open tabs; Manage layouts… renames, deletes and reorders.",
+            "Default, Debugging and Focus are always there. Focus shows the editor alone.",
+            "While debugging, the window switches to the Debugging layout and returns to your own arrangement when the session ends, keeping what you changed while debugging for the next session. Settings > Appearance chooses the layout for debugging, for running tests and for XAML files, or turns switching off.",
         ]),
         new("Unreleased", "Tasks, debugger options and runtime checks",
         [
@@ -203,6 +346,12 @@ public static class ReleaseNoteCatalog
             "Settings > Debugging turns Just My Code, stepping over properties and operators, and stopping at entry on or off for programs F5 starts. The Debugger pane lists loaded modules and whether their symbols loaded.",
             "Opening a solution checks that the runtimes its programs need and the SDK its global.json asks for are installed. A banner lists what is missing and installs it from Microsoft's official installer after checking its SHA-512 hash.",
         ]),
+        new("Unreleased", "Edit a copy of a control's template or style",
+        [
+            "With the caret on a WPF control such as <Button> or <ComboBox>, Ctrl+. or the WPF menu offers Edit a copy of the template and Edit a copy of the style. The copy comes from the theme you choose, Aero2 by default.",
+            "Choose the key and where the copy goes: the element, this file, App.xaml or one of the project's resource dictionaries. A key the dictionary already has is refused as you type, and a style can apply to every control of its type.",
+            "The resource and the element's new Template or Style open in the change review as one change, with the file's own prefixes and indentation, and the editor then goes to the copy.",
+        ]),
         new("Unreleased", "Resources and translations in a table",
         [
             "A .resx opens as a table with the neutral text, one column per language and the comment; Table and XML in the editor's bar switch between the table and the file's text. Filter the names and values, or show only the rows a language is missing.",
@@ -210,10 +359,21 @@ public static class ReleaseNoteCatalog
             "Saving a .resx regenerates its Designer.cs in Visual Studio's format; a Designer.cs that was edited by hand or written by another tool is shown for review first, and a .resx without one can get a strongly typed class after you review the change.",
             "Refactor > Move to resource (or Ctrl+. in C#) moves the string at the caret to a .resx and uses its generated property, in C# and in XAML with x:Static.",
         ]),
+        new("Unreleased", "Less work per keystroke in large files",
+        [
+            "Typing > in a large XAML file no longer copies the whole file twice to decide whether to close the tag, and a quote, / or Enter there no longer makes a string for every element above the caret.",
+            "Keeping bookmarks, recent places and inline hints in step with each edit does far less work in a large file, and brackets, quotes and Enter in C# no longer make garbage for every colon above the caret. What each of these does is unchanged.",
+        ]),
         new("Unreleased", "Quieter typing",
         [
             "Reference counts and Git history above declarations no longer flicker on every character.",
             "Editing a method body or a comment no longer re-analyzes other open files or the project's XAML, and only searches again for declarations whose names the edit used. On large solutions this is most of the work a keystroke caused.",
+        ]),
+        new("Unreleased", "Colours and shapes in XAML",
+        [
+            "XAML files show a swatch before each colour, including StaticResource and DynamicResource references to colour resources; a key defined in several themes lists each one in the swatch's tooltip.",
+            "Click a colour's swatch, or run Pick colour… from the command palette, to change it with a colour picker that keeps how the colour was written, offers the project's colours and can use a resource of the same colour instead. Enter applies it as one undo step and Esc leaves the text as it was.",
+            "Hovering path markup such as Data=\"M 0,0 L 10,10\" shows the shape and its size.",
         ]),
         new("Unreleased", "Refactor XAML",
         [
@@ -226,20 +386,45 @@ public static class ReleaseNoteCatalog
         [
             "The C# completion list shows a glyph for each entry's kind and its namespace or containing type, never cuts a name off, and describes the selected entry beside the list with its signature and documentation.",
         ]),
+        new("Unreleased", "Go to definition into .NET and package code",
+        [
+            "F12, Ctrl+click, Go to implementation and Peek on a type or member from .NET or a NuGet package open its type decompiled to C# in a read-only tab, at the declaration. Before, the status bar only said the symbol had no source.",
+            "The code is the runtime's or the package's implementation, with method bodies, and decompiled files are kept, so the same type opens at once the next time.",
+            "In decompiled code, F12 goes on to the next type or member, or to your own source when the solution has it.",
+        ]),
         new("Unreleased", "Faster Find References and reference counts",
         [
             "Find References reads a solution's XAML about three times faster. On WpfStudio's own solution a search went from about 1.2 s to 0.35 s when nothing had been edited since the last one, and XAML errors after an edit come a few milliseconds sooner.",
             "Reference counts above declarations no longer search the whole solution again after every pause in a file with a member whose references cannot all be found in time, such as a Dispose method. In WpfStudio's editor view model each pause cost 13 s of background work for that; now it is about 1.2 s.",
         ]),
+        new("Unreleased", "Build with timing report",
+        [
+            "Build > Build with timing report (and Rebuild with timing report) runs the usual build and then shows where its time went: each project with its time, share and state, and the slowest targets and tasks, with plain names for XAML markup compilation, the temporary assembly and reference resolution.",
+            "A short list says what stands out in the numbers, such as one project taking more than half of the build or a restore longer than the rest, and nothing more.",
+            "The last 20 timed builds of a workspace are kept: the report compares with the previous one of the same scope (the same loaded projects), configuration and kind (build or rebuild), opens earlier ones from History, and copies as a text table or saves as CSV.",
+            "A normal Build is unchanged. A cancelled build shows what it saw until it stopped, without timings, which MSBuild writes only when a build ends.",
+        ]),
         new("Unreleased", "Faster solution opening",
         [
             "A solution whose project files changed opens from its saved project model in seconds. MSBuild corrects it in the background, and Output says when it is out of date.",
+        ]),
+        new("Unreleased", "Project dependencies",
+        [
+            "Tools > Project dependencies… lists each project's references and the packages they bring in, from its last restore, with a filter and, for any package, every way it reaches the project.",
+            "References that nothing in the project's code or XAML uses are marked as appearing unused. Where that cannot be known, such as analyzers, build files or a project that does not compile, the reference says so and why.",
+            "Remove reference… shows the project file change for review, then restores the project.",
         ]),
         new("Unreleased", "Packages for the whole solution",
         [
             "Tools > NuGet packages can work on the entire solution. Updates lists every package with a newer version and updates the ones you tick, or all of them, in one reviewed change followed by one restore.",
             "Vulnerabilities lists packages with known advisories, transitive ones included, with what brings them in and a link to each advisory, and fixes them by updating the reference or referencing a newer version directly. It can check once each time a solution opens; that is off until you turn it on.",
             "Consolidate sets a package used at several versions to one version, and Convert to central package management moves every version into Directory.Packages.props. Installed can show transitive and deprecated packages.",
+        ]),
+        new("Unreleased", "Compare any two files",
+        [
+            "File > Compare with compares the active file with an open tab or any file, with the clipboard, or with its saved version while it has unsaved edits. Two files… compares any pair.",
+            "Comparisons open in the same diff view as Git and local history, in their own window, with labels that name each side, its encoding and its line endings. They refresh as you edit and when the files change on disk.",
+            "A difference only in line endings, the final line break or the encoding is named instead of hidden or shown as every line changed. Binary files are refused and files over 2 MB ask first.",
         ]),
         new("Unreleased", "Workbench essentials",
         [
@@ -257,12 +442,24 @@ public static class ReleaseNoteCatalog
             "The editor and formatting follow .editorconfig indentation and max_line_length, and saving follows its trailing whitespace, final newline and charset without ever changing text inside string literals; the status bar shows and converts a file's indentation.",
             "Code > Add .editorconfig writes one from the code you already have.",
         ]),
+        new("Unreleased", "Pick up where you left off",
+        [
+            "Opening a solution reopens the tabs it had last time, in their order, with the caret where it was: the tab you were in comes first and the others follow in the background. Files that no longer exist are skipped and counted in the status bar.",
+            "Tabs are remembered per Git branch. After you switch branches, from the Git pane or a terminal, WpfStudio offers the tabs you had on that branch; choose Reopen this branch's tabs or Keep current tabs in the command palette. Tabs with unsaved changes never close.",
+            "Window > Reopen last session's tabs brings them back on request, and Settings > Files and saving > Tabs turns either behaviour off.",
+        ]),
         new("Unreleased", "Know where you are",
         [
             "A bar above C# editors names the type and member the caret is in, with filterable lists that include members other partial parts and base types declare (Alt+M opens the member list); above XAML editors it shows the element path, and it keeps working on broken markup.",
             "Alt+F12 peeks at a definition in a card under the line.",
             "Right-click a tab to close the others, those to its right or the saved ones, to pin it, to copy its path or to open its folder; pinned tabs come first and stay open.",
             "Alt+Shift+T reopens closed tabs where they were, and Ctrl+Shift+, lists the places you edited or visited lately, with their code.",
+        ]),
+        new("Unreleased", "Blame on every line, and a commit graph",
+        [
+            "In any file in a Git repository, the caret's line shows who last changed it, when and why, dimmed after the line's end. Point at it for the commit, or turn it off in View > Current line's author.",
+            "View > Blame for every line adds a margin with the author and date of each run of lines from one commit, shaded by age; click a line to open its commit in Git history.",
+            "Git history draws a graph of branches, merges and forks beside the commits, kept as older commits load.",
         ]),
         new("Unreleased", "Stash, stage lines and tidy history",
         [
@@ -273,11 +470,24 @@ public static class ReleaseNoteCatalog
             "A Branches tab: filter, switch, check out a remote branch as a tracking branch, merge, rename, delete with any lost commits named, set or clear the upstream, and fetch with prune. Pull can merge or rebase, remembered per repository.",
             "History can cherry-pick, revert, reset, create a branch or tag at a commit, compare a commit with the working tree, and search all history by message, author, file or changed text. A Compare tab shows any branch, tag or commit beside the working files.",
         ]),
+        new("Unreleased", "Know what is wrong before you confirm",
+        [
+            "More forms say why a value would be refused while you type it, and keep the button that would use it off until it is fixed: launch profile variables, package IDs and versions, a pull request's target branch and work items, the branch name template, Wrap in, the memory profiler's DAC and the performance profiler's extra providers.",
+            "Launch profiles offer well-known .NET environment variables, and say when the program or working folder is not there yet without stopping you from saving.",
+            "Running a pipeline opens a small form that lists the remote's branches; any other branch or tag can still be typed.",
+        ]),
         new("Unreleased", "Catch accessibility problems as you type",
         [
             "XAML editors and Problems now point out what a screen reader or keyboard user cannot use: unnamed icon buttons, unlabelled inputs, access keys that go nowhere or twice, mouse-only elements, hidden focus, low-contrast text and headerless columns.",
             "Ctrl+. adds names, labels, free access keys, Buttons for mouse-only elements, or an ignore comment.",
             "Accessibility report in the command palette checks the whole solution and can be copied as Markdown; Accessibility checks settings turns rules off or changes their level.",
+        ]),
+        new("Unreleased", "Code metrics and hotspots",
+        [
+            "Code > Code metrics… shows maintainability index, cyclomatic complexity, depth of inheritance, class coupling and lines for the solution, a project or the current file, in a sortable, searchable tree of projects, namespaces, types and members.",
+            "Code that is too complex or hard to maintain is marked; Only show what needs attention hides the rest, and the limits are remembered per solution.",
+            "The Hotspots tab ranks the complex code whose files changed most in the last 3, 6 or 12 months or all time, with a reason for each score.",
+            "Go to any row with Enter or a double-click, and copy either tab as text or save it as CSV. Nothing is measured until you press Calculate.",
         ]),
         new("2026-10-28", "Editor polish and settings",
         [

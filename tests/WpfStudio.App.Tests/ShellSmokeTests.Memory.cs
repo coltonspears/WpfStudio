@@ -15,7 +15,7 @@ public sealed partial class ShellSmokeTests
     {
         shell.ShowToolCommand.Execute("Profiler"); await Idle();
         var tab = manager.Layout.Descendents().OfType<LayoutDocument>().Single(d => d.ContentId == "Profiler");
-        var pane = Assert.IsType<MemoryProfilerPane>(tab.Content);
+        var pane = Descendants<MemoryProfilerPane>((System.Windows.DependencyObject)tab.Content).Single();
         Assert.Same(shell.MemoryProfiler, pane.DataContext); Assert.Equal("Profiler", shell.ActiveWorkbench);
         var focused = Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_MEMORY_ONLY") == "1";
         // The focused run gives the docked workbench a desktop-sized document area for review screenshots.
@@ -186,7 +186,7 @@ public sealed partial class ShellSmokeTests
             // Closing/reopening the docked workbench preserves its view model and pinned baseline.
             tab.Close(); await Idle(); shell.ShowToolCommand.Execute("Profiler"); await Idle();
             Assert.True(model.HasBaseline);
-            Assert.Same(pane, manager.Layout.Descendents().OfType<LayoutDocument>().Single(d => d.ContentId == "Profiler").Content);
+            Assert.Same(pane, Descendants<MemoryProfilerPane>((System.Windows.DependencyObject)manager.Layout.Descendents().OfType<LayoutDocument>().Single(d => d.ContentId == "Profiler").Content).Single());
         }
         finally { if (!fixture.HasExited) fixture.Kill(); }
 

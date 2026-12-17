@@ -12,7 +12,21 @@ namespace WpfStudio.Core.Text;
 public sealed record CodeSnippet(string Shortcut, string Title, string Extension, string Body)
 {
     public bool WrapsSelection => Body.Contains("$selected$", StringComparison.Ordinal);
+    /// <summary>Where a snippet of your own was read from; <see cref="SnippetSource.BuiltIn"/> for the catalog below.</summary>
+    public SnippetSource Source { get; init; }
+    /// <summary>The file a snippet of your own came from, relative to its snippets folder.</summary>
+    public string File { get; init; } = "";
+    public string Description { get; init; } = "";
+    /// <summary>Offered by its shortcut, in completion and in Insert snippet. A Visual Studio snippet that only surrounds is not.</summary>
+    public bool IsExpansion { get; init; } = true;
+    /// <summary>Offered in Surround with. Such a snippet holds <c>$selected$</c>.</summary>
+    public bool IsSurround { get; init; }
+    /// <summary>"repository" or "personal" for a snippet of your own, empty for a built-in one.</summary>
+    public string OriginLabel => Source switch { SnippetSource.Repository => "repository", SnippetSource.Personal => "personal", _ => "" };
 }
+
+/// <summary>Where a snippet comes from. A snippet of the repository overrides a personal one with the same shortcut, which overrides a built-in one.</summary>
+public enum SnippetSource { BuiltIn, Personal, Repository }
 
 public abstract record SnippetPart;
 public sealed record SnippetLiteral(string Text) : SnippetPart;
@@ -70,11 +84,37 @@ public static partial class SnippetCatalog
         new("cmd", "Button bound to a command", ".xaml", "<Button Content=\"$text=Save$\" Command=\"{Binding $command=SaveCommand$}\" />$end$"),
     ];
 
+    private static IReadOnlyList<CodeSnippet> _user = [];
+    private static IReadOnlyList<CodeSnippet> _effective = All;
+
+    /// <summary>
+    /// Snippets of your own, repository ones first, as <see cref="UserSnippets.Load"/> read them. Replaced whole from any thread:
+    /// readers on the UI thread see the old list or the new one, never a mix.
+    /// </summary>
+    public static IReadOnlyList<CodeSnippet> User
+    {
+        get => Volatile.Read(ref _user);
+        set
+        {
+            IReadOnlyList<CodeSnippet> user = value ?? [];
+            Volatile.Write(ref _effective, UserSnippets.Merge(All, user));
+            Volatile.Write(ref _user, user);
+        }
+    }
+
+    /// <summary>Your snippets, then the built-in ones that none of yours overrides.</summary>
+    public static IReadOnlyList<CodeSnippet> Effective => Volatile.Read(ref _effective);
+
+    /// <summary>The snippets offered by shortcut in files with this extension.</summary>
     public static IEnumerable<CodeSnippet> For(string extension) =>
-        All.Where(snippet => snippet.Extension.Equals(extension, StringComparison.OrdinalIgnoreCase));
+        Effective.Where(snippet => snippet.IsExpansion && snippet.Extension.Equals(extension, StringComparison.OrdinalIgnoreCase));
 
     public static CodeSnippet? Find(string shortcut, string extension) =>
-        For(extension).FirstOrDefault(snippet => snippet.Shortcut.Equals(shortcut, StringComparison.Ordinal));
+        shortcut.Length == 0 ? null : For(extension).FirstOrDefault(snippet => snippet.Shortcut.Equals(shortcut, StringComparison.Ordinal));
+
+    /// <summary>Your snippets of type SurroundsWith for files with this extension; the built-in wrappers are in <see cref="SnippetSurround"/>.</summary>
+    public static IEnumerable<CodeSnippet> SurroundsFor(string extension) =>
+        Effective.Where(snippet => snippet.IsSurround && snippet.WrapsSelection && snippet.Extension.Equals(extension, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Splits a snippet body into literal text, fields, mirrors and markers. The first occurrence of a name is the field.</summary>
     public static IReadOnlyList<SnippetPart> Parse(string body)

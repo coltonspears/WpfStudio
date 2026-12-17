@@ -1,0 +1,72 @@
+<UserControl x:Class="WpfStudio.App.Features.Inspection.LiveDataCaptureView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:local="clr-namespace:WpfStudio.App.Features.Inspection"
+ AutomationProperties.Name="Capture as preview data">
+ <!-- The review of captured data, shown over the Live XAML pane while it is open. -->
+ <Grid Background="{DynamicResource OverlayBrush}">
+  <Border Style="{StaticResource OverlayCard}" Margin="24" Padding="16">
+   <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+     <TextBlock Text="{Binding Title}" Style="{StaticResource PaneHeading}"/>
+     <TextBlock Text="{Binding Summary}" Style="{StaticResource Caption}" Margin="0,4,0,0"/>
+    </StackPanel>
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+      <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" Margin="0,0,6,0" MinWidth="80"
+              ToolTip="Review the new file, the project item and the view's d:DataContext, then save them" AutomationProperties.Name="Save captured data"/>
+      <Button Content="Open in designer" Command="{Binding OpenInDesignerCommand}" Style="{StaticResource QuietButton}" Margin="0,0,6,0"
+              ToolTip="Open the view in the designer, drawn with the saved data"/>
+      <Button Content="Close" Command="{Binding CloseCommand}" Style="{StaticResource QuietButton}" AutomationProperties.Name="Close capture review"/>
+     </StackPanel>
+     <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
+    </DockPanel>
+    <Grid>
+     <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="240"/><ColumnDefinition Width="12"/><ColumnDefinition Width="340"/></Grid.ColumnDefinitions>
+     <TreeView ItemsSource="{Binding Rows}" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}"
+               VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" AutomationProperties.Name="Captured values">
+      <TreeView.ItemContainerStyle>
+       <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+        <Setter Property="IsExpanded" Value="{Binding IsExpanded,Mode=TwoWay}"/>
+       </Style>
+      </TreeView.ItemContainerStyle>
+      <TreeView.Resources>
+       <HierarchicalDataTemplate DataType="{x:Type local:LiveDataRow}" ItemsSource="{Binding Children}">
+        <StackPanel Orientation="Horizontal">
+         <CheckBox IsChecked="{Binding IsIncluded}" IsEnabled="{Binding CanInclude}" VerticalAlignment="Center" Margin="0,0,6,0"
+                   ToolTip="Keep this value in the preview data" AutomationProperties.Name="{Binding Path}"/>
+         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+         <TextBlock Text="  " VerticalAlignment="Center"/>
+         <TextBlock Text="{Binding Value}" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="560" ToolTip="{Binding Value}"/>
+        </StackPanel>
+       </HierarchicalDataTemplate>
+      </TreeView.Resources>
+     </TreeView>
+     <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel>
+       <TextBlock Text="View" Style="{StaticResource SectionLabel}"/>
+       <ComboBox ItemsSource="{Binding Views}" SelectedItem="{Binding SelectedView}" DisplayMemberPath="Label" AutomationProperties.Name="View to declare the data on"
+                 ToolTip="The view whose d:DataContext reads the file. The innermost view around the element comes first."/>
+       <TextBlock Text="No view in the open solution can declare this data." Style="{StaticResource Caption}" Margin="0,4,0,0"
+                  Visibility="{Binding HasViews,Converter={StaticResource Presence},ConverterParameter=Invert}"/>
+       <TextBlock Text="File, relative to the project folder" Style="{StaticResource SectionLabel}" Margin="0,12,0,8"/>
+       <TextBox Text="{Binding DataPath,UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Design data file path"/>
+       <TextBlock Text="{Binding FileDescription}" Style="{StaticResource Caption}" Margin="0,6,0,0"/>
+       <StackPanel Visibility="{Binding HasRedactedNames,Converter={StaticResource BooleanToVisibility}}" Margin="0,12,0,0">
+        <TextBlock Text="Left empty because the name looks secret" Style="{StaticResource SectionLabel}"/>
+        <ItemsControl ItemsSource="{Binding RedactedNames}">
+         <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+       </StackPanel>
+       <StackPanel Visibility="{Binding Notes.Count,Converter={StaticResource Presence}}" Margin="0,12,0,0">
+        <TextBlock Text="Notes" Style="{StaticResource SectionLabel}"/>
+        <ItemsControl ItemsSource="{Binding Notes}">
+         <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Caption}" Margin="0,0,0,4"/></DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+       </StackPanel>
+      </StackPanel>
+     </ScrollViewer>
+    </Grid>
+   </DockPanel>
+  </Border>
+ </Grid>
+</UserControl>

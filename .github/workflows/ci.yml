@@ -6,26 +6,36 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      profile_startup:
+        description: Measure and profile the application's start instead of running the tests
+        type: boolean
+        default: false
+      code_ref:
+        description: With profile_startup, the commit or branch to measure. Empty means the one this run is on
+        type: string
+        default: ''
+      test_project:
+        description: Run one test project only, such as tests/WpfStudio.App.Tests. Empty runs every suite
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 # A newer push to the same pull request or branch makes the running check pointless.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}-${{ inputs.code_ref }}-${{ inputs.test_project }}
   cancel-in-progress: true
 
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
-  # The shell smoke test allows 5 seconds from constructing the window to its first idle. On the slowest runners
-  # (EPYC 7763) the shell took about 4.2 seconds before pull requests 79 to 103 and takes 6.4 to 6.7 with all of
-  # them. This limit is for those runners until the start is back under 5 seconds there; then the line can go.
-  WPFSTUDIO_TEST_STARTUP_BUDGET_SECONDS: 8
 
 jobs:
   build-and-test:
     name: Build and test
+    if: ${{ !inputs.profile_startup }}
     runs-on: windows-latest
     # The suites took 37 minutes side by side; one at a time takes longer.
     timeout-minutes: 120
@@ -72,8 +82,18 @@ jobs:
 
       # One test assembly at a time (-m:1). Together, the twelve suites start preview hosts, language workers, LocalDB and
       # inspected applications all at once, which a four-core runner cannot serve within the suites' time budgets.
+      # A run started by hand can name one test project, to try a change to it without the half hour the others take.
+      # Alone, the smoke test is the runner's first use of WPF: constructing the window took 1.7 to 2.6 s in such runs, against
+      # 0.2 s after the other suites. Its start time then says nothing about a regression, so the five-second limit is kept
+      # for the full run only.
       - name: Test
-        run: dotnet test WpfStudio.sln --configuration Release --no-build -m:1 --logger trx --results-directory TestResults
+        shell: pwsh
+        env:
+          TEST_PROJECT: ${{ inputs.test_project }}
+        run: |
+          $target = if ($env:TEST_PROJECT) { $env:TEST_PROJECT } else { 'WpfStudio.sln' }
+          if ($env:TEST_PROJECT) { $env:WPFSTUDIO_TEST_STARTUP_BUDGET_SECONDS = '30' }
+          dotnet test $target --configuration Release --no-build -m:1 --logger trx --results-directory TestResults
 
       # The smoke test prints the shell's start time, which the console shows only for a failed test.
       - name: Report the shell's start time
@@ -88,5 +108,89 @@ jobs:
         with:
           name: test-results
           path: TestResults
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Run by hand, in place of the tests: starts the built application with an empty profile, as tools/Smoke-Portable.ps1
+  # does, and prints how long each start took, the application's own report of what its UI thread ran, and where the
+  # thread's time went in a recorded start. Give code_ref to measure another commit with this run's tools.
+  profile-startup:
+    name: Profile startup
+    if: ${{ inputs.profile_startup }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the code to measure
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.code_ref || github.sha }}
+
+      - name: Check out this run's tools
+        uses: actions/checkout@v7
+        with:
+          path: _tools
+          sparse-checkout: tools
+
+      - name: Install the .NET SDK from global.json
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Describe the runner
+        shell: pwsh
+        run: |
+          $cpu = Get-CimInstance Win32_Processor
+          "CPU: $($cpu.Name), $($cpu.NumberOfLogicalProcessors) logical processors"
+          "Code: $(git rev-parse HEAD)"
+
+      - name: Give the desktop the size of the default window
+        shell: pwsh
+        run: ./_tools/tools/Set-DesktopSize.ps1 -Width 1920 -Height 1080
+
+      - name: Download the pinned debugger
+        shell: pwsh
+        run: ./tools/Get-Debugger.ps1
+
+      - name: Build the application
+        run: dotnet build src/WpfStudio.App/WpfStudio.App.csproj --configuration Release
+
+      # The first start pays for a cold file cache. The report printed is the last start's.
+      - name: Start the application six times
+        shell: pwsh
+        run: |
+          $application = 'src/WpfStudio.App/bin/Release/net10.0-windows'
+          foreach ($run in 1..6) {
+            $result = ./_tools/tools/Smoke-Portable.ps1 -ApplicationDirectory $application -OutputPath "startup/run$run.json" -PerformanceLogPath "startup/performance$run.log" -StartupTimeoutSeconds 90
+            "Start ${run}: window shown at $($result.WindowShownMs) ms and shell initialized at $($result.ShellInitializedMs) ms by the application's own report; $($result.ProcessStartToIdleShellMs) ms until the script found the window answering"
+          }
+          ''
+          Get-Content -LiteralPath startup/performance6.log
+
+      # Every .NET process started here records itself, each to its own file; the application's is found by its process id.
+      - name: Record one start and say where the UI thread's time went
+        shell: pwsh
+        run: |
+          dotnet tool install --global dotnet-trace
+          $env:DOTNET_EnableEventPipe = '1'
+          $env:DOTNET_EventPipeOutputPath = Join-Path $PWD 'startup/start_{pid}.nettrace'
+          $result = ./_tools/tools/Smoke-Portable.ps1 -ApplicationDirectory src/WpfStudio.App/bin/Release/net10.0-windows -OutputPath startup/recorded.json -PerformanceLogPath startup/performance-recorded.log -StartupTimeoutSeconds 120 -ShutdownTimeoutSeconds 60
+          Remove-Item Env:DOTNET_EnableEventPipe, Env:DOTNET_EventPipeOutputPath
+          "Recorded start: window shown at $($result.WindowShownMs) ms, slowed by the recording"
+          $trace = "startup/start_$($result.ProcessId).nettrace"
+          # dotnet-trace is built for an earlier runtime than the one global.json installs.
+          $env:DOTNET_ROLL_FORWARD = 'Major'
+          dotnet-trace convert $trace --format Speedscope --output startup/start
+          python ./_tools/tools/Summarize-Trace.py startup/start.speedscope.json
+
+      - name: Keep the recording
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: startup-profile
+          path: |
+            startup/*.nettrace
+            startup/*.json
+            startup/*.log
+            !startup/*.speedscope.json
           if-no-files-found: ignore
           retention-days: 14

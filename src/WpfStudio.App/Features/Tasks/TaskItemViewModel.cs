@@ -86,6 +86,10 @@ public sealed partial class TaskEditorViewModel : ObservableObject
     /// Filled when the form opens and not while it is open, so a chosen item is never taken from under the dropdown; any other folder can be typed.
     /// </summary>
     [ObservableProperty] public partial IReadOnlyList<string> WorkingDirectories { get; set; } = [];
+    /// <summary>Common programs, then the commands this workspace's tasks run; filled when the form opens. Any command can be typed.</summary>
+    [ObservableProperty] public partial IReadOnlyList<string> Commands { get; set; } = [];
+    /// <summary>Well-known environment variable names, then the ones this workspace's tasks set; filled when the form opens.</summary>
+    [ObservableProperty] public partial IReadOnlyList<string> VariableNames { get; set; } = [];
     /// <summary>Variables set for the task only, one row each.</summary>
     public ObservableCollection<EnvironmentVariableRow> EnvironmentVariables { get; } = [];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasGroup))] public partial TaskGroup Group { get; set; }

@@ -31,11 +31,11 @@ public sealed partial class ShellViewModel
         if (document.IsXaml) definitions = await document.XamlDefinitionAsync(caret, _lifetime.Token);
         else
         {
-            var result = await FindCSharpDefinitionAsync(document);
+            var result = IsDecompiledSource(document) ? await DecompiledDefinitionResultAsync(document) : await FindCSharpDefinitionAsync(document);
             (definitions, note) = (result.Locations, result.Status);
             if (Moved()) return;
             if (definitions.Count == 1) implementations = await PeekImplementationsAsync(document);
-            else if (definitions.Count == 0 && result.Resolved) info = await document.QuickInfoAsync(caret, _lifetime.Token);
+            else if (definitions.Count == 0 && result.Resolved) (definitions, note, info) = await PeekDecompiledAsync(document, caret, note);
         }
         if (Moved()) return;
         if (definitions.Count == 0 && info is null) { Status = note ?? "No definition found to peek at"; return; }

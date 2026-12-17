@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Threading;
 using WpfStudio.App.Services;
 using WpfStudio.App.ViewModels;
 
@@ -21,7 +22,21 @@ public partial class MainWindow : Window
             if (args.NewValue is not ShellViewModel shell) return;
             shell.Theme.Track(this);
             shell.ShutdownRequested += CloseWithoutAsking;
+            // The user's shortcuts and Visual Studio's two-key ones, put on the key bindings below once the window has loaded.
+            Features.Keymap.WindowKeymap.Attach(this, shell.Keymap);
         };
+    }
+
+    /// <summary>
+    /// Shows the window once its bindings have attached. They were made while the window had no data context, and WPF
+    /// attaches such bindings later, from the dispatcher. Shown before that, the window is laid out and drawn once as if
+    /// nothing were bound: every overlay and every settings page visible, and no text in place.
+    /// </summary>
+    public async Task ShowWhenBoundAsync()
+    {
+        // WPF queued the attaching at this priority when the markup was read, so it runs before this continues.
+        await Dispatcher.Yield(DispatcherPriority.DataBind);
+        Show();
     }
 
     /// <summary>For an update: the shell has already asked about unsaved work, so the close guard must not ask again.</summary>
