@@ -87,13 +87,55 @@ public sealed partial class ScaffoldingService
         return text[lineStart..close].Trim().Length == 0 ? text.Insert(lineStart, style) : text.Insert(close, newline + style);
     }
 
-    /// <summary>The attribute with its generic dictionary location switched from None to the assembly itself; null when it is not None.</summary>
+    /// <summary>
+    /// The attribute with its generic dictionary location switched from None to the assembly itself, changing only that one
+    /// word so comments around it stay; null when it is not None or its arguments cannot be read.
+    /// </summary>
     public static string? EnableGenericThemes(string source)
     {
-        var match = ThemeInfoAttribute().Match(source);
-        if (!match.Success || !match.Groups["generic"].Value.EndsWith("ResourceDictionaryLocation.None", StringComparison.Ordinal)) return null;
+        var code = WithoutComments(source);
+        var match = ThemeInfoArguments().Match(code);
+        if (!match.Success) return null;
         var generic = match.Groups["generic"];
-        return source[..generic.Index] + "ResourceDictionaryLocation.SourceAssembly" + source[(generic.Index + generic.Length)..];
+        if (generic.Value.Split('.')[^1].Trim() != "None") return null;
+        var start = generic.Index + generic.Length - "None".Length;
+        return source[..start] + "SourceAssembly" + source[(start + "None".Length)..];
+    }
+
+    /// <summary>True when <paramref name="source"/> declares an assembly-level ThemeInfo attribute in any spelling.</summary>
+    public static bool DeclaresThemeInfo(string source) =>
+        source.Contains("ThemeInfo", StringComparison.Ordinal) && ThemeInfoDeclaration().IsMatch(WithoutComments(source));
+
+    /// <summary>The text with every comment replaced by spaces (line breaks kept), so offsets still match; strings are left alone.</summary>
+    private static string WithoutComments(string source)
+    {
+        var chars = source.ToCharArray();
+        for (var i = 0; i < chars.Length; i++)
+        {
+            if (chars[i] == '"' || chars[i] == '\'')
+            {
+                var quote = chars[i];
+                var verbatim = quote == '"' && i > 0 && chars[i - 1] == '@';
+                for (i++; i < chars.Length && chars[i] != quote; i++)
+                {
+                    if (chars[i] == '\\' && !verbatim) i++;
+                    else if (chars[i] == '\n' && !verbatim) break;
+                }
+                if (verbatim && i + 1 < chars.Length && chars[i + 1] == '"') i++;
+                continue;
+            }
+            if (chars[i] != '/' || i + 1 >= chars.Length) continue;
+            if (chars[i + 1] == '/')
+                for (; i < chars.Length && chars[i] != '\n' && chars[i] != '\r'; i++) chars[i] = ' ';
+            else if (chars[i + 1] == '*')
+            {
+                var end = source.IndexOf("*/", i + 2, StringComparison.Ordinal);
+                end = end < 0 ? chars.Length : end + 2;
+                for (; i < end; i++) if (chars[i] is not ('\n' or '\r')) chars[i] = ' ';
+                i--;
+            }
+        }
+        return new string(chars);
     }
 
     /// <summary>The source file that declares the ThemeInfo attribute, skipping build output.</summary>
@@ -109,11 +151,17 @@ public sealed partial class ScaffoldingService
             try { text = File.ReadAllText(path); }
             catch (IOException) { continue; }
             catch (UnauthorizedAccessException) { continue; }
-            if (text.Contains("ThemeInfo", StringComparison.Ordinal) && ThemeInfoAttribute().IsMatch(text)) return (path, text);
+            if (DeclaresThemeInfo(text)) return (path, text);
         }
         return null;
     }
 
-    [GeneratedRegex(@"\[\s*assembly\s*:\s*(?:System\.Windows\.)?ThemeInfo(?:Attribute)?\s*\(\s*[^,()]+,\s*(?<generic>[\w.]+)\s*\)")]
-    private static partial Regex ThemeInfoAttribute();
+    // Both run on text whose comments are blanked. Any assembly attribute list naming ThemeInfo counts as a declaration.
+    private const string ThemeInfoName = @"(?:global\s*::\s*)?(?:System\s*\.\s*Windows\s*\.\s*)?ThemeInfo(?:Attribute)?\s*\(";
+
+    [GeneratedRegex(@"\[\s*assembly\s*:[^\]]*?(?<![\w.])" + ThemeInfoName)]
+    private static partial Regex ThemeInfoDeclaration();
+
+    [GeneratedRegex(@"\[\s*assembly\s*:[^\]]*?(?<![\w.])" + ThemeInfoName + @"\s*(?:\w+\s*:\s*)?[\w.\s]+?,\s*(?:\w+\s*:\s*)?(?<generic>\w+(?:\s*\.\s*\w+)*)\s*\)")]
+    private static partial Regex ThemeInfoArguments();
 }

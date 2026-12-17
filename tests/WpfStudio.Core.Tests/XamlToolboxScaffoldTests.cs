@@ -51,6 +51,70 @@ public sealed class XamlToolboxScaffoldTests
         Assert.Null(ScaffoldingService.EnableGenericThemes("class Nothing { }"));
     }
 
+    // The AssemblyInfo.cs of the WPF project template, as in src/WpfStudio.App/AssemblyInfo.cs.
+    private const string TemplateAssemblyInfo = """
+        using System.Windows;
+
+        [assembly:ThemeInfo(
+            ResourceDictionaryLocation.None,            //where theme specific resource dictionaries are located
+                                                        //(used if a resource is not found in the page,
+                                                        // or application resource dictionaries)
+            ResourceDictionaryLocation.SourceAssembly   //where the generic resource dictionary is located
+                                                        //(used if a resource is not found in the page,
+                                                        // app, or any theme specific resource dictionaries)
+        )]
+        """;
+
+    [Fact]
+    public void TheTemplateThemeInfoWithItsCommentsIsRecognized()
+    {
+        Assert.True(ScaffoldingService.DeclaresThemeInfo(TemplateAssemblyInfo));
+        Assert.Null(ScaffoldingService.EnableGenericThemes(TemplateAssemblyInfo));
+
+        var off = TemplateAssemblyInfo.Replace("ResourceDictionaryLocation.SourceAssembly   //where the generic", "ResourceDictionaryLocation.None   //where the generic", StringComparison.Ordinal);
+        Assert.Equal(TemplateAssemblyInfo, ScaffoldingService.EnableGenericThemes(off));
+    }
+
+    [Theory]
+    [InlineData("[assembly : ThemeInfo(ResourceDictionaryLocation.None, ResourceDictionaryLocation.SourceAssembly)]")]
+    [InlineData("[ assembly: /* themes */ ThemeInfoAttribute( /* a */ ResourceDictionaryLocation.None /* b */ , /* c */ ResourceDictionaryLocation.SourceAssembly /* d */ )]")]
+    [InlineData("[assembly: System.Windows.ThemeInfo(System.Windows.ResourceDictionaryLocation.None, System.Windows.ResourceDictionaryLocation.SourceAssembly)]")]
+    [InlineData("[assembly: global::System.Windows.ThemeInfoAttribute(ResourceDictionaryLocation.None, ResourceDictionaryLocation.SourceAssembly)]")]
+    [InlineData("[assembly: SupportedOSPlatform(\"windows\"), ThemeInfo(ResourceDictionaryLocation.None, ResourceDictionaryLocation.SourceAssembly)]")]
+    [InlineData("[assembly: ThemeInfo(themeDictionaryLocation: ResourceDictionaryLocation.None, genericDictionaryLocation: ResourceDictionaryLocation.SourceAssembly)]")]
+    public void AnyAssemblyThemeInfoCountsAsDeclared(string source) => Assert.True(ScaffoldingService.DeclaresThemeInfo(source));
+
+    [Theory]
+    [InlineData("// [assembly: ThemeInfo(ResourceDictionaryLocation.None, ResourceDictionaryLocation.SourceAssembly)]")]
+    [InlineData("/* [assembly: ThemeInfo(ResourceDictionaryLocation.None, ResourceDictionaryLocation.SourceAssembly)] */")]
+    [InlineData("[assembly: MyThemeInfo(1, 2)]")]
+    [InlineData("[ThemeInfo(ResourceDictionaryLocation.None, ResourceDictionaryLocation.SourceAssembly)] class Odd { }")]
+    public void CommentsAndOtherAttributesDoNotCountAsDeclared(string source) => Assert.False(ScaffoldingService.DeclaresThemeInfo(source));
+
+    [Fact]
+    public void OnlyTheGenericLocationWordChangesAndCommentsStay()
+    {
+        const string source = "[assembly: ThemeInfo(ResourceDictionaryLocation.None /* themes */, /* generic */ ResourceDictionaryLocation . None // nowhere\n)]";
+        Assert.Equal("[assembly: ThemeInfo(ResourceDictionaryLocation.None /* themes */, /* generic */ ResourceDictionaryLocation . SourceAssembly // nowhere\n)]",
+            ScaffoldingService.EnableGenericThemes(source));
+    }
+
+    [Fact]
+    public async Task ACustomControlAddsNoSecondThemeInfoToTheTemplateAssemblyInfo()
+    {
+        var directory = NewDirectory();
+        try
+        {
+            var project = Path.Combine(directory, "Shop.csproj");
+            await File.WriteAllTextAsync(project, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>");
+            await File.WriteAllTextAsync(Path.Combine(directory, "AssemblyInfo.cs"), TemplateAssemblyInfo);
+            var created = await new ScaffoldingService().CreateAsync(project, directory, "Gauge", ScaffoldKind.CustomControl);
+            Assert.DoesNotContain(created, change => change.Path.EndsWith("ThemeInfo.cs", StringComparison.Ordinal));
+            Assert.DoesNotContain(created, change => change.Path.EndsWith("AssemblyInfo.cs", StringComparison.Ordinal));
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
     [Fact]
     public void ChoicesListEachNewTemplateAfterItsClosestKindAndExplainAMissingPackage()
     {
