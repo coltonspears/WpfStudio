@@ -235,6 +235,18 @@ public sealed class XamlRefactoringTests
             Apply(plain, Kinds.ExtractStyle, new(Key: "", Target: "root", Properties: ["FontSize"])));
     }
 
+    [Fact]
+    public void AStyleStaysWhereTheResourcesItsValuesUseCanBeSeen()
+    {
+        var before = $"<Window {Ns}><Grid><Grid.Resources><SolidColorBrush x:Key=\"Panel\" Color=\"Red\" /></Grid.Resources><|Button Background=\"{{StaticResource Panel}}\" FontSize=\"14\" /></Grid></Window>";
+        var refused = Result(before, Kinds.ExtractStyle, new(Key: "Card", Target: "root", Properties: ["Background", "FontSize"])).Error;
+        Assert.Equal("Background uses the resource 'Panel' from the Grid's resources, which Window.Resources in this file cannot see. Choose a place nearer the Button, or leave Background out.", refused);
+        Assert.Equal($"<Window {Ns}><Window.Resources>\n    <Style x:Key=\"Card\" TargetType=\"Button\">\n        <Setter Property=\"FontSize\" Value=\"14\" />\n    </Style>\n</Window.Resources><Grid><Grid.Resources><SolidColorBrush x:Key=\"Panel\" Color=\"Red\" /></Grid.Resources><Button Background=\"{{StaticResource Panel}}\" Style=\"{{StaticResource Card}}\" /></Grid></Window>",
+            Apply(before, Kinds.ExtractStyle, new(Key: "Card", Target: "root", Properties: ["FontSize"])));
+        Assert.Equal($"<Window {Ns}><Grid><Grid.Resources><SolidColorBrush x:Key=\"Panel\" Color=\"Red\" /></Grid.Resources><Button Style=\"{{DynamicResource Card}}\" FontSize=\"14\"><Button.Resources>\n    <Style x:Key=\"Card\" TargetType=\"Button\">\n        <Setter Property=\"Background\" Value=\"{{StaticResource Panel}}\" />\n    </Style>\n</Button.Resources></Button></Grid></Window>",
+            Apply(before, Kinds.ExtractStyle, new(Key: "Card", Target: "element", Properties: ["Background"])));
+    }
+
     // ------------------------------------------------------------------ Wrap and unwrap
 
     [Fact]

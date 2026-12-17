@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using WpfStudio.Contracts;
 using static WpfStudio.Workspace.Xaml.XamlSyntax;
 using Kinds = WpfStudio.Contracts.XamlRefactoringKinds;
@@ -50,6 +51,32 @@ internal static partial class XamlRefactorings
             && !DerivesFrom(type, "System.Windows.FrameworkElement") && !DerivesFrom(type, "System.Windows.FrameworkContentElement")) return false;
         return true;
     }
+
+    [GeneratedRegex(@"\{\s*(?:[A-Za-z_][\w\-]*:)?StaticResource\s+(?:ResourceKey\s*=\s*)?(?<key>\{[^{}]*\}|[^,}\s]+)")]
+    private static partial Regex StaticReference();
+
+    /// <summary>The element nearest <paramref name="from"/>, going up, whose resources in this file declare <paramref name="key"/>; null when none does.</summary>
+    private static Element? DeclaringElement(Document document, Element? from, string key)
+    {
+        for (var current = from; current is not null; current = current.Parent)
+        {
+            if (IsPropertyElement(current)) continue;
+            var dictionary = current == document.Root && IsPresentation(current, "ResourceDictionary") ? current
+                : ResourcesOf(current) is { } resources ? Dictionary(resources) : null;
+            if (dictionary is not null && KeysOf(dictionary).Contains(key, StringComparer.Ordinal)) return current;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Whether a StaticResource in a style written to <paramref name="target"/> finds what <paramref name="holder"/>'s resources declare.
+    /// The element's own resources see every dictionary above it; the root's only its own; another file none of this one's.
+    /// </summary>
+    private static bool Sees(ResourceTarget target, Document document, Element holder) =>
+        target.Id == "element" || target.Id == "root" && holder == document.Root;
+
+    private static string ResourcesLabel(Document document, Element holder) =>
+        holder == document.Root ? "this file's resources" : $"the {holder.LocalName}'s resources";
 
     private static IReadOnlyList<XamlStyleSetterChoice> SetterChoices(Document document, Element element)
     {
@@ -115,6 +142,11 @@ internal static partial class XamlRefactorings
             if (target.Keys.Contains(ImplicitKey(element.Name), StringComparer.Ordinal)) throw new RefactoringException($"{target.Label} already has an implicit style for {element.Name}.");
         }
         else if (ValidateKey(choices.Key, target) is { } problem) throw new RefactoringException(problem);
+        // A StaticResource moved into the style is looked up from where the style is, not from the element.
+        foreach (var setter in setters)
+            foreach (Match match in StaticReference().Matches(setter.Value))
+                if (match.Groups["key"].Value.Trim() is var used && DeclaringElement(document, element, used) is { } holder && !Sees(target, document, holder))
+                    throw new RefactoringException($"{setter.Property} uses the resource '{used}' from {ResourcesLabel(document, holder)}, which {target.Label} cannot see. Choose a place nearer the {element.LocalName}, or leave {setter.Property} out.");
         if (basedOn is not null && basedOn.Contains("DynamicResource", StringComparison.Ordinal))
             throw new RefactoringException("The element's style is a DynamicResource, and a style can only be based on a StaticResource. Make it static first.");
 
