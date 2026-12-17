@@ -456,7 +456,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         Assert.NotEmpty(shell.Features.Packages.Installed);
         shell.Features.Packages.SelectedInstalled = shell.Features.Packages.Installed.First();
         await Idle();
-        var packagePane = (FrameworkElement)packages.Content;
+        // The names belong to the view, which the pane's content builds inside itself when first shown.
+        var packagePane = Descendants<UserControl>((DependencyObject)packages.Content).First();
         foreach (var name in new[] { "InstallPackageButton", "RemovePackageButton" })
         {
             var action = Assert.IsAssignableFrom<FrameworkElement>(packagePane.FindName(name));

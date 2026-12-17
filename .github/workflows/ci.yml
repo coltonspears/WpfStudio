@@ -83,12 +83,16 @@ jobs:
       # One test assembly at a time (-m:1). Together, the twelve suites start preview hosts, language workers, LocalDB and
       # inspected applications all at once, which a four-core runner cannot serve within the suites' time budgets.
       # A run started by hand can name one test project, to try a change to it without the half hour the others take.
+      # Alone, the smoke test is the runner's first use of WPF: constructing the window took 1.7 to 2.6 s in such runs, against
+      # 0.2 s after the other suites. Its start time then says nothing about a regression, so the five-second limit is kept
+      # for the full run only.
       - name: Test
         shell: pwsh
         env:
           TEST_PROJECT: ${{ inputs.test_project }}
         run: |
           $target = if ($env:TEST_PROJECT) { $env:TEST_PROJECT } else { 'WpfStudio.sln' }
+          if ($env:TEST_PROJECT) { $env:WPFSTUDIO_TEST_STARTUP_BUDGET_SECONDS = '30' }
           dotnet test $target --configuration Release --no-build -m:1 --logger trx --results-directory TestResults
 
       # The smoke test prints the shell's start time, which the console shows only for a failed test.
