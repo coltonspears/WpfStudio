@@ -67,7 +67,8 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
     public bool IsDebugPage => SelectedPage == ProjectPropertyCatalog.DebugPage;
     public bool ShowsProperties => IsLoaded && !IsDebugPage;
     public bool ShowsProfiles => IsLoaded && IsDebugPage;
-    public bool IsPublishPage => SelectedPage == ProjectPropertyCatalog.PublishPage;
+    /// <summary>The Publish page of an SDK-style project, which is the kind dotnet publish can publish.</summary>
+    public bool IsPublishPage => SelectedPage == ProjectPropertyCatalog.PublishPage && _document?.IsSdkStyle == true;
     public bool CanEditProfiles => LaunchError.Length == 0;
     public string Summary => !HasChanges ? "No changes" : ErrorCount > 0 ? $"{ErrorCount} value{(ErrorCount == 1 ? "" : "s")} to correct before applying" : "Changes are shown for review before they are written";
 
@@ -90,6 +91,12 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
         foreach (var project in _host.WorkspaceProjects) Projects.Add(project);
         if (Projects.Count == 0) { _host.ReportStatus("Open a solution or project first"); return; }
         var target = Projects.FirstOrDefault(project => projectPath != null && project.ProjectPath.Equals(projectPath, StringComparison.OrdinalIgnoreCase)) ?? Projects[0];
+        // Asked again while open, for another project: the changes on screen are not dropped without a word.
+        if (IsOpen && HasChanges && SelectedProject is { } shown && shown.ProjectPath != target.ProjectPath)
+        {
+            Status = $"Apply or undo the changes to {shown.Name} first, or choose {target.Name} in the project list.";
+            return;
+        }
         IsOpen = true;
         if (ReferenceEquals(SelectedProject, target) || SelectedProject?.ProjectPath == target.ProjectPath)
         {
@@ -212,6 +219,7 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
 
     private void ShowPage()
     {
+        OnPropertyChanged(nameof(IsPublishPage));
         PageRows.Clear();
         foreach (var row in _rows.Where(row => row.Descriptor.Page == SelectedPage)) PageRows.Add(row);
     }
@@ -502,8 +510,12 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
         finally
         {
             // What was written stays written even when the second file fails; the rest of the shell hears about it either way.
-            if (written.Count > 0) await _host.ProjectFilesWrittenAsync(path, written, written.Contains(LaunchSettingsPath));
-            if (ReferenceEquals(SelectedProject, project)) await LoadAsync();
+            // When nothing was written the page keeps the user's values, so they can be corrected and applied again.
+            if (written.Count > 0)
+            {
+                await _host.ProjectFilesWrittenAsync(path, written, written.Contains(LaunchSettingsPath));
+                if (ReferenceEquals(SelectedProject, project)) await LoadAsync();
+            }
         }
         Status = written.Count == 2 ? "Applied to the project file and launchSettings.json" : written.Contains(path) ? "Applied to the project file" : "Launch profiles applied";
         _host.ReportStatus($"{project.Name}: {Status.ToLowerInvariant()}");
