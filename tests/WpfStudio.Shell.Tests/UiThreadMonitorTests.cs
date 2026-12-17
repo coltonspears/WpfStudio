@@ -60,7 +60,9 @@ public sealed class UiThreadMonitorTests
     [Fact]
     public async Task ABusyUiThreadIsReportedWithWhatKeptItBusy()
     {
-        var observed = await ObserveAsync(async dispatcher => await dispatcher.InvokeAsync(() => Thread.Sleep(600)));
+        // The probe asks every 100 ms. How many answers fit in a fixed wait depends on how busy the machine is, so wait for them.
+        var observed = await ObserveAsync(async dispatcher => await dispatcher.InvokeAsync(() => Thread.Sleep(600)),
+            perf => perf.Snapshot().Any(stat => stat is { Area: PerfAreas.UiLatency, Name: "UI thread", Count: >= 3 }));
         // The longest, because a cold start can keep the thread from its first answer too.
         var stall = observed.Slow.Where(operation => operation.Area == PerfAreas.UiLatency).MaxBy(operation => operation.Milliseconds);
         Assert.True(stall is { Name: "UI thread", Milliseconds: >= 400 }, observed.Names);
@@ -141,7 +143,7 @@ public sealed class UiThreadMonitorTests
     }
 
     /// <summary>Runs a scenario on a dispatcher thread of its own with a monitor attached, and returns what the monitor recorded.</summary>
-    private static Task<Observed> ObserveAsync(Func<Dispatcher, Task> scenario)
+    private static Task<Observed> ObserveAsync(Func<Dispatcher, Task> scenario, Func<PerfMonitor, bool>? until = null)
     {
         var completion = new TaskCompletionSource<Observed>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
@@ -159,6 +161,8 @@ public sealed class UiThreadMonitorTests
                     {
                         monitor.Start();
                         await scenario(dispatcher);
+                        var deadline = DateTime.UtcNow.AddSeconds(30);
+                        while (until is not null && !until(perf) && DateTime.UtcNow < deadline) await Task.Delay(50);
                         // Long enough for the probe to be answered after the scenario's last work.
                         await Task.Delay(400);
                     }
