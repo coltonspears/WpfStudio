@@ -203,6 +203,19 @@ public sealed class ClipboardHistoryShellTests
     });
 
     [Fact]
+    public Task JsonClassesAreNotPastedWhenTheCaretMovedWhileTheyWereGenerated() => ShellTestContext.OnUiThreadAsync(async test =>
+    {
+        const string source = "class Keep { }\n|";
+        var (editor, _) = await OpenAsync(test, "Moved.cs", source);
+        // A sample large enough that generating its classes outlasts the selection change made below, on this thread.
+        test.Desktop.ClipboardText = "[" + string.Join(",", Enumerable.Range(0, 2000).Select(i => "{ \"id\": " + i + ", \"name\": \"n" + i + "\", \"tags\": [\"a\"], \"child\": { \"x\": 1.5 } }")) + "]";
+        var paste = test.Shell.PasteAsIntoAsync(WpfStudio.Core.Text.PasteAs.PasteAsKind.JsonClasses);
+        editor.Select(0, "class Keep".Length);
+        Assert.Equal("The caret moved while the classes were generated. Paste them again.", await paste);
+        Assert.Equal(source.Replace("|", "", StringComparison.Ordinal), Text(editor));
+    });
+
+    [Fact]
     public Task TextThatIsNotJsonIsRefusedWithTheReason() => ShellTestContext.OnUiThreadAsync(async test =>
     {
         var (editor, _) = await OpenAsync(test, "NotJson.cs", "class C { }\n|");

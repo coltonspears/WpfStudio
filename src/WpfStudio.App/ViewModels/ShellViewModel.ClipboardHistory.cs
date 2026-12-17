@@ -51,9 +51,11 @@ public sealed partial class ShellViewModel : IClipboardHistoryHost
         {
             // Inferring types from a large sample takes a while: off the UI thread, and the paste only lands where it was asked for.
             var version = editor.State.Version;
+            var place = (editor.SelectionStart, editor.SelectionLength, editor.State.CaretOffset);
             classes = await Task.Run(() => PasteAsJsonClasses.Generate(text));
             if (classes.Code is null) return classes.Refusal;
             if (!ReferenceEquals(ActiveDocument, editor) || editor.State.Version != version) return "The file changed while the classes were generated. Paste them again.";
+            if ((editor.SelectionStart, editor.SelectionLength, editor.State.CaretOffset) != place) return "The caret moved while the classes were generated. Paste them again.";
         }
         var document = editor.State.Content;
         var newline = PasteAsInsertion.NewLine(document);
