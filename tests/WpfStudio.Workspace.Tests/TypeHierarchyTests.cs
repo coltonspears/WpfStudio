@@ -175,6 +175,10 @@ public sealed class TypeHierarchyTests
         var type = await TypeHierarchy.TypeAtAsync(fixture.Document, fixture.Position, CancellationToken.None);
         var nodes = (await TypeHierarchy.BuildAsync(type!, fixture.Solution, CancellationToken.None)).Nodes;
         Assert.Equal(["object", "Helpers"], nodes.Select(node => TypeHierarchy.Display(node.Type)).ToArray());
+        // Every class derives from object: its derived types are not searched for, and the answer says the list is incomplete.
+        var root = await TypeHierarchy.BuildAsync(nodes[0].Type, fixture.Solution, CancellationToken.None);
+        Assert.True(root.Truncated);
+        Assert.Equal(TypeHierarchyRelation.Self, Assert.Single(root.Nodes).Relation);
 
         var marker = (await fixture.Document.Project.GetCompilationAsync())!.GetTypeByMetadataName("App.IMarker")!;
         var alone = await TypeHierarchy.BuildAsync(marker, fixture.Solution, CancellationToken.None);
@@ -344,7 +348,7 @@ public sealed class TypeHierarchyTests
 
         var result = new TypeHierarchyResult("Polygon", "T:Polygon", nodes);
         Assert.Equal("2 base types, 1 interface, 3 derived types", TypeHierarchyRows.Summary(result));
-        Assert.Equal("2 base types, 1 interface, 3 derived types (derived types cut at the limit)", TypeHierarchyRows.Summary(result with { Truncated = true }));
+        Assert.Equal("2 base types, 1 interface, 3 derived types (more derived types are not listed)", TypeHierarchyRows.Summary(result with { Truncated = true }));
         var contract = new TypeHierarchyResult("IStore", "T:IStore", [Node("IStore", TypeHierarchyRelation.Self, 0, -1) with { Kind = "interface" }]);
         Assert.Equal("no base types, interfaces or derived types", TypeHierarchyRows.Summary(contract));
     }

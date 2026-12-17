@@ -173,6 +173,8 @@ internal static class TypeHierarchy
 
     private static async Task<(IReadOnlyList<INamedTypeSymbol> Types, bool Truncated)> DerivedAsync(INamedTypeSymbol type, Solution solution, CancellationToken cancellationToken)
     {
+        // Every class derives from object, every struct from ValueType: listing them all would be the whole solution.
+        if (type.SpecialType != SpecialType.None) return ([], true);
         IEnumerable<INamedTypeSymbol> found = type.TypeKind switch
         {
             TypeKind.Interface => (await SymbolFinder.FindDerivedInterfacesAsync(type, solution, transitive: true, cancellationToken: cancellationToken).ConfigureAwait(false))
@@ -349,6 +351,6 @@ public static class TypeHierarchyRows
         Add(Count(TypeHierarchyRelation.Interface), contract ? "base interface" : "interface", contract ? "base interfaces" : "interfaces");
         Add(Count(TypeHierarchyRelation.Derived), contract ? "derived type or implementation" : "derived type", contract ? "derived types and implementations" : "derived types");
         var text = parts.Count == 0 ? "no base types, interfaces or derived types" : string.Join(", ", parts);
-        return result.Truncated ? text + " (derived types cut at the limit)" : text;
+        return result.Truncated ? text + " (more derived types are not listed)" : text;
     }
 }
