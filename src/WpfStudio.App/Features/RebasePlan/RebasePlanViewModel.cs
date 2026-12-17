@@ -167,6 +167,7 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
             var range = await runner.ReadRangeAsync(repository.Root, onto, LastCount, load.Token);
             if (version != _loadVersion) return;
             _range = range;
+            SelectedRow = null;
             Rows.Clear();
             foreach (var commit in range.Commits)
                 Rows.Add(new(commit, commit.IsOnTarget ? RebasePlanAction.Drop : RebasePlanAction.Pick, Recompute));
@@ -186,20 +187,30 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
     /// <summary>The plan as the rows describe it, with each message editor filled by the group it starts.</summary>
     public IReadOnlyList<RebasePlanStep> Steps()
     {
-        var bare = Rows.Select(row => new RebasePlanStep(row.Commit, row.Action)).ToList();
+        var (bare, groups) = Grouped();
         return [.. Rows.Select((row, index) => new RebasePlanStep(row.Commit, row.Action,
-            RebasePlanRules.GroupStartedBy(bare, index)?.EditsMessage == true ? row.Message : null))];
+            groups.TryGetValue(bare[index], out var group) && group.EditsMessage ? row.Message : null))];
+    }
+
+    /// <summary>The rows as steps without messages, and the group each head row starts: computed once per change, not once per row.</summary>
+    private (List<RebasePlanStep> Bare, Dictionary<RebasePlanStep, RebasePlanGroup> Groups) Grouped()
+    {
+        var bare = Rows.Select(row => new RebasePlanStep(row.Commit, row.Action)).ToList();
+        return (bare, RebasePlanRules.Groups(bare).ToDictionary<RebasePlanGroup, RebasePlanStep>(group => group.Head, ReferenceEqualityComparer.Instance));
     }
 
     private void Recompute()
     {
-        var bare = Rows.Select(row => new RebasePlanStep(row.Commit, row.Action)).ToList();
+        var (bare, groups) = Grouped();
+        string? joinProblem = null;
         for (var index = 0; index < Rows.Count; index++)
         {
-            var group = RebasePlanRules.GroupStartedBy(bare, index);
+            var group = groups.GetValueOrDefault(bare[index]);
             var shows = group?.EditsMessage == true;
             var label = group?.HasSquash == true ? "Message of the combined commit" : "New message";
-            Rows[index].Apply(shows, label, group?.DefaultMessage ?? "", RebasePlanRules.JoinProblem(bare, index), index > 0, index < Rows.Count - 1);
+            // Squash and fix-up need a kept commit before them; the reason is the same for every row until the first one kept.
+            joinProblem = index == 0 || joinProblem is not null && !bare[index - 1].IsKept ? RebasePlanRules.JoinProblem(bare, index) : null;
+            Rows[index].Apply(shows, label, group?.DefaultMessage ?? "", joinProblem, index > 0, index < Rows.Count - 1);
         }
         var preview = _range is null ? null : RebasePlanRules.Preview(Steps(), new(_range.Commits, _range.BaseUnchanged, IsDirty, Autostash));
         if (_range?.IsTruncated == true && preview is not null) preview = preview with { Problems = [Error, .. preview.Problems] };
