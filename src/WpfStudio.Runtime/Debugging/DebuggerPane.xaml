@@ -3,8 +3,24 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:local="clr-namespace:WpfStudio.Runtime.Debugging">
  <UserControl.Resources>
+  <BooleanToVisibilityConverter x:Key="DebuggerShownWhenTrue"/>
+  <!-- Locals, watches and Immediate results. Double-click a value or press F2 to change it; Enter applies, Escape cancels. -->
   <HierarchicalDataTemplate DataType="{x:Type local:DebugVariableViewModel}" ItemsSource="{Binding Children}">
-   <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,10,0"/><TextBlock Text="{Binding Value}"/><TextBlock Text="{Binding Type}" Foreground="{DynamicResource SubtleBrush}" Margin="10,0,0,0"/></StackPanel>
+   <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,10,0"/>
+    <Grid>
+     <TextBlock Text="{Binding Value}" ToolTip="{Binding ValueToolTip}">
+      <TextBlock.InputBindings><MouseBinding Gesture="LeftDoubleClick" Command="{Binding BeginEditCommand}"/></TextBlock.InputBindings>
+      <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers>
+       <DataTrigger Binding="{Binding IsEditing}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+       <DataTrigger Binding="{Binding IsError}" Value="True"><Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/></DataTrigger>
+      </Style.Triggers></Style></TextBlock.Style>
+     </TextBlock>
+     <TextBox Text="{Binding EditText, UpdateSourceTrigger=PropertyChanged}" MinWidth="140" Padding="2,0" Visibility="{Binding IsEditing, Converter={StaticResource DebuggerShownWhenTrue}}"
+              IsVisibleChanged="ValueEditorVisibleChanged" LostKeyboardFocus="ValueEditorLostFocus" AutomationProperties.Name="New value" ToolTip="Enter applies the new value, Escape cancels">
+      <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding CommitEditCommand}"/><KeyBinding Key="Escape" Command="{Binding CancelEditCommand}"/></TextBox.InputBindings>
+     </TextBox>
+    </Grid>
+    <TextBlock Text="{Binding Type}" Foreground="{DynamicResource SubtleBrush}" Margin="10,0,0,0"/><TextBlock Text="{Binding EditError}" Foreground="{DynamicResource DangerBrush}" Margin="10,0,0,0"/></StackPanel>
   </HierarchicalDataTemplate>
   <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}"><Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/></Style>
  </UserControl.Resources>
@@ -45,8 +61,8 @@
   <TabControl SelectedIndex="{Binding SelectedTab}">
    <TabItem Header="Stack &amp; locals"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
     <DockPanel><ComboBox DockPanel.Dock="Top" ItemsSource="{Binding Threads}" SelectedItem="{Binding SelectedThread}" DisplayMemberPath="Name"/><ListBox ItemsSource="{Binding Frames}" SelectedItem="{Binding SelectedFrame}" DisplayMemberPath="Name"/></DockPanel>
-    <TreeView Grid.Column="1" ItemsSource="{Binding Locals}"/></Grid></TabItem>
-   <TabItem Header="Watches"><DockPanel><StackPanel DockPanel.Dock="Top" Orientation="Horizontal"><TextBox Text="{Binding WatchExpression, UpdateSourceTrigger=PropertyChanged}" Width="250"/><Button Content="Add" Command="{Binding AddWatchCommand}"/><Button Content="Clear" Command="{Binding ClearWatchesCommand}"/></StackPanel><TreeView ItemsSource="{Binding Watches}"/></DockPanel></TabItem>
+    <TreeView Grid.Column="1" ItemsSource="{Binding Locals}" KeyDown="VariablesKeyDown" AutomationProperties.Name="Locals"/></Grid></TabItem>
+   <TabItem Header="Watches"><DockPanel><StackPanel DockPanel.Dock="Top" Orientation="Horizontal"><TextBox Text="{Binding WatchExpression, UpdateSourceTrigger=PropertyChanged}" Width="250"/><Button Content="Add" Command="{Binding AddWatchCommand}"/><Button Content="Clear" Command="{Binding ClearWatchesCommand}"/></StackPanel><TreeView ItemsSource="{Binding Watches}" KeyDown="VariablesKeyDown" AutomationProperties.Name="Watches"/></DockPanel></TabItem>
    <TabItem Header="Breakpoints"><DockPanel>
     <TextBlock DockPanel.Dock="Top" Text="Click the editor gutter or press F9. Hollow circles are pending or unbound; solid circles are bound. A dot marks a condition; a diamond marks a tracepoint, which writes its message to Output and continues. Double-click a breakpoint to edit its condition, hit count and log message." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="3,5"/>
     <WrapPanel DockPanel.Dock="Top"><Button Content="Go to source" Command="{Binding NavigateBreakpointCommand}"/><Button Content="Edit settings…" Command="{Binding EditBreakpointCommand}" ToolTip="Condition, hit count and tracepoint message of the selected breakpoint"/><Button Content="Enable all" Command="{Binding EnableAllBreakpointsCommand}"/><Button Content="Disable all" Command="{Binding DisableAllBreakpointsCommand}"/><Button Content="Apply changes" Command="{Binding ApplyBreakpointsCommand}"/><Button Content="Remove selected" Command="{Binding RemoveBreakpointCommand}"/></WrapPanel>

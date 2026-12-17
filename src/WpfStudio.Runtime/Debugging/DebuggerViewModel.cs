@@ -111,7 +111,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     public async Task LaunchAsync(DebugLaunchConfiguration configuration, CancellationToken cancellationToken = default)
     {
         Error = ""; ExceptionDetails = ""; Status = "Starting debugger…";
-        store.ResetForSession(); ClearModules();
+        store.ResetForSession(); ClearModules(); StartCapabilities();
         var ends = sessionEnds;
         try
         {
@@ -155,7 +155,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     public async Task AttachToAsync(int processId, CancellationToken cancellationToken = default)
     {
         Status = "Attaching…";
-        store.ResetForSession(); ClearModules();
+        store.ResetForSession(); ClearModules(); StartCapabilities();
         var ends = sessionEnds;
         try { await session.AttachAsync(processId, StartingBreakpoints(), BreakOnThrown, cancellationToken); }
         catch { Status = "Not attached"; IsActive = false; throw; }
@@ -239,7 +239,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     {
         // Every other event, above all each line of the program's output, which the output buffer already batches,
         // would only queue an empty operation on the UI thread.
-        if (message.Name is not ("stopped" or "continued" or "terminated" or "exited" or "breakpoint" or "module")) return;
+        if (message.Name is not ("stopped" or "continued" or "terminated" or "exited" or "breakpoint" or "module" or "capabilities")) return;
         dispatcher.Post(() => ApplyDebugEvent(message));
     }
     private void ApplyDebugEvent(DebugEvent message)
@@ -263,6 +263,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
             if (applyingBreakpoints > 0) changesWhileApplying.Add(changed); else ApplyChange(changed);
         }
         else if (message.Name == "module" && DapMessages.Module(message.Body) is { } module) ApplyModule(module);
+        else if (message.Name == "capabilities") ApplyCapabilities(message.Body);
     }
 
     /// <summary>A new module is added, a changed one replaces the row with its id, and a removed one goes.</summary>
@@ -398,7 +399,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     private async Task<IReadOnlyList<DebugVariableViewModel>> LoadVariablesPageAsync(int reference, int start)
     {
         var variables = await client.GetVariablesAsync(reference, start, 200);
-        var items = variables.Select(value => new DebugVariableViewModel(value.Name, value.Value, value.Type, value.VariablesReference, LoadVariablesAsync)).ToList();
+        var items = variables.Select(value => Variable(value, reference)).ToList();
         if (items.Count == 200) items.Add(new DebugVariableViewModel("Next 200 values…", "Expand to load", null, reference, _ => LoadVariablesPageAsync(reference, start + 200)));
         return items;
     }
@@ -413,7 +414,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
             {
                 var value = await client.EvaluateAsync(expression, frameId, "watch");
                 if (!Current()) return;
-                Watches.Add(new DebugVariableViewModel(expression, value.Result, value.Type, value.VariablesReference, LoadVariablesAsync));
+                Watches.Add(Expression(expression, value.Result, value.Type, value.VariablesReference, frameId));
             }
             catch (Exception ex) { if (!Current()) return; Watches.Add(new DebugVariableViewModel(expression, ex.Message, null, 0)); }
         }
