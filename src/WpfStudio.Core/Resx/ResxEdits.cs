@@ -1,4 +1,5 @@
 using System.Text;
+using System.Xml;
 
 namespace WpfStudio.Core.Resx;
 
@@ -98,6 +99,7 @@ public static class ResxEdits
     /// </summary>
     public static string EncodeText(string value, string newLine)
     {
+        EnsureWritable(value, nameof(value));
         var builder = new StringBuilder(value.Length + 8);
         for (int i = 0; i < value.Length; i++)
         {
@@ -115,11 +117,33 @@ public static class ResxEdits
         return builder.ToString();
     }
 
+    /// <summary>
+    /// Why <paramref name="value"/> cannot be written to a .resx, or null when it can: XML has no form, not even a character
+    /// reference, for control characters other than tab and line breaks, for U+FFFE and U+FFFF, or for half a surrogate pair.
+    /// </summary>
+    public static string? InvalidCharacter(string value)
+    {
+        for (int i = 0; i < value.Length; i++)
+        {
+            char c = value[i];
+            if (char.IsHighSurrogate(c) && i + 1 < value.Length && char.IsLowSurrogate(value[i + 1])) { i++; continue; }
+            if (!XmlConvert.IsXmlChar(c))
+                return $"The text holds U+{(int)c:X4}, which a .resx cannot store: XML has no way to write it.";
+        }
+        return null;
+    }
+
+    private static void EnsureWritable(string value, string what)
+    {
+        if (InvalidCharacter(value) is { } reason) throw new ArgumentException(reason, what);
+    }
+
     /// <summary>Line breaks as <c>\n</c>, as reading the file gives them, so a typed value compares equal to a read one.</summary>
     public static string NormalizeNewLines(string value) => value.Replace("\r\n", "\n").Replace('\r', '\n');
 
     private static string EncodeAttribute(string value, char quote)
     {
+        EnsureWritable(value, nameof(value));
         var builder = new StringBuilder(value.Length);
         foreach (char c in value)
             builder.Append(c switch

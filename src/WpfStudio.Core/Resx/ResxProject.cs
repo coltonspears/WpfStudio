@@ -148,6 +148,21 @@ public sealed record ResxClassInfo(string ResxPath, ResxClassOptions? Options, R
         ? $"Strongly typed class: {DesignerName} ({(Options!.IsPublic ? "public" : "internal")} {Options.FullName}), updated on save"
         : DesignerExists ? $"Strongly typed class: none ({DesignerName} exists but was not generated from this file)" : "Strongly typed class: none";
 
+    /// <summary>
+    /// Whether saving the .resx may replace the class with <paramref name="generated"/> without asking: only when the project
+    /// names Visual Studio's generator for it, or when the designer is exactly what this editor would have generated from the
+    /// .resx as it was last saved (<paramref name="previousResxText"/>), so nobody changed it by hand. Anything else, such as a
+    /// class kept by hand or written by another tool, is shown for review first.
+    /// </summary>
+    public ResxRegeneration RegenerationOnSave(string? designerText, string generated, string? previousResxText, Func<string, string?>? readFile = null)
+    {
+        if (designerText == generated) return ResxRegeneration.Unchanged;
+        if (!HasClass) return ResxRegeneration.Review;
+        if (Project?.Item is { GeneratesClass: true }) return ResxRegeneration.Silent;
+        if (designerText is null || previousResxText is null || ResxFile.TryParse(previousResxText, out _) is not { } previous) return ResxRegeneration.Review;
+        return ResxClassGenerator.Generate(previous.Entries, Options!, readFile) == designerText ? ResxRegeneration.Silent : ResxRegeneration.Review;
+    }
+
     public static ResxClassInfo Describe(string resxPath, string? designerText, string? projectPath, string? projectText)
     {
         var project = projectPath is not null && projectText is not null ? ResxProject.Read(projectPath, projectText, resxPath) : null;
@@ -158,3 +173,6 @@ public sealed record ResxClassInfo(string ResxPath, ResxClassOptions? Options, R
         return new(resxPath, null, project, designerText is not null, false);
     }
 }
+
+/// <summary>What saving a .resx does to its generated class: nothing, a quiet update, or an update the user reviews first.</summary>
+public enum ResxRegeneration { Unchanged, Silent, Review }

@@ -76,6 +76,9 @@ public sealed class ResxRowViewModel : ObservableObject
         }
     }
 
+    /// <summary>Shows the values last read from the files again, after an edit was refused.</summary>
+    internal void Revert() => Update(_row);
+
     internal void RequestCell(ResxCellViewModel cell, string value) => _owner.RequestValue(this, cell.Culture, value);
 }
 

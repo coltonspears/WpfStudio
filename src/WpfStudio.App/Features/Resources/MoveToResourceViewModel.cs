@@ -83,6 +83,7 @@ public sealed partial class MoveToResourceViewModel : ObservableObject
         ExistingKey = target?.Neutral.Entries.FirstOrDefault(entry => entry.IsString && entry.Value == value && entry.Name != Key)?.Name ?? "";
         Error = target is null ? "Choose the .resx the string goes to."
             : target.Unavailable is { } reason ? reason
+            : ResxEdits.InvalidCharacter(value) is { } invalid ? invalid
             : IsExisting ? ""
             : ResxNames.Validate(Key, target.Neutral.Entries.Select(entry => entry.Name), stronglyTyped: true) ?? "";
         OnPropertyChanged(nameof(AcceptLabel));
