@@ -60,6 +60,8 @@ public sealed partial class GraphQLEditorViewModel : ObservableObject
     /// <summary>Called when the body editor is shown: finds the schema for the address and checks the query.</summary>
     public void Activate()
     {
+        // The endpoint can change without the address changing: {{baseUrl}} resolves to another server in another environment.
+        if (!_active) _owner.PropertyChanged += OwnerChanged;
         _active = true;
         LookUpSchema(TimeSpan.Zero);
         ScheduleAnalysis(TimeSpan.Zero);
@@ -68,6 +70,7 @@ public sealed partial class GraphQLEditorViewModel : ObservableObject
     /// <summary>Called when the body editor is hidden: typing elsewhere in the request no longer starts checks.</summary>
     public void Deactivate()
     {
+        if (_active) _owner.PropertyChanged -= OwnerChanged;
         _active = false;
         _analysis?.Cancel();
         _lookup?.Cancel();
@@ -83,8 +86,14 @@ public sealed partial class GraphQLEditorViewModel : ObservableObject
                 DescribeOperation();
                 if (Document is { } document) Explorer?.RefreshTicks(document, SelectedOperation);
                 break;
-            case nameof(ApiRequestTabViewModel.UrlText) when _active: LookUpSchema(AnalysisDelay); break;
+            // The preview is resolved again when the environment or the collection's variables change.
+            case nameof(ApiRequestTabViewModel.UrlText) or nameof(ApiRequestTabViewModel.UrlPreview) when _active: LookUpSchema(AnalysisDelay); break;
         }
+    }
+
+    private void OwnerChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ApiClientViewModel.ActiveEnvironment) && _active) LookUpSchema(AnalysisDelay);
     }
 
     // ------------------------------------------------------------------ checking the query
@@ -172,21 +181,29 @@ public sealed partial class GraphQLEditorViewModel : ObservableObject
             catch (OperationCanceledException) { return; }
         }
         var endpoint = _owner.GraphQLEndpointOf(_tab);
-        if (endpoint is null || endpoint == _lookedUpEndpoint) return;
+        if (endpoint == _lookedUpEndpoint) return;
         _lookedUpEndpoint = endpoint;
+        if (endpoint is null)
+        {
+            // The address no longer resolves (a variable the new environment lacks): the old endpoint's schema no longer applies.
+            if (SchemaEntry is { Endpoint.Length: > 0 }) Forget();
+            return;
+        }
         GraphQLSchemaEntry? entry;
         try { entry = await _owner.CachedGraphQLSchemaAsync(endpoint, cancellationToken); }
         catch (OperationCanceledException) { return; }
         if (cancellationToken.IsCancellationRequested) return;
         if (entry is not null) Use(entry);
-        else if (SchemaEntry is { Endpoint.Length: > 0 } other && other.Endpoint != endpoint)
-        {
-            // The address now points elsewhere: the old schema would complete and check the wrong fields.
-            SchemaEntry = null;
-            Explorer = null;
-            SchemaStatus = NoSchema;
-            ScheduleAnalysis(TimeSpan.Zero);
-        }
+        // The address now points elsewhere: the old schema would complete and check the wrong fields.
+        else if (SchemaEntry is { Endpoint.Length: > 0 } other && other.Endpoint != endpoint) Forget();
+    }
+
+    private void Forget()
+    {
+        SchemaEntry = null;
+        Explorer = null;
+        SchemaStatus = NoSchema;
+        ScheduleAnalysis(TimeSpan.Zero);
     }
 
     private void Use(GraphQLSchemaEntry entry)

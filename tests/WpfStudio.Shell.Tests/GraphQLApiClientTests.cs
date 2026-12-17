@@ -93,6 +93,38 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SwitchingTheEnvironmentLooksTheSchemaUpForTheEndpointItNowResolvesTo()
+    {
+        await using var server = new GraphQLTestServer(Introspection);
+        var client = await ClientAsync();
+        var local = new ApiEnvironment { Name = "Local", Variables = [new KeyValue("baseUrl", server.Address)] };
+        // Port 9 on loopback: nothing is sent there, the address only has to resolve to another endpoint.
+        var staging = new ApiEnvironment { Name = "Staging", Variables = [new KeyValue("baseUrl", "http://127.0.0.1:9")] };
+        var secret = new ApiEnvironment { Name = "Secret", Variables = [new KeyValue("baseUrl", "http://127.0.0.1:10") { Secret = true }] };
+        var other = new ApiEnvironment { Name = "Other secret", Variables = [new KeyValue("baseUrl", server.Address) { Secret = true }] };
+        foreach (var environment in new[] { local, staging, secret, other }) client.Environments.Add(environment);
+        client.ActiveEnvironment = local;
+        var tab = await GraphQLTabAsync(client, "{{baseUrl}}/graphql");
+        await tab.GraphQL.FetchSchemaCommand.ExecuteAsync(null);
+        Assert.True(tab.GraphQL.HasSchema, tab.GraphQL.SchemaStatus);
+
+        client.ActiveEnvironment = staging;
+        await WaitForAsync(() => !tab.GraphQL.HasSchema);
+        Assert.Null(tab.GraphQL.Explorer);
+        client.ActiveEnvironment = local;
+        await WaitForAsync(() => tab.GraphQL.HasSchema);
+
+        // A secret base address shows masked in the preview, which then does not change; the switch is still seen.
+        client.ActiveEnvironment = other;
+        await WaitForAsync(() => tab.GraphQL.HasSchema);
+        client.ActiveEnvironment = secret;
+        await WaitForAsync(() => !tab.GraphQL.HasSchema);
+        client.ActiveEnvironment = other;
+        await WaitForAsync(() => tab.GraphQL.HasSchema);
+        Assert.Single(server.Requests);
+    }
+
+    [Fact]
     public async Task AServerWithIntrospectionTurnedOffSaysWhatToDoInstead()
     {
         await using var server = new GraphQLTestServer("""{"errors":[{"message":"GraphQL introspection is not allowed"}]}""");
