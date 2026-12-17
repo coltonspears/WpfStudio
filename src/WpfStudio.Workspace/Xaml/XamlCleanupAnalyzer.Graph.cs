@@ -60,6 +60,46 @@ internal sealed partial class XamlCleanupAnalyzer
         return reached;
     }
 
+    /// <summary>
+    /// The dictionaries a lookup at <paramref name="element"/> searches before the own entries of <paramref name="destination"/>, in the
+    /// order WPF searches them: each enclosing element's resources from the nearest, a dictionary's own entries before its merged ones and
+    /// its merged ones from the last, then the applications'. With <paramref name="destination"/> null the search stops at the file's root
+    /// element, before the root's resources. Null when the lookup never reaches <paramref name="destination"/>. Every entry is counted,
+    /// even one declared after the element, since a DynamicResource there would find it.
+    /// </summary>
+    internal List<XamlCleanupDictionary>? SearchedBefore(XamlCleanupDocument document, Element element, XamlCleanupDictionary? destination)
+    {
+        var searched = new List<XamlCleanupDictionary>();
+        var visited = new HashSet<XamlCleanupDictionary>();
+        bool Reaches(XamlCleanupDictionary dictionary)
+        {
+            if (!visited.Add(dictionary)) return false;
+            if (dictionary == destination) return true;
+            if (dictionary.Source is not null) return dictionary.SourceTarget is { } target && Reaches(target);
+            if (dictionary.ByKey.Count > 0) searched.Add(dictionary);
+            for (int i = dictionary.Merged.Count - 1; i >= 0; i--)
+                if (Reaches(dictionary.Merged[i])) return true;
+            return false;
+        }
+        for (var current = element; current is not null; current = current.Parent)
+        {
+            if (destination is null && current == document.Root) return searched;
+            if (document.Dictionaries.TryGetValue(current, out var own) && Reaches(own)) return searched;
+            foreach (var child in current.Children)
+                if (IsResourcesProperty(child) && document.Dictionaries.TryGetValue(child, out var local) && Reaches(local)) return searched;
+        }
+        foreach (var application in ApplicationsFor(document).Applications)
+        {
+            // Each application is a run of its own: what another one holds is never searched before this one's.
+            var before = searched.Count;
+            var seen = new HashSet<XamlCleanupDictionary>(visited);
+            if (Reaches(application)) return searched;
+            searched.RemoveRange(before, searched.Count - before);
+            visited = seen;
+        }
+        return null;
+    }
+
     /// <summary>Whether the element is part of a dictionary's entry, such as a brush, rather than markup that uses one.</summary>
     internal static bool InDictionaryEntry(Element element, Func<Element, bool> isValue)
     {

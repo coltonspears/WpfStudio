@@ -30,6 +30,7 @@ internal sealed partial class XamlRepeatedValues
     /// <summary>Keys some DynamicResource names: their uses should stay dynamic.</summary>
     private readonly HashSet<string> _dynamicKeys = new(StringComparer.Ordinal);
     private readonly Dictionary<(XamlCleanupDocument, Element?), HashSet<XamlCleanupDictionary>> _reachable = [];
+    private readonly Dictionary<(XamlCleanupDocument, Element?, XamlCleanupDictionary?), List<XamlCleanupDictionary>?> _searchedBefore = [];
     /// <summary>Dictionaries that hold an implicit style, with the element names those styles are for.</summary>
     private readonly Dictionary<XamlCleanupDictionary, HashSet<string>> _implicitStyles = [];
 
@@ -148,12 +149,34 @@ internal sealed partial class XamlRepeatedValues
 
     private HashSet<XamlCleanupDictionary> Reachable(XamlCleanupDocument document, Element element)
     {
-        // Above the nearest element that has resources of its own, every place reaches the same dictionaries.
-        Element? holder = element;
-        while (holder is not null && !document.Dictionaries.ContainsKey(holder) && !holder.Children.Any(XamlCleanupAnalyzer.IsResources)) holder = holder.Parent;
+        var holder = Holder(document, element);
         if (!_reachable.TryGetValue((document, holder), out var reached)) _reachable[(document, holder)] = reached = _graph.Reachable(document, holder ?? element);
         return reached;
     }
+
+    /// <summary>Above the nearest element that has resources of its own, every place reaches the same dictionaries in the same order.</summary>
+    private static Element? Holder(XamlCleanupDocument document, Element element)
+    {
+        Element? holder = element;
+        while (holder is not null && !document.Dictionaries.ContainsKey(holder) && !holder.Children.Any(XamlCleanupAnalyzer.IsResources)) holder = holder.Parent;
+        return holder;
+    }
+
+    /// <summary>
+    /// The dictionaries with keys that a lookup at each place searches before <paramref name="destination"/>'s own entries (before the
+    /// file root's resources when it is null), with the places each comes first for. A new resource's key must not be one of theirs there.
+    /// </summary>
+    private void AddShadows(Dictionary<XamlCleanupDictionary, List<int>> shadows, XamlCleanupDocument document, Element element, XamlCleanupDictionary? destination, int index)
+    {
+        var holder = Holder(document, element);
+        if (!_searchedBefore.TryGetValue((document, holder, destination), out var searched))
+            _searchedBefore[(document, holder, destination)] = searched = _graph.SearchedBefore(document, holder ?? element, destination);
+        foreach (var dictionary in searched ?? [])
+            (shadows.TryGetValue(dictionary, out var places) ? places : shadows[dictionary] = []).Add(index);
+    }
+
+    private static List<XamlRepeatedValueShadow> Shadows(Dictionary<XamlCleanupDictionary, List<int>> shadows) =>
+        [.. shadows.Select(shadow => new XamlRepeatedValueShadow(shadow.Key.Describe(), [.. shadow.Key.ByKey.Keys], shadow.Value))];
 
     // ------------------------------------------------------------------ Literals
 
@@ -238,7 +261,7 @@ internal sealed partial class XamlRepeatedValues
         var property = items.GroupBy(item => item.Property).OrderByDescending(same => same.Count()).First().Key;
         var mostly = items.GroupBy(item => item.Type).OrderByDescending(same => same.Count()).First().Key;
         var sample = items[0].Attribute.Value.Text;
-        var keys = ordered.Where(target => target.ExistingKey is null).SelectMany(target => target.Keys).ToHashSet(StringComparer.Ordinal);
+        var keys = ordered.Where(target => target.ExistingKey is null).SelectMany(TakenKeys).ToHashSet(StringComparer.Ordinal);
         var suggested = Unique(XamlValueNormalizer.SuggestKey(kind, mostly, property, value, sample), keys);
         var (line, _) = best is null ? (0, 0) : best.Document.Position(best.Element.Start);
         return new($"{kind}|{value}", kind, value, XamlValueNormalizer.Display(compared == ValueType.Color ? mostly : compared, value, sample), occurrences,
@@ -281,18 +304,24 @@ internal sealed partial class XamlRepeatedValues
         var files = places.Select(place => place.Document).Distinct().ToArray();
         var ownKeys = files.SelectMany(file => OwnDictionary(file)?.ByKey.Keys.AsEnumerable() ?? []).Distinct(StringComparer.Ordinal).ToArray();
         var ownExcluded = new List<XamlRepeatedValueExclusion>();
+        var ownShadows = new Dictionary<XamlCleanupDictionary, List<int>>();
         for (int i = 0; i < places.Count; i++)
+        {
             if (OwnDictionary(places[i].Document) is null && !CanAddResources(places[i].Document))
                 ownExcluded.Add(new(i, $"{Path.GetFileName(places[i].Document.Path)} cannot take resources of its own."));
+            else AddShadows(ownShadows, places[i].Document, places[i].Element, OwnDictionary(places[i].Document), i);
+        }
         var ownLabel = files.Length == 1 ? $"This file's resources ({Path.GetFileName(files[0].Path)})" : $"Each file's own resources ({files.Length} files)";
         if (ownExcluded.Count < places.Count)
-            yield return (new XamlRepeatedValueTarget("own", ownLabel, files.Length == 1 ? files[0].Path : null, ownKeys, ownExcluded), places.Count - ownExcluded.Count, 3);
+            yield return (new XamlRepeatedValueTarget("own", ownLabel, files.Length == 1 ? files[0].Path : null, ownKeys, ownExcluded, Shadows: Shadows(ownShadows)),
+                places.Count - ownExcluded.Count, 3);
 
         var reached = places.Select(place => Reachable(place.Document, place.Element)).ToArray();
         var applications = places.SelectMany(place => _graph.ApplicationDictionaries(place.Document)).Distinct().ToArray();
         foreach (var application in applications)
         {
             var excluded = new List<XamlRepeatedValueExclusion>();
+            var shadows = new Dictionary<XamlCleanupDictionary, List<int>>();
             var appFile = Path.GetFileName(application.Document.Path);
             for (int i = 0; i < places.Count; i++)
             {
@@ -300,10 +329,11 @@ internal sealed partial class XamlRepeatedValues
                     excluded.Add(new(i, $"{Path.GetFileName(places[i].Document.Path)} does not belong to the application of {appFile}."));
                 else if (places[i].Relative && !SameFolder(places[i].Document.Path, application.Document.Path))
                     excluded.Add(new(i, $"The value is a path relative to this file, and {appFile} is in another folder."));
+                else AddShadows(shadows, places[i].Document, places[i].Element, application, i);
             }
             if (excluded.Count < places.Count)
                 yield return (new XamlRepeatedValueTarget("app:" + application.Document.Path, $"{appFile} ({ProjectName(application.Document)}, the whole application)",
-                    application.Document.Path, [.. application.ByKey.Keys], excluded), places.Count - excluded.Count, 1);
+                    application.Document.Path, [.. application.ByKey.Keys], excluded, Shadows: Shadows(shadows)), places.Count - excluded.Count, 1);
         }
         var dictionaries = reached.SelectMany(set => set).Select(dictionary => dictionary.Document)
             .Where(document => document.IsDictionaryFile && document.RootDictionary is { Uncertain: false } && document.WellFormed).Distinct()
@@ -312,6 +342,7 @@ internal sealed partial class XamlRepeatedValues
         {
             var root = file.RootDictionary!;
             var excluded = new List<XamlRepeatedValueExclusion>();
+            var shadows = new Dictionary<XamlCleanupDictionary, List<int>>();
             var name = Path.GetFileName(file.Path);
             for (int i = 0; i < places.Count; i++)
             {
@@ -319,10 +350,11 @@ internal sealed partial class XamlRepeatedValues
                     excluded.Add(new(i, $"{name} is not merged into {Path.GetFileName(places[i].Document.Path)} or into its application."));
                 else if (places[i].Relative && !SameFolder(places[i].Document.Path, file.Path))
                     excluded.Add(new(i, $"The value is a path relative to this file, and {name} is in another folder."));
+                else AddShadows(shadows, places[i].Document, places[i].Element, root, i);
             }
             if (excluded.Count < places.Count)
-                yield return (new XamlRepeatedValueTarget("file:" + file.Path, (file.Source.ResourcePath ?? name).Replace('\\', '/'), file.Path, [.. root.ByKey.Keys], excluded),
-                    places.Count - excluded.Count, 2);
+                yield return (new XamlRepeatedValueTarget("file:" + file.Path, (file.Source.ResourcePath ?? name).Replace('\\', '/'), file.Path, [.. root.ByKey.Keys], excluded,
+                    Shadows: Shadows(shadows)), places.Count - excluded.Count, 2);
         }
     }
 
@@ -348,6 +380,9 @@ internal sealed partial class XamlRepeatedValues
         string.Equals(Path.GetDirectoryName(Path.GetFullPath(first)), Path.GetDirectoryName(Path.GetFullPath(second)), StringComparison.OrdinalIgnoreCase);
 
     private static bool IsRelativePath(string property, string value) => XamlRefactorings.IsRelativePathValue(property, value);
+
+    /// <summary>The keys a new resource written to the target should not have: its dictionary's, and those of dictionaries searched before it.</summary>
+    private static IEnumerable<string> TakenKeys(XamlRepeatedValueTarget target) => target.Keys.Concat((target.Shadows ?? []).SelectMany(shadow => shadow.Keys));
 
     internal static string Unique(string preferred, IReadOnlyCollection<string> keys)
     {
@@ -436,7 +471,7 @@ internal sealed partial class XamlRepeatedValues
         var occurrences = elements.Select(item => Occurrence(item.Document, item.Element.NameStart, item.Element.NameLength, "", type, "", ImplicitStyleProblem(item, type))).ToArray();
         var places = elements.Select(item => (item.Document, item.Element, Relative: false)).ToList();
         var targets = NewTargets(places).OrderBy(target => target.Order).ThenByDescending(target => target.Reach).Select(target => target.Target).ToArray();
-        var keys = targets.SelectMany(target => target.Keys).ToHashSet(StringComparer.Ordinal);
+        var keys = targets.SelectMany(TakenKeys).ToHashSet(StringComparer.Ordinal);
         var properties = set.Select(pair => pair[..pair.IndexOf('=')]).ToArray();
         return new($"{Kinds.Style}|{type}|{string.Join(";", set)}", Kinds.Style, string.Join(";", set),
             $"{type}: {string.Join(", ", set.Select(pair => pair.Replace("=", " = ", StringComparison.Ordinal)))}", occurrences,

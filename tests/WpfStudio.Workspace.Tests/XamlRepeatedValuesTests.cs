@@ -376,6 +376,31 @@ public sealed class XamlRepeatedValuesTests
         Assert.Contains(result.Edit!.Warnings, warning => warning.Contains("DynamicResource", StringComparison.Ordinal));
     }
 
+    // ------------------------------------------------------------------ A new key that a nearer dictionary already has
+
+    /// <summary>Two Margin="8" inside a panel whose resources hold Margin8 = 2, and two outside it.</summary>
+    private static XamlCleanupFile ShadowedWindow(string key = "Margin8") => Window(
+        $"<StackPanel><StackPanel.Resources><Thickness x:Key=\"{key}\">2</Thickness></StackPanel.Resources>\n{Repeat("<Border Margin=\"8\"/>", 2)}\n</StackPanel>\n{Repeat("<TextBlock Margin=\"8\"/>", 2)}");
+
+    [Fact]
+    public void ANewResourceIsNotUsedWhereANearerDictionaryHasItsKey()
+    {
+        var window = ShadowedWindow();
+        var files = new[] { Application(""), window };
+        var group = Assert.Single(Find(files));
+        var app = Assert.Single(group.Targets, target => target.Id.StartsWith("app:", StringComparison.Ordinal));
+        var result = Edit(group, app.Id, "Margin8", files);
+        var after = After(result, window);
+        Assert.Equal(2, CountOf(after, "<Border Margin=\"8\"/>"));
+        Assert.Equal(2, CountOf(after, "<TextBlock Margin=\"{StaticResource Margin8}\"/>"));
+        Assert.Contains(result.Edit!.Warnings, warning => warning.Contains("Margin8", StringComparison.Ordinal) && warning.Contains("StackPanel", StringComparison.Ordinal));
+        Assert.Contains("Choose another key", Edit(group, app.Id, "Margin8", files, [0, 1]).Error);
+        // Each file's own resources sit above the panel too.
+        Assert.Equal(2, CountOf(After(Edit(group, "own", "Margin8", files), window), "<Border Margin=\"8\"/>"));
+        // The suggested key is one no place sees elsewhere.
+        Assert.Equal("Margin82", group.SuggestedKey);
+    }
+
     // ------------------------------------------------------------------ Style candidates
 
     [Fact]
@@ -431,6 +456,25 @@ public sealed class XamlRepeatedValuesTests
         // A resource declared after the use is not found by a StaticResource there.
         var later = $"<Window {Ns}><StackPanel><Border Margin=\"8\"/><StackPanel.Resources><Thickness x:Key=\"Late\">8</Thickness></StackPanel.Resources></StackPanel></Window>";
         Assert.Empty(XamlRefactorings.UseResourceOffers(new("/work/App/Late.xaml", later, 1, later.IndexOf("\"8\"", StringComparison.Ordinal) + 1)));
+    }
+
+    [Fact]
+    public void TheLastDictionaryMergedIntoTheApplicationDecidesWhatAKeyMeansAtTheCaret()
+    {
+        var red = "<ResourceDictionary " + Ns + "><SolidColorBrush x:Key=\"Accent\" Color=\"Red\"/></ResourceDictionary>";
+        var blue = "<ResourceDictionary " + Ns + "><SolidColorBrush x:Key=\"Accent\" Color=\"Blue\"/></ResourceDictionary>";
+        var app = Application("<ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source=\"Red.xaml\"/><ResourceDictionary Source=\"Blue.xaml\"/></ResourceDictionary.MergedDictionaries></ResourceDictionary>");
+        var text = $"<Window {Ns}><StackPanel><Border Background=\"Red\" BorderBrush=\"Blue\"/></StackPanel></Window>";
+        IReadOnlyList<XamlResourceFile> files =
+        [
+            new("/work/App/App.xaml", app.Text!, 0, "App.xaml", true),
+            new("/work/App/Red.xaml", red, 0, "Red.xaml (merged into the application)", false),
+            new("/work/App/Blue.xaml", blue, 0, "Blue.xaml (merged into the application)", false),
+        ];
+        XamlRefactoringInput At(string marker) => new("/work/App/MainWindow.xaml", text, 1, text.IndexOf(marker, StringComparison.Ordinal) + marker.Length - 1, Files: files);
+        Assert.Empty(XamlRefactorings.UseResourceOffers(At("Background=\"Red\"")));
+        Assert.NotNull(XamlRefactorings.ApplyUseResource(At("Background=\"Red\""), XamlRepeatedValueKinds.UseResourcePrefix + "Accent").Error);
+        Assert.Equal("Accent", Assert.Single(XamlRefactorings.UseResourceOffers(At("BorderBrush=\"Blue\""))).Key);
     }
 
     [Fact]

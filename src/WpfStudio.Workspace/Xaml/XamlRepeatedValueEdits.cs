@@ -41,8 +41,12 @@ internal static partial class XamlRefactorings
         if (group.Targets.FirstOrDefault(target => target.Id == request.TargetId) is not { } chosenTarget) return Failed("Choose where the resource goes.");
         var excluded = chosenTarget.Excluded.Select(exclusion => exclusion.Occurrence).ToHashSet();
         var picked = request.Occurrences.Distinct().Where(index => index >= 0 && index < group.Occurrences.Count).Order().ToArray();
-        var chosen = picked.Where(index => !excluded.Contains(index) && group.Occurrences[index].Excluded is null).ToArray();
-        if (chosen.Length == 0) return Failed("Tick at least one place this target can serve.");
+        var servable = picked.Where(index => !excluded.Contains(index) && group.Occurrences[index].Excluded is null).ToArray();
+        // Where a nearer dictionary already has the new key, a reference there would find that resource instead.
+        var shadowed = chosenTarget.ShadowedBy(request.Key).GroupBy(exclusion => exclusion.Occurrence).ToDictionary(same => same.Key, same => same.First().Reason);
+        var chosen = servable.Where(index => !shadowed.ContainsKey(index)).ToArray();
+        if (chosen.Length == 0)
+            return Failed(servable.Length > 0 ? $"{shadowed[servable[0]]} Choose another key." : "Tick at least one place this target can serve.");
         var documents = new Dictionary<string, Document>(StringComparer.OrdinalIgnoreCase);
         Document Load(string path)
         {
@@ -62,7 +66,9 @@ internal static partial class XamlRefactorings
                 if (Hash(Load(occurrence.Path).Text) != occurrence.TextHash) throw new RefactoringException($"{Path.GetFileName(occurrence.Path)} changed since the search. Search again.");
             }
             var warnings = new List<string>();
-            if (picked.Length > chosen.Length) warnings.Add($"{Plural(picked.Length - chosen.Length, "place")} {(picked.Length - chosen.Length == 1 ? "stays" : "stay")} as written: {chosenTarget.Label} cannot serve {(picked.Length - chosen.Length == 1 ? "it" : "them")}.");
+            if (picked.Length > servable.Length) warnings.Add($"{Plural(picked.Length - servable.Length, "place")} {(picked.Length - servable.Length == 1 ? "stays" : "stay")} as written: {chosenTarget.Label} cannot serve {(picked.Length - servable.Length == 1 ? "it" : "them")}.");
+            if (servable.Length > chosen.Length)
+                warnings.Add($"{Plural(servable.Length - chosen.Length, "place")} {(servable.Length - chosen.Length == 1 ? "stays" : "stay")} as written. {shadowed[servable.First(shadowed.ContainsKey)]}");
             var first = Load(group.Occurrences[chosen[0]].Path);
             var edits = new EditSet(first);
             if (group.Kind == Kinds.Style) RepeatedStyle(request, chosenTarget, chosen, Load, edits, warnings);
@@ -238,9 +244,10 @@ internal static partial class XamlRefactorings
     // ------------------------------------------------------------------ Use resource at the caret
 
     /// <summary>
-    /// The resources of the caret literal's value that a StaticResource there would find: in this file's resources around it (declared
-    /// before it), in dictionaries merged into this file before it, and in App.xaml and its dictionaries. A nearer resource of the same
-    /// key hides a farther one, as it does at run time.
+    /// The resources of the caret literal's value that a StaticResource there would find, searched in WPF's order: each enclosing
+    /// element's resources from the nearest (entries declared before the literal), then App.xaml's. In each dictionary its own entries come
+    /// first, then its merged dictionaries from the last merged to the first, inline ones and files alike. The first resource of a key
+    /// hides every later one, as it does at run time.
     /// </summary>
     public static IReadOnlyList<XamlResourceUse> UseResourceOffers(XamlRefactoringInput input, CancellationToken token = default) =>
         Read(input, token) is { } document ? UseResources(document) : [];
@@ -250,7 +257,9 @@ internal static partial class XamlRefactorings
         var uses = new List<XamlResourceUse>();
         if (document.Attribute is not { } attribute || XamlRepeatedValues.Literal(attribute) is not { } literal
             || XamlCleanupAnalyzer.InDictionaryEntry(attribute.Owner, XamlRepeatedValues.IsValueEntry)) return uses;
+        var files = document.Input.Files ?? [];
         var seen = new HashSet<string>(StringComparer.Ordinal);
+        var read = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(document.Path) };
         void Consider(string text, Element dictionary, int before)
         {
             foreach (var entry in dictionary.Children)
@@ -267,21 +276,42 @@ internal static partial class XamlRefactorings
                 if (fits) uses.Add(new(new XamlRefactoringOffer(Kinds.UseResourcePrefix + key, $"Use resource '{key}'"), literal.Kind, literal.Value, key));
             }
         }
+        // One dictionary as WPF searches it. A Source names a file: one this file merges, one App.xaml merges, or one not known here.
+        void Search(Document owner, Element dictionary, Func<Element, XamlResourceFile?> source, int before)
+        {
+            Consider(owner.Text, dictionary, before);
+            var merged = dictionary.Children.Where(child => child.LocalName == "ResourceDictionary.MergedDictionaries")
+                .SelectMany(property => property.Children).Where(child => !IsIgnored(child) && IsPresentation(child, "ResourceDictionary")).Reverse();
+            foreach (var child in merged)
+            {
+                if (child.Start > before) continue;
+                if (child.Attribute("Source") is null) Search(owner, child, source, before);
+                else if (source(child) is { } file) SearchFile(file);
+            }
+        }
+        void SearchFile(XamlResourceFile file)
+        {
+            if (!read.Add(Path.GetFullPath(file.Path)) || Read(new XamlRefactoringInput(file.Path, file.Text, file.Version, 0), document.Token) is not { } other) return;
+            var dictionary = IsPresentation(other.Root, "ResourceDictionary") ? other.Root : ResourcesOf(other.Root) is { } resources ? Dictionary(resources) : null;
+            // What that file merges in turn is not known here.
+            if (dictionary is not null) Search(other, dictionary, _ => null, int.MaxValue);
+        }
         // The element's own resources are read after its attributes, so they start from its parent.
+        XamlResourceFile? MergedHere(Element element) => files.FirstOrDefault(file => !file.IsApplication && file.MergedAt == element.Start);
         for (var current = attribute.Owner.Parent; current is not null; current = current.Parent)
         {
             if (IsPropertyElement(current)) continue;
             var dictionary = current == document.Root && IsPresentation(current, "ResourceDictionary") ? current : ResourcesOf(current) is { } resources ? Dictionary(resources) : null;
-            if (dictionary is not null) Consider(document.Text, dictionary, attribute.ValueStart);
+            if (dictionary is not null) Search(document, dictionary, MergedHere, attribute.ValueStart);
         }
-        // Dictionaries merged into this file come before the application's; the application's own entries before those merged into it.
-        foreach (var file in (document.Input.Files ?? []).OrderBy(file => file.MergedAt is null ? 1 : 0).ThenBy(file => file.IsApplication ? 0 : 1))
+        XamlResourceFile? MergedByApplication(Element element) => files.FirstOrDefault(file => !file.IsApplication && file.MergedAt is null && file.SourceAt == element.Start);
+        foreach (var application in files.Where(file => file.IsApplication))
         {
-            if (file.MergedAt is { } merged && merged > attribute.ValueStart || SamePath(file.Path, document.Path)) continue;
-            if (Read(new XamlRefactoringInput(file.Path, file.Text, file.Version, 0), document.Token) is not { } other) continue;
-            var dictionary = IsPresentation(other.Root, "ResourceDictionary") ? other.Root : ResourcesOf(other.Root) is { } resources ? Dictionary(resources) : null;
-            if (dictionary is not null) Consider(other.Text, dictionary, int.MaxValue);
+            if (!read.Add(Path.GetFullPath(application.Path)) || Read(new XamlRefactoringInput(application.Path, application.Text, application.Version, 0), document.Token) is not { } app) continue;
+            if (ResourcesOf(app.Root) is { } resources) Search(app, Dictionary(resources), MergedByApplication, int.MaxValue);
         }
+        // Dictionaries the application merges whose Source element is not known: the last merged is searched first.
+        foreach (var file in files.Where(file => !file.IsApplication && file.MergedAt is null && file.SourceAt is null).Reverse()) SearchFile(file);
         return uses;
     }
 

@@ -95,7 +95,7 @@ public sealed partial class WorkspaceEngine
                 if (context.Index.ResolveSource(origin, source.Value.Text, context.SourceAssembly, token).Document is not { } resolved) continue;
                 if (context.Captured(resolved) is not { Text: { } captured } document || !File.Exists(document.Path) || !seen.Add(Path.GetFullPath(document.Path))) continue;
                 files.Add(new(Path.GetFullPath(document.Path), captured, document.Version ?? 0,
-                    $"{document.ResourcePath.Replace('\\', '/')} (merged into {(here ? "this file" : "the application")})", false, here ? element.Start : null));
+                    $"{document.ResourcePath.Replace('\\', '/')} (merged into {(here ? "this file" : "the application")})", false, here ? element.Start : null, element.Start));
             }
         }
         if (context.Index.FindDocument(request.Path, context.SourceAssembly).Document is { } self) Merged(self, request.Text, true);

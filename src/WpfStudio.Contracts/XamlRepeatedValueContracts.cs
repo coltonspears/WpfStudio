@@ -23,10 +23,29 @@ public sealed record XamlRepeatedValueExclusion(int Occurrence, string Reason);
 /// Where a group's literals can point: an existing resource (<paramref name="ExistingKey"/> set) or a dictionary a new resource is
 /// written to. <paramref name="Keys"/> are the keys that dictionary already holds, which a new key must avoid; <paramref name="Excluded"/>
 /// the occurrences a StaticResource could not reach from there. <paramref name="Dynamic"/> is true when the existing resource is used as
-/// a DynamicResource somewhere, so its uses should stay dynamic.
+/// a DynamicResource somewhere, so its uses should stay dynamic. For a new resource, <paramref name="Shadows"/> are the dictionaries a
+/// lookup at some occurrences searches before this one: a key one of them holds would mean that resource there, not the new one.
 /// </summary>
 public sealed record XamlRepeatedValueTarget(string Id, string Label, string? Path, IReadOnlyList<string> Keys, IReadOnlyList<XamlRepeatedValueExclusion> Excluded,
-    string? ExistingKey = null, bool Dynamic = false);
+    string? ExistingKey = null, bool Dynamic = false, IReadOnlyList<XamlRepeatedValueShadow>? Shadows = null)
+{
+    /// <summary>The occurrences where <paramref name="key"/> would find another resource than a new one written here, and why.</summary>
+    public IEnumerable<XamlRepeatedValueExclusion> ShadowedBy(string? key)
+    {
+        if (ExistingKey is not null || string.IsNullOrWhiteSpace(key)) yield break;
+        key = key.Trim();
+        foreach (var shadow in Shadows ?? [])
+            if (shadow.Keys.Contains(key))
+                foreach (var occurrence in shadow.Occurrences)
+                    yield return new(occurrence, $"Here '{key}' already means the resource in {shadow.Where}, which a StaticResource finds first.");
+    }
+}
+
+/// <summary>
+/// A dictionary that a lookup at <paramref name="Occurrences"/> searches before a target's, described as <paramref name="Where"/>, and the
+/// keys it holds itself (a dictionary it merges is a shadow of its own).
+/// </summary>
+public sealed record XamlRepeatedValueShadow(string Where, IReadOnlyList<string> Keys, IReadOnlyList<int> Occurrences);
 
 /// <summary>
 /// One repeated value. <paramref name="Kind"/> is one of <see cref="XamlRepeatedValueKinds"/>; <paramref name="Value"/> its normalised
