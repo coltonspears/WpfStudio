@@ -223,6 +223,12 @@ public interface IWorkspaceRpc
     Task<XamlRefactoringResult> ApplyXamlRefactoringAsync(XamlRefactoringRequest request, CancellationToken cancellationToken)
         => Task.FromResult(new XamlRefactoringResult(null, "This language worker cannot refactor XAML. Restart the workspace."));
     Task CloseDocumentAsync(string path, CancellationToken cancellationToken);
+    /// <summary>Finds types and members nothing in the solution's C# or XAML uses. Changes nothing.</summary>
+    Task<UnusedCodeReport> FindUnusedCodeAsync(UnusedCodeRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new UnusedCodeReport(false, [], 0, 0, 0, [], Status: "This language worker cannot find unused code. Restart the language service."));
+    /// <summary>Computes, but does not apply, the removal of declarations Find unused code reported.</summary>
+    Task<WorkspaceEditResult> RemoveUnusedCodeAsync(UnusedCodeRemovalRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new WorkspaceEditResult([], ["This language worker cannot remove unused code. Restart the language service."]));
     Task<CompletionResult> GetCompletionsAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
     Task<TextEdit?> GetCompletionEditAsync(CompletionEditRequest request, CancellationToken cancellationToken);
     Task<QuickInfoResult?> GetCompletionDetailsAsync(CompletionEditRequest request, CancellationToken cancellationToken);
