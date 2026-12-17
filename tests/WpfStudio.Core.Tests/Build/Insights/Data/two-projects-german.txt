@@ -1,0 +1,376 @@
+﻿Der Buildvorgang wurde am 17.12.2026 21:10:01 gestartet.
+Die Ausführlichkeit der Protokollierung ist auf "Normal" festgelegt.     1>Projekt "/home/dev/src/two/Two.slnx" auf Knoten "1", Restore Ziel(e).
+     1>ValidateSolutionConfiguration:
+         Die Projektmappenkonfiguration "Debug|Any CPU" wird erstellt.
+       _GetAllRestoreProjectPathItems:
+         Wiederherzustellende Projekte werden ermittelt...
+     1>Das Projekt "/home/dev/src/two/Two.slnx" (1) erstellt "/home/dev/src/two/App/App.csproj" (3:5) auf Knoten "1", _GenerateProjectRestoreGraph Ziel(e).
+     3>AddPrunePackageReferences:
+         Loading prune package data from PrunePackageData folder
+         Failed to load prune package data from PrunePackageData folder, loading from targeting packs instead
+         Looking for targeting packs in /opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref
+         Pack directories found: /opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16
+         Found package overrides file /opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/data/PackageOverrides.txt
+     1>Das Projekt "/home/dev/src/two/Two.slnx" (1) erstellt "/home/dev/src/two/Lib/Lib.csproj" (2:6) auf Knoten "2", _GenerateProjectRestoreGraph Ziel(e).
+     2>AddPrunePackageReferences:
+         Loading prune package data from PrunePackageData folder
+         Failed to load prune package data from PrunePackageData folder, loading from targeting packs instead
+         Looking for targeting packs in /opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref
+         Pack directories found: /opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16
+         Found package overrides file /opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/data/PackageOverrides.txt
+     2>Die Erstellung von Projekt "/home/dev/src/two/Lib/Lib.csproj" ist abgeschlossen (_GenerateProjectRestoreGraph Ziel(e)).
+     3>Die Erstellung von Projekt "/home/dev/src/two/App/App.csproj" ist abgeschlossen (_GenerateProjectRestoreGraph Ziel(e)).
+     1>Restore:
+         Bei der Überprüfung der X.509-Zertifikatkette wird das Fallbackzertifikatpaket bei „/opt/dotnet-root/usr/share/dotnet/sdk/10.0.405/trustedroots/codesignctl.pem“ verwendet.
+         Bei der Überprüfung der X.509-Zertifikatkette wird das Fallbackzertifikatpaket bei „/opt/dotnet-root/usr/share/dotnet/sdk/10.0.405/trustedroots/timestampctl.pem“ verwendet.
+         Die Assetdatei wurde nicht geändert. Das Schreiben der Assetdatei wird übersprungen. Pfad: /home/dev/src/two/App/obj/project.assets.json
+         Die Assetdatei wurde nicht geändert. Das Schreiben der Assetdatei wird übersprungen. Pfad: /home/dev/src/two/Lib/obj/project.assets.json
+         "/home/dev/src/two/Lib/Lib.csproj" wiederhergestellt (in 60 ms.).
+         "/home/dev/src/two/App/App.csproj" wiederhergestellt (in 58 ms.).
+         
+         Verwendete NuGet-Konfigurationsdateien:
+             /root/.nuget/NuGet/NuGet.Config
+         
+         Verwendete Feeds:
+             https://api.nuget.org/v3/index.json
+         Alle Projekte sind für die Wiederherstellung auf dem neuesten Stand.
+     1>Die Erstellung von Projekt "/home/dev/src/two/Two.slnx" ist abgeschlossen (Restore Ziel(e)).
+   1:2>Projekt "/home/dev/src/two/Two.slnx" auf Knoten "1" (Standardziele).
+     1>ValidateSolutionConfiguration:
+         Die Projektmappenkonfiguration "Debug|Any CPU" wird erstellt.
+   1:2>Das Projekt "/home/dev/src/two/Two.slnx" (1:2) erstellt "/home/dev/src/two/Lib/Lib.csproj" (2:7) auf Knoten "2" (Standardziele).
+     2>GenerateTargetFrameworkMonikerAttribute:
+       Das Ziel "GenerateTargetFrameworkMonikerAttribute" wird übersprungen, da alle Ausgabedateien hinsichtlich der Eingabedateien aktuell sind.
+       CoreGenerateAssemblyInfo:
+       Das Ziel "CoreGenerateAssemblyInfo" wird übersprungen, da alle Ausgabedateien hinsichtlich der Eingabedateien aktuell sind.
+       _GenerateSourceLinkFile:
+         Der Quelllink ist leer, die Datei 'obj/Debug/net10.0/Lib.sourcelink.json' ist nicht vorhanden.
+       CoreCompile:
+         Setting DOTNET_ROOT to '/opt/dotnet-root/usr/share/dotnet'
+         /opt/dotnet-root/usr/share/dotnet/sdk/10.0.405/Roslyn/bincore/csc /noconfig /unsafe- /checked- /nowarn:1701,1702,1701,1702,8002 /fullpaths /nostdlib+ /errorreport:prompt /warn:10 /define:TRACE;DEBUG;NET;NET10_0;NETCOREAPP;NET5_0_OR_GREATER;NET6_0_OR_GREATER;NET7_0_OR_GREATER;NET8_0_OR_GREATER;NET9_0_OR_GREATER;NET10_0_OR_GREATER;NETCOREAPP1_0_OR_GREATER;NETCOREAPP1_1_OR_GREATER;NETCOREAPP2_0_OR_GREATER;NETCOREAPP2_1_OR_GREATER;NETCOREAPP2_2_OR_GREATER;NETCOREAPP3_0_OR_GREATER;NETCOREAPP3_1_OR_GREATER /preferreduilang:de /highentropyva+ /nullable:enable /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/Microsoft.CSharp.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/Microsoft.VisualBasic.Core.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/Microsoft.VisualBasic.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/Microsoft.Win32.Primitives.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/Microsoft.Win32.Registry.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/mscorlib.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/netstandard.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.AppContext.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Buffers.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Collections.Concurrent.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Collections.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Collections.Immutable.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Collections.NonGeneric.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Collections.Specialized.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.ComponentModel.Annotations.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.ComponentModel.DataAnnotations.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.ComponentModel.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.ComponentModel.EventBasedAsync.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.ComponentModel.Primitives.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.ComponentModel.TypeConverter.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Configuration.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Console.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Core.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Data.Common.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Data.DataSetExtensions.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Data.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Diagnostics.Contracts.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Diagnostics.Debug.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Diagnostics.DiagnosticSource.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Diagnostics.FileVersionInfo.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Diagnostics.Process.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Diagnostics.StackTrace.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Diagnostics.TextWriterTraceListener.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Diagnostics.Tools.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Diagnostics.TraceSource.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Diagnostics.Tracing.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Drawing.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Drawing.Primitives.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Dynamic.Runtime.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Formats.Asn1.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Formats.Tar.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Globalization.Calendars.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Globalization.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Globalization.Extensions.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.Compression.Brotli.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.Compression.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.Compression.FileSystem.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.Compression.ZipFile.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.FileSystem.AccessControl.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.FileSystem.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.FileSystem.DriveInfo.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.FileSystem.Primitives.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.FileSystem.Watcher.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.IsolatedStorage.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.MemoryMappedFiles.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.Pipelines.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.Pipes.AccessControl.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.Pipes.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.UnmanagedMemoryStream.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Linq.AsyncEnumerable.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Linq.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Linq.Expressions.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Linq.Parallel.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Linq.Queryable.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Memory.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.Http.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.Http.Json.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.HttpListener.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.Mail.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.NameResolution.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.NetworkInformation.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.Ping.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.Primitives.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.Quic.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.Requests.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.Security.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.ServerSentEvents.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.ServicePoint.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.Sockets.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.WebClient.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.WebHeaderCollection.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.WebProxy.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.WebSockets.Client.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.WebSockets.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Numerics.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Numerics.Vectors.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.ObjectModel.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Reflection.DispatchProxy.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Reflection.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Reflection.Emit.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Reflection.Emit.ILGeneration.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Reflection.Emit.Lightweight.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Reflection.Extensions.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Reflection.Metadata.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Reflection.Primitives.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Reflection.TypeExtensions.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Resources.Reader.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Resources.ResourceManager.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Resources.Writer.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.CompilerServices.Unsafe.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.CompilerServices.VisualC.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.Extensions.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.Handles.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.InteropServices.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.InteropServices.JavaScript.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.InteropServices.RuntimeInformation.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.Intrinsics.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.Loader.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.Numerics.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.Serialization.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.Serialization.Formatters.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.Serialization.Json.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.Serialization.Primitives.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.Serialization.Xml.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.AccessControl.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.Claims.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.Cryptography.Algorithms.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.Cryptography.Cng.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.Cryptography.Csp.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.Cryptography.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.Cryptography.Encoding.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.Cryptography.OpenSsl.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.Cryptography.Primitives.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.Cryptography.X509Certificates.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.Principal.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.Principal.Windows.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.SecureString.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.ServiceModel.Web.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.ServiceProcess.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Text.Encoding.CodePages.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Text.Encoding.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Text.Encoding.Extensions.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Text.Encodings.Web.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Text.Json.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Text.RegularExpressions.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Threading.AccessControl.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Threading.Channels.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Threading.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Threading.Overlapped.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Threading.Tasks.Dataflow.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Threading.Tasks.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Threading.Tasks.Extensions.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Threading.Tasks.Parallel.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Threading.Thread.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Threading.ThreadPool.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Threading.Timer.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Transactions.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Transactions.Local.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.ValueTuple.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Web.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Web.HttpUtility.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Windows.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Xml.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Xml.Linq.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Xml.ReaderWriter.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Xml.Serialization.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Xml.XDocument.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Xml.XmlDocument.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Xml.XmlSerializer.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Xml.XPath.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Xml.XPath.XDocument.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/WindowsBase.dll /features:"InterceptorsNamespaces=;Microsoft.Extensions.Validation.Generated" /debug+ /debug:portable /filealign:512 /optimize- /out:obj/Debug/net10.0/Lib.dll /refout:obj/Debug/net10.0/refint/Lib.dll /target:library /warnaserror- /utf8output /deterministic+ /langversion:14.0 /analyzerconfig:obj/Debug/net10.0/Lib.GeneratedMSBuildEditorConfig.editorconfig /analyzerconfig:/opt/dotnet-root/usr/share/dotnet/sdk/10.0.405/Sdks/Microsoft.NET.Sdk/analyzers/build/config/analysislevel_10_default.globalconfig /analyzer:/opt/dotnet-root/usr/share/dotnet/sdk/10.0.405/Sdks/Microsoft.NET.Sdk/targets/../analyzers/Microsoft.CodeAnalysis.CSharp.NetAnalyzers.dll /analyzer:/opt/dotnet-root/usr/share/dotnet/sdk/10.0.405/Sdks/Microsoft.NET.Sdk/targets/../analyzers/Microsoft.CodeAnalysis.NetAnalyzers.dll /analyzer:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/analyzers/dotnet/cs/Microsoft.Interop.ComInterfaceGenerator.dll /analyzer:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/analyzers/dotnet/cs/Microsoft.Interop.JavaScript.JSImportGenerator.dll /analyzer:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/analyzers/dotnet/cs/Microsoft.Interop.LibraryImportGenerator.dll /analyzer:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/analyzers/dotnet/cs/Microsoft.Interop.SourceGeneration.dll /analyzer:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/analyzers/dotnet/cs/System.Text.Json.SourceGeneration.dll /analyzer:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/analyzers/dotnet/cs/System.Text.RegularExpressions.Generator.dll Class1.cs obj/Debug/net10.0/Lib.GlobalUsings.g.cs "obj/Debug/net10.0/.NETCoreApp,Version=v10.0.AssemblyAttributes.cs" obj/Debug/net10.0/Lib.AssemblyInfo.cs /warnaserror+:NU1605,SYSLIB0011
+         Compilation request Lib (net10.0), PathToTool=/opt/dotnet-root/usr/share/dotnet/sdk/10.0.405/Roslyn/bincore/csc
+         CommandLine = ' /noconfig'
+         BuildResponseFile = '/unsafe- /checked- /nowarn:1701,1702,1701,1702,8002 /fullpaths /nostdlib+ /errorreport:prompt /warn:10 /define:TRACE;DEBUG;NET;NET10_0;NETCOREAPP;NET5_0_OR_GREATER;NET6_0_OR_GREATER;NET7_0_OR_GREATER;NET8_0_OR_GREATER;NET9_0_OR_GREATER;NET10_0_OR_GREATER;NETCOREAPP1_0_OR_GREATER;NETCOREAPP1_1_OR_GREATER;NETCOREAPP2_0_OR_GREATER;NETCOREAPP2_1_OR_GREATER;NETCOREAPP2_2_OR_GREATER;NETCOREAPP3_0_OR_GREATER;NETCOREAPP3_1_OR_GREATER /preferreduilang:de /highentropyva+ /nullable:enable /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/Microsoft.CSharp.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/Microsoft.VisualBasic.Core.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/Microsoft.VisualBasic.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/Microsoft.Win32.Primitives.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/Microsoft.Win32.Registry.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/mscorlib.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/netstandard.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.AppContext.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Buffers.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Collections.Concurrent.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Collections.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Collections.Immutable.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Collections.NonGeneric.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Collections.Specialized.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.ComponentModel.Annotations.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.ComponentModel.DataAnnotations.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.ComponentModel.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.ComponentModel.EventBasedAsync.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.ComponentModel.Primitives.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.ComponentModel.TypeConverter.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Configuration.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Console.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Core.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Data.Common.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Data.DataSetExtensions.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Data.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Diagnostics.Contracts.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Diagnostics.Debug.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Diagnostics.DiagnosticSource.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Diagnostics.FileVersionInfo.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Diagnostics.Process.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Diagnostics.StackTrace.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Diagnostics.TextWriterTraceListener.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Diagnostics.Tools.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Diagnostics.TraceSource.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Diagnostics.Tracing.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Drawing.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Drawing.Primitives.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Dynamic.Runtime.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Formats.Asn1.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Formats.Tar.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Globalization.Calendars.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Globalization.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Globalization.Extensions.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.Compression.Brotli.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.Compression.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.Compression.FileSystem.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.Compression.ZipFile.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.FileSystem.AccessControl.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.FileSystem.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.FileSystem.DriveInfo.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.FileSystem.Primitives.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.FileSystem.Watcher.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.IsolatedStorage.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.MemoryMappedFiles.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.Pipelines.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.Pipes.AccessControl.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.Pipes.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.IO.UnmanagedMemoryStream.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Linq.AsyncEnumerable.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Linq.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Linq.Expressions.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Linq.Parallel.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Linq.Queryable.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Memory.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.Http.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.Http.Json.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.HttpListener.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.Mail.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.NameResolution.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.NetworkInformation.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.Ping.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.Primitives.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.Quic.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.Requests.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.Security.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.ServerSentEvents.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.ServicePoint.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.Sockets.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.WebClient.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.WebHeaderCollection.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.WebProxy.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.WebSockets.Client.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Net.WebSockets.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Numerics.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Numerics.Vectors.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.ObjectModel.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Reflection.DispatchProxy.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Reflection.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Reflection.Emit.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Reflection.Emit.ILGeneration.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Reflection.Emit.Lightweight.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Reflection.Extensions.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Reflection.Metadata.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Reflection.Primitives.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Reflection.TypeExtensions.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Resources.Reader.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Resources.ResourceManager.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Resources.Writer.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.CompilerServices.Unsafe.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.CompilerServices.VisualC.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.Extensions.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.Handles.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.InteropServices.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.InteropServices.JavaScript.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.InteropServices.RuntimeInformation.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.Intrinsics.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.Loader.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.Numerics.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.Serialization.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.Serialization.Formatters.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.Serialization.Json.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.Serialization.Primitives.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Runtime.Serialization.Xml.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.AccessControl.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.Claims.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.Cryptography.Algorithms.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.Cryptography.Cng.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.Cryptography.Csp.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.Cryptography.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.Cryptography.Encoding.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.Cryptography.OpenSsl.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.Cryptography.Primitives.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.Cryptography.X509Certificates.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.Principal.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.Principal.Windows.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Security.SecureString.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.ServiceModel.Web.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.ServiceProcess.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Text.Encoding.CodePages.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Text.Encoding.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Text.Encoding.Extensions.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Text.Encodings.Web.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Text.Json.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Text.RegularExpressions.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Threading.AccessControl.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Threading.Channels.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Threading.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Threading.Overlapped.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Threading.Tasks.Dataflow.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Threading.Tasks.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Threading.Tasks.Extensions.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Threading.Tasks.Parallel.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Threading.Thread.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Threading.ThreadPool.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Threading.Timer.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Transactions.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Transactions.Local.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.ValueTuple.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Web.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Web.HttpUtility.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Windows.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Xml.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Xml.Linq.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Xml.ReaderWriter.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Xml.Serialization.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Xml.XDocument.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Xml.XmlDocument.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Xml.XmlSerializer.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Xml.XPath.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/System.Xml.XPath.XDocument.dll /reference:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0/WindowsBase.dll /features:"InterceptorsNamespaces=;Microsoft.Extensions.Validation.Generated" /debug+ /debug:portable /filealign:512 /optimize- /out:obj/Debug/net10.0/Lib.dll /refout:obj/Debug/net10.0/refint/Lib.dll /target:library /warnaserror- /utf8output /deterministic+ /langversion:14.0 /analyzerconfig:obj/Debug/net10.0/Lib.GeneratedMSBuildEditorConfig.editorconfig /analyzerconfig:/opt/dotnet-root/usr/share/dotnet/sdk/10.0.405/Sdks/Microsoft.NET.Sdk/analyzers/build/config/analysislevel_10_default.globalconfig /analyzer:/opt/dotnet-root/usr/share/dotnet/sdk/10.0.405/Sdks/Microsoft.NET.Sdk/targets/../analyzers/Microsoft.CodeAnalysis.CSharp.NetAnalyzers.dll /analyzer:/opt/dotnet-root/usr/share/dotnet/sdk/10.0.405/Sdks/Microsoft.NET.Sdk/targets/../analyzers/Microsoft.CodeAnalysis.NetAnalyzers.dll /analyzer:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/analyzers/dotnet/cs/Microsoft.Interop.ComInterfaceGenerator.dll /analyzer:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/analyzers/dotnet/cs/Microsoft.Interop.JavaScript.JSImportGenerator.dll /analyzer:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/analyzers/dotnet/cs/Microsoft.Interop.LibraryImportGenerator.dll /analyzer:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/analyzers/dotnet/cs/Microsoft.Interop.SourceGeneration.dll /analyzer:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/analyzers/dotnet/cs/System.Text.Json.SourceGeneration.dll /analyzer:/opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/analyzers/dotnet/cs/System.Text.RegularExpressions.Generator.dll Class1.cs obj/Debug/net10.0/Lib.GlobalUsings.g.cs "obj/Debug/net10.0/.NETCoreApp,Version=v10.0.AssemblyAttributes.cs" obj/Debug/net10.0/Lib.AssemblyInfo.cs /warnaserror+:NU1605,SYSLIB0011'
+         Attempt to open named pipe 'YZ2WzpZs1NbhCkrwCurgGjfSrZHS7G8Ijgee1ZdQFyc'
+         Attempt to connect named pipe 'YZ2WzpZs1NbhCkrwCurgGjfSrZHS7G8Ijgee1ZdQFyc'
+         Named pipe 'YZ2WzpZs1NbhCkrwCurgGjfSrZHS7G8Ijgee1ZdQFyc' connected
+         Begin writing request for Lib (net10.0)
+         End writing request for Lib (net10.0)
+         Begin reading response for Lib (net10.0)
+         End reading response for Lib (net10.0)
+         CompilerServer: server - server processed compilation - Lib (net10.0)
+       GenerateBuildDependencyFile:
+       Das Ziel "GenerateBuildDependencyFile" wird übersprungen, da alle Ausgabedateien hinsichtlich der Eingabedateien aktuell sind.
+       CopyFilesToOutputDirectory:
+         Copying file from "/home/dev/src/two/Lib/obj/Debug/net10.0/Lib.dll" to "/home/dev/src/two/Lib/bin/Debug/net10.0/Lib.dll".
+         Lib -> /home/dev/src/two/Lib/bin/Debug/net10.0/Lib.dll
+         Copying file from "/home/dev/src/two/Lib/obj/Debug/net10.0/Lib.pdb" to "/home/dev/src/two/Lib/bin/Debug/net10.0/Lib.pdb".
+     2>Die Erstellung von Projekt "/home/dev/src/two/Lib/Lib.csproj" ist abgeschlossen (Standardziele).
+   1:2>Das Projekt "/home/dev/src/two/Two.slnx" (1:2) erstellt "/home/dev/src/two/App/App.csproj" (3:6) auf Knoten "1" (Standardziele).
+     3>GenerateTargetFrameworkMonikerAttribute:
+       Das Ziel "GenerateTargetFrameworkMonikerAttribute" wird übersprungen, da alle Ausgabedateien hinsichtlich der Eingabedateien aktuell sind.
+       CoreGenerateAssemblyInfo:
+       Das Ziel "CoreGenerateAssemblyInfo" wird übersprungen, da alle Ausgabedateien hinsichtlich der Eingabedateien aktuell sind.
+       _GenerateSourceLinkFile:
+         Der Quelllink ist leer, die Datei 'obj/Debug/net10.0/App.sourcelink.json' ist nicht vorhanden.
+       CoreCompile:
+       Das Ziel "CoreCompile" wird übersprungen, da alle Ausgabedateien hinsichtlich der Eingabedateien aktuell sind.
+       _CreateAppHost:
+       Das Ziel "_CreateAppHost" wird übersprungen, da alle Ausgabedateien hinsichtlich der Eingabedateien aktuell sind.
+       _CopyFilesMarkedCopyLocal:
+         Die Datei wird von "/home/dev/src/two/Lib/bin/Debug/net10.0/Lib.pdb" in "/home/dev/src/two/App/bin/Debug/net10.0/Lib.pdb" kopiert.
+         Die Datei wird von "/home/dev/src/two/Lib/bin/Debug/net10.0/Lib.dll" in "/home/dev/src/two/App/bin/Debug/net10.0/Lib.dll" kopiert.
+         Aktualisieren des Timestamps von "/home/dev/src/two/App/obj/Debug/net10.0/App.csproj.Up2Date".
+       _CopyOutOfDateSourceItemsToOutputDirectory:
+       Das Ziel "_CopyOutOfDateSourceItemsToOutputDirectory" wird übersprungen, da alle Ausgabedateien hinsichtlich der Eingabedateien aktuell sind.
+       GenerateBuildDependencyFile:
+       Das Ziel "GenerateBuildDependencyFile" wird übersprungen, da alle Ausgabedateien hinsichtlich der Eingabedateien aktuell sind.
+       GenerateBuildRuntimeConfigurationFiles:
+       Das Ziel "GenerateBuildRuntimeConfigurationFiles" wird übersprungen, da alle Ausgabedateien hinsichtlich der Eingabedateien aktuell sind.
+       CopyFilesToOutputDirectory:
+         App -> /home/dev/src/two/App/bin/Debug/net10.0/App.dll
+     3>Die Erstellung von Projekt "/home/dev/src/two/App/App.csproj" ist abgeschlossen (Standardziele).
+     1>Die Erstellung von Projekt "/home/dev/src/two/Two.slnx" ist abgeschlossen (Standardziele).
+
+Projektauswertung – Leistungszusammenfassung:
+       61 ms /home/dev/src/two/Lib/Lib.csproj   2 Aufrufe
+       92 ms /home/dev/src/two/Two.slnx.metaproj   2 Aufrufe
+      312 ms /home/dev/src/two/App/App.csproj   2 Aufrufe
+
+Leistungszusammenfassung für das Projekt:
+      865 ms /home/dev/src/two/Lib/Lib.csproj  11 Aufrufe
+                  0 ms _IsProjectRestoreSupported                 2 Aufrufe
+                  2 ms _GenerateRestoreProjectPathWalk            2 Aufrufe
+                  9 ms _GenerateRestoreGraphProjectEntry          1 Aufrufe
+                  4 ms _GenerateProjectRestoreGraph               1 Aufrufe
+                  1 ms GetTargetFrameworks                        1 Aufrufe
+                  0 ms GetNativeManifest                          1 Aufrufe
+                  0 ms GetCopyToOutputDirectoryItems              1 Aufrufe
+     1069 ms /home/dev/src/two/App/App.csproj   6 Aufrufe
+                  3 ms _IsProjectRestoreSupported                 2 Aufrufe
+                 10 ms _GenerateRestoreProjectPathWalk            1 Aufrufe
+                 71 ms _GenerateRestoreGraphProjectEntry          1 Aufrufe
+                 21 ms _GenerateProjectRestoreGraph               1 Aufrufe
+     1815 ms /home/dev/src/two/Two.slnx   2 Aufrufe
+                744 ms Restore                                    1 Aufrufe
+
+Leistungszusammenfassung für das Ziel:
+        0 ms ResGen                                     2 Aufrufe
+        0 ms BeforeResGen                               2 Aufrufe
+        0 ms _CopySourceItemsToOutputDirectory          2 Aufrufe
+        0 ms GenerateMSBuildEditorConfigFile            2 Aufrufe
+        0 ms AfterResGen                                2 Aufrufe
+        0 ms SetWin32ManifestProperties                 2 Aufrufe
+        0 ms _GenerateRestoreProjectPathItemsCurrentProject   2 Aufrufe
+        0 ms CreateCustomManifestResourceNames          2 Aufrufe
+        0 ms BeforeCompile                              2 Aufrufe
+        0 ms AfterResolveReferences                     2 Aufrufe
+        0 ms Compile                                    2 Aufrufe
+        0 ms PrepareResourceNames                       2 Aufrufe
+        0 ms GetReferenceAssemblyPaths                  2 Aufrufe
+        0 ms GetFrameworkPaths                          2 Aufrufe
+        0 ms InitializeSourceControlInformation         2 Aufrufe
+        0 ms _CheckForUnsupportedHostingUsage           2 Aufrufe
+        0 ms CreateSatelliteAssemblies                  2 Aufrufe
+        0 ms AfterBuild                                 2 Aufrufe
+        0 ms BeforeBuild                                2 Aufrufe
+        0 ms _InitializeSourceControlInformationFromSourceControlManager   2 Aufrufe
+        0 ms ValidateCommandLineProperties              2 Aufrufe
+        0 ms _GetRestoreSettingsCurrentProject          2 Aufrufe
+        0 ms _SetEmbeddedFilesFromSourceControlManagerUntrackedFiles   2 Aufrufe
+        0 ms CoreBuild                                  2 Aufrufe
+        0 ms _CollectRestoreInputs                      2 Aufrufe
+        0 ms AfterCompile                               2 Aufrufe
+        0 ms PrepareResources                           2 Aufrufe
+        0 ms AddSourceRevisionToInformationalVersion    2 Aufrufe
+        0 ms _InitializeSourceRootMappedPathsOpt        2 Aufrufe
+        0 ms _InitializeSourceRootMappedPathsFromSourceControl   2 Aufrufe
+        0 ms PrepareProjectReferences                   2 Aufrufe
+        0 ms ValidateProjects                           2 Aufrufe
+        0 ms _GenerateRestoreGraphProjectEntry          2 Aufrufe
+        0 ms ResolvePackageDependenciesForBuild         2 Aufrufe
+        0 ms GenerateSourceLinkFile                     2 Aufrufe
+        0 ms SetEmbeddedFilesFromSourceControlManagerUntrackedFiles   2 Aufrufe
+        0 ms _SetSourceLinkFilePath                     2 Aufrufe
+        0 ms _CheckRIDAsserts                           1 Aufrufe
+        0 ms EnableIntermediateOutputPathMismatchWarning   2 Aufrufe
+        0 ms _CheckAndUnsetUnsupportedPrefer32Bit       2 Aufrufe
+        0 ms _AddOutputPathToGlobalPropertiesToRemove   2 Aufrufe
+        0 ms _CheckForUnsupportedArtifactsPath          2 Aufrufe
+        0 ms BuildOnlySettings                          2 Aufrufe
+        0 ms GenerateAssemblyInfo                       2 Aufrufe
+        0 ms _SetTargetFrameworkMonikerAttribute        2 Aufrufe
+        0 ms GetNativeManifest                          1 Aufrufe
+        0 ms ResolveLockFileAnalyzers                   2 Aufrufe
+        0 ms _ComputePackageReferencePublish            2 Aufrufe
+        0 ms _IncludeContentItemsWithOnlyPublishMetadata   2 Aufrufe
+        0 ms CopyAdditionalFiles                        2 Aufrufe
+        0 ms _CheckForUnsupportedAppHostUsage           1 Aufrufe
+        0 ms _GetRestoreTargetFrameworkOverride         2 Aufrufe
+        0 ms ResolveSDKReferences                       2 Aufrufe
+        0 ms _BeforeVBCSCoreCompile                     2 Aufrufe
+        0 ms ExpandSDKReferences                        2 Aufrufe
+        0 ms _DefaultMicrosoftNETPlatformLibrary        2 Aufrufe
+        0 ms PrepareForRun                              2 Aufrufe
+        0 ms GetTargetPath                              2 Aufrufe
+        0 ms _GetAppHostCreationConfiguration           1 Aufrufe
+        0 ms BeforeResolveReferences                    2 Aufrufe
+        0 ms _PopulateCommonStateForGetCopyToOutputDirectoryItems   2 Aufrufe
+        0 ms _CheckForLanguageAndFeatureCombinationSupport   4 Aufrufe
+        0 ms IncludeTransitiveProjectReferences         2 Aufrufe
+        0 ms _GetRestoreSettingsOverrides               2 Aufrufe
+        0 ms _CheckForObsoleteDotNetCliToolReferences   4 Aufrufe
+        0 ms AddImplicitDefineConstants                 2 Aufrufe
+        0 ms _GenerateProjectRestoreGraph               2 Aufrufe
+        0 ms _CheckForUnsupportedCppNETCoreVersion      4 Aufrufe
+        0 ms _CreateAppHost                             1 Aufrufe
+        0 ms ResolveLockFileCopyLocalFiles              2 Aufrufe
+        0 ms _GenerateProjectRestoreGraphCurrentProject   2 Aufrufe
+        0 ms _CalculateIsVSTestTestProject              2 Aufrufe
+        0 ms _CheckForUnsupportedNETCoreVersion         4 Aufrufe
+        0 ms _GenerateRestoreDependencies               2 Aufrufe
+        0 ms _GetRestoreSettingsPerFramework            2 Aufrufe
+        0 ms IgnoreJavaScriptOutputAssembly             2 Aufrufe
+        0 ms _ComputeNETCoreBuildOutputFiles            2 Aufrufe
+        0 ms CollectFrameworkReferences                 2 Aufrufe
+        0 ms ResolveReferences                          2 Aufrufe
+        0 ms AddDepsJsonAndRuntimeConfigToCopyItemsForReferencingProjects   1 Aufrufe
+        0 ms GetTargetFrameworks                        1 Aufrufe
+        0 ms _GetAppHostPaths                           1 Aufrufe
+        0 ms SourceControlManagerPublishTranslatedUrls   2 Aufrufe
+        0 ms GetTargetPathWithTargetPlatformMoniker     2 Aufrufe
+        0 ms _IsProjectRestoreSupported                 2 Aufrufe
+        0 ms _GenerateSatelliteAssemblyInputs           2 Aufrufe
+        0 ms _GenerateCompileInputs                     2 Aufrufe
+        0 ms GenerateTargetFrameworkDefineConstants     2 Aufrufe
+        0 ms _SplitProjectReferencesByFileExistence     2 Aufrufe
+        0 ms _CheckForCompileOutputs                    2 Aufrufe
+        0 ms _CheckContainersPackage                    2 Aufrufe
+        0 ms _ComputeSkipAnalyzers                      2 Aufrufe
+        0 ms GetTargetFrameworksWithPlatformForSingleTargetFramework   1 Aufrufe
+        0 ms GenerateBuildRuntimeConfigurationFiles     1 Aufrufe
+        0 ms CollectNuGetAuditSuppressions              2 Aufrufe
+        0 ms GenerateMSBuildEditorConfigFileShouldRun   2 Aufrufe
+        0 ms CoreResGen                                 2 Aufrufe
+        0 ms GetAssemblyAttributes                      2 Aufrufe
+        0 ms _CopyOutOfDateSourceItemsToOutputDirectory   1 Aufrufe
+        0 ms AddGlobalAnalyzerConfigForPackage_MicrosoftCodeAnalysisCSharpCodeStyle   2 Aufrufe
+        1 ms GetAssemblyVersion                         2 Aufrufe
+        1 ms _GetCopyToOutputDirectoryItemsFromThisProject   2 Aufrufe
+        1 ms _CheckForInvalidConfigurationAndPlatform   2 Aufrufe
+        1 ms _BlockWinMDsOnUnsupportedTFMs              2 Aufrufe
+        1 ms _GenerateRestoreSpecs                      2 Aufrufe
+        1 ms CollectCentralPackageVersions              2 Aufrufe
+        1 ms _GenerateRuntimeConfigurationFilesInputCache   1 Aufrufe
+        1 ms CollectPrunePackageReferences              2 Aufrufe
+        1 ms _GenerateDotnetCliToolReferenceSpecs       2 Aufrufe
+        1 ms InitializeSourceRootMappedPaths            2 Aufrufe
+        1 ms _GenerateRestoreProjectPathItems           2 Aufrufe
+        1 ms SplitResourcesByCulture                    2 Aufrufe
+        1 ms _GenerateRestoreProjectSpec                2 Aufrufe
+        1 ms ResolveLockFileReferences                  2 Aufrufe
+        1 ms ValidateExecutableReferences               2 Aufrufe
+        1 ms CollectPackageDownloads                    2 Aufrufe
+        1 ms GenerateBuildDependencyFile                2 Aufrufe
+        1 ms CoreGenerateAssemblyInfo                   2 Aufrufe
+        1 ms _CollectTargetFrameworkForTelemetry        2 Aufrufe
+        1 ms _InitializeGitLabSourceLinkUrl             2 Aufrufe
+        1 ms _ComputeUserRuntimeAssemblies              2 Aufrufe
+        2 ms _SourceLinkHasSingleProvider               2 Aufrufe
+        2 ms _InitializeBitbucketGitSourceLinkUrl       2 Aufrufe
+        2 ms _InitializeGitHubSourceLinkUrl             2 Aufrufe
+        2 ms _ComputeReferenceAssemblies                2 Aufrufe
+        2 ms IncrementalClean                           2 Aufrufe
+        2 ms CheckForDuplicateItems                     2 Aufrufe
+        2 ms _GetRestoreTargetFrameworksOutput          2 Aufrufe
+        2 ms CollectPackageReferences                   4 Aufrufe
+        2 ms AssignTargetPaths                          2 Aufrufe
+        2 ms _GenerateCompileDependencyCache            2 Aufrufe
+        2 ms GenerateTargetFrameworkMonikerAttribute    2 Aufrufe
+        2 ms _GetRestoreProjectStyle                    4 Aufrufe
+        2 ms CreateGeneratedAssemblyInfoInputsCacheFile   2 Aufrufe
+        3 ms ResolvePackageAssets                       2 Aufrufe
+        3 ms ValidateToolsVersions                      2 Aufrufe
+        3 ms GenerateNETCompatibleDefineConstants       2 Aufrufe
+        3 ms PrepareForBuild                            2 Aufrufe
+        3 ms TranslateBitbucketGitUrlsInSourceControlInformation   2 Aufrufe
+        3 ms _SetEmbeddedWin32ManifestProperties        2 Aufrufe
+        3 ms TranslateGitLabUrlsInSourceControlInformation   2 Aufrufe
+        3 ms TranslateAzureReposGitUrlsInSourceControlInformation   2 Aufrufe
+        3 ms AssignProjectConfiguration                 2 Aufrufe
+        3 ms _GenerateRestoreProjectPathItemsPerFramework   2 Aufrufe
+        4 ms _GenerateSourceLinkFile                    2 Aufrufe
+        4 ms CheckForImplicitPackageReferenceOverrides   4 Aufrufe
+        4 ms TranslateGitHubUrlsInSourceControlInformation   2 Aufrufe
+        4 ms GenerateMSBuildEditorConfigFileCore        2 Aufrufe
+        5 ms _InitializeAzureReposGitSourceLinkUrl      2 Aufrufe
+        5 ms _CopyFilesMarkedCopyLocal                  1 Aufrufe
+        5 ms ResolveOffByDefaultAnalyzers               2 Aufrufe
+        6 ms _GenerateProjectRestoreGraphPerFramework   2 Aufrufe
+        6 ms _GenerateRestoreProjectPathWalk            2 Aufrufe
+        6 ms CopyFilesToOutputDirectory                 2 Aufrufe
+        6 ms InitializeSourceControlInformationFromSourceControlManager   2 Aufrufe
+        6 ms AddGlobalAnalyzerConfigForPackage_MicrosoftCodeAnalysisNetAnalyzers   2 Aufrufe
+        7 ms _ComputeToolPackInputsToProcessFrameworkReferences   4 Aufrufe
+        7 ms _CleanGetCurrentAndPriorFileWrites         2 Aufrufe
+        9 ms _GetCopyToOutputDirectoryItemsFromTransitiveProjectReferences   2 Aufrufe
+        9 ms GenerateGlobalUsings                       2 Aufrufe
+       10 ms ResolveTargetingPackAssets                 2 Aufrufe
+       11 ms _LoadRestoreGraphEntryPoints               1 Aufrufe
+       12 ms AddPrunePackageReferences                  2 Aufrufe
+       13 ms ResolveFrameworkReferences                 2 Aufrufe
+       13 ms GetCopyToOutputDirectoryItems              2 Aufrufe
+       15 ms ValidateSolutionConfiguration              2 Aufrufe
+       16 ms FindReferenceAssembliesForReferences       2 Aufrufe
+       18 ms ResolveProjectReferences                   2 Aufrufe
+       21 ms _GetAllRestoreProjectPathItems             1 Aufrufe
+       32 ms ResolveAssemblyReferences                  2 Aufrufe
+       35 ms _GetRestoreSettings                        2 Aufrufe
+       36 ms ProcessFrameworkReferences                 4 Aufrufe
+      105 ms _GenerateRestoreGraph                      1 Aufrufe
+      270 ms _FilterRestoreGraphProjectInputItems       1 Aufrufe
+      294 ms CoreCompile                                2 Aufrufe
+      320 ms Restore                                    1 Aufrufe
+      510 ms _HandlePackageFileConflicts                2 Aufrufe
+      754 ms _GetProjectReferenceTargetFrameworkProperties   2 Aufrufe
+     1065 ms Build                                      3 Aufrufe
+
+Leistungszusammenfassung für die Aufgabe:
+        0 ms CombineXmlElements                         1 Aufrufe
+        0 ms CombineTargetFrameworkInfoProperties       1 Aufrufe
+        0 ms GetRestorePackageReferencesTask            2 Aufrufe
+        0 ms Delete                                     2 Aufrufe
+        0 ms GetRestoreNuGetAuditSuppressionsTask       2 Aufrufe
+        0 ms GetRestorePackageDownloadsTask             2 Aufrufe
+        0 ms GetAssemblyVersion                         2 Aufrufe
+        0 ms GetRestoreFrameworkReferencesTask          2 Aufrufe
+        0 ms AssignCulture                              2 Aufrufe
+        0 ms MakeDir                                    2 Aufrufe
+        0 ms GetRestoreDotnetCliToolsTask               2 Aufrufe
+        0 ms FindAppConfigFile                          2 Aufrufe
+        0 ms CheckForUnsupportedWinMDReferences         2 Aufrufe
+        0 ms ReadLinesFromFile                          2 Aufrufe
+        0 ms ResolveFrameworkReferences                 2 Aufrufe
+        0 ms Touch                                      1 Aufrufe
+        0 ms SetRidAgnosticValueForProjects             2 Aufrufe
+        0 ms JoinItems                                  2 Aufrufe
+        0 ms GetRestoreProjectReferencesTask            2 Aufrufe
+        1 ms Microsoft.SourceLink.Common.SourceLinkHasSingleProvider   2 Aufrufe
+        1 ms Microsoft.CodeAnalysis.BuildTasks.MapSourceRoots   2 Aufrufe
+        1 ms AllowEmptyTelemetry                        2 Aufrufe
+        1 ms GenerateMSBuildEditorConfig                2 Aufrufe
+        1 ms ValidateExecutableReferences               2 Aufrufe
+        1 ms GetProjectTargetFrameworksTask             2 Aufrufe
+        1 ms Microsoft.SourceLink.Bitbucket.Git.GetSourceLinkUrl   2 Aufrufe
+        1 ms Microsoft.SourceLink.GitLab.GetSourceLinkUrl   2 Aufrufe
+        1 ms Microsoft.SourceLink.GitHub.GetSourceLinkUrl   2 Aufrufe
+        1 ms CopyRefAssembly                            2 Aufrufe
+        1 ms CheckForDuplicateFrameworkReferences       4 Aufrufe
+        1 ms GetReferenceNearestTargetFrameworkTask     1 Aufrufe
+        1 ms CheckForDuplicateItems                     6 Aufrufe
+        1 ms ResolvePackageAssets                       2 Aufrufe
+        1 ms AssignTargetPath                          12 Aufrufe
+        1 ms NuGetMessageTask                           1 Aufrufe
+        2 ms CheckForImplicitPackageReferenceOverrides   4 Aufrufe
+        2 ms ConvertToAbsolutePath                      6 Aufrufe
+        2 ms GetRestoreProjectStyleTask                 4 Aufrufe
+        2 ms AssignProjectConfiguration                 2 Aufrufe
+        2 ms Hash                                       5 Aufrufe
+        2 ms Microsoft.SourceLink.Bitbucket.Git.TranslateRepositoryUrls   2 Aufrufe
+        2 ms Microsoft.SourceLink.GitLab.TranslateRepositoryUrls   2 Aufrufe
+        2 ms Microsoft.SourceLink.AzureRepos.Git.TranslateRepositoryUrls   2 Aufrufe
+        2 ms GetFrameworkPath                           2 Aufrufe
+        2 ms FindUnderPath                             10 Aufrufe
+        2 ms GetRestorePrunePackageReferencesTask       2 Aufrufe
+        2 ms RemoveDuplicates                          11 Aufrufe
+        3 ms Microsoft.SourceLink.GitHub.TranslateRepositoryUrls   2 Aufrufe
+        3 ms CheckForDuplicateNuGetItemsTask           12 Aufrufe
+        3 ms Microsoft.SourceLink.Common.GenerateSourceLinkFile   2 Aufrufe
+        4 ms GetRestoreSolutionProjectsTask             1 Aufrufe
+        4 ms Microsoft.SourceLink.AzureRepos.Git.GetSourceLinkUrl   2 Aufrufe
+        4 ms Message                                   13 Aufrufe
+        5 ms GenerateGlobalUsings                       2 Aufrufe
+        5 ms Microsoft.Build.Tasks.Git.LocateRepository   2 Aufrufe
+        5 ms WriteLinesToFile                           7 Aufrufe
+        5 ms WarnForInvalidProjectsTask                 1 Aufrufe
+        6 ms Copy                                       5 Aufrufe
+        6 ms GetPackageDirectory                       20 Aufrufe
+       10 ms ResolveTargetingPackAssets                 2 Aufrufe
+       11 ms ResolveAppHosts                            4 Aufrufe
+       11 ms CallTarget                                 4 Aufrufe
+       12 ms GetPackagesToPrune                         2 Aufrufe
+       20 ms ProcessFrameworkReferences                 4 Aufrufe
+       25 ms ResolveAssemblyReference                   2 Aufrufe
+       32 ms GetRestoreSettingsTask                     2 Aufrufe
+      288 ms Csc                                        1 Aufrufe
+      319 ms RestoreTask                                1 Aufrufe
+      508 ms ResolvePackageFileConflicts                2 Aufrufe
+     2221 ms MSBuild                                   13 Aufrufe
+
+Der Buildvorgang wurde erfolgreich ausgeführt.
+    0 Warnung(en)
+    0 Fehler
+
+FileLogger hat folgendes geschrieben: /home/dev/src/two-de.log
+
+Verstrichene Zeit 00:00:02.05
