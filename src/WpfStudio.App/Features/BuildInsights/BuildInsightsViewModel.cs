@@ -112,7 +112,13 @@ public sealed partial class BuildInsightsViewModel(IBuildInsightsHost host) : Ob
     public async Task ShowNewAsync(BuildInsightReport report)
     {
         IReadOnlyList<BuildInsightReport> runs;
-        try { runs = await new BuildInsightHistory(host.BuildInsightsDirectory).AddAsync(report); }
+        try
+        {
+            // History keeps a cut copy of each run. The entry of the run just read holds the report as it is shown, so
+            // choosing it again in the list shows the same report, not its cut copy.
+            var stored = await new BuildInsightHistory(host.BuildInsightsDirectory).AddAsync(report);
+            runs = [report, .. stored.Skip(1)];
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // The report still shows; only the comparison and history miss it.
