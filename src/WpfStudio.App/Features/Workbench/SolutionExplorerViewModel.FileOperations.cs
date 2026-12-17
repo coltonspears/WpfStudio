@@ -348,31 +348,85 @@ public sealed partial class SolutionExplorerViewModel
     {
         var host = FileHost;
         var sourceProjects = plan.Moves.Select(move => OwnerOf(move.Source)).OfType<WorkspaceProject>().DistinctBy(owner => owner.ProjectPath).ToArray();
-        var done = FileTransfers.Apply(plan, copy, Boundary());
-        if (!copy) await host.FollowMovesAsync(done);
-        var listed = true;
-        if (copy) listed = await ListInProjectAsync(project, ArrivedFiles(done), "List the copies in the project");
+        // Every project file is read and its change prepared and reviewed before the first file moves, so a project file
+        // that cannot be changed now stops the command with nothing done.
+        var (changes, notes) = await PrepareTransferChangesAsync(plan, project, sourceProjects, copy);
+        IReadOnlyList<FileMove>? done = null;
+        async Task<bool> Transfer()
+        {
+            done = FileTransfers.Apply(plan, copy, Boundary());
+            if (!copy) await host.FollowMovesAsync(done);
+            return true;
+        }
+        if (changes.Count == 0) await Transfer();
         else
         {
-            foreach (var source in sourceProjects.Where(source => source.ProjectPath != project.ProjectPath))
-                listed &= await RemoveFromProjectAsync(source, done.Select(move => move.Source).ToArray());
-            if (listed && sourceProjects.Any(source => source.ProjectPath == project.ProjectPath)) listed = await RenameInProjectAsync(project, done);
-            if (listed && sourceProjects.Any(source => source.ProjectPath != project.ProjectPath)) listed = await ListInProjectAsync(project, ArrivedFiles(done), "List the moved files in the project");
+            var title = changes.Count == 1 ? $"Update {Path.GetFileName(changes[0].Path)}" : $"Update {changes.Count} project files";
+            try
+            {
+                if (!await host.ReviewAndApplyAsync(title, changes, notes, save: true, Transfer))
+                {
+                    _host.ReportStatus($"Nothing was {(copy ? "copied" : "moved")}: the project file change was declined.");
+                    return false;
+                }
+            }
+            catch (Exception failure) when (done is not null && failure is not OperationCanceledException)
+            {
+                throw new InvalidOperationException($"{failure.Message} {await PutBackTransferAsync(done, copy)}", failure);
+            }
         }
-        if (!listed) host.ReportStatus("The files were " + (copy ? "copied" : "moved") + ", but a project file change was declined. Check the project files.");
+        if (done is null) return false;
         ShowMoves(done, project.ProjectPath, keepSources: copy);
         var first = done[0];
         var summary = done.Count == 1 || (done.Count > 1 && done.Skip(1).All(move => !move.IsDirectory && Path.GetDirectoryName(move.Source) == Path.GetDirectoryName(first.Source)))
             ? $"{verb} {Path.GetFileName(first.Source)}" + (copy && Path.GetDirectoryName(first.Source) == Path.GetDirectoryName(first.Destination) ? $" as {Path.GetFileName(first.Destination)}" : "")
             : $"{verb} {done.Count} items";
-        if (listed) host.ProjectFilesChanged(summary);
+        host.ProjectFilesChanged(summary);
         if (!copy) await OfferNamespaceAdjustmentAsync(done, project);
         return true;
     }
 
-    /// <summary>The files a transfer created, including those inside copied or moved folders.</summary>
-    private static string[] ArrivedFiles(IReadOnlyList<FileMove> done) => done.SelectMany(move => move.IsDirectory && Directory.Exists(move.Destination)
-        ? Directory.EnumerateFiles(move.Destination, "*", SearchOption.AllDirectories) : [move.Destination]).ToArray();
+    /// <summary>
+    /// The project file changes a transfer needs, read and prepared before anything moves: a copy is listed in the target
+    /// project; a move is renamed in the project it stays in, taken out of a project it leaves and listed in the one it joins.
+    /// </summary>
+    private async Task<(IReadOnlyList<FileChange> Changes, string Notes)> PrepareTransferChangesAsync(FileMovePlan plan, WorkspaceProject project, IReadOnlyList<WorkspaceProject> sourceProjects, bool copy)
+    {
+        var editors = new Dictionary<string, ProjectFileEditor>(StringComparer.OrdinalIgnoreCase);
+        var latest = new Dictionary<string, FileChange>(StringComparer.OrdinalIgnoreCase);
+        async Task<ProjectFileEditor> EditorFor(WorkspaceProject owner) => editors.TryGetValue(owner.ProjectPath, out var known) ? known
+            : editors[owner.ProjectPath] = new ProjectFileEditor(owner.ProjectPath, await FileHost.ReadProjectFileAsync(owner.ProjectPath));
+        // Each edit of one project file builds on the ones before it, so its last change holds them all.
+        void Keep(FileChange? change) { if (change is not null) latest[change.Path] = change; }
+        var joins = copy || sourceProjects.Any(source => source.ProjectPath != project.ProjectPath);
+        if (!copy)
+        {
+            foreach (var source in sourceProjects.Where(source => source.ProjectPath != project.ProjectPath))
+                Keep((await EditorFor(source)).RemoveItems(plan.Moves.Select(move => move.Source).ToArray()));
+            if (sourceProjects.Any(source => source.ProjectPath == project.ProjectPath))
+            {
+                var editor = await EditorFor(project);
+                foreach (var move in plan.Moves) Keep(editor.RenameItems(move.Source, move.Destination));
+            }
+        }
+        if (joins) Keep(await AddItemsAsync(await EditorFor(project), project, FileTransfers.Arriving(plan)));
+        return (latest.Values.ToArray(), string.Join(Environment.NewLine, editors.Values.SelectMany(editor => editor.Notes)));
+    }
+
+    /// <summary>Puts a transfer back after a later step failed, and says where things are.</summary>
+    private async Task<string> PutBackTransferAsync(IReadOnlyList<FileMove> done, bool copy)
+    {
+        if (copy)
+        {
+            var left = FileTransfers.Revert(done, copy: true);
+            return left.Count == 0 ? "The copies were removed." : $"These copies could not be removed: {string.Join(", ", left.Select(move => Relative(move.Destination)))}.";
+        }
+        try { await MoveBackAsync(done); return "The files were moved back."; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return $"Moving them back failed too ({exception.Message}): they are in {Relative(Path.GetDirectoryName(done[0].Destination)!)}.";
+        }
+    }
 
     /// <summary>
     /// A C# file that moved to another folder keeps its namespace unless the user asks: then the one namespace line of each
@@ -486,20 +540,17 @@ public sealed partial class SolutionExplorerViewModel
     /// <summary>Lists new files in the project file where it needs them listed, after review. True when nothing was needed or the change was accepted.</summary>
     private async Task<bool> ListInProjectAsync(WorkspaceProject project, IReadOnlyList<string> files, string title)
     {
-        var sourceFiles = files.Where(file => !Path.GetFileName(file).Equals(Path.GetFileName(project.ProjectPath), StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (sourceFiles.Length == 0) return true;
-        var context = project.IsSdkStyle && sourceFiles.Any(file => Path.GetExtension(file).ToLowerInvariant() is ".cs" or ".xaml") ? await ContextAsync(project) : null;
         var editor = new ProjectFileEditor(project.ProjectPath, await FileHost.ReadProjectFileAsync(project.ProjectPath));
-        return editor.AddItems(sourceFiles, everyFile: !project.IsSdkStyle, context) is not { } change || await FileHost.ReviewAndApplyAsync(title, [change], Notes(editor), save: true);
+        return await AddItemsAsync(editor, project, files) is not { } change || await FileHost.ReviewAndApplyAsync(title, [change], Notes(editor), save: true);
     }
 
-    /// <summary>Points the project's items at the files' new paths. True when the project names none of them or the change was accepted.</summary>
-    private async Task<bool> RenameInProjectAsync(WorkspaceProject project, IReadOnlyList<FileMove> done)
+    /// <summary>The edit that lists new files where the project needs them listed; null when it needs none.</summary>
+    private async Task<FileChange?> AddItemsAsync(ProjectFileEditor editor, WorkspaceProject project, IReadOnlyList<string> files)
     {
-        var editor = new ProjectFileEditor(project.ProjectPath, await FileHost.ReadProjectFileAsync(project.ProjectPath));
-        FileChange? change = null;
-        foreach (var move in done) change = editor.RenameItems(move.Source, move.Destination) ?? change;
-        return change is null || await FileHost.ReviewAndApplyAsync($"Update {Path.GetFileName(project.ProjectPath)}", [change], Notes(editor), save: true);
+        var sourceFiles = files.Where(file => !Path.GetFileName(file).Equals(Path.GetFileName(project.ProjectPath), StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (sourceFiles.Length == 0) return null;
+        var context = project.IsSdkStyle && sourceFiles.Any(file => Path.GetExtension(file).ToLowerInvariant() is ".cs" or ".xaml") ? await ContextAsync(project) : null;
+        return editor.AddItems(sourceFiles, everyFile: !project.IsSdkStyle, context);
     }
 
     /// <summary>The project file change that points its items at the planned new paths; no change when it names none of them.</summary>
@@ -523,13 +574,6 @@ public sealed partial class SolutionExplorerViewModel
     {
         var editor = new ProjectFileEditor(project.ProjectPath, text);
         return editor.RemoveItems(paths) is { } change ? (change, Notes(editor)) : null;
-    }
-
-    /// <summary>Takes removed files out of the project file. True when the project names none of them or the change was accepted.</summary>
-    private async Task<bool> RemoveFromProjectAsync(WorkspaceProject project, IReadOnlyList<string> paths)
-    {
-        var editor = new ProjectFileEditor(project.ProjectPath, await FileHost.ReadProjectFileAsync(project.ProjectPath));
-        return editor.RemoveItems(paths) is not { } change || await FileHost.ReviewAndApplyAsync($"Update {Path.GetFileName(project.ProjectPath)}", [change], Notes(editor), save: true);
     }
 
     private static string Notes(ProjectFileEditor editor) => string.Join(Environment.NewLine, editor.Notes);

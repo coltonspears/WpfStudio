@@ -314,6 +314,51 @@ public sealed class SolutionExplorerFileOperationsTests : IDisposable
     }
 
     [Fact]
+    public async Task AMoveOrCopyReadsAndReviewsTheProjectFileFirstAndIsPutBackWhenItCannotBeSaved()
+    {
+        var (explorer, host) = Open(false, LegacyProject, "Models/Order.cs", "Billing/Invoice.cs");
+        var order = At("Shop", "Models", "Order.cs");
+        var moved = At("Shop", "Billing", "Order.cs");
+        Select(explorer, order);
+        explorer.CutItemCommand.Execute(null);
+        Select(explorer, At("Shop", "Billing"));
+
+        // A project file that cannot be read stops the move before anything moves.
+        host.ProjectFileProblem = "Shop.csproj has unsaved edits.";
+        await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.PasteCommand.ExecuteAsync(null));
+        Assert.True(File.Exists(order));
+        Assert.Empty(host.Followed);
+        Assert.Empty(host.Reviewed);
+
+        // Declining the review moves nothing.
+        host.ProjectFileProblem = null;
+        host.Accept = false;
+        await explorer.PasteCommand.ExecuteAsync(null);
+        Assert.True(File.Exists(order));
+        Assert.Contains("Billing\\Order.cs", Assert.Single(host.Reviewed).After, StringComparison.Ordinal);
+        Assert.Empty(host.Followed);
+
+        // A project file that cannot be saved after the move puts the file and its tab back.
+        host.Accept = true;
+        host.ApplyProblem = "Shop.csproj could not be saved.";
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.PasteCommand.ExecuteAsync(null));
+        Assert.EndsWith("The files were moved back.", failure.Message, StringComparison.Ordinal);
+        Assert.True(File.Exists(order));
+        Assert.False(File.Exists(moved));
+        Assert.Equal([new FileMove(order, moved, false), new FileMove(moved, order, false)], host.Followed);
+        Assert.Equal(LegacyProject, File.ReadAllText(At("Shop", "Shop.csproj")));
+
+        // A copy that cannot be listed is removed again.
+        Select(explorer, order);
+        explorer.CopyItemCommand.Execute(null);
+        Select(explorer, At("Shop", "Billing"));
+        failure = await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.PasteCommand.ExecuteAsync(null));
+        Assert.EndsWith("The copies were removed.", failure.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(moved));
+        Assert.Equal(["Invoice.cs"], Directory.EnumerateFiles(At("Shop", "Billing")).Select(Path.GetFileName));
+    }
+
+    [Fact]
     public async Task AReferenceThatWouldCloseACircleIsOfferedTurnedOff()
     {
         var core = new WorkspaceProject("core", "Core", At("Core", "Core.csproj"), "net10.0", null, false, []);
