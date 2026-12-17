@@ -8,6 +8,12 @@ public static class ReleaseNoteCatalog
 {
     public static IReadOnlyList<ReleaseNote> All { get; } =
     [
+        new("Unreleased", "Generate constructors, equality and overrides, and move members",
+        [
+            "Ctrl+. on a type or a member's declaration now offers Generate constructor, Generate Equals and GetHashCode, Generate overrides, Extract interface and Pull members up. So do the Code menu and the command palette.",
+            "Each asks first in a small form: tick the members, choose the options, name the interface or pick the base class or interface. The change review shows the result, and any error it would cause, before anything is written.",
+            "A light bulb beside the caret line shows when Ctrl+. has something to offer there, amber for a fix. Click it to open the menu.",
+        ]),
         new("Unreleased", "Work on one project of a large solution",
         [
             "Build > Build project (Ctrl+B) builds the project of the file you are editing with the projects it references. Right-click a project and choose Project only to build it without them.",
