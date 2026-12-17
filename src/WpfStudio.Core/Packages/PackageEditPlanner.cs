@@ -45,7 +45,7 @@ public static partial class CentralPackageManagement
         }
     }
 
-    private static bool? Setting(string? text) => text is null ? null
+    internal static bool? Setting(string? text) => text is null ? null
         : SettingRegex().Matches(text).LastOrDefault() is { } match ? match.Groups[1].Value.Equals("true", StringComparison.OrdinalIgnoreCase) : null;
 
     [GeneratedRegex(@"<ManagePackageVersionsCentrally(?:\s[^>]*)?>\s*(true|false)\s*</ManagePackageVersionsCentrally>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -111,7 +111,14 @@ public sealed class PackageEditPlanner(Func<string, string?> readText)
         foreach (var project in projectPaths)
         {
             if (Read(project) is not { } text) return Refuse($"{Path.GetFileName(project)} could not be read.");
-            if (CentralPackageManagement.Detect(project, Read).IsEnabled) return Refuse($"{Path.GetFileName(project)} already uses central package management.");
+            var central = CentralPackageManagement.Detect(project, Read);
+            if (central.IsEnabled) return Refuse($"{Path.GetFileName(project)} already uses central package management.");
+            // The project's own setting wins over the new file, and a nearer props file is imported instead of it: either would leave the
+            // references without versions and without central ones.
+            if (CentralPackageManagement.Setting(text) == false)
+                return Refuse($"{Path.GetFileName(project)} turns central package management off itself. Remove its ManagePackageVersionsCentrally setting, then convert again.");
+            if (central.PropsPath is { } nearer && !string.Equals(Path.GetFullPath(nearer), Path.GetFullPath(propsPath), StringComparison.OrdinalIgnoreCase))
+                return Refuse($"{Path.GetFileName(project)} would use {nearer} instead of the new file. Convert from that folder instead.");
             if (text.Contains("\r\n", StringComparison.Ordinal)) newLine = "\r\n";
             foreach (var package in PackageReferenceText.ReadReferences(text).Where(p => p.Version is not null && p.Condition is null && !p.HasVersionElement && PackageVersions.IsExact(p.Version)))
             {

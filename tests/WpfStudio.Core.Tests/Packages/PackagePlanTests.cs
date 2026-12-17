@@ -115,6 +115,14 @@ public sealed class PackagePlanTests
         var refused = new PackageEditPlanner(Read).ConvertToCentral([computed], Path.Combine(_root, "Directory.Packages.props"));
         Assert.True(refused.IsEmpty);
         Assert.Contains("$(PollyVersion)", refused.Skipped[0]);
+        var optedOut = File("D/D.csproj", "<Project><PropertyGroup><ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally></PropertyGroup><ItemGroup><PackageReference Include=\"Polly\" Version=\"8.4.0\" /></ItemGroup></Project>");
+        var off = new PackageEditPlanner(Read).ConvertToCentral([a, optedOut], Path.Combine(_root, "Directory.Packages.props"));
+        Assert.True(off.IsEmpty);
+        Assert.Contains("D.csproj turns central package management off itself", Assert.Single(off.Skipped));
+        var nearer = File("E/Directory.Packages.props", "<Project />");
+        var shadowed = new PackageEditPlanner(Read).ConvertToCentral([File("E/E.csproj", "<Project><ItemGroup><PackageReference Include=\"Polly\" Version=\"8.4.0\" /></ItemGroup></Project>")], Path.Combine(_root, "Directory.Packages.props"));
+        Assert.True(shadowed.IsEmpty);
+        Assert.Contains(nearer, Assert.Single(shadowed.Skipped));
         File("Directory.Packages.props", CentralProps);
         Assert.Contains("already exists", Assert.Single(new PackageEditPlanner(Read).ConvertToCentral([a], Path.Combine(_root, "Directory.Packages.props")).Skipped));
     }
