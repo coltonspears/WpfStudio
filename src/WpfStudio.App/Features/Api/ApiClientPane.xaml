@@ -24,6 +24,7 @@
           <!-- Name, where it is saved, and what can be done with it. -->
           <DockPanel DockPanel.Dock="Top" Margin="16,12,12,6">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button Style="{StaticResource ToolbarButton}" c:Ui.Icon="Target" Content="Go to code" Command="{Binding GoToCodeCommand}" ToolTip="{Binding CodeToolTip}" Visibility="{Binding HasCode, Converter={StaticResource BooleanToVisibility}}" />
               <Button Content="Save" c:Ui.Icon="Save" Command="{Binding SaveCommand}" ToolTip="Save to its collection (Ctrl+S)" />
               <Button Style="{StaticResource ToolbarButton}" Content="Save as…" Command="{Binding SaveAsCommand}" ToolTip="Save a copy to a collection or folder (Ctrl+Shift+S)" />
               <Button Style="{StaticResource ToolbarButton}" c:Ui.Icon="Braces" Content="Generate C#" Command="{Binding GenerateModelsCommand}" ToolTip="Generate C# models from the response, the body or the request's OpenAPI schemas" />
@@ -45,7 +46,7 @@
           <!-- Method, address and Send. -->
           <Border DockPanel.Dock="Top" Margin="16,2,12,8" CornerRadius="7" BorderThickness="1" BorderBrush="{DynamicResource StrongBorderBrush}" Background="{DynamicResource EditorBrush}">
             <DockPanel>
-              <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="Send" c:Ui.Icon="Play" Margin="4" MinWidth="88" Command="{Binding SendCommand}" ToolTip="Send (Ctrl+Enter)"
+              <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="{Binding SendLabel}" c:Ui.Icon="Play" Margin="4" MinWidth="88" Command="{Binding SendCommand}" ToolTip="{Binding SendToolTip}"
                       Visibility="{Binding SendCommand.IsRunning, Converter={StaticResource Hidden}}" />
               <Button DockPanel.Dock="Right" Content="Cancel" c:Ui.Icon="Stop" Margin="4" MinWidth="88" Command="{Binding SendCancelCommand}"
                       Visibility="{Binding SendCommand.IsRunning, Converter={StaticResource BooleanToVisibility}}" />
@@ -189,12 +190,14 @@
             <!-- The response. -->
             <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0">
               <Grid>
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding HasResponse, Converter={StaticResource Hidden}}">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding ShowResponsePanel, Converter={StaticResource Hidden}}">
                   <c:Glyph Kind="Play" Width="28" Height="28" Foreground="{DynamicResource SubtleBrush}" HorizontalAlignment="Center" />
                   <TextBlock Text="Send the request to see the response here." Foreground="{DynamicResource MutedBrush}" Margin="0,10,0,0" HorizontalAlignment="Center" />
                   <TextBlock Text="Ctrl+Enter sends from anywhere in the request." Style="{StaticResource Caption}" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                  <Button Style="{StaticResource QuietButton}" Content="Earlier responses" c:Ui.Icon="Clock" Command="{Binding ShowHistoryCommand}" HorizontalAlignment="Center" Margin="0,10,0,0"
+                          ToolTip="The responses kept for this request, to look at or compare" />
                 </StackPanel>
-                <DockPanel Visibility="{Binding HasResponse, Converter={StaticResource BooleanToVisibility}}" DataContext="{Binding}">
+                <DockPanel Visibility="{Binding ShowResponsePanel, Converter={StaticResource BooleanToVisibility}}" DataContext="{Binding}">
                   <Border DockPanel.Dock="Top" Padding="12,8" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
                     <DockPanel>
                       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -206,7 +209,7 @@
                         <Button Style="{StaticResource ToolbarButton}" c:Ui.Icon="Braces" Content="Generate C#" Command="{Binding GenerateModelsCommand}" ToolTip="Generate C# models from this response" Visibility="{Binding Response.IsJson, Converter={StaticResource BooleanToVisibility}}" />
                       </StackPanel>
                       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border CornerRadius="4" Padding="8,2" Background="{Binding Response.Tone, Converter={StaticResource ToneBrush}}">
+                        <Border CornerRadius="4" Padding="8,2" Background="{Binding Response.Tone, Converter={StaticResource ToneBrush}}" Visibility="{Binding HasResponse, Converter={StaticResource BooleanToVisibility}}">
                           <TextBlock Text="{Binding Response.StatusText}" Foreground="{DynamicResource OnAccentBrush}" FontWeight="SemiBold" />
                         </Border>
                         <TextBlock Text="{Binding Response.TimeText}" ToolTip="{Binding Response.TimeDetail}" Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
@@ -215,6 +218,15 @@
                                 ToolTip="The request's tests and captures. Open Tests to see each one.">
                           <TextBlock Text="{Binding Response.ChecksSummary}" Foreground="{DynamicResource OnAccentBrush}" FontWeight="SemiBold" />
                         </Border>
+                        <Button Margin="12,0,0,0" Padding="8,2" Cursor="Hand" Command="{Binding History.CompareWithExampleCommand}" ToolTip="Compared with the request's newest example. Click to see the two side by side."
+                                Background="{Binding History.ExampleTone, Converter={StaticResource ToneBrush}}" Visibility="{Binding History.HasVerdict, Converter={StaticResource BooleanToVisibility}}">
+                          <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                              <Border CornerRadius="4" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}"><ContentPresenter /></Border>
+                            </ControlTemplate>
+                          </Button.Template>
+                          <TextBlock Text="{Binding History.ExampleVerdict}" Foreground="{DynamicResource OnAccentBrush}" FontWeight="SemiBold" />
+                        </Button>
                         <Border Width="1" Margin="12,2" Background="{DynamicResource BorderBrush}" />
                         <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding ResponseSection, Converter={StaticResource Choice}, ConverterParameter=Body}" Content="Body" />
                         <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding ResponseSection, Converter={StaticResource Choice}, ConverterParameter=Tree}" Content="Tree" Visibility="{Binding Response.IsJson, Converter={StaticResource BooleanToVisibility}}" />
@@ -223,6 +235,9 @@
                         <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding ResponseSection, Converter={StaticResource Choice}, ConverterParameter=Headers}" Tag="{Binding Response.HeadersLabel}" Content="Headers" />
                         <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding ResponseSection, Converter={StaticResource Choice}, ConverterParameter=Cookies}" Tag="{Binding Response.CookiesLabel}" Content="Cookies" />
                         <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding ResponseSection, Converter={StaticResource Choice}, ConverterParameter=Details}" Content="Details" />
+                        <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding ResponseSection, Converter={StaticResource Choice}, ConverterParameter=History}" Tag="{Binding History.CountLabel}" Content="History"
+                                     ToolTip="The responses kept for this request, to look at or compare" />
+                        <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding ResponseSection, Converter={StaticResource Choice}, ConverterParameter=Stream}" Content="Stream" Visibility="{Binding Stream.IsActive, Converter={StaticResource BooleanToVisibility}}" />
                       </StackPanel>
                     </DockPanel>
                   </Border>
@@ -258,6 +273,12 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding ResponseSection, Converter={StaticResource EqualsVisibility}, ConverterParameter=Tests}">
                       <ContentControl Content="{Binding Response}" ContentTemplate="{StaticResource ResponseChecks}" Focusable="False" />
                     </ScrollViewer>
+                    <Grid Visibility="{Binding ResponseSection, Converter={StaticResource EqualsVisibility}, ConverterParameter=History}">
+                      <api:ApiResponseHistoryView DataContext="{Binding History}" />
+                    </Grid>
+                    <Grid Visibility="{Binding ResponseSection, Converter={StaticResource EqualsVisibility}, ConverterParameter=Stream}">
+                      <api:ApiStreamView DataContext="{Binding Stream}" />
+                    </Grid>
                   </Grid>
                 </DockPanel>
               </Grid>
@@ -291,9 +312,10 @@
         </StackPanel>
       </DockPanel>
       <Border DockPanel.Dock="Top" Margin="12,0,12,8" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
-        <UniformGrid Columns="2">
+        <UniformGrid Columns="3">
           <RadioButton Style="{StaticResource Segment}" Content="Collections" IsChecked="{Binding SidebarView, Converter={StaticResource Choice}, ConverterParameter=Collections}" />
           <RadioButton Style="{StaticResource Segment}" Content="History" IsChecked="{Binding SidebarView, Converter={StaticResource Choice}, ConverterParameter=History}" />
+          <RadioButton Style="{StaticResource Segment}" Content="In code" IsChecked="{Binding SidebarView, Converter={StaticResource Choice}, ConverterParameter=Code}" ToolTip="HTTP calls and endpoints found in the solution's code" />
         </UniformGrid>
       </Border>
 
@@ -334,6 +356,11 @@
           </StackPanel>
         </Grid>
       </DockPanel>
+
+      <!-- In code -->
+      <Grid Visibility="{Binding SidebarView, Converter={StaticResource EqualsVisibility}, ConverterParameter=Code}">
+        <api:ApiCodeRequestsView DataContext="{Binding CodeSearch}" />
+      </Grid>
 
       <!-- History -->
       <DockPanel Visibility="{Binding SidebarView, Converter={StaticResource EqualsVisibility}, ConverterParameter=History}">

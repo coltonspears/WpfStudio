@@ -242,6 +242,9 @@ public interface IWorkspaceRpc
     Task<TypeMembersResult> GetTypeMembersAsync(DocumentPositionRequest request, CancellationToken cancellationToken)
         => Task.FromResult(new TypeMembersResult(request.Version, []));
     Task<IReadOnlyList<SourceLocation>> FindReferencesAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
+    /// <summary>The solution's outgoing HttpClient calls, Refit-style interfaces and ASP.NET Core endpoints, as requests the API client can send.</summary>
+    Task<HttpCallSearchResult> FindHttpCallsAsync(HttpCallSearchRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new HttpCallSearchResult([], false, "This language worker cannot search for HTTP calls. Restart WpfStudio."));
     /// <summary>Implementations of an interface or abstract member, overrides of a virtual member, or types derived from the type at the position.</summary>
     Task<IReadOnlyList<SourceLocation>> FindImplementationsAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
     /// <summary>The calls to a method, property, constructor, event or indexer, including calls through the interface members and base members it implements or overrides.</summary>

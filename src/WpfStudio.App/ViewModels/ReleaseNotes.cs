@@ -197,6 +197,12 @@ public static class ReleaseNoteCatalog
             "Settings > Agents (MCP) lets a coding agent such as Claude Code use these tools through the Model Context Protocol: record and read traces, snapshot the managed heap, find declarations and show you a file or a trace. It is off by default, listens on this computer only and requires a token.",
             "WpfStudio now also needs the ASP.NET Core 10 runtime, which the .NET 10 SDK installs.",
         ]),
+        new("Unreleased", "API client: response history, live streams and requests from code",
+        [
+            "Each request keeps its last 20 responses for the solution, with secrets masked. History on the response side shows one, or compares two side by side; Save as example keeps one, and each new response is compared with it.",
+            "A text/event-stream response shows its events as they arrive, with a filter, a count and Stop. A ws:// or wss:// address connects a WebSocket, with a log of what was sent and received and messages saved with the request.",
+            "In code, in the sidebar, lists the HttpClient calls, Refit interfaces, controllers and minimal APIs in the solution's C#. Open one as a request, add them to a collection named after the project, or go back to the code.",
+        ]),
         new("Unreleased", "Local history",
         [
             "WpfStudio keeps a version of the workspace's files each time you open, save or reload them, before a refactoring or another program changes them, and when unsaved edits are discarded, so what Git never saw can still be brought back.",

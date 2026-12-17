@@ -35,11 +35,14 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
     private Action<string>? _openFile;
 
     /// <param name="desktop">Opens the browser for an OAuth sign-in; without it only the grants that need no browser work.</param>
-    public ApiClientViewModel(ApiStore store, StudioWebProxy proxy, IFileDialogService files, IUserDialogService dialogs, IClipboardService clipboard, IDesktopService? desktop = null)
+    /// <param name="workspace">The language worker, which finds the requests in the solution's code; without it Find in solution is off.</param>
+    public ApiClientViewModel(ApiStore store, StudioWebProxy proxy, IFileDialogService files, IUserDialogService dialogs, IClipboardService clipboard, IDesktopService? desktop = null, WpfStudio.Workspace.WorkspaceClient? workspace = null)
     {
         _store = store; _proxy = proxy; _files = files; _dialogs = dialogs; _clipboard = clipboard; _desktop = desktop;
         Sender = new ApiSender(() => _proxy.Current);
         CodeGenerator = new ApiCodeGeneratorViewModel(this, store, files, clipboard);
+        CodeSearch = new ApiCodeRequestsViewModel(this, workspace is null ? null : workspace.FindHttpCallsAsync);
+        ResponseHistory = new WpfStudio.Api.History.ResponseHistoryStore(Path.Combine(store.Directory, "responses"), null);
         Environments.Add(NoEnvironment);
         ActiveEnvironment = NoEnvironment;
         _proxy.Changed += ProxySettingsChanged;
@@ -73,13 +76,14 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
     /// <summary>The folder model files are offered to be saved in: the open solution's.</summary>
     public string? WorkspaceDirectory { get; private set; }
 
-    /// <summary>Connects the client to the shell, which opens files in editors.</summary>
-    public void Attach(Action<string> openFile) => _openFile = openFile;
+    /// <summary>Connects the client to the shell, which opens files in editors, at a line when <paramref name="openAt"/> is given.</summary>
+    public void Attach(Action<string> openFile, Action<string, int, int>? openAt = null) { _openFile = openFile; _openAt = openAt; }
 
     public void SetWorkspace(WorkspaceSnapshot? workspace)
     {
         WorkspaceDirectory = workspace is null ? null : Path.GetDirectoryName(workspace.Path);
         CodeGenerator.WorkspaceChanged(workspace);
+        WorkspaceChangedForStreams(workspace);
     }
 
     internal void OpenFile(string path) => _openFile?.Invoke(path);
@@ -133,7 +137,7 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
         _sessionSave = null;
         if (_initialized)
         {
-            try { await _initialization; await SaveSessionNowAsync(CancellationToken.None); await CodeGenerator.SaveOptionsAsync(); }
+            try { await _initialization; await SaveSessionNowAsync(CancellationToken.None); await CodeGenerator.SaveOptionsAsync(); foreach (var tab in Tabs) await tab.Stream.CloseAsync(); }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or OperationCanceledException) { }
         }
         _lifetime.Cancel();
@@ -203,6 +207,7 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
             if (decision == SaveDecision.Save && !await SaveTabAsync(tab, saveAs: false)) return;
         }
         tab.SendCancelCommand.Execute(null);
+        tab.Stream.CloseAsync().Forget(fault => Report("The connection could not be closed: " + fault.Message));
         var index = Tabs.IndexOf(tab);
         Tabs.Remove(tab);
         if (ReferenceEquals(SelectedTab, tab) || SelectedTab is null) SelectedTab = Tabs.ElementAtOrDefault(Math.Min(index, Tabs.Count - 1));
@@ -224,15 +229,41 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
         // The token objects, not their text: a renewal can return the same access token with a new refresh token or expiry.
         var requestToken = request.Auth.OAuth?.Token;
         var collectionToken = sent?.Auth.OAuth?.Token;
+        tab.History.ClearVerdict();
+        if (tab.IsWebSocket) { await ConnectWebSocketAsync(tab, request, collection, sent, environment, requestToken, collectionToken, cancellationToken); return; }
+        // The address no longer is a WebSocket one: a connection the tab still has ends before the stream area shows the send.
+        await tab.Stream.EndConnectionAsync(quiet: true);
         Status = $"Sending {request.Method} {request.Url}…";
+        var (response, whole) = await SendAndShowAsync(tab, request, collection, sent, environment, cancellationToken);
+        if (whole && response is not null) await RecordResponseAsync(tab, request, response, sent, environment);
+        if (_lifetime.IsCancellationRequested) return;
+        await KeepRenewedTokensAsync(tab, request, requestToken, collection, sent, collectionToken);
+        History.Insert(0, new HistoryEntry { Request = request, CollectionId = collection?.Id, StatusCode = response?.StatusCode, ElapsedMilliseconds = response?.ElapsedMilliseconds ?? 0 });
+        while (History.Count > ApiStore.HistoryLimit) History.RemoveAt(History.Count - 1);
+        await SaveQuietlyAsync(() => _store.SaveHistoryAsync(History, _lifetime.Token), "History");
+    }
+
+    /// <summary>
+    /// Sends the request and shows what came back. An event stream is shown as it arrives and ends here; a whole
+    /// response gets its tests and captures. Returns the response, if one arrived, and whether it is a whole one
+    /// whose tests and captures ran, which is what the response history keeps.
+    /// </summary>
+    private async Task<(ApiResponse? Response, bool Whole)> SendAndShowAsync(ApiRequestTabViewModel tab, ApiRequest request, ApiCollection? collection, ApiCollection? sent,
+        ApiEnvironment? environment, CancellationToken cancellationToken)
+    {
         ApiResponse? response = null;
+        var whole = false;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         try
         {
-            response = await Sender.SendAsync(request, sent, environment, linked.Token);
+            response = await SendShowingEventsAsync(tab, request, sent, environment, linked.Token);
+            // An event stream was shown as it arrived, or ended when its connection broke; tests, captures and the response history are for whole responses.
+            if (response is null) return (null, false);
+            if (WpfStudio.Api.Streams.SseReader.IsEventStream(response.MediaType)) { EventStreamEnded(tab, response); return (response, false); }
             var checks = request.Tests.Count == 0 && request.Captures.Count == 0 ? ChecksOutcome.Empty
                 : await Task.Run(() => ResponseChecks.Evaluate(request, response, new VariableResolver(sent?.Variables, environment?.Variables)), linked.Token);
             checks = await StoreCapturesAsync(checks, collection, environment);
+            whole = true;
             tab.ShowResponse(ApiResponseViewModel.From(response), checks);
             Status = $"{response.StatusCode} {response.ReasonPhrase} in {response.ElapsedMilliseconds:N0} ms · {ApiResponseViewModel.FormatSize(response.Body.LongLength)}"
                 + (checks.Tests.Count > 0 ? " · " + checks.Summary : "");
@@ -243,11 +274,7 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
         catch (ApiRequestException exception) { tab.Response = ApiResponseViewModel.Failed(exception.Message); Status = "The request failed: " + exception.Message; }
         catch (OperationCanceledException) when (!_lifetime.IsCancellationRequested) { tab.Response = ApiResponseViewModel.Failed("Cancelled before a response arrived."); Status = "Request cancelled"; }
         catch (Exception exception) when (exception is IOException or InvalidOperationException or UnauthorizedAccessException) { tab.Response = ApiResponseViewModel.Failed(exception.Message); Status = "The request failed: " + exception.Message; }
-        if (_lifetime.IsCancellationRequested) return;
-        await KeepRenewedTokensAsync(tab, request, requestToken, collection, sent, collectionToken);
-        History.Insert(0, new HistoryEntry { Request = request, CollectionId = collection?.Id, StatusCode = response?.StatusCode, ElapsedMilliseconds = response?.ElapsedMilliseconds ?? 0 });
-        while (History.Count > ApiStore.HistoryLimit) History.RemoveAt(History.Count - 1);
-        await SaveQuietlyAsync(() => _store.SaveHistoryAsync(History, _lifetime.Token), "History");
+        return (response, whole);
     }
 
     /// <summary>
