@@ -23,6 +23,7 @@ internal sealed class PeekCard : Border
     private readonly TextBlock _header = new() { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextEditor _code = new() { IsReadOnly = true, ShowLineNumbers = true, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     private readonly TextBlock _problem = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12), Visibility = Visibility.Collapsed };
+    private (PeekTarget? Selected, string? Text, string? Problem)? _shown;
     private readonly ListBox _targets = new() { Width = 230, BorderThickness = new Thickness(1, 0, 0, 0), Background = Brushes.Transparent };
 
     public PeekCard(TextEditor owner, PeekViewModel model, double width)
@@ -84,7 +85,9 @@ internal sealed class PeekCard : Border
         Child = layout;
 
         PreviewKeyDown += OnKeyDown;
-        model.PropertyChanged += ModelChanged;
+        // The popup unloads the card each time it closes, as when its line scrolls out of view, and loads it again when it reopens:
+        // listen while loaded, and catch up on what changed meanwhile.
+        Loaded += (_, _) => { model.PropertyChanged -= ModelChanged; model.PropertyChanged += ModelChanged; Show(); };
         Unloaded += (_, _) => model.PropertyChanged -= ModelChanged;
         Show();
     }
@@ -115,6 +118,9 @@ internal sealed class PeekCard : Border
 
     private void Show()
     {
+        // Shown again unchanged, the card keeps where its code was scrolled.
+        if (_shown is { } shown && shown == (_model.Selected, _model.Text, _model.Problem)) return;
+        _shown = (_model.Selected, _model.Text, _model.Problem);
         _header.Text = _model.Info is null ? _model.Header : _model.Symbol + "  ·  no source in this workspace";
         if (_model.Info is not null) return;
         if (_model.Problem is { } problem) { _problem.Text = problem; _problem.Visibility = Visibility.Visible; _code.Visibility = Visibility.Collapsed; return; }
