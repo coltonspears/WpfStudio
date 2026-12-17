@@ -78,6 +78,40 @@ public sealed class FileTransferTests : IDisposable
     }
 
     [Fact]
+    public void WhatArrivesIsKnownBeforeAnythingMovesAndLeavesBuildOutputOut()
+    {
+        Write("class A {}", "Shop.App", "Feature", "A.cs");
+        Write("binary", "Shop.App", "Feature", "bin", "A.dll");
+        Write("class B {}", "Shop.App", "Feature", "Inner", "B.cs");
+        var order = Write("class Order {}", "Shop.App", "Order.cs");
+        var plan = FileMoves.Transfer([At("Shop.App", "Feature"), order], At("Shop.App", "Archive"), copy: false, FileProbe.Disk);
+        Directory.CreateDirectory(At("Shop.App", "Archive"));
+
+        var arriving = FileTransfers.Arriving(plan);
+
+        Assert.Equal([At("Shop.App", "Archive", "Feature", "A.cs"), At("Shop.App", "Archive", "Feature", "Inner", "B.cs"), At("Shop.App", "Archive", "Order.cs")], arriving.Order(StringComparer.Ordinal));
+        Assert.True(File.Exists(order));
+        Assert.False(Directory.Exists(At("Shop.App", "Archive", "Feature")));
+    }
+
+    [Fact]
+    public void ATransferThatALaterStepFailsIsPutBack()
+    {
+        var order = Write("class Order {}", "Shop.App", "Order.cs");
+        Write("class A {}", "Shop.App", "Feature", "A.cs");
+        Directory.CreateDirectory(At("Shop.App", "Archive"));
+        var copies = FileTransfers.Apply(FileMoves.Transfer([order, At("Shop.App", "Feature")], At("Shop.App", "Archive"), copy: true, FileProbe.Disk), copy: true, Boundary);
+        Assert.Empty(FileTransfers.Revert(copies, copy: true));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(At("Shop.App", "Archive")));
+        Assert.True(File.Exists(order));
+
+        var moves = FileTransfers.Apply(FileMoves.Transfer([order], At("Shop.App", "Archive"), copy: false, FileProbe.Disk), copy: false, Boundary);
+        Assert.Empty(FileTransfers.Revert(moves, copy: false));
+        Assert.True(File.Exists(order));
+        Assert.False(File.Exists(At("Shop.App", "Archive", "Order.cs")));
+    }
+
+    [Fact]
     public void AFolderCopyThatFailsPartWayLeavesNoHalfCopyBehind()
     {
         Write("class A {}", "Shop.App", "Feature", "A.cs");

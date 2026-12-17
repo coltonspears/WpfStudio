@@ -6,6 +6,34 @@ namespace WpfStudio.Core.Tests;
 public sealed class WorkspaceEditUndoTests
 {
     [Fact]
+    public async Task TheUndoDepthCountsWhatACallerAppliedSoItCanTakeBackExactlyThat()
+    {
+        string directory = CreateDirectory();
+        try
+        {
+            string first = Path.Combine(directory, "First.cs"), second = Path.Combine(directory, "Second.cs");
+            await File.WriteAllTextAsync(first, "one");
+            await File.WriteAllTextAsync(second, "two");
+            var store = new DocumentStore(directory);
+            var transaction = new WorkspaceEditTransaction(store);
+            await transaction.ApplyAsync([new(first, "one", "earlier", "edit")]);
+            var depth = transaction.UndoDepth;
+
+            await transaction.ApplyAsync([new(first, "earlier", "renamed", "rename")]);
+            await transaction.ApplyAsync([new(second, "two", "renamed too", "x:Class")]);
+            // An edit that changes nothing is not recorded and is not counted.
+            await transaction.ApplyAsync([new(second, "renamed too", "renamed too", "nothing")]);
+            Assert.Equal(2, transaction.UndoDepth - depth);
+
+            for (var count = transaction.UndoDepth - depth; count > 0; count--) await transaction.UndoAsync();
+            Assert.Equal("earlier", store.Find(first)!.Content);
+            Assert.Equal("two", store.Find(second)!.Content);
+            Assert.Equal(depth, transaction.UndoDepth);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
     public async Task UndoRestoresAllBuffersAndPopsStackSynchronouslyBeforeRecoveryCleanup()
     {
         string directory = CreateDirectory();

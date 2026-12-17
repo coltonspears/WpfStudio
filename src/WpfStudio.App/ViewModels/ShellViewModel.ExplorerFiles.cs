@@ -53,27 +53,89 @@ public sealed partial class ShellViewModel : ISolutionExplorerFileHost
         return text;
     }
 
-    async Task<bool> ISolutionExplorerFileHost.ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string notes, bool save, Func<bool>? beforeApply)
+    async Task<bool> ISolutionExplorerFileHost.ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string notes, bool save, Func<Task<bool>>? beforeApply)
     {
         var applied = false;
         await _verifiedEdits.ReleasingOpenedTargetsAsync(changes.Select(change => change.Path), async () =>
         {
             if (!await PreviewAsync(title, changes, notes)) return;
-            if (beforeApply is not null && !beforeApply()) return;
+            if (beforeApply is not null && !await beforeApply()) return;
             if (!save) { await ApplyChangesAsync(changes); applied = true; return; }
             // A project file is written at once and gets no tab of its own: the model reads it from disk.
             await _edits.ApplyAsync(changes, _lifetime.Token);
-            foreach (var change in changes)
+            var saved = new List<FileChange>();
+            try
             {
-                if (Documents.FirstOrDefault(document => document.State.Path.Equals(change.Path, StringComparison.OrdinalIgnoreCase)) is { } open) { if (!await SaveDocumentAsync(open)) return; }
-                else if (_store.Find(change.Path) is { } hidden) await _store.SaveAsync(hidden, cancellationToken: _lifetime.Token);
+                foreach (var change in changes)
+                {
+                    await SaveChangedFileAsync(change.Path);
+                    saved.Add(change);
+                }
+            }
+            catch (Exception failure) when (failure is not OperationCanceledException)
+            {
+                // A buffer left holding a change that is not on disk would be refused by every later read, and a hidden one has no tab to fix it in.
+                throw new IOException(failure.Message + " " + await RestoreUnsavedChangesAsync(changes, saved), failure);
             }
             applied = true;
         });
         return applied;
     }
 
+    private async Task SaveChangedFileAsync(string path)
+    {
+        if (Documents.FirstOrDefault(document => document.State.Path.Equals(path, StringComparison.OrdinalIgnoreCase)) is { } open)
+        {
+            if (!await SaveDocumentAsync(open)) throw new IOException($"{open.State.Name} was not saved.");
+        }
+        else if (_store.Find(path) is { } hidden) await _store.SaveAsync(hidden, cancellationToken: _lifetime.Token);
+    }
+
+    /// <summary>Puts the buffers of a reviewed change back as they were, and writes back the files already saved. Says in words what state they are in.</summary>
+    private async Task<string> RestoreUnsavedChangesAsync(IReadOnlyList<FileChange> changes, IReadOnlyList<FileChange> saved)
+    {
+        var names = string.Join(", ", changes.Select(change => Path.GetFileName(change.Path)));
+        if (changes.All(change => change.Before == change.After)) return $"{names} did not change.";
+        try
+        {
+            await _edits.UndoAsync(_lifetime.Token);
+            foreach (var change in saved) await SaveChangedFileAsync(change.Path);
+            return $"The change to {names} was undone.";
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            AppendOutput($"Restoring {names}: {exception}");
+            return $"The change to {names} could not be undone ({exception.Message}). Open {names} and check it.";
+        }
+    }
+
+    /// <summary>How many workspace edits the last successful type rename applied: the symbol rename, and the x:Class edit when there was one.</summary>
+    private int _typeRenameEdits;
+
     async Task<bool> ISolutionExplorerFileHost.RenameTypeAsync(string path, string typeName, string newName)
+    {
+        _typeRenameEdits = 0;
+        var depth = _edits.UndoDepth;
+        if (!await RenameTypeCoreAsync(path, typeName, newName)) return false;
+        _typeRenameEdits = _edits.UndoDepth - depth;
+        return true;
+    }
+
+    async Task<string?> ISolutionExplorerFileHost.UndoTypeRenameAsync()
+    {
+        try
+        {
+            for (; _typeRenameEdits > 0; _typeRenameEdits--) await _edits.UndoAsync(_lifetime.Token);
+            return null;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            AppendOutput("Undoing the type rename: " + exception);
+            return exception.Message;
+        }
+    }
+
+    private async Task<bool> RenameTypeCoreAsync(string path, string typeName, string newName)
     {
         if (!_workspace.IsConnected) { AppendOutput("Rename: the language worker is not running, so the type keeps its name."); return false; }
         if (XamlAnalysis.ProjectReloadRequired) { ScheduleProjectModelRefresh(); AppendOutput("Rename: the project model is being refreshed, so the type keeps its name. Rename it with F2 once that has finished."); return false; }
@@ -115,11 +177,12 @@ public sealed partial class ShellViewModel : ISolutionExplorerFileHost
         {
             if (FileMoves.Follow(document.State.Path, moves) is not { } target) continue;
             var (content, dirty, caret) = (document.State.Content, document.State.IsDirty, document.State.CaretOffset);
+            // The file is opened at its new path first: when that fails, the old tab and its unsaved text stay as they are.
+            if (!File.Exists(target)) continue;
+            var state = _store.Find(target) ?? await _store.OpenAsync(target, _lifetime.Token);
             if (ReferenceEquals(document, active)) activePath = target;
             // The old path no longer exists, so its tab closes without a question; its text goes to the new one.
             await DocumentSessions.CloseDocumentAsync(document, discardChanges: true);
-            if (!File.Exists(target)) continue;
-            var state = _store.Find(target) ?? await _store.OpenAsync(target, _lifetime.Token);
             if (dirty) state.Content = content;
             AddDocument(state);
             Documents.FirstOrDefault(open => ReferenceEquals(open.State, state))?.Navigate(Math.Min(caret, state.Content.Length));

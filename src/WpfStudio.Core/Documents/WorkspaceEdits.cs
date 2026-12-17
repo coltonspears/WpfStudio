@@ -13,6 +13,8 @@ public sealed class WorkspaceEditTransaction
     public bool CanUndo => _undo.Count != 0;
     /// <summary>Raised once the edit is checked, just before it changes the buffers: the changes to files that exist, with their text before.</summary>
     public event Action<IReadOnlyList<FileChange>>? Applying;
+    /// <summary>How many applied transactions can be undone; a caller that applied several can take back exactly those.</summary>
+    public int UndoDepth => _undo.Count;
     public async Task<IReadOnlyList<FileChange>> PrepareAsync(WorkspaceEditResult result, CancellationToken token = default)
     {
         var changes = new List<FileChange>();

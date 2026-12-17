@@ -40,6 +40,7 @@ public sealed partial class SolutionExplorerViewModel
         var directory = Path.GetDirectoryName(project.ProjectPath)!;
         if (project.IsSdkStyle)
         {
+            RequireSavedBeforeDotNet(project.ProjectPath);
             if (removed.Length > 0) await host.RunDotNetAsync("Remove project reference", DotNetCommands.RemoveReference(project.ProjectPath, removed), directory);
             if (added.Length > 0) await host.RunDotNetAsync("Add project reference", DotNetCommands.AddReference(project.ProjectPath, added), directory);
         }
@@ -114,6 +115,7 @@ public sealed partial class SolutionExplorerViewModel
         var template = form.SelectedTemplate ?? throw new InvalidOperationException("Choose a template.");
         var folder = Path.Combine(form.Location, name);
         var solutionDirectory = Path.GetDirectoryName(solution)!;
+        RequireSavedBeforeDotNet(solution);
         _host.ReportStatus($"Creating {name}…");
         await host.RunDotNetAsync($"New project {name}", DotNetTemplates.NewProjectArguments(template.ShortName, name, folder, form.Framework), solutionDirectory);
         var projectPath = Directory.EnumerateFiles(folder, "*.csproj").FirstOrDefault() ?? throw new InvalidOperationException($"dotnet new did not create a project in {folder}. See Output.");
@@ -129,6 +131,7 @@ public sealed partial class SolutionExplorerViewModel
     {
         var host = FileHost;
         var solution = RequireSolution();
+        RequireSavedBeforeDotNet(solution);
         var projectPath = await host.Files.OpenFileAsync("Add existing project", "C# projects|*.csproj", Path.GetDirectoryName(solution));
         if (projectPath is null) return;
         if (_projects.Any(project => project.ProjectPath.Equals(projectPath, StringComparison.OrdinalIgnoreCase))) { _host.ReportStatus($"{Path.GetFileName(projectPath)} is in the solution already"); return; }
@@ -144,11 +147,21 @@ public sealed partial class SolutionExplorerViewModel
         var host = FileHost;
         var solution = RequireSolution();
         if (SelectedNode is not { IsProjectNode: true } node || ProjectOf(node) is not { } project) { _host.ReportStatus("Select a project to remove from the solution"); return; }
+        RequireSavedBeforeDotNet(solution);
         if (!await _host.Dialogs.ConfirmAsync("Remove from solution", $"Remove {project.Name} from {Path.GetFileName(solution)}? Its folder and files stay on disk, and projects that reference it keep their references.")) return;
         await host.RunDotNetAsync($"Remove {project.Name} from the solution", DotNetCommands.RemoveFromSolution(solution, project.ProjectPath), Path.GetDirectoryName(solution)!);
         await host.ReloadWorkspaceAsync();
         _host.ReportStatus($"Removed {project.Name} from the solution. Its files are still on disk.");
     });
+
+    /// <summary>
+    /// dotnet rewrites the solution or project file on disk, so a tab holding unsaved edits of it would no longer match
+    /// the disk and one version would be lost when the user chooses. The command waits until the file is saved or undone.
+    /// </summary>
+    private void RequireSavedBeforeDotNet(string path)
+    {
+        if (FileHost.IsDocumentModified(path)) throw new InvalidOperationException($"{Path.GetFileName(path)} has unsaved edits. Save or undo them first: dotnet changes the file on disk.");
+    }
 
     private string RequireSolution() => _host.WorkspacePath is { } workspace && DotNetCommands.IsSolution(workspace)
         ? workspace : throw new InvalidOperationException("This workspace is a single project file, so there is no solution to change. Open a .sln or .slnx file.");

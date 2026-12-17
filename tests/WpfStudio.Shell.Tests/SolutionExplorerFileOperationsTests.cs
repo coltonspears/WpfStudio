@@ -195,14 +195,74 @@ public sealed class SolutionExplorerFileOperationsTests : IDisposable
         Assert.Empty(host.TypeRenames);
         Assert.Empty(host.Followed);
 
-        // A project file change that fails after review takes the file and its tab back.
+        // Declining the project file change renames nothing, the type included: it is reviewed before the type is renamed.
         host.ProjectFileProblem = null;
+        host.Accept = false;
+        await form.AcceptCommand.ExecuteAsync(null);
+        Assert.Equal("Nothing was renamed: the project file change was declined.", host.Status);
+        Assert.True(File.Exists(order));
+        Assert.Empty(host.TypeRenames);
+        Assert.Empty(host.Followed);
+
+        // A project file change that fails after review takes the file, its tab and the type rename back, and says so.
+        host.Accept = true;
         host.ApplyProblem = "Shop.csproj could not be saved.";
-        await Assert.ThrowsAsync<IOException>(() => form.AcceptCommand.ExecuteAsync(null));
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => form.AcceptCommand.ExecuteAsync(null));
+        Assert.Equal("Shop.csproj could not be saved. The files keep their old names. The type rename was undone.", failure.Message);
+        Assert.Equal([(order, "Order", "Invoice")], host.TypeRenames);
+        Assert.Equal(1, host.TypeRenamesUndone);
         Assert.True(File.Exists(order));
         Assert.False(File.Exists(invoice));
         Assert.Equal([new FileMove(order, invoice, false), new FileMove(invoice, order, false)], host.Followed);
         Assert.Equal(LegacyProject, File.ReadAllText(At("Shop", "Shop.csproj")));
+    }
+
+    [Fact]
+    public async Task ALinkedFileIsNeverDeletedRenamedOrMovedOnlyRemovedFromTheProject()
+    {
+        var shared = Write("public static class Version { }\n", "Shared", "Version.cs");
+        var projectText = "<Project ToolsVersion=\"15.0\">\n  <ItemGroup>\n    <Compile Include=\"Models\\Order.cs\" />\n    <Compile Include=\"..\\Shared\\Version.cs\">\n      <Link>Version.cs</Link>\n    </Compile>\n  </ItemGroup>\n</Project>\n";
+        var projectPath = Write(projectText, "Shop", "Shop.csproj");
+        var order = Write("namespace Shop.Models;\n\npublic class Order { }\n", "Shop", "Models", "Order.cs");
+        var project = new WorkspaceProject("shop", "Shop", projectPath, "net10.0", null, true,
+            [new WorkspaceFile(order, "Order.cs", "Compile"), new WorkspaceFile(shared, "Version.cs", "Compile")], IsSdkStyle: false);
+        var host = new FileHost { WorkspacePath = Write("", "Shop.sln") };
+        var explorer = new SolutionExplorerViewModel(host, [project], new FakeDesktop(), new FakeDesktop());
+        explorer.AttachFileOperations();
+        explorer.Rebuild(keepState: false);
+        ExplorerNode.ExpandAll(explorer.Nodes);
+
+        var link = Find(explorer.Nodes, shared) ?? throw new InvalidOperationException("The linked file is not in the tree");
+        Assert.True(link.IsLinkedItem);
+        Assert.False(link.IsProjectItem);
+        Assert.False(link.CanPasteInto);
+        static IEnumerable<ExplorerNode> All(IEnumerable<ExplorerNode> nodes) => nodes.SelectMany(node => All(node.Children).Prepend(node));
+        // The folders the tree shows on the way to the linked file are neither items nor places to put things.
+        var above = All(explorer.Nodes).Where(node => node.Kind == ExplorerNodeKind.Folder && !Path.GetFullPath(node.Path).StartsWith(At("Shop") + Path.DirectorySeparatorChar, StringComparison.Ordinal)).ToArray();
+        Assert.NotEmpty(above);
+        Assert.All(above, folder => { Assert.False(folder.IsProjectItem); Assert.False(folder.IsContainer); });
+
+        explorer.SelectedNode = link;
+        host.Dialogs.Confirmations.Enqueue(true);
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.DeleteCommand.ExecuteAsync(null));
+        Assert.Contains("can only be removed from the project", refused.Message);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.RenameCommand.ExecuteAsync(null));
+        Assert.Null(explorer.Form);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.DropCommand.ExecuteAsync(new ExplorerDrop([link], Find(explorer.Nodes, At("Shop", "Models"))!, false)));
+        // Pasting into a folder above the link is refused too.
+        Select(explorer, order);
+        explorer.CopyItemCommand.Execute(null);
+        explorer.SelectedNode = above[0];
+        await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.PasteCommand.ExecuteAsync(null));
+        Assert.Empty(host.Recycled);
+        Assert.True(File.Exists(shared));
+        Assert.Equal(["Version.cs"], Directory.EnumerateFiles(At("Shared")).Select(Path.GetFileName));
+
+        explorer.SelectedNode = link;
+        await explorer.RemoveLinkFromProjectCommand.ExecuteAsync(null);
+        Assert.True(File.Exists(shared));
+        Assert.DoesNotContain("Version.cs", File.ReadAllText(projectPath), StringComparison.Ordinal);
+        Assert.Contains("Models\\Order.cs", File.ReadAllText(projectPath), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -266,6 +326,51 @@ public sealed class SolutionExplorerFileOperationsTests : IDisposable
     }
 
     [Fact]
+    public async Task AMoveOrCopyReadsAndReviewsTheProjectFileFirstAndIsPutBackWhenItCannotBeSaved()
+    {
+        var (explorer, host) = Open(false, LegacyProject, "Models/Order.cs", "Billing/Invoice.cs");
+        var order = At("Shop", "Models", "Order.cs");
+        var moved = At("Shop", "Billing", "Order.cs");
+        Select(explorer, order);
+        explorer.CutItemCommand.Execute(null);
+        Select(explorer, At("Shop", "Billing"));
+
+        // A project file that cannot be read stops the move before anything moves.
+        host.ProjectFileProblem = "Shop.csproj has unsaved edits.";
+        await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.PasteCommand.ExecuteAsync(null));
+        Assert.True(File.Exists(order));
+        Assert.Empty(host.Followed);
+        Assert.Empty(host.Reviewed);
+
+        // Declining the review moves nothing.
+        host.ProjectFileProblem = null;
+        host.Accept = false;
+        await explorer.PasteCommand.ExecuteAsync(null);
+        Assert.True(File.Exists(order));
+        Assert.Contains("Billing\\Order.cs", Assert.Single(host.Reviewed).After, StringComparison.Ordinal);
+        Assert.Empty(host.Followed);
+
+        // A project file that cannot be saved after the move puts the file and its tab back.
+        host.Accept = true;
+        host.ApplyProblem = "Shop.csproj could not be saved.";
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.PasteCommand.ExecuteAsync(null));
+        Assert.EndsWith("The files were moved back.", failure.Message, StringComparison.Ordinal);
+        Assert.True(File.Exists(order));
+        Assert.False(File.Exists(moved));
+        Assert.Equal([new FileMove(order, moved, false), new FileMove(moved, order, false)], host.Followed);
+        Assert.Equal(LegacyProject, File.ReadAllText(At("Shop", "Shop.csproj")));
+
+        // A copy that cannot be listed is removed again.
+        Select(explorer, order);
+        explorer.CopyItemCommand.Execute(null);
+        Select(explorer, At("Shop", "Billing"));
+        failure = await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.PasteCommand.ExecuteAsync(null));
+        Assert.EndsWith("The copies were removed.", failure.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(moved));
+        Assert.Equal(["Invoice.cs"], Directory.EnumerateFiles(At("Shop", "Billing")).Select(Path.GetFileName));
+    }
+
+    [Fact]
     public async Task AReferenceThatWouldCloseACircleIsOfferedTurnedOff()
     {
         var core = new WorkspaceProject("core", "Core", At("Core", "Core.csproj"), "net10.0", null, false, []);
@@ -281,6 +386,42 @@ public sealed class SolutionExplorerFileOperationsTests : IDisposable
         Assert.Equal("App", choice.Name);
         Assert.False(choice.IsEnabled);
         Assert.Equal("App already references Core.", choice.Reason);
+    }
+
+    [Fact]
+    public async Task ARecycleBinThatStopsPartWaySaysWhatWentAndWhatStayed()
+    {
+        var (explorer, host) = Open(true, SdkProject, "Views/OrderView.xaml", "Views/OrderView.xaml.cs");
+        var view = At("Shop", "Views", "OrderView.xaml");
+        Select(explorer, view);
+        host.RecycleProblem = "OrderView.xaml.cs is open in another program.";
+        host.RecyclePartly = true;
+
+        host.Dialogs.Confirmations.Enqueue(true);
+        await explorer.DeleteCommand.ExecuteAsync(null);
+
+        Assert.Equal("OrderView.xaml.cs is open in another program. Moved OrderView.xaml to the Recycle Bin; OrderView.xaml.cs stayed.", Assert.Single(host.Changed));
+        Assert.Equal([view], host.Closed);
+        Assert.Null(Find(explorer.Nodes, view));
+        Assert.True(File.Exists(view + ".cs"));
+    }
+
+    [Fact]
+    public async Task DotnetDoesNotRewriteASolutionWithUnsavedEditsInATab()
+    {
+        var (explorer, host) = Open(true, SdkProject, "Models/Order.cs");
+        explorer.SelectedNode = explorer.Nodes.SelectMany(node => node.Children.Prepend(node)).First(node => node.IsProjectNode);
+        host.Modified.Add(host.WorkspacePath!);
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.RemoveProjectFromSolutionCommand.ExecuteAsync(null));
+        Assert.Equal("Shop.sln has unsaved edits. Save or undo them first: dotnet changes the file on disk.", refused.Message);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.AddExistingProjectCommand.ExecuteAsync(null));
+        Assert.Empty(host.DotNetRuns);
+
+        host.Modified.Clear();
+        host.Dialogs.Confirmations.Enqueue(true);
+        await explorer.RemoveProjectFromSolutionCommand.ExecuteAsync(null);
+        Assert.Equal("remove", Assert.Single(host.DotNetRuns)[2]);
     }
 
     /// <summary>The shell's side of the file commands, recorded instead of carried out where it needs the real shell.</summary>
@@ -305,6 +446,7 @@ public sealed class SolutionExplorerFileOperationsTests : IDisposable
         public string? ApplyProblem { get; set; }
         /// <summary>Set to make the Recycle Bin refuse with it, as Windows does for a locked file or a cancelled warning.</summary>
         public string? RecycleProblem { get; set; }
+        public bool RecyclePartly { get; set; }
 
         public string? StartupProjectPath => null;
         public void SetStartupProject(WorkspaceProject project) { }
@@ -327,21 +469,24 @@ public sealed class SolutionExplorerFileOperationsTests : IDisposable
         public string? SdkVersion => "10.0.100";
         public bool IsDocumentModified(string path) => Modified.Contains(path);
         public Task<string> ReadProjectFileAsync(string projectPath) => ProjectFileProblem is { } problem ? throw new InvalidOperationException(problem) : File.ReadAllTextAsync(projectPath);
-        public async Task<bool> ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string notes, bool save, Func<bool>? beforeApply = null)
+        public async Task<bool> ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string notes, bool save, Func<Task<bool>>? beforeApply = null)
         {
             Reviewed.AddRange(changes);
             if (!Accept) return false;
-            if (beforeApply is not null && !beforeApply()) return false;
+            if (beforeApply is not null && !await beforeApply()) return false;
             if (ApplyProblem is { } problem) throw new IOException(problem);
             if (save) { Saved = true; foreach (var change in changes) await File.WriteAllTextAsync(change.Path, change.After); }
             return true;
         }
         public Task<bool> RenameTypeAsync(string path, string typeName, string newName) { TypeRenames.Add((path, typeName, newName)); return Task.FromResult(true); }
+        public int TypeRenamesUndone { get; private set; }
+        public Task<string?> UndoTypeRenameAsync() { TypeRenamesUndone++; return Task.FromResult<string?>(null); }
         public Task FollowMovesAsync(IReadOnlyList<FileMove> moves) { Followed.AddRange(moves); return Task.CompletedTask; }
         public Task CloseDocumentsAsync(IReadOnlyList<string> paths) { Closed.AddRange(paths); return Task.CompletedTask; }
         public Task OpenAtAsync(string path, int offset) { OpenedAt.Add((path, offset)); return Task.CompletedTask; }
         public void ProjectFilesChanged(string status) => Changed.Add(status);
-        public Task<string> RunDotNetAsync(string title, IReadOnlyList<string> arguments, string workingDirectory, bool showOutput = true) => Task.FromResult("");
+        public List<IReadOnlyList<string>> DotNetRuns { get; } = [];
+        public Task<string> RunDotNetAsync(string title, IReadOnlyList<string> arguments, string workingDirectory, bool showOutput = true) { DotNetRuns.Add(arguments); return Task.FromResult(""); }
         public Task ReloadWorkspaceAsync() => Task.CompletedTask;
         public Task<(IReadOnlyList<string> Sdks, IReadOnlyList<string> Runtimes)> ReadInventoryAsync(string directory) => Task.FromResult<(IReadOnlyList<string>, IReadOnlyList<string>)>((["10.0.100"], []));
         public Task OpenTerminalAsync(string directory) => Task.CompletedTask;
@@ -352,6 +497,8 @@ public sealed class SolutionExplorerFileOperationsTests : IDisposable
             public bool TryRecycle(IReadOnlyList<string> paths, out string? error)
             {
                 error = host.RecycleProblem;
+                // Windows stopping part way: the first item went, then it gave up.
+                if (error is not null && host.RecyclePartly) { host.Recycled.Add(paths[0]); File.Delete(paths[0]); }
                 if (error is not null) return false;
                 host.Recycled.AddRange(paths);
                 foreach (var path in paths) { if (Directory.Exists(path)) Directory.Delete(path, true); else File.Delete(path); }
