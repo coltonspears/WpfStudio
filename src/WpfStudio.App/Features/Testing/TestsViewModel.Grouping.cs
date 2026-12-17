@@ -50,6 +50,7 @@ public sealed partial class TestsViewModel
     /// <summary>Whether a chip, the trait or the text narrows the list, so that a group shows only some of its tests.</summary>
     private bool IsNarrowed => FailedOnly || NotRunOnly || SlowOnly || TraitFilter is not null || !string.IsNullOrWhiteSpace(Filter);
 
+    // By its results, so that one that failed stays while it runs again.
     private static bool Failed(TestNode test) => test.Results.Any(result => result.Outcome == TestOutcome.Failed);
     private static TimeSpan DurationOf(TestNode test) => test.Results.Aggregate(TimeSpan.Zero, (sum, result) => sum + result.Duration);
 
