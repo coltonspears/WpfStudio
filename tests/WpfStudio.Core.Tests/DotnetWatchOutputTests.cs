@@ -327,7 +327,9 @@ public sealed class DotnetWatchOutputTests
     [InlineData("/work/HrApp/Program.cs(1,123): error CS0103: The name 'missing' does not exist in the current context [/work/HrApp/HrApp.csproj]", "/work/HrApp/Program.cs", 1, "CS0103")]
     public void DiagnosticsAreReadWithoutTheWatchPrefix(string line, string path, int lineNumber, string code)
     {
-        var diagnostic = BuildService.ParseDiagnostic(DotnetWatchOutput.Body(line), "/work/HrApp");
+        // The project folder is always a full path in the IDE. "/work/HrApp" is one on Linux but has no drive on Windows,
+        // where a path cannot be resolved against it.
+        var diagnostic = BuildService.ParseDiagnostic(DotnetWatchOutput.Body(line), Path.GetFullPath("/work/HrApp"));
         Assert.NotNull(diagnostic);
         Assert.Equal((Path.GetFullPath(path), lineNumber, code, "Error"), (diagnostic.Path, diagnostic.Line, diagnostic.Id, diagnostic.Severity));
     }
