@@ -373,6 +373,8 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     public Task<XamlAnalysisResult> AnalyzeXamlAsync(XamlDocumentRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.AnalyzeXamlAsync(request, cancellationToken), cancellationToken);
     public Task<XamlProjectAnalysisResult> AnalyzeXamlProjectAsync(XamlProjectAnalysisRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.AnalyzeXamlProjectAsync(request, cancellationToken), cancellationToken);
     public Task<XamlCleanupResult> AnalyzeXamlCleanupAsync(XamlCleanupRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.AnalyzeXamlCleanupAsync(request, cancellationToken), cancellationToken);
+    public Task<XamlRepeatedValuesResult> FindXamlRepeatedValuesAsync(XamlRepeatedValuesRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.FindXamlRepeatedValuesAsync(request, cancellationToken), cancellationToken);
+    public Task<XamlRefactoringResult> EditXamlRepeatedValuesAsync(XamlRepeatedValueEditRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.EditXamlRepeatedValuesAsync(request, cancellationToken), cancellationToken);
     public async Task<RefreshDiskDocumentsResult> RefreshDiskDocumentsAsync(RefreshDiskDocumentsRequest request, CancellationToken cancellationToken = default)
     {
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);

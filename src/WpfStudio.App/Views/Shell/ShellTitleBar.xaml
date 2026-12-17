@@ -241,6 +241,7 @@
           <MenuItem Header="Insert relay command…" c:Ui.Icon="Plus" Command="{Binding InsertCommandCommand}" />
           <Separator />
           <MenuItem Header="Rename resource key…" c:Ui.Icon="Tag" Command="{Binding RenameResourceCommand}" />
+          <MenuItem Header="Find repeated XAML values…" c:Ui.Icon="Search" Command="{Binding FindRepeatedXamlValuesCommand}" ToolTip="List values the solution's XAML writes again and again, and turn them into resources" />
           <MenuItem Header="Assets" c:Ui.Icon="Image">
             <MenuItem Header="Import asset…" Command="{Binding ImportAssetCommand}" />
             <MenuItem Header="Show pack URI" Command="{Binding ShowPackUriCommand}" />

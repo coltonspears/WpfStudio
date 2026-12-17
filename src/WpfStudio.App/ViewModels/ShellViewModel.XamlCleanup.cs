@@ -19,6 +19,7 @@ public sealed partial class ShellViewModel : IXamlCleanupHost
     private void InitializeXamlCleanup()
     {
         WpfExplorer.Cleanup.Attach(this);
+        WpfExplorer.Cleanup.Repeated.Attach(this);
         Messenger.Register<ShellViewModel, WorkspaceChangedMessage>(this, static (shell, message) => shell.WpfExplorer.Cleanup.SetWorkspace(message.Workspace));
         // Both follow every change to XAML or C# text: the index is rebuilt after one, and project analysis runs again.
         WpfExplorer.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(WpfExplorerViewModel.Summary)) _cleanupSourcesChanged?.Invoke(); };

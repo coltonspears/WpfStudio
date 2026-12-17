@@ -212,6 +212,12 @@ public interface IWorkspaceRpc
     /// <summary>Finds unused resources, names and aliases, and StaticResource uses that fail at run time, across the solution.</summary>
     Task<XamlCleanupResult> AnalyzeXamlCleanupAsync(XamlCleanupRequest request, CancellationToken cancellationToken)
         => Task.FromResult(new XamlCleanupResult(request.Generation, false, [], 0, 0, 0, Status: "This language worker does not support XAML cleanup analysis."));
+    /// <summary>Finds literal values the solution's XAML repeats, and those equal to a resource the places can already reach.</summary>
+    Task<XamlRepeatedValuesResult> FindXamlRepeatedValuesAsync(XamlRepeatedValuesRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new XamlRepeatedValuesResult(request.Generation, false, [], 0, 0, 0, Status: "This language worker cannot look for repeated XAML values. Restart the workspace."));
+    /// <summary>Computes the edit that turns chosen repeated values into resource references. It changes no file.</summary>
+    Task<XamlRefactoringResult> EditXamlRepeatedValuesAsync(XamlRepeatedValueEditRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new XamlRefactoringResult(null, "This language worker cannot change repeated XAML values. Restart the workspace."));
     Task<RefreshDiskDocumentsResult> RefreshDiskDocumentsAsync(RefreshDiskDocumentsRequest request, CancellationToken cancellationToken);
     Task<XamlCompletionResult> GetXamlCompletionsAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
     Task<IReadOnlyList<SourceLocation>> GetXamlDefinitionAsync(XamlCompletionRequest request, CancellationToken cancellationToken);

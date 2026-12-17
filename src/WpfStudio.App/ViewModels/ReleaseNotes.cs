@@ -155,6 +155,12 @@ public static class ReleaseNoteCatalog
             "In these traces the time a thread spent on a processor and the time it waited are both measured. Code outside .NET is shown by its module, as [native code in clr.dll].",
             "Settings > Agents (MCP) shows the setup text for Cursor and VS Code as it should be pasted, instead of escaped characters.",
         ]),
+        new("Unreleased", "Find repeated XAML values",
+        [
+            "Repeated values, in the WPF Explorer's Cleanup tab and in the WPF menu, lists colours, margins, corner radii, font sizes, font families, durations and widths written out by hand in many places, and attributes that elements of one type repeat, as candidates for a style.",
+            "Each group offers the existing resources its places can reach, or a new one in App.xaml, a merged dictionary or each file's own resources, and says why a place cannot use it. Every change opens the change review before it is written.",
+            "On a literal value, Ctrl+. offers Use resource for a resource with the same value, and after a search, Use resource everywhere.",
+        ]),
         new("Unreleased", "Go to line, replace in files, bookmarks and callers",
         [
             "Ctrl+G goes to a line, line:column, or a number of lines up or down, and shows each line as you type its number. Escape puts the caret back.",
