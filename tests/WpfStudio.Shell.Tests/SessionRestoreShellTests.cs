@@ -229,6 +229,59 @@ public sealed class SessionRestoreShellTests
     });
 
     [Fact]
+    public Task AfterForgettingClosingTheSolutionDoesNotSaveTheSameTabsAgain() => ShellTestContext.OnUiThreadAsync(async test =>
+    {
+        var shell = test.Shell;
+        var workspace = await OpenWorkspaceAsync(test);
+        await OpenAsync(test, "A.cs");
+        await shell.Session.SaveNowAsync();
+        await shell.Session.ForgetSavedTabsCommand.ExecuteAsync(null);
+
+        // Closing the solution closes its tabs with it, before the workspace changes.
+        Assert.True(await shell.DocumentSessions.CloseAllDocumentsForWorkspaceAsync());
+        await shell.Session.Saving;
+        shell.Workspace = null;
+        await shell.Session.Saving;
+        shell.Workspace = Snapshot(workspace);
+        await shell.Session.Restoring;
+
+        Assert.Empty(shell.Documents);
+    });
+
+    [Fact]
+    public Task AfterForgettingExitingDoesNotSaveTheSameTabsAgainButANewTabIsRemembered() => ShellTestContext.OnUiThreadAsync(async test =>
+    {
+        var shell = test.Shell;
+        var workspace = await OpenWorkspaceAsync(test);
+        await OpenAsync(test, "A.cs");
+        await shell.Session.SaveNowAsync();
+        await shell.Session.ForgetSavedTabsCommand.ExecuteAsync(null);
+        var store = new SessionStore(Path.Combine(test.Root, "state"));
+
+        // Nothing saved yet: the tabs open when they were forgotten are not written by a save.
+        await shell.Session.SaveNowAsync();
+        Assert.Null(await store.LoadAsync(workspace, null));
+
+        Assert.True(await shell.TryCloseAsync());
+        Assert.Null(await store.LoadAsync(workspace, null));
+    });
+
+    [Fact]
+    public Task AfterForgettingOpeningATabRemembersTheTabsAgain() => ShellTestContext.OnUiThreadAsync(async test =>
+    {
+        var shell = test.Shell;
+        var workspace = await OpenWorkspaceAsync(test);
+        await OpenAsync(test, "A.cs");
+        await shell.Session.ForgetSavedTabsCommand.ExecuteAsync(null);
+
+        await OpenAsync(test, "B.cs");
+        await shell.Session.SaveNowAsync();
+
+        var saved = await new SessionStore(Path.Combine(test.Root, "state")).LoadAsync(workspace, null);
+        Assert.Equal(["A.cs", "B.cs"], saved!.Tabs.Select(tab => Path.GetFileName(tab.Path)));
+    });
+
+    [Fact]
     public Task ForgettingTheSavedTabsLeavesNothingToReopen() => ShellTestContext.OnUiThreadAsync(async test =>
     {
         var workspace = await OpenWorkspaceAsync(test);

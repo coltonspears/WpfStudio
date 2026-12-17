@@ -38,7 +38,7 @@ public sealed partial class ShellViewModel : ISessionHost
     private IEnumerable<PaletteEntry> SessionCommands()
     {
         yield return Command("Window", "Reopen last session's tabs", Session.ReopenLastSessionCommand, icon: "Restart", detail: "The tabs this solution had open, where their carets were");
-        yield return Command("Window", "Forget this workspace's saved tabs", Session.ForgetSavedTabsCommand, icon: "Trash", detail: "On every branch; tabs opened from now on are remembered again");
+        yield return Command("Window", "Forget this workspace's saved tabs", Session.ForgetSavedTabsCommand, icon: "Trash", detail: "On every branch; the tabs are remembered again once you open, close or switch a tab");
         if (!Session.HasOffer) yield break;
         yield return Command("Window", "Reopen this branch's tabs", Session.ReopenBranchTabsCommand, icon: "Git", detail: Session.OfferText + " Tabs with unsaved changes and pinned tabs stay open.");
         yield return Command("Window", "Keep current tabs", Session.KeepCurrentTabsCommand, icon: "Git", detail: "Remember the tabs open now for " + (Session.Branch ?? "this detached HEAD"));

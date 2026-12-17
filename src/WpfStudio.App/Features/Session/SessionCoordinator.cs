@@ -69,6 +69,7 @@ public sealed partial class SessionCoordinator : ObservableObject
     private bool _frozen;                 // the tabs are closing with the workspace: what was saved stays
     private bool _restoring;
     private bool _changedSinceOpen;
+    private bool _forgotten;              // the saved tabs were forgotten: nothing is saved until a tab opens, closes or comes to the front
     private int _generation;
     private SessionRecord? _lastSession;  // what was saved before this workspace opened, for Reopen last session's tabs
     private SessionRecord? _offer;
@@ -179,7 +180,7 @@ public sealed partial class SessionCoordinator : ObservableObject
                 CancelPendingSave();
                 // While a branch's tabs are offered, the tabs open were saved for the branch left at the switch, and the offered ones
                 // stay as they are, as at exit and when the workspace changes.
-                if (!HasOffer) SaveAsync(_workspace!, KeyBranch, Snapshot(before, _host.ActiveDocument ?? removed)).Forget(_host.ReportBackgroundFault);
+                if (!HasOffer && !_forgotten) SaveAsync(_workspace!, KeyBranch, Snapshot(before, _host.ActiveDocument ?? removed)).Forget(_host.ReportBackgroundFault);
                 return;
             }
         }
@@ -188,7 +189,7 @@ public sealed partial class SessionCoordinator : ObservableObject
             if (change.Action != NotifyCollectionChangedAction.Add) return;
             _frozen = false;
         }
-        _changedSinceOpen = true;
+        _changedSinceOpen = true; _forgotten = false;
         ScheduleSave();
     }
 
@@ -197,14 +198,14 @@ public sealed partial class SessionCoordinator : ObservableObject
         if (_restoring || _host.ActiveDocument is not { } active) return;
         _lastActive[active.State.Path] = ++_clock;
         if (!_tracking || _frozen) return;
-        _changedSinceOpen = true;
+        _changedSinceOpen = true; _forgotten = false;
         ScheduleSave();
     }
 
     /// <summary>WpfStudio is closing, after its unsaved documents were dealt with: the tabs and their carets are written before it goes.</summary>
     internal void Closing()
     {
-        if (_workspace is null || !_tracking || _frozen || _restoring || HasOffer) return;
+        if (_workspace is null || !_tracking || _frozen || _restoring || HasOffer || _forgotten) return;
         // A workspace opened with nothing restored and nothing opened keeps what it had saved.
         if (_host.Documents.Count == 0 && !_changedSinceOpen) return;
         CancelPendingSave();
@@ -264,7 +265,7 @@ public sealed partial class SessionCoordinator : ObservableObject
     private void LeaveWorkspace()
     {
         // Tabs still open when the workspace goes (it was swapped under them) are the ones it had.
-        if (_workspace is { } workspace && _tracking && !_frozen && !_restoring && !HasOffer && _host.Documents.Count > 0)
+        if (_workspace is { } workspace && _tracking && !_frozen && !_restoring && !HasOffer && !_forgotten && _host.Documents.Count > 0)
             SaveAsync(workspace, KeyBranch, Snapshot(_host.Documents, _host.ActiveDocument)).Forget(_host.ReportBackgroundFault);
         _generation++;
         CancelPendingSave();
@@ -272,7 +273,7 @@ public sealed partial class SessionCoordinator : ObservableObject
         _headCheck?.Cancel(); _headCheck = null;
         _watcher?.Dispose(); _watcher = null;
         _headFile = null; _branch = null; _lastSession = null;
-        _tracking = false; _frozen = false; _restoring = false; _openPending = false; _openAfterStartup = false;
+        _tracking = false; _frozen = false; _restoring = false; _openPending = false; _openAfterStartup = false; _forgotten = false;
         _lastActive.Clear();
         ClearOffer();
     }
@@ -395,7 +396,7 @@ public sealed partial class SessionCoordinator : ObservableObject
         {
             await RestoreAsync(record, replace, reportNothing: true, generation, token);
             if (generation != _generation) return;
-            _tracking = true; _frozen = false; _changedSinceOpen = true;
+            _tracking = true; _frozen = false; _changedSinceOpen = true; _forgotten = false;
             ScheduleSave();
         }
     }
@@ -429,7 +430,7 @@ public sealed partial class SessionCoordinator : ObservableObject
         // A restore of the branch left must not go on filling the tabs of this one.
         _restore?.Cancel();
         if (_restoring) { _restoring = false; _generation++; generation = _generation; }
-        else if (_tracking && !_frozen && !HasOffer) SaveAsync(workspace, left, Snapshot(_host.Documents, _host.ActiveDocument)).Forget(_host.ReportBackgroundFault);
+        else if (_tracking && !_frozen && !HasOffer && !_forgotten) SaveAsync(workspace, left, Snapshot(_host.Documents, _host.ActiveDocument)).Forget(_host.ReportBackgroundFault);
         CancelPendingSave();
         ClearOffer();
         var record = await _store.LoadAsync(workspace, branch);
@@ -489,12 +490,16 @@ public sealed partial class SessionCoordinator : ObservableObject
         ScheduleSave();
     }
 
-    /// <summary>Deletes the tabs saved for this workspace on every branch; tabs opened from now on are remembered again.</summary>
+    /// <summary>
+    /// Deletes the tabs saved for this workspace on every branch. The tabs open now are not saved again, at exit or as the solution
+    /// closes, until a tab is opened, closed or brought to the front.
+    /// </summary>
     [RelayCommand]
     private async Task ForgetSavedTabsAsync()
     {
         if (_workspace is not { } workspace) { _host.Status = "Open a solution first"; return; }
         CancelPendingSave();
+        _forgotten = true;
         ClearOffer();
         _lastSession = null;
         int count = await Task.Run(() => _store.Forget(workspace));
@@ -524,7 +529,7 @@ public sealed partial class SessionCoordinator : ObservableObject
     public Task SaveNowAsync()
     {
         CancelPendingSave();
-        if (_workspace is not { } workspace || !_tracking || _frozen || _restoring || HasOffer || _host.IsDisposed) return Task.CompletedTask;
+        if (_workspace is not { } workspace || !_tracking || _frozen || _restoring || HasOffer || _forgotten || _host.IsDisposed) return Task.CompletedTask;
         return SaveAsync(workspace, KeyBranch, Snapshot(_host.Documents, _host.ActiveDocument));
     }
 
