@@ -111,7 +111,7 @@ internal sealed class LiveDataGraphWalker(LiveDataWalkerOptions options)
                     members.Add(new(property.Name, declared, canWrite, LiveDataValue.Omitted($"(threw) {exception.GetType().Name}")));
                     continue;
                 }
-                members.Add(new(property.Name, declared, canWrite, Read(current, depth + 1, memberPath)));
+                members.Add(new(property.Name, declared, canWrite, Read(current, depth + 1, memberPath), TextLosesType: LosesType(property.PropertyType, current)));
             }
             bool constructible = type.IsVisible && !type.IsNested && !type.IsGenericType && !type.IsAbstract
                 && (type.IsValueType || type.GetConstructor(Type.EmptyTypes) is { IsPublic: true });
@@ -202,6 +202,15 @@ internal sealed class LiveDataGraphWalker(LiveDataWalkerOptions options)
         for (; type is not null; type = type.BaseType) depth++;
         return depth;
     }
+
+    /// <summary>
+    /// Whether text read back through the declared type would not be the value: a property declared as <c>object</c>,
+    /// <c>ValueType</c>, <c>Enum</c> or an interface takes text as a string or not at all. A nullable, or a base class
+    /// whose converter makes the value's own type (a Brush from a colour), reads it back.
+    /// </summary>
+    private static bool LosesType(Type declared, object? value) =>
+        value is not null && (Nullable.GetUnderlyingType(declared) ?? declared) != value.GetType()
+        && (declared == typeof(object) || declared == typeof(ValueType) || declared == typeof(Enum) || declared.IsInterface);
 
     /// <summary>Why a property of this declared type is not read at all, before its getter would run.</summary>
     private string? DeclaredSkipReason(Type type)

@@ -44,8 +44,10 @@ public sealed record LiveDataValue(string Kind, string? Type = null, string? Ass
 /// <summary>
 /// A public property of a captured object. <paramref name="CanWrite"/> says it has a public setter. A
 /// <paramref name="Redacted"/> property's name looks like it holds a secret: its getter was not called and its value is empty.
+/// <paramref name="TextLosesType"/> says the declared type (<c>object</c>, <c>ValueType</c>, <c>Enum</c> or an interface) would
+/// read the value's text back as something else, so a file must name the value's own type.
 /// </summary>
-public sealed record LiveDataMember(string Name, string DeclaredType, bool CanWrite, LiveDataValue Value, bool Redacted = false);
+public sealed record LiveDataMember(string Name, string DeclaredType, bool CanWrite, LiveDataValue Value, bool Redacted = false, bool TextLosesType = false);
 
 /// <summary>
 /// The captured DataContext of an element. <paramref name="Truncated"/> says a limit stopped the walk somewhere (each such

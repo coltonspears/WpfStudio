@@ -308,6 +308,62 @@ namespace WpfStudio.Core.Tests
         }
 
         [Fact]
+        public void DeclarationInASingleQuotedViewStaysValidXml()
+        {
+            // The view's last attribute is single-quoted, so the added attributes are too; a path with a space is quoted inside them.
+            const string View = "<UserControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' x:Class='Shop.OrdersView' />";
+            var added = XamlDesignDataEditService.CreateFileEdit(new("/p/OrdersView.xaml", View, 1, "My Data/Orders.xaml"));
+            Assert.True(added.Success, added.Error);
+            string after = WpfStudio.Core.Documents.WorkspaceEditTransaction.ApplyTextEdits(View, added.Edit!.Edits);
+            XNamespace design = "http://schemas.microsoft.com/expression/blend/2008";
+            Assert.Equal("{d:DesignData Source='My Data/Orders.xaml'}", XDocument.Parse(after).Root!.Attribute(design + "DataContext")!.Value);
+            Assert.Equal("My Data/Orders.xaml", XamlDesignDataEditService.DesignDataSource(after));
+
+            // Replacing a single-quoted declaration keeps its quotes and stays valid too, and capturing again into it needs no edit.
+            const string Declared = "<UserControl xmlns:d='http://schemas.microsoft.com/expression/blend/2008' xmlns:vm='clr-namespace:Shop' d:DataContext='{d:DesignInstance Type=vm:OrdersViewModel}' />";
+            var replace = XamlDesignDataEditService.CreateFileEdit(new("/p/V.xaml", Declared, 1, "My Data/Orders.xaml"));
+            string replaced = WpfStudio.Core.Documents.WorkspaceEditTransaction.ApplyTextEdits(Declared, replace.Edit!.Edits);
+            Assert.Equal("{d:DesignData Source='My Data/Orders.xaml'}", XDocument.Parse(replaced).Root!.Attribute(design + "DataContext")!.Value);
+            Assert.Equal("My Data/Orders.xaml", XamlDesignDataEditService.DesignDataSource(replaced));
+            Assert.Empty(XamlDesignDataEditService.CreateFileEdit(new("/p/V.xaml", replaced, 2, "My Data/Orders.xaml")).Edit!.Edits);
+        }
+
+        [Fact]
+        public void ValuesOfLooselyDeclaredPropertiesKeepTheirRuntimeType()
+        {
+            var model = new LooseValues { Value = 42, Flag = true, Rank = 3.5, Kind = OrderStatus.Shipped, Boxed = 7L, Label = "text", Maybe = 5 };
+            foreach (bool creatable in new[] { true, false })
+            {
+                var walked = Walk(model);
+                if (!creatable) walked = walked with { CanConstruct = false };
+                var result = LiveDataSnapshotWriter.Write(new(walked, ProjectAssembly, new HashSet<string>()));
+                Assert.True(result.Success, result.Error);
+                Assert.Equal(creatable, result.Creatable);
+                var root = XDocument.Parse(result.Text!).Root!;
+                // A property whose declared type turns text back into the value stays an attribute.
+                Assert.Equal("5", root.Attribute("Maybe")?.Value);
+                Assert.Equal("text", root.Attribute("Label")?.Value);
+                var problems = new List<string>();
+                var read = creatable ? ReadCreatable(root) : Assert.IsType<LooseValues>(DesignDataObjectReader.Read(root, Resolve, problems));
+                Assert.Equal(42, Assert.IsType<int>(read.Value));
+                Assert.True(Assert.IsType<bool>(read.Flag));
+                Assert.Equal(3.5, Assert.IsType<double>(read.Rank));
+                Assert.Equal(OrderStatus.Shipped, Assert.IsType<OrderStatus>(read.Kind));
+                Assert.Equal(7L, Assert.IsType<long>(read.Boxed));
+                Assert.Equal("text", read.Label);
+                Assert.Equal(5, read.Maybe);
+            }
+        }
+
+        /// <summary>Reads a plain file the way the constructor-free reader would, after constructing the root, to check its values' types.</summary>
+        private static LooseValues ReadCreatable(XElement root)
+        {
+            var copy = new XElement(root);
+            copy.SetAttributeValue(XName.Get("IsDesignTimeCreatable", "http://schemas.microsoft.com/expression/blend/2008"), "False");
+            return Assert.IsType<LooseValues>(DesignDataObjectReader.Read(copy, Resolve, new List<string>()));
+        }
+
+        [Fact]
         public void ProjectListsTheCapturedFileAsDesignDataOnce()
         {
             string directory = Path.Combine(Path.GetTempPath(), "capture-" + Guid.NewGuid().ToString("N"));
@@ -441,6 +497,18 @@ namespace WpfStudio.Core.Tests.LiveDataFixtures
         public string Broken => throw new InvalidOperationException("Not loaded.");
         public object Service => _service;
         public void SetCount(int count) => Count = count;
+    }
+
+    /// <summary>Properties whose declared type does not say what they hold.</summary>
+    public sealed class LooseValues
+    {
+        public object? Value { get; set; }
+        public object? Flag { get; set; }
+        public IComparable? Rank { get; set; }
+        public Enum? Kind { get; set; }
+        public ValueType? Boxed { get; set; }
+        public string? Label { get; set; }
+        public int? Maybe { get; set; }
     }
 
     public sealed class Catalog

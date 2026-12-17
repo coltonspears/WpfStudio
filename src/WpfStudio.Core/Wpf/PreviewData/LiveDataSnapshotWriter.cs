@@ -83,6 +83,13 @@ public static class LiveDataSnapshotWriter
                         RequireSetter(simple, member);
                         element.SetAttributeValue(member.Name, "{x:Null}");
                         break;
+                    case LiveDataKinds.Value when member.TextLosesType || member.DeclaredType is "System.Object" or "System.ValueType" or "System.Enum":
+                        // The declared type would read the text back as a string, or not at all: the value names its own type.
+                        if (ScalarItem(member.Value) is not { } typed)
+                        { Note($"{simple}.{member.Name} was left out: it is declared as {member.DeclaredType} and holds a {member.Value.Type}, which design data cannot name."); break; }
+                        RequireSetter(simple, member);
+                        element.Add(new XElement(PropertyName(name, member.Name), typed));
+                        break;
                     case LiveDataKinds.Value:
                         RequireSetter(simple, member);
                         string text = member.Value.Text ?? "";
@@ -130,7 +137,7 @@ public static class LiveDataSnapshotWriter
             return element;
         }
 
-        /// <summary>A list item that is a plain value: a string, number, date or flag of the runtime, or an enumeration member. Others are left out.</summary>
+        /// <summary>A plain value as an element of its own type: a string, number, date or flag of the runtime, or an enumeration member. Others are null.</summary>
         private XElement? ScalarItem(LiveDataValue item)
         {
             if (item.Type is not { } type || !CanName(type, item.Assembly)) return null;
