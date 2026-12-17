@@ -26,7 +26,11 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
     private readonly CancellationTokenSource _shutdown = new();
     private CancellationTokenSource _requestEpoch = new();
     private Task _stopBarrier = Task.CompletedTask;
-    private readonly TimeSpan _timeout = requestTimeout ?? TimeSpan.FromSeconds(30);
+    /// <summary>
+    /// How long one request may take before the preview process is ended. Read when a request starts, so that a test can give
+    /// only the request it expects to hang a short limit and leave starting a preview process the time it needs.
+    /// </summary>
+    public TimeSpan RequestTimeout { get; set; } = requestTimeout ?? TimeSpan.FromSeconds(30);
     /// <summary>How long a superseded render may keep the host busy before it is treated as hung.</summary>
     private readonly TimeSpan _supersededRequestGrace = supersededRequestGrace ?? TimeSpan.FromSeconds(3);
     private PreviewProcessLease? _lease;
@@ -121,7 +125,7 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
                 !expectedLease.IsAlive || stillCurrent?.Invoke() == false))
                 throw new InvalidOperationException("This native preview session is no longer current.");
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-            deadline.CancelAfter(_timeout);
+            deadline.CancelAfter(RequestTimeout);
             try
             {
                 if (render is not null) await PrepareRenderAsync(deadline.Token, lifetime.Token).ConfigureAwait(false);
@@ -147,7 +151,7 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
                 {
                     await StopCoreAsync().ConfigureAwait(false);
                     // A first render on .NET Framework compiles every library it touches, and a vendor suite's are large.
-                    if (runtime != PreviewRuntime.DotNet && requestTimeout is null) deadline.CancelAfter(_timeout * 2);
+                    if (runtime != PreviewRuntime.DotNet && requestTimeout is null) deadline.CancelAfter(RequestTimeout * 2);
                     await StartAsync(runtime, deadline.Token).ConfigureAwait(false);
                     _runtime = runtime;
                     _assembly = render.AssemblyPath; _assemblyStamp = assemblyStamp; _projectDirectory = render.ProjectDirectory;
