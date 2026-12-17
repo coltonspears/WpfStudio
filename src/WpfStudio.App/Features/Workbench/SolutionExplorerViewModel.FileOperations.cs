@@ -190,6 +190,8 @@ public sealed partial class SolutionExplorerViewModel
         if (plan.Problem is { } problem) throw new InvalidOperationException(problem);
         var newType = Path.GetFileNameWithoutExtension(newName);
         var typeNote = "";
+        // The project file is read before anything moves, so a project file that cannot be changed now stops the rename untouched.
+        (FileChange? Change, string Notes)? projectChange = project is null ? null : await PrepareProjectRenameAsync(project, plan.Moves);
         Form = null;
         if (type is { File: { } typeFile, Type: { } oldType } && newType != oldType)
         {
@@ -201,10 +203,17 @@ public sealed partial class SolutionExplorerViewModel
         var done = FileTransfers.Apply(plan, copy: false, Boundary());
         // Tabs follow at once, before the file watcher can report their old paths as deleted.
         await host.FollowMovesAsync(done);
-        if (project is not null && !await RenameInProjectAsync(project, done))
+        bool accepted;
+        try { accepted = projectChange is not { Change: { } change } || await host.ReviewAndApplyAsync($"Update {Path.GetFileName(project!.ProjectPath)}", [change], projectChange.Value.Notes, save: true); }
+        catch
         {
-            var back = FileTransfers.Apply(new FileMovePlan(done.Reverse().Select(move => new FileMove(move.Destination, move.Source, move.IsDirectory)).ToArray(), []), copy: false, Boundary());
-            await host.FollowMovesAsync(back);
+            // The project file still names the old paths, so the files go back to them.
+            await MoveBackAsync(done);
+            throw;
+        }
+        if (!accepted)
+        {
+            await MoveBackAsync(done);
             _host.ReportStatus("Nothing was renamed: the project file change was declined.");
             return;
         }
@@ -229,11 +238,23 @@ public sealed partial class SolutionExplorerViewModel
         var warning = modified.Length == 0 ? "" : modified.Length == 1 ? $"\n\n{Path.GetFileName(modified[0])} has unsaved changes, which will be lost." : $"\n\n{modified.Length} open files have unsaved changes, which will be lost.";
         if (!await _host.Dialogs.ConfirmAsync("Delete", plan.Question + " They go to the Recycle Bin." + warning)) return;
         var project = ProjectOf(node);
-        if (project is not null && !await RemoveFromProjectAsync(project, plan.Paths)) { _host.ReportStatus("Nothing was deleted: the project file change was declined."); return; }
+        // The project file is read first, changed only once the items are in the Recycle Bin, and the tabs are closed last:
+        // when Windows refuses or the user cancels its warning, the project file and the unsaved edits are as they were.
+        var projectChange = project is null ? null : RemoveFromProject(project, await FileHost.ReadProjectFileAsync(project.ProjectPath), plan.Paths);
+        bool attempted = false, recycled = false; string? error = null;
+        bool Recycle() { attempted = true; return recycled = host.RecycleBin.TryRecycle(plan.Paths, out error); }
+        var projectUpdated = true;
+        if (projectChange is { } change)
+        {
+            projectUpdated = await host.ReviewAndApplyAsync($"Update {Path.GetFileName(project!.ProjectPath)}", [change.Change], change.Notes, save: true, Recycle);
+            if (!attempted) { _host.ReportStatus("Nothing was deleted: the project file change was declined."); return; }
+        }
+        else Recycle();
+        if (!recycled) throw new IOException(error ?? "The items could not be moved to the Recycle Bin.");
         await host.CloseDocumentsAsync(plan.Paths);
-        if (!host.RecycleBin.TryRecycle(plan.Paths, out var error)) throw new IOException(error ?? "The items could not be moved to the Recycle Bin.");
         foreach (var path in plan.Paths) Patch.Removed(path);
-        host.ProjectFilesChanged(plan.Paths.Count == 1 ? $"Moved {Path.GetFileName(plan.Paths[0])} to the Recycle Bin" : $"Moved {plan.Paths.Count} items ({plan.FileCount} files) to the Recycle Bin");
+        host.ProjectFilesChanged((plan.Paths.Count == 1 ? $"Moved {Path.GetFileName(plan.Paths[0])} to the Recycle Bin" : $"Moved {plan.Paths.Count} items ({plan.FileCount} files) to the Recycle Bin")
+            + (projectUpdated ? "" : ", but the project file was not saved. Check the project file."));
     });
 
     // ------------------------------------------------------------------ Cut, copy, paste, duplicate, drag
@@ -437,6 +458,29 @@ public sealed partial class SolutionExplorerViewModel
         FileChange? change = null;
         foreach (var move in done) change = editor.RenameItems(move.Source, move.Destination) ?? change;
         return change is null || await FileHost.ReviewAndApplyAsync($"Update {Path.GetFileName(project.ProjectPath)}", [change], Notes(editor), save: true);
+    }
+
+    /// <summary>The project file change that points its items at the planned new paths; no change when it names none of them.</summary>
+    private async Task<(FileChange? Change, string Notes)> PrepareProjectRenameAsync(WorkspaceProject project, IReadOnlyList<FileMove> moves)
+    {
+        var editor = new ProjectFileEditor(project.ProjectPath, await FileHost.ReadProjectFileAsync(project.ProjectPath));
+        FileChange? change = null;
+        foreach (var move in moves) change = editor.RenameItems(move.Source, move.Destination) ?? change;
+        return (change, Notes(editor));
+    }
+
+    /// <summary>Undoes a rename on disk and takes the tabs back with it.</summary>
+    private async Task MoveBackAsync(IReadOnlyList<FileMove> done)
+    {
+        var back = FileTransfers.Apply(new FileMovePlan(done.Reverse().Select(move => new FileMove(move.Destination, move.Source, move.IsDirectory)).ToArray(), []), copy: false, Boundary());
+        await FileHost.FollowMovesAsync(back);
+    }
+
+    /// <summary>The change that takes removed files out of a project file's text; null when it names none of them.</summary>
+    private static (FileChange Change, string Notes)? RemoveFromProject(WorkspaceProject project, string text, IReadOnlyList<string> paths)
+    {
+        var editor = new ProjectFileEditor(project.ProjectPath, text);
+        return editor.RemoveItems(paths) is { } change ? (change, Notes(editor)) : null;
     }
 
     /// <summary>Takes removed files out of the project file. True when the project names none of them or the change was accepted.</summary>

@@ -22,8 +22,10 @@ public interface ISolutionExplorerFileHost : ISolutionExplorerHost
     /// <summary>
     /// Shows the changes for review and, when accepted, applies them to the editors' text; with <paramref name="save"/>
     /// the changed files are saved as well, as a project file must be before the project model reads it. False when declined.
+    /// <paramref name="beforeApply"/> runs once the changes are accepted and before they are applied; when it returns false
+    /// nothing is applied and the result is false.
     /// </summary>
-    Task<bool> ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string notes, bool save);
+    Task<bool> ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string notes, bool save, Func<bool>? beforeApply = null);
     /// <summary>Renames the type declared at the file through the language worker and the change review; false when nothing was renamed.</summary>
     Task<bool> RenameTypeAsync(string path, string typeName, string newName);
     /// <summary>Moves the tabs of moved files to their new paths, in the same place among the tabs and with their unsaved text.</summary>

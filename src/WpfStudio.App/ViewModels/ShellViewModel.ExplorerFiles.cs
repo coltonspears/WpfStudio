@@ -53,12 +53,13 @@ public sealed partial class ShellViewModel : ISolutionExplorerFileHost
         return text;
     }
 
-    async Task<bool> ISolutionExplorerFileHost.ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string notes, bool save)
+    async Task<bool> ISolutionExplorerFileHost.ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string notes, bool save, Func<bool>? beforeApply)
     {
         var applied = false;
         await _verifiedEdits.ReleasingOpenedTargetsAsync(changes.Select(change => change.Path), async () =>
         {
             if (!await PreviewAsync(title, changes, notes)) return;
+            if (beforeApply is not null && !beforeApply()) return;
             if (!save) { await ApplyChangesAsync(changes); applied = true; return; }
             // A project file is written at once and gets no tab of its own: the model reads it from disk.
             await _edits.ApplyAsync(changes, _lifetime.Token);

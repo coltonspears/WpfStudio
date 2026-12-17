@@ -150,6 +150,62 @@ public sealed class SolutionExplorerFileOperationsTests : IDisposable
     }
 
     [Fact]
+    public async Task WhenTheRecycleBinRefusesTheProjectFileAndTheUnsavedTabsStayAsTheyWere()
+    {
+        var (explorer, host) = Open(false, LegacyProject, "Models/Order.cs");
+        var order = At("Shop", "Models", "Order.cs");
+        Select(explorer, order);
+        host.Modified.Add(order);
+        host.RecycleProblem = "Order.cs is open in another program.";
+
+        host.Dialogs.Confirmations.Enqueue(true);
+        var failure = await Assert.ThrowsAsync<IOException>(() => explorer.DeleteCommand.ExecuteAsync(null));
+
+        Assert.Equal("Order.cs is open in another program.", failure.Message);
+        Assert.Single(host.Reviewed);
+        Assert.True(File.Exists(order));
+        Assert.Equal(LegacyProject, File.ReadAllText(At("Shop", "Shop.csproj")));
+        Assert.False(host.Saved);
+        Assert.Empty(host.Closed);
+        Assert.NotNull(Find(explorer.Nodes, order));
+
+        host.RecycleProblem = null;
+        host.Dialogs.Confirmations.Enqueue(true);
+        await explorer.DeleteCommand.ExecuteAsync(null);
+        Assert.False(File.Exists(order));
+        Assert.DoesNotContain("Order.cs", File.ReadAllText(At("Shop", "Shop.csproj")), StringComparison.Ordinal);
+        Assert.Equal([order], host.Closed);
+    }
+
+    [Fact]
+    public async Task ARenameGoesBackWhenTheProjectFileCannotBeUpdated()
+    {
+        var (explorer, host) = Open(false, LegacyProject, "Models/Order.cs");
+        var order = At("Shop", "Models", "Order.cs");
+        var invoice = At("Shop", "Models", "Invoice.cs");
+
+        // A project file that cannot be read stops the rename before anything moves.
+        host.ProjectFileProblem = "Shop.csproj has unsaved edits.";
+        Select(explorer, order);
+        await explorer.RenameCommand.ExecuteAsync(null);
+        var form = Assert.IsType<ExplorerNameForm>(explorer.Form);
+        form.Name = "Invoice.cs";
+        await Assert.ThrowsAsync<InvalidOperationException>(() => form.AcceptCommand.ExecuteAsync(null));
+        Assert.True(File.Exists(order));
+        Assert.Empty(host.TypeRenames);
+        Assert.Empty(host.Followed);
+
+        // A project file change that fails after review takes the file and its tab back.
+        host.ProjectFileProblem = null;
+        host.ApplyProblem = "Shop.csproj could not be saved.";
+        await Assert.ThrowsAsync<IOException>(() => form.AcceptCommand.ExecuteAsync(null));
+        Assert.True(File.Exists(order));
+        Assert.False(File.Exists(invoice));
+        Assert.Equal([new FileMove(order, invoice, false), new FileMove(invoice, order, false)], host.Followed);
+        Assert.Equal(LegacyProject, File.ReadAllText(At("Shop", "Shop.csproj")));
+    }
+
+    [Fact]
     public async Task PastingOntoATakenNameAsksAndKeepsBothNeverReplacing()
     {
         var (explorer, host) = Open(true, SdkProject, "Models/Order.cs", "Archive/Order.cs");
@@ -243,6 +299,12 @@ public sealed class SolutionExplorerFileOperationsTests : IDisposable
         public List<string> Recycled { get; } = [];
         public HashSet<string> Modified { get; } = new(StringComparer.OrdinalIgnoreCase);
         public List<(string Path, string Type, string NewName)> TypeRenames { get; } = [];
+        /// <summary>Set to make reading a project file fail with it, as when the project file has unsaved edits in a tab.</summary>
+        public string? ProjectFileProblem { get; set; }
+        /// <summary>Set to make applying an accepted change fail with it, after review.</summary>
+        public string? ApplyProblem { get; set; }
+        /// <summary>Set to make the Recycle Bin refuse with it, as Windows does for a locked file or a cancelled warning.</summary>
+        public string? RecycleProblem { get; set; }
 
         public string? StartupProjectPath => null;
         public void SetStartupProject(WorkspaceProject project) { }
@@ -264,11 +326,13 @@ public sealed class SolutionExplorerFileOperationsTests : IDisposable
         public IRecycleBin RecycleBin => new Bin(this);
         public string? SdkVersion => "10.0.100";
         public bool IsDocumentModified(string path) => Modified.Contains(path);
-        public Task<string> ReadProjectFileAsync(string projectPath) => File.ReadAllTextAsync(projectPath);
-        public async Task<bool> ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string notes, bool save)
+        public Task<string> ReadProjectFileAsync(string projectPath) => ProjectFileProblem is { } problem ? throw new InvalidOperationException(problem) : File.ReadAllTextAsync(projectPath);
+        public async Task<bool> ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string notes, bool save, Func<bool>? beforeApply = null)
         {
             Reviewed.AddRange(changes);
             if (!Accept) return false;
+            if (beforeApply is not null && !beforeApply()) return false;
+            if (ApplyProblem is { } problem) throw new IOException(problem);
             if (save) { Saved = true; foreach (var change in changes) await File.WriteAllTextAsync(change.Path, change.After); }
             return true;
         }
@@ -287,7 +351,8 @@ public sealed class SolutionExplorerFileOperationsTests : IDisposable
         {
             public bool TryRecycle(IReadOnlyList<string> paths, out string? error)
             {
-                error = null;
+                error = host.RecycleProblem;
+                if (error is not null) return false;
                 host.Recycled.AddRange(paths);
                 foreach (var path in paths) { if (Directory.Exists(path)) Directory.Delete(path, true); else File.Delete(path); }
                 return true;
