@@ -246,6 +246,26 @@ public sealed class GraphQLBuildingTests
     }
 
     [Fact]
+    public async Task PercentSignsInAGetQueryReachTheServerAsTyped()
+    {
+        await using var server = new TestServer((_, _) => TestServer.Response(200, "OK", """{"data":{}}""", "Content-Type: application/json"));
+        using var sender = new ApiSender(() => ProxyConfiguration.Direct);
+        const string text = "query P%41 { search(text: \"%20 and %22 and 100%\") }";
+        var request = new ApiRequest
+        {
+            Method = "GET", Url = server.Address + "/graphql", BodyMode = BodyMode.GraphQL,
+            Body = text, GraphQLVariables = """{ "q": "%7B%22" }""", GraphQLOperation = "P%41",
+        };
+        await sender.SendAsync(request, null, null, CancellationToken.None);
+
+        var query = System.Web.HttpUtility.ParseQueryString(new Uri("http://x" + server.Requests.Single().Target).Query);
+        Assert.Equal((text, """{"q":"%7B%22"}""", "P%41"), (query["query"], query["variables"], query["operationName"]));
+        // Copy as and the request snapshot write the same address.
+        var copied = System.Web.HttpUtility.ParseQueryString(RequestSnapshot.Create(request, null, null).Address.Query);
+        Assert.Equal((text, """{"q":"%7B%22"}""", "P%41"), (copied["query"], copied["variables"], copied["operationName"]));
+    }
+
+    [Fact]
     public void TheOperationNameIsSavedOnlyWhenSet()
     {
         Assert.DoesNotContain("graphQLOperation", System.Text.Json.JsonSerializer.Serialize(new ApiRequest(), ApiJson.Options), StringComparison.Ordinal);

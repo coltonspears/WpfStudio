@@ -39,6 +39,7 @@ public static class GraphQLBody
     /// A copy of a GET GraphQL request with no body and its query, variables and operation name as enabled query rows,
     /// so the address is built and encoded the usual way. The rows hold resolved text; resolving it again when the
     /// address is built changes nothing, since values are already resolved through and what has no value stays as typed.
+    /// Percent signs in the rows are written as <c>%25</c>, so a <c>%20</c> in the query reaches the server as typed.
     /// </summary>
     public static ApiRequest ForAddress(ApiRequest request, Func<string, string> resolve)
     {
@@ -46,8 +47,10 @@ public static class GraphQLBody
         var copy = ApiJson.Clone(request);
         copy.BodyMode = BodyMode.None;
         copy.Query = [.. request.Query];
+        // The address encoder keeps %XX escapes someone typed in a row; these values are data, so their percent signs are escaped first.
         foreach (var name in new[] { "query", "variables", "operationName" })
-            if (payload[name] is { } value) copy.Query.Add(new KeyValue(name, value is JsonValue text && text.TryGetValue<string>(out var plain) ? plain : value.ToJsonString(Compact)));
+            if (payload[name] is { } value)
+                copy.Query.Add(new KeyValue(name, (value is JsonValue text && text.TryGetValue<string>(out var plain) ? plain : value.ToJsonString(Compact)).Replace("%", "%25", StringComparison.Ordinal)));
         return copy;
     }
 
