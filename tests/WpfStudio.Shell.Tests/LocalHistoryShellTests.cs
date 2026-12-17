@@ -246,6 +246,8 @@ public sealed class LocalHistoryShellTests
         Assert.Equal("Before Git discard", kept.Label);
         Assert.Equal("class Changed { int Lost; }\n", await store.ReadTextAsync(kept));
         Assert.Empty(await store.EntriesForAsync(gone));
+        // Opening the workspace started the Git pane's load of the folder, which is deleted when the test ends.
+        await test.Shell.Features.Git.WhenLoadedAsync();
     }
 
     [Fact]

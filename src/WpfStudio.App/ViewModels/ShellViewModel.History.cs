@@ -38,7 +38,8 @@ public sealed partial class ShellViewModel : ILocalHistoryHost
     /// Git is about to overwrite or remove these files (a discard of files or lines, or a hard reset): their text on disk is
     /// kept in the local history first, labelled, so the discard can be undone from there. Keeping them never stops the
     /// discard: when a file cannot be read or the history is slow, Git goes ahead and the status line and Output say so.
-    /// A file whose text is already the newest version in the history (it was just saved) adds nothing and loses nothing.
+    /// The copy keeps the file's encoding, so restoring it writes the same bytes. It is listed even when the file was just
+    /// saved with the same text; only the same discard copy twice in a row adds nothing.
     /// </summary>
     private async Task KeepBeforeGitDiscardAsync(IReadOnlyList<string> paths, CancellationToken cancellationToken)
     {
@@ -52,8 +53,15 @@ public sealed partial class ShellViewModel : ILocalHistoryHost
                 {
                     var file = new FileInfo(path);
                     if (store.RelativePath(path) is null || !file.Exists || file.Length > store.Limits.MaxFileBytes) continue;
-                    var text = Core.Text.TextEncoding.Decode(await File.ReadAllBytesAsync(path, token)).Text;
-                    await store.AddAsync(path, text, LocalHistoryReason.BeforeDiscard, label: "Before Git discard", cancellationToken: token);
+                    byte[] bytes;
+                    // Shared, as the history's own reads are: another program may be writing the file at this moment.
+                    await using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.Asynchronous))
+                    {
+                        bytes = new byte[stream.Length];
+                        await stream.ReadExactlyAsync(bytes, token);
+                    }
+                    var (text, encoding) = Core.Text.TextEncoding.Decode(bytes);
+                    await store.AddAsync(path, text, LocalHistoryReason.BeforeDiscard, label: "Before Git discard", cancellationToken: token, encoding: encoding);
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { missed++; }
             }
