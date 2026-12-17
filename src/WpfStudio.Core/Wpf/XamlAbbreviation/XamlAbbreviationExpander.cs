@@ -108,11 +108,16 @@ public static partial class XamlAbbreviationExpander
         long total = 0;
         foreach (var node in nodes)
         {
-            total += node.Repeat * ((node is XamlAbbreviationElementNode ? 1 : 0) + Count(node.Children));
+            total += node.Repeat * (Written(node) + Count(node.Children));
             if (total > MaximumElements) return total;
         }
         return total;
     }
+
+    /// <summary>The elements a node writes by itself: the element, and a grid's definitions with the property element around each list.</summary>
+    private static long Written(XamlAbbreviationNode node) => node is XamlAbbreviationElementNode element
+        ? 1 + (element.Rows is { } rows ? rows.Count + 1 : 0) + (element.Columns is { } columns ? columns.Count + 1 : 0)
+        : 0;
 
     private static XamlAbbreviationElementNode Innermost(IReadOnlyList<XamlAbbreviationNode> nodes)
     {

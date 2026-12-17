@@ -557,6 +557,29 @@ public sealed class XamlAbbreviationTests
         Assert.Equal("<Image />", text.Substring(element.Start, element.Length));
     }
 
+    [Theory]
+    [InlineData("<Grid><Button/>|<TextBlock/></Grid>", "<TextBlock/>")]
+    [InlineData("<Grid><Button/>|</Grid>", "<Button/>")]
+    [InlineData("<Grid><Button/></Grid>|", "<Grid><Button/></Grid>")]
+    [InlineData("<Grid>|<Button/></Grid>", "<Button/>")]
+    [InlineData("<Grid><Button/> | <Image/></Grid>", "<Grid><Button/>  <Image/></Grid>")]
+    public void AnElementThatStartsAtTheCaretWinsOverOneThatEndsThere(string marked, string expected)
+    {
+        int caret = marked.IndexOf('|', StringComparison.Ordinal);
+        var text = marked.Remove(caret, 1);
+        var element = XamlAbbreviationFinder.ElementAt(text, caret)!.Value;
+        Assert.Equal(expected, text.Substring(element.Start, element.Length));
+    }
+
+    [Fact]
+    public void GridDefinitionsCountTowardsTheElementLimit()
+    {
+        var rows = string.Join(",", Enumerable.Repeat("*", 1000));
+        Assert.Contains("more than 10000 elements", Error($"g[rows={rows}]*10000").Message, StringComparison.Ordinal);
+        Assert.Contains("more than 10000 elements", Error($"g[cols={rows}]*10").Message, StringComparison.Ordinal);
+        X($"g[rows={string.Join(",", Enumerable.Repeat("*", 100))}]*10");
+    }
+
     [Fact]
     public void NoElementOutsideAnyMarkup() => Assert.Null(XamlAbbreviationFinder.ElementAt("just text", 3));
 

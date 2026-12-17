@@ -87,8 +87,14 @@ public static class XamlAbbreviationFinder
         if (offset < first) offset = first;
 
         var open = new Stack<(string Name, int Start)>();
-        (int Start, int Length)? best = null;
-        void Consider(int start, int end) { if (start <= offset && offset <= end && (best is null || end - start < best.Value.Length)) best = (start, end - start); }
+        // Elements on one line touch: the end of one is the start of the next. The one that holds the offset (half-open)
+        // wins when it starts there; otherwise one that ends exactly at the offset, just before the caret, is nearer.
+        (int Start, int Length)? best = null, endingHere = null;
+        void Consider(int start, int end)
+        {
+            if (start <= offset && offset < end) { if (best is null || end - start < best.Value.Length) best = (start, end - start); }
+            else if (end == offset && (endingHere is null || end - start < endingHere.Value.Length)) endingHere = (start, end - start);
+        }
         for (int i = 0; i < text.Length; i++)
         {
             if (text[i] != '<') continue;
@@ -114,7 +120,7 @@ public static class XamlAbbreviationFinder
             else open.Push((name, i));
             i = end;
         }
-        return best;
+        return best is { } holding && (holding.Start == offset || endingHere is null) ? holding : endingHere ?? best;
     }
 
     /// <summary>The selection without the white space around it, or null when nothing but white space is selected.</summary>
