@@ -37,8 +37,10 @@ internal sealed partial class BuildAndLaunchCoordinator
                 using var restart = CancellationTokenSource.CreateLinkedTokenSource(lease.Token);
                 hotReload.SetRestart(restart);
                 host.Status = $"Running {project.Name} with Hot Reload. {hotReload.SaveHint}";
-                BuildResult result;
+                BuildResult? result = null;
                 try { result = await host.Build.WatchAsync(request, progress, restart.Token); }
+                // Stopped or restarted before dotnet watch started: handled below like a cancelled run.
+                catch (OperationCanceledException) when (restart.IsCancellationRequested) { }
                 catch (Exception exception) when (exception is NotSupportedException or ArgumentException or FileNotFoundException)
                 {
                     // A project dotnet watch cannot run: say why, without a stack trace.
@@ -48,7 +50,7 @@ internal sealed partial class BuildAndLaunchCoordinator
                 finally { hotReload.SetRestart(null); }
                 progress.Flush();
                 if (lease.Token.IsCancellationRequested) { host.Status = $"Stopped {project.Name} and Hot Reload"; return; }
-                if (restart.IsCancellationRequested)
+                if (restart.IsCancellationRequested || result is null)
                 {
                     host.AppendOutput($"Restarting {project.Name} with Hot Reload…");
                     hotReload.Restarted();
