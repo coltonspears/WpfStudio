@@ -37,7 +37,7 @@ The options button (the sliders at the right of the toolbar) adds:
 
 - **Allocations**, on by default: the runtime's allocation samples, about one per 100 KB allocated, each with the stack that allocated. They feed the *Allocations* metric and the allocation rate finding. They are samples: the totals are estimates, and a type that is allocated rarely in small amounts may not appear.
 - **Activities (spans)**, on by default: the start and duration of every `System.Diagnostics.Activity`, which is how HTTP requests, database commands and an application's own operations show up with exact times. **This changes what the application does while it is recorded:** it creates activities it would otherwise skip, so `HttpClient` adds a `traceparent` header to outgoing requests. Turn it off where that matters.
-- **More providers**: `EventSource` names in `dotnet-trace` syntax, `Name[:Keywords[:Level]]`, separated by commas. Their events appear as *Custom events*; a Start/Stop pair becomes one event with a duration.
+- **More providers**: a checklist of well-known providers (logging, HTTP, DNS, sockets, TLS, both SQL clients, ASP.NET Core hosting), each with a level, over a text box of `EventSource` names in `dotnet-trace` syntax, `Name[:Keywords[:Level]]`, separated by commas. Checking a provider adds it to the text, and the text can name any other provider. Their events appear as *Custom events*; a Start/Stop pair becomes one event with a duration.
 
 Modern .NET is recorded through the runtime's diagnostics connection, which arrived with .NET Core 3.0; the tests run against .NET 10. A process started with `DOTNET_EnableDiagnostics=0` does not appear in the list. .NET Framework has no such connection and is recorded by Windows instead.
 

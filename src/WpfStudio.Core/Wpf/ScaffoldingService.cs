@@ -10,9 +10,28 @@ public sealed partial class ScaffoldingService
     [GeneratedRegex(@"^[A-Za-z_][A-Za-z0-9_]*$")]
     private static partial Regex Identifier();
     private static readonly HashSet<string> Keywords = new("abstract as base bool break byte case catch char checked class const continue decimal default delegate do double else enum event explicit extern false finally fixed float for foreach goto if implicit in int interface internal is lock long namespace new null object operator out override params private protected public readonly ref return sbyte sealed short sizeof stackalloc static string struct switch this throw true try typeof uint ulong unchecked unsafe ushort using virtual void volatile while".Split(' '), StringComparer.Ordinal);
+
+    /// <summary>
+    /// Why <paramref name="name"/> cannot name a new item, as a sentence to show beside the box while it is typed; null when
+    /// it can. The rule is the one <see cref="CreateAsync"/> applies: a C# identifier of ASCII letters, digits and underscores that is not a keyword.
+    /// </summary>
+    public static string? NameProblem(string? name)
+    {
+        if (string.IsNullOrEmpty(name)) return "Enter a name, such as CustomerView.";
+        if (Identifier().IsMatch(name)) return Keywords.Contains(name) ? $"{name} is a C# keyword. Choose another name." : null;
+        if (name.Contains(' ', StringComparison.Ordinal))
+        {
+            string joined = string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(word => char.ToUpperInvariant(word[0]) + word[1..]));
+            return joined.Length > 0 && NameProblem(joined) is null ? $"A name cannot contain spaces. Try {joined}." : "A name cannot contain spaces.";
+        }
+        if (char.IsAsciiDigit(name[0])) return "A name cannot start with a digit.";
+        char other = name.First(character => !(char.IsAsciiLetterOrDigit(character) || character == '_'));
+        return $"A name can only hold letters, digits and underscores, not {other}.";
+    }
+
     public async Task<IReadOnlyList<FileChange>> CreateAsync(string projectPath, string directory, string name, ScaffoldKind kind, bool addDataTemplate = false, CancellationToken token = default)
     {
-        if (!Identifier().IsMatch(name) || Keywords.Contains(name)) throw new ArgumentException("Enter a valid C# identifier that is not a reserved keyword.");
+        if (NameProblem(name) is { } problem) throw new ArgumentException(problem);
         projectPath = Path.GetFullPath(projectPath);
         var project = new ProjectFileEditor(projectPath, await File.ReadAllTextAsync(projectPath, token));
         var rootDirectory = Path.GetDirectoryName(projectPath)!;

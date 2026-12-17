@@ -145,7 +145,7 @@ internal sealed partial class PreviewInspector(PreviewScene scene, PreviewVisual
                     PreviewVisualTree.IsAttached(property, target), editableValue, !scenarioData && !designTime && !property.ReadOnly && ScalarPropertyValues.Supports(property.PropertyType) &&
                         scene.Document?.CanWriteProperty(target, property, PreviewVisualTree.IsAttached(property, target)) == true,
                     target.GetType().GetCustomAttribute<ContentPropertyAttribute>(inherit: true)?.Name,
-                    bindingSources, observation));
+                    bindingSources, observation, property.ReadOnly ? null : ScalarPropertyValues.StandardValues(property.PropertyType)));
                 if (observation is not null && IsBindingFailure(observation))
                     diagnostics.Add(BindingDiagnostic(nodeId, propertyName, observation, bindingSources?.BindingId));
             }

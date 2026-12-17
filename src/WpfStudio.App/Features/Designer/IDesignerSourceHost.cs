@@ -19,4 +19,12 @@ public interface IDesignerSourceHost
     Task<string> NavigateBindingSourceAsync(PreviewBindingSourceNavigation navigation, CancellationToken cancellationToken);
     /// <summary>The user chose this element in the designer: show its markup in the editor.</summary>
     void RevealSelection(SourceLocation source);
+    /// <summary>What Compiled mode can be pointed at in the project that lies in <paramref name="projectDirectory"/>. Nothing when the project or its index is not known.</summary>
+    DesignerCompiledChoices CompiledChoices(string projectDirectory) => DesignerCompiledChoices.None;
+}
+
+/// <summary>A project's views by class name and its application XAML by project-relative path, for the designer's Compiled mode to offer.</summary>
+public sealed record DesignerCompiledChoices(IReadOnlyList<string> ViewTypes, IReadOnlyList<string> ApplicationResources)
+{
+    public static DesignerCompiledChoices None { get; } = new([], []);
 }

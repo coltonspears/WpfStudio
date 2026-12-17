@@ -28,6 +28,8 @@ public interface ITaskHost : IWorkbenchHost
     Task<bool> ReviewAndSaveAsync(string path, string before, string after, string title);
     /// <summary>Opens a tasks file at <paramref name="line"/>, starting a new one from <paramref name="template"/> when it does not exist.</summary>
     Task OpenTasksFileAsync(string path, string template, int line);
+    /// <summary>The folder of each project in the workspace, for the New task form to offer as a working folder.</summary>
+    IReadOnlyList<string> ProjectDirectories => [];
 }
 
 /// <summary>
@@ -316,6 +318,7 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
     [RelayCommand] private void NewTask()
     {
         Editor.Reset(personal: !HasWorkspace);
+        Editor.WorkingDirectories = TaskWorkingDirectories.Choices(_host.VariableContext().WorkspaceFolder, _host.ProjectDirectories);
         Editor.IsOpen = true;
         _messenger.Send(new ShowToolMessage(Workbenches.Tasks));
     }

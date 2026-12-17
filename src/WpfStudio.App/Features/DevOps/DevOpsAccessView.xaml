@@ -86,7 +86,9 @@
     </StackPanel>
 
     <TextBlock Text="Refresh running pipelines every (seconds)" FontWeight="SemiBold" Margin="0,14,0,0"/>
-    <TextBox Text="{Binding RefreshSeconds, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0" Width="80" HorizontalAlignment="Left" AutomationProperties.Name="Refresh interval in seconds"/>
+    <!-- The number box keeps the interval within what Save accepts, 0 to 3600; the setting is still kept as text in the view model. -->
+    <c:NumberBox Value="{Binding RefreshSeconds}" Minimum="0" Maximum="3600" Step="5" Margin="0,4,0,0" Width="96" HorizontalAlignment="Left" AutomationProperties.Name="Refresh interval in seconds"
+                 ToolTip="From 0 (off) to 3600 seconds; Up and Down change it by 5"/>
     <TextBlock Style="{StaticResource Caption}" Text="0 turns it off. Five seconds is the shortest interval used."/>
     <CheckBox Content="Show timestamps in pipeline logs" IsChecked="{Binding KeepLogTimestamps}" Margin="0,12,0,0"/>
     <CheckBox Content="Delete the source branch when completing a pull request" IsChecked="{Binding DeleteSourceBranch}" Margin="0,6,0,0"/>

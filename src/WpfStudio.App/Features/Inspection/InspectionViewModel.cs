@@ -242,6 +242,7 @@ public sealed partial class InspectionViewModel(IUiDispatcher dispatcher) : Obse
                     p.PropertyId is null && p.Name == selected.Name && p.OwnerType == selected.OwnerType && p.OwnerAssembly == selected.OwnerAssembly);
             }
             finally { _updatingProperties = false; }
+            RefreshValueChoices();
             _appearanceElementAvailable = result.Available;
             // Keep property/token updates flowing so source reviews can detect
             // changes, but do not revive a binding explanation across callbacks.

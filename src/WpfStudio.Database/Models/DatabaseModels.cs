@@ -53,4 +53,6 @@ public interface IDatabaseService
     Task<IReadOnlyList<SchemaItem>> GetChildrenAsync(ConnectionProfile profile, SchemaItem parent, CancellationToken cancellationToken);
     Task<string> GetDefinitionAsync(ConnectionProfile profile, SchemaItem item, CancellationToken cancellationToken);
     Task<QueryExecutionResult> ExecuteAsync(ConnectionProfile profile, string sql, int startLine, CancellationToken cancellationToken);
+    /// <summary>The names of this Windows user's LocalDB instances; empty when LocalDB is not installed or does not answer.</summary>
+    Task<IReadOnlyList<string>> GetLocalDbInstancesAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<string>>([]);
 }

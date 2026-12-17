@@ -41,6 +41,14 @@ public static class ReleaseNoteCatalog
             "The folders are searched last and in the order listed, so nothing in them replaces a library the build provides. A preview's diagnostics name every library it took from one.",
             "An open preview follows a change to the list. The debugger does not use these folders: it reads PDB files from beside each assembly.",
         ]),
+        new("Unreleased", "Choose instead of typing",
+        [
+            "In the designer and in Live XAML, a property whose values are known, such as an enumeration, a bool, a colour, a brush or a font weight, is edited in a dropdown that lists them; colours show a swatch. Typing anything else, such as a binding or a resource, still works.",
+            "The designer's Compiled mode lists the project's views and its application XAML, and the artboard size keeps to what the preview can draw.",
+            "The SQL Server connection form lists saved servers, local servers and your LocalDB instances, and reads the server's databases when you open the database list.",
+            "The Git pane says why a new branch name would be refused as you type it, the New WPF item form does the same for a name, and the New task form offers the workspace's folders for the working folder.",
+            "The performance profiler offers well-known event providers as a checklist with a level each, beside the text that can still name any other.",
+        ]),
         new("Unreleased", "A quicker start",
         [
             "WpfStudio, the designer's preview host and the profiling worker are now compiled ahead of time, as the language worker already was, so they no longer compile their own code each time they start. A published package shows its window about a tenth sooner.",

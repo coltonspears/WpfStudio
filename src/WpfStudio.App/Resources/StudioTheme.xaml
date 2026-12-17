@@ -541,6 +541,11 @@
        <MultiTrigger.Conditions><Condition Property="SelectedItem" Value="{x:Null}"/><Condition Property="IsEditable" Value="False"/></MultiTrigger.Conditions>
        <Setter TargetName="Hint" Property="Visibility" Value="Visible"/>
       </MultiTrigger>
+      <!-- An editable combo shows its placeholder as a text box does: while it is empty and not being typed in. -->
+      <MultiTrigger>
+       <MultiTrigger.Conditions><Condition Property="IsEditable" Value="True"/><Condition Property="Text" Value=""/><Condition Property="IsKeyboardFocusWithin" Value="False"/></MultiTrigger.Conditions>
+       <Setter TargetName="Hint" Property="Visibility" Value="Visible"/>
+      </MultiTrigger>
       <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Toggle" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Trigger>
       <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
      </ControlTemplate.Triggers>
@@ -568,6 +573,13 @@
    </Setter.Value>
   </Setter>
  </Style>
+ <!-- An item of a dropdown whose items are colour names, as the property value editors list them: the colour, then its name. -->
+ <DataTemplate x:Key="ColorChoice">
+  <StackPanel Orientation="Horizontal">
+   <Border Width="14" Height="14" CornerRadius="3" Margin="0,0,8,0" VerticalAlignment="Center" BorderBrush="{DynamicResource StrongBorderBrush}" BorderThickness="1" Background="{Binding}"/>
+   <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
+  </StackPanel>
+ </DataTemplate>
  <!-- Borderless combo for the run toolbar. -->
  <Style x:Key="ToolbarCombo" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
   <Setter Property="Background" Value="Transparent"/>

@@ -11,9 +11,11 @@ public partial class ConnectionProfilesViewModel : ObservableObject
 {
     private readonly IConnectionProfileStore _profiles;
     private readonly Action<string> _report;
-    public ConnectionProfilesViewModel(IConnectionProfileStore profiles, Action<string> report)
+    /// <summary>Asked for the server's databases and LocalDB instances that the dropdowns offer; without it they offer saved servers only.</summary>
+    private readonly IDatabaseService? _database;
+    public ConnectionProfilesViewModel(IConnectionProfileStore profiles, Action<string> report, IDatabaseService? database = null)
     {
-        _profiles = profiles; _report = report;
+        _profiles = profiles; _report = report; _database = database;
     }
     /// <summary>The form now shows a saved connection, or a new one when null.</summary>
     public event Action<ConnectionProfile?>? ConnectionChanged;

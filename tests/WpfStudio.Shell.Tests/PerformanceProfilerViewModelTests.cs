@@ -20,6 +20,29 @@ public sealed class PerformanceProfilerViewModelTests : IDisposable
         new(_profiler, _files, _desktop, new InlineDispatcher(), new WeakReferenceMessenger(), Options.Create(new StudioPaths { DataDirectory = _data }));
 
     [Fact]
+    public async Task TheProviderChecklistEditsTheTypedTextAndFollowsIt()
+    {
+        await using var model = Model();
+        var http = model.ProviderChoices.Single(row => row.Name == "System.Net.Http");
+        var logging = model.ProviderChoices.Single(row => row.Name == "Microsoft-Extensions-Logging");
+        Assert.All(model.ProviderChoices, row => Assert.False(row.IsChecked));
+
+        model.ExtraProviders = "MyCompany-Orders:0xF:5";
+        logging.IsChecked = true;
+        Assert.Equal("MyCompany-Orders:0xF:5, Microsoft-Extensions-Logging:0x4:4", model.ExtraProviders);
+        logging.Level = 2;
+        Assert.Equal("MyCompany-Orders:0xF:5, Microsoft-Extensions-Logging:0x4:2", model.ExtraProviders);
+
+        model.ExtraProviders = "system.net.http:0x1:3 MyCompany-Orders";
+        Assert.True(http.IsChecked); Assert.Equal(3, http.Level);
+        Assert.False(logging.IsChecked); Assert.Equal(4, logging.Level);
+        http.Level = 5;
+        Assert.Equal("system.net.http:0x1:5, MyCompany-Orders", model.ExtraProviders);
+        http.IsChecked = false;
+        Assert.Equal("MyCompany-Orders", model.ExtraProviders);
+    }
+
+    [Fact]
     public async Task OpeningATraceShowsItsOverviewAndItsTimeline()
     {
         await using var model = Model();

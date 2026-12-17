@@ -60,7 +60,9 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasError))] public partial string Error { get; set; } = "";
     [ObservableProperty] public partial string Output { get; set; } = "Git actions run only when you request them. Credentials use your existing Git configuration.\n";
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CommitCommand))] public partial string CommitMessage { get; set; } = "";
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CreateBranchCommand))] public partial string NewBranchName { get; set; } = "";
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CreateBranchCommand)), NotifyPropertyChangedFor(nameof(NewBranchProblem))] public partial string NewBranchName { get; set; } = "";
+    /// <summary>What Git would refuse about <see cref="NewBranchName"/>, shown under the box while it is typed; null when it is fine or empty.</summary>
+    public string? NewBranchProblem => GitBranchNames.Problem(NewBranchName.Trim(), Branches);
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SwitchBranchCommand))] public partial string? SelectedBranch { get; set; }
     [ObservableProperty] public partial GitChange? SelectedStaged { get; set; }
     [ObservableProperty] public partial GitChange? SelectedUnstaged { get; set; }
@@ -130,6 +132,7 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
                 Staged.Clear();
                 Unstaged.Clear();
                 Branches.Clear();
+                BranchesChanged();
                 SelectedBranch = null;
                 SelectedStaged = null;
                 SelectedUnstaged = null;
@@ -152,7 +155,7 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
     private bool CanUnstageAll() => CanOperate() && Staged.Count > 0;
     private bool CanCommit() => CanUnstageAll() && !Staged.Any(x => x.IsConflict) && !Unstaged.Any(x => x.IsConflict) && !string.IsNullOrWhiteSpace(CommitMessage);
     private bool CanSwitch() => CanOperate() && !string.IsNullOrWhiteSpace(SelectedBranch) && SelectedBranch != Branch;
-    private bool CanCreateBranch() => CanOperate() && !string.IsNullOrWhiteSpace(NewBranchName);
+    private bool CanCreateBranch() => CanOperate() && !string.IsNullOrWhiteSpace(NewBranchName) && NewBranchProblem is null;
 
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRefresh))]
     private Task RefreshAsync(CancellationToken cancel) => RunAsync("Refresh", RefreshCoreAsync, cancel);
@@ -373,6 +376,7 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
             Replace(Unstaged, snapshot.Changes.Where(x => x.IsUnstaged));
             Replace(Branches, snapshot.Branches);
             SelectedBranch = snapshot.Branches.Contains(Branch) ? Branch : null;
+            BranchesChanged();
             var (preferred, other) = selectedWasStaged ? (Staged, Unstaged) : (Unstaged, Staged);
             var match = selected is null ? null : preferred.FirstOrDefault(x => x.Path == selected.Path);
             var matchIsStaged = selectedWasStaged;
@@ -391,6 +395,13 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
         LoadSelectedDiff().Forget();
         CommitHistory.ApplyRefresh(snapshot.History, historyLimit, rootChanged);
         EnsureSelection();
+    }
+
+    /// <summary>A name that was free may now be taken, or the other way round.</summary>
+    private void BranchesChanged()
+    {
+        OnPropertyChanged(nameof(NewBranchProblem));
+        CreateBranchCommand.NotifyCanExecuteChanged();
     }
 
     private void Quietly(Action action)
