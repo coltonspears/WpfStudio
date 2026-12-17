@@ -350,12 +350,18 @@ public sealed class ViewSnapshotIndexTests
     {
         string root = Path.Combine(Path.GetTempPath(), "Shop");
         string project = Path.Combine(root, "src", "Shop.App");
-        Assert.Equal(Path.Combine(project, "Snapshots"), SnapshotFolders.Resolve(SnapshotLocation.ProjectFolder, project, "Shop.App", root, "data", null));
-        Assert.Equal(Path.Combine(root, "Snapshots", "Shop.App"), SnapshotFolders.Resolve(SnapshotLocation.SolutionFolder, project, "Shop.App", root, "data", null));
-        string data = SnapshotFolders.Resolve(SnapshotLocation.DataFolder, project, "Shop.App", root, Path.Combine(root, "data"), Path.Combine(root, "Shop.sln"));
-        Assert.StartsWith(Path.Combine(root, "data", "view-snapshots"), data);
-        Assert.EndsWith("Shop.App", data);
-        Assert.Equal(data, SnapshotFolders.Resolve(SnapshotLocation.DataFolder, project, "Shop.App", root, Path.Combine(root, "data"), Path.Combine(root, "Shop.sln")));
+        string tests = Path.Combine(root, "tests", "Shop.App");
+        string data = Path.Combine(root, "data");
+        Assert.Equal(Path.Combine(project, "Snapshots"), SnapshotFolders.Resolve(SnapshotLocation.ProjectFolder, project, root, data, null));
+        Assert.Equal(Path.Combine(root, "Snapshots", "src", "Shop.App"), SnapshotFolders.Resolve(SnapshotLocation.SolutionFolder, project, root, data, null));
+        Assert.Equal(Path.Combine(root, "Snapshots", "tests", "Shop.App"), SnapshotFolders.Resolve(SnapshotLocation.SolutionFolder, tests, root, data, null));
+        Assert.Equal(Path.Combine(root, "Snapshots", "Shop"), SnapshotFolders.Resolve(SnapshotLocation.SolutionFolder, root, root, data, null));
+        Assert.Equal(Path.Combine(root, "Snapshots", "Elsewhere"), SnapshotFolders.Resolve(SnapshotLocation.SolutionFolder, Path.Combine(Path.GetTempPath(), "Elsewhere"), root, data, null));
+        string kept = SnapshotFolders.Resolve(SnapshotLocation.DataFolder, project, root, data, Path.Combine(root, "Shop.sln"));
+        Assert.StartsWith(Path.Combine(data, "view-snapshots") + Path.DirectorySeparatorChar, kept);
+        Assert.EndsWith(Path.Combine("src", "Shop.App"), kept);
+        Assert.Equal(kept, SnapshotFolders.Resolve(SnapshotLocation.DataFolder, project, root, data, Path.Combine(root, "Shop.sln")));
+        Assert.NotEqual(kept, SnapshotFolders.Resolve(SnapshotLocation.DataFolder, project, root, data, Path.Combine(root, "Other.sln")));
     }
 
     [Fact]
