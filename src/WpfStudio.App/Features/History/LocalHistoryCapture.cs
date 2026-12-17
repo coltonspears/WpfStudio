@@ -45,6 +45,7 @@ public sealed class LocalHistoryCapture : IDisposable
         _historyRoot = historyRoot; _reportFailure = reportFailure; _lifetime = lifetime;
         _documents.CollectionChanged += DocumentsChanged;
         _store.Reloading += Reloading;
+        _store.Overwriting += Overwriting;
         _edits.Applying += Applying;
         _externalChanges.Changes.CollectionChanged += ExternalChangesChanged;
         messenger.Register<LocalHistoryCapture, DocumentSavedMessage>(this, static (capture, message) => capture.Saved(message.Document));
@@ -151,6 +152,13 @@ public sealed class LocalHistoryCapture : IDisposable
         recorder.Record(document.Path, diskText, LocalHistoryReason.Reloaded, encoding: document.Encoding);
     }
 
+    /// <summary>
+    /// The user chose to overwrite outside changes. The disk text is kept as read by the save itself, so it is kept even when
+    /// the change banner has not seen that version yet; the same text seen by the banner too is kept once.
+    /// </summary>
+    private void Overwriting(DocumentState document, string diskText, System.Text.Encoding encoding) =>
+        Recorder?.Record(document.Path, diskText, LocalHistoryReason.ChangedOnDisk, encoding: encoding);
+
     private void Applying(IReadOnlyList<FileChange> changes)
     {
         if (Recorder is not { } recorder) return;
@@ -190,6 +198,7 @@ public sealed class LocalHistoryCapture : IDisposable
         _disposed = true;
         _documents.CollectionChanged -= DocumentsChanged;
         _store.Reloading -= Reloading;
+        _store.Overwriting -= Overwriting;
         _edits.Applying -= Applying;
         _externalChanges.Changes.CollectionChanged -= ExternalChangesChanged;
         foreach (var change in _keptDiskVersions.Keys) change.PropertyChanged -= ExternalChangeUpdated;

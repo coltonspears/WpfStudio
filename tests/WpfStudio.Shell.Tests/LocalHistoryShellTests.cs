@@ -143,6 +143,26 @@ public sealed class LocalHistoryShellTests
     }
 
     [Fact]
+    public async Task OverwritingOutsideChangesKeepsThemFirst()
+    {
+        await using var test = new ShellTestContext();
+        var path = await OpenWorkspaceFileAsync(test, "Shared.cs", "mine\n");
+        var state = test.Shell.ActiveDocument!.State;
+        // Another program writes, and the user overwrites it before the change banner has read the file.
+        await File.WriteAllTextAsync(path, "written by another program\n");
+        state.Content = "mine, edited\n";
+        await test.Store.SaveAsync(state, overwriteExternal: true);
+        await test.Shell.History.ShowFileAsync(path);
+
+        var store = new LocalHistoryStore(Path.Combine(test.Root, "state", "history"), test.Shell.Workspace!.Path);
+        // The change banner may also have kept it, if the file watcher was quicker than the save.
+        var outside = (await store.EntriesForAsync(path)).Where(entry => entry.Reason == LocalHistoryReason.ChangedOnDisk).ToArray();
+        Assert.NotEmpty(outside);
+        foreach (var entry in outside) Assert.Equal("written by another program\n", await store.ReadTextAsync(entry));
+        Assert.Equal("mine, edited\n", await File.ReadAllTextAsync(path));
+    }
+
+    [Fact]
     public async Task DiscardingAFileThatWasNeverSavedKeepsItsText()
     {
         await using var test = new ShellTestContext();

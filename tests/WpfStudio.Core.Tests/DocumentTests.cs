@@ -83,6 +83,34 @@ public class DocumentTests
     }
 
     [Fact]
+    public async Task ASaveThatOverwritesOutsideChangesShowsThemFirst()
+    {
+        var directory = DirectoryPath();
+        var path = Path.Combine(directory, "View.cs");
+        await File.WriteAllTextAsync(path, "one");
+        var store = new DocumentStore(directory);
+        var document = await store.OpenAsync(path);
+        var overwritten = new List<(string Text, string OnDiskThen, int Mark)>();
+        store.Overwriting += (state, text, encoding) => overwritten.Add((text, File.ReadAllText(path), encoding.GetPreamble().Length));
+
+        // Not raised for an ordinary save.
+        document.Content = "two";
+        await store.SaveAsync(document);
+        Assert.Empty(overwritten);
+        // Another program writes, and the save is told to overwrite before anything noticed the change.
+        await File.WriteAllTextAsync(path, "written by another program", new UTF8Encoding(true));
+        document.Content = "three";
+        await store.SaveAsync(document, overwriteExternal: true);
+
+        Assert.Equal([("written by another program", "written by another program", 3)], overwritten);
+        Assert.Equal("three", await File.ReadAllTextAsync(path));
+        // Saved again over a file that matches: nothing to keep.
+        document.Content = "four";
+        await store.SaveAsync(document, overwriteExternal: true);
+        Assert.Single(overwritten);
+    }
+
+    [Fact]
     public async Task AFileAnotherProgramHasOpenForWritingCanStillBeOpenedCheckedAndReloaded()
     {
         var directory = DirectoryPath();
