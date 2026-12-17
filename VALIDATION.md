@@ -35,6 +35,16 @@ Not checked: the trigger, the condition and the token's right to push, which onl
 
 Not validated: NUnit and MSTest are covered by hand-written results files and by the names of their attributes, not by real projects; the filter for NUnit fixtures with arguments was only checked for its syntax. Projects for several frameworks are covered by how their tests are found and by a unit test of how their results are merged, not by a run. Tests on .NET Framework and legacy projects were not tried.
 
+## API client tests, runner, OAuth 2.0, imports and Copy as (2026-12-17)
+
+Checked in a Linux container with the .NET SDK 10.0.405 and `EnableWindowsTargeting`; WPF did not run, so no window of this feature has been seen.
+
+- `WpfStudio.App` and `WpfStudio.Shell.Tests` build with 0 warnings and 0 errors. The new Shell tests (tests and captures with results beside each row and the captured token in the environment, Copy as in every language with and without credentials, a curl command from the clipboard, a two-iteration run that hands a captured token on and saves JUnit XML, and OAuth, GraphQL and header suggestions kept across a restart) were compiled, not run.
+- 98 new tests in `WpfStudio.Api.Tests` pass: JSON paths, each test operator and capture source, regular expressions that time out, the JSON tree's limits, GraphQL bodies, the runner (order, iterations, stop on failure, cancelling, captures handed on, JSON and JUnit output), OAuth 2.0 against a loopback server (client credentials, password, authorization code with PKCE, a wrong `state`, a browser that cannot open, a sign-in that times out, refresh), curl in bash, cmd and PowerShell quoting, `.http` import and export, Postman test scripts and v2.1 export, the six Copy as languages, header suggestions, the variable preview, and that OAuth secrets, tokens and captured secrets are protected on disk and absent from every export. The 31 existing import, security, request and store tests still pass.
+- Read, not run: every binding path, command, converter and resource key in `ApiClientPane.xaml`, `ApiRequestSections.xaml`, `ApiRunnerView.xaml` and the OAuth part of `ApiStyles.xaml` was checked against the view models and the theme.
+
+Not validated: any of the new UI on screen, including the editable header combo boxes, the Find button on the response and the image preview; real OAuth providers (Entra ID, Auth0, Google) and a real browser sign-in; curl commands copied from real browsers beyond the cases in the tests; files written by VS Code REST Client or Visual Studio, and Postman collections exported by Postman itself, other than the samples in the tests; runs of thousands of requests; HAR import, Digest and AWS Signature sign-in, which were not built.
+
 ## Errors in files that are not open (2026-12-16)
 
 Problems now lists the C# compiler errors an edit causes in closed files, in the edited project and in the projects that depend on it. The worker compiles a project again when its text changes, and the projects that depend on it when they can see the change; `DeclarationVisibility` decides that.
