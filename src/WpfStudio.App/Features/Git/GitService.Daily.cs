@@ -66,6 +66,8 @@ public sealed partial class GitService
         var untracked = change.IndexStatus == '?';
         if (discard && (untracked || (change.IndexStatus == ' ' && change.WorkTreeStatus == 'A')))
             throw new InvalidOperationException("This file is not tracked yet. Discard the whole file instead; it goes to the Recycle Bin.");
+        if (discard && await HasConvertedMixedLineEndingsAsync(root, change.Path, cancellationToken))
+            throw new InvalidOperationException("This file mixes Windows and Unix line endings, and Git converts line endings here, so discarding lines would rewrite the endings of the whole file. Discard the whole file instead, or make its line endings consistent first.");
         // An untracked file has no diff until Git knows of it: mark it as to be added, which stages no content.
         if (untracked) await RunAsync(root, ["add", "--intent-to-add", "--", change.Path], cancellationToken);
         try
@@ -90,6 +92,23 @@ public sealed partial class GitService
             // Nothing was staged: the file goes back to being untracked, as it was.
             if (untracked) await RunAsync(root, ["rm", "--cached", "--quiet", "--force", "--", change.Path], CancellationToken.None, allowFailure: true);
         }
+    }
+
+    /// <summary>
+    /// True when the working file has both CRLF and lone LF line endings and Git converts line endings for it (core.autocrlf, or a
+    /// text or eol attribute). <c>git apply</c> then writes the whole file back through that conversion, changing lines not picked.
+    /// </summary>
+    private async Task<bool> HasConvertedMixedLineEndingsAsync(string root, string path, CancellationToken cancellationToken)
+    {
+        // Each entry reads "i/<index> w/<working> attr/<attributes>\t<path>".
+        var entry = (await RunAsync(root, ["ls-files", "--eol", "-z", "--", path], cancellationToken, readOnly: true)).Output.Split('\0')[0];
+        var fields = entry.Split('\t', 2)[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (!fields.Contains("w/mixed", StringComparer.Ordinal)) return false;
+        var attributes = fields.FirstOrDefault(field => field.StartsWith("attr/", StringComparison.Ordinal))?["attr/".Length..] ?? "";
+        if (attributes.Contains("-text", StringComparison.Ordinal)) return false;
+        if (attributes.Contains("text", StringComparison.Ordinal) || attributes.Contains("eol", StringComparison.Ordinal)) return true;
+        var autocrlf = (await RunAsync(root, ["config", "--get", "core.autocrlf"], cancellationToken, readOnly: true, allowFailure: true)).Output.Trim();
+        return autocrlf.Equals("true", StringComparison.OrdinalIgnoreCase) || autocrlf.Equals("input", StringComparison.OrdinalIgnoreCase);
     }
 
     // ------------------------------------------------------------------ Commit options

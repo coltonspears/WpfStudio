@@ -375,4 +375,24 @@ public sealed partial class GitDailyWorkTests
         Assert.Equal("Z\nb\nc\nd\ne\nf\ng\nh\ni\nj\n", await File.ReadAllTextAsync(f.File("file.cs")));
         Assert.Equal(committed, await f.RunAsync("show", ":file.cs"));
     }
+
+    [Fact]
+    public async Task LineDiscardIsRefusedForMixedLineEndingsThatGitWouldConvert()
+    {
+        using var f = await Fixture.CreateAsync();
+        await f.RunAsync("config", "core.autocrlf", "true");
+        await File.WriteAllTextAsync(f.File("w.cs"), "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\n");
+        await f.RunAsync("add", "w.cs");
+        await f.RunAsync("commit", "-q", "-m", "init");
+        // Windows line endings, except line 6; lines 2 and 10 changed.
+        const string working = "one\r\nTWO\r\nthree\r\nfour\r\nfive\r\nsix\nseven\r\neight\r\nnine\r\nTEN\r\n";
+        await File.WriteAllTextAsync(f.File("w.cs"), working);
+        var change = (await f.Service.LoadAsync(f.Root)).Changes.Single();
+        var problem = await Assert.ThrowsAsync<InvalidOperationException>(() => f.Service.ApplyLinesAsync(f.Root, change, PatchSelection.Of([10], [10]), staged: false, discard: true));
+        Assert.Contains("line endings", problem.Message);
+        Assert.Equal(working, await File.ReadAllTextAsync(f.File("w.cs")));
+        // Staging lines reads the file and writes only the index, so it stays allowed.
+        await f.Service.ApplyLinesAsync(f.Root, change, PatchSelection.Of([10], [10]), staged: false, discard: false);
+        Assert.Equal(working, await File.ReadAllTextAsync(f.File("w.cs")));
+    }
 }
