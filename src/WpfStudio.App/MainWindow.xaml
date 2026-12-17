@@ -231,6 +231,9 @@
       <ContentControl.ContentTemplate><DataTemplate><shell:AboutOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
 
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" xmlns:apiload="clr-namespace:WpfStudio.App.Features.ApiLoad" DataContext="{Binding ApiLoad}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><apiload:ApiLoadOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
     <!-- ============================================================ Settings -->
     <Grid Grid.RowSpan="4" Panel.ZIndex="60" Background="{DynamicResource OverlayBrush}" Visibility="{Binding IsSettingsOpen, Converter={StaticResource BooleanToVisibility}}">
       <Grid.InputBindings>
