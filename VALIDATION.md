@@ -478,7 +478,7 @@ Checked in a Linux container with .NET SDK 10.0.405 and git 2.43.0, building wit
 | `tests/WpfStudio.Core.Tests` build | 0 warnings, 0 errors |
 | `tests/WpfStudio.Shell.Tests` build | 0 warnings, 0 errors (compiled only; this project cannot run on Linux) |
 | `GitParityTests` in Core (patch building, discard plans, ref names, stash and ref parsing, workflow commands, each against real repositories) | 47 passed |
-| `GitDailyWorkTests` in Shell (12 service, 12 view-model and 20 safety cases against real repositories) | 44 passed in a scratch net10.0 project that compiles the App's Git sources and these test files unchanged, since the Shell project itself cannot run here |
+| `GitDailyWorkTests` in Shell (12 service, 12 view-model and 20 safety cases against real repositories) | 44 passed, together with copies of three `GitIntegrationTests` (notification and untracked-file tests), in a scratch net10.0 project that compiles the App's Git sources and these test files unchanged, since the Shell project itself cannot run here |
 
 The tests found one fault: deleting a branch never listed the commits only that branch had, because `--exclude` before `--branches` takes a name relative to `refs/heads/`. They also showed that the new refusal type for local changes would have broken two existing tests that expect exactly `InvalidOperationException` saying "Commit or stash"; the refusal stays that type and wording, marked so Stash and retry can recognise it.
 
@@ -493,7 +493,7 @@ After review, a failing test came first for each of these faults, and every one 
 - A line discard in a file with mixed line endings, under `core.autocrlf`, rewrote the endings of the whole file.
 - A branch delete said nothing is lost when only a stale remote-tracking branch held its commits.
 
-The pane now refreshes after a failed action too. Stash with untracked files was tested and keeps ignored files, and applying a stash never writes over an untracked file.
+The pane now refreshes after a failed action too; editors reload then only when the action had already changed files (a stash, or files moved to the Recycle Bin). Outside hard reset, WpfStudio checks only for ignored files, since Git itself refuses, with its own message, to write over untracked ones. Stash with untracked files was tested and keeps ignored files, and applying a stash never writes over an untracked file.
 
 Checked by reading only: every new binding path, command, resource key, converter and glyph in `GitPane.xaml` and the new `GitStashesView`, `GitBranchesView`, `GitCompareView`, `GitCommitOptions`, `GitLineActions` and `GitRefForm` controls; the diff view's line selection (`DiffView.Selection.cs`); the Recycle Bin call (`GitRecycleBin.cs`, Windows only).
 
