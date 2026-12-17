@@ -3,6 +3,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Media3D;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.Input;
 using ICSharpCode.AvalonEdit.Editing;
@@ -83,8 +85,16 @@ internal sealed class GitBlameLineView
     // Focus moving into the card (its buttons) keeps it; focus going anywhere else, including another window, closes it.
     internal void FocusLeft(object? sender, KeyboardFocusChangedEventArgs e)
     {
-        if (_popup.Child is { } card && e.NewFocus is DependencyObject target && (ReferenceEquals(card, target) || card.IsAncestorOf(target))) return;
+        if (_popup.Child is { } card && e.NewFocus is DependencyObject target && IsWithin(card, target)) return;
         CloseCard();
+    }
+
+    // Walks up from what takes focus. A hyperlink or other text element is not a visual, so its logical parent is asked instead.
+    private static bool IsWithin(UIElement card, DependencyObject element)
+    {
+        for (var current = element; current is not null; current = current is Visual or Visual3D ? VisualTreeHelper.GetParent(current) : LogicalTreeHelper.GetParent(current))
+            if (ReferenceEquals(current, card)) return true;
+        return false;
     }
 
     /// <summary>Whether a line's card is shown (or being placed).</summary>
