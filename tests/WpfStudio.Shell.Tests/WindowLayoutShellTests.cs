@@ -214,4 +214,38 @@ public sealed class WindowLayoutShellTests
         Assert.Equal("Very wide", layouts.XamlLayout);
         Assert.Equal("Very wide", layouts.Catalog.Rules.WhenXamlActive);
     });
+
+    [Fact]
+    public Task RenamingTheLayoutARuleShowsKeepsWhatThePersonArrangedInIt() => ShellTestContext.OnUiThreadAsync(async context =>
+    {
+        var shell = context.Shell;
+        var layouts = shell.WindowLayouts;
+        var window = new FakeWindow();
+        layouts.Attach(window);
+        await layouts.SaveAsCommand.ExecuteAsync(null);
+        layouts.Dialog.Name = "Wide";
+        await layouts.Dialog.SaveCommand.ExecuteAsync(null);
+        layouts.DebuggingLayout = "Wide";
+        await UntilAsync(() => layouts.Catalog.Rules.WhileDebugging == "Wide", "the debugging rule to be saved");
+        shell.Debugger.IsActive = true;
+        await UntilAsync(() => layouts.ActiveRuleLayout == "Wide", "the Wide layout");
+
+        // While it shows, the person hides every pane, then renames it.
+        window.Current = WindowLayoutXml.WithToolsHidden(DefaultLayout);
+        var applied = window.Applied;
+        await layouts.ManageCommand.ExecuteAsync(null);
+        var dialog = layouts.Dialog;
+        dialog.Selected = dialog.Items.Single(item => item.Name == "Wide");
+        dialog.NewName = "Very wide";
+        await dialog.RenameCommand.ExecuteAsync(null);
+        Assert.Equal("Very wide", layouts.ActiveRuleLayout);
+        dialog.CloseCommand.Execute(null);
+
+        shell.Debugger.IsActive = false;
+        await UntilAsync(() => layouts.ActiveRuleLayout is null, "the session to end");
+        Assert.Equal(applied + 1, window.Applied);
+        var saved = await new WindowLayoutStore(Path.Combine(shell.DataFolder, "window-layouts")).ReadAsync("Very wide");
+        Assert.NotNull(saved);
+        Assert.Empty(WindowLayoutXml.VisibleTools(saved));
+    });
 }

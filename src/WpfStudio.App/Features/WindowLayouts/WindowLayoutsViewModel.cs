@@ -134,8 +134,10 @@ public sealed partial class WindowLayoutsViewModel : ObservableObject
     }
     public async Task RenameAsync(string name, string newName)
     {
-        Show(await _store.RenameAsync(name, newName));
-        if (WindowLayoutNames.Same(_activeRuleLayout, name)) _activeRuleLayout = _catalog.Find(newName)?.Name;
+        var catalog = await _store.RenameAsync(name, newName);
+        // Before Show looks at the rules again, or the showing layout would seem gone and what the person arranged in it be lost.
+        if (WindowLayoutNames.Same(_activeRuleLayout, name)) _activeRuleLayout = catalog.Find(newName)?.Name;
+        Show(catalog);
     }
     public async Task DeleteAsync(string name) => Show(await _store.DeleteAsync(name));
     public async Task MoveAsync(string name, int position) => Show(await _store.MoveAsync(name, position));
