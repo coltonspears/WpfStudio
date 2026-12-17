@@ -140,6 +140,7 @@ public sealed partial class InspectionViewModel(IUiDispatcher dispatcher) : Obse
             var tree = await session.SnapshotAsync(cancellationToken: _poll?.Token ?? default);
             if (generation != _generation || _disposed || IsPaused) return;
             _revision = tree.Revision;
+            _lastTreeTruncated = tree.Truncated;
             RebuildTree(tree.Nodes);
             UpdateDevToolsSnapshot(tree);
             Traces.Clear(); foreach (var trace in tree.Traces) Traces.Add(trace);

@@ -8,7 +8,7 @@ The server is **off until you turn it on**, listens on this computer only, and a
 
 ![Settings, Agents: the server running, its address and token, what an agent may do, and the setup text for a client](images/mcp/agents-settings.png)
 
-The picture was drawn in a test harness that registers the tracing and workspace tools, hence 22 tools, and before the Build and test level existed. The application registers every tool set below: 55 tools at the default levels, 58 with every level on.
+The picture was drawn in a test harness that registers the tracing and workspace tools, hence 22 tools, and before the Build and test level existed. The application registers every tool set below: 60 tools at the default levels, 63 with every level on.
 
 ## Turn it on and connect a client
 
@@ -33,7 +33,7 @@ Tools are sorted into four levels, and a tool you have not allowed is not offere
 
 | Level | Default | What it covers |
 | --- | --- | --- |
-| **Read** | Always on while the server runs | List processes, read open traces and heap snapshots, see the open solution, search its declarations, read the Problems list, the tests and their results, the language service's answers, your open documents with their unsaved edits, the breakpoints and the debugger's state |
+| **Read** | Always on while the server runs | List processes, read open traces and heap snapshots, see the open solution, search its declarations, read the Problems list, the tests and their results, the language service's answers, your open documents with their unsaved edits, the breakpoints and the debugger's state, a XAML view rendered to a picture, XAML problems, and the elements, properties and binding failures of an app running under Live XAML |
 | **Control the IDE** | On | Start and stop recordings, capture heap snapshots, open, close and export traces, show a file or a trace, rename and format code, cancel a build or test run, set breakpoints and remove the ones the agent set, and continue, step, pause, stop and evaluate in a program being debugged |
 | **Build and test** | Off | Build, rebuild, clean or restore the solution or a project, and run its tests. That runs the solution's build scripts and tests, which is your code |
 | **Start programs** | Off | Launch a program so that its startup is recorded, or build the startup project and start it under the debugger. That runs code as you |
@@ -143,6 +143,34 @@ The debugger is the IDE's own, for .NET 5 and later. What the tools set and step
 | `debug_stop` | Control | End the session, and the program the debugger started. From a process you attached to, the debugger detaches, and the process runs on |
 | `debug_start` | Start programs | Build the startup project and start it under the debugger, as F5 does, and return once it runs or has stopped. It saves first when **Agents may save open documents** is on, and is refused while a document is unsaved otherwise |
 
+### WPF views
+
+These tools let an agent see the view it is changing. All five only read, and none starts, stops or changes your application.
+
+| Tool | Level | What it does |
+| --- | --- | --- |
+| `xaml_preview_render` | Read | Render a `.xaml` file of the open solution as the designer does and attach the picture as a PNG, with the render's errors and warnings, the elements it has and where its design-time data came from. The text is the editor's when the file is open, unsaved edits included. `source` mode (the default) uses the project's last build for its own types; `compiled` mode activates the built view with its code-behind. Optional `width` and `height` (32 to 2,048 pixels; without them the view's `d:DesignWidth` and `d:DesignHeight`, else 960 by 640) and a `scenario` from the project's `wpfstudio.preview.json`. A picture over 3 MB is left out, and the result says to ask for a smaller one |
+| `xaml_diagnostics` | Read | XAML problems from the IDE's analysis, each with file, line, rule, severity and a category: `binding` (a path the DataContext does not have), `resource` (a key that cannot be resolved, duplicates, cycles), `accessibility` (the `WSA` rules), `unused` (namespace aliases), `syntax` (markup and XAML compiler errors) or `other`. For one file it analyses that file now; for a folder, or with no path, it lists what the Problems pane holds for the solution's XAML files. Errors first, filtered and paged |
+| `live_visual_tree` | Read | The element tree of the app running under Live XAML, read fresh, as the pane's **Refresh** does: id, type, `x:Name`, child count, bounds, window and the XAML line the element came from when the build recorded it. Bounded by `depth` (6 by default) and `maxNodes` (150 by default, at most 1,000); `root` drills into an element, `search` finds elements by type or name at any depth, `logical` switches to the logical tree |
+| `live_property` | Read | One element's dependency properties: value, type, where the value comes from (`Local`, `Style`, `Template`, `Inherited`, `Default`, ...) and, for a bound property, the binding's path, status and source type. Properties with their default value are left out unless asked for; bound ones come first. At most 300 |
+| `live_binding_failures` | Read | The bindings that fail in the running app, as the Live XAML pane tracks them: element and its id, property, path, the source type and why it fails, and whether it fails now (`active`), has not been read since it failed (`not_observed`) or was read healthy again (`resolved`, only when asked). Also the latest binding errors of the app's own trace output |
+
+When no app runs under Live XAML the three `live_` tools return a note saying so, and that the user starts one with **Debug > Run with XAML inspection**, rather than an error. While the app is paused in the debugger they return the tree read before it stopped, and `live_property` asks the agent to continue it first.
+
+The agent's renders run in a preview process of their own, so the view in your designer is never replaced by one an agent asked for. The process starts at the first render and stops after five minutes without one. Like the designer, a render loads the project's built assembly into that process, so the constructors of your own controls run there (and in `compiled` mode, the view's code-behind).
+
+The Live XAML tools read what the Live XAML pane holds and refresh it as its **Refresh** button does. An element is read at the pane's own tree revision, so what you have selected in the pane, and a property you are editing there, stay valid; while you are applying a property change, `live_property` asks the agent to try again in a moment.
+
+### Checking a view
+
+A typical round, after an agent changed `CartView.xaml`:
+
+1. `xaml_diagnostics` with `path` set to the file: a binding to `Totl` where the view model has `Total` shows up as a `binding` row at its line, before anything is built.
+2. `xaml_preview_render` on the file: the agent looks at the picture and the warnings, for instance a brush key that resolves to nothing. If the view uses types the agent also changed in C#, it builds first (`build_run`), since the preview uses the last build. With `scenario` it sees the view with the sample data the project declares, such as an empty and a full cart.
+3. If you run the app with **Debug > Run with XAML inspection**, `live_binding_failures` lists what fails at run time with real data, `live_visual_tree` with `search` finds the element by name, and `live_property` shows why it looks as it does: a `Margin` set by a `Style`, a `Visibility` that is `Collapsed` through a binding.
+
+The agent cannot click through your app or change a property in it; it asks you to do what it needs, and reads again.
+
 ### The loop an agent follows
 
 The server's instructions tell a model how these fit together:
@@ -188,7 +216,7 @@ The server lets a program act inside your IDE, so it is built to refuse everythi
 - **No requests from web pages.** A request whose `Host` or `Origin` header does not name this machine gets 403. That closes DNS rebinding, where a web page reaches a local server through a name that resolves to `127.0.0.1`.
 - **A token on every request.** 256 random bits, compared in constant time; a request without it gets 401. Loopback is shared by every program and every user of the machine, and the token is what tells yours apart. It is stored protected for your Windows account (DPAPI) in `mcp.json` in WpfStudio's data folder. **Replace…** makes a new one and cuts off every client that has the old one.
 - **Least privilege.** The four levels above. Building and testing, and starting programs, are off unless you allow them, and a tool that needs them says so instead of failing vaguely.
-- **Files.** Recordings and exports are written to WpfStudio's trace folder and nowhere else; an export takes a file name, not a path. `trace_open` and `memory_capture` read a file you name by full path. The build, problems, tests, code, editor and debugger tools take only paths inside the folder of the open solution, and refuse any other, including a path through a link or junction that leads out of the folder.
+- **Files.** Recordings and exports are written to WpfStudio's trace folder and nowhere else; an export takes a file name, not a path. `trace_open` and `memory_capture` read a file you name by full path. The build, problems, tests, code, editor, debugger and XAML tools take only paths inside the folder of the open solution, and refuse any other, including a path through a link or junction that leads out of the folder.
 - **Nothing is hidden.** Recent activity shows what was called.
 
 What it does not protect against:
