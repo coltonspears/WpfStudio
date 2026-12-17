@@ -1,0 +1,237 @@
+using WpfStudio.Core.Wpf;
+
+namespace WpfStudio.Core.Tests;
+
+/// <summary>Adding, renaming and removing the items of a project file that names its files, with the file's own formatting kept.</summary>
+public sealed class ProjectItemEditTests
+{
+    private static readonly string Root = Path.Combine(Path.GetTempPath(), "WpfStudio-ItemEdits", "Legacy");
+    private static readonly string ProjectPath = Path.Combine(Root, "Legacy.csproj");
+    private static string At(params string[] parts) => Path.Combine([Root, .. parts]);
+
+    private static readonly string Legacy = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+          <PropertyGroup>
+            <ProjectGuid>{11111111-2222-3333-4444-555555555555}</ProjectGuid>
+            <RootNamespace>Legacy</RootNamespace>
+          </PropertyGroup>
+          <ItemGroup>
+            <Reference Include="System" />
+          </ItemGroup>
+          <ItemGroup>
+            <Compile Include="App.xaml.cs">
+              <DependentUpon>App.xaml</DependentUpon>
+              <SubType>Code</SubType>
+            </Compile>
+            <Compile Include="Models\Customer.cs" />
+            <Compile Include="Views\CustomerView.xaml.cs">
+              <DependentUpon>CustomerView.xaml</DependentUpon>
+            </Compile>
+          </ItemGroup>
+          <ItemGroup>
+            <Page Include="Views\CustomerView.xaml">
+              <SubType>Designer</SubType>
+              <Generator>MSBuild:Compile</Generator>
+            </Page>
+          </ItemGroup>
+          <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+        </Project>
+        """.ReplaceLineEndings("\n");
+
+    private static ProjectFileEditor Editor(string? text = null) => new(ProjectPath, text ?? Legacy);
+    // The repository checks out with the system's line endings, so literal blocks are compared with \n whatever they were checked out as.
+    private static string Lf(string text) => text.ReplaceLineEndings("\n");
+
+    [Fact]
+    public void ANewClassIsListedBesideTheOtherCompileItemsAtTheirIndentation()
+    {
+        var change = Editor().AddItems([At("Models", "Order.cs")], everyFile: true)!;
+
+        Assert.Equal(Legacy, change.Before);
+        Assert.Equal(Legacy.Replace(Lf("""
+                </Compile>
+              </ItemGroup>
+              <ItemGroup>
+                <Page
+            """), Lf("""
+                </Compile>
+                <Compile Include="Models\Order.cs" />
+              </ItemGroup>
+              <ItemGroup>
+                <Page
+            """)), change.After);
+        Assert.Equal("List Order.cs in the project", change.Summary);
+        Assert.StartsWith("<?xml version=\"1.0\" encoding=\"utf-8\"?>", change.After);
+    }
+
+    [Fact]
+    public void AViewAndItsCodeBehindAreListedAsVisualStudioListsThem()
+    {
+        var change = Editor().AddItems([At("Views", "OrderView.xaml"), At("Views", "OrderView.xaml.cs")], everyFile: true)!;
+
+        Assert.Contains(Lf("""
+                <Page Include="Views\OrderView.xaml">
+                  <SubType>Designer</SubType>
+                  <Generator>MSBuild:Compile</Generator>
+                </Page>
+              </ItemGroup>
+            """), change.After);
+        Assert.Contains(Lf("""
+                <Compile Include="Views\OrderView.xaml.cs">
+                  <DependentUpon>OrderView.xaml</DependentUpon>
+                  <SubType>Code</SubType>
+                </Compile>
+              </ItemGroup>
+            """), change.After);
+        Assert.Equal("List 2 files in the project", change.Summary);
+    }
+
+    [Fact]
+    public void AFileOfAKindTheProjectDoesNotListYetGetsItsOwnItemGroupAfterTheLastOne()
+    {
+        var change = Editor().AddItems([At("notes.txt"), At("Assets", "logo.png")], everyFile: true)!;
+
+        Assert.Contains(Lf("""
+                </Page>
+              </ItemGroup>
+              <ItemGroup>
+                <None Include="notes.txt" />
+              </ItemGroup>
+              <ItemGroup>
+                <Resource Include="Assets\logo.png" />
+              </ItemGroup>
+              <Import Project
+            """), change.After);
+    }
+
+    [Fact]
+    public void AFileThatIsListedAlreadyIsNotListedTwice()
+    {
+        Assert.Null(Editor().AddItems([At("Models", "Customer.cs")], everyFile: true));
+        Assert.Null(Editor().AddItems([At("models", "CUSTOMER.cs")], everyFile: true));
+    }
+
+    [Fact]
+    public void AnSdkProjectListsOnlyWhatItsTurnedOffGlobsWouldMiss()
+    {
+        const string sdk = "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup>\n    <TargetFramework>net10.0-windows</TargetFramework>\n  </PropertyGroup>\n</Project>\n";
+        string[] files = [At("Order.cs"), At("OrderView.xaml"), At("notes.txt")];
+        Assert.Null(new ProjectFileEditor(ProjectPath, sdk).AddItems(files, everyFile: false, new("Legacy", false, false, false, true, true, true)));
+        Assert.Null(new ProjectFileEditor(ProjectPath, sdk).AddItems(files, everyFile: false));
+
+        var change = new ProjectFileEditor(ProjectPath, sdk).AddItems(files, everyFile: false, new("Legacy", false, false, false, DefaultCompileItems: false, DefaultPageItems: true, true))!;
+        Assert.Equal("<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup>\n    <TargetFramework>net10.0-windows</TargetFramework>\n  </PropertyGroup>\n  <ItemGroup>\n    <Compile Include=\"Order.cs\" />\n  </ItemGroup>\n</Project>\n", change.After);
+    }
+
+    [Fact]
+    public void WindowsLineEndingsSurviveAnEdit()
+    {
+        var windows = Legacy.ReplaceLineEndings("\r\n");
+        var change = Editor(windows).AddItems([At("Models", "Order.cs")], everyFile: true)!;
+        Assert.DoesNotContain("\n", change.After.Replace("\r\n", ""));
+        Assert.Contains("    <Compile Include=\"Models\\Order.cs\" />\r\n  </ItemGroup>", change.After);
+    }
+
+    [Fact]
+    public void RenamingAViewRenamesItsItemAndWhatDependsOnIt()
+    {
+        var editor = Editor();
+        editor.RenameItems(At("Views", "CustomerView.xaml"), At("Views", "ClientView.xaml"));
+        var change = editor.RenameItems(At("Views", "CustomerView.xaml.cs"), At("Views", "ClientView.xaml.cs"))!;
+
+        Assert.Equal(Legacy.Replace("Views\\CustomerView.xaml.cs", "Views\\ClientView.xaml.cs").Replace("<DependentUpon>CustomerView.xaml<", "<DependentUpon>ClientView.xaml<")
+            .Replace("<Page Include=\"Views\\CustomerView.xaml\">", "<Page Include=\"Views\\ClientView.xaml\">"), change.After);
+        Assert.Empty(editor.Notes);
+    }
+
+    [Fact]
+    public void MovingAFileKeepsWhatDependsOnItByNameAlone()
+    {
+        var change = Editor().RenameItems(At("Models", "Customer.cs"), At("Domain", "People", "Customer.cs"))!;
+        Assert.Equal(Legacy.Replace("Models\\Customer.cs", "Domain\\People\\Customer.cs"), change.After);
+        Assert.Equal("Rename Customer.cs to Customer.cs in the project", change.Summary);
+    }
+
+    [Fact]
+    public void RenamingAFolderRenamesEveryItemInIt()
+    {
+        var change = Editor().RenameItems(At("Views"), At("Screens"))!;
+        Assert.Equal(Legacy.Replace("Views\\", "Screens\\"), change.After);
+        Assert.Null(Editor().RenameItems(At("Nowhere"), At("Somewhere")));
+    }
+
+    [Fact]
+    public void RemovingAFileRemovesItsItemAndTheLineItStoodOn()
+    {
+        var change = Editor().RemoveItems([At("Models", "Customer.cs")])!;
+        Assert.Equal(Legacy.Replace("    <Compile Include=\"Models\\Customer.cs\" />\n", ""), change.After);
+        Assert.Equal("Remove Customer.cs from the project", change.Summary);
+    }
+
+    [Fact]
+    public void RemovingAFolderRemovesItsItemsAndAnItemGroupLeftEmpty()
+    {
+        var change = Editor().RemoveItems([At("Views")])!;
+        Assert.DoesNotContain("CustomerView", change.After);
+        Assert.DoesNotContain("<Page", change.After);
+        // The group that only held the page is gone with it; the others stand as they were.
+        Assert.Equal(2, change.After.Split("<ItemGroup>").Length - 1);
+        Assert.Contains("    <Compile Include=\"Models\\Customer.cs\" />\n  </ItemGroup>\n  <Import", change.After);
+    }
+
+    [Fact]
+    public void ExplicitItemsOfAnSdkProjectFollowARenameAndPatternsAreReported()
+    {
+        const string sdk = """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <ItemGroup>
+                <Compile Remove="Legacy\Old.cs;Legacy\Older.cs" />
+                <None Include="Legacy\Old.cs" Link="Archive\Old.cs" />
+                <Compile Include="$(Shared)\Old.cs" />
+                <Compile Remove="Generated\**\*.cs" />
+              </ItemGroup>
+            </Project>
+            """;
+        var editor = new ProjectFileEditor(ProjectPath, sdk);
+        var change = editor.RenameItems(At("Legacy", "Old.cs"), At("Legacy", "Ancient.cs"))!;
+
+        Assert.Contains("<Compile Remove=\"Legacy\\Ancient.cs;Legacy\\Older.cs\" />", change.After);
+        Assert.Contains("<None Include=\"Legacy\\Ancient.cs\" Link=\"Archive\\Old.cs\" />", change.After);
+        Assert.Contains("<Compile Include=\"$(Shared)\\Old.cs\" />", change.After);
+        Assert.Contains("<Compile Remove=\"Generated\\**\\*.cs\" />", change.After);
+        var note = Assert.Single(editor.Notes);
+        Assert.Contains("$(Shared)\\Old.cs", note);
+        Assert.Contains("may still name Old.cs", note);
+
+        var removal = new ProjectFileEditor(ProjectPath, sdk).RemoveItems([At("Legacy", "Old.cs")])!;
+        Assert.Contains("<Compile Remove=\"Legacy\\Older.cs\" />", removal.After);
+        Assert.DoesNotContain("<None Include", removal.After);
+    }
+
+    [Fact]
+    public void AProjectReferenceIsWrittenWithItsNameAndGuid()
+    {
+        var library = Path.Combine(Path.GetDirectoryName(Root)!, "Library", "Library.csproj");
+        var editor = Editor();
+        Assert.Equal("{11111111-2222-3333-4444-555555555555}", editor.DeclaredProjectGuid);
+        var change = editor.AddProjectReference(library, "{AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE}")!;
+
+        Assert.Contains(Lf("""
+                </Page>
+              </ItemGroup>
+              <ItemGroup>
+                <ProjectReference Include="..\Library\Library.csproj">
+                  <Project>{AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE}</Project>
+                  <Name>Library</Name>
+                </ProjectReference>
+              </ItemGroup>
+              <Import
+            """), change.After);
+        Assert.Equal([library], editor.ProjectReferences());
+        Assert.Null(editor.AddProjectReference(library));
+
+        var removed = new ProjectFileEditor(ProjectPath, change.After).RemoveItems([library])!;
+        Assert.Equal(Legacy, removed.After);
+    }
+}
