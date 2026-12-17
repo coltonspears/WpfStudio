@@ -254,6 +254,9 @@
           <MenuItem Header="Choose projects to load…" Command="{Binding ChooseProjectsToLoadCommand}" />
           <MenuItem Header="Load all projects" Command="{Binding LoadAllProjectsCommand}" />
           <Separator />
+          <MenuItem Header="Build with timing report" c:Ui.Icon="Gauge" Command="{Binding BuildWithTimingReportCommand}" ToolTip="Builds what Build solution builds, then shows which projects, targets and tasks took the time" />
+          <MenuItem Header="Rebuild with timing report" Command="{Binding RebuildWithTimingReportCommand}" ToolTip="Rebuilds what Rebuild solution rebuilds, then shows which projects, targets and tasks took the time" />
+          <Separator />
           <MenuItem Header="Run all tests" c:Ui.Icon="Flask" Command="{Binding TestCommand}" />
           <MenuItem Header="Run test at caret" Command="{Binding RunTestAtCaretCommand}" InputGestureText="Ctrl+Shift+T" />
           <MenuItem Header="Debug test at caret" c:Ui.Icon="Bug" Command="{Binding DebugTestAtCaretCommand}" />
