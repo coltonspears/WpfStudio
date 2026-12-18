@@ -253,6 +253,37 @@ internal static class ApiWsdlTestDocuments
         </definitions>
         """;
 
+    /// <summary>
+    /// An element and its type share a name, as WCF writes them, and a node refers to itself by element: the type must
+    /// expand, and the node must stop at its second appearance.
+    /// </summary>
+    public const string Tree = """
+        <definitions name="Tree" targetNamespace="urn:example:tree" xmlns="http://schemas.xmlsoap.org/wsdl/"
+            xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:tree="urn:example:tree">
+          <types>
+            <xs:schema targetNamespace="urn:example:tree" elementFormDefault="qualified">
+              <xs:element name="Save" type="tree:Save"/>
+              <xs:complexType name="Save"><xs:sequence><xs:element ref="tree:Node"/></xs:sequence></xs:complexType>
+              <xs:element name="Node">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="label" type="xs:string"/>
+                    <xs:element ref="tree:Node" minOccurs="0" maxOccurs="unbounded"/>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+            </xs:schema>
+          </types>
+          <message name="SaveIn"><part name="parameters" element="tree:Save"/></message>
+          <portType name="TreePort"><operation name="Save"><input message="tree:SaveIn"/></operation></portType>
+          <binding name="TreeBinding" type="tree:TreePort">
+            <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+            <operation name="Save"><soap:operation soapAction="urn:example:tree#Save"/><input><soap:body use="literal"/></input></operation>
+          </binding>
+          <service name="Tree"><port name="TreePort" binding="tree:TreeBinding"><soap:address location="http://tree.example.com/soap"/></port></service>
+        </definitions>
+        """;
+
     /// <summary>A folder with a space in its name holding the orders WSDL and its two schemas; deleted on dispose.</summary>
     public sealed class OrdersFolder : IDisposable
     {

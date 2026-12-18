@@ -132,6 +132,20 @@ public sealed class ApiWsdlImportTests
     }
 
     [Fact]
+    public void AnElementThatContainsItselfStopsAtItsSecondAppearanceAndAnElementNamedLikeItsTypeExpands()
+    {
+        XNamespace tree = "urn:example:tree";
+        var body = Assert.Single(ApiImporter.Import(ApiWsdlTestDocuments.Tree, "tree.wsdl").Collection!.AllRequests()).Request.Body;
+        var node = XDocument.Parse(body).Root!.Element(Soap11 + "Body")!.Element(tree + "Save")!.Element(tree + "Node")!;
+
+        Assert.Equal("string", node.Element(tree + "label")!.Value);
+        Assert.Equal("optional, repeats", node.Nodes().OfType<XComment>().Single().Value.Trim());
+        var inner = node.Element(tree + "Node")!;
+        Assert.False(inner.HasElements);
+        Assert.Equal("Node contains itself: not expanded again", inner.Nodes().OfType<XComment>().Single().Value.Trim());
+    }
+
+    [Fact]
     public void DeepNestingStopsAtTheDepthCapWithAComment()
     {
         using var folder = new ApiWsdlTestDocuments.OrdersFolder();

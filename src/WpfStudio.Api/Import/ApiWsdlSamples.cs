@@ -13,7 +13,9 @@ internal sealed class ApiWsdlSamples(ApiWsdlSchemas schemas, ApiWsdlLimits limit
     private static readonly XNamespace Xsd = ApiWsdlLoader.SchemaNamespace;
     /// <summary>WCF's own simple types, whose patterns a plain "string" would not match.</summary>
     private static readonly XNamespace Serialization = "http://schemas.microsoft.com/2003/10/Serialization/";
+    // Types and global elements being expanded, kept apart: WCF gives an element and its type the same name.
     private readonly List<XName> _expanding = [];
+    private readonly List<XName> _expandingElements = [];
     private int _elements;
     private bool _cut;
 
@@ -21,12 +23,12 @@ internal sealed class ApiWsdlSamples(ApiWsdlSchemas schemas, ApiWsdlLimits limit
     public SortedSet<string> Missing { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Starts the count of elements for a new body.</summary>
-    public void Begin() { _elements = 0; _cut = false; _expanding.Clear(); }
+    public void Begin() { _elements = 0; _cut = false; _expanding.Clear(); _expandingElements.Clear(); }
 
     /// <summary>The global element with sample content, as a document/literal part names it.</summary>
     public XElement GlobalElement(XName name)
     {
-        if (schemas.Elements.TryGetValue(name, out var declaration)) return Element(name, declaration.Node, declaration.Scope, 0);
+        if (schemas.Elements.TryGetValue(name, out var declaration)) return Global(name, declaration, 0);
         Missing.Add(Describe(name));
         return new XElement(name, Comment($"{name.LocalName} is in no schema that was read"));
     }
@@ -38,6 +40,15 @@ internal sealed class ApiWsdlSamples(ApiWsdlSchemas schemas, ApiWsdlLimits limit
         _elements++;
         Fill(element, type, 1);
         return element;
+    }
+
+    /// <summary>A global element, unless it is already being expanded: an element that refers to itself stops at its second appearance.</summary>
+    private XElement Global(XName name, ApiWsdlDeclaration declaration, int depth)
+    {
+        if (_expandingElements.Contains(name)) { _elements++; return new XElement(name, Comment($"{name.LocalName} contains itself: not expanded again")); }
+        _expandingElements.Add(name);
+        try { return Element(name, declaration.Node, declaration.Scope, depth); }
+        finally { _expandingElements.RemoveAt(_expandingElements.Count - 1); }
     }
 
     private XElement Element(XName name, XElement declaration, ApiWsdlScope scope, int depth)
@@ -145,13 +156,12 @@ internal sealed class ApiWsdlSamples(ApiWsdlSchemas schemas, ApiWsdlLimits limit
     private void ElementParticle(XElement parent, XElement particle, ApiWsdlScope scope, int depth, bool optional, bool repeats)
     {
         XName name;
-        var (declaration, declaredIn) = (particle, scope);
+        ApiWsdlDeclaration? global = null;
         var missing = false;
         if (ApiWsdlSchemas.Resolve(particle, (string?)particle.Attribute("ref"), scope) is { } reference)
         {
             name = reference;
-            if (schemas.Elements.TryGetValue(reference, out var global)) (declaration, declaredIn) = (global.Node, global.Scope);
-            else { Missing.Add(Describe(reference)); missing = true; }
+            if (!schemas.Elements.TryGetValue(reference, out global)) { Missing.Add(Describe(reference)); missing = true; }
         }
         else
         {
@@ -167,7 +177,8 @@ internal sealed class ApiWsdlSamples(ApiWsdlSchemas schemas, ApiWsdlLimits limit
             return;
         }
         if ((optional, repeats) switch { (true, true) => "optional, repeats", (true, false) => "optional", (false, true) => "repeats", _ => null } is { } note) parent.Add(Comment(note));
-        parent.Add(missing ? new XElement(name, Comment($"{name.LocalName} is in no schema that was read")) : Element(name, declaration, declaredIn, depth + 1));
+        parent.Add(missing ? new XElement(name, Comment($"{name.LocalName} is in no schema that was read"))
+            : global is not null ? Global(name, global, depth + 1) : Element(name, particle, scope, depth + 1));
     }
 
     /// <summary>Adds a required attribute, or every required attribute of a group. Optional attributes are left out: a comment cannot say so on an attribute.</summary>
