@@ -8,6 +8,12 @@ public static class ReleaseNoteCatalog
 {
     public static IReadOnlyList<ReleaseNote> All { get; } =
     [
+        new("Unreleased", "Code stays where it is when a file opens",
+        [
+            "The rows above C# types and members, with their reference counts and Git history, have their room from the first moment. Bars stand there until the text arrives, and the code no longer moves down.",
+            "Typing over a member's name or modifiers leaves its row in place. It used to go until the references were counted again, which moved the code up and back down.",
+            "A member whose references could not be counted in time keeps its row and shows a dash.",
+        ]),
         new("Unreleased", "Generate constructors, equality and overrides, and move members",
         [
             "Ctrl+. on a type or a member's declaration now offers Generate constructor, Generate Equals and GetHashCode, Generate overrides, Extract interface and Pull members up. So do the Code menu and the command palette.",

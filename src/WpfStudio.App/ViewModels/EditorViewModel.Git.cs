@@ -12,6 +12,8 @@ public sealed partial class EditorViewModel
     private GitService? _git;
     private readonly SerialDebouncedWork _gitChanges, _gitBlame;
     private long _gitBaseRevision;
+    // Whether Git has answered about this file at all, and whether blame for the current text is on its way or could not be had.
+    private bool _gitRead, _blameDue, _blameFailed;
 
     /// <summary>The committed version of this file; null outside a repository or before it is read.</summary>
     public GitFileBase? GitBase { get; private set; }
@@ -19,6 +21,10 @@ public sealed partial class EditorViewModel
     /// <summary>Blame for <see cref="BlameVersion"/>; empty while not computed, or when neither Git history above C# members nor line blame is shown.</summary>
     public IReadOnlyList<BlameLine> Blame { get; private set; } = [];
     public long BlameVersion { get; private set; } = -1;
+    /// <summary>Git history may still arrive for this text, so a row that has nothing else to show keeps its place.</summary>
+    public bool AwaitsBlame => ShowInlineBlame && (_gitBaseRevision > 0 && !_gitRead || _blameDue);
+    /// <summary>The file has Git history that could not be read. The next edit or commit tries again, so its rows keep their place.</summary>
+    public bool BlameFailed => ShowInlineBlame && _blameFailed;
     public event Action? GitChanged;
     public event Action<BlameLine>? BlameCommitRequested;
     [ObservableProperty] public partial bool ShowInlineBlame { get; set; } = true;
@@ -39,9 +45,15 @@ public sealed partial class EditorViewModel
         {
             var gitBase = await git.GetFileBaseAsync(State.Path, token, pass, GitBase);
             if (_disposed || revision != _gitBaseRevision) return;
+            bool first = !_gitRead;
+            _gitRead = true;
             // Every save, window activation and Git pane action asks again for every open file, mostly with nothing changed.
             // The margin and blame follow from the committed text and the buffer, and the buffer's own edits already refresh them.
-            if (gitBase == GitBase) return;
+            if (gitBase == GitBase)
+            {
+                if (first) GitChanged?.Invoke(); // Outside a repository there is no history to wait for.
+                return;
+            }
             GitBase = gitBase;
             ScheduleGitChanges(immediate: true);
             ScheduleBlame();
@@ -50,6 +62,7 @@ public sealed partial class EditorViewModel
         {
             // A newer refresh may already have succeeded; an older failure must not wipe its result.
             if (_disposed || revision != _gitBaseRevision) return;
+            _gitRead = true; _blameDue = _blameFailed = false;
             GitBase = null; LineChanges = []; Blame = []; GitChanged?.Invoke();
         }
     }
@@ -85,10 +98,12 @@ public sealed partial class EditorViewModel
     private void ScheduleBlame()
     {
         _gitBlame.Cancel();
+        bool failed = _blameFailed;
+        _blameDue = _blameFailed = false;
         // Blame is shown above C# declarations and, in any file, beside the lines (EditorViewModel.BlameLines.cs).
         if (!WantsBlame || _git is not { } git || GitBase is not { IsTracked: true, HeadCommit: not null } gitBase)
         {
-            if (Blame.Count > 0 || BlameVersion >= 0)
+            if (failed || Blame.Count > 0 || BlameVersion >= 0)
             {
                 Blame = [];
                 BlameVersion = -1;
@@ -98,13 +113,18 @@ public sealed partial class EditorViewModel
         }
         var text = State.Content;
         var version = State.Version;
+        _blameDue = true;
         _gitBlame.ScheduleBackgroundAsync(BlameVersion < 0 ? TimeSpan.Zero : TimeSpan.FromMilliseconds(1200), async token =>
         {
-            var blame = await git.BlameAsync(gitBase.Root, gitBase.RelativePath, text, token, State.Encoding);
+            IReadOnlyList<BlameLine>? blame = null;
+            try { blame = await git.BlameAsync(gitBase.Root, gitBase.RelativePath, text, token, State.Encoding); }
+            catch (Exception) when (!token.IsCancellationRequested) { } // Optional: the rows keep the history they show.
             await _dispatcher.InvokeAsync(() =>
             {
                 if (token.IsCancellationRequested || _disposed || version != State.Version || !ReferenceEquals(gitBase, GitBase)) return;
-                Blame = blame; BlameVersion = version;
+                _blameDue = false;
+                _blameFailed = blame is null;
+                if (blame is not null) { Blame = blame; BlameVersion = version; }
                 GitChanged?.Invoke();
             }, token);
         }).Forget();
