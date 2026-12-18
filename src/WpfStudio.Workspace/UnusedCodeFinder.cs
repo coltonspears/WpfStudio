@@ -248,8 +248,10 @@ internal static partial class UnusedCodeFinder
             foreach (var reference in symbol.DeclaringSyntaxReferences)
             {
                 var node = reference.GetSyntax();
-                // A declarator's own code is its whole field declaration, attributes and initializer included.
-                if (node is VariableDeclaratorSyntax { Parent.Parent: { } declaration }) node = declaration;
+                // A declarator's own code is its field declaration's attributes, modifiers and type, and the declarator with its initializer:
+                // a sibling declarator's initializer that refers to it is a use.
+                if (node is VariableDeclaratorSyntax { Parent: VariableDeclarationSyntax { Parent: { } declaration } variables })
+                    candidate.Self.Add((reference.SyntaxTree.FilePath, TextSpan.FromBounds(declaration.SpanStart, variables.Variables[0].SpanStart)));
                 candidate.Self.Add((reference.SyntaxTree.FilePath, node.Span));
             }
             candidate.Followed = symbol.GetAttributes().Any(UnusedCodeRules.IsToolkitAttribute) && symbol is IFieldSymbol or IMethodSymbol;

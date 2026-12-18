@@ -351,6 +351,14 @@ public sealed class UnusedCodeFinderTests
     }
 
     [Fact]
+    public async Task ASiblingDeclaratorsInitializerIsAUse()
+    {
+        var result = await FindAsync("static class Program { static int first = 1, second = first, spare = 2; static void Main() => System.Console.WriteLine(second); }");
+        result.Lacks("first", "second");
+        result.Unused("spare");
+    }
+
+    [Fact]
     public async Task ADependencyPropertyRegisteredByAStringIsNotKeptByThatString()
     {
         var result = await FindAsync("""
