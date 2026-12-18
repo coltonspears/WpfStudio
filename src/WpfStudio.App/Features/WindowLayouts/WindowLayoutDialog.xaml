@@ -19,9 +19,11 @@
         <!-- Save layout as -->
         <StackPanel Visibility="{Binding IsSavingAs, Converter={StaticResource BooleanToVisibility}}">
           <TextBlock Text="The panes as they are now are kept under this name. Open document tabs are not part of a layout." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,10" />
-          <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MaxLength="60" b:Interaction.FocusWhenTrue="{Binding FocusName}" AutomationProperties.Name="Layout name">
-            <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding SaveCommand}" /></TextBox.InputBindings>
-          </TextBox>
+          <!-- The existing layouts are offered so one can be replaced by picking it; a new name is typed. Save checks the length. -->
+          <ComboBox IsEditable="True" ItemsSource="{Binding NameChoices.Items}" Text="{Binding NameChoices.Text, UpdateSourceTrigger=PropertyChanged}" b:Interaction.FocusWhenTrue="{Binding FocusName}"
+                    AutomationProperties.Name="Layout name" ToolTip="Type a new name, or choose a layout to replace it with the current arrangement">
+            <ComboBox.InputBindings><KeyBinding Key="Enter" Command="{Binding SaveCommand}" /></ComboBox.InputBindings>
+          </ComboBox>
           <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding Error, Converter={StaticResource Presence}}" AutomationProperties.LiveSetting="Assertive" />
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
             <Button Content="Cancel" Command="{Binding CloseCommand}" />
