@@ -12,16 +12,20 @@ namespace WpfStudio.Wpf.Diagnostics;
 /// <summary>Observed property state, declarations, and available resource scopes; never a simulated lookup trace.</summary>
 public static class ResourceStyleReader
 {
+    /// <summary>How long one capture may run: it holds the target's dispatcher, so the application's UI waits meanwhile.</summary>
+    public static TimeSpan DefaultBudget { get; } = TimeSpan.FromMilliseconds(150);
+
+    /// <param name="budget">How long the capture may run before it stops and says details were omitted; <see cref="DefaultBudget"/> when null.</param>
     public static AppearanceSnapshot Capture(DependencyObject target, DependencyProperty property,
-        StaticResourceEvidenceCollector? evidence = null)
+        StaticResourceEvidenceCollector? evidence = null, TimeSpan? budget = null)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(property);
         if (!target.CheckAccess()) return AppearanceSnapshot.Unavailable("Appearance must be read on the target's owning dispatcher.");
-        return new CaptureState(target, property, evidence).Read();
+        return new CaptureState(target, property, evidence, budget ?? DefaultBudget).Read();
     }
 
-    private sealed class CaptureState(DependencyObject target, DependencyProperty property, StaticResourceEvidenceCollector? evidence)
+    private sealed class CaptureState(DependencyObject target, DependencyProperty property, StaticResourceEvidenceCollector? evidence, TimeSpan budget)
     {
         // A theme or App.xaml often holds thousands of keys. Keys copies the key list without loading a value, so even a large dictionary
         // is cheap to list; the time budget below still bounds the whole capture.
@@ -285,7 +289,7 @@ public static class ResourceStyleReader
 
         private bool Budget()
         {
-            if (_watch.ElapsedMilliseconds < 150) return true;
+            if (_watch.Elapsed < budget) return true;
             _truncated = true;
             return false;
         }

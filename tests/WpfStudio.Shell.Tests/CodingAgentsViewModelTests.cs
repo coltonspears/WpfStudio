@@ -21,6 +21,8 @@ public sealed class CodingAgentsViewModelTests
     {
         var starter = new FakeAgentStarter();
         var context = new ShellTestContext(configure: services => services.AddSingleton<IAgentProcessStarter>(starter));
+        // The build machine's own proxy must not show up in the environments these tests compare; ProxyEnvironmentShellTests cover it.
+        context.Shell.Network.PassProxyToTerminals = false;
         var agents = context.Shell.CodingAgents;
         await agents.InitializeAsync();
         return (context, starter, agents);
@@ -446,6 +448,19 @@ public sealed class CodingAgentsViewModelTests
         await WaitAsync(() => agents.Status.Contains("kept as agents.json.bak", StringComparison.Ordinal));
         Assert.Equal(Damaged, await File.ReadAllTextAsync(path + ".bak"));
         Assert.False((await new AgentSettingsStore(data).LoadAsync()).ConnectToTools);
+    }
+
+    [Fact]
+    public async Task AChangeMadeJustBeforeClosingIsSavedAsTheListCloses()
+    {
+        var (context, _, agents) = await StartAsync();
+        await using var _ = context;
+
+        // Closed at once, before the delayed save would run: the change is written as the list closes.
+        agents.ConnectToTools = false;
+        await agents.DisposeAsync();
+
+        Assert.False((await new AgentSettingsStore(DataFolder(context)).LoadAsync()).ConnectToTools);
     }
 
     [Fact]

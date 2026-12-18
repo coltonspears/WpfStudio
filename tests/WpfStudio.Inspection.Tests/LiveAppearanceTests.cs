@@ -114,7 +114,10 @@ public sealed class LiveAppearanceTests
 
     private static async Task StartAsync(InspectionSession session, FixtureApplication app, CancellationToken token)
     {
-        app.Start(InspectionAgentUnderTest.CreateEnvironment(new Dictionary<string, string>(), session));
+        // These tests check what a capture finds, not how fast it is. A capture stops after 150 ms for users, and on a busy
+        // runner that time can pass before the style is reached in a fresh process whose reader is not yet compiled.
+        var profile = new Dictionary<string, string> { [InspectionProtocol.CaptureBudgetVariable] = "30000" };
+        app.Start(InspectionAgentUnderTest.CreateEnvironment(profile, session));
         session.ExpectProcess(app.ProcessId);
         InspectionAgentUnderTest.AssertLoadedAgent(await app.WaitForReadyAsync(token));
         await session.WaitForConnectionAsync(token);

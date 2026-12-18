@@ -212,6 +212,7 @@ public sealed partial class ShellViewModel
         yield return Command("WPF", "Rename resource key…", RenameResourceCommand, icon: "Tag");
         yield return Command("WPF", "Edit grid rows and columns…", OpenGridEditorCommand, icon: "Grid", detail: "Insert, move, resize and delete the rows and columns of the Grid at the caret; its children keep their cells");
         yield return Command("WPF", "Find repeated XAML values…", FindRepeatedXamlValuesCommand, icon: "Search");
+        yield return Command("WPF", "Keyboard map of this app…", OpenAppKeysCommand, icon: "Keyboard");
         yield return Command("WPF", "Refresh WPF index", RefreshWpfCommand, icon: "Refresh");
         yield return Command("WPF", "Insert control…", InsertControlCommand, icon: "Plus", detail: "A WPF control, a control of this project or a layout pattern, at the caret of a XAML file");
         yield return Command("WPF", "Import asset…", ImportAssetCommand, icon: "Image");
@@ -262,12 +263,14 @@ public sealed partial class ShellViewModel
         yield return Command("Debug", "Delete all breakpoints", Breakpoints.DeleteAllCommand, shortcut: "Ctrl+Shift+F9", icon: "Trash", detail: "Every breakpoint of this workspace, after asking");
         yield return Command("Debug", "Show breakpoints", Breakpoints.ShowCommand, icon: "Bug", detail: "Conditions, enabled state and binding status");
         yield return Command("Debug", "Threads and stacks…", ShowDebugThreadsCommand, icon: "Bug", detail: "Every thread of the paused program, its stack and what it is waiting for");
+        yield return Command("Debug", "App logs…", OpenAppLogsCommand, icon: "Output", detail: "The log files your app writes, as entries to filter, search and follow");
         yield return Command("Debug", "Install or reinstall the debugger", Debugger.InstallAdapterCommand, icon: "Bug", detail: "Download netcoredbg into your WpfStudio profile");
         yield return Command("Debug", "Attach to process…", ShowToolCommand, Workbenches.Debugger, icon: "Plug");
         yield return Command("View", "Solution Explorer", ShowToolCommand, Workbenches.Explorer, icon: "Folder");
         yield return Command("View", "WPF Explorer", ShowToolCommand, Workbenches.WpfTools, icon: "Layers");
         yield return Command("View", "XAML Designer", OpenDesignerCommand, icon: "Layers");
         yield return Command("WPF", "Compare all view snapshots", CompareAllViewSnapshotsCommand, icon: "Diff", detail: "Render every view that has approved snapshots and list what changed");
+        yield return Command("WPF", "Preview variants", OpenPreviewVariantsCommand, icon: "Grid", detail: "See the active view in several cultures, themes, sizes and scales side by side");
         yield return Command("View", "Split XAML and preview", ToggleSplitCommand, shortcut: "Shift+F7", icon: "SplitView", detail: "Show the active XAML file's live preview beside its markup, or hide it");
         yield return Command("View", "Live XAML", ShowToolCommand, Workbenches.LiveInspection, icon: "Layers");
         yield return Command("Debug", "Capture live data as preview data…", LiveInspection.CaptureAsPreviewDataCommand, icon: "Layers", detail: "Snapshot the selected element's data in the running app and save it as the view's design data");
@@ -290,6 +293,7 @@ public sealed partial class ShellViewModel
         foreach (var entry in ScratchpadCommands()) yield return entry;
         yield return Command("Tools", "API client", OpenApiClientCommand, icon: "Request", detail: "Send HTTP requests, import OpenAPI or Postman collections, generate C# models");
         yield return Command("Tools", "API load run", OpenApiLoadRunCommand, icon: "Gauge", detail: "Send a request or a collection from many users at once: response times, errors and a pass or fail verdict");
+        yield return Command("Tools", "Check API against OpenAPI", OpenApiContractCommand, icon: "Target", detail: "Hold a collection's responses against its OpenAPI description: status, headers, content type and body, and the operations no request calls");
         yield return Command("Tools", "Generate C# models from JSON or OpenAPI", OpenModelGeneratorCommand, icon: "Braces", detail: "System.Text.Json or Newtonsoft.Json classes, with quicktype's options");
         yield return Command("Tools", "Regular expression workbench", OpenRegexWorkbenchCommand, icon: "Search", detail: "Matches and groups as you type, replace, split, the pattern explained, and the C# code");
         yield return Command("Tools", "Open the regular expression at the caret in the workbench", OpenRegexAtCaretCommand, icon: "Search", detail: "The C# string literal at the caret, with the RegexOptions written beside it");

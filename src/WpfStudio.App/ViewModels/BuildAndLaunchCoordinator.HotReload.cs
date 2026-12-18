@@ -39,6 +39,7 @@ internal sealed partial class BuildAndLaunchCoordinator
                 hotReload.SetRestart(restart);
                 host.Status = $"Running {project.Name} with Hot Reload. {hotReload.SaveHint}";
                 BuildResult? result = null;
+                host.AppRunStarting(project.ProjectPath);
                 try { result = await host.Build.WatchAsync(request, progress, restart.Token); }
                 // Stopped or restarted before dotnet watch started: handled below like a cancelled run.
                 catch (OperationCanceledException) when (restart.IsCancellationRequested) { }
