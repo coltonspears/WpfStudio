@@ -375,6 +375,7 @@
         </MenuItem>
         <MenuItem Header="_Tools">
           <MenuItem Header="NuGet packages…" c:Ui.Icon="Package" Command="{Binding OpenPackagesCommand}" />
+          <MenuItem xmlns:ef="clr-namespace:WpfStudio.App.Features.EfMigrations" Header="EF Core migrations…" c:Ui.Icon="Database" Command="{Binding OpenEfMigrationsCommand}" ef:EfMigrationsOverlayHost.Model="{Binding EfMigrations}" ToolTip="List, add, remove and apply Entity Framework Core migrations, and script them, through the dotnet ef tool" />
           <MenuItem Header="Project dependencies…" c:Ui.Icon="Nodes" Command="{Binding OpenProjectDependenciesCommand}" />
           <MenuItem Header="Git changes…" c:Ui.Icon="Git" Command="{Binding OpenGitCommand}" />
           <MenuItem Header="Rebase commits…" c:Ui.Icon="Commit" Command="{Binding OpenRebasePlanCommand}" />
