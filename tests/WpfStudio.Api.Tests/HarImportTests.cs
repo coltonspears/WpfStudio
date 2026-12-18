@@ -688,6 +688,79 @@ public sealed class HarImportTests
         Assert.Contains("not a HAR", exception.Message, StringComparison.Ordinal);
     }
 
+    // ------------------------------------------------------------------ review follow-ups
+
+    [Fact]
+    public void CredentialsInAJsonBodyLargerThanFourMegabytesAreReplacedToo()
+    {
+        var (password, token) = (TestSecrets.Make("pw"), TestSecrets.Make("token"));
+        var padding = new string('a', 5 * 1024 * 1024);
+        var body = new JsonObject { ["blob"] = padding, ["password"] = password, ["nested"] = new JsonArray(new JsonObject { ["access_token"] = token }) }.ToJsonString();
+        var result = Import(Entry("POST", "https://shop.example.com/upload", postData: Post("application/json", body)));
+        var sent = JsonNode.Parse(Assert.Single(Requests(result)).Body)!;
+        Assert.Equal("{{password}}", sent["password"]!.GetValue<string>());
+        Assert.Equal("{{accessToken}}", sent["nested"]![0]!["access_token"]!.GetValue<string>());
+        Assert.Equal(padding.Length, sent["blob"]!.GetValue<string>().Length);
+        var everything = Everything(result);
+        Assert.DoesNotContain(password, everything, StringComparison.Ordinal);
+        Assert.DoesNotContain(token, everything, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AScrubbedJsonBodyKeepsItsOtherValuesExactly()
+    {
+        var password = TestSecrets.Make("pw");
+        var body = "{\"password\":\"" + password + "\",\"big\":123456789012345678901234567890,\"small\":1.50,\"text\":\"a\\\"b é\",\"none\":null,\"yes\":true,\"list\":[1,{\"secret\":\"\"}]}";
+        var sent = JsonNode.Parse(Assert.Single(Requests(Import(Entry("POST", "https://shop.example.com/a", postData: Post("application/json", body))))).Body)!;
+        Assert.Equal("123456789012345678901234567890", sent["big"]!.ToJsonString());
+        Assert.Equal("1.50", sent["small"]!.ToJsonString());
+        Assert.Equal("a\"b é", sent["text"]!.GetValue<string>());
+        Assert.Null(sent["none"]);
+        Assert.True(sent["yes"]!.GetValue<bool>());
+        // An empty credential stays empty: there is nothing to hide.
+        Assert.Equal("", sent["list"]![1]!["secret"]!.GetValue<string>());
+        Assert.Equal("{{password}}", sent["password"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void ABodyThatOnlySaysItIsJsonIsKeptAsText()
+    {
+        const string body = "{ not json, password: x";
+        Assert.Equal(body, Assert.Single(Requests(Import(Entry("POST", "https://shop.example.com/a", postData: Post("application/json", body))))).Body);
+    }
+
+    [Fact]
+    public void RequestsThatDifferOnlyInAHeaderAreBothKept()
+    {
+        var result = Import(
+            Entry("GET", "https://shop.example.com/api/report", [("Accept", "application/json"), ("X-Tenant", "north")]),
+            Entry("GET", "https://shop.example.com/api/report", [("Accept", "text/csv"), ("X-Tenant", "north")]),
+            Entry("GET", "https://shop.example.com/api/report", [("Accept", "application/json"), ("X-Tenant", "south")]));
+        Assert.Equal(3, Requests(result).Count);
+        Assert.DoesNotContain(result.Warnings, warning => warning.Contains("duplicate", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void HeadersInAnotherOrderOrCaseAreStillADuplicate()
+    {
+        var result = Import(
+            Entry("GET", "https://shop.example.com/api/report", [("Accept", "application/json"), ("X-Tenant", "north")]),
+            Entry("GET", "https://shop.example.com/api/report", [("x-tenant", "north"), ("accept", "application/json")]));
+        Assert.Single(Requests(result));
+        Assert.Contains(result.Warnings, warning => warning.Contains("1 exact duplicate", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void HeadersThatAreNotImportedDoNotMakeARequestNew()
+    {
+        // Another browser header, and another cookie value, which becomes the same variable.
+        var result = Import(
+            Entry("GET", "https://shop.example.com/api/cart", [("User-Agent", "one"), ("Cookie", TestSecrets.Make("c"))]),
+            Entry("GET", "https://shop.example.com/api/cart", [("User-Agent", "two"), ("Cookie", TestSecrets.Make("c"))]));
+        Assert.Single(Requests(result));
+        Assert.Contains(result.Warnings, warning => warning.Contains("1 exact duplicate", StringComparison.Ordinal));
+    }
+
     /// <summary>A file that says it is large, for the size check, and counts what is read from it.</summary>
     private sealed class HugeStream(long length) : Stream
     {

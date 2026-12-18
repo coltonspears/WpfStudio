@@ -459,4 +459,38 @@ public sealed class InsomniaImportTests
         var exception = Assert.Throws<FormatException>(() => ApiImporter.Import("{ \"_type\": \"export\", \"__export_format\": 4 }", "x.json"));
         Assert.StartsWith("This is not an OpenAPI", exception.Message, StringComparison.Ordinal);
     }
+
+    // ------------------------------------------------------------------ review follow-ups
+
+    [Theory]
+    [InlineData("text/yaml", "text/yaml")]
+    [InlineData("application/vnd.api+json", "application/vnd.api+json")]
+    [InlineData("text/xml", "text/xml")]
+    [InlineData("application/x-yaml; charset=utf-8", "application/x-yaml; charset=utf-8")]
+    [InlineData("application/json", null)]
+    [InlineData("application/json; charset=utf-8", null)]
+    [InlineData("application/xml", null)]
+    [InlineData("text/plain", null)]
+    [InlineData("application/graphql", null)]
+    public void ABodysMimeTypeIsKeptWhenItsBodyKindWouldSendAnother(string mime, string? header)
+    {
+        var imported = Only(Import(Workspace(), Request("req_1", "wrk_1", "R", method: "POST", body: new JsonObject { ["mimeType"] = mime, ["text"] = "{}" })));
+        Assert.Equal(header, imported.Headers.SingleOrDefault(row => row.Key == "Content-Type")?.Value);
+    }
+
+    [Fact]
+    public void AContentTypeHeaderTypedInIsKeptInsteadOfTheBodysMimeType()
+    {
+        var imported = Only(Import(Workspace(), Request("req_1", "wrk_1", "R", method: "POST", body: new JsonObject { ["mimeType"] = "text/yaml", ["text"] = "a: 1" },
+            headers: Rows(("content-type", "application/yaml", false)))));
+        Assert.Equal(["content-type=application/yaml"], imported.Headers.Select(row => $"{row.Key}={row.Value}"));
+    }
+
+    [Fact]
+    public void ADisabledContentTypeHeaderDoesNotHideTheBodysMimeType()
+    {
+        var imported = Only(Import(Workspace(), Request("req_1", "wrk_1", "R", method: "POST", body: new JsonObject { ["mimeType"] = "text/yaml", ["text"] = "a: 1" },
+            headers: Rows(("Content-Type", "text/plain", true)))));
+        Assert.Equal(["Content-Type=text/plain:False", "Content-Type=text/yaml:True"], imported.Headers.Select(row => $"{row.Key}={row.Value}:{row.Enabled}"));
+    }
 }

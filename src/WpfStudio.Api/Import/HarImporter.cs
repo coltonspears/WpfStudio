@@ -153,7 +153,6 @@ public static class HarImporter
         var method = har.Text("method")?.Trim().ToUpperInvariant();
         if (string.IsNullOrEmpty(url) || string.IsNullOrEmpty(method)) return null;
         var post = har.Object("postData");
-        var identity = method + " " + url + "\n" + (post.Text("text") ?? string.Join("&", (post.Array("params") ?? []).OfType<JsonObject>().Select(row => row.Text("name") + "=" + row.Text("value") + ";" + row.Text("fileName"))));
         var notes = new HarImportNotes();
         var skip = Classify(entry, har, url);
 
@@ -175,6 +174,10 @@ public static class HarImporter
         }
         if (post is not null) Body(request, post, credentials, notes);
         notes.Credentials.AddRange(credentials.Names);
+        // Two requests are the same only with the same headers as imported: browser noise is gone and credentials are
+        // variables by now, so a changed cookie does not make a repeat look new, and another Accept or tenant does.
+        var identity = method + " " + url + "\n" + (post.Text("text") ?? string.Join("&", (post.Array("params") ?? []).OfType<JsonObject>().Select(row => row.Text("name") + "=" + row.Text("value") + ";" + row.Text("fileName"))))
+            + "\n" + string.Join("\n", request.Headers.OrderBy(header => header.Key, StringComparer.OrdinalIgnoreCase).Select(header => header.Key.ToLowerInvariant() + ":" + header.Value));
         return new HarImportEntry(request, skip, identity, origin, path, notes);
     }
 

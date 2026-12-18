@@ -1,5 +1,6 @@
+using System.Buffers;
 using System.Text;
-using System.Text.Json.Nodes;
+using System.Text.Json;
 using WpfStudio.Api.Models;
 
 namespace WpfStudio.Api.Import;
@@ -62,35 +63,40 @@ internal sealed class HarImportCredentials
     /// </summary>
     public string JsonBody(string text)
     {
-        if (text.Length is 0 or > 4 * 1024 * 1024) return text;
-        JsonNode? root;
-        try { root = JsonNode.Parse(text); }
-        catch (System.Text.Json.JsonException) { return text; }
-        return root is not null && Scrub(root) ? root.ToJsonString(ApiJson.Readable) : text;
-    }
-
-    private bool Scrub(JsonNode node)
-    {
+        if (text.Trim().Length == 0) return text;
+        // One streaming pass, token by token, so a body of any size is scrubbed without building a tree of it.
+        var bytes = Encoding.UTF8.GetBytes(text);
+        var output = new ArrayBufferWriter<byte>(bytes.Length + 64);
         var changed = false;
-        switch (node)
+        try
         {
-            case JsonObject obj:
-                foreach (var name in obj.Select(property => property.Key).ToList())
+            var reader = new Utf8JsonReader(bytes, new JsonReaderOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip, MaxDepth = 1024 });
+            using var writer = new Utf8JsonWriter(output, new JsonWriterOptions { Indented = true, Encoder = ApiJson.Readable.Encoder, MaxDepth = 1024, SkipValidation = true });
+            string? property = null;
+            while (reader.Read())
+            {
+                switch (reader.TokenType)
                 {
-                    var child = obj[name];
-                    if (child is JsonValue value && value.TryGetValue<string>(out var text) && IsCredentialName(name))
-                    {
-                        var replaced = Value(name, text);
-                        if (replaced != text) { obj[name] = replaced; changed = true; }
-                    }
-                    else if (child is not null) changed |= Scrub(child);
+                    case JsonTokenType.StartObject: writer.WriteStartObject(); break;
+                    case JsonTokenType.EndObject: writer.WriteEndObject(); break;
+                    case JsonTokenType.StartArray: writer.WriteStartArray(); break;
+                    case JsonTokenType.EndArray: writer.WriteEndArray(); break;
+                    case JsonTokenType.PropertyName: property = reader.GetString(); writer.WritePropertyName(property!); continue;
+                    case JsonTokenType.String:
+                        var value = reader.GetString()!;
+                        var kept = property is not null && IsCredentialName(property) ? Value(property, value) : value;
+                        changed |= kept != value;
+                        writer.WriteStringValue(kept);
+                        break;
+                    // Numbers, true, false and null exactly as written: a large number keeps every digit.
+                    default: writer.WriteRawValue(reader.ValueSpan, skipInputValidation: true); break;
                 }
-                break;
-            case JsonArray array:
-                foreach (var child in array) if (child is not null) changed |= Scrub(child);
-                break;
+                property = null;
+            }
         }
-        return changed;
+        // Not JSON after all: there are no properties to recognise.
+        catch (JsonException) { return text; }
+        return changed ? Encoding.UTF8.GetString(output.WrittenSpan) : text;
     }
 
     /// <summary>Adds the empty secret variables to the collection and says which to fill in.</summary>

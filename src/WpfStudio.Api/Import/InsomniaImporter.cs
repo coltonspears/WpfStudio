@@ -226,6 +226,12 @@ internal sealed class InsomniaImportContext
         request.BodyMode = mime.Contains("json", StringComparison.Ordinal) || mime.Contains("graphql", StringComparison.Ordinal) ? BodyMode.Json
             : mime.Contains("xml", StringComparison.Ordinal) ? BodyMode.Xml : BodyMode.Text;
         request.Body = request.BodyMode == BodyMode.Json ? _credentials.JsonBody(text) : text;
+        // A body kind sends its own default type: text/yaml would go out as text/plain, a vendor JSON type as
+        // application/json. A header keeps the type Insomnia sent, unless one is typed already. GraphQL goes out as JSON.
+        var defaultType = request.BodyMode switch { BodyMode.Json => "application/json", BodyMode.Xml => "application/xml", _ => "text/plain" };
+        if (mime.Length > 0 && mime != defaultType && !mime.Contains("graphql", StringComparison.Ordinal)
+            && !request.Headers.Any(header => header.Enabled && header.Key.Trim().Equals("Content-Type", StringComparison.OrdinalIgnoreCase)))
+            request.Headers.Add(new KeyValue("Content-Type", body.Text("mimeType")!.Trim()));
     }
 
     /// <summary>
