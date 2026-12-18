@@ -304,6 +304,7 @@ public sealed partial class ShellViewModel
         var devOps = Features.DevOps;
         yield return Command("Tools", "DevOps: Pull requests", OpenDevOpsTabCommand, "0", icon: "PullRequest", detail: "Review, vote, comment, complete and check out pull requests on Azure DevOps or GitHub");
         yield return Command("Tools", "Git: worktrees", OpenGitWorktreesCommand, icon: "Git", detail: "Other folders checked out from this repository: create, open, lock, remove and prune");
+        yield return Command("Tools", "Git: recover lost work", OpenGitRecoverCommand, icon: "Git", detail: "The reflog: commits lost to a reset, amend, rebase or deleted branch, dropped stashes, and Undo");
         yield return Command("Tools", "DevOps: " + devOps.WorkItemsTitle, OpenDevOpsTabCommand, "1", icon: "WorkItem", detail: "Assigned to me, the current iteration, saved queries; change state, comment, create a branch");
         yield return Command("Tools", "DevOps: " + devOps.PipelinesTitle, OpenDevOpsTabCommand, "2", icon: "Pipeline", detail: "Runs, stages, jobs and logs; run, cancel, retry and approve");
         yield return Command("Tools", "DevOps: Access and settings", OpenDevOpsTabCommand, "3", icon: "Plug", detail: "What the signed-in token can do, and the workbench's preferences");

@@ -1,0 +1,236 @@
+<UserControl x:Class="WpfStudio.App.Features.GitRecover.GitRecoverView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:WpfStudio.App.Features.GitRecover"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:diff="clr-namespace:WpfStudio.App.Controls.Diff"
+             xmlns:git="clr-namespace:WpfStudio.Core.Git;assembly=WpfStudio.Core">
+  <!-- Tools > Recover lost work…: the Undo bar, whose history and the filters on top; the reflog on the left, newest first; the
+       selected commit's actions, files and diff on the right. The DataContext is a GitRecoverViewModel. -->
+  <UserControl.Resources>
+    <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource SectionLabel}">
+      <Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+    <Style x:Key="ProblemText" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Margin" Value="0,4,0,0" />
+    </Style>
+    <!-- An action: disabled with its reason as the tooltip, which a disabled button shows too. -->
+    <Style x:Key="RecoverAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Margin" Value="0,0,8,8" />
+      <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+    </Style>
+    <!-- One-letter status coloured by kind, as in the Git pane: added green, deleted red, renamed accent, modified amber. -->
+    <Style x:Key="StatusLetter" TargetType="TextBlock">
+      <Setter Property="Text" Value="{Binding Letter}" />
+      <Setter Property="Width" Value="14" />
+      <Setter Property="TextAlignment" Value="Center" />
+      <Setter Property="FontFamily" Value="{StaticResource CodeFont}" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Letter}" Value="A"><Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Letter}" Value="D"><Setter Property="Foreground" Value="{DynamicResource DangerBrush}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Letter}" Value="R"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Letter}" Value="C"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <!-- A reflog entry or a dropped stash: what happened, the line it is about, its commit and selector, when, and whether a branch has it. -->
+    <DataTemplate x:Key="RecoverRowTemplate" DataType="{x:Type local:GitRecoverRow}">
+      <DockPanel Margin="2,4" Background="Transparent" ToolTip="{Binding ToolTip}">
+        <TextBlock DockPanel.Dock="Right" Text="{Binding RelativeTime}" Style="{StaticResource Caption}" VerticalAlignment="Top" Margin="10,1,0,0" ToolTip="{Binding WhenText}" />
+        <Border DockPanel.Dock="Left" Width="86" Margin="0,1,10,0" VerticalAlignment="Top" HorizontalAlignment="Left">
+          <Border.Style>
+            <Style TargetType="Border" BasedOn="{StaticResource Badge}">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding IsRewrite}" Value="True"><Setter Property="Background" Value="{DynamicResource WarningSoftBrush}" /></DataTrigger>
+                <DataTrigger Binding="{Binding IsStash}" Value="True"><Setter Property="Background" Value="{DynamicResource RaisedBrush}" /></DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Border.Style>
+          <TextBlock Text="{Binding Badge}" FontSize="11" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </Border>
+        <StackPanel>
+          <TextBlock Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,0">
+            <Run Text="{Binding ShortId, Mode=OneWay}" FontFamily="{StaticResource CodeFont}" /><Run Text="  " /><Run Text="{Binding Selector, Mode=OneWay}" />
+          </TextBlock>
+          <!-- Never colour alone: the mark has a glyph and words. -->
+          <StackPanel Orientation="Horizontal" Margin="0,3,0,0" Visibility="{Binding IsLost, Converter={StaticResource BooleanToVisibility}}">
+            <c:Glyph Kind="Warning" Width="12" Height="12" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" Margin="0,0,5,0" />
+            <TextBlock Text="not on any branch" FontSize="11" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" />
+          </StackPanel>
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="FileTemplate" DataType="{x:Type git:GitCommitFile}">
+      <DockPanel ToolTip="{Binding Path}" Background="Transparent" MinHeight="22">
+        <TextBlock DockPanel.Dock="Left" Style="{StaticResource StatusLetter}" Margin="0,0,6,0" />
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+          <TextBlock Text="{Binding AddedText}" Foreground="{DynamicResource SuccessBrush}" FontSize="11" FontWeight="SemiBold" Margin="0,0,4,0" />
+          <TextBlock Text="{Binding RemovedText}" Foreground="{DynamicResource DangerBrush}" FontSize="11" FontWeight="SemiBold" />
+        </StackPanel>
+        <c:StudioIcon DockPanel.Dock="Left" Kind="{Binding Path, Converter={StaticResource FileIconKind}}" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center" />
+        <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center"><Run Text="{Binding Name, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Folder, Mode=OneWay}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" /></TextBlock>
+      </DockPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Grid Background="{DynamicResource OverlayBrush}">
+    <Grid.InputBindings>
+      <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
+    </Grid.InputBindings>
+    <Border Style="{StaticResource OverlayCard}" Width="1180" Height="800" Margin="24" Padding="0" VerticalAlignment="Center" AutomationProperties.Name="Recover lost work"
+            MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}" MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Grid}}">
+      <DockPanel>
+        <!-- ============================================================ Header -->
+        <StackPanel DockPanel.Dock="Top" Margin="28,22,28,10">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" ToolTip="Close (Esc)" AutomationProperties.Name="Close" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Refresh" Command="{Binding RefreshCommand}" Margin="0,0,6,0" ToolTip="Read the reflog again"
+                    AutomationProperties.Name="Refresh" />
+            <c:Glyph DockPanel.Dock="Left" Kind="Git" Width="18" Height="18" Margin="0,0,10,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+            <TextBlock Text="Recover lost work" FontSize="20" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal" VerticalAlignment="Center" />
+          </DockPanel>
+          <TextBlock Style="{StaticResource Caption}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
+                     Text="Git's reflog remembers where HEAD and each branch pointed, usually for 90 days. A commit no branch or tag has is marked; create a branch at it to keep it for good." />
+        </StackPanel>
+
+        <!-- ============================================================ Footer: what runs, Cancel and Close -->
+        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="28,12,28,16">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <Button Content="Cancel" c:Ui.Icon="Stop" Command="{Binding FindDroppedStashesCancelCommand}" Margin="0,0,8,0"
+                      Visibility="{Binding IsSearching, Converter={StaticResource BooleanToVisibility}}" ToolTip="Stop looking for dropped stashes" />
+              <Button Content="Close" Command="{Binding CloseCommand}" />
+            </StackPanel>
+            <TextBlock Text="{Binding BusyText}" Style="{StaticResource Caption}" FontSize="12" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+          </DockPanel>
+        </Border>
+
+        <!-- Busy sweep. The bar is created only while something runs, as in the designer pane. -->
+        <ContentControl DockPanel.Dock="Top" Height="2" Content="" Focusable="False" IsTabStop="False" IsHitTestVisible="False">
+          <ContentControl.Style><Style TargetType="ContentControl"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers>
+            <DataTrigger Binding="{Binding IsBusy}" Value="True">
+              <Setter Property="Visibility" Value="Visible" />
+              <Setter Property="ContentTemplate"><Setter.Value><DataTemplate><ProgressBar Style="{StaticResource ActivityBar}" /></DataTemplate></Setter.Value></Setter>
+            </DataTrigger>
+          </Style.Triggers></Style></ContentControl.Style>
+        </ContentControl>
+
+        <!-- ============================================================ Undo the last Git action -->
+        <Border DockPanel.Dock="Top" Background="{DynamicResource AccentSoftBrush}" CornerRadius="8" Padding="14,10" Margin="28,8,28,4"
+                Visibility="{Binding HasUndo, Converter={StaticResource BooleanToVisibility}}">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Content="{Binding UndoLabel}" c:Ui.Icon="Restart" Command="{Binding UndoCommand}" Style="{StaticResource AccentButton}" Margin="12,0,0,0"
+                    VerticalAlignment="Center" ToolTip="{Binding UndoTip}" ToolTipService.ShowOnDisabled="True" />
+            <c:Glyph DockPanel.Dock="Left" Kind="Restart" Width="16" Height="16" Margin="0,0,10,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding UndoText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          </DockPanel>
+        </Border>
+
+        <!-- ============================================================ Whose history, filters, dropped stashes -->
+        <WrapPanel DockPanel.Dock="Top" Margin="28,10,28,0">
+          <StackPanel Margin="0,0,16,10">
+            <TextBlock Text="WHOSE HISTORY" Style="{StaticResource FieldLabel}" />
+            <ComboBox Width="320" ItemsSource="{Binding Histories}" SelectedItem="{Binding SelectedHistory}" DisplayMemberPath="Text" AutomationProperties.Name="Whose history"
+                      ToolTip="HEAD's reflog lists everything checked out, committed, reset or rebased here; a branch's lists only what moved that branch" />
+          </StackPanel>
+          <CheckBox Content="Show only lost commits" IsChecked="{Binding ShowOnlyLost}" IsEnabled="{Binding ShowsHistory}" VerticalAlignment="Bottom" Margin="0,0,16,14"
+                    ToolTip="Only the entries whose commit no branch, remote branch or tag has" />
+          <Button Content="Find dropped stashes" c:Ui.Icon="Search" Command="{Binding FindDroppedStashesCommand}" VerticalAlignment="Bottom" Margin="0,0,8,10"
+                  ToolTip="Look through every object of the repository for stashes that were dropped, popped or cleared but are not deleted yet. Can take a while in a large repository." />
+          <Button Content="Back to the reflog" c:Ui.Icon="ArrowLeft" Command="{Binding ShowHistoryCommand}" VerticalAlignment="Bottom" Margin="0,0,8,10"
+                  Visibility="{Binding ShowsStashes, Converter={StaticResource BooleanToVisibility}}" ToolTip="List the reflog again" />
+        </WrapPanel>
+
+        <!-- ============================================================ What happened -->
+        <StackPanel DockPanel.Dock="Top" Margin="28,0,28,0">
+          <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding HasError, Converter={StaticResource BooleanToVisibility}}"
+                     AutomationProperties.LiveSetting="Assertive" />
+          <TextBlock Text="{Binding Notice}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding Notice, Converter={StaticResource Presence}}" />
+          <TextBlock Text="{Binding Status}" Style="{StaticResource Caption}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding Status, Converter={StaticResource Presence}}"
+                     AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+
+        <!-- ============================================================ The list and the selected entry -->
+        <Grid Margin="28,0,28,16">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="440" MinWidth="300" /><ColumnDefinition Width="5" /><ColumnDefinition Width="*" MinWidth="360" /></Grid.ColumnDefinitions>
+
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="{Binding ListCaption}" Style="{StaticResource SectionLabel}" Margin="0,0,0,6" />
+            <Grid>
+              <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" ItemTemplate="{StaticResource RecoverRowTemplate}" AutomationProperties.Name="Reflog, newest first"
+                       VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                       HorizontalContentAlignment="Stretch" Visibility="{Binding HasRows, Converter={StaticResource BooleanToVisibility}}" />
+              <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Caption}" FontSize="12" Margin="2,4,0,0" TextWrapping="Wrap"
+                         Visibility="{Binding HasRows, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+            </Grid>
+          </DockPanel>
+
+          <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" ResizeBehavior="PreviousAndNext" />
+          <Border Grid.Column="1" Width="1" HorizontalAlignment="Center" Background="{DynamicResource BorderBrush}" IsHitTestVisible="False" />
+
+          <TextBlock Grid.Column="2" Style="{StaticResource Caption}" FontSize="12" Margin="16,24,0,0" TextWrapping="Wrap"
+                     Text="Choose an entry to see its files and what can be done with it."
+                     Visibility="{Binding HasSelection, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+          <DockPanel Grid.Column="2" Margin="12,0,0,0" Visibility="{Binding HasSelection, Converter={StaticResource BooleanToVisibility}}">
+            <!-- What can be done with the selected entry. -->
+            <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="14,12,6,4" Margin="0,0,0,10">
+              <StackPanel>
+                <TextBlock Style="{StaticResource FieldLabel}">
+                  <Run Text="BRING BACK " /><Run Text="{Binding Selected.ShortId, Mode=OneWay}" FontFamily="{StaticResource CodeFont}" />
+                </TextBlock>
+                <WrapPanel>
+                  <TextBox Width="260" Text="{Binding NewBranchName, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="Name of the new branch" Margin="0,0,8,8"
+                           AutomationProperties.Name="Name of the new branch" ToolTip="The branch is created at this commit; you stay where you are">
+                    <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding CreateBranchCommand}" /></TextBox.InputBindings>
+                  </TextBox>
+                  <Button Content="Create branch" c:Ui.Icon="Plus" Command="{Binding CreateBranchCommand}" Style="{StaticResource AccentButton}" Margin="0,0,8,8"
+                          ToolTip="{Binding CreateBranchTip}" ToolTipService.ShowOnDisabled="True" />
+                </WrapPanel>
+                <TextBlock Text="{Binding CreateBranchProblem}" Style="{StaticResource ProblemText}" Margin="0,-4,0,8" Visibility="{Binding CreateBranchProblem, Converter={StaticResource Presence}}" />
+                <WrapPanel>
+                  <Button Content="Check out" c:Ui.Icon="Commit" Command="{Binding CheckoutCommand}" Style="{StaticResource RecoverAction}" ToolTip="{Binding CheckoutTip}" />
+                  <Button Content="Cherry-pick" c:Ui.Icon="Copy" Command="{Binding CherryPickCommand}" Style="{StaticResource RecoverAction}" ToolTip="{Binding CherryPickTip}" />
+                  <Button Content="Apply stash" c:Ui.Icon="Layers" Command="{Binding ApplyStashCommand}" Style="{StaticResource RecoverAction}" ToolTip="{Binding ApplyStashTip}"
+                          Visibility="{Binding Selected.IsStash, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}" />
+                  <Button Content="Copy SHA" c:Ui.Icon="Copy" Command="{Binding CopyShaCommand}" Style="{StaticResource RecoverAction}" ToolTip="{Binding CopyTip}" />
+                </WrapPanel>
+                <WrapPanel>
+                  <ComboBox Width="440" ItemsSource="{Binding ResetModes}" SelectedItem="{Binding ResetMode}" DisplayMemberPath="Text" Margin="0,0,8,8"
+                            AutomationProperties.Name="How to reset" ToolTip="What happens to your files when the branch moves" />
+                  <Button Content="Reset branch here" c:Ui.Icon="Swap" Command="{Binding ResetCommand}" Style="{StaticResource RecoverAction}" ToolTip="{Binding ResetTip}" />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- The commit: its subject and files, each file in the commit-diff viewer the Git pane's History tab uses. -->
+            <StackPanel DockPanel.Dock="Top" Margin="2,0,0,8">
+              <TextBlock Text="{Binding Details.Subject, FallbackValue=''}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Details.Message}" />
+              <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis">
+                <Run Text="{Binding Details.Author, Mode=OneWay, FallbackValue=''}" /><Run Text=" · " /><Run Text="{Binding Details.DisplayDate, Mode=OneWay, FallbackValue=''}" /><Run Text=" · " /><Run Text="{Binding Details.ParentText, Mode=OneWay, FallbackValue=''}" />
+              </TextBlock>
+              <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,0" TextWrapping="Wrap" Visibility="{Binding Selected.IsStash, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}"
+                         Text="A stash's files are compared with the commit it was made on. Untracked files it saved are restored by Apply stash but not listed here." />
+            </StackPanel>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="240" /><ColumnDefinition Width="5" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="FILES CHANGED" Style="{StaticResource SectionLabel}" Margin="2,0,0,6" />
+                <ListBox ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}" ItemTemplate="{StaticResource FileTemplate}" AutomationProperties.Name="Files changed in the commit" />
+              </DockPanel>
+              <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" ResizeBehavior="PreviousAndNext" />
+              <diff:DiffView Grid.Column="2" Before="{Binding Diff.Before}" After="{Binding Diff.After}" Message="{Binding Diff.Message}" FilePath="{Binding Diff.Path}"
+                             OldLabel="{Binding Diff.OldLabel, TargetNullValue=Before, FallbackValue=Before}" NewLabel="{Binding Diff.NewLabel, TargetNullValue=After, FallbackValue=After}"
+                             EmptyText="This commit has no file changes." AutomationProperties.Name="Commit file diff" />
+            </Grid>
+          </DockPanel>
+        </Grid>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>
