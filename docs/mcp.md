@@ -75,6 +75,9 @@ With it on, these tools save as the IDE's own commands do: a file that already h
 | `trace_events` / `trace_event_groups` / `trace_event` | Read | Exact events by kind, in pages; grouped with count, total, average, 95th percentile and worst; one event with its stack and properties |
 | `trace_compare` | Read | What got slower or faster between two traces |
 | `trace_export` | Control | Write a trace into the trace folder as speedscope JSON, or as a copy of the recording (`.nettrace`, or `.etl` for .NET Framework) |
+| `benchmarks_list` | Read | The solution's BenchmarkDotNet benchmarks, found in the source without a build: for each method its class, the `--filter` that runs it alone, whether it is the baseline, its parameters and arguments, and why BenchmarkDotNet would refuse its class |
+| `benchmarks_run` | Build | Run one project's benchmarks, or the classes and methods named, with `dotnet run -c Release`, a job (dry, short, medium, default) and the memory diagnoser; waits up to `waitSeconds` (at most 600) and returns the results compared with the pinned baseline or the previous run, else the run's id |
+| `benchmarks_results` | Read | A run from the history (the latest, a project's latest, or one by id): `running` while it goes on, then each benchmark's mean, error, allocations and ratio, what got slower or faster beyond the threshold and both runs' error, and allocation increases; at most 50 regressions and 200 results a page |
 
 ### Memory profiler
 
@@ -111,6 +114,10 @@ With it on, these tools save as the IDE's own commands do: a file that already h
 | `coverage_file` | Read | One file's coverage: the lines no test ran and the lines with branches not taken, as ranges such as `12-30`, and whether the file changed since the run |
 | `tests_results` | Read | What each test did when it last ran, whoever ran it, failures first, paged; with `test` set to `Class.Method`, the whole message, stack trace and output of one |
 | `tests_cancel` | Control | Stop the test run, including the build before it |
+| `uitest_record_start` | Control | Start recording a UI test in the app running with inspection: clicks, typing, list and combo box choices, check boxes, shortcuts and windows become steps, after the steps recorded before unless `clear` is set. A password box is recorded as a step that reads an environment variable, never its text |
+| `uitest_record_stop` | Control | Stop recording and list the steps, as `uitest_steps` does |
+| `uitest_steps` | Read | The recorded steps, paged: what each did, how a test finds its element (AutomationId, x:Name, a name or text with the control type, or a position), whether that is strong or weak, and where the element is written in XAML |
+| `uitest_generate` | Read | The steps as a C# test class for a test project of the solution, with FlaUI or plain UI Automation and the project's xUnit, NUnit or MSTest; writes no file |
 
 ### Quick actions, search, tasks, packages, Git and the API client
 

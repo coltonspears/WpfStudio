@@ -28,6 +28,14 @@ public interface IInspectionSession : IAsyncDisposable
         Task.FromResult(new AppearanceResponse(request, AppearanceSnapshot.Unavailable("This inspection session does not provide appearance details.")));
     Task<LiveDataCaptureResult> CaptureDataAsync(LiveDataCaptureRequest request, CancellationToken cancellationToken = default) =>
         Task.FromResult(new LiveDataCaptureResult(request, false, Status: "This inspection session does not capture data."));
+    /// <summary>Steps of a UI test recording, as the application sends them while it records. Raised on the connection's reader thread.</summary>
+    event Action<UiTestRecordStepNotification>? UiTestStepsRecorded { add { } remove { } }
+    Task<UiTestRecordState> StartUiTestRecordingAsync(UiTestRecordStartRequest request, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new UiTestRecordState(false, 0, 0, false, "This inspection session cannot record UI tests."));
+    Task<UiTestRecordState> StopUiTestRecordingAsync(UiTestRecordStopRequest request, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new UiTestRecordState(false, 0, 0, false, "This inspection session cannot record UI tests."));
+    Task<UiTestRecordElementState> DescribeUiTestElementAsync(UiTestRecordDescribeRequest request, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new UiTestRecordElementState(false, "This inspection session cannot describe elements for UI tests."));
     Task<InspectionModuleCatalog> GetModulesAsync(CancellationToken cancellationToken = default);
     Task<InspectionPickState> SetPickingAsync(InspectionPickRequest request, CancellationToken cancellationToken = default);
     Task<InspectionHighlightResult> HighlightAsync(InspectionHighlightRequest request, CancellationToken cancellationToken = default);
@@ -164,6 +172,65 @@ public sealed class InspectionSession : IInspectionSession
         var result = await RequestAsync<LiveDataCaptureResult>("data-capture", request, cancellationToken).ConfigureAwait(false);
         if (result.Request != request) throw new InvalidDataException("The data capture response does not match the selected element.");
         return result;
+    }
+
+    public event Action<UiTestRecordStepNotification>? UiTestStepsRecorded;
+
+    private const string NoUiTestRecording = "This application's inspection agent cannot record UI tests. Launch it again with inspection from this version.";
+
+    public async Task<UiTestRecordState> StartUiTestRecordingAsync(UiTestRecordStartRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (Hello is { } hello && !hello.Capabilities.Contains(UiTestRecordProtocol.Capability)) return new(false, 0, 0, false, NoUiTestRecording);
+        var bounded = request with { MaximumSteps = Math.Clamp(request.MaximumSteps, 1, UiTestRecordProtocol.MaximumSteps) };
+        var result = await RequestAsync<UiTestRecordState>(UiTestRecordProtocol.StartKind, bounded, cancellationToken).ConfigureAwait(false);
+        ValidateUiTestState(result);
+        return result;
+    }
+
+    public async Task<UiTestRecordState> StopUiTestRecordingAsync(UiTestRecordStopRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (Hello is { } hello && !hello.Capabilities.Contains(UiTestRecordProtocol.Capability)) return new(false, 0, 0, false, NoUiTestRecording);
+        var result = await RequestAsync<UiTestRecordState>(UiTestRecordProtocol.StopKind, request, cancellationToken).ConfigureAwait(false);
+        ValidateUiTestState(result);
+        return result;
+    }
+
+    public async Task<UiTestRecordElementState> DescribeUiTestElementAsync(UiTestRecordDescribeRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (Hello is { } hello && !hello.Capabilities.Contains(UiTestRecordProtocol.Capability)) return new(false, NoUiTestRecording);
+        var result = await RequestAsync<UiTestRecordElementState>(UiTestRecordProtocol.DescribeKind, request, cancellationToken).ConfigureAwait(false);
+        if (result.Available && (!UiTestRecordProtocol.IsValid(result.Target) || result.Text is { Length: > UiTestRecordProtocol.MaximumTextLength + 1 }
+            || result.ItemCount is < 0))
+            throw new InvalidDataException("The inspection agent described the element in a form this version does not accept.");
+        return result;
+    }
+
+    internal static void ValidateUiTestState(UiTestRecordState state)
+    {
+        if (state.Steps is { } steps && (steps.Count > UiTestRecordProtocol.MaximumSteps || !steps.All(UiTestRecordProtocol.IsValid)))
+            throw new InvalidDataException("The inspection agent sent recorded steps this version does not accept.");
+    }
+
+    internal static bool IsValid(UiTestRecordStepNotification? notification) =>
+        notification is { Recording: > 0, Steps: { } steps } && steps.Count <= UiTestRecordProtocol.MaximumStepsPerNotification
+        && steps.All(UiTestRecordProtocol.IsValid) && notification.Status is null or { Length: <= 2000 };
+
+    /// <summary>A recording's steps, which answer no request. Listeners run on this thread and cannot interrupt the connection.</summary>
+    private void OnUiTestSteps(InspectionMessage message)
+    {
+        if (Hello is not { } hello || !hello.Capabilities.Contains(UiTestRecordProtocol.Capability))
+            throw new InvalidDataException("The inspection agent sent recorded steps without offering to record.");
+        var notification = message.GetPayload<UiTestRecordStepNotification>();
+        if (!IsValid(notification)) throw new InvalidDataException("The inspection agent sent recorded steps this version does not accept.");
+        if (UiTestStepsRecorded is not { } handlers) return;
+        foreach (Action<UiTestRecordStepNotification> handler in handlers.GetInvocationList())
+            try { handler(notification); } catch { /* A listener's failure must not close the inspection connection. */ }
     }
 
     internal static void ValidateBindingSourceResponse(BindingSourceRequest request, BindingSourceResponse result)
@@ -327,6 +394,11 @@ public sealed class InspectionSession : IInspectionSession
         {
             while (await InspectionWire.ReadAsync(_pipe, _lifetimeToken).ConfigureAwait(false) is { } message)
             {
+                if (message.Id == 0 && message.Kind == UiTestRecordProtocol.StepsNotification && message.Error is null)
+                {
+                    OnUiTestSteps(message);
+                    continue;
+                }
                 if (message.Id <= 0 || message.Id > Interlocked.Read(ref _sequence))
                     throw new InvalidDataException("The inspection agent sent an unexpected response ID.");
                 lock (_stateGate) _answered = true;

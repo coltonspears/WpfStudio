@@ -331,6 +331,7 @@
           <MenuItem Header="Run failed tests" Command="{Binding Tests.RunFailedCommand}" />
           <MenuItem Header="Run selected tests until they fail…" c:Ui.Icon="Continue" Command="{Binding RunTestsUntilFailureCommand}" ToolTip="The tests selected in the Tests pane, or its playlist, again and again until a run fails; the Tests pane sets how many times at most" />
           <MenuItem Header="Run affected tests" c:Ui.Icon="Diff" Command="{Binding Tests.RunAffectedCommand}" InputGestureText="Ctrl+Alt+T" ToolTip="Only the tests your changes since the last test run can affect" />
+          <MenuItem Header="Record UI test…" c:Ui.Icon="Record" Command="{Binding OpenUiTestRecordCommand}" ToolTip="Records clicks, typing and choices in the app running with inspection, then writes them as a test in a test project" xmlns:ut="clr-namespace:WpfStudio.App.Features.UiTestRecord" ut:UiTestRecordOverlayHost.Model="{Binding UiTestRecord}" />
           <MenuItem Header="Run all tests with coverage" c:Ui.Icon="Gauge" Command="{Binding Coverage.RunAllCommand}" />
           <MenuItem Header="Run test at caret with coverage" Command="{Binding RunTestAtCaretWithCoverageCommand}" />
           <MenuItem Header="Show coverage" Command="{Binding ShowCoverageCommand}" />
@@ -396,6 +397,7 @@
           </MenuItem>
           <MenuItem Header="Memory profiler…" c:Ui.Icon="Layers" Command="{Binding ShowToolCommand}" CommandParameter="Profiler" />
           <MenuItem Header="Performance profiler…" c:Ui.Icon="Gauge" Command="{Binding ShowToolCommand}" CommandParameter="Performance" ToolTip="Record a .NET process and see where the time goes: flame graph, call tree, hot spots and thread timeline" />
+          <MenuItem xmlns:bm="clr-namespace:WpfStudio.App.Features.Benchmarks" Header="Benchmarks…" c:Ui.Icon="Timeline" Command="{Binding OpenBenchmarksCommand}" bm:BenchmarksOverlayHost.Model="{Binding Benchmarks}" ToolTip="Run BenchmarkDotNet benchmarks in Release and see which got slower or allocate more than before" />
           <MenuItem Header="Agents (MCP server)…" c:Ui.Icon="Plug" Command="{Binding OpenSettingsCommand}" CommandParameter="Agents" ToolTip="Let a coding agent use the profilers and the workspace of this IDE" />
           <MenuItem Header="API load run…" c:Ui.Icon="Gauge" Command="{Binding OpenApiLoadRunCommand}" ToolTip="Send a request or a collection from many users at once and see how the server holds up" />
           <MenuItem xmlns:ac="clr-namespace:WpfStudio.App.Features.ApiContract" Header="Check API against OpenAPI…" c:Ui.Icon="Target" Command="{Binding OpenApiContractCommand}" ac:ApiContractOverlayHost.Model="{Binding ApiContract}" ToolTip="Check the responses of a collection's requests against its OpenAPI description, and list the operations no request calls" />

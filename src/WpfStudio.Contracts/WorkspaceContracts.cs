@@ -346,6 +346,9 @@ public interface IWorkspaceRpc
     /// <summary>The tests that changes to these files can affect: those declared in them, and those of dependent test projects that use what they declare.</summary>
     Task<AffectedTestsResult> GetAffectedTestsAsync(AffectedTestsRequest request, CancellationToken cancellationToken)
         => Task.FromResult(new AffectedTestsResult([], 0, [], Status: "This language worker cannot work out affected tests. Restart the workspace."));
+    /// <summary>The BenchmarkDotNet benchmarks of the open solution's projects: their classes, methods, parameters and baselines.</summary>
+    Task<BenchmarkCatalog> GetBenchmarksAsync(CancellationToken cancellationToken)
+        => Task.FromResult(new BenchmarkCatalog([], [], Status: "This language worker cannot find benchmarks. Restart the workspace."));
     /// <summary>Roslyn's C# code fixes for diagnostics at the span and refactorings available there.</summary>
     Task<CodeActionsResult> GetCodeActionsAsync(CodeActionsRequest request, CancellationToken cancellationToken);
     /// <summary>Computes, but does not apply, the edits of an action returned by <see cref="GetCodeActionsAsync"/>.</summary>
