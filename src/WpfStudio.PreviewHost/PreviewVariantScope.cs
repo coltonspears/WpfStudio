@@ -174,7 +174,8 @@ internal sealed class PreviewVariantScope
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            throw new InvalidOperationException($"{name} could not be used as the theme: {exception.GetBaseException().Message}", exception);
+            // Not chained: a failed render reports its innermost exception, and this message is the one that names the theme.
+            throw new InvalidOperationException($"{name} could not be used as the theme: {exception.GetBaseException().Message}");
         }
     }
 
