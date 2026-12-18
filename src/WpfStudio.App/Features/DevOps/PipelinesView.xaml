@@ -27,6 +27,29 @@
             ToolTip="Run the selected pipeline on a branch you choose"/>
     <ComboBox ItemsSource="{Binding Views}" SelectedItem="{Binding SelectedView}" DisplayMemberPath="Label" AutomationProperties.Name="Pipeline list"/>
    </DockPanel>
+   <!-- Run on a branch: the remote's branches to choose from; a typed name is checked as Git would before Run is offered. -->
+   <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="0,8,0,0" Padding="10" Visibility="{Binding IsRunFormOpen, Converter={StaticResource BooleanToVisibility}}">
+    <Border.InputBindings>
+     <KeyBinding Key="Escape" Command="{Binding CloseRunFormCommand}"/>
+     <KeyBinding Key="Return" Command="{Binding StartRunCommand}"/>
+    </Border.InputBindings>
+    <StackPanel>
+     <DockPanel>
+      <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Width="22" Height="22" Command="{Binding CloseRunFormCommand}" ToolTip="Cancel (Esc)" AutomationProperties.Name="Cancel"/>
+      <TextBlock Text="{Binding RunFormTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+     </DockPanel>
+     <ComboBox IsEditable="True" ItemsSource="{Binding RunBranchChoices.Items}" Text="{Binding RunBranchChoices.Text, UpdateSourceTrigger=PropertyChanged}" Margin="0,8,0,0" MaxDropDownHeight="320"
+               b:Interaction.FocusWhenTrue="{Binding FocusRunBranch}" AutomationProperties.Name="Branch to run on" ToolTip="Choose one of the remote's branches, or type a branch or ref"/>
+     <TextBlock Text="Reading the remote's branches…" Style="{StaticResource Meta}" Margin="0,4,0,0" Visibility="{Binding IsReadingBranches, Converter={StaticResource BooleanToVisibility}}"/>
+     <TextBlock Text="{Binding RunBranchStatus}" Style="{StaticResource Meta}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding RunBranchStatus, Converter={StaticResource Presence}}"/>
+     <TextBlock Text="{Binding RunBranchProblem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" FontSize="11.5" Margin="0,4,0,0" Visibility="{Binding RunBranchProblem, Converter={StaticResource Presence}}"/>
+     <TextBlock Text="{Binding RunBranchNote}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" FontSize="11.5" Margin="0,4,0,0" Visibility="{Binding RunBranchNote, Converter={StaticResource Presence}}"/>
+     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+      <Button Content="Cancel" Command="{Binding CloseRunFormCommand}"/>
+      <Button Content="Run" c:Ui.Icon="Play" Style="{StaticResource AccentButton}" Command="{Binding StartRunCommand}" Margin="8,0,0,0" ToolTip="Enter: queue the run on this branch"/>
+     </StackPanel>
+    </StackPanel>
+   </Border>
    <DockPanel DockPanel.Dock="Top" Margin="2,8,0,6">
     <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="All runs" c:Ui.Icon="Close" Padding="4,0" Command="{Binding ClearPipelineFilterCommand}"
             Visibility="{Binding HasPipelineFilter, Converter={StaticResource BooleanToVisibility}}" ToolTip="Back to the list"/>

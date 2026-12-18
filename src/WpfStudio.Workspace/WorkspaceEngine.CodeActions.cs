@@ -57,6 +57,7 @@ public sealed partial class WorkspaceEngine
                 : new DocumentEdits(change.Path, versions.GetValueOrDefault(Path.GetFullPath(change.Path)), change.Changes.Select(ToEdit).ToArray(), TextHash(change.Before.ToString())));
         }
         if (documents.Count == 0) throw new InvalidOperationException("This action does not change any source file.");
+        if (CodeActionFixAll.ScopeOf(entry.Item) is not null) warnings.Insert(0, documents.Count == 1 ? "Fix all changes 1 file." : $"Fix all changes {documents.Count} files.");
         return new(documents, warnings, ApiChanges: apiChanges);
     }
 }

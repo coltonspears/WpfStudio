@@ -10,8 +10,9 @@ namespace WpfStudio.Workspace.Xaml;
 /// <summary>
 /// A dictionary in another file that a resource or style can be written to: App.xaml, or a dictionary merged into it or into this
 /// file. <paramref name="MergedAt"/> is where this file merges it, null when the application does, which is loaded before any view.
+/// <paramref name="SourceAt"/> is where the merging file's <c>ResourceDictionary Source</c> element starts, in this file or in App.xaml.
 /// </summary>
-public sealed record XamlResourceFile(string Path, string Text, long Version, string Label, bool IsApplication, int? MergedAt = null);
+public sealed record XamlResourceFile(string Path, string Text, long Version, string Label, bool IsApplication, int? MergedAt = null, int? SourceAt = null);
 
 /// <summary>The markup a refactoring reads: the document, the caret and selection, the other dictionaries, and the project's types when known.</summary>
 internal sealed record XamlRefactoringInput(string Path, string Text, long Version, int Position, int SelectionStart = 0, int SelectionLength = 0,

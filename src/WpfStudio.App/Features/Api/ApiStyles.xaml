@@ -343,6 +343,8 @@
               Visibility="{Binding PlacementTarget.DataContext.CanContain, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BooleanToVisibility}}" />
     <MenuItem Header="Export as Postman collection…" Command="{Binding ExportPostmanCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
               Visibility="{Binding PlacementTarget.DataContext.CanContain, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BooleanToVisibility}}" />
+    <MenuItem Header="Clear response history…" c:Ui.Icon="Clock" Command="{Binding ClearResponseHistoryCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+              Visibility="{Binding PlacementTarget.DataContext.IsRequest, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BooleanToVisibility}}" />
     <Separator />
     <MenuItem Header="Delete…" c:Ui.Icon="Trash" Command="{Binding DeleteNodeCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
   </ContextMenu>

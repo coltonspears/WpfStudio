@@ -139,6 +139,7 @@ public sealed partial class ShellViewModel
     void IDocumentSessionHost.DocumentOpened(EditorViewModel editor)
     {
         ConnectNavigation(editor);
+        ConnectMemberRefactorings(editor);
         EnsurePinsLoaded();
         _placeTexts[editor.State.Path] = editor.State.Content;
         if (_pinned.Contains(editor.State.Path)) { editor.IsPinned = true; KeepPinnedFirst(); }

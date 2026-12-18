@@ -67,6 +67,7 @@
           <TextBlock Text="CONTAINER" Style="{StaticResource SectionLabel}" />
           <ComboBox ItemsSource="{Binding Containers}" Text="{Binding Container, UpdateSourceTrigger=PropertyChanged}" IsEditable="True"
                     b:Interaction.FocusWhenTrue="{Binding FocusFirst}" AutomationProperties.Name="Container element" />
+          <TextBlock Text="{Binding ContainerProblem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding ContainerProblem, Converter={StaticResource Presence}}" />
           <TextBlock Text="Choose one, or type another element with its prefix, such as local:Card." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" />
         </StackPanel>
 
