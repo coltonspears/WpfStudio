@@ -1537,6 +1537,25 @@ Checked by reading only: every new binding path, command, resource key, converte
 
 Not validated: anything on screen or by keyboard, selecting lines in split and inline diffs, multi-select in the change lists, the Recycle Bin itself, Windows paths and line endings in the new tests, and pull, fetch and prune against a real hosted remote with credentials (the tests use local bare repositories).
 
+## Several carets and selections (2026-12-17)
+
+Written in a Linux container with .NET SDK 10.0.405, building with `-p:EnableWindowsTargeting=true`. WPF cannot run there, so no editor was shown, typed into or clicked, and no caret was seen on screen.
+
+| Check | Result |
+| --- | --- |
+| `src/WpfStudio.App` build | 0 warnings, 0 errors |
+| `tests/WpfStudio.Core.Tests` build | 0 warnings, 0 errors |
+| `tests/WpfStudio.Shell.Tests` build | 0 warnings, 0 errors (compiled only; this project cannot run on Linux) |
+| `MultiCaretTests` in Core (merging, toggling, removing the last caret, the 10,000 cap, typing, Enter, Tab, Backspace, Delete, word deletes, paste split, copy and cut, moves by character, word, line, Home and End, adding above and below, next and every occurrence, line reading; with tabs, CRLF, carets at offset 0 and at the end, adjacent carets, touching selections, a caret inside a selection and surrogate pairs) | 68 passed |
+
+With the merge of a caret at a selection's edge and the `\r\n` step taken out of the logic, `MultiCaretTests` failed (2 cases), and passed again with them back.
+
+Compiled only, first run on Windows CI: `MultiCaretEditorTests` in Shell (10 tests through a real `EditorSurface`, shown off screen so keys and commands take their real route): typing at three carets and one undo, editing and caret commands at every caret, next occurrence twice then typing, every occurrence through the view model's request, paste split by lines with copy and cut, carets above and below, Esc through a real key event in a shown window, completion and bracket pairing kept out with two carets and back with one, and a format edit or a reload returning to one caret.
+
+Checked by reading only: the order of the editor's handlers (the layer's key handler runs before the editor's own Esc, Tab and Ctrl+Space handling; text input and commands are taken in their tunnelling preview at the editor, before completion, typing assistance and AvalonEdit's own commands); the Edit menu's Carets submenu bindings against the new `ShellViewModel` commands; drawing the other carets and selections in the visible lines only.
+
+Not validated: anything on screen or by keyboard on Windows, including whether Ctrl+Alt+Up and Ctrl+Alt+Down reach the editor on machines whose graphics driver takes them to rotate the screen, Shift+Alt+; on keyboard layouts where `;` is on another key, Ctrl+Alt+Click with an AltGr layout, the look of the other carets beside the blinking primary one, and typing speed with thousands of carets.
+
 ## Code Assist line model 4.0.0 (2026-11-05)
 
 Line model 4.0.0 read exactly what 3.0.0 read, by dataset hash. It is a 6-layer transformer with a copy head instead of a GRU, and a learned gate scores each finished line. The aim was more whole lines and fewer lone words and accessors.
