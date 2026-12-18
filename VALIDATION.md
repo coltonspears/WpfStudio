@@ -641,6 +641,29 @@ Checked by reading: each new binding names a public member of its DataContext; `
 
 Not validated, and to be checked on Windows: every changed control as drawn and with the keyboard (arrows, type-ahead, Enter, Esc, typing past the list); the run form's focus when it opens; the environment variable dropdown inside the profile grid; the path warnings on a real project; the branch lists against Azure DevOps and GitHub; both themes; and the Shell suite.
 
+## Inline values while debugging (2026-12-17)
+
+While the debugger is stopped in an open C# file, each line of the stopped method from its signature down to the stopped line ends with the values of the variables it uses (`name = value`), members of `this` included; values that changed since the previous stop in the same frame are drawn in the warning colour. **View > Inline values while debugging** and a palette entry turn it off and on, and the choice is saved in `debug-inline-values.json`.
+
+**Where this was checked.** The change was written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`, with no Windows machine and no Wine. No WPF code ran: no editor drew a note, no menu opened, and no program was debugged with netcoredbg.
+
+| Check | Result |
+| --- | --- |
+| `src/WpfStudio.App`, Debug | 0 warnings, 0 errors |
+| `tests/WpfStudio.Core.Tests` and `tests/WpfStudio.Shell.Tests`, compiled | 0 warnings, 0 errors |
+| `DebugInlineValuesTests` in the Core suite, run on Linux | 69 of 69 passed: names found and skipped in regular, verbatim, raw, UTF-8 and every form of interpolated string (holes read, doubled braces and format clauses skipped, strings nested in holes), character literals, line and block comments and preprocessor lines; member access, conditional access, aliases, named arguments, property patterns, object initializers and with expressions ignored; members of `this`, a local hiding a member; order and one value per name; shortening, the four-value limit; changed marks across two stops and the same stop read twice; the range walk (signature over several lines, lambdas, regions, a `where T : class` method in a record, expression-bodied members, top-level statements, the 400-line cap); an empty variable list; the saved toggle; a 5,000-line file whose work, counted in characters the scanner looked at, stays within twice the stopped member's length |
+| The same suite with interpolation holes skipped and object initializers not recognized, on purpose | 10 failed, naming those cases; the code was then put back |
+| New Shell cases in `DebugInlineShellTests` (6) | Compiled, not run: values appear on a stop and clear on continue, the last stop's frame is not read again at the next stop, values follow the frame chosen in the call stack to another file, nothing is read or shown when turned off (and the saved choice is read), a changed value is marked at the next stop, editing the stopped file works the notes out again without reading the debugger, closing the file clears them, and the editor reports the width of a line's values for the blame note. They drive the shell's `DebuggerViewModel` with a stand-in for the program's values and wait for a condition with a deadline |
+
+**Checked by reading.** The View menu item binds `InlineDebugValues.ShowValues`, a public settable property of the shell; the notes use `InlayHintBrush` and `WarningBrush`, which both themes define; the editor adds one line to the `EditorSurface` constructor and the blame note's position adds the width of the line's values (`GitBlameLineNote.cs`, one changed line); nothing is computed while the debugger is not stopped, and drawing only looks up the visible lines in the map computed at the stop.
+
+### Not validated
+
+- **Real debugging with netcoredbg**: the scopes and the members of `this` as it reports them (its `Static members` and `Non-Public members` groups are not names, so they never match), values of a real program, a step without a `continued` event, and the values clearing while the program runs.
+- **The editor as drawn**: the notes' placement after the text, word wrap, folded lines, zoom, both themes, and the blame note starting after the values on the caret's line.
+- **The Shell cases** above, which run first on Windows CI.
+- **The range is lexical**: it comes from brace blocks, not from the language service, so a member whose braces are unbalanced by broken text, or a stop inside a property or an expression-bodied member, annotates fewer lines than it could.
+
 ## Debugger parity with Visual Studio (2026-12-17)
 
 Run to cursor (Ctrl+F10), Restart debugging (Ctrl+Shift+F5), changing a local's or a watch's value while paused, an Immediate tab, exception settings by type with a fuller exception report, breakpoints on a function by name, Delete all breakpoints (Ctrl+Shift+F9), frame locations and thread ids in the call stack, DataTips that expand with Add to watch and Copy value, and Just My Code and step filtering in the Debug menu.
