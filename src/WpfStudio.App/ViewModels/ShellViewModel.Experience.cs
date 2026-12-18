@@ -285,6 +285,8 @@ public sealed partial class ShellViewModel
         yield return Command("View", "SQL Server", ShowToolCommand, Workbenches.Database, icon: "Database");
         yield return Command("Tools", "Memory profiler", ShowToolCommand, Workbenches.Profiler, icon: "Layers", detail: "Dumps, live snapshots, GC roots and reference-removal estimates");
         yield return Command("Tools", "Performance profiler", ShowToolCommand, Workbenches.Performance, icon: "Gauge", detail: "Record a .NET process: flame graph, call tree, hot spots, thread timeline and findings");
+        yield return Command("Tools", "Benchmarks", OpenBenchmarksCommand, icon: "Timeline", detail: "Run BenchmarkDotNet benchmarks and see which got slower or allocate more than before");
+        yield return Command("Tools", "Run benchmark at caret", RunBenchmarkAtCaretCommand, icon: "Play", detail: "The [Benchmark] method around the caret, or every benchmark of its class");
         yield return Command("Tools", "Open performance trace…", OpenPerformanceTraceCommand, icon: "FolderOpen", detail: "A .nettrace or .etl file recorded here, by dotnet-trace, by PerfView or by an agent");
         yield return Command("Tools", "Agents and MCP server settings", OpenSettingsCommand, AgentsPage, icon: "Plug", detail: "Coding agents, and the tools they may use in this IDE: traces, snapshots, the open solution");
         foreach (var entry in ScratchpadCommands()) yield return entry;
