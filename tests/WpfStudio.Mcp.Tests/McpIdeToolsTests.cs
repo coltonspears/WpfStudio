@@ -197,6 +197,35 @@ public sealed class McpIdeToolsTests
     }
 
     [Fact]
+    public async Task TestsRunAgainAndAgainSayHowOftenEachPassed()
+    {
+        using var ide = new FakeIde();
+        await using var test = await McpTestServer.StartAsync(ide.Providers(), allowBuild: true);
+        var agent = await test.ConnectAsync();
+
+        var run = await agent.CallAsync("tests_run", new { classes = new[] { "CartTests" }, repeat = 10, stopOnFailure = false });
+
+        Assert.Contains("tests repeat 10 Shop.Tests:Shop.Tests.CartTests:*", ide.Calls);
+        Assert.Equal(10, run.GetProperty("runs").GetInt32());
+        Assert.Equal(3, run.GetProperty("failedRun").GetInt32());
+        // The one that did not pass every time comes first, with its first failure.
+        var flaky = run.Items("passCounts").First();
+        Assert.Equal(("Removes", 7, 10, 3), (flaky.Str("method"), flaky.GetProperty("passed").GetInt32(), flaky.GetProperty("runs").GetInt32(), flaky.GetProperty("firstFailedRun").GetInt32()));
+        Assert.Contains("Expected: 1", flaky.Str("firstFailure"));
+        Assert.Equal(3, run.Items("passCounts").Count());
+
+        // Once is an ordinary run, without pass counts; until failure is what repeat does unless told otherwise.
+        var once = await agent.CallAsync("tests_run", new { classes = new[] { "CartTests" } });
+        Assert.False(once.TryGetProperty("passCounts", out _));
+        Assert.Contains("tests run Shop.Tests:Shop.Tests.CartTests:*", ide.Calls);
+        await agent.CallAsync("tests_run", new { methods = new[] { "CartTests.Removes" }, repeat = 25 });
+        Assert.Contains("tests repeat 25 until failure Shop.Tests:Shop.Tests.CartTests:Removes", ide.Calls);
+
+        Assert.Contains("repeat is from 1 to 100", await agent.FailAsync("tests_run", new { repeat = 101 }));
+        Assert.Contains("repeat is from 1 to 100", await agent.FailAsync("tests_run", new { repeat = 0 }));
+    }
+
+    [Fact]
     public async Task ASymbolIsNamedOrPlacedAndARenameIsPlannedBeforeItIsMade()
     {
         using var ide = new FakeIde();
