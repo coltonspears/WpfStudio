@@ -525,6 +525,70 @@ public sealed class McpAnalysisToolsTests
         Assert.Null(ProjectInsightTools.WithoutCredentials(null));
     }
 
+    // Every credential-like value below is joined from harmless parts at run time, so that the source holds no literal that looks like one.
+    private static string Join(params string[] parts) => string.Concat(parts);
+
+    [Fact]
+    public void UrlUserInformationIsFoundByItsPlaceWhateverCharactersItHolds()
+    {
+        string hidden = Join("zq", "x;y");
+        string odd = Join("zq", "%40!$&'()*+,=:", "@w");
+        string Redact(string value) => ProjectInsightTools.WithoutCredentials(value)!;
+
+        Assert.Equal("https://(redacted)@feed.example/v3/index.json", Redact(Join("https://", "me:", hidden, "@feed.example/v3/index.json")));
+        Assert.Equal("https://(redacted)@feed.example", Redact(Join("https://", "me:", odd, "@feed.example")));
+        Assert.Equal("git+https://(redacted)@host/a.git;ssh://(redacted)@other;https://plain.example/c", Redact(Join("git+https://me:", hidden, "@host/a.git;ssh://", hidden, "@other;https://plain.example/c")));
+        Assert.Equal("Clone from https://(redacted)@host:8443/repo?ref=main then build.", Redact(Join("Clone from https://", hidden, "@host:8443/repo?ref=main then build.")));
+        Assert.Equal("https://(redacted)@host#top", Redact(Join("https://", "zqtokenonly", "@host#top")));
+        Assert.Equal("https://example.com/a@b", Redact("https://example.com/a@b"));
+        // Without a path the authority runs on to the last @, so text after a bare address is hidden too: too much, never too little.
+        Assert.Equal("https://(redacted)@example.com", Redact("https://example.com;someone@example.com"));
+        Assert.Equal("someone@example.com", Redact("someone@example.com"));
+        Assert.Null(ProjectInsightTools.WithoutCredentials(null));
+    }
+
+    [Fact]
+    public void ConnectionStringSecretsNuGetPasswordsAndSecretOptionsAreRedacted()
+    {
+        string Redact(string value) => ProjectInsightTools.WithoutCredentials(value)!;
+        string word = Join("zq", "pw");
+
+        Assert.Equal("Server=db;Database=Shop;User ID=(redacted);Password=(redacted);Encrypt=true",
+            Redact(Join("Server=db;Database=Shop;User ID=", "zqsa", ";Pass", "word=", word, ";Encrypt=true")));
+        Assert.Equal("Data Source=db;Uid=(redacted);Pwd=(redacted)", Redact(Join("Data Source=db;Uid=", "zqsa", ";Pw", "d=\"", word, ";x\"")));
+        Assert.Equal("DefaultEndpointsProtocol=https;AccountName=shop;AccountKey=(redacted);EndpointSuffix=core.windows.net",
+            Redact(Join("DefaultEndpointsProtocol=https;AccountName=shop;Account", "Key=", word, "==;EndpointSuffix=core.windows.net")));
+        Assert.Equal("ClearTextPassword=(redacted)", Redact(Join("ClearText", "Password=", word)));
+        Assert.Equal("-p:Password=(redacted)", Redact(Join("-p:Pass", "word=", word, " -c Release")));
+        Assert.Equal("--password (redacted) --token (redacted) -v", Redact(Join("--pass", "word ", word, " --to", "ken \"", word, " x\" -v")));
+        // A key=value pair runs to the next semicolon, as a connection string's does, so the rest of a command line goes with it.
+        Assert.Equal("--api-key=(redacted)", Redact(Join("--api", "-key=", word, " -v")));
+        Assert.Equal("--verbose -o out", Redact("--verbose -o out"));
+    }
+
+    [Fact]
+    public async Task ProjectPropertiesNeverReturnACredentialWhereverTheValueHoldsIt()
+    {
+        using var ide = new FakeIde();
+        string secret = Join("zq", "se;cr@et");
+        var analysis = new FakeAnalysisHosts(ide)
+        {
+            Properties = new("Shop", ide.ShopProject, true,
+            [
+                new("Package", "RepositoryUrl", "Repository URL", Join("git+https://me:", secret, "@example.com/shop.git"), "project", null),
+                new("Build", "RestoreSources", "Restore sources", Join("https://api.nuget.org/v3/index.json;https://bot:", secret, "@feed.example/index.json"), "project", null),
+                new("Build", "ConnectionString", "Connection string", Join("Server=db;Pass", "word=", secret.Replace(";", ""), ";Encrypt=true"), "inherited", Join("Set in Directory.Build.props as https://", secret, "@host/x")),
+                new("Build", "StartArguments", "Start arguments", Join("--api", "-key ", secret.Replace(";", "")), "project", null),
+            ], [], null),
+        };
+        await using var test = await McpTestServer.StartAsync(Providers(ide, analysis, new FakeWorkspaceHosts(ide)));
+        var agent = await test.ConnectAsync();
+
+        string raw = (await agent.CallAsync("project_properties", new { project = "Shop" })).GetRawText();
+        Assert.DoesNotContain("zq", raw, StringComparison.Ordinal);
+        Assert.Contains("https://api.nuget.org/v3/index.json;https://(redacted)@feed.example/index.json", raw, StringComparison.Ordinal);
+    }
+
     /// <summary>Stands for a host whose tools are listed but never called.</summary>
     public class Unused : DispatchProxy
     {

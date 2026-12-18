@@ -176,7 +176,7 @@ internal sealed class ProjectInsightTools(IProjectInsightHost host, IStudioHost 
     }
 
     [McpServerTool(Name = "project_properties", Title = "A project's settings", ReadOnly = true, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Reads a project's settings as the IDE's Project properties form shows them, from the project file on disk: target frameworks, output type, assembly name, root namespace, nullable, language version, warnings, platform, package, publish and signing settings, each with its page, its value and where the value comes from (project: set in the project file; inherited: from Directory.Build.props; conditioned: set under a condition such as a configuration, shown read-only; complex: written with markup or comments, shown read-only; not_set: the SDK's default applies). Also the names of its launch profiles. It changes nothing; credentials in a URL are never returned.")]
+    [Description("Reads a project's settings as the IDE's Project properties form shows them, from the project file on disk: target frameworks, output type, assembly name, root namespace, nullable, language version, warnings, platform, package, publish and signing settings, each with its page, its value and where the value comes from (project: set in the project file; inherited: from Directory.Build.props; conditioned: set under a condition such as a configuration, shown read-only; complex: written with markup or comments, shown read-only; not_set: the SDK's default applies). Also the names of its launch profiles. It changes nothing; credentials (in a URL, a connection string or a command-line option) are never returned.")]
     public async Task<ProjectSettingList> Properties(
         [Description("The project: its name, file name or path.")] string project,
         [Description("Only settings of this page: Application, Build, Package, Publish or Signing.")] string? page = null,
@@ -189,14 +189,60 @@ internal sealed class ProjectInsightTools(IProjectInsightHost host, IStudioHost 
         if (onPage is not null && !read.Properties.Any(p => p.Page.Equals(onPage, StringComparison.OrdinalIgnoreCase)))
             throw new McpException($"The form has no page '{onPage}'. Its pages are: {string.Join(", ", read.Properties.Select(p => p.Page).Distinct(StringComparer.OrdinalIgnoreCase))}.");
         var rows = read.Properties.Where(p => (onPage is null || p.Page.Equals(onPage, StringComparison.OrdinalIgnoreCase)) && (includeNotSet || p.Source != "not_set"))
-            .Select(p => new ProjectSettingRow(p.Page, p.Name, p.Label, p.Source, ToolInput.Clip(WithoutCredentials(p.Value), 1000), ToolInput.Clip(p.Note, 500))).ToArray();
+            .Select(p => new ProjectSettingRow(p.Page, p.Name, p.Label, p.Source, ToolInput.Clip(WithoutCredentials(p.Value), 1000), ToolInput.Clip(WithoutCredentials(p.Note), 500))).ToArray();
         return new(read.Project, read.ProjectPath, read.SdkStyle ? "sdk" : "legacy", rows, read.LaunchProfiles.Count == 0 ? null : [.. read.LaunchProfiles.Take(50)],
             read.LaunchNote ?? (rows.Length == 0 ? "Nothing on this page is set in the project; includeNotSet lists the defaults." : null));
     }
 
-    /// <summary>A value with the user name and password that a URL in it may carry before its host replaced, so that no credential reaches the model.</summary>
-    internal static string? WithoutCredentials(string? value) => value is null ? null
-        : System.Text.RegularExpressions.Regex.Replace(value, @"(?<scheme>[A-Za-z][A-Za-z0-9+.\-]*://)[^/@\s;]+@", "${scheme}" + ApiClientTools.Redacted + "@");
+    /// <summary>
+    /// A value with every credential it may carry replaced by <see cref="ApiClientTools.Redacted"/>, so that none reaches the model: the user
+    /// information of each URL (<c>scheme://user:password@host</c>, found by its structure, whatever characters it holds), the values of
+    /// connection-string and NuGet keys that hold a secret or a login (<c>Password=</c>, <c>Pwd=</c>, <c>User ID=</c>, <c>AccountKey=</c>,
+    /// <c>ClearTextPassword=</c>…), and the values of command-line options that pass one (<c>--password</c>, <c>--api-key</c>, <c>--token</c>…).
+    /// </summary>
+    internal static string? WithoutCredentials(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return value;
+        string result = WithoutUserInformation(value);
+        result = SecretPair.Replace(result, match => match.Groups["value"].Length == 0 ? match.Value
+            : match.Value[..(match.Groups["value"].Index - match.Index)] + ApiClientTools.Redacted);
+        return SecretOption.Replace(result, match => match.Groups["flag"].Value + match.Groups["separator"].Value + ApiClientTools.Redacted);
+    }
+
+    /// <summary>
+    /// Each URL's user information replaced: everything between <c>://</c> and the last <c>@</c> before the authority ends, at the first
+    /// <c>/</c>, <c>?</c>, <c>#</c> or line break. A password may hold any character, an <c>@</c> or a <c>;</c> included, so the authority is
+    /// found by where it ends, never by which characters it may hold. Erring this way can hide text that is not a credential, never show one.
+    /// </summary>
+    private static string WithoutUserInformation(string value)
+    {
+        var text = new System.Text.StringBuilder(value.Length);
+        int copied = 0;
+        foreach (System.Text.RegularExpressions.Match scheme in UrlScheme.Matches(value))
+        {
+            int start = scheme.Index + scheme.Length;
+            if (start < copied) continue;
+            int end = value.IndexOfAny(['/', '?', '#', '\r', '\n'], start);
+            if (end < 0) end = value.Length;
+            int at = value.LastIndexOf('@', end - 1, end - start);
+            if (at < start) continue;
+            text.Append(value, copied, start - copied).Append(ApiClientTools.Redacted);
+            copied = at;
+        }
+        return copied == 0 ? value : text.Append(value, copied, value.Length - copied).ToString();
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex UrlScheme = new(@"[A-Za-z][A-Za-z0-9+.\-]*://", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary><c>Key=value</c> as connection strings, MSBuild <c>-p:</c> arguments and NuGet settings write it, for keys that hold a secret or a login.</summary>
+    private static readonly System.Text.RegularExpressions.Regex SecretPair = new(
+        @"(?<![A-Za-z0-9_])(?:cleartextpassword|password|pwd|user\s*id|uid|account\s*key|shared\s*access\s*(?:key|signature)|client\s*secret|api[\s_-]?key|access[\s_-]?token|token|secret)\s*=\s*(?<value>""[^""]*""|'[^']*'|[^;\r\n]*)",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>A command-line option that passes a secret, with its value after a space or <c>=</c>.</summary>
+    private static readonly System.Text.RegularExpressions.Regex SecretOption = new(
+        @"(?<flag>(?<![A-Za-z0-9_-])--?(?:password|pwd|api-?key|access-token|token|client-secret|secret))(?<separator>\s*=\s*|\s+)(?<value>""[^""]*""|'[^']*'|\S+)",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     private static BuildTimingStep Step(StudioBuildTimingStep step) => new(step.Name, Seconds(step.Time), Percent(step.Share), step.Calls);
     private static double Seconds(TimeSpan time) => Math.Round(time.TotalSeconds, 3);
