@@ -280,6 +280,13 @@ public static class ReleaseNoteCatalog
             "The Debug page edits the profiles in Properties/launchSettings.json: add, copy, rename, delete or make one the default, and set its program, arguments, working directory and environment variables. The run toolbar lists the changed profiles at once.",
             "Apply shows the change to each file as a diff first. Only the lines that change are rewritten, the file keeps its encoding and line endings, and it is read back afterwards: if it does not hold what was meant, the previous content is restored and you are told.",
         ]),
+        new("Unreleased", "Publish from the IDE",
+        [
+            "Build > Publish… publishes a project to a folder with dotnet publish. Configuration, framework, deployment, runtime and debug symbols are dropdowns, and options the SDK would refuse cannot be chosen: the reason is shown beside them.",
+            "Profiles in Properties/PublishProfiles are read and saved the way Visual Studio writes them; everything else in the file is kept. Profiles for ClickOnce, Web Deploy or containers are listed but not run.",
+            "The exact command is shown and copyable. Output and errors appear as for a build, Cancel stops it, and the result shows the folder, the file count, size, the largest files and the size of the previous publish.",
+            "Delete existing files first only deletes files an earlier publish from WpfStudio wrote there, and lists them for you to confirm before anything is deleted.",
+        ]),
         new("Unreleased", "Performance report",
         [
             "Help > Performance report shows where the time went since the last report: how long the UI thread kept input waiting, each input event and dispatcher operation under the name of the code that ran, each language worker request as the IDE and as the worker saw it, preview requests and Code Assist runs.",
