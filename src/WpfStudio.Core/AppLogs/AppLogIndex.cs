@@ -84,6 +84,9 @@ public sealed class AppLogIndex
     private long _stable;
     private int _lines, _stableLines;
     private byte[] _fingerprint = [];
+    /// <summary>The last bytes read in full, and where they start: a file replaced by one that begins the same is told by these.</summary>
+    private byte[] _tail = [];
+    private long _tailAt;
     private int _entryLines;
     private Tentative? _tentative;
     private int _firstChanged;
@@ -135,7 +138,7 @@ public sealed class AppLogIndex
         {
             long seen = _tentative?.End ?? _stable;
             if (length < seen) reason = "The file was truncated, so it is read again from its start.";
-            else if (!SameStart(handle)) reason = "The file was replaced, so it is read again from its start.";
+            else if (!SameStart(handle) || !SameTail(handle)) reason = "The file was replaced, so it is read again from its start.";
             // A format told from a few lines is told again as the file doubles, until the sample is full; a change starts again.
             else if (!_sampleFull && length - StartOffset > _sampleBytes && (_sampleBytes < 1024 || length - StartOffset >= 2 * _sampleBytes) && Detect(handle, length) != Format)
                 reason = "The file's format became clear, so it is read again.";
@@ -147,6 +150,12 @@ public sealed class AppLogIndex
         Length = length;
         Scan(handle, length, cancellationToken);
         if (_fingerprint.Length < FingerprintBytes && _stable > _fingerprint.Length) _fingerprint = ReadStart(handle, (int)Math.Min(FingerprintBytes, _stable));
+        if (_tailAt + _tail.Length != _stable)
+        {
+            int tail = (int)Math.Min(FingerprintBytes, _stable - StartOffset);
+            _tailAt = _stable - tail;
+            _tail = ReadAt(handle, _tailAt, tail);
+        }
         return new(reset, reset ? 0 : Math.Min(_firstChanged, _count), _count, reason);
     }
 
@@ -196,7 +205,7 @@ public sealed class AppLogIndex
         _chunks = []; _count = 0; _tentative = null; _entryLines = 0;
         _categoryIds.Clear(); _categories.Clear(); _categoryCounts.Clear();
         Array.Clear(_levelCounts);
-        _fingerprint = [];
+        _fingerprint = []; _tail = []; _tailAt = 0;
         StartOffset = 0; _lines = 0;
         if (length > _maxBytes)
         {
@@ -365,10 +374,19 @@ public sealed class AppLogIndex
         return now.AsSpan().SequenceEqual(_fingerprint);
     }
 
-    private static byte[] ReadStart(SafeFileHandle handle, int count)
+    /// <summary>Whether the bytes last read in full are still there: a log only grows, so a change before its end means another file.</summary>
+    private bool SameTail(SafeFileHandle handle)
+    {
+        if (_tail.Length == 0) return true;
+        return ReadAt(handle, _tailAt, _tail.Length).AsSpan().SequenceEqual(_tail);
+    }
+
+    private static byte[] ReadStart(SafeFileHandle handle, int count) => ReadAt(handle, 0, count);
+
+    private static byte[] ReadAt(SafeFileHandle handle, long offset, int count)
     {
         var bytes = new byte[count];
-        int read = RandomAccess.Read(handle, bytes, 0);
+        int read = count == 0 ? 0 : RandomAccess.Read(handle, bytes, offset);
         return read == count ? bytes : bytes[..read];
     }
 

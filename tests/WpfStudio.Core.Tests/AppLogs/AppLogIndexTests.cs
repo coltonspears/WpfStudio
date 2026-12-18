@@ -128,6 +128,32 @@ public sealed class AppLogIndexTests : IDisposable
     }
 
     [Fact]
+    public void AReplacementThatBeginsWithTheSameBytesIsToldByTheBytesReadLast()
+    {
+        // Logs without times often open with the same banner, so a new file can begin as the old one did and already be as long.
+        const string banner = "info: Microsoft.Hosting.Lifetime[0]\n      Application started. Press Ctrl+C to shut down.\n";
+        string path = Write("app.log", banner + "info: Shop.Orders[0]\n      Order 1 placed\n");
+        var index = new AppLogIndex(path);
+        index.Update();
+        Assert.Equal(2, index.Count);
+
+        File.Move(path, path + ".1");
+        Write("app.log", banner + "fail: Shop.Orders[0]\n      Order 2 failed\n" + "info: Shop.Orders[0]\n      Order 3 placed\n");
+        var replaced = index.Update();
+        Assert.True(replaced.Reset);
+        Assert.Contains("replaced", replaced.Reason, StringComparison.Ordinal);
+        Assert.Equal(3, index.Count);
+        Assert.Equal(AppLogLevel.Error, index[1].Level);
+        Assert.Equal("Order 2 failed", index.Read(1).Message);
+
+        // Growth alone keeps what was read.
+        Append(path, "info: Shop.Orders[0]\n      Order 4 placed\n");
+        var grown = index.Update();
+        Assert.False(grown.Reset);
+        Assert.Equal(4, index.Count);
+    }
+
+    [Fact]
     public void AnEmptyFileLearnsItsFormatWhenLinesArrive()
     {
         string path = Write("app.clef", "");
