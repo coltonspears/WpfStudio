@@ -444,7 +444,10 @@ public sealed partial class GitDailyWorkTests
         Assert.True(history.IsAuthorSearch);
         history.ChosenAuthor = "Other Person";
         Assert.Equal("Other Person", history.HistoryFilter);
-        await WaitForAsync(() => history.IsSearchResult);
+        // Picking an author starts the search; wait for it to end, not for its first sign: the flag is set before the
+        // list is filled, and with no UI thread here the rest of the search runs on while the test reads the list.
+        await (history.SearchHistoryCommand.ExecutionTask ?? Task.CompletedTask);
+        Assert.True(history.IsSearchResult);
         Assert.Equal(["By someone else"], history.VisibleHistory.Select(c => c.Subject));
         Assert.Contains("by authors matching \"Other Person\"", history.HistoryHeading, StringComparison.Ordinal);
 
