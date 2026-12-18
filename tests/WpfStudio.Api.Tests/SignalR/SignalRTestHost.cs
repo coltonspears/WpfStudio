@@ -23,6 +23,8 @@ public sealed class SignalRHubProbe
     public ConcurrentQueue<string> NegotiateQueries { get; } = new();
     /// <summary>What the raw endpoint sends after the handshake, each a WebSocket message of its own, cut wherever the test likes.</summary>
     public List<byte[]> RawFrames { get; } = [];
+    /// <summary>What the raw endpoint sends once the client's first message after the handshake arrives; the socket then stays open.</summary>
+    public List<byte[]> RawReplies { get; } = [];
     /// <summary>The token the redirect endpoint hands out; made at run time, see <see cref="TestSecrets"/>.</summary>
     public string RedirectToken { get; } = TestSecrets.Make("hub");
 }
@@ -144,6 +146,9 @@ internal sealed class SignalRTestHost : IAsyncDisposable
                 {
                     var result = await socket.ReceiveAsync(buffer.AsMemory(), context.RequestAborted);
                     if (result.MessageType == WebSocketMessageType.Close) { await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "", CancellationToken.None); break; }
+                    List<byte[]> replies;
+                    lock (probe.RawFrames) { replies = [.. probe.RawReplies]; probe.RawReplies.Clear(); }
+                    foreach (var reply in replies) await socket.SendAsync(reply, WebSocketMessageType.Text, endOfMessage: true, context.RequestAborted);
                 }
             }
             catch (Exception exception) when (exception is WebSocketException or OperationCanceledException) { }

@@ -354,6 +354,42 @@ public sealed class SignalRHubTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TheHubsCloseMessageEndsTheConnectionAtOnceThoughTheSocketStaysOpen()
+    {
+        // The raw hub answers the invocation with a Close message and keeps the socket open; nothing else would end the session.
+        lock (_host.Probe.RawFrames)
+        {
+            _host.Probe.RawFrames.Add(Framed("{}"));
+            _host.Probe.RawReplies.Add(Framed("{\"type\":7,\"error\":\"Server is shutting down\",\"allowReconnect\":true}"));
+        }
+        var session = await ConnectAsync("/raw", new SignalRConnectOptions { SkipNegotiation = true, KeepAliveInterval = TimeSpan.Zero, ServerTimeout = TimeSpan.FromMinutes(10) });
+        using var timeout = new CancellationTokenSource(Deadline);
+        var pending = await session.InvokeAsync("Hello", Arguments("[\"x\", 1]"), SignalRInvokeMode.WaitForResult, timeout.Token);
+
+        await session.Completion.WaitAsync(TimeSpan.FromSeconds(10));
+        var completion = await pending.Completion.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal("The connection ended before the hub answered.", completion.Error);
+        Assert.Equal("The hub closed the connection: Server is shutting down It allows reconnecting.", session.Ending);
+        Assert.False(session.IsOpen);
+        Assert.Single(Events(SignalREventKind.Close));
+    }
+
+    [Fact]
+    public async Task ALongStreamKeepsOnlyItsNewestItemsButCountsThemAll()
+    {
+        var session = await ConnectAsync("/chat");
+        using var timeout = new CancellationTokenSource(Deadline);
+        var count = SignalRInvocation.MaxKeptItems + 500;
+        var stream = await session.InvokeAsync("Count", Arguments("[" + count + "]"), SignalRInvokeMode.Stream, timeout.Token);
+        Assert.True((await stream.Completion.WaitAsync(Deadline)).Succeeded);
+
+        Assert.Equal(SignalRInvocation.MaxKeptItems, stream.Items.Count);
+        Assert.Equal(501, stream.Items[0].GetInt32());
+        Assert.Equal(count, stream.Items[^1].GetInt32());
+        Assert.Equal(count, stream.ItemCount);
+    }
+
+    [Fact]
     public async Task ClosingEndsTheConnectionAndWhatWaitedOnIt()
     {
         var session = await ConnectAsync("/chat");

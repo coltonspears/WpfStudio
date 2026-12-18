@@ -57,11 +57,17 @@ public sealed record SignalRConnectOptions
 /// <summary>How an invocation ended: its result, the hub's error, or cancelled or cut off by the client.</summary>
 public sealed record SignalRCompletion(bool Succeeded, JsonElement? Result, string? Error, bool Cancelled = false);
 
-/// <summary>A hub method called by the client. Its completion comes when the hub answers; a stream collects its items until then.</summary>
+/// <summary>
+/// A hub method called by the client. Its completion comes when the hub answers; a stream keeps its newest
+/// <see cref="MaxKeptItems"/> items until then and counts them all, so an endless stream stays within its memory.
+/// </summary>
 public sealed class SignalRInvocation
 {
+    /// <summary>The stream items kept; older ones are let go, as the log lets go of its oldest entries.</summary>
+    public const int MaxKeptItems = 1000;
     private readonly TaskCompletionSource<SignalRCompletion> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly List<JsonElement> _items = [];
+    private readonly Queue<JsonElement> _items = new();
+    private long _itemCount;
 
     internal SignalRInvocation(string? id, string target, SignalRInvokeMode mode) { Id = id; Target = target; Mode = mode; }
 
@@ -72,12 +78,27 @@ public sealed class SignalRInvocation
     public Task<SignalRCompletion> Completion => _completion.Task;
     public bool IsRunning => !_completion.Task.IsCompleted;
 
+    /// <summary>The newest stream items, oldest first, at most <see cref="MaxKeptItems"/>.</summary>
     public IReadOnlyList<JsonElement> Items
     {
         get { lock (_items) return [.. _items]; }
     }
 
-    internal void Add(JsonElement item) { lock (_items) _items.Add(item); }
+    /// <summary>Stream items received in all, those let go included.</summary>
+    public long ItemCount
+    {
+        get { lock (_items) return _itemCount; }
+    }
+
+    internal void Add(JsonElement item)
+    {
+        lock (_items)
+        {
+            _itemCount++;
+            if (_items.Count == MaxKeptItems) _items.Dequeue();
+            _items.Enqueue(item);
+        }
+    }
     internal bool Complete(SignalRCompletion completion) => _completion.TrySetResult(completion);
 }
 
@@ -364,7 +385,8 @@ public sealed class SignalRSession : IAsyncDisposable
         var buffer = new byte[64 * 1024];
         try
         {
-            foreach (var message in _early) Handle(message);
+            foreach (var message in _early)
+                if (Handle(message)) { await CloseTransportAsync().ConfigureAwait(false); return; }
             _early.Clear();
             while (_socket.State is WebSocketState.Open or WebSocketState.CloseSent)
             {
@@ -380,9 +402,13 @@ public sealed class SignalRSession : IAsyncDisposable
                     return;
                 }
                 var dropped = _framer.Dropped;
-                foreach (var message in _framer.Push(buffer.AsSpan(0, result.Count))) Handle(message);
+                var closed = false;
+                foreach (var message in _framer.Push(buffer.AsSpan(0, result.Count)))
+                    if (Handle(message)) { closed = true; break; }
                 if (_framer.Dropped != dropped)
                     Report(SignalREventKind.Unreadable, $"A message longer than {_options.MaxMessageBytes / (1024 * 1024)} MB was let go.");
+                // The hub's Close message ends the connection here and now, whether or not the hub then closes the socket.
+                if (closed) { await CloseTransportAsync().ConfigureAwait(false); return; }
             }
         }
         // Cancelled or cut by Disconnect, or by the watch for a silent hub, which said so first.
@@ -401,7 +427,21 @@ public sealed class SignalRSession : IAsyncDisposable
         }
     }
 
-    private void Handle(byte[] bytes)
+    // After the hub's Close message: the WebSocket is closed too, waiting briefly for the hub to agree. The caller's finally fails what still waits.
+    private async Task CloseTransportAsync()
+    {
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(2));
+            if (_socket.State is WebSocketState.Open or WebSocketState.CloseReceived)
+                await _socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "", timeout.Token).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is WebSocketException or OperationCanceledException or ObjectDisposedException) { }
+    }
+
+    /// <summary>Handles one message; true when it was the hub's Close, after which nothing more is read.</summary>
+    private bool Handle(byte[] bytes)
     {
         SignalRMessage message;
         try { message = SignalRProtocol.Parse(bytes); }
@@ -409,7 +449,7 @@ public sealed class SignalRSession : IAsyncDisposable
         {
             var text = Encoding.UTF8.GetString(bytes, 0, Math.Min(bytes.Length, 4096)) + (bytes.Length > 4096 ? "…" : "");
             Report(SignalREventKind.Unreadable, "This message could not be read (" + exception.Message + "): " + text);
-            return;
+            return false;
         }
         switch (message.Type)
         {
@@ -429,14 +469,15 @@ public sealed class SignalRSession : IAsyncDisposable
                 var invocation = message.InvocationId is { } id && _pending.TryRemove(id, out var pending) ? pending : null;
                 if (message.Error is { } error)
                 {
-                    invocation?.Complete(new SignalRCompletion(false, null, error));
+                    // Logged first, so whoever awaits the completion finds the answer already in the log.
                     Report(SignalREventKind.Error, error, message.InvocationId, invocation?.Target);
+                    invocation?.Complete(new SignalRCompletion(false, null, error));
                 }
                 else
                 {
-                    invocation?.Complete(new SignalRCompletion(true, message.Item, null));
                     Report(SignalREventKind.Result, message.HasResult ? SignalRProtocol.Format(message.Item)
                         : invocation?.Mode == SignalRInvokeMode.Stream ? "The stream completed." : "Completed without a result.", message.InvocationId, invocation?.Target);
+                    invocation?.Complete(new SignalRCompletion(true, message.Item, null));
                 }
                 break;
             case SignalRMessageType.Ping:
@@ -446,11 +487,12 @@ public sealed class SignalRSession : IAsyncDisposable
                 var reason = "The hub closed the connection" + (message.Error is { Length: > 0 } closeError ? ": " + closeError : ".") + (message.AllowReconnect ? " It allows reconnecting." : "");
                 End(reason);
                 Report(SignalREventKind.Close, reason);
-                break;
+                return true;
             default:
                 Report(SignalREventKind.Unreadable, $"The hub sent a {message.Type} message, which only a client sends.", message.InvocationId, message.Target);
                 break;
         }
+        return false;
     }
 
     private async Task PingAsync(CancellationToken cancellationToken)
