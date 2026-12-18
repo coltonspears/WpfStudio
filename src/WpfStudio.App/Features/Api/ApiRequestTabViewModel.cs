@@ -32,6 +32,7 @@ public sealed partial class ApiRequestTabViewModel : ObservableObject
         Proxy = new(forRequest: true);
         History = new(owner, this);
         Stream = new(owner, this);
+        Grpc = new(owner, this);
         Load(request, collectionId, savedRequestId);
         IsDirty = isDirty;
         Query.Changed += QueryChanged;
@@ -56,14 +57,14 @@ public sealed partial class ApiRequestTabViewModel : ObservableObject
     [
         new(BodyMode.None, "None"), new(BodyMode.Json, "JSON"), new(BodyMode.Text, "Text"), new(BodyMode.Xml, "XML"),
         new(BodyMode.FormUrlEncoded, "Form (URL-encoded)"), new(BodyMode.Multipart, "Form data (multipart)"), new(BodyMode.File, "File"),
-        new(BodyMode.GraphQL, "GraphQL"),
+        new(BodyMode.GraphQL, "GraphQL"), new(BodyMode.Grpc, "gRPC"),
     ];
     public IReadOnlyList<Choice<SnippetTarget>> SnippetTargets { get; } = RequestSnippets.Targets.Select(entry => new Choice<SnippetTarget>(entry.Target, entry.Label)).ToArray();
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Title))] public partial string Name { get; set; } = "";
     [ObservableProperty] public partial string Method { get; set; } = "GET";
     [ObservableProperty] public partial string UrlText { get; set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasTextBody), nameof(HasFormBody), nameof(HasFileBody), nameof(HasGraphQLBody), nameof(BodyLanguage), nameof(BodyLabel))] public partial BodyMode BodyMode { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasTextBody), nameof(HasFormBody), nameof(HasFileBody), nameof(HasGraphQLBody), nameof(HasGrpcBody), nameof(BodyLanguage), nameof(BodyLabel))] public partial BodyMode BodyMode { get; set; }
     [ObservableProperty] public partial string Body { get; set; } = "";
     [ObservableProperty] public partial string BodyFilePath { get; set; } = "";
     /// <summary>The variables of a GraphQL body, as JSON; the query is <see cref="Body"/>.</summary>
@@ -117,6 +118,7 @@ public sealed partial class ApiRequestTabViewModel : ObservableObject
             Query.Load(request.Query); PathParameters.Load(request.PathParameters); Headers.Load(request.Headers); Form.Load(request.Form);
             Auth.Load(request.Auth); Proxy.Load(request.Proxy);
             LoadStreams(request);
+            Grpc.Load(request.Grpc);
             _synchronizing = true;
             try { UrlText = RequestUrl.Compose(_address, request.Query); }
             finally { _synchronizing = false; }
@@ -152,6 +154,7 @@ public sealed partial class ApiRequestTabViewModel : ObservableObject
         Captures = Checks.ToCaptures(),
         Messages = Stream.MessagesModel(),
         Code = Code,
+        Grpc = Grpc.ToModel(),
     };
 
     /// <summary>After saving: this tab now edits that saved request.</summary>
@@ -237,13 +240,13 @@ public sealed partial class ApiRequestTabViewModel : ObservableObject
 
     [RelayCommand] private void ShowSection(string? section) { if (!string.IsNullOrEmpty(section)) Section = section; }
 
-    [RelayCommand(IncludeCancelCommand = true)]
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanSend))]
     private Task SendAsync(CancellationToken cancellationToken) => _owner.SendAsync(this, cancellationToken);
 
     [RelayCommand] private Task SaveAsync() => _owner.SaveTabAsync(this, saveAs: false);
     [RelayCommand] private Task SaveAsAsync() => _owner.SaveTabAsync(this, saveAs: true);
     [RelayCommand] private void CopyCurl() => _owner.CopyCurl(this);
-    [RelayCommand] private void CopyAs() => _owner.CopyAs(this, CopyTarget, CopyWithCredentials);
+    [RelayCommand] private void CopyAs() { if (HasGrpcBody) _owner.CopyGrpcurl(this, CopyWithCredentials); else _owner.CopyAs(this, CopyTarget, CopyWithCredentials); }
 
     // ------------------------------------------------------------------ from the response's JSON tree
 
@@ -301,7 +304,7 @@ public sealed partial class ApiRequestTabViewModel : ObservableObject
     private void FormatBody()
     {
         if (BodyMode == BodyMode.GraphQL) { FormatGraphQLVariables(); return; }
-        if (BodyMode != BodyMode.Json || Body.Trim().Length == 0) return;
+        if (BodyMode is not (BodyMode.Json or BodyMode.Grpc) || Body.Trim().Length == 0) return;
         try
         {
             using var document = JsonDocument.Parse(Body, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
