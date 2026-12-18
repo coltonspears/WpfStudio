@@ -25,4 +25,8 @@
     <ProjectReference Include="..\..\src\WpfStudio.Api\WpfStudio.Api.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
 </Project>
