@@ -75,7 +75,7 @@ public sealed class ResxEditorTests
         Assert.True(await table.SetValueAsync("Greeting", "", "Welcome"));
         await test.Shell.SaveCommand.ExecuteAsync(null);
 
-        await WaitUntilAsync(() => File.ReadAllText(designer).Contains("Looks up a localized string similar to Welcome.", StringComparison.Ordinal), "the regenerated class");
+        await WaitUntilAsync(() => Reads(designer, "Looks up a localized string similar to Welcome."), "the regenerated class");
         var expected = ResxClassGenerator.Generate(ResxFile.Parse(await File.ReadAllTextAsync(resx)).Entries, Options);
         Assert.Equal(expected, await File.ReadAllTextAsync(designer));
     });
@@ -144,6 +144,13 @@ public sealed class ResxEditorTests
         await table.RefreshAsync();
         Assert.Equal(["Greeting", "Farewell"], table.Rows.Select(row => row.Name));
         return table;
+    }
+
+    /// <summary>The save that writes the class is still running: a read that meets the writer means "not yet", not a failure.</summary>
+    private static bool Reads(string path, string text)
+    {
+        try { return File.ReadAllText(path).Contains(text, StringComparison.Ordinal); }
+        catch (IOException) { return false; }
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition, string what)
