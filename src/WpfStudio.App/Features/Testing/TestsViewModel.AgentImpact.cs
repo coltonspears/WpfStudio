@@ -17,6 +17,9 @@ public sealed partial class TestsViewModel
         var chosen = baseline ?? (Baseline == AffectedTestsBaseline.LastCommit ? StudioAffectedBaseline.LastCommit : StudioAffectedBaseline.LastTestRun);
         if (!_workspace.IsConnected)
             throw new InvalidOperationException("The language service is not running, so the affected tests are not known. It starts once the solution has loaded: try again in a moment, or run all tests with tests_run.");
+        // Editors pass their text to the language service after a pause in typing; hand it over now, so that a test or a use typed a moment
+        // ago is part of the answer, as the pane's own run has it through ReadTestsAsync.
+        await _host.SyncEditorsAsync(cancel);
         var paths = new HashSet<string>(unsaved, StringComparer.OrdinalIgnoreCase);
         if (chosen == StudioAffectedBaseline.LastTestRun) paths.UnionWith(_changes.Keys);
         // As the pane does: until a run has tested the changes in this session, Git's changes stand in for the saves before it.

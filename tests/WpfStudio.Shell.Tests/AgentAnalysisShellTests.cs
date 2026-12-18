@@ -70,3 +70,41 @@ public sealed class AgentAnalysisShellTests
         Assert.Equal(TestsViewModel.TraitKey("A.csproj", "OrderTests", "Totals"), TestsViewModel.TraitKey("A.csproj", "OrderTests", "Totals"));
     }
 }
+
+/// <summary>tests_affected against a real language worker, with a test project the way the Tests pane's own tests build one.</summary>
+[Collection(TestRunCollection.Name)]
+public sealed class AgentAffectedTestsShellTests
+{
+    private const string Project = """
+        <Project Sdk="Microsoft.NET.Sdk">
+          <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+          <ItemGroup>
+            <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+            <PackageReference Include="xunit" Version="2.9.3" />
+            <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+          </ItemGroup>
+        </Project>
+        """;
+    private const string Tests = "using Xunit;\nnamespace Shop.Tests;\npublic class CartTests\n{\n    [Fact] public void Counts() { }\n}\n";
+
+    [Fact]
+    public Task ATestTypedAMomentAgoIsAffectedBeforeTheEditorHandsItsTextOver() => ShellTestContext.OnUiThreadAsync(async test =>
+    {
+        var shell = test.Shell;
+        string project = await test.CreateFileAsync(@"Shop\Shop.Tests.csproj", Project);
+        string file = await test.CreateFileAsync(@"Shop\CartTests.cs", Tests);
+        Assert.Equal(0, (await new WpfStudio.Workspace.BuildService().RunAsync(new(project, BuildOperation.Restore))).ExitCode);
+        await shell.LoadWorkspaceAsync(project);
+        shell.Tests.IsShown = true;
+        using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60)))
+            while (shell.Tests.Projects.Count == 0) await Task.Delay(20, timeout.Token);
+
+        // Typed, not saved, and asked about at once: well inside the pause after which the editor would pass the text on by itself.
+        await shell.OpenDocumentAsync(file);
+        shell.ActiveDocument!.State.Content = Tests.Replace("    [Fact] public void Counts() { }\n", "    [Fact] public void Counts() { }\n    [Fact] public void Fresh() { }\n", StringComparison.Ordinal);
+        var affected = await ((IAgentAnalysisShell)shell).AffectedTestsForAgentAsync(StudioAffectedBaseline.LastTestRun, default);
+
+        Assert.Contains(file, affected.ChangedFiles, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains(affected.Tests, choice => choice.Method == "Fresh");
+    });
+}
