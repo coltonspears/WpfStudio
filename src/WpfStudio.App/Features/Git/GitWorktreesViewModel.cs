@@ -71,6 +71,8 @@ public sealed partial class GitWorktreesViewModel : ObservableObject
     private bool _folderEdited;
     private bool _settingFolder;
     private string? _loadedRoot;
+    /// <summary>The error line shows why the list could not be read; a later read that works takes it away, but never an action's failure.</summary>
+    private bool _errorFromLoad;
 
     public GitWorktreesViewModel(IGitWorktreeService git, IGitOperationHost host)
     {
@@ -167,6 +169,7 @@ public sealed partial class GitWorktreesViewModel : ObservableObject
             var selected = Selected?.Path;
             _list = list;
             _loadedRoot = root;
+            if (_errorFromLoad) { Error = ""; _errorFromLoad = false; }
             GitViewModel.Replace(Worktrees, states.Select(state => new GitWorktreeRow(state)));
             Selected = Worktrees.FirstOrDefault(row => row.Path == selected);
             OnPropertyChanged(nameof(Heading));
@@ -181,7 +184,7 @@ public sealed partial class GitWorktreesViewModel : ObservableObject
         catch (OperationCanceledException) { }
         catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or IOException)
         {
-            if (!token.IsCancellationRequested) Error = GitDiagnosticSanitizer.Redact(exception.Message);
+            if (!token.IsCancellationRequested) { Error = GitDiagnosticSanitizer.Redact(exception.Message); _errorFromLoad = true; }
         }
         finally
         {
@@ -455,6 +458,7 @@ public sealed partial class GitWorktreesViewModel : ObservableObject
     private async Task<bool> MutateAsync(string label, Func<CancellationToken, Task<string>> action)
     {
         Error = "";
+        _errorFromLoad = false;
         var done = false;
         await _host.MutateAsync(label, async token =>
         {
