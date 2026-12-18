@@ -66,7 +66,8 @@ public sealed class IdeMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio) :
     public Task<StudioFileDiagnostics> AnalyzeFileAsync(string path, CancellationToken cancellationToken) => OnUiAsync(() => Shell.AnalyzeFileForAgentAsync(path, cancellationToken), cancellationToken);
 
     // ------------------------------------------------------------------ Tests
-    public Task<StudioTestCatalog> GetTestsAsync(CancellationToken cancellationToken) => OnUiAsync(() => Shell.TestsForAgentAsync(cancellationToken), cancellationToken);
+    // The traits come from the Tests pane as well, read in the same visit to the UI thread.
+    public Task<StudioTestCatalog> GetTestsAsync(CancellationToken cancellationToken) => OnUiAsync(async () => AnalysisMcpHost.WithTraits(await Shell.TestsForAgentAsync(cancellationToken), studio.AttachedShell), cancellationToken);
     public Task<StudioTestRun> RunAsync(IReadOnlyList<StudioTestChoice> choices, bool failedOnly, bool saveDocuments, IProgress<StudioProgress> progress, CancellationToken cancellationToken) =>
         OnUiAsync(() => Shell.RunTestsForAgentAsync(choices, failedOnly, saveDocuments, progress, cancellationToken), cancellationToken);
     Task<bool> ITestsHost.CancelAsync(CancellationToken cancellationToken) => OnUiAsync(() => Task.FromResult(Shell.CancelTestsForAgent()), cancellationToken);
