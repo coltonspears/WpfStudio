@@ -224,6 +224,13 @@ public static class ReleaseNoteCatalog
             "If a file cannot be replaced, the update is undone and the previous version starts again. A build from source, or a folder you cannot write to, is pointed at the release page instead.",
             "WpfStudio now has a version number, shown in Help > About: it rises with each merged pull request, and each release is published on GitHub with both packages.",
         ]),
+        new("Unreleased", "See debugger values whole",
+        [
+            "While paused, strings and collections in Locals, Watches and the Immediate tab have a View button.",
+            "A string opens unescaped and complete, as text, indented JSON or XML, or as the debugger printed it, with find, word wrap, Copy, Copy as C# literal and Save as.",
+            "A collection opens as a table read 100 items at a time, with its items' members as columns, a filter, sorting, Copy and Export CSV. Double-click a text cell to see all of it.",
+            "The viewer only reads what the debugger lists, never runs the program's code, and closes when the program continues.",
+        ]),
         new("Unreleased", "Run to cursor, restart, and changing values while paused",
         [
             "Ctrl+F10 or Run to cursor in the editor's menu runs to the caret line, starting debugging first when nothing is being debugged. Ctrl+Shift+F5 stops the launched program and starts it again.",
