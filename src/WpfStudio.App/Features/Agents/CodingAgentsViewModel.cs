@@ -47,6 +47,7 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
     private readonly AgentSettingsStore _store;
     private readonly McpServerController _server;
     private readonly IUserDialogService _dialogs;
+    private readonly IFileDialogService _files;
     private readonly IClipboardService _clipboard;
     private readonly IDesktopService _desktop;
     private readonly IUiDispatcher _dispatcher;
@@ -65,10 +66,10 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
     private volatile bool _unsaved;
     private int _detection;
 
-    public CodingAgentsViewModel(IAgentProcessStarter starter, AgentSettingsStore store, McpServerController server, IUserDialogService dialogs, IClipboardService clipboard,
-        IDesktopService desktop, IUiDispatcher dispatcher, IMessenger messenger, Microsoft.Extensions.Options.IOptions<WpfStudio.Core.StudioPaths> paths)
+    public CodingAgentsViewModel(IAgentProcessStarter starter, AgentSettingsStore store, McpServerController server, IUserDialogService dialogs, IFileDialogService files,
+        IClipboardService clipboard, IDesktopService desktop, IUiDispatcher dispatcher, IMessenger messenger, Microsoft.Extensions.Options.IOptions<WpfStudio.Core.StudioPaths> paths)
     {
-        _starter = starter; _store = store; _server = server; _dialogs = dialogs; _clipboard = clipboard; _desktop = desktop; _dispatcher = dispatcher; _messenger = messenger;
+        _starter = starter; _store = store; _server = server; _dialogs = dialogs; _files = files; _clipboard = clipboard; _desktop = desktop; _dispatcher = dispatcher; _messenger = messenger;
         _dataDirectory = paths.Value.DataDirectory;
         _userHome = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         _save = new(_lifetime.Token);
@@ -211,6 +212,29 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
         Status = name + " was added.";
         DetectAsync(refresh: false).Forget(ReportFault);
         ScheduleSave();
+    }
+
+    private const string ProgramFilter = "Programs (*.exe;*.cmd;*.bat)|*.exe;*.cmd;*.bat|All files (*.*)|*.*";
+
+    /// <summary>Picks an agent's program file; the full path replaces the name looked up on PATH.</summary>
+    [RelayCommand]
+    private async Task BrowseAgentProgramAsync(AgentItemViewModel? item)
+    {
+        if (item is null) return;
+        if (await _files.OpenFileAsync($"Choose the program that starts {item.Name}", ProgramFilter, ProgramFolder(item.Command)) is { } path) item.Command = path;
+    }
+
+    [RelayCommand]
+    private async Task BrowseNewAgentProgramAsync()
+    {
+        if (await _files.OpenFileAsync("Choose the program that starts the agent", ProgramFilter, ProgramFolder(NewAgentCommand)) is { } path) NewAgentCommand = path;
+    }
+
+    /// <summary>The folder of a program given by its full path, where the file dialog opens; null for a name looked up on PATH.</summary>
+    private static string? ProgramFolder(string command)
+    {
+        var text = command.Trim().Trim('"');
+        return Path.IsPathFullyQualified(text) && Path.GetDirectoryName(text) is { Length: > 0 } folder && Directory.Exists(folder) ? folder : null;
     }
 
     [RelayCommand]

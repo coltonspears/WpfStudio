@@ -48,8 +48,8 @@ public sealed partial class TestsViewModel
     public bool HasTraits => TraitChoices.Count > 1;
 
     private string? TraitFilter => SelectedTrait is { } trait && trait != AnyTrait ? trait : null;
-    /// <summary>Whether a chip, the trait or the text narrows the list, so that a group shows only some of its tests.</summary>
-    private bool IsNarrowed => FailedOnly || NotRunOnly || SlowOnly || TraitFilter is not null || !string.IsNullOrWhiteSpace(Filter);
+    /// <summary>Whether a chip, the trait, the text or a playlist narrows the list, so that a group shows only some of its tests.</summary>
+    private bool IsNarrowed => FailedOnly || NotRunOnly || SlowOnly || TraitFilter is not null || !string.IsNullOrWhiteSpace(Filter) || _playlistKeys is not null;
 
     // By its results, so that one that failed stays while it runs again.
     private static bool Failed(TestNode test) => test.Results.Any(result => result.Outcome == TestOutcome.Failed);

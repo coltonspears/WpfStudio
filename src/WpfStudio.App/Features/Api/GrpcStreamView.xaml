@@ -1,0 +1,28 @@
+<UserControl x:Class="WpfStudio.App.Features.Api.GrpcStreamView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:api="clr-namespace:WpfStudio.App.Features.Api">
+  <!-- The messages of a gRPC server stream as they arrive, newest last. DataContext is GrpcRequestViewModel. -->
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="ApiStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <DockPanel>
+    <TextBlock DockPanel.Dock="Top" Text="{Binding StreamSummary}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="12,8,12,4" />
+    <ListBox x:Name="MessageList" ItemsSource="{Binding StreamMessages}" BorderThickness="0" Background="Transparent" Margin="6,0,6,6" AutomationProperties.Name="Stream messages"
+             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.ItemTemplate>
+        <DataTemplate DataType="{x:Type api:GrpcStreamEntry}">
+          <StackPanel Margin="0,2,0,6">
+            <TextBlock Text="{Binding Heading}" Style="{StaticResource Caption}" />
+            <TextBox Text="{Binding Json, Mode=OneWay}" Style="{StaticResource SelectableText}" FontFamily="{StaticResource CodeFont}" TextWrapping="Wrap" AutomationProperties.Name="Message" />
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</UserControl>

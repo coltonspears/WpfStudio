@@ -4,7 +4,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.Services;
 using WpfStudio.Contracts;
+using WpfStudio.Core.ChoiceInputs;
 using WpfStudio.Core.Git;
+using WpfStudio.Core.Inputs;
 
 namespace WpfStudio.App.Features.Git;
 
@@ -63,6 +65,9 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CreateBranchCommand)), NotifyPropertyChangedFor(nameof(NewBranchProblem))] public partial string NewBranchName { get; set; } = "";
     /// <summary>What Git would refuse about <see cref="NewBranchName"/>, shown under the box while it is typed; null when it is fine or empty.</summary>
     public string? NewBranchProblem => GitBranchNames.Problem(NewBranchName.Trim(), Branches);
+    /// <summary>The folders the local branches are named under (feature/, users/ana/), which the new branch box offers.</summary>
+    public EditableChoices NewBranchChoices => field ??= new(() => NewBranchName, value => NewBranchName = value);
+    partial void OnNewBranchNameChanged(string value) => NewBranchChoices.NotifyTextChanged();
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SwitchBranchCommand))] public partial string? SelectedBranch { get; set; }
     [ObservableProperty] public partial GitChange? SelectedStaged { get; set; }
     [ObservableProperty] public partial GitChange? SelectedUnstaged { get; set; }
@@ -415,6 +420,7 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
     /// <summary>A name that was free may now be taken, or the other way round.</summary>
     private void BranchesChanged()
     {
+        NewBranchChoices.Replace(ChoiceInputGit.BranchFolders(Branches));
         OnPropertyChanged(nameof(NewBranchProblem));
         CreateBranchCommand.NotifyCanExecuteChanged();
     }

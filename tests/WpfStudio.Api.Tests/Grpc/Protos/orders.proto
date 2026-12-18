@@ -1,0 +1,117 @@
+syntax = "proto3";
+
+package shop;
+
+option csharp_namespace = "WpfStudio.Api.Tests.Grpc.Proto";
+
+import "google/protobuf/any.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
+import "shop/common.proto";
+
+enum Status {
+  STATUS_UNKNOWN = 0;
+  STATUS_OPEN = 1;
+  STATUS_SHIPPED = 2;
+}
+
+message Line {
+  string sku = 1;
+  int32 quantity = 2;
+  double price = 3;
+}
+
+message Order {
+  int64 id = 1;
+  string customer_name = 2;
+  repeated Line lines = 3;
+  Status status = 4;
+  map<string, string> labels = 5;
+  map<int32, Line> lines_by_number = 6;
+  bytes signature = 7;
+  oneof payment {
+    string card = 8;
+    int64 voucher = 9;
+    Line credit = 10;
+  }
+  optional int32 priority = 11;
+  repeated int32 counts = 12;
+  repeated sint64 deltas = 13;
+  fixed32 f32 = 14;
+  fixed64 f64 = 15;
+  sfixed32 sf32 = 16;
+  sfixed64 sf64 = 17;
+  uint32 u32 = 18;
+  uint64 u64 = 19;
+  sint32 s32 = 20;
+  float ratio = 21;
+  bool urgent = 22;
+  google.protobuf.Timestamp placed_at = 23;
+  google.protobuf.Duration wait = 24;
+  google.protobuf.Int32Value maybe_count = 25;
+  google.protobuf.StringValue maybe_note = 26;
+  google.protobuf.FieldMask mask = 27;
+  google.protobuf.Struct extra = 28;
+  google.protobuf.Value any_value = 29;
+  google.protobuf.ListValue list = 30;
+  google.protobuf.Any attachment = 31;
+  google.protobuf.Empty nothing = 32;
+  Order parent = 33;
+  repeated Status history = 34;
+  repeated string tags = 35;
+  repeated bytes blobs = 36;
+  google.protobuf.BoolValue maybe_flag = 37;
+  google.protobuf.Int64Value maybe_big = 38;
+  google.protobuf.BytesValue maybe_bytes = 39;
+  google.protobuf.DoubleValue maybe_double = 40;
+  google.protobuf.UInt32Value maybe_u32 = 41;
+  google.protobuf.UInt64Value maybe_u64 = 42;
+  google.protobuf.FloatValue maybe_float = 43;
+  repeated double doubles = 44;
+  map<bool, string> flags = 45;
+  map<uint64, Status> statuses = 46;
+  message Note {
+    string text = 1;
+  }
+  Note note = 47;
+  shop.common.Money total = 48;
+}
+
+message GetOrderRequest {
+  int64 id = 1;
+}
+
+message WatchRequest {
+  int32 count = 1;
+  // Wait for the client to cancel after sending them.
+  bool hold = 2;
+}
+
+message FailRequest {
+  int32 code = 1;
+  string message = 2;
+}
+
+message BigRequest {
+  int32 size = 1;
+  bool gzip = 2;
+}
+
+message BigReply {
+  bytes data = 1;
+}
+
+service Orders {
+  rpc GetOrder(GetOrderRequest) returns (Order);
+  rpc Echo(Order) returns (Order);
+  rpc Fail(FailRequest) returns (Order);
+  rpc Watch(WatchRequest) returns (stream Order);
+  rpc Slow(GetOrderRequest) returns (Order);
+  rpc Big(BigRequest) returns (BigReply);
+  rpc Upload(stream Order) returns (Order);
+  rpc Chat(stream Order) returns (stream Order);
+}

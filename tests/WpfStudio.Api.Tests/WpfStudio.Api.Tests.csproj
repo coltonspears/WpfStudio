@@ -8,7 +8,17 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The reference implementation: messages built by Google.Protobuf check the gRPC codec's wire format, and the in-process server's services come from here. -->
+    <Protobuf Include="Grpc\Protos\**\*.proto" GrpcServices="Server" ProtoRoot="Grpc\Protos" />
+    <Content Include="Grpc\Protos\**\*.proto" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Grpc.AspNetCore" Version="2.85.0" />
+    <PackageReference Include="Grpc.AspNetCore.Server.Reflection" Version="2.85.0" />
+    <PackageReference Include="Google.Protobuf" Version="3.37.0" />
+    <PackageReference Include="Grpc.Tools" Version="2.86.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />

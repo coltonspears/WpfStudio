@@ -56,8 +56,9 @@
     </WrapPanel>
 
     <TextBlock Text="NEW NAME" Style="{StaticResource SectionLabel}" Margin="0,14,0,6"/>
-    <TextBox Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="feature/my-change" AutomationProperties.Name="New branch name"
-             ToolTip="A name for Rename or New branch from the selection. Checked against Git's rules as you type."/>
+    <!-- The folders the branches are named under are offered; typing is not completed, so a half-typed name is not turned into a folder. -->
+    <ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding NameChoices.Items}" Text="{Binding NameChoices.Text, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="feature/my-change" AutomationProperties.Name="New branch name"
+              ToolTip="A name for Rename or New branch from the selection. Choose a folder such as feature/, then type the rest. Checked against Git's rules as you type."/>
     <DockPanel Margin="0,4,0,0" Visibility="{Binding NameProblem, Converter={StaticResource Presence}}">
      <c:Glyph DockPanel.Dock="Left" Kind="Warning" Width="13" Height="13" Margin="0,1,6,0" VerticalAlignment="Top" Foreground="{DynamicResource WarningBrush}"/>
      <TextBlock Text="{Binding NameProblem}" Foreground="{DynamicResource WarningBrush}" FontSize="11" TextWrapping="Wrap"/>

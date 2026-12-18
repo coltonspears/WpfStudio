@@ -65,6 +65,33 @@ public sealed class EditorSettingsTests
     }
 
     [Fact]
+    public async Task TheFontListKeepsTheSavedFamilyWhenItIsNotInstalledAndSaysWhatIsDrawnInstead()
+    {
+        const string missing = "No Such Font WpfStudio";
+        var fonts = new FontCatalog();
+        var preferences = new EditorPreferences(fonts);
+        preferences.Load(new EditorSettings { FontFamily = missing });
+        var listed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        preferences.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(EditorPreferences.FontFamilyChoices)) listed.TrySetResult(); };
+
+        // Reading the list starts reading the installed families; the saved family is offered before and after.
+        Assert.Equal(missing, preferences.FontFamilyChoices[0]);
+        await listed.Task.WaitAsync(TimeSpan.FromSeconds(60));
+        Assert.Equal(missing, preferences.FontFamilyChoices[0]);
+        Assert.Equal(fonts.Families.Count + 1, preferences.FontFamilyChoices.Count);
+        Assert.Equal(missing, preferences.FontFamily);
+        Assert.Equal(missing, preferences.ToSettings().FontFamily);
+        Assert.StartsWith(missing + " is not installed", preferences.FontFamilyNote, StringComparison.Ordinal);
+
+        // An installed family has no note; the saved one stays in the list until the settings are read again.
+        preferences.FontFamily = fonts.Families[0];
+        Assert.Equal("", preferences.FontFamilyNote);
+        Assert.Equal(missing, preferences.FontFamilyChoices[0]);
+        preferences.Load(preferences.ToSettings());
+        Assert.Same(fonts.Families, preferences.FontFamilyChoices);
+    }
+
+    [Fact]
     public Task AnEditorSurfaceFollowsItsViewModelsPreferencesWhileLoaded() => OnDispatcherAsync(async () =>
     {
         var preferences = new EditorPreferences(new FontCatalog());

@@ -293,6 +293,7 @@ public sealed class ApiStore(string directory, ISecretProtector protector)
         ConcealVariables(copy.Variables);
         ConcealAuth(copy.Auth); copy.Proxy.Password = Protect(copy.Proxy.Password);
         foreach (var (request, _) in copy.AllRequests()) ConcealRequest(request);
+        foreach (var (request, _) in copy.AllRequests()) Grpc.GrpcProtoPaths.Store(request.Grpc, _collections);
         return copy;
     }
 
@@ -301,6 +302,7 @@ public sealed class ApiStore(string directory, ISecretProtector protector)
         RevealVariables(collection.Variables);
         RevealAuth(collection.Auth); collection.Proxy.Password = Unprotect(collection.Proxy.Password);
         foreach (var (request, _) in collection.AllRequests()) RevealRequest(request);
+        foreach (var (request, _) in collection.AllRequests()) Grpc.GrpcProtoPaths.Load(request.Grpc, _collections);
         return collection;
     }
 
