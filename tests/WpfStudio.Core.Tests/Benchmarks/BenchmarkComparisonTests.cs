@@ -94,6 +94,27 @@ public sealed class BenchmarkComparisonTests
     }
 
     [Fact]
+    public void EachJobOfABenchmarkIsComparedWithTheSameJobAndASingleJobWithAnyOther()
+    {
+        static BenchmarkResult InJob(BenchmarkResult result, string job) => result with { Job = job };
+        var before = RunOf("a", 0, [InJob(Result("Quick", 1000), ".NET 8.0"), InJob(Result("Quick", 1000), ".NET 9.0"), InJob(Result("Merge", 2000), ".NET 8.0"), InJob(Result("Merge", 2000), ".NET 9.0")]);
+        var nowEight = InJob(Result("Quick", 1000), ".NET 8.0");
+        var nowNine = InJob(Result("Quick", 1600), ".NET 9.0");
+        var now = RunOf("b", 10, [nowEight, nowNine, InJob(Result("Merge", 2000), ".NET 8.0")]);
+        var comparison = BenchmarkComparer.Compare(now, before, BenchmarkCompareMode.Previous, 0.10);
+        Assert.Equal([("Shop.Sorting.Quick [.NET 8.0]", BenchmarkChangeKind.Same), ("Shop.Sorting.Quick [.NET 9.0]", BenchmarkChangeKind.Slower),
+            ("Shop.Sorting.Merge", BenchmarkChangeKind.Same), ("Shop.Sorting.Merge [.NET 9.0]", BenchmarkChangeKind.Removed)],
+            comparison.Changes.Select(change => (change.Key, change.Kind)));
+        Assert.Equal(BenchmarkChangeKind.Same, comparison.Of(nowEight)!.Kind);
+        Assert.Equal(BenchmarkChangeKind.Slower, comparison.Of(nowNine)!.Kind);
+        Assert.Equal(1000, comparison.Of(nowNine)!.Before!.MeanNs);
+
+        // One job on each side: a Default run compares with a Short one.
+        var single = BenchmarkComparer.Compare(RunOf("c", 20, [InJob(Result("Quick", 1500), "DefaultJob")]), RunOf("d", 0, [Result("Quick", 1000)]), BenchmarkCompareMode.Previous, 0.10);
+        Assert.Equal([("Shop.Sorting.Quick", BenchmarkChangeKind.Slower)], single.Changes.Select(change => (change.Key, change.Kind)));
+    }
+
+    [Fact]
     public void TheExportsHoldTheTableAndTheRawNumbers()
     {
         var before = RunOf("a", 0, [Result("Quick", 1000, allocated: 0), Result("Merge", 2000, allocated: 1024)]);

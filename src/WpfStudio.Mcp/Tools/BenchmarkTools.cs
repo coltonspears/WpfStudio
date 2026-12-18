@@ -222,7 +222,7 @@ internal sealed class BenchmarkTools(IBenchmarkToolHost host, StudioMcpOptions o
     {
         var chosen = mode ?? (BenchmarkHistory.BaselineOf(history, run.ProjectPath) is { } pinned && pinned.Id != run.Id ? BenchmarkCompareMode.Baseline : BenchmarkCompareMode.Previous);
         var comparison = BenchmarkComparer.Compare(run, history, chosen, threshold);
-        var rows = run.Results.Select(result => ResultRow(result, comparison.Of(result.Key))).ToArray();
+        var rows = run.Results.Select(result => ResultRow(result, comparison.Of(result))).ToArray();
         var regressions = comparison.Changes.Where(change => change.IsRegression && change.Now is not null).ToArray();
         var (page, next) = ToolInput.Page(regressionsOnly ? [.. rows.Where(row => row.Regression)] : rows, offset, limit, MaximumRows);
         var notRun = comparison.Changes.Where(change => change.Kind == BenchmarkChangeKind.Removed).Select(change => change.Key).ToArray();

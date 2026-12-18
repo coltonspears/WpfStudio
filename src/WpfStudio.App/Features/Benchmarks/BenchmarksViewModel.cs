@@ -462,25 +462,26 @@ public sealed partial class BenchmarksViewModel : ObservableObject
 
     private void RefreshResults()
     {
-        var key = SelectedResult?.Result.Key;
+        var selected = SelectedResult?.Result;
         Results.Clear();
         _comparison = null;
         if (SelectedRun?.Run is not { } run) { Comparison = ""; RefreshChart(); return; }
         var comparison = _comparison = BenchmarkComparer.Compare(run, _runs, SelectedCompare.Value, SelectedThreshold.Value);
-        foreach (var result in run.Results) Results.Add(new BenchmarkResultLine(result, comparison.Of(result.Key)));
+        foreach (var result in run.Results) Results.Add(new BenchmarkResultLine(result, comparison.Of(result)));
         foreach (var removed in comparison.Changes.Where(change => change.Kind == BenchmarkChangeKind.Removed)) Results.Add(new BenchmarkResultLine(removed.Result, removed, measured: false));
         Comparison = comparison.Against is not { } against
             ? SelectedCompare.Value == BenchmarkCompareMode.Baseline ? "No baseline is pinned for this project: pin a run to compare with it." : "There is no earlier run of these benchmarks to compare with."
             : $"Against {(comparison.Mode == BenchmarkCompareMode.Baseline ? "the pinned baseline" : "the previous run")} of {against.StartedAt.ToLocalTime():yyyy-MM-dd HH:mm}: "
               + $"{comparison.Slower} slower, {comparison.Faster} faster, {comparison.MoreAllocations} allocating more (beyond {BenchmarkFormat.Percent(comparison.Threshold).TrimStart('+')} and the error).";
-        SelectedResult = Results.FirstOrDefault(line => line.Result.Key == key) ?? Results.FirstOrDefault();
+        SelectedResult = Results.FirstOrDefault(line => line.Result.Key == selected?.Key && line.Result.Job == selected.Job)
+            ?? Results.FirstOrDefault(line => line.Result.Key == selected?.Key) ?? Results.FirstOrDefault();
         RefreshChart();
     }
 
     private void RefreshChart()
     {
         if (SelectedResult is not { Measured: true } line || SelectedRun?.Run is not { } run) { ChartPoints = []; ChartTitle = ""; return; }
-        var points = BenchmarkHistory.Of(_runs.Where(other => string.Equals(other.ProjectPath, run.ProjectPath, StringComparison.OrdinalIgnoreCase)), line.Result.Key)
+        var points = BenchmarkHistory.Of(_runs.Where(other => string.Equals(other.ProjectPath, run.ProjectPath, StringComparison.OrdinalIgnoreCase)), line.Result)
             .Where(pair => pair.Result.MeanNs is not null)
             .Select(pair => new BenchmarkChartPoint(pair.Result.MeanNs!.Value, pair.Result.ErrorNs ?? 0, pair.Run.StartedAt.ToLocalTime().ToString("MM-dd HH:mm", System.Globalization.CultureInfo.CurrentCulture),
                 pair.Run.Id == run.Id, pair.Run.Pinned))

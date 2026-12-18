@@ -30,7 +30,7 @@ public static class BenchmarkExport
             if (ratio) cells.Add(BenchmarkFormat.Ratio(result.Ratio));
             if (comparison is not null)
             {
-                var change = comparison.Of(result.Key);
+                var change = comparison.Of(result);
                 cells.AddRange([ChangeText(change), change is null ? "" : BenchmarkFormat.SizeChange(change.AllocatedChange)]);
             }
             text.Append("| ").AppendJoin(" | ", cells.Select(Cell)).AppendLine(" |");
@@ -44,7 +44,7 @@ public static class BenchmarkExport
         text.AppendLine();
         foreach (var result in run.Results)
         {
-            var change = comparison?.Of(result.Key);
+            var change = comparison?.Of(result);
             string[] cells =
             [
                 (result.Namespace.Length > 0 ? result.Namespace + "." : "") + result.Type, result.Method, result.Parameters, result.Job, result.Runtime ?? "",

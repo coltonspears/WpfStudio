@@ -27,7 +27,10 @@ public enum BenchmarkChangeKind
 /// <summary>How a benchmark's allocations changed. Any increase counts, however small: an allocation that appears is a regression on its own.</summary>
 public enum BenchmarkAllocationChange { None, More, Less, Unknown }
 
-/// <summary>One benchmark of a comparison. <paramref name="MeanChange"/> is the relative change of the mean (0.1 is 10% slower).</summary>
+/// <summary>
+/// One benchmark of a comparison. <paramref name="Key"/> is the result's <see cref="BenchmarkResult.Key"/>, followed by its job in brackets
+/// when its run measured that benchmark in more than one job. <paramref name="MeanChange"/> is the relative change of the mean (0.1 is 10% slower).
+/// </summary>
 public sealed record BenchmarkChange(string Key, BenchmarkResult? Before, BenchmarkResult? Now, BenchmarkChangeKind Kind, double? MeanChange,
     BenchmarkAllocationChange Allocation, double? AllocatedChange)
 {
@@ -45,8 +48,11 @@ public sealed record BenchmarkComparison(BenchmarkRunRecord Run, BenchmarkRunRec
     public int MoreAllocations => Changes.Count(change => change.Allocation == BenchmarkAllocationChange.More);
     public IEnumerable<BenchmarkChange> Regressions => Changes.Where(change => change.IsRegression);
 
-    /// <summary>The change of one benchmark of the run, by its key; null when the run has no such benchmark.</summary>
+    /// <summary>The change of one benchmark of the run, by its <see cref="BenchmarkChange.Key"/>; null when the run has no such benchmark.</summary>
     public BenchmarkChange? Of(string key) => Changes.FirstOrDefault(change => change.Key == key);
+
+    /// <summary>The change of one result of the run, in its own job; null when the run has no such result.</summary>
+    public BenchmarkChange? Of(BenchmarkResult result) => Changes.FirstOrDefault(change => change.Now == result);
 }
 
 /// <summary>
@@ -76,23 +82,56 @@ public static class BenchmarkComparer
     public static BenchmarkComparison Compare(BenchmarkRunRecord run, IEnumerable<BenchmarkRunRecord> history, BenchmarkCompareMode mode, double threshold) =>
         Compare(run, AgainstOf(run, history, mode), mode, threshold);
 
+    /// <summary>
+    /// Each result of <paramref name="run"/> is compared with the result of <paramref name="against"/> for the same benchmark in the same
+    /// job. When neither run measured that benchmark in more than one job, the job need not match, so a Short run compares with a
+    /// Default one. A run that measured a benchmark in several jobs (several [SimpleJob] attributes, or runtimes) gets a change for each.
+    /// </summary>
     public static BenchmarkComparison Compare(BenchmarkRunRecord run, BenchmarkRunRecord? against, BenchmarkCompareMode mode, double threshold)
     {
         var changes = new List<BenchmarkChange>();
-        var before = new Dictionary<string, BenchmarkResult>(StringComparer.Ordinal);
-        foreach (var result in against?.Results ?? []) before.TryAdd(result.Key, result);
-        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var before = against?.Results ?? [];
+        var matched = new bool[before.Count];
+        var (jobsNow, jobsBefore) = (JobCounts(run.Results), JobCounts(before));
+        var seen = new HashSet<(string Key, string Job)>();
         foreach (var result in run.Results)
         {
-            if (!seen.Add(result.Key)) continue;
-            changes.Add(against is null ? new(result.Key, null, result, BenchmarkChangeKind.New, null, BenchmarkAllocationChange.None, null)
-                : CompareOne(before.GetValueOrDefault(result.Key), result, threshold));
+            if (!seen.Add((result.Key, result.Job))) continue;
+            var name = NameOf(result, jobsNow);
+            if (against is null) { changes.Add(new(name, null, result, BenchmarkChangeKind.New, null, BenchmarkAllocationChange.None, null)); continue; }
+            var index = MatchOf(result, before, matched, single: jobsNow[result.Key] == 1 && jobsBefore.GetValueOrDefault(result.Key) == 1);
+            if (index >= 0) matched[index] = true;
+            changes.Add(CompareOne(index >= 0 ? before[index] : null, result, threshold) with { Key = name });
         }
         // A run that was stopped, or that failed, did not get to every benchmark it chose: those are not gone.
         if (against is not null && run.Completed)
-            foreach (var result in before.Values.Where(result => !seen.Contains(result.Key) && BenchmarkFilter.MatchesAny(run.Filters, result.FilterName)))
-                changes.Add(new(result.Key, result, null, BenchmarkChangeKind.Removed, null, BenchmarkAllocationChange.None, null));
+        {
+            var gone = new HashSet<(string Key, string Job)>();
+            for (var i = 0; i < before.Count; i++)
+                if (!matched[i] && BenchmarkFilter.MatchesAny(run.Filters, before[i].FilterName) && gone.Add((before[i].Key, before[i].Job)))
+                    changes.Add(new(NameOf(before[i], jobsBefore), before[i], null, BenchmarkChangeKind.Removed, null, BenchmarkAllocationChange.None, null));
+        }
         return new(run, against, mode, threshold, changes);
+    }
+
+    /// <summary>How many jobs each benchmark was measured in.</summary>
+    private static Dictionary<string, int> JobCounts(IEnumerable<BenchmarkResult> results) =>
+        results.DistinctBy(result => (result.Key, result.Job)).CountBy(result => result.Key, StringComparer.Ordinal).ToDictionary(StringComparer.Ordinal);
+
+    private static string NameOf(BenchmarkResult result, Dictionary<string, int> jobs) =>
+        jobs.GetValueOrDefault(result.Key) > 1 ? $"{result.Key} [{result.Job}]" : result.Key;
+
+    /// <summary>The earlier result <paramref name="now"/> is compared with: the same benchmark in the same job, or with <paramref name="single"/> in any job; -1 for none.</summary>
+    private static int MatchOf(BenchmarkResult now, IReadOnlyList<BenchmarkResult> before, bool[] matched, bool single)
+    {
+        var any = -1;
+        for (var i = 0; i < before.Count; i++)
+        {
+            if (matched[i] || before[i].Key != now.Key) continue;
+            if (before[i].Job == now.Job) return i;
+            if (any < 0) any = i;
+        }
+        return single ? any : -1;
     }
 
     /// <summary>One benchmark's change from <paramref name="before"/> to <paramref name="now"/>; New when it was not measured before.</summary>

@@ -2,7 +2,7 @@ namespace WpfStudio.Core.Benchmarks;
 
 /// <summary>
 /// The runs of benchmarks kept for one solution, newest first, in WpfStudio's profile and never in the repository. Each benchmark keeps
-/// its last <see cref="PerBenchmark"/> results: an older run loses the results beyond that, and goes once it has none left. A pinned
+/// its last <see cref="PerBenchmark"/> results in each project and job: an older run loses the results beyond that, and goes once it has none left. A pinned
 /// run is the baseline its project is compared with, and is kept whole however old it is; there is one per project.
 /// </summary>
 public sealed class BenchmarkHistory(string dataDirectory)
@@ -63,11 +63,26 @@ public sealed class BenchmarkHistory(string dataDirectory)
     public static IReadOnlyList<(BenchmarkRunRecord Run, BenchmarkResult Result)> Of(IEnumerable<BenchmarkRunRecord> runs, string key) =>
         [.. runs.SelectMany(run => run.Results.Where(result => result.Key == key).Take(1).Select(result => (run, result))).OrderBy(pair => pair.run.StartedAt)];
 
+    /// <summary>
+    /// The results of <paramref name="result"/>'s benchmark across the history, oldest first, for its chart: in each run, the result of its
+    /// job, or the only one of that benchmark when the run measured it in one job.
+    /// </summary>
+    public static IReadOnlyList<(BenchmarkRunRecord Run, BenchmarkResult Result)> Of(IEnumerable<BenchmarkRunRecord> runs, BenchmarkResult result) =>
+        [.. runs.SelectMany(run =>
+            {
+                var same = run.Results.Where(other => other.Key == result.Key).ToList();
+                var chosen = same.FirstOrDefault(other => other.Job == result.Job) ?? (same.Count == 1 ? same[0] : null);
+                return chosen is null ? [] : new[] { (run, chosen) };
+            }).OrderBy(pair => pair.run.StartedAt)];
+
     private static IReadOnlyList<BenchmarkRunRecord> Trim(List<BenchmarkRunRecord> newestFirst, int perBenchmark)
     {
-        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        // Counted for each project and job apart: one project's runs never push out another's results of a benchmark by the same name.
+        var counts = new Dictionary<(string Project, string Key, string Job), int>();
+        static (string, string, string) KeyOf(BenchmarkRunRecord run, BenchmarkResult result) => (run.ProjectPath.ToUpperInvariant(), result.Key, result.Job);
         // A baseline is kept whole, and its results count towards each benchmark's limit however old they are.
-        foreach (var result in newestFirst.Where(run => run.Pinned).SelectMany(run => run.Results)) counts[result.Key] = counts.GetValueOrDefault(result.Key) + 1;
+        foreach (var run in newestFirst.Where(run => run.Pinned))
+            foreach (var result in run.Results) counts[KeyOf(run, result)] = counts.GetValueOrDefault(KeyOf(run, result)) + 1;
         var kept = new List<BenchmarkRunRecord>();
         foreach (var run in newestFirst)
         {
@@ -75,9 +90,10 @@ public sealed class BenchmarkHistory(string dataDirectory)
             var results = new List<BenchmarkResult>();
             foreach (var result in run.Results)
             {
-                var count = counts.GetValueOrDefault(result.Key);
+                var key = KeyOf(run, result);
+                var count = counts.GetValueOrDefault(key);
                 if (count >= perBenchmark) continue;
-                counts[result.Key] = count + 1;
+                counts[key] = count + 1;
                 results.Add(result);
             }
             // The newest run stays even when it measured nothing: it is the one being shown, and it says why.

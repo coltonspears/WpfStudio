@@ -44,6 +44,27 @@ public sealed class BenchmarkHistoryTests
     }
 
     [Fact]
+    public void EachProjectAndEachJobKeepsItsOwnResults()
+    {
+        const string other = "/src/Other.Bench/Other.Bench.csproj";
+        // The same benchmark, by name, in another project: twenty runs of this one must not push it out.
+        IReadOnlyList<BenchmarkRunRecord> runs = [RunOf("other", 0, [Result("Quick", 50)], project: other)];
+        for (var i = 1; i <= 25; i++) runs = BenchmarkHistory.Add(runs, RunOf($"r{i:00}", i, [Result("Quick", 1000 + i)]));
+        Assert.Contains(runs, run => run.Id == "other" && run.Results.Count == 1);
+        Assert.Equal(20, runs.Count(run => run.ProjectPath != other));
+
+        // Two jobs of one benchmark in each run: each job keeps twenty, and the chart of one job holds only that job.
+        IReadOnlyList<BenchmarkRunRecord> jobs = [];
+        for (var i = 0; i < 25; i++)
+            jobs = BenchmarkHistory.Add(jobs, RunOf($"j{i:00}", i, [Result("Quick", 1000 + i) with { Job = ".NET 8.0" }, Result("Quick", 2000 + i) with { Job = ".NET 9.0" }]));
+        Assert.Equal(20, jobs.Count);
+        Assert.All(jobs, run => Assert.Equal(2, run.Results.Count));
+        var nine = BenchmarkHistory.Of(jobs, jobs[0].Results[1]);
+        Assert.Equal(20, nine.Count);
+        Assert.All(nine, pair => Assert.Equal(".NET 9.0", pair.Result.Job));
+    }
+
+    [Fact]
     public void TheNewestRunStaysEvenWhenItMeasuredNothingAndAVeryLargeRunIsCut()
     {
         IReadOnlyList<BenchmarkRunRecord> runs = [RunOf("a", 0, [Result("Quick", 1000)])];
