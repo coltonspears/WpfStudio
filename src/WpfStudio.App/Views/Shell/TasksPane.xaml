@@ -165,7 +165,14 @@
                               b:Interaction.FocusWhenTrue="{Binding FocusName}" AutomationProperties.Name="Variable name"
                               ToolTip="Pick a well-known name or one this workspace's tasks already set, or type another." />
                     <TextBlock Grid.Column="1" Text="=" Margin="5,0" VerticalAlignment="Center" Foreground="{DynamicResource SubtleBrush}" />
-                    <TextBox Grid.Column="2" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="value" AutomationProperties.Name="Variable value" />
+                    <!-- A well-known variable's values are offered, such as Development or 0 and 1; any other value can be typed. -->
+                    <Grid Grid.Column="2">
+                      <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="value" AutomationProperties.Name="Variable value"
+                               Visibility="{Binding ValueChoices.HasItems, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+                      <ComboBox IsEditable="True" ItemsSource="{Binding ValueChoices.Items}" Text="{Binding ValueChoices.Text, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}"
+                                c:Ui.Placeholder="value" AutomationProperties.Name="Variable value" ToolTip="Choose a value this variable takes, or type another"
+                                Visibility="{Binding ValueChoices.HasItems, Converter={StaticResource BooleanToVisibility}}" />
+                    </Grid>
                     <Button Grid.Column="3" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Width="24" Height="24" Margin="4,0,0,0" ToolTip="Remove this variable" AutomationProperties.Name="Remove variable"
                             Command="{Binding DataContext.RemoveVariableCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
                   </Grid>

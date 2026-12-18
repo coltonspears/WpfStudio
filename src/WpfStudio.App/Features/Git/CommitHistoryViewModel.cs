@@ -41,7 +41,13 @@ public sealed partial class CommitHistoryViewModel(GitService service, IGitOpera
     /// <summary>How many commits a refresh should keep: as many as the reader has paged in.</summary>
     internal int RefreshLimit => Math.Max(PageSize, History.Count);
 
-    partial void OnHistoryFilterChanged(string value) { ResetSearch(); SearchHistoryCommand.NotifyCanExecuteChanged(); }
+    partial void OnHistoryFilterChanged(string value)
+    {
+        // Typing another name puts the author list back to its prompt, so the same author can be picked again.
+        if (ChosenAuthor is not null && value.Trim() != ChosenAuthor) ChosenAuthor = null;
+        ResetSearch();
+        SearchHistoryCommand.NotifyCanExecuteChanged();
+    }
     partial void OnSelectedCommitChanged(GitCommit? value) { if (!_quietSelection) LoadCommit(value).Forget(); }
     partial void OnSelectedCommitFileChanged(GitCommitFile? value) { if (!_quietSelection) LoadCommitFile(value).Forget(); }
 
@@ -70,6 +76,7 @@ public sealed partial class CommitHistoryViewModel(GitService service, IGitOpera
         foreach (var commit in more.Take(PageSize).Where(commit => !History.Any(existing => existing.Id == commit.Id))) History.Add(commit);
         HasMoreHistory = more.Count > PageSize;
         ApplyHistoryFilter();
+        ReadAuthors();
         host.ReportStatus($"{History.Count} commits loaded");
     }, cancel);
 
@@ -104,6 +111,7 @@ public sealed partial class CommitHistoryViewModel(GitService service, IGitOpera
             SelectedCommit = selected is null ? null : VisibleHistory.FirstOrDefault(x => x.Id == selected.Id) ?? (keepUnlisted ? selected : null);
         });
         HasMoreHistory = commits.Count > limit;
+        ReadAuthors();
         if (rootChanged || SelectedCommit is null) LoadCommit(SelectedCommit).Forget();
     }
 
@@ -117,6 +125,7 @@ public sealed partial class CommitHistoryViewModel(GitService service, IGitOpera
             SelectedCommit = null;
         });
         HasMoreHistory = false;
+        ReadAuthors();
         ClearCommit();
     }
 
