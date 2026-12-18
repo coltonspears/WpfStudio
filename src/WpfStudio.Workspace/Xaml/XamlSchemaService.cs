@@ -277,11 +277,29 @@ public sealed class XamlSchemaService
         }
     }
 
+    /// <summary>
+    /// Whether the element or one of its ancestors is in a namespace the markup ignores. Each element keeps its answer, which depends
+    /// only on its own and its ancestors' start tags, so every element of a file is judged once: asking each ancestor again for every
+    /// element read their namespace declarations over and over, a fifth of the time of a large view's diagnostics.
+    /// </summary>
     internal static bool IgnoredElement(Element element)
     {
+        if (element.Ignored != 0) return element.Ignored == 2;
+        var unknown = new List<Element>();
+        bool ignored = false;
         for (var current = element; current is not null; current = current.Parent)
-            if (current.Namespace is Design or Compatibility || current.Namespace is { } ns && IgnoredNamespace(current, ns)) return true;
-        return false;
+        {
+            if (current.Ignored != 0) { ignored = current.Ignored == 2; break; }
+            unknown.Add(current);
+        }
+        // From the outermost element not yet judged down to this one: each is ignored when its parent is, or when it is itself.
+        for (int i = unknown.Count - 1; i >= 0; i--)
+        {
+            var current = unknown[i];
+            ignored = ignored || current.Namespace is Design or Compatibility || current.Namespace is { } ns && IgnoredNamespace(current, ns);
+            current.Ignored = ignored ? 2 : 1;
+        }
+        return ignored;
     }
 
     internal static bool IgnoredAttribute(XamlSyntax.Attribute attribute)
