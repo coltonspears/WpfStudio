@@ -27,6 +27,24 @@ public sealed class ResourceStyleReaderTests(PreviewFixture fixture)
     });
 
     [Fact]
+    public void ACaptureThatRunsOutOfTimeSaysDetailsWereOmitted() => fixture.OnDispatcher(() =>
+    {
+        var style = new Style(typeof(Border));
+        style.Setters.Add(new Setter(Border.BackgroundProperty, System.Windows.Media.Brushes.Red));
+        var target = new Border { Style = style };
+
+        var whole = ResourceStyleReader.Capture(target, Border.BackgroundProperty, budget: TimeSpan.FromMinutes(1));
+        Assert.Contains(whole.Declarations, declaration => declaration.Kind == "Setter");
+
+        var spent = ResourceStyleReader.Capture(target, Border.BackgroundProperty, budget: TimeSpan.Zero);
+        Assert.True(spent.Available, spent.Status);
+        Assert.True(spent.Truncated);
+        Assert.Empty(spent.Declarations);
+        Assert.Contains("capture limit", spent.Status, StringComparison.Ordinal);
+        return true;
+    });
+
+    [Fact]
     public void ADictionaryOfThousandsOfKeysIsListedInFull() => fixture.OnDispatcher(() =>
     {
         // Theme and App.xaml dictionaries commonly pass a thousand keys; those used to be omitted entirely.

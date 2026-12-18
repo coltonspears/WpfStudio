@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Windows;
@@ -20,6 +19,10 @@ internal sealed partial class RunningInspector(BindingTraceBuffer traces, Wpf.Di
         WeakReference<Visual> Root);
     private sealed record SourceTree(List<InspectionNode> Nodes, Dictionary<string, Entry> Entries,
         bool Truncated, string? Status = null, BindingScan? Bindings = null);
+    // A window's walk stops after half a second of its dispatcher thread's running time. On a thread that hardly runs, the walk
+    // and binding scan stop a second after they started, ahead of the two seconds after which OnDispatcherAsync drops the window.
+    private static readonly TimeSpan WalkWork = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan ReadDeadline = TimeSpan.FromSeconds(1);
     private readonly ConditionalWeakTable<DependencyObject, Identity> _identities = new();
     private Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private long _revision;
@@ -94,10 +97,11 @@ internal sealed partial class RunningInspector(BindingTraceBuffer traces, Wpf.Di
         var entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
         var visited = new HashSet<DependencyObject>(ReferenceEqualityComparer.Instance);
         var stack = new Stack<(DependencyObject Target, DependencyObject? Parent)>();
-        var watch = Stopwatch.StartNew();
+        long deadline = DispatcherWorkBudget.Deadline(ReadDeadline);
+        var budget = new DispatcherWorkBudget(WalkWork, deadline);
         bool omitted = false;
         stack.Push((root, null));
-        while (stack.Count > 0 && nodes.Count < maximum && watch.ElapsedMilliseconds < 500)
+        while (stack.Count > 0 && nodes.Count < maximum && !budget.IsSpent)
         {
             token.ThrowIfCancellationRequested();
             var (target, parent) = stack.Pop();
@@ -125,11 +129,15 @@ internal sealed partial class RunningInspector(BindingTraceBuffer traces, Wpf.Di
             {
                 token.ThrowIfCancellationRequested();
                 if (child is DependencyObject dependency && listed.Add(dependency)) children.Add(dependency);
-                if (children.Count >= maximum || watch.ElapsedMilliseconds >= 500) { omitted = true; break; }
+                if (children.Count >= maximum || budget.IsSpent) { omitted = true; break; }
             }
             for (int i = children.Count - 1; i >= 0; i--) stack.Push((children[i], target));
         }
-        return new(nodes, entries, omitted || stack.Count > 0, Bindings: ScanBindings(source, entries, maximumBindings, token));
+        bool cut = omitted || stack.Count > 0;
+        string? status = cut && budget.DeadlinePassed
+            ? $"Dispatcher {source.Dispatcher.Thread.ManagedThreadId} did not get enough processor time to read its window within a second; some elements are omitted. Refresh to read them."
+            : null;
+        return new(nodes, entries, cut, status, ScanBindings(source, entries, maximumBindings, deadline, token));
     }
 
     public async Task<InspectionElement> InspectAsync(InspectionNodeRequest request)
@@ -161,7 +169,7 @@ internal sealed partial class RunningInspector(BindingTraceBuffer traces, Wpf.Di
         int bindingSourceRowsRemaining = 256, bindingSourceCharactersRemaining = 131_072;
         int editableTextRemaining = 262_144;
         var detailBudget = new BindingDetailBudget(65_536);
-        var candidates = BindingProperties(target, Stopwatch.StartNew(), token);
+        var candidates = BindingProperties(target, new DispatcherWorkBudget(BindingWork, DispatcherWorkBudget.Deadline(ReadDeadline)), token);
         if (!candidates.Complete) errors.Add("The property discovery limit was reached; some properties are not shown.");
         foreach (var property in candidates.Properties)
         {

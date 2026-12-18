@@ -208,7 +208,9 @@ public sealed partial class ShellViewModel
                 yield return new PaletteEntry("Snippet: " + snippet.Title, SnippetDetail(snippet),
                     () => { if (Documents.Contains(editor)) { ActiveDocument = editor; editor.InsertSnippet(snippet); } return Task.CompletedTask; }, "Snippets", Icon: "Braces");
         yield return Command("WPF", "Rename resource key…", RenameResourceCommand, icon: "Tag");
+        yield return Command("WPF", "Edit grid rows and columns…", OpenGridEditorCommand, icon: "Grid", detail: "Insert, move, resize and delete the rows and columns of the Grid at the caret; its children keep their cells");
         yield return Command("WPF", "Find repeated XAML values…", FindRepeatedXamlValuesCommand, icon: "Search");
+        yield return Command("WPF", "Keyboard map of this app…", OpenAppKeysCommand, icon: "Keyboard");
         yield return Command("WPF", "Refresh WPF index", RefreshWpfCommand, icon: "Refresh");
         yield return Command("WPF", "Insert control…", InsertControlCommand, icon: "Plus", detail: "A WPF control, a control of this project or a layout pattern, at the caret of a XAML file");
         yield return Command("WPF", "Import asset…", ImportAssetCommand, icon: "Image");
@@ -236,6 +238,10 @@ public sealed partial class ShellViewModel
         yield return Command("Build", "Show last timing report", ShowTimingReportCommand, icon: "Gauge", detail: "The last timed build of this workspace, and the ones before it");
         yield return Command("Build", "Restore packages", RestoreCommand, icon: "Package");
         yield return Command("Tests", "Run affected tests", Tests.RunAffectedCommand, shortcut: "Ctrl+Alt+T", icon: "Diff", detail: "Only the tests your changes can affect, worked out from what they use");
+        yield return Command("Tests", "Record UI test…", OpenUiTestRecordCommand, icon: "Record", detail: "Record clicks, typing and choices in the app running with inspection, then write them as a test");
+        yield return Command("Tests", "Run tests until they fail", RunTestsUntilFailureCommand, icon: "Continue", detail: "The selected tests, or the playlist shown, again and again until a run fails");
+        yield return Command("Tests", "Check for flaky tests", CheckForFlakyTestsCommand, icon: "Timeline", detail: "Run the selected tests, or the playlist shown, many times and list each test that did not pass every time");
+        yield return Command("Tests", "Choose a test playlist…", Tests.ChoosePlaylistCommand, icon: "List", detail: "Show only the tests of a Visual Studio .playlist file, or open one from anywhere");
         yield return Command("Build", "Cancel running operation", CancelOperationCommand, icon: "Stop");
         yield return Command("Build", "Project properties…", OpenSelectedProjectPropertiesCommand, shortcut: "Alt+Enter", icon: "Settings", detail: "Target framework, build options, versions, publish options and launch profiles");
         yield return Command("Build", "Publish…", OpenPublishCommand, icon: "Export", detail: "Publish a project to a folder: profiles, runtime, single file, ReadyToRun");
@@ -256,12 +262,14 @@ public sealed partial class ShellViewModel
         yield return Command("Debug", "Delete all breakpoints", Breakpoints.DeleteAllCommand, shortcut: "Ctrl+Shift+F9", icon: "Trash", detail: "Every breakpoint of this workspace, after asking");
         yield return Command("Debug", "Show breakpoints", Breakpoints.ShowCommand, icon: "Bug", detail: "Conditions, enabled state and binding status");
         yield return Command("Debug", "Threads and stacks…", ShowDebugThreadsCommand, icon: "Bug", detail: "Every thread of the paused program, its stack and what it is waiting for");
+        yield return Command("Debug", "App logs…", OpenAppLogsCommand, icon: "Output", detail: "The log files your app writes, as entries to filter, search and follow");
         yield return Command("Debug", "Install or reinstall the debugger", Debugger.InstallAdapterCommand, icon: "Bug", detail: "Download netcoredbg into your WpfStudio profile");
         yield return Command("Debug", "Attach to process…", ShowToolCommand, Workbenches.Debugger, icon: "Plug");
         yield return Command("View", "Solution Explorer", ShowToolCommand, Workbenches.Explorer, icon: "Folder");
         yield return Command("View", "WPF Explorer", ShowToolCommand, Workbenches.WpfTools, icon: "Layers");
         yield return Command("View", "XAML Designer", OpenDesignerCommand, icon: "Layers");
         yield return Command("WPF", "Compare all view snapshots", CompareAllViewSnapshotsCommand, icon: "Diff", detail: "Render every view that has approved snapshots and list what changed");
+        yield return Command("WPF", "Preview variants", OpenPreviewVariantsCommand, icon: "Grid", detail: "See the active view in several cultures, themes, sizes and scales side by side");
         yield return Command("View", "Split XAML and preview", ToggleSplitCommand, shortcut: "Shift+F7", icon: "SplitView", detail: "Show the active XAML file's live preview beside its markup, or hide it");
         yield return Command("View", "Live XAML", ShowToolCommand, Workbenches.LiveInspection, icon: "Layers");
         yield return Command("Debug", "Capture live data as preview data…", LiveInspection.CaptureAsPreviewDataCommand, icon: "Layers", detail: "Snapshot the selected element's data in the running app and save it as the view's design data");
@@ -278,11 +286,14 @@ public sealed partial class ShellViewModel
         yield return Command("View", "SQL Server", ShowToolCommand, Workbenches.Database, icon: "Database");
         yield return Command("Tools", "Memory profiler", ShowToolCommand, Workbenches.Profiler, icon: "Layers", detail: "Dumps, live snapshots, GC roots and reference-removal estimates");
         yield return Command("Tools", "Performance profiler", ShowToolCommand, Workbenches.Performance, icon: "Gauge", detail: "Record a .NET process: flame graph, call tree, hot spots, thread timeline and findings");
+        yield return Command("Tools", "Benchmarks", OpenBenchmarksCommand, icon: "Timeline", detail: "Run BenchmarkDotNet benchmarks and see which got slower or allocate more than before");
+        yield return Command("Tools", "Run benchmark at caret", RunBenchmarkAtCaretCommand, icon: "Play", detail: "The [Benchmark] method around the caret, or every benchmark of its class");
         yield return Command("Tools", "Open performance trace…", OpenPerformanceTraceCommand, icon: "FolderOpen", detail: "A .nettrace or .etl file recorded here, by dotnet-trace, by PerfView or by an agent");
         yield return Command("Tools", "Agents and MCP server settings", OpenSettingsCommand, AgentsPage, icon: "Plug", detail: "Coding agents, and the tools they may use in this IDE: traces, snapshots, the open solution");
         foreach (var entry in ScratchpadCommands()) yield return entry;
         yield return Command("Tools", "API client", OpenApiClientCommand, icon: "Request", detail: "Send HTTP requests, import OpenAPI or Postman collections, generate C# models");
         yield return Command("Tools", "API load run", OpenApiLoadRunCommand, icon: "Gauge", detail: "Send a request or a collection from many users at once: response times, errors and a pass or fail verdict");
+        yield return Command("Tools", "Check API against OpenAPI", OpenApiContractCommand, icon: "Target", detail: "Hold a collection's responses against its OpenAPI description: status, headers, content type and body, and the operations no request calls");
         yield return Command("Tools", "Generate C# models from JSON or OpenAPI", OpenModelGeneratorCommand, icon: "Braces", detail: "System.Text.Json or Newtonsoft.Json classes, with quicktype's options");
         yield return Command("Tools", "Regular expression workbench", OpenRegexWorkbenchCommand, icon: "Search", detail: "Matches and groups as you type, replace, split, the pattern explained, and the C# code");
         yield return Command("Tools", "Open the regular expression at the caret in the workbench", OpenRegexAtCaretCommand, icon: "Search", detail: "The C# string literal at the caret, with the RegexOptions written beside it");
@@ -321,6 +332,7 @@ public sealed partial class ShellViewModel
         var devOps = Features.DevOps;
         yield return Command("Tools", "DevOps: Pull requests", OpenDevOpsTabCommand, "0", icon: "PullRequest", detail: "Review, vote, comment, complete and check out pull requests on Azure DevOps or GitHub");
         yield return Command("Tools", "Git: worktrees", OpenGitWorktreesCommand, icon: "Git", detail: "Other folders checked out from this repository: create, open, lock, remove and prune");
+        yield return Command("Tools", "Git: recover lost work", OpenGitRecoverCommand, icon: "Git", detail: "The reflog: commits lost to a reset, amend, rebase or deleted branch, dropped stashes, and Undo");
         yield return Command("Tools", "DevOps: " + devOps.WorkItemsTitle, OpenDevOpsTabCommand, "1", icon: "WorkItem", detail: "Assigned to me, the current iteration, saved queries; change state, comment, create a branch");
         yield return Command("Tools", "DevOps: " + devOps.PipelinesTitle, OpenDevOpsTabCommand, "2", icon: "Pipeline", detail: "Runs, stages, jobs and logs; run, cancel, retry and approve");
         yield return Command("Tools", "DevOps: Access and settings", OpenDevOpsTabCommand, "3", icon: "Plug", detail: "What the signed-in token can do, and the workbench's preferences");

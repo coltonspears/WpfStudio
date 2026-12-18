@@ -33,12 +33,15 @@ public sealed class WindowsSecretProtector(string purpose) : ISecretProtector
 /// <summary>
 /// Settings › Network: the proxy WpfStudio's own HTTP requests use. Every change applies at once to the shared
 /// <see cref="StudioWebProxy"/>, so the API client, the DevOps workbench and runtime downloads follow it without a restart.
+/// Terminals and coding agent sessions read <see cref="ProxyVariables"/> as each one starts.
 /// </summary>
 public sealed partial class NetworkPreferences : ObservableObject
 {
     private readonly StudioWebProxy _proxy;
     private readonly ISecretProtector _protector;
     private bool _loading;
+    // Read by terminals and agents off the UI thread, beside the proxy's own configuration, which is volatile too.
+    private volatile bool _passToTerminals = true;
 
     public NetworkPreferences(StudioWebProxy proxy) : this(proxy, new WindowsSecretProtector("WpfStudio.Network.Proxy.v1")) { }
     public NetworkPreferences(StudioWebProxy proxy, ISecretProtector protector) { _proxy = proxy; _protector = protector; }
@@ -61,12 +64,27 @@ public sealed partial class NetworkPreferences : ObservableObject
     [ObservableProperty] public partial string TestResult { get; set; } = "";
     /// <summary>Why a saved password could not be read, shown on the page.</summary>
     [ObservableProperty] public partial string Notice { get; set; } = "";
+    /// <summary>Terminals and coding agent sessions get the proxy as HTTP_PROXY, HTTPS_PROXY and NO_PROXY.</summary>
+    [ObservableProperty] public partial bool PassProxyToTerminals { get; set; } = true;
+    partial void OnPassProxyToTerminalsChanged(bool value) => _passToTerminals = value;
 
     public bool IsManual => Mode == ProxyMode.Manual;
     public bool UsesProxy => Mode != ProxyMode.None;
     public string Explanation => Modes.FirstOrDefault(choice => choice.Value == Mode)?.Description ?? "";
     public string AddressError => IsManual && !ProxyConfiguration.TryParseAddress(Address, out _, out var error) ? error + " Until it is fixed, requests go straight to the server, and the API client refuses to send." : "";
     public string Summary => Configuration().Describe();
+    /// <summary>
+    /// What terminals and agents cannot be given, and why, one note a line; empty when they get nothing from here. Windows is
+    /// not asked for its proxy here: that can take seconds, and happens as each session starts.
+    /// </summary>
+    public string TerminalProxyNotes => PassProxyToTerminals ? string.Join("\n", ProxyEnvironment.For(Configuration(), Environment.GetEnvironmentVariable, resolveSystemProxy: null).Notes) : "";
+
+    /// <summary>
+    /// HTTP_PROXY, HTTPS_PROXY and NO_PROXY for a terminal or agent session that starts now; empty when the page's tick is off
+    /// or there is no proxy to pass. Safe on any thread, and to be called off the UI thread: in System mode it asks Windows.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> ProxyVariables() =>
+        _passToTerminals ? ProxyEnvironment.ForThisProcess(_proxy.Current).Variables : ProxyEnvironment.Empty.Variables;
 
     /// <summary>Raised for each change that should be saved.</summary>
     public event Action? Changed;
@@ -77,7 +95,7 @@ public sealed partial class NetworkPreferences : ObservableObject
         try
         {
             Mode = settings.ProxyMode; Address = settings.ProxyAddress; Bypass = settings.ProxyBypass; BypassLocalAddresses = settings.BypassLocalAddresses;
-            UseDefaultCredentials = settings.UseDefaultCredentials; UserName = settings.ProxyUserName; Notice = "";
+            UseDefaultCredentials = settings.UseDefaultCredentials; UserName = settings.ProxyUserName; PassProxyToTerminals = settings.PassProxyToTerminals; Notice = "";
             Password = "";
             if (!string.IsNullOrEmpty(settings.ProtectedProxyPassword))
             {
@@ -93,6 +111,7 @@ public sealed partial class NetworkPreferences : ObservableObject
     {
         ProxyMode = Mode, ProxyAddress = Address.Trim(), ProxyBypass = Bypass.Trim(), BypassLocalAddresses = BypassLocalAddresses,
         UseDefaultCredentials = UseDefaultCredentials, ProxyUserName = UserName.Trim(), ProtectedProxyPassword = Password.Length == 0 ? null : _protector.Protect(Password),
+        PassProxyToTerminals = PassProxyToTerminals,
     };
 
     public ProxyConfiguration Configuration() => new(Mode, Address.Trim(), Bypass, BypassLocalAddresses, UseDefaultCredentials, UserName.Trim(), Password);
@@ -100,7 +119,7 @@ public sealed partial class NetworkPreferences : ObservableObject
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (_loading || e.PropertyName is nameof(TestAddress) or nameof(TestResult) or nameof(Notice) or nameof(Summary) or nameof(IsManual) or nameof(UsesProxy) or nameof(Explanation) or nameof(AddressError)) return;
+        if (_loading || e.PropertyName is nameof(TestAddress) or nameof(TestResult) or nameof(Notice) or nameof(Summary) or nameof(IsManual) or nameof(UsesProxy) or nameof(Explanation) or nameof(AddressError) or nameof(TerminalProxyNotes)) return;
         Apply();
         Changed?.Invoke();
     }
@@ -109,6 +128,7 @@ public sealed partial class NetworkPreferences : ObservableObject
     {
         _proxy.Update(Configuration());
         OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(TerminalProxyNotes));
     }
 
     /// <summary>Fetches an address through the proxy as configured, to show whether the settings work before relying on them.</summary>
