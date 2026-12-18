@@ -164,6 +164,8 @@ public sealed class TasksViewModelTests
         var shown = new List<string>();
         messenger.Register<List<string>, ShowToolMessage>(shown, static (list, message) => list.Add(message.ToolId));
         await tasks.RunBuildTaskCommand.ExecuteAsync(null);
+        // The status says why when it did not: the exit code, or what kept the program from starting.
+        Assert.Equal("Task 'ok' succeeded", host.Status);
         Assert.Equal(TaskRunState.Succeeded, tasks.Find("ok")!.State);
 
         await tasks.RunTestTaskCommand.ExecuteAsync(null);
