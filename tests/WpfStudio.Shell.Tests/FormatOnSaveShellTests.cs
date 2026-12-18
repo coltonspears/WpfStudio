@@ -13,6 +13,21 @@ public sealed class FormatOnSaveShellTests
     private const string Presentation = " xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"";
     private static string X(string xaml) => xaml.Replace("<Grid>", "<Grid" + Presentation + ">", StringComparison.Ordinal);
 
+    /// <summary>
+    /// Opens a file with no sharing. A reader that is not the code under test, such as the language service loading the project or a
+    /// virus scanner looking at a file just written, can have it open for a moment, so this waits up to a minute for the file to be free.
+    /// A handle that stays open is still reported, with the error of the last try.
+    /// </summary>
+    private static async Task<FileStream> OpenAloneAsync(string path)
+    {
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
+        {
+            try { return new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException) when (waited.Elapsed < TimeSpan.FromMinutes(1)) { await Task.Delay(50); }
+        }
+    }
+
     [Fact]
     public async Task SavingFormatsOnlyTheLinesChangedSinceTheLastSave()
     {
@@ -256,7 +271,7 @@ public sealed class FormatOnSaveShellTests
             Assert.Contains("Undo last workspace edit cannot restore them", shell.ChangeReview.Warnings, StringComparison.Ordinal);
 
             // C.cs is held open elsewhere while the changes are written.
-            using (new FileStream(locked, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            using (await OpenAloneAsync(locked))
             {
                 shell.ChangeReview.AcceptCommand.Execute(null);
                 await pending;
