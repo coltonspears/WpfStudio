@@ -23,6 +23,7 @@ public sealed partial class WorkspaceEngine
         IReadOnlyDictionary<ProjectId, XamlResourceIndex> indexes, bool complete, string? status)
     {
         private readonly ConcurrentDictionary<ProjectId, string> _fingerprints = new();
+        private readonly ConcurrentDictionary<ProjectId, string> _stamps = new();
         public IReadOnlyDictionary<string, ResourceText> Texts { get; } = texts;
         public bool Complete { get; } = complete;
         public string? Status { get; } = status;
@@ -45,6 +46,23 @@ public sealed partial class WorkspaceEngine
         }
 
         public string Fingerprint(Project project) => _fingerprints.GetOrAdd(project.Id, CreateFingerprint);
+
+        /// <summary>
+        /// <see cref="Fingerprint"/> with what else <see cref="Context"/> reads from this snapshot for the project: the status of each
+        /// reachable project and of each of its resources, which the resource index reports.
+        /// </summary>
+        public string OccurrenceStamp(Project project) => _stamps.GetOrAdd(project.Id, id =>
+        {
+            var text = new StringBuilder(Fingerprint(project));
+            if (projects.TryGetValue(id, out var source))
+                foreach (var reachable in source.Reachable.OrderBy(reachable => reachable.ToString(), StringComparer.Ordinal))
+                {
+                    if (!projects.TryGetValue(reachable, out var owner)) continue;
+                    text.Append('\n').Append(owner.Status);
+                    foreach (var item in owner.Items) text.Append('|').Append(item.Status);
+                }
+            return TextHash(text.ToString());
+        });
 
         private string CreateFingerprint(ProjectId projectId)
         {

@@ -403,6 +403,12 @@ public static class ReleaseNoteCatalog
             "Wrap elements in a container or remove one, and convert between attributes and property elements, StackPanel and Grid, and self-closing and open tags.",
             "On a binding to a member the view model lacks, create the property or command in that class's own style and go to it; a view can also declare the view model named for it as its d:DataContext.",
         ]),
+        new("Unreleased", "Look at pictures and binary files, and preview Markdown",
+        [
+            "Opening a picture shows it in quick look: fitted, zoomable and pannable on a checkerboard, dark or light backdrop, with its size, DPI and pixel format, every size of an icon, and the colour under the pointer. Copy its pack URI, an Image element or the picture itself, and move to the next or previous picture of the folder with the arrow keys.",
+            "Other binary files show the hex of their start and what kind of file they are, with the name and target framework of a .NET assembly.",
+            "A Markdown file's Preview chip shows the rendered text beside the source or on its own. It follows typing and scrolling, and its links open in the browser or in WpfStudio.",
+        ]),
         new("Unreleased", "A more useful completion list",
         [
             "The C# completion list shows a glyph for each entry's kind and its namespace or containing type, never cuts a name off, and describes the selected entry beside the list with its signature and documentation.",
@@ -455,6 +461,11 @@ public static class ReleaseNoteCatalog
             "Solution Explorer has a filter box that shows matching files and dependencies with their folders expanded.",
             "Solution Explorer nests code-behind under its XAML, Designer files under .resx, and partial files such as ShellViewModel.Tools.cs under their main file. Turn this off from the Solution Explorer toolbar.",
             "Help > About shows the version, runtime and data folder, with a button that copies them for bug reports.",
+        ]),
+        new("Unreleased", "Clipboard history and Paste as",
+        [
+            "Edit > Paste from history… (Ctrl+Shift+V) lists the last 30 copies and cuts made in the editors, with a preview; type to filter, and Enter or a number key pastes one as a single undo step. The history is kept in memory only and is gone when WpfStudio closes.",
+            "Edit > Paste as turns the clipboard's text into a C# string literal, verbatim string or raw string, C# classes for a JSON sample, XML-escaped text, comments, or a solution file's path as a relative C# string or a XAML pack URI.",
         ]),
         new("Unreleased", "Format on save, code cleanup and .editorconfig",
         [
@@ -529,9 +540,22 @@ public static class ReleaseNoteCatalog
             "Git change margin, blame and merge resolver, with Azure DevOps remotes.",
             "Debugger installer for netcoredbg.",
         ]),
+        new("Unreleased", "Faster references, rename and XAML checks in large solutions",
+        [
+            "Find References went from 0.8 s to 0.35 s on a 40-project solution, and allocates a fifth as much.",
+            "A rename compiles only the projects that can see what it renames: renaming a local variable went from 5.5 s to 0.5 s.",
+            "Checking every project's XAML again after one project changed no longer analyzes every file again.",
+        ]),
         new("2026-10-07", "Memory profiler performance",
         [
             "Live snapshot loading went from 63 s to 6 s, with faster queries.",
+        ]),
+        new("Unreleased", "Import SVG as XAML",
+        [
+            "WPF > Assets > Import SVG as XAML… turns an SVG file, or SVG text on the clipboard, into a DrawingImage resource, a Viewbox of shapes, or path data.",
+            "The result updates as you change the form, the resource key or the decimals, says what was converted and skipped, and previews at three sizes on light and dark.",
+            "A single-colour picture can take its colour from Foreground, so it follows the theme.",
+            "Insert it at the caret as one undo step, copy it, or save it as a new resource dictionary.",
         ]),
     ];
 }
