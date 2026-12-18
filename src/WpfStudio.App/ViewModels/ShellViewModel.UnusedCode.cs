@@ -21,6 +21,12 @@ public sealed partial class ShellViewModel : IUnusedCodeHost
         {
             UnusedCode = new(this);
             OnPropertyChanged(nameof(UnusedCode));
+            // The designer's native preview draws above WPF content. Another overlay closing over this one, such as the change review
+            // Remove… opens, must not bring it back while this one stays open.
+            Designer.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(Designer.IsOverlayOpen) && UnusedCode?.IsOpen == true && !Designer.IsOverlayOpen) Designer.IsOverlayOpen = true;
+            };
         }
         UnusedCode.Open();
     }

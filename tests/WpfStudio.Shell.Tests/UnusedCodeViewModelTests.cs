@@ -1,5 +1,6 @@
 using WpfStudio.App.Features.UnusedCode;
 using WpfStudio.Contracts;
+using WpfStudio.Core.Documents;
 
 namespace WpfStudio.Shell.Tests;
 
@@ -238,5 +239,32 @@ public sealed class UnusedCodeViewModelTests
         Assert.Equal("Group\tProject\tFile\tLine\tKind\tName\tContainer\tAccessibility\tReason", lines[0]);
         Assert.Equal($"Unused\tApp\t{Orders}\t3\tMethod\tSpare()\tOrders\tprivate\tNothing refers to it", lines[1]);
         Assert.Equal(2, lines.Length);
+    }
+}
+
+/// <summary>Find unused code inside the real shell: the designer's native preview stays hidden while the overlay is open.</summary>
+public sealed class UnusedCodeShellTests
+{
+    [Fact]
+    public async Task TheNativePreviewStaysHiddenWhenAChangeReviewOverTheOverlayCloses()
+    {
+        await using var context = new ShellTestContext();
+        var shell = context.Shell;
+        shell.Workspace = new(Path.Combine(context.Root, "Shop.sln"), "10.0", [], []);
+        shell.FindUnusedCodeCommand.Execute(null);
+        Assert.True(shell.UnusedCode!.IsOpen);
+        Assert.True(shell.Designer.IsOverlayOpen);
+
+        // Remove… opens the change review over the overlay; closing it leaves the overlay open.
+        var path = await context.CreateFileAsync("Orders.cs", "class Orders { void Spare() {} }");
+        var review = shell.ChangeReview.ShowAsync("Remove unused method Spare", [new FileChange(path, "class Orders { void Spare() {} }", "class Orders { }", "Spare")], "");
+        Assert.True(shell.Designer.IsOverlayOpen);
+        shell.ChangeReview.CancelCommand.Execute(null);
+        await review;
+        Assert.True(shell.UnusedCode.IsOpen);
+        Assert.True(shell.Designer.IsOverlayOpen);
+
+        shell.UnusedCode.CloseCommand.Execute(null);
+        Assert.False(shell.Designer.IsOverlayOpen);
     }
 }
