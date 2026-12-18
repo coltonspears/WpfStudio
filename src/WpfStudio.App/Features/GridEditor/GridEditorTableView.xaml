@@ -44,7 +44,7 @@
                      AutomationProperties.Name="{Binding DataContext.MaxHeader, RelativeSource={RelativeSource AncestorType=ListBox}}" ToolTip="The largest it may be, in pixels. 0 sets none." />
         <TextBlock Grid.Column="4" Margin="6,0,0,0" Text="{Binding MaxWritten}" FontFamily="{StaticResource CodeFont}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                    ToolTip="{Binding MaxWritten}" Visibility="{Binding HasMaxWritten, Converter={StaticResource BooleanToVisibility}}" />
-        <ComboBox Grid.Column="5" Margin="4,0,0,0" IsEditable="True" ItemsSource="{Binding Groups}" Text="{Binding Shared, UpdateSourceTrigger=PropertyChanged, Delay=300}"
+        <ComboBox Grid.Column="5" Margin="4,0,0,0" IsEditable="True" ItemsSource="{Binding Groups}" Text="{Binding Shared, UpdateSourceTrigger=PropertyChanged}"
                   IsEnabled="{Binding CanChange}" VerticalAlignment="Center" AutomationProperties.Name="Shared size group"
                   ToolTip="Rows or columns with the same group are the same size, in every Grid below a Grid.IsSharedSizeScope. Choose one the file uses, or type a name." />
         <TextBlock Grid.Column="6" Margin="8,0,0,0" Text="{Binding ChildCountText}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
