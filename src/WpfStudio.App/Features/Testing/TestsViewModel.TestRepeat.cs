@@ -174,14 +174,16 @@ public sealed partial class TestsViewModel
         string status;
         if (tally.Runs == 0 && cancelled) status = "Test run cancelled";
         else if (stopOnFailure)
-            status = failedRun > 0 ? failedInRun > 0 ? $"Run {failedRun} of {count} failed: {failedInRun:N0} of {ranInRun:N0} tests failed. The list shows that run." : $"Run {failedRun} of {count} failed: {problem}"
+            status = failedRun > 0 ? failedInRun > 0 ? $"Run {failedRun} of {count} failed: " + (ranInRun == 1 ? "the test failed" : $"{failedInRun:N0} of {ranInRun:N0} tests failed") + ". The list shows that run."
+                    : $"Run {failedRun} of {count} failed: {problem}"
                 : problem is not null ? problem
-                : cancelled ? $"Stopped after {tally.Runs} of {count} runs, which all passed"
-                : $"All {count} runs passed";
+                : cancelled ? $"Stopped after {tally.Runs} of {count} runs, " + (tally.Runs == 1 ? "which passed" : "which all passed")
+                : count == 1 ? "The one run passed" : $"All {count} runs passed";
         else
         {
             var notAlways = tally.NotAlwaysPassed();
-            status = (notAlways.Count == 0 ? $"Flaky check: every test passed in all {tally.Runs} runs" : $"Flaky check: {Plural(notAlways.Count, "test")} did not pass every time in {tally.Runs} runs")
+            status = (notAlways.Count == 0 ? tally.Runs == 1 ? "Flaky check: every test passed in the one run" : $"Flaky check: every test passed in all {tally.Runs:N0} runs"
+                    : $"Flaky check: {Plural(notAlways.Count, "test")} did not pass every time in {Plural(tally.Runs, "run")}")
                 + (cancelled ? $", stopped after {tally.Runs} of {count}" : "") + (problem is null ? "" : ". " + problem);
         }
         return new(true, count, tally.Runs, failedRun, cancelled, lines, status);
