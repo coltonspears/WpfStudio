@@ -21,7 +21,7 @@ public sealed partial class BuildService
             throw new FileNotFoundException($"The settings file {Path.GetFileName(settings)} chosen in Run setup does not exist any more. Choose another one, or None.", settings);
         var directory = Path.GetDirectoryName(path)!;
         var written = Path.Combine(Path.GetTempPath(), "WpfStudio-Tests-" + Guid.NewGuid().ToString("N"));
-        var output = new BuildOutput(progress is null ? null : new TestOutput(progress), directory);
+        var output = new BuildOutput(progress is null ? null : new TestOutput(progress, request.Setup?.Variables ?? []), directory);
         var project = request.Project ?? await InspectTestProjectAsync(path, request.Configuration, evaluate: request.Setup?.Framework is { Length: > 0 }, cancellationToken).ConfigureAwait(false);
         if (project.Runner == TestRunSetupRunner.Unsupported) { output.Info($"{Path.GetFileNameWithoutExtension(path)}: {project.Note}."); return new(0, false, false, []); }
         bool platform = project.Runner == TestRunSetupRunner.TestingPlatform;
@@ -144,7 +144,11 @@ public sealed partial class BuildService
         .SelectMany(file => file.GroupBy(result => (result.ClassName, result.Method, result.Case)).SelectMany(same => same.Select((result, index) => (Key: (same.Key, index), Result: result))))
         .GroupBy(item => item.Key, item => item.Result).Select(same => same.MaxBy(result => result.Outcome)!).ToArray();
 
-    private sealed class TestOutput(Action<TestRunEvent> progress) : IProgress<BuildOutputEvent>
+    /// <summary>
+    /// The run's lines, with the values of the setup's variables of six characters or more hidden: a test that prints one, or fails
+    /// showing it, does not put it in Output.
+    /// </summary>
+    private sealed class TestOutput(Action<TestRunEvent> progress, IReadOnlyList<TestRunSetupVariable> variables) : IProgress<BuildOutputEvent>
     {
         private int _waiting;
         public void Report(BuildOutputEvent value)
@@ -152,7 +156,7 @@ public sealed partial class BuildService
             var waiting = TestOutputLine.ParseWaitingHost(value.Text);
             // The host is announced twice.
             if (waiting is not null && Interlocked.Exchange(ref _waiting, waiting.ProcessId) == waiting.ProcessId) waiting = null;
-            progress(new(value.Text, value.IsError, TestOutputLine.ParseResult(value.Text), waiting));
+            progress(new(TestRunSetupCommand.Conceal(value.Text, variables, shortest: 6), value.IsError, TestOutputLine.ParseResult(value.Text), waiting));
         }
     }
 }

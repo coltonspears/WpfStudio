@@ -170,6 +170,27 @@ public sealed class TestRunSetupInvocationTests
     }
 
     [Fact]
+    public async Task AValueATestPrintsIsHiddenInTheOutputAndAShortOneIsLeft()
+    {
+        var project = TempProject();
+        try
+        {
+            var output = new List<string>();
+            using var substitute = BuildService.SubstituteProcesses((start, line, cancel) =>
+            {
+                line("  Failed Shop.Cart.Reads [1 ms]", false);
+                line("  Expected: on, actual: " + start.Environment["SHOP_PROBE"] + " and " + start.Environment["SHOP_MODE"], false);
+                return Task.FromResult(1);
+            });
+            var setup = new TestRunSetup(Environment: [new("SHOP_PROBE", SecretValue()), new("SHOP_MODE", "plain")]);
+            await new BuildService().RunTestsAsync(new(project, "Debug", Setup: setup), step => { lock (output) output.Add(step.Text); });
+            Assert.Contains("  Expected: on, actual: ••• and plain", output);
+            Assert.DoesNotContain(output, line => line.Contains(SecretValue(), StringComparison.Ordinal));
+        }
+        finally { Directory.Delete(Path.GetDirectoryName(project)!, recursive: true); }
+    }
+
+    [Fact]
     public async Task ADebugRunAsksEitherPlatformsHostToWait()
     {
         var project = TempProject();

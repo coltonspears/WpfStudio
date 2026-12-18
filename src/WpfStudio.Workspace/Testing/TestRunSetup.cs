@@ -76,10 +76,11 @@ public static class TestRunSetupCommand
     public static string Render(string program, IEnumerable<string> arguments) => string.Join(' ', new[] { program }.Concat(arguments.Select(Quote)));
 
     /// <summary>The text with every value of <paramref name="variables"/> replaced, for a value someone also typed into the extra arguments.</summary>
-    public static string Conceal(string text, IEnumerable<TestRunSetupVariable> variables)
+    /// <param name="shortest">Shorter values are left, so that a value such as <c>on</c> does not hide every such word.</param>
+    public static string Conceal(string text, IEnumerable<TestRunSetupVariable> variables, int shortest = 3)
     {
         // The longest first, so that a value inside another is not left half shown.
-        foreach (var value in variables.Select(variable => variable.Value).Where(value => value.Length >= 3).Distinct(StringComparer.Ordinal).OrderByDescending(value => value.Length))
+        foreach (var value in variables.Select(variable => variable.Value).Where(value => value.Length >= shortest).Distinct(StringComparer.Ordinal).OrderByDescending(value => value.Length))
             text = text.Replace(value, "•••", StringComparison.Ordinal);
         return text;
     }
