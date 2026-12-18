@@ -49,6 +49,13 @@ public sealed partial class ImageDocumentViewModel(string path) : ObservableObje
     [RelayCommand] private void ZoomIn() => ZoomTo(ZoomSteps.FirstOrDefault(step => step > Zoom * 1.001, MaximumZoom));
     [RelayCommand] private void ZoomOut() => ZoomTo(ZoomSteps.LastOrDefault(step => step < Zoom / 1.001, MinimumZoom));
     public void ZoomTo(double zoom) { IsFitted = false; Zoom = Math.Clamp(zoom, MinimumZoom, MaximumZoom); }
+
+    /// <summary>
+    /// Shows a file in quick look, which lies over the tab and has what a tab does not: the colour under the pointer, the
+    /// picture's pack URI and XAML, and the other pictures of its folder. Given by whoever opens the tab.
+    /// </summary>
+    public Func<string, Task>? QuickLook { get; init; }
+    [RelayCommand] private Task ShowQuickLookAsync() => QuickLook?.Invoke(FilePath) ?? Task.CompletedTask;
     /// <summary>The view's answer to <see cref="IsFitted"/>: how large the picture can be in the room there is.</summary>
     public void FitTo(double zoom) { if (IsFitted) Zoom = Math.Clamp(Math.Min(zoom, 1), MinimumZoom, MaximumZoom); }
 

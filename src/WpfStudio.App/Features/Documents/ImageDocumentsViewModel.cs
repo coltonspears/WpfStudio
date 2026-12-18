@@ -28,6 +28,8 @@ public sealed partial class ImageDocumentsViewModel : ObservableObject, IDisposa
     /// <summary>The open images, in the order they were opened.</summary>
     public ObservableCollection<ImageDocumentViewModel> Items { get; } = [];
     [ObservableProperty] public partial ImageDocumentViewModel? Active { get; set; }
+    /// <summary>What a tab's Quick look button does with its file; the shell sets it once it has an overlay to show.</summary>
+    public Func<string, Task>? QuickLook { get; set; }
 
     public ImageDocumentViewModel? Find(string path) => Items.FirstOrDefault(image => image.FilePath.Equals(path, StringComparison.OrdinalIgnoreCase));
 
@@ -37,7 +39,7 @@ public sealed partial class ImageDocumentsViewModel : ObservableObject, IDisposa
         path = Path.GetFullPath(path);
         if (Find(path) is { } open) { Active = open; return; }
         if (!File.Exists(path)) throw new FileNotFoundException($"{path} no longer exists.", path);
-        var image = new ImageDocumentViewModel(path) { Location = _locationOf(path) };
+        var image = new ImageDocumentViewModel(path) { Location = _locationOf(path), QuickLook = file => QuickLook?.Invoke(file) ?? Task.CompletedTask };
         Items.Add(image);
         Active = image;
         await image.LoadAsync(_lifetime);

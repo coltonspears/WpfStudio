@@ -1,0 +1,249 @@
+<UserControl x:Class="WpfStudio.App.Features.DiRegistrations.DiRegistrationsOverlay"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:di="clr-namespace:WpfStudio.App.Features.DiRegistrations"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:b="clr-namespace:WpfStudio.App.Behaviors">
+  <!-- Code > Service registrations…: the registrations grouped by service on the left, the selected one's constructor tree and
+       what asks for it on the right, and the problems on a second tab. DataContext: DiRegistrationsViewModel. -->
+  <UserControl.Resources>
+    <!-- A lifetime as a coloured tag. -->
+    <Style x:Key="LifetimeTag" TargetType="Border" BasedOn="{StaticResource Badge}">
+      <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource MutedBrush}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Lifetime}" Value="Singleton">
+          <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+          <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentBrush}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Lifetime}" Value="Scoped">
+          <Setter Property="Background" Value="{DynamicResource WarningSoftBrush}" />
+          <Setter Property="TextElement.Foreground" Value="{DynamicResource WarningBrush}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <!-- A file and line that goes there. -->
+    <Style x:Key="LinkButton" TargetType="Button" BasedOn="{StaticResource QuietButton}">
+      <Setter Property="Padding" Value="4,1" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Command" Value="{Binding DataContext.GoToCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+    </Style>
+  </UserControl.Resources>
+  <Grid Background="{DynamicResource OverlayBrush}">
+    <Grid.InputBindings>
+      <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
+      <KeyBinding Key="F5" Command="{Binding RefreshCommand}" />
+    </Grid.InputBindings>
+    <Border Style="{StaticResource OverlayCard}" Margin="20,16" Padding="0" AutomationProperties.Name="Service registrations">
+      <DockPanel>
+        <!-- ============================================================ Header -->
+        <Border DockPanel.Dock="Top" Padding="22,14,14,12" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" ToolTip="Close (Esc)" AutomationProperties.Name="Close" VerticalAlignment="Top" />
+            <Button DockPanel.Dock="Right" Content="Refresh" c:Ui.Icon="Refresh" Command="{Binding RefreshCommand}" Margin="0,0,10,0" VerticalAlignment="Top"
+                    ToolTip="Read the solution's registrations again (F5)" />
+            <Button DockPanel.Dock="Right" Content="Copy list" c:Ui.Icon="Copy" Command="{Binding CopyListCommand}" Margin="0,0,8,0" VerticalAlignment="Top"
+                    ToolTip="Copy the rows the filter shows as tab-separated text" />
+            <c:Glyph DockPanel.Dock="Left" Kind="Plug" Width="20" Height="20" Foreground="{DynamicResource AccentBrush}" Margin="0,0,10,0" VerticalAlignment="Center" />
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Service registrations" FontSize="18" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal" />
+              <TextBlock Text="{Binding Summary}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <!-- ============================================================ What the finder could not see -->
+        <Border DockPanel.Dock="Bottom" Padding="22,8,16,10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                Visibility="{Binding Limits.Count, Converter={StaticResource Presence}}">
+          <ItemsControl ItemsSource="{Binding Limits}" Focusable="False" MaxHeight="72">
+            <ItemsControl.Template>
+              <ControlTemplate TargetType="ItemsControl"><ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><ItemsPresenter /></ScrollViewer></ControlTemplate>
+            </ItemsControl.Template>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate><TextBlock Text="{Binding}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" TextWrapping="Wrap" /></DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+
+        <!-- Busy sweep, created only while busy. -->
+        <ContentControl DockPanel.Dock="Top" Height="2" Content="" Focusable="False" IsTabStop="False" IsHitTestVisible="False">
+          <ContentControl.Style><Style TargetType="ContentControl"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
+            <DataTrigger Binding="{Binding IsBusy}" Value="True">
+              <Setter Property="Visibility" Value="Visible"/>
+              <Setter Property="ContentTemplate"><Setter.Value><DataTemplate><ProgressBar Style="{StaticResource ActivityBar}"/></DataTemplate></Setter.Value></Setter>
+            </DataTrigger>
+          </Style.Triggers></Style></ContentControl.Style>
+        </ContentControl>
+
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Message}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="22,12,22,0"
+                   Visibility="{Binding Message, Converter={StaticResource Presence}}" AutomationProperties.LiveSetting="Polite" />
+
+        <TabControl SelectedIndex="{Binding SelectedTab}" Margin="12,8,12,0">
+          <!-- ============================================================ Registrations -->
+          <TabItem Header="Registrations">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="360" />
+                <ColumnDefinition Width="400" />
+              </Grid.ColumnDefinitions>
+              <DockPanel Margin="0,8,12,8">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                  <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}" DisplayMemberPath="Label" MinWidth="170" Margin="8,0,0,0"
+                            AutomationProperties.Name="Project" ToolTip="Registrations made in this project, or by it through helpers" />
+                  <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Lifetimes}" SelectedItem="{Binding SelectedLifetime}" MinWidth="130" Margin="8,0,0,0"
+                            AutomationProperties.Name="Lifetime" />
+                  <TextBox Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=250}" c:Ui.Placeholder="Filter by service or implementation"
+                           AutomationProperties.Name="Filter registrations" b:Interaction.FocusWhenVisible="True" />
+                </DockPanel>
+                <Grid>
+                  <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Caption}" Margin="4,4,4,0" Visibility="{Binding IsEmpty, Converter={StaticResource BooleanToVisibility}}" />
+                  <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" AutomationProperties.Name="Service registrations"
+                           b:Interaction.GroupBy="Group" b:Interaction.ActivateCommand="{Binding GoToCommand}" b:Interaction.FollowSelection="True"
+                           VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.IsVirtualizing="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                           Visibility="{Binding IsEmpty, Converter={StaticResource Presence}, ConverterParameter=Invert}">
+                    <ListBox.GroupStyle>
+                      <GroupStyle>
+                        <GroupStyle.HeaderTemplate>
+                          <DataTemplate>
+                            <TextBlock Text="{Binding Name}" FontFamily="{StaticResource CodeFont}" FontWeight="SemiBold" Margin="6,10,0,3" TextTrimming="CharacterEllipsis" />
+                          </DataTemplate>
+                        </GroupStyle.HeaderTemplate>
+                      </GroupStyle>
+                    </ListBox.GroupStyle>
+                    <ListBox.ItemTemplate>
+                      <DataTemplate DataType="{x:Type di:DiRegistrationRow}">
+                        <DockPanel ToolTip="{Binding ToolTip}" Margin="10,1,0,1">
+                          <DockPanel.Style>
+                            <Style TargetType="DockPanel"><Style.Triggers><DataTrigger Binding="{Binding IsInactive}" Value="True"><Setter Property="Opacity" Value="0.6" /></DataTrigger></Style.Triggers></Style>
+                          </DockPanel.Style>
+                          <TextBlock DockPanel.Dock="Right" Text="{Binding Where}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" Margin="8,1,0,0" VerticalAlignment="Top" />
+                          <Border DockPanel.Dock="Right" Style="{StaticResource LifetimeTag}" Margin="8,0,0,0" VerticalAlignment="Top" Visibility="{Binding HasLifetime, Converter={StaticResource BooleanToVisibility}}">
+                            <TextBlock Text="{Binding Lifetime}" FontSize="10" FontWeight="SemiBold" />
+                          </Border>
+                          <StackPanel>
+                            <TextBlock Text="{Binding Implementation}" FontFamily="{StaticResource CodeFont}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Foreground="{DynamicResource MutedBrush}" FontSize="11" TextTrimming="CharacterEllipsis" Margin="0,1,0,0">
+                              <Run Text="{Binding RoleText, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding ThroughText, Mode=OneWay}" Foreground="{DynamicResource SubtleBrush}" />
+                            </TextBlock>
+                          </StackPanel>
+                        </DockPanel>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </Grid>
+              </DockPanel>
+
+              <!-- ============================================================ Details -->
+              <Border Grid.Column="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0" Padding="14,8,4,8">
+                <Grid>
+                  <TextBlock Text="Select a registration to see what its constructor gets and what asks for it." Style="{StaticResource Caption}" TextWrapping="Wrap"
+                             Visibility="{Binding SelectedRow, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+                  <DockPanel Visibility="{Binding SelectedRow, Converter={StaticResource Presence}}">
+                    <StackPanel DockPanel.Dock="Top">
+                      <TextBlock Text="{Binding SelectedRow.Implementation}" FontFamily="{StaticResource CodeFont}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                      <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0">
+                        <Run Text="{Binding SelectedRow.Entry.Method, Mode=OneWay}" /><Run Text=" in " /><Run Text="{Binding SelectedRow.Entry.Composition, Mode=OneWay}" />
+                      </TextBlock>
+                      <WrapPanel Margin="-4,4,0,0">
+                        <Button Style="{StaticResource LinkButton}" Content="{Binding SelectedRow.Where}" CommandParameter="{Binding SelectedRow}" ToolTip="Go to the registration (Enter)" />
+                        <ItemsControl ItemsSource="{Binding Through}" Focusable="False">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type di:DiRegistrationLink}">
+                              <Button Style="{StaticResource LinkButton}" CommandParameter="{Binding}" ToolTip="{Binding Location.LineText}">
+                                <TextBlock><Run Text="{Binding Text, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding Where, Mode=OneWay}" /></TextBlock>
+                              </Button>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </WrapPanel>
+                    </StackPanel>
+                    <Grid>
+                      <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" MinHeight="80" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" MinHeight="80" />
+                      </Grid.RowDefinitions>
+                      <TextBlock Text="CONSTRUCTOR" Style="{StaticResource SectionLabel}" Margin="0,12,0,4" />
+                      <TextBlock Grid.Row="1" Text="Nothing to show: a factory, an instance, or a constructor without parameters." Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                 Visibility="{Binding Parameters, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+                      <TreeView Grid.Row="1" ItemsSource="{Binding Parameters}" b:Interaction.ActivateCommand="{Binding GoToCommand}" AutomationProperties.Name="Constructor parameters"
+                                Visibility="{Binding Parameters, Converter={StaticResource Presence}}">
+                        <TreeView.ItemTemplate>
+                          <HierarchicalDataTemplate DataType="{x:Type di:DiRegistrationNode}" ItemsSource="{Binding Children}">
+                            <TextBlock ToolTip="{Binding Note}" TextTrimming="CharacterEllipsis">
+                              <Run Text="{Binding Text, Mode=OneWay}" FontFamily="{StaticResource CodeFont}" /><Run Text="  " /><Run Text="{Binding Detail, Mode=OneWay}">
+                                <Run.Style>
+                                  <Style TargetType="Run">
+                                    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                                    <Style.Triggers><DataTrigger Binding="{Binding IsMissing}" Value="True"><Setter Property="Foreground" Value="{DynamicResource DangerBrush}" /></DataTrigger></Style.Triggers>
+                                  </Style>
+                                </Run.Style>
+                              </Run>
+                            </TextBlock>
+                          </HierarchicalDataTemplate>
+                        </TreeView.ItemTemplate>
+                      </TreeView>
+                      <TextBlock Grid.Row="2" Text="USED BY" Style="{StaticResource SectionLabel}" Margin="0,12,0,4" />
+                      <TextBlock Grid.Row="3" Text="Nothing in the solution asks for this service by its type. Reflection, XAML or a type name in a string can still use it." Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                 Visibility="{Binding UsedBy, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+                      <ListBox Grid.Row="3" ItemsSource="{Binding UsedBy}" b:Interaction.ActivateCommand="{Binding GoToCommand}" AutomationProperties.Name="Used by"
+                               ScrollViewer.HorizontalScrollBarVisibility="Disabled" Visibility="{Binding UsedBy, Converter={StaticResource Presence}}">
+                        <ListBox.ItemTemplate>
+                          <DataTemplate DataType="{x:Type di:DiRegistrationUseRow}">
+                            <DockPanel ToolTip="{Binding Use.Location.LineText}">
+                              <TextBlock DockPanel.Dock="Right" Text="{Binding Where}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" Margin="8,1,0,0" />
+                              <TextBlock TextTrimming="CharacterEllipsis">
+                                <Run Text="{Binding Kind, Mode=OneWay}" Foreground="{DynamicResource MutedBrush}" FontSize="11" /><Run Text="  " /><Run Text="{Binding Display, Mode=OneWay}" FontFamily="{StaticResource CodeFont}" />
+                              </TextBlock>
+                            </DockPanel>
+                          </DataTemplate>
+                        </ListBox.ItemTemplate>
+                      </ListBox>
+                    </Grid>
+                  </DockPanel>
+                </Grid>
+              </Border>
+            </Grid>
+          </TabItem>
+
+          <!-- ============================================================ Problems -->
+          <TabItem Header="{Binding ProblemsHeader}">
+            <Grid Margin="0,8,0,8">
+              <TextBlock Text="No problems found in the wiring." Style="{StaticResource Caption}" Margin="4,4,4,0" Visibility="{Binding Problems.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+              <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <ItemsControl ItemsSource="{Binding Problems}" Focusable="False">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type di:DiRegistrationProblemGroup}">
+                      <Expander IsExpanded="{Binding IsExpanded}" Margin="0,2,0,6">
+                        <Expander.Header>
+                          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                        </Expander.Header>
+                        <ItemsControl ItemsSource="{Binding Items}" Focusable="False" Margin="20,4,8,0">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type di:DiRegistrationProblemRow}">
+                              <DockPanel Margin="0,3">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="8,0,0,0">
+                                  <Button Style="{StaticResource LinkButton}" Content="{Binding Here.Text}" CommandParameter="{Binding Here}" ToolTip="{Binding Here.Location.LineText}" />
+                                  <Button Style="{StaticResource LinkButton}" Content="{Binding There.Text}" CommandParameter="{Binding There}" ToolTip="{Binding There.Location.LineText}"
+                                          Visibility="{Binding There, Converter={StaticResource Presence}}" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                              </DockPanel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </Expander>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Grid>
+          </TabItem>
+        </TabControl>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

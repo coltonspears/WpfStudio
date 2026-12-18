@@ -134,6 +134,7 @@ public sealed partial class ShellViewModel
         yield return Command("Edit", "Find in workspace…", FindInWorkspaceCommand, icon: "Search");
         foreach (var entry in EditorEssentialCommands()) yield return entry;
         yield return Command("Edit", "Undo last workspace edit", UndoWorkspaceEditCommand);
+        foreach (var entry in ClipboardHistoryCommands()) yield return entry;
         yield return Command("Code", "Go to definition", GoToDefinitionCommand, shortcut: "F12", icon: "Target");
         yield return Command("Code", "Go to implementation", GoToImplementationCommand, shortcut: "Ctrl+F12", icon: "Target", detail: "Implementations, overrides or derived types");
         foreach (var entry in NavigationBarCommands()) yield return entry;
@@ -144,6 +145,7 @@ public sealed partial class ShellViewModel
         yield return Command("Code", "Code metrics…", ShowCodeMetricsCommand, icon: "Gauge", detail: "Maintainability, complexity, coupling and lines per type and member, and the complex code that changes most");
         yield return Command("Code", "Recent files…", ShowRecentFilesCommand, shortcut: "Ctrl+E", icon: "Clock", detail: "The files you were in, the latest first");
         yield return Command("Code", "Go to last edit", LastEditCommand, shortcut: "Ctrl+Shift+Backspace", icon: "ArrowLeft", detail: "Again for the edit before it");
+        yield return Command("Code", "Service registrations…", DiRegistrations.OpenCommand, icon: "Plug", detail: "Dependency-injection registrations, what asks for them, and missing or captive services");
         yield return Command("Code", "Next problem in file", NextIssueCommand, shortcut: "Alt+PgDn", icon: "Warning");
         yield return Command("Code", "Previous problem in file", PreviousIssueCommand, shortcut: "Alt+PgUp", icon: "Warning");
         yield return Command("Code", "Suppress the selected problem in source", SuppressInSourceCommand, icon: "Warning", detail: "#pragma warning lines around the problem selected in Problems");
@@ -164,6 +166,7 @@ public sealed partial class ShellViewModel
         yield return Command("Code", "Format document", FormatCommand, icon: "Braces");
         yield return Command("Code", "Code cleanup", CleanupActiveDocumentCommand, shortcut: "Ctrl+K, Ctrl+E", icon: "Braces", detail: "The cleanup profile from Settings, on this document");
         yield return Command("Code", "Code cleanup of this project…", CleanupProjectCommand, icon: "Braces", detail: "Every C# file of the active document's project, through the change review");
+        yield return Command("WPF", "Find XAML text to move to resources…", FindXamlTextForResourcesCommand, icon: "Globe", detail: "The text a person reads in a XAML file or project, moved to a .resx in one reviewed change");
         yield return Command("Code", "Code cleanup of the whole solution…", CleanupSolutionCommand, icon: "Braces", detail: "Every C# file of the solution, through the change review");
         yield return Command("Code", "Cancel code cleanup", CancelCleanupCommand, icon: "Stop");
         yield return Command("Code", "Add .editorconfig…", AddEditorConfigCommand, detail: "From the editor settings and how the solution's files are laid out");
@@ -198,6 +201,7 @@ public sealed partial class ShellViewModel
         yield return Command("WPF", "Refresh WPF index", RefreshWpfCommand, icon: "Refresh");
         yield return Command("WPF", "Insert control…", InsertControlCommand, icon: "Plus", detail: "A WPF control, a control of this project or a layout pattern, at the caret of a XAML file");
         yield return Command("WPF", "Import asset…", ImportAssetCommand, icon: "Image");
+        yield return Command("WPF", "Import SVG as XAML…", ImportSvgCommand, icon: "Image", detail: "A DrawingImage, a Viewbox of paths or path data from an .svg file or the clipboard");
         yield return Command("WPF", "Show pack URI", ShowPackUriCommand, icon: "Link");
         yield return Command("WPF", "Pick colour…", PickXamlColourCommand, icon: "Eye", detail: "Change the colour value at the caret in a XAML file");
         // The solution's commands keep their short names, which rank first for "build"; the detail says what they cover.
@@ -239,6 +243,7 @@ public sealed partial class ShellViewModel
         yield return Command("Debug", "Break at function…", BreakAtFunctionCommand, icon: "Bug", detail: "Break whenever a method with a given name is called");
         yield return Command("Debug", "Delete all breakpoints", Breakpoints.DeleteAllCommand, shortcut: "Ctrl+Shift+F9", icon: "Trash", detail: "Every breakpoint of this workspace, after asking");
         yield return Command("Debug", "Show breakpoints", Breakpoints.ShowCommand, icon: "Bug", detail: "Conditions, enabled state and binding status");
+        yield return Command("Debug", "Threads and stacks…", ShowDebugThreadsCommand, icon: "Bug", detail: "Every thread of the paused program, its stack and what it is waiting for");
         yield return Command("Debug", "Install or reinstall the debugger", Debugger.InstallAdapterCommand, icon: "Bug", detail: "Download netcoredbg into your WpfStudio profile");
         yield return Command("Debug", "Attach to process…", ShowToolCommand, Workbenches.Debugger, icon: "Plug");
         yield return Command("View", "Solution Explorer", ShowToolCommand, Workbenches.Explorer, icon: "Folder");
@@ -255,6 +260,8 @@ public sealed partial class ShellViewModel
         yield return Command("View", "Output", ShowToolCommand, Workbenches.Output, icon: "Output");
         yield return Command("View", "Problems", ShowToolCommand, Workbenches.Problems, icon: "Warning");
         yield return Command("View", "Search results", ShowToolCommand, Workbenches.Search, icon: "Search");
+        if (ActiveDocument?.Preview is { } preview) yield return Command("View", "Toggle preview", preview.ToggleCommand, shortcut: "Ctrl+Shift+V", icon: "Eye", detail: "Between a Markdown page or a table and its text");
+        if (Images.Active is { } picture) yield return Command("View", "Quick look", picture.ShowQuickLookCommand, icon: "Eye", detail: "The picture's colours, pack URI and the other pictures of its folder");
         yield return Command("View", "Terminal", ShowToolCommand, Workbenches.Terminal, shortcut: "Ctrl+`", icon: "Terminal");
         yield return Command("View", "Debugger", ShowToolCommand, Workbenches.Debugger, icon: "Bug");
         yield return Command("View", "SQL Server", ShowToolCommand, Workbenches.Database, icon: "Database");
@@ -262,7 +269,9 @@ public sealed partial class ShellViewModel
         yield return Command("Tools", "Performance profiler", ShowToolCommand, Workbenches.Performance, icon: "Gauge", detail: "Record a .NET process: flame graph, call tree, hot spots, thread timeline and findings");
         yield return Command("Tools", "Open performance trace…", OpenPerformanceTraceCommand, icon: "FolderOpen", detail: "A .nettrace or .etl file recorded here, by dotnet-trace, by PerfView or by an agent");
         yield return Command("Tools", "Agents and MCP server settings", OpenSettingsCommand, AgentsPage, icon: "Plug", detail: "Coding agents, and the tools they may use in this IDE: traces, snapshots, the open solution");
+        foreach (var entry in ScratchpadCommands()) yield return entry;
         yield return Command("Tools", "API client", OpenApiClientCommand, icon: "Request", detail: "Send HTTP requests, import OpenAPI or Postman collections, generate C# models");
+        yield return Command("Tools", "API load run", OpenApiLoadRunCommand, icon: "Gauge", detail: "Send a request or a collection from many users at once: response times, errors and a pass or fail verdict");
         yield return Command("Tools", "Generate C# models from JSON or OpenAPI", OpenModelGeneratorCommand, icon: "Braces", detail: "System.Text.Json or Newtonsoft.Json classes, with quicktype's options");
         yield return Command("Tools", "Regular expression workbench", OpenRegexWorkbenchCommand, icon: "Search", detail: "Matches and groups as you type, replace, split, the pattern explained, and the C# code");
         yield return Command("Tools", "Open the regular expression at the caret in the workbench", OpenRegexAtCaretCommand, icon: "Search", detail: "The C# string literal at the caret, with the RegexOptions written beside it");
@@ -297,6 +306,7 @@ public sealed partial class ShellViewModel
         foreach (var entry in BlameLineCommands()) yield return entry;
         var devOps = Features.DevOps;
         yield return Command("Tools", "DevOps: Pull requests", OpenDevOpsTabCommand, "0", icon: "PullRequest", detail: "Review, vote, comment, complete and check out pull requests on Azure DevOps or GitHub");
+        yield return Command("Tools", "Git: worktrees", OpenGitWorktreesCommand, icon: "Git", detail: "Other folders checked out from this repository: create, open, lock, remove and prune");
         yield return Command("Tools", "DevOps: " + devOps.WorkItemsTitle, OpenDevOpsTabCommand, "1", icon: "WorkItem", detail: "Assigned to me, the current iteration, saved queries; change state, comment, create a branch");
         yield return Command("Tools", "DevOps: " + devOps.PipelinesTitle, OpenDevOpsTabCommand, "2", icon: "Pipeline", detail: "Runs, stages, jobs and logs; run, cancel, retry and approve");
         yield return Command("Tools", "DevOps: Access and settings", OpenDevOpsTabCommand, "3", icon: "Plug", detail: "What the signed-in token can do, and the workbench's preferences");

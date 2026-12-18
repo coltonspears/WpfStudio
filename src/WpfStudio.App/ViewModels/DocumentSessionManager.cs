@@ -76,6 +76,8 @@ internal interface IDocumentSessionHost
     Task RefreshWpfAsync();
     /// <summary>Formats and tidies a document before an explicit save; returns a note for the status bar, or an empty string.</summary>
     Task<string> PrepareSaveAsync(EditorViewModel document);
+    /// <summary>Shows a binary file in quick look instead of the editor; false when it cannot be shown.</summary>
+    Task<bool> QuickLookAsync(string path);
 }
 
 /// <summary>
@@ -91,7 +93,10 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         switch (FileTypes.For(path).Opening)
         {
             case FileOpening.Image: await host.Images.OpenAsync(path); return;
-            case FileOpening.Binary: host.Status = $"{Path.GetFileName(path)} is not text, so there is nothing to edit here. Project assets are managed in WPF Explorer."; return;
+            // Quick look shows what the editor does not open. A file that is gone has nothing to show, and the status says where such files are managed.
+            case FileOpening.Binary:
+                if (!await host.QuickLookAsync(path)) host.Status = "Manage binary assets through WPF Explorer; this file is not editable source text";
+                return;
         }
         var doc = host.Store.Find(path) ?? await host.Store.OpenAsync(path);
         AddDocument(doc);

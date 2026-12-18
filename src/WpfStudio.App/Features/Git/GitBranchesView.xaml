@@ -84,6 +84,7 @@
      <Button Content="Fetch and prune" c:Ui.Icon="Refresh" Command="{Binding DataContext.FetchAndPruneCommand, RelativeSource={RelativeSource AncestorType=local:GitPane}}"
              ToolTip="Download new commits and branches, and remove remote branches that were deleted on the remote. Local branches are never deleted."/>
     </StackPanel>
+    <ContentControl Content="{Binding Worktrees}" Focusable="False" Visibility="{Binding Worktrees, Converter={StaticResource Presence}, FallbackValue=Collapsed}"><ContentControl.ContentTemplate><DataTemplate><local:GitWorktreesView/></DataTemplate></ContentControl.ContentTemplate></ContentControl>
    </StackPanel>
   </ScrollViewer>
  </Grid>

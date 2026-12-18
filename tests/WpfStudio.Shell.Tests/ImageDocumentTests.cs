@@ -289,14 +289,15 @@ public sealed class ImageDocumentTests
     }
 
     [Fact]
-    public async Task ABinaryFileIsRefusedInsteadOfShownAsText()
+    public async Task ABinaryFileGoesToQuickLookInsteadOfATab()
     {
         await using var test = new ShellTestContext();
         var path = Path.Combine(test.Root, "library.dll");
         await File.WriteAllBytesAsync(path, [0x4D, 0x5A, 0, 0, 1, 2]);
         await test.Shell.OpenDocumentAsync(path);
         Assert.Empty(test.Shell.OpenTabs);
-        Assert.StartsWith("library.dll is not text", test.Shell.Status, StringComparison.Ordinal);
+        Assert.True(test.Shell.QuickLook.IsOpen);
+        Assert.True(test.Shell.QuickLook.IsHex);
     }
 
     [Fact]

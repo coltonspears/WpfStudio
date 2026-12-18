@@ -29,6 +29,7 @@ public sealed partial class ShellViewModel
         Images.Items.CollectionChanged += (_, args) => { foreach (var image in args.NewItems?.OfType<ImageDocumentViewModel>() ?? []) RestorePin(image); };
         Images.Items.CollectionChanged += (_, _) => { OnPropertyChanged(nameof(HasDocuments)); OnPropertyChanged(nameof(IsWelcomeVisible)); NotifyOpenDocumentsChanged(); };
         Images.PropertyChanged += ActiveImageChanged;
+        Images.QuickLook = ShowImageInQuickLookAsync;
     }
 
     private void ActiveImageChanged(object? sender, PropertyChangedEventArgs args)

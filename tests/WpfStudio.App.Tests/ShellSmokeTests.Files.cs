@@ -130,14 +130,17 @@ public sealed partial class ShellSmokeTests
         await Idle();
         Assert.True(shell.OpenTabs.Count == 0, string.Join("; ", shell.Documents.Select(item => $"{item.State.Name} dirty={item.State.IsDirty}")) + " / " + shell.Status);
 
-        // --- A solution's tabs come back when it opens again: the image in its place among the others and in front, as it was left.
+        // --- A solution's tabs come back when it opens again: the image among the others and in front, as it was left.
         var sample = Path.Combine(root, "samples/CounterApp/CounterApp.csproj");
         await LoadSettledWorkspaceAsync(shell, sample);
         await shell.CloseAllDocumentsCommand.ExecuteAsync(null);
         foreach (var path in new[] { solution, picture, table }) await shell.OpenDocumentAsync(path);
         shell.Images.Active = shell.Images.Find(picture);
         await LoadSettledWorkspaceAsync(shell, sample);
-        await UntilAsync(() => Tabs().SequenceEqual([solution, picture, table]) && manager.ActiveContent is ImageDocumentViewModel front && front.FilePath == picture && Views<ImageDocumentView>().Length == 1 && Shown()?.PixelWidth == 96,
+        Assert.Equal([solution, picture, table], shell.OpenTabs.Select(tab => tab.ContentId));
+        // The dock has the same tabs. Their order there is not checked: it moves a selected tab that does not fit to the front, and the
+        // tool panes of the steps before this one can fill the strip.
+        await UntilAsync(() => Tabs().Order().SequenceEqual(new[] { solution, picture, table }.Order()) && manager.ActiveContent is ImageDocumentViewModel front && front.FilePath == picture && Views<ImageDocumentView>().Length == 1 && Shown()?.PixelWidth == 96,
             "the solution's tabs with the image in front");
         // The table is still a table: putting its caret back did not ask for its text.
         Assert.Equal(DocumentLayout.Preview, shell.Documents.Single(item => item.State.Path == table).Preview!.Mode);

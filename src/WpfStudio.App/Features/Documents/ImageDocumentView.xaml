@@ -21,6 +21,8 @@
           <Button Style="{StaticResource IconButton}" c:Ui.Icon="ZoomIn" Width="24" Height="24" Command="{Binding ZoomInCommand}" ToolTip="Zoom in (Ctrl+wheel)" AutomationProperties.Name="Zoom in" />
           <ToggleButton Style="{StaticResource IconButton}" c:Ui.Icon="Fit" Width="24" Height="24" IsChecked="{Binding IsFitted}" ToolTip="Fit to the tab (Ctrl+0)" AutomationProperties.Name="Fit to the tab" />
           <Button Style="{StaticResource IconButton}" c:Ui.Icon="ActualSize" Width="24" Height="24" Command="{Binding ShowActualSizeCommand}" ToolTip="Actual size (Ctrl+1)" AutomationProperties.Name="Actual size" />
+          <Button Style="{StaticResource ToolbarButton}" c:Ui.Icon="Eye" Content="Quick look" Height="22" Padding="7,0" Margin="6,0,0,0" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" Command="{Binding ShowQuickLookCommand}"
+                  ToolTip="Pick the colour under the pointer, copy the pack URI, an Image element or the picture, and step through the folder's pictures" AutomationProperties.Name="Quick look" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
           <TextBlock Text="{Binding Location}" Foreground="{DynamicResource SubtleBrush}" FontSize="11.5" VerticalAlignment="Center" />
