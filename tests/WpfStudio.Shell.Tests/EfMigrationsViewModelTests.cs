@@ -12,6 +12,7 @@ public sealed class EfMigrationsViewModelTests : IDisposable
 {
     private const string Version = "Entity Framework Core .NET Command-line Tools\n9.0.1\n";
     private const string OneContext = "Build started...\nBuild succeeded.\n[\n  {\n    \"fullName\": \"Shop.Data.ShopContext\",\n    \"safeName\": \"ShopContext\",\n    \"name\": \"ShopContext\"\n  }\n]\n";
+    private const string TwoContexts = "Build started...\nBuild succeeded.\n[\n  {\n    \"fullName\": \"Shop.Data.ShopContext\",\n    \"safeName\": \"ShopContext\",\n    \"name\": \"ShopContext\"\n  },\n  {\n    \"fullName\": \"Shop.Data.AuditContext\",\n    \"safeName\": \"AuditContext\",\n    \"name\": \"AuditContext\"\n  }\n]\n";
 
     private readonly string _root = Directory.CreateTempSubdirectory("wpfstudio-efmigrations-").FullName;
     private readonly string _data;
@@ -229,6 +230,31 @@ public sealed class EfMigrationsViewModelTests : IDisposable
         Assert.False(_window.IsRunning);
     }
 
+    [Fact]
+    public async Task ChangingTheContextDropsTheOldListSoNothingActsOnItWhenTheNewOneFails()
+    {
+        _host.ContextsOutput = TwoContexts;
+        await _window.OpenAsync(_data);
+        Assert.True(_window.ShowsContext);
+        Assert.Equal("ShopContext", _window.SelectedContext!.SafeName);
+        Assert.Equal(["AddOrders", "Initial", EfMigrationsRow.EmptyDatabaseText], _window.Migrations.Select(row => row.Name));
+        _window.SelectedMigration = _window.Migrations[1];
+        Assert.True(_window.RemoveLastCommand.CanExecute(null));
+        _host.ListFailsFor = "AuditContext";
+
+        _window.SelectedContext = _window.Contexts.Single(context => context.SafeName == "AuditContext");
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (_window.IsRunning && DateTime.UtcNow < deadline) await Task.Delay(10);
+
+        Assert.False(_window.IsRunning);
+        Assert.Empty(_window.Migrations);
+        Assert.Null(_window.SelectedMigration);
+        Assert.False(_window.RemoveLastCommand.CanExecute(null));
+        Assert.False(_window.UpdateDatabaseCommand.CanExecute(null));
+        Assert.Contains(_host.Commands, command => command.Arguments.Take(3).SequenceEqual(["ef", "migrations", "list"]) && command.Arguments.Contains("AuditContext"));
+        Assert.DoesNotContain(_host.Commands, command => command.Arguments.Take(3).SequenceEqual(["ef", "migrations", "remove"]));
+    }
+
     /// <summary>The shell's side of the window, with <c>dotnet ef</c> answered from a list of migrations it keeps.</summary>
     private sealed class Host(string workspacePath, IReadOnlyList<WorkspaceProject> projects) : IEfMigrationsHost
     {
@@ -240,6 +266,9 @@ public sealed class EfMigrationsViewModelTests : IDisposable
         public bool ToolInstalled { get; set; } = true;
         public bool Unreachable { get; set; }
         public bool BuildFails { get; set; }
+        public string ContextsOutput { get; set; } = OneContext;
+        /// <summary>The context whose migrations cannot be listed, as when its database settings are broken.</summary>
+        public string? ListFailsFor { get; set; }
         public bool OverlayOpen { get; private set; }
         public bool OutputShown { get; private set; }
         public string? ScriptPath { get; set; }
@@ -267,7 +296,9 @@ public sealed class EfMigrationsViewModelTests : IDisposable
                 return ToolInstalled ? Done(Version) : new(1, false, "Could not execute because the specified command or file was not found.\nPossible reasons for this include:\n  * You misspelled a built-in dotnet command.\n");
             if (words == "tool install dotnet-ef") { ToolInstalled = true; return Done("Tool 'dotnet-ef' (version '9.0.1') was successfully installed."); }
             if (BuildFails && !arguments.Contains("--no-build")) return new(1, false, "Build started...\nBuild failed. Use dotnet build to see the errors.\n");
-            if (words == "ef dbcontext list") return Done(OneContext);
+            if (words == "ef dbcontext list") return Done(ContextsOutput);
+            if (words == "ef migrations list" && ListFailsFor is { } failing && arguments.SkipWhile(word => word != "--context").Skip(1).FirstOrDefault() == failing)
+                return new(1, false, "Build started...\nBuild succeeded.\nUnable to create a 'DbContext' of type '" + failing + "'.\n");
             if (words == "ef migrations list") return Done(MigrationsJson());
             if (words == "ef migrations add")
             {

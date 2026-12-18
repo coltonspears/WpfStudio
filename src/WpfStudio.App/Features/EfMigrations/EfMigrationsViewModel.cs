@@ -366,6 +366,7 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
     private async Task RemoveLastAsync()
     {
         if (Migrations.FirstOrDefault(row => !row.IsEmptyDatabase) is not { } last) return;
+        var context = SelectedContext;
         var force = ForceRemove;
         var message = force
             ? $"Remove {last.Name}? Its files are deleted, the model snapshot goes back to the migration before it, and if the database has it applied, its Down method runs there first."
@@ -373,6 +374,8 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
         if (!await host.ConfirmAsync("Remove the last migration", message)) return;
         await OperateAsync($"Removing the migration {last.Name}…", async token =>
         {
+            // What was confirmed: that migration, of that context. Anything else is not removed.
+            if (!ReferenceEquals(SelectedContext, context) || !ReferenceEquals(Migrations.FirstOrDefault(row => !row.IsEmptyDatabase), last)) { ListChanged(); return; }
             if (await TargetAsync(token) is not { } target) return;
             var run = await StepAsync("Remove last migration", EfMigrationsCommandLine.RemoveMigration(target, force), true, token);
             if (run is not { Succeeded: true }) return;
@@ -385,6 +388,8 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
         });
     }
 
+    private void ListChanged() => Error = "The context or its list changed before the command ran, so nothing was changed. Check the list and try again.";
+
     private bool CanRemoveLast() => !IsRunning && IsToolReady && HasMigrations;
 
     // ============================================================ Update database
@@ -393,6 +398,7 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
     private async Task UpdateDatabaseAsync()
     {
         if (SelectedMigration is not { } chosen) return;
+        var context = SelectedContext;
         // Rows are newest first: the applied rows above the chosen one are the migrations an update to it reverts.
         var index = Migrations.IndexOf(chosen);
         var reverted = Migrations.Take(index).Where(row => row.Applied != false).ToArray();
@@ -404,6 +410,7 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
         }
         await OperateAsync(chosen.IsEmptyDatabase ? "Reverting every migration in the database…" : $"Updating the database to {chosen.Name}…", async token =>
         {
+            if (!ReferenceEquals(SelectedContext, context) || !Migrations.Contains(chosen)) { ListChanged(); return; }
             if (await TargetAsync(token) is not { } target) return;
             var run = await StepAsync("Update database", EfMigrationsCommandLine.UpdateDatabase(target, chosen.Id), true, token);
             if (run is not { Succeeded: true }) return;
@@ -471,7 +478,13 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
 
     partial void OnSelectedContextChanged(EfMigrationsContext? value)
     {
-        if (_updating || value is null || !IsToolReady) return;
+        if (_updating) return;
+        // The rows, the selected one and the script range are the old context's. They go before the new list is asked for, so
+        // that if it fails, is cancelled or cannot start, Remove last and Update cannot act on them against the new context.
+        ScriptFrom = null;
+        ScriptTo = null;
+        ShowMigrations([]);
+        if (value is null || !IsToolReady) return;
         OperateAsync("Listing the migrations…", ListMigrationsAsync).Forget(ShowFault);
     }
 
