@@ -25,7 +25,7 @@ public interface IEfMigrationsRunner
 /// </summary>
 public sealed class EfMigrationsService : IEfMigrationsRunner
 {
-    /// <summary>Kept of the output for reading; a long build log before the JSON loses its start, never its end.</summary>
+    /// <summary>Kept of the output for reading, at least; a long build log before the JSON loses its start, never its end.</summary>
     internal const int KeptCharacters = 4 * 1024 * 1024;
 
     public async Task<EfMigrationsRun> RunAsync(EfMigrationsCommand command, Action<string>? line, CancellationToken cancellationToken)
@@ -43,7 +43,8 @@ public sealed class EfMigrationsService : IEfMigrationsRunner
             lock (gate)
             {
                 text.Append(value).Append('\n');
-                if (text.Length > KeptCharacters) text.Remove(0, text.Length - KeptCharacters);
+                // Trimmed in large steps, so a long log is not copied again for every line.
+                if (text.Length > 2 * KeptCharacters) text.Remove(0, text.Length - KeptCharacters);
             }
             line?.Invoke(value);
         }
