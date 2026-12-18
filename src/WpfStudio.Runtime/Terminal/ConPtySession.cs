@@ -84,7 +84,9 @@ public sealed class ConPtySession : IAsyncDisposable
             var command = new StringBuilder('"' + executable + '"' + (string.IsNullOrWhiteSpace(arguments) ? "" : " " + arguments));
             ProcessInformation information;
             var block = options.Environment is { } variables ? Marshal.StringToHGlobalUni(EnvironmentBlock(variables)) : 0;
-            try { Check(Native.CreateProcess(executable, command, 0, 0, false, 0x00080000 | 0x00000400, block, workingDirectory, ref startup, out information)); }
+            // Suspended (0x4): the program runs only once it is held below. One that ends at once, such as `cmd /c echo`, could
+            // otherwise end before it is looked up by id, and that lookup fails for a process that is no longer running.
+            try { Check(Native.CreateProcess(executable, command, 0, 0, false, 0x00080000 | 0x00000400 | 0x00000004, block, workingDirectory, ref startup, out information)); }
             finally { if (block != 0) Marshal.FreeHGlobal(block); }
             // Opening Handle while the creation handle is still open retains the OS process object, so the id cannot be
             // reused by an unrelated process before Kill(entireProcessTree) looks it up on close.
@@ -93,6 +95,7 @@ public sealed class ConPtySession : IAsyncDisposable
                 startedProcess = Process.GetProcessById(information.ProcessId);
                 _ = startedProcess.Handle;
                 process = startedProcess;
+                if (Native.ResumeThread(information.Thread) == uint.MaxValue) throw new Win32Exception(Marshal.GetLastWin32Error());
             }
             catch
             {
@@ -264,6 +267,7 @@ public sealed class ConPtySession : IAsyncDisposable
         [DllImport("kernel32.dll")] internal static extern void DeleteProcThreadAttributeList(nint list);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "CreateProcessW")] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool CreateProcess(string? application, StringBuilder command, nint processAttributes, nint threadAttributes, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint flags, nint environment, string directory, ref StartupInfoEx startup, out ProcessInformation process);
         [DllImport("kernel32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool TerminateProcess(nint process, uint exitCode);
+        [DllImport("kernel32.dll", SetLastError = true)] internal static extern uint ResumeThread(nint thread);
         [DllImport("kernel32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool CloseHandle(nint handle);
     }
 }

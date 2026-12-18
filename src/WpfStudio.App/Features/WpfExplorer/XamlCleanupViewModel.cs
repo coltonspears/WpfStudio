@@ -91,7 +91,14 @@ public sealed partial class XamlCleanupViewModel : ObservableObject
     public bool CanAct => !IsRunning && _result is not null;
     public string EmptyText => _result is null ? "Nothing analyzed yet." : _all.Count == 0 ? "Nothing to clean up was found." : "Every finding is ignored. Turn on Show ignored to see them.";
 
-    public XamlCleanupViewModel() => Scope = Scopes[0];
+    public XamlCleanupViewModel()
+    {
+        Scope = Scopes[0];
+        Repeated = new(() => Scope?.ProjectPath);
+    }
+
+    /// <summary>The Repeated values section of this tab, which searches the same scope.</summary>
+    public XamlRepeatedValuesViewModel Repeated { get; }
 
     /// <summary>Connects the tab to the shell; the shell calls this once.</summary>
     public void Attach(IXamlCleanupHost host)
@@ -107,6 +114,7 @@ public sealed partial class XamlCleanupViewModel : ObservableObject
     /// <summary>Lists the workspace's projects as scopes and forgets results that belong to another workspace.</summary>
     public void SetWorkspace(WorkspaceSnapshot? workspace)
     {
+        Repeated.SetWorkspace(workspace);
         var selected = Scope?.ProjectPath;
         Scopes.ReplaceAll([new("Whole solution", null), .. (workspace?.Projects ?? []).DistinctBy(project => project.ProjectPath, StringComparer.OrdinalIgnoreCase)
             .OrderBy(project => project.Name, StringComparer.OrdinalIgnoreCase).Select(project => new XamlCleanupScope(project.Name, project.ProjectPath))]);

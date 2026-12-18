@@ -11,6 +11,7 @@ namespace WpfStudio.Shell.Tests;
 /// Working on part of a solution: the project Build project builds, what Run builds first, the picker of projects to load,
 /// and unloaded projects in Solution Explorer.
 /// </summary>
+[Collection(WorkspaceCacheFolder.Collection)]
 public sealed class ProjectScopeTests
 {
     private static readonly string Root = Path.Combine(Path.GetTempPath(), "Shop");

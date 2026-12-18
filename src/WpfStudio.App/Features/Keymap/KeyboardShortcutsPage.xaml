@@ -1,0 +1,100 @@
+<UserControl x:Class="WpfStudio.App.Features.Keymap.KeyboardShortcutsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:b="clr-namespace:WpfStudio.App.Behaviors">
+  <!-- Settings › Keyboard shortcuts. DataContext is the shell; the page works on its KeyboardShortcuts model. Built by KeyboardShortcutsHost when first shown. -->
+  <UserControl.Resources>
+    <Style x:Key="ShortcutsTitle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,0,0,4" />
+      <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
+    </Style>
+    <Style x:Key="ShortcutsIntro" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+  </UserControl.Resources>
+  <DockPanel x:Name="Root" DataContext="{Binding KeyboardShortcuts}" Margin="28,22,28,0">
+    <StackPanel DockPanel.Dock="Top">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" VerticalAlignment="Top" Style="{StaticResource QuietButton}" c:Ui.Icon="Restart" Content="Reset all"
+                Command="{Binding ResetAllCommand}" IsEnabled="{Binding HasChanges}" ToolTip="Put every shortcut you changed back to its default" />
+        <TextBlock Text="Keyboard shortcuts" Style="{StaticResource ShortcutsTitle}" />
+      </DockPanel>
+      <TextBlock Style="{StaticResource ShortcutsIntro}"
+                 Text="Every command with a shortcut, with Visual Studio's two-key shortcuts such as Ctrl+K, Ctrl+C. Record adds a shortcut: press it, or two keys in a row for a two-key one. Changes apply at once and are kept in keymap.json in the data folder." />
+      <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,0,0,10"
+                 Visibility="{Binding Problem, Converter={StaticResource Presence}}" AutomationProperties.Name="Keyboard shortcuts problem" />
+      <TextBox Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="Search shortcuts, such as 'format' or 'Ctrl+K'" Margin="0,0,0,12" AutomationProperties.Name="Search shortcuts" />
+    </StackPanel>
+    <ListBox x:Name="ShortcutList" ItemsSource="{Binding Rows}" Focusable="False" Margin="-4,0,-4,16" HorizontalContentAlignment="Stretch"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Keyboard shortcuts">
+      <ListBox.ItemTemplate>
+        <DataTemplate>
+          <StackPanel Margin="0,2">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <ItemsControl ItemsSource="{Binding Shortcuts}" Focusable="False" ItemsPanel="{StaticResource HorizontalItems}" VerticalAlignment="Center">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="4,2,2,2" Margin="0,0,6,0" ToolTip="{Binding Text}">
+                        <StackPanel Orientation="Horizontal">
+                          <ItemsControl ItemsSource="{Binding Strokes}" Focusable="False" ItemsPanel="{StaticResource HorizontalItems}" VerticalAlignment="Center">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate>
+                                <ItemsControl Style="{StaticResource KeyCaps}" ItemsSource="{Binding Converter={StaticResource ToKeyCaps}}" Margin="0,0,4,0" />
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <Button Style="{StaticResource IconButton}" c:Ui.Icon="Close" Width="18" Height="18" Margin="0"
+                                  Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"
+                                  Visibility="{Binding CanRemove, Converter={StaticResource BooleanToVisibility}}" ToolTip="Remove this shortcut" AutomationProperties.Name="Remove this shortcut" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="Code editor key" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="4,0,4,0" Visibility="{Binding IsFixed, Converter={StaticResource BooleanToVisibility}}" />
+                <StackPanel Orientation="Horizontal" Visibility="{Binding CanChange, Converter={StaticResource BooleanToVisibility}}">
+                  <Button Style="{StaticResource QuietButton}" c:Ui.Icon="Record" Content="Record" Margin="4,0,0,0"
+                          Command="{Binding DataContext.RecordCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"
+                          Visibility="{Binding IsIdle, Converter={StaticResource BooleanToVisibility}}" ToolTip="Add a shortcut: press it, or two keys in a row" AutomationProperties.Name="Record a shortcut" />
+                  <Button Style="{StaticResource IconButton}" c:Ui.Icon="Restart" Width="26" Height="26" Margin="4,0,0,0"
+                          Command="{Binding DataContext.ResetCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"
+                          Visibility="{Binding IsChanged, Converter={StaticResource BooleanToVisibility}}" ToolTip="Reset to the default shortcuts" AutomationProperties.Name="Reset to the default shortcuts" />
+                </StackPanel>
+              </StackPanel>
+              <Border DockPanel.Dock="Left" Style="{StaticResource Badge}" Width="62" Margin="0,0,12,0">
+                <TextBlock Text="{Binding Category}" FontSize="11" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </Border>
+              <StackPanel VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="changed" Style="{StaticResource Caption}" Foreground="{DynamicResource AccentBrush}" Margin="8,0,0,0" VerticalAlignment="Center"
+                             Visibility="{Binding IsChanged, Converter={StaticResource BooleanToVisibility}}" ToolTip="This command's shortcuts differ from the defaults" />
+                </StackPanel>
+                <TextBlock Text="{Binding Conflict}" Style="{StaticResource Caption}" Foreground="{DynamicResource WarningBrush}" Visibility="{Binding Conflict, Converter={StaticResource Presence}}" />
+              </StackPanel>
+            </DockPanel>
+            <Border Focusable="True" FocusVisualStyle="{x:Null}" b:KeyChords.CapturesKeys="True" Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBrush}"
+                    BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="74,6,0,4" Visibility="{Binding IsRecording, Converter={StaticResource BooleanToVisibility}}"
+                    PreviewKeyDown="OnRecorderKeyDown" IsVisibleChanged="OnRecorderVisibleChanged" LostKeyboardFocus="OnRecorderLostFocus" AutomationProperties.Name="Shortcut recorder">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                  <Button Style="{StaticResource AccentButton}" Content="{Binding AcceptText}" Margin="8,0,0,0"
+                          Command="{Binding DataContext.AcceptCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                          Visibility="{Binding HasCandidate, Converter={StaticResource BooleanToVisibility}}" />
+                  <Button Style="{StaticResource QuietButton}" Content="Cancel" Margin="6,0,0,0"
+                          Command="{Binding DataContext.CancelRecordingCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" />
+                </StackPanel>
+                <TextBlock Text="{Binding RecordingText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              </DockPanel>
+            </Border>
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</UserControl>

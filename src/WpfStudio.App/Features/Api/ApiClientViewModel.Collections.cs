@@ -162,6 +162,7 @@ public sealed partial class ApiClientViewModel
             try { await _store.DeleteCollectionAsync(node.Collection.Id); }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { Status = "The collection's file could not be deleted: " + exception.Message; }
             foreach (var tab in Tabs.Where(tab => tab.CollectionId == node.Collection.Id)) { tab.CollectionId = null; tab.SavedRequestId = null; tab.IsDirty = true; }
+            ForgetResponses(node.Collection.AllRequests().Select(entry => entry.Request.Id).ToList());
         }
         else
         {
@@ -169,6 +170,7 @@ public sealed partial class ApiClientViewModel
             else if (node.Folder is { } folder) (node.Parent?.Folder?.Folders ?? node.Collection.Folders).Remove(folder);
             var removed = node.Descendants().Prepend(node).Where(item => item.Request is not null).Select(item => item.Request!.Id).ToHashSet(StringComparer.Ordinal);
             foreach (var tab in Tabs.Where(tab => tab.CollectionId == node.Collection.Id && tab.SavedRequestId is not null && removed.Contains(tab.SavedRequestId))) { tab.SavedRequestId = null; tab.IsDirty = true; }
+            ForgetResponses(removed);
             await SaveCollectionAsync(node.Collection);
         }
         SelectedNode = null;

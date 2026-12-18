@@ -84,8 +84,12 @@ public sealed class BookmarksViewModelTests : IDisposable
             await first.LoadAsync();
             first.Toggle(kept, 2, "two"); first.Toggle(deleted, 1, "one");
             first.Find(kept, 2)!.Label = "Remember this";
-            // Saving waits for a pause in changes.
-            await Task.Delay(1500);
+            // Saving waits for a pause in changes, and closing drops a save that has not been written. How long the pause and
+            // the write take is the machine's business, so wait for the file itself.
+            var workspace = Path.Combine(_root, "App.sln");
+            var deadline = DateTime.UtcNow.AddSeconds(30);
+            while (!((await store.LoadAsync(workspace)) is { Count: 2 } saved && saved.Any(item => item.Label == "Remember this")) && DateTime.UtcNow < deadline)
+                await Task.Delay(50);
         }
         System.IO.File.Delete(deleted);
         using var second = new BookmarksViewModel(new Host(_root), store, new WeakReferenceMessenger());
