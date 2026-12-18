@@ -31,6 +31,88 @@
           </DockPanel>
         </Border>
 
+        <!-- Data file: each row is one pass, its columns variables for that pass. The preview is built only once a file is set. -->
+        <Border DockPanel.Dock="Top" Padding="20,10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+          <StackPanel IsEnabled="{Binding RunCommand.IsRunning, Converter={StaticResource Not}}">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Left" Text="Data" Width="72" VerticalAlignment="Center" />
+              <Button DockPanel.Dock="Right" Content="Clear" Command="{Binding Data.ClearCommand}" Margin="6,0,0,0" ToolTip="Run without a data file: the same values every iteration" />
+              <Button DockPanel.Dock="Right" Content="Browse…" c:Ui.Icon="FolderOpen" Command="{Binding Data.BrowseCommand}" Margin="8,0,0,0" ToolTip="A CSV or JSON file: each row is one pass of the run, and its columns are variables for that pass" />
+              <TextBox Text="{Binding Data.FilePath, Mode=OneWay}" IsReadOnly="True" c:Ui.Placeholder="No data file: every iteration sends the same values" AutomationProperties.Name="Data file" VerticalContentAlignment="Center" />
+            </DockPanel>
+            <TextBlock Text="Reading the file…" Style="{StaticResource Caption}" Margin="72,6,0,0" Visibility="{Binding Data.IsLoading, Converter={StaticResource BooleanToVisibility}}" />
+            <TextBlock Text="{Binding Data.Problem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="72,6,0,0" Visibility="{Binding Data.Problem, Converter={StaticResource Presence}}" />
+            <WrapPanel Margin="72,8,0,0" Visibility="{Binding Data.HasFile, Converter={StaticResource BooleanToVisibility}}">
+              <TextBlock Text="{Binding Data.Summary}" VerticalAlignment="Center" Margin="0,0,18,0" />
+              <TextBlock Text="From row" VerticalAlignment="Center" Margin="0,0,8,0" />
+              <c:NumberBox Value="{Binding Data.FromRow}" Minimum="1" Maximum="{Binding Data.LastRow}" Width="76" AutomationProperties.Name="From row" ToolTip="The first row to run" />
+              <TextBlock Text="To row" VerticalAlignment="Center" Margin="12,0,8,0" />
+              <c:NumberBox Value="{Binding Data.ToRow}" Minimum="1" Maximum="{Binding Data.LastRow}" Width="76" AutomationProperties.Name="To row" ToolTip="The last row to run" />
+              <CheckBox IsChecked="{Binding Data.OnlyFailed}" IsEnabled="{Binding Data.HasFailedRows}" Content="Only rows that failed last time" Margin="18,0,0,0" VerticalAlignment="Center"
+                        ToolTip="{Binding Data.FailedRowsText}" ToolTipService.ShowOnDisabled="True" />
+              <CheckBox IsChecked="{Binding Data.ShowSecrets}" Content="Show hidden values" Margin="18,0,0,0" VerticalAlignment="Center" Visibility="{Binding Data.HasSecretColumns, Converter={StaticResource BooleanToVisibility}}"
+                        ToolTip="Values of columns named like password, secret, token or key are hidden. This shows them here only: saved results always hide them." />
+            </WrapPanel>
+            <TextBlock Text="{Binding Data.MissingVariables}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="72,6,0,0" Visibility="{Binding Data.MissingVariables, Converter={StaticResource Presence}}" />
+            <TextBlock Text="{Binding Data.Notes}" Style="{StaticResource Caption}" Margin="72,6,0,0" Visibility="{Binding Data.Notes, Converter={StaticResource Presence}}" />
+            <ContentControl Content="{Binding Data}" Focusable="False" IsTabStop="False" Margin="72,8,0,0" Visibility="{Binding Data.HasFile, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}">
+              <ContentControl.ContentTemplate>
+                <DataTemplate DataType="{x:Type api:ApiDataRunViewModel}">
+                  <StackPanel>
+                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4">
+                      <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" MaxHeight="200" Focusable="False">
+                        <StackPanel>
+                          <!-- A header per column: its name, and whether a request of the run uses it. -->
+                          <ItemsControl ItemsSource="{Binding Columns}" ItemsPanel="{StaticResource HorizontalItems}" Margin="44,0,0,0" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate DataType="{x:Type api:ApiDataRunColumnViewModel}">
+                                <StackPanel Width="140" Margin="0,4" ToolTip="{Binding ToolTip}">
+                                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="6,0" />
+                                  <TextBlock Text="{Binding Usage}" FontSize="10.5" Margin="6,1,6,0">
+                                    <TextBlock.Style>
+                                      <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                                        <Style.Triggers>
+                                          <DataTrigger Binding="{Binding IsUsed}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                          </DataTrigger>
+                                        </Style.Triggers>
+                                      </Style>
+                                    </TextBlock.Style>
+                                  </TextBlock>
+                                </StackPanel>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <ItemsControl ItemsSource="{Binding Preview}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate DataType="{x:Type api:ApiDataRunPreviewRow}">
+                                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+                                  <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Number}" Width="44" Padding="0,3,8,3" TextAlignment="Right" Foreground="{DynamicResource MutedBrush}" />
+                                    <ItemsControl ItemsSource="{Binding Cells}" ItemsPanel="{StaticResource HorizontalItems}" Focusable="False">
+                                      <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type api:ApiDataRunCell}">
+                                          <TextBlock Text="{Binding Text}" ToolTip="{Binding ToolTip}" Width="140" Padding="6,3" TextTrimming="CharacterEllipsis" FontFamily="{StaticResource CodeFont}" FontSize="11.5" />
+                                        </DataTemplate>
+                                      </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                  </StackPanel>
+                                </Border>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </StackPanel>
+                      </ScrollViewer>
+                    </Border>
+                    <TextBlock Text="{Binding PreviewNote}" Style="{StaticResource Caption}" Margin="0,4,0,0" Visibility="{Binding PreviewNote, Converter={StaticResource Presence}}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+          </StackPanel>
+        </Border>
+
         <!-- Options and Run -->
         <Border DockPanel.Dock="Top" Padding="20,10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
           <DockPanel>
@@ -40,7 +122,8 @@
             </StackPanel>
             <WrapPanel IsEnabled="{Binding RunCommand.IsRunning, Converter={StaticResource Not}}" VerticalAlignment="Center">
               <TextBlock Text="Iterations" VerticalAlignment="Center" Margin="0,0,8,0" />
-              <c:NumberBox Value="{Binding Iterations}" Minimum="1" Maximum="1000" Width="84" AutomationProperties.Name="Iterations" ToolTip="How many times the whole list is sent" />
+              <c:NumberBox Value="{Binding Iterations}" Minimum="1" Maximum="1000" Width="84" AutomationProperties.Name="Iterations" ToolTip="How many times the whole list is sent" Visibility="{Binding IterationsEnabled, Converter={StaticResource BooleanToVisibility}}" />
+              <TextBox Text="{Binding Data.IterationsText, Mode=OneWay}" IsReadOnly="True" IsEnabled="False" MinWidth="84" AutomationProperties.Name="Iterations" ToolTip="With a data file, each row is one pass" ToolTipService.ShowOnDisabled="True" Visibility="{Binding Data.HasFile, Converter={StaticResource BooleanToVisibility}}" />
               <TextBlock Text="Delay (ms)" VerticalAlignment="Center" Margin="18,0,8,0" />
               <c:NumberBox Value="{Binding DelayMilliseconds}" Minimum="0" Maximum="600000" Step="100" Width="96" AutomationProperties.Name="Delay between requests in milliseconds" ToolTip="Waited between one request and the next" />
               <CheckBox IsChecked="{Binding StopOnFailure}" Content="Stop at the first failure" Margin="18,0,0,0" VerticalAlignment="Center" ToolTip="Stops when a test fails or a request gets no response" />
@@ -54,6 +137,7 @@
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
               <Button Content="Save as JSON…" c:Ui.Icon="Export" Command="{Binding ExportJsonCommand}" ToolTip="The results with each test, for your records" />
               <Button Content="Save as JUnit XML…" c:Ui.Icon="Export" Command="{Binding ExportJUnitCommand}" ToolTip="The format build servers read test results in" />
+              <Button Content="Save as CSV…" c:Ui.Icon="Export" Command="{Binding ExportCsvCommand}" ToolTip="A line per request, with a data run's row values, for a spreadsheet" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
               <Border CornerRadius="4" Padding="8,2" Background="{Binding SummaryTone, Converter={StaticResource ToneBrush}}" Visibility="{Binding HasReport, Converter={StaticResource BooleanToVisibility}}">
@@ -69,9 +153,18 @@
 
         <!-- Results -->
         <Grid>
-          <ListBox ItemsSource="{Binding Results}" BorderThickness="0" Background="Transparent" Margin="8,6" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+          <!-- Results, under a header per row in a data run: the headers are items too, so the list stays virtualized. -->
+          <ListBox ItemsSource="{Binding ListedResults}" BorderThickness="0" Background="Transparent" Margin="8,6" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                    VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Run results">
-            <ListBox.ItemTemplate>
+            <ListBox.Resources>
+              <DataTemplate DataType="{x:Type api:ApiDataRunGroupViewModel}">
+                <DockPanel Margin="0,10,4,2">
+                  <Border DockPanel.Dock="Right" CornerRadius="4" Padding="6,1" Background="{Binding Tone, Converter={StaticResource ToneBrush}}" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Outcome}" Foreground="{DynamicResource OnAccentBrush}" FontSize="11" FontWeight="SemiBold" />
+                  </Border>
+                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </DockPanel>
+              </DataTemplate>
               <DataTemplate DataType="{x:Type api:RunResultViewModel}">
                 <StackPanel Margin="4,4">
                   <DockPanel>
@@ -93,10 +186,10 @@
                   </ItemsControl>
                 </StackPanel>
               </DataTemplate>
-            </ListBox.ItemTemplate>
+            </ListBox.Resources>
           </ListBox>
           <TextBlock Text="Choose how to run, then Run. Each request's result appears here as it arrives." Style="{StaticResource Caption}" Margin="22,16" HorizontalAlignment="Left" VerticalAlignment="Top"
-                     Visibility="{Binding Results.Count, Converter={StaticResource EqualsVisibility}, ConverterParameter=0}" />
+                     Visibility="{Binding ListedResults.Count, Converter={StaticResource EqualsVisibility}, ConverterParameter=0}" />
         </Grid>
       </DockPanel>
     </Border>

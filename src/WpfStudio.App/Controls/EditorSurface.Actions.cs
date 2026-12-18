@@ -67,8 +67,29 @@ public sealed partial class EditorSurface
     private void InsertRequestedSnippet(CodeSnippet snippet)
     {
         if (IsReadOnly) return;
-        InsertSnippet(snippet, CaretOffset, 0);
+        // A snippet that wraps the selection takes the whole lines the selection touches, re-indented inside it.
+        if (!snippet.WrapsSelection || TextArea.Selection.IsEmpty || !SurroundSelection(snippet)) InsertSnippet(snippet, CaretOffset, 0);
         Focus();
+    }
+    /// <summary>
+    /// Surround with: replaces the lines the selection touches with the snippet around them, in one undoable change. The text is
+    /// final (the editor's indentation unit and the document's line breaks), so it goes in as it is; the first field is selected.
+    /// </summary>
+    internal bool SurroundSelection(CodeSnippet snippet)
+    {
+        var selection = TextArea.Selection.SurroundingSegment;
+        int start = selection?.Offset ?? CaretOffset, length = selection?.Length ?? 0;
+        if (SnippetSurround.Wrap(Text, start, length, snippet.Body, Options.IndentationString, Options.IndentationSize) is not { } edit) return false;
+        var expansion = Expansion(SnippetCatalog.Resolve(SnippetCatalog.Parse(edit.Body), Text, edit.Start), raw: true);
+        TextArea.ClearSelection();
+        using (Document.RunUpdate())
+        {
+            Document.Remove(edit.Start, edit.Length);
+            CaretOffset = edit.Start;
+            expansion.Insert(TextArea);
+        }
+        TextArea.Caret.BringCaretToView();
+        return true;
     }
     private bool InsertRequestedMember(CodeSnippet snippet, string? requiredUsing)
     {
@@ -80,21 +101,7 @@ public sealed partial class EditorSurface
     /// <summary>Replaces <paramref name="length"/> characters at <paramref name="start"/> with an interactive snippet: Tab moves between fields, Enter or Esc finishes.</summary>
     internal void InsertSnippet(CodeSnippet snippet, int start, int length)
     {
-        var parts = SnippetCatalog.Resolve(SnippetCatalog.Parse(snippet.Body), Text, start);
-        var expansion = new Snippet();
-        var fields = new Dictionary<string, SnippetReplaceableTextElement>(StringComparer.Ordinal);
-        foreach (var part in parts)
-        {
-            switch (part)
-            {
-                // Snippet bodies are written with four spaces a level. Tabs become this editor's own indentation as they are inserted.
-                case SnippetLiteral literal: expansion.Elements.Add(new SnippetTextElement { Text = SnippetIndentation().Replace(literal.Text, match => new string('\t', match.Length / 4)) }); break;
-                case SnippetField field: expansion.Elements.Add(fields[field.Name] = new SnippetReplaceableTextElement { Text = field.Default }); break;
-                case SnippetMirror mirror: expansion.Elements.Add(new SnippetBoundElement { TargetElement = fields[mirror.Name] }); break;
-                case SnippetCaret: expansion.Elements.Add(new SnippetCaretElement()); break;
-                case SnippetSelection: expansion.Elements.Add(new SnippetSelectionElement()); break;
-            }
-        }
+        var expansion = Expansion(SnippetCatalog.Resolve(SnippetCatalog.Parse(snippet.Body), Text, start), raw: false);
         // One undo step removes both the shortcut and the expansion.
         using (Document.RunUpdate())
         {
@@ -102,6 +109,38 @@ public sealed partial class EditorSurface
             expansion.Insert(TextArea);
         }
         TextArea.Caret.BringCaretToView();
+    }
+
+    /// <summary>The editor's snippet session for the parts: Tab and Shift+Tab move between fields, Enter or Esc finishes at <c>$end$</c>.</summary>
+    /// <param name="raw">The literal text is final and goes in as it is; otherwise it is re-indented at the insertion point.</param>
+    private static Snippet Expansion(IReadOnlyList<SnippetPart> parts, bool raw)
+    {
+        var expansion = new Snippet();
+        var fields = new Dictionary<string, SnippetReplaceableTextElement>(StringComparer.Ordinal);
+        foreach (var part in parts)
+        {
+            switch (part)
+            {
+                case SnippetLiteral literal when raw: expansion.Elements.Add(new FinalText(literal.Text)); break;
+                // Snippet bodies are written with four spaces a level. Tabs become this editor's own indentation as they are inserted.
+                case SnippetLiteral literal: expansion.Elements.Add(new SnippetTextElement { Text = SnippetIndentation().Replace(literal.Text, match => new string('\t', match.Length / 4)) }); break;
+                case SnippetField field: expansion.Elements.Add(fields[field.Name] = new SnippetReplaceableTextElement { Text = field.Default }); break;
+                case SnippetMirror mirror: expansion.Elements.Add(new SnippetBoundElement { TargetElement = fields[mirror.Name] }); break;
+                case SnippetCaret: expansion.Elements.Add(new SnippetCaretElement()); break;
+                case SnippetSelection when !raw: expansion.Elements.Add(new SnippetSelectionElement()); break;
+            }
+        }
+        return expansion;
+    }
+
+    /// <summary>Text inserted exactly as given, without the session's re-indentation of line breaks and tabs.</summary>
+    private sealed class FinalText(string text) : SnippetElement
+    {
+        public override void Insert(InsertionContext context)
+        {
+            context.Document.Insert(context.InsertionPosition, text);
+            context.InsertionPosition += text.Length;
+        }
     }
 
     [System.Text.RegularExpressions.GeneratedRegex(@"(?<=\n)(?:    )+")]

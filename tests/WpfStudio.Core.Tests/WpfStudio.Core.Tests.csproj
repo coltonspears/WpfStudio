@@ -21,11 +21,26 @@
   <ItemGroup>
     <!-- Real dotnet list package output and restore assets, captured with SDK 10.0.405 (see VALIDATION.md). -->
     <None Include="Packages\Data\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Real file logs of timed dotnet builds, captured with SDK 10.0.405 (see VALIDATION.md). -->
+    <None Include="Build\Insights\Data\*.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Live data capture: the agent's walker and the preview host's constructor-free reader are plain .NET and are tested here. -->
+    <Compile Include="..\..\src\Shared\LiveDataGraphWalker.cs" Link="LiveData\LiveDataGraphWalker.cs" />
+    <Compile Include="..\..\src\Shared\DesignDataObjectReader.cs" Link="LiveData\DesignDataObjectReader.cs" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\WpfStudio.Core\WpfStudio.Core.csproj" />
     <ProjectReference Include="..\..\src\WpfStudio.Workspace\WpfStudio.Workspace.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The editor's typing plans are plain text code in the application project; linked here so that the typing-path measurements run on any machine. -->
+    <Compile Include="..\..\src\WpfStudio.App\Services\CSharpTypingService.cs" Link="Typing\Linked\CSharpTypingService.cs" />
+    <Compile Include="..\..\src\WpfStudio.App\Services\XamlTypingService.cs" Link="Typing\Linked\XamlTypingService.cs" />
+    <Compile Include="..\..\src\WpfStudio.App\Services\SmartEditing.cs" Link="Typing\Linked\SmartEditing.cs" />
   </ItemGroup>
 
 </Project>

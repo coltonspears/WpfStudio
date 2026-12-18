@@ -135,7 +135,7 @@ This has the highest value of what remains: you would use it every day.
 1. Add a **Just My Code** toggle in Settings > Debugging, passed through to `launch`/`attach`. This is a small change and gives the most here.
 2. Add **symbol search paths** and **source file maps** (a build path mapped to a local path, for PDBs built elsewhere). Check which launch arguments the pinned netcoredbg release accepts before building the UI; option names differ between debuggers.
 3. A **Modules** view (DAP `modules` request) showing which DLLs have symbols loaded, with "Load symbols from…" for a chosen PDB folder.
-4. Source Link and decompiled sources: the read-only `GeneratedSources` path already exists. Download Source Link files into it when a frame has no local source.
+4. Source Link and decompiled sources: the read-only `GeneratedSources` path already exists, and Go to definition already decompiles into `GeneratedSources/decompiled`. Download Source Link files into it, or open the decompiled type, when a frame has no local source.
 
 ### 3. Runtime downloader
 - Read the official release metadata (`releases-index.json`, then the channel's `releases.json`) to list versions, download URLs and SHA-512 hashes, so nothing has to be looked up online by hand.
@@ -158,8 +158,8 @@ Build one wizard shell and add each source as a plug-in:
 - Send all output through the existing **preview changes** dialog, so nothing is written unreviewed.
 
 ### Extended testing
-1. **Test Explorer:** done, as View > Tests. The language worker finds the tests by their attributes, `dotnet test` runs them and its TRX files say what happened. Still open: projects that only support Microsoft.Testing.Platform, running a single case of a parameterized test, and running tests by themselves after an edit. Code coverage is done too: a run with coverage, a summary in the Tests pane and a margin in the editor.
-2. **Integration tests:** mostly organization. Filter by trait or category, add per-run environment settings (connection strings) and a "start dependencies" step, which the Tasks feature above can provide.
+1. **Test Explorer:** done, as View > Tests. The language worker finds the tests by their attributes, `dotnet test` runs them and its TRX files say what happened. Microsoft.Testing.Platform projects (MSTest and NUnit runners, xUnit.net v3 with its platform runner) now run as their own application, and one case of a parameterized test runs or debugs on its own. Still open: running tests by themselves after an edit, coverage and live progress for Microsoft.Testing.Platform projects, and xUnit.net v3 projects on their native runner. Code coverage is done too: a run with coverage, a summary in the Tests pane and a margin in the editor.
+2. **Integration tests:** mostly organization. Filter by trait or category (done), per-run environment settings such as connection strings (done, as the Tests pane's **Run setup**), and a "start dependencies" step, which the Tasks feature above can provide.
 3. **UI / end-to-end:** WPF has no true headless mode, but **FlaUI** (UI Automation) drives a real window in tests and works on CI agents with a desktop session. A **Record test** mode could emit FlaUI code from the inspection agent's view of clicks and typing; it shares its plumbing with *record and replay* below.
 
 ## Pipedreams: feasibility

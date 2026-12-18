@@ -85,7 +85,7 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
         Documents.FirstOrDefault(d => d.State.Path.Equals(path, StringComparison.OrdinalIgnoreCase)) is { } document ? CloseDocumentAsync(document) : Task.FromResult(true);
 
     // ------------------------------------------------------------------ ICommandPaletteHost
-    IEnumerable<PaletteEntry> ICommandPaletteHost.CommandEntries() => CommandEntries();
+    IEnumerable<PaletteEntry> ICommandPaletteHost.CommandEntries() => WithKeymapShortcuts(CommandEntries());
     PaletteEntry ICommandPaletteHost.FileEntry(string path) => FileEntry(path);
     string ICommandPaletteHost.WorkspaceRoot => WorkspaceRoot;
     bool ICommandPaletteHost.IsSymbolSearchAvailable => _workspace.IsConnected;
@@ -149,6 +149,8 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     IUserDialogService IBreakpointEditingHost.Dialogs => _dialogs;
     Task IBreakpointEditingHost.GuardAsync(Func<Task> action) => GuardAsync(action);
     void IBreakpointEditingHost.ReportStatus(string status) => Status = status;
+    Task<IReadOnlyList<SymbolSearchResult>> IBreakpointEditingHost.SearchSymbolsAsync(string query, int limit, CancellationToken token) =>
+        _workspace.IsConnected ? _workspace.SearchSymbolsAsync(new(query, limit), token) : Task.FromResult<IReadOnlyList<SymbolSearchResult>>([]);
 
     // ------------------------------------------------------------------ ISolutionExplorerHost / IStudioToolsHost
     string? ISolutionExplorerHost.StartupProjectPath => StartupProject?.ProjectPath;
@@ -156,6 +158,7 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     async Task<bool> IWorkspaceMutationHost.SaveBeforeMutationAsync()
     {
         if (IsBusy || IsPreviewOpen || Debugger.IsActive) throw new InvalidOperationException("Finish the current build, debug session, or change preview before modifying the workspace.");
+        if (_rebasePlan?.IsBusy == true) throw new InvalidOperationException("Wait for the rebase to finish.");
         return await SaveAllDocumentsAsync();
     }
     Task IWorkspaceMutationHost.WorkspaceChangedAsync() => WorkspaceMutatedAsync();
@@ -261,6 +264,8 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     void IDocumentSessionHost.RefreshRelated(EditorViewModel editor) => RefreshRelated(editor);
     void IDocumentSessionHost.NotifyWelcomeVisibleChanged() => OnPropertyChanged(nameof(IsWelcomeVisible));
     Task IDocumentSessionHost.RefreshWpfAsync() => RefreshWpfAsync();
+    bool IDocumentSessionHost.IsInWorkspace(string path) => WorkspaceLifecycle.IsLoading
+        || Workspace?.Projects.Any(project => project.Files.Any(file => !file.IsGenerated && file.Path.Equals(path, StringComparison.OrdinalIgnoreCase))) == true;
     Task<string> IDocumentSessionHost.PrepareSaveAsync(EditorViewModel document) => PrepareSaveAsync(document);
 
     // ------------------------------------------------------------------ IBuildAndLaunchHost

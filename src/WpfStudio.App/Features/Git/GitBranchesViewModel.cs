@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WpfStudio.Core.ChoiceInputs;
 using WpfStudio.Core.Git;
+using WpfStudio.Core.Inputs;
 
 namespace WpfStudio.App.Features.Git;
 
@@ -32,6 +34,8 @@ public sealed partial class GitBranchesViewModel(GitService service, IGitOperati
     public string? NameProblem => NewName.Trim().Length == 0 ? null : GitRefNameRules.Problem(NewName.Trim(), _all.Where(r => r.IsLocal).Select(r => r.Name));
     /// <summary>The local name a remote branch is checked out as: its name on the remote.</summary>
     public string TrackingName => SelectedRef is { IsRemote: true } remote ? remote.RemoteBranch : "";
+    /// <summary>The Worktrees section, made when the tab first shows it; it reads nothing until its view is on screen.</summary>
+    public GitWorktreesViewModel Worktrees => field ??= new(service, host);
 
     partial void OnFilterChanged(string value) => ApplyFilter();
     partial void OnSelectedRefChanged(GitRefInfo? value)
@@ -39,7 +43,9 @@ public sealed partial class GitBranchesViewModel(GitService service, IGitOperati
         UpstreamChoice = value?.Upstream is { } upstream ? RemoteBranches.FirstOrDefault(r => r.Name == upstream) : null;
         NotifyCommands();
     }
-    partial void OnNewNameChanged(string value) => NotifyCommands();
+    partial void OnNewNameChanged(string value) { NameChoices.NotifyTextChanged(); NotifyCommands(); }
+    /// <summary>The folders the local branches are named under, which the new name box offers.</summary>
+    public EditableChoices NameChoices => field ??= new(() => NewName, value => NewName = value);
     partial void OnUpstreamChoiceChanged(GitRefInfo? value) => SetUpstreamCommand.NotifyCanExecuteChanged();
 
     internal void Apply(IReadOnlyList<GitRefInfo> refs)
@@ -52,6 +58,7 @@ public sealed partial class GitBranchesViewModel(GitService service, IGitOperati
         SelectedRef = VisibleRefs.FirstOrDefault(r => r.FullName == selected);
         UpstreamChoice = RemoteBranches.FirstOrDefault(r => r.FullName == upstream) ?? UpstreamChoice;
         OnPropertyChanged(nameof(Heading)); OnPropertyChanged(nameof(NameProblem));
+        NameChoices.Replace(ChoiceInputGit.BranchFolders(refs.Where(r => r.IsLocal).Select(r => r.Name)));
     }
 
     private void ApplyFilter()

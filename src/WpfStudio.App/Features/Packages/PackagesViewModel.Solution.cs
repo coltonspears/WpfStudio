@@ -23,7 +23,6 @@ public partial class PackagesViewModel
     private readonly IDesktopService? _desktop;
     private CancellationTokenSource _versionLoads = new();
     private string? _checkedOnOpen;
-    private bool _settingsLoaded;
     private bool _applyingSettings;
 
     /// <summary>A sentence for the shell's status bar, such as the result of the check after a solution opens.</summary>
@@ -106,23 +105,14 @@ public partial class PackagesViewModel
 
     // ------------------------------------------------------------------ settings and the check after a solution opens
 
-    private async Task EnsureSettingsAsync()
-    {
-        if (_settingsLoaded) return;
-        _settingsLoaded = true;
-        var settings = await _service.LoadSettingsAsync();
-        _applyingSettings = true;
-        try { CheckVulnerabilitiesOnOpen = settings.CheckVulnerabilitiesOnOpen; }
-        finally { _applyingSettings = false; }
-    }
-
     partial void OnCheckVulnerabilitiesOnOpenChanged(bool value)
     {
         if (!_applyingSettings) SaveSettingsAsync(value).Forget();
     }
     private async Task SaveSettingsAsync(bool checkOnOpen)
     {
-        try { await _service.SaveSettingsAsync(new() { CheckVulnerabilitiesOnOpen = checkOnOpen }); }
+        // The other settings (the source remembered for each workspace) are kept as they are.
+        try { await EnsureSettingsAsync(); _settings = _settings with { CheckVulnerabilitiesOnOpen = checkOnOpen }; await _service.SaveSettingsAsync(_settings); }
         catch (Exception ex) { Warning = "The setting could not be saved: " + ex.Message; }
     }
 
@@ -250,9 +240,7 @@ public partial class PackagesViewModel
         var sources = await _service.ReadSourcesAsync(Path.GetDirectoryName(Path.GetFullPath(target))!, token);
         token.ThrowIfCancellationRequested();
         if (Sources.Count > 0) return;
-        _applyingInventory = true;
-        try { foreach (var source in sources) Sources.Add(source); SelectedSource ??= Sources.FirstOrDefault(); }
-        finally { _applyingInventory = false; }
+        FillSources(sources, SelectedSource?.Address);
     }
 
     /// <summary>Fills a row's dropdown from the selected source. Never busy: the rest of the pane stays usable while it loads.</summary>
@@ -264,7 +252,7 @@ public partial class PackagesViewModel
         try
         {
             var prerelease = IncludeUpdatePrerelease || row.Versions.Any(PackageVersions.IsPrerelease);
-            var versions = await _service.GetVersionsAsync(source, row.Id, prerelease, token);
+            var versions = await LoadFeedVersionsAsync(source, row.Id, prerelease, token);
             if (token.IsCancellationRequested || _disposed) return;
             row.SetVersions(versions);
         }

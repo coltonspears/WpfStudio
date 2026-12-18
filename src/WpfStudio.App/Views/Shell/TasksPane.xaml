@@ -130,7 +130,10 @@
             <TextBlock Text="Label" Style="{StaticResource FieldLabel}" />
             <TextBox Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Task label" />
             <TextBlock Text="Command" Style="{StaticResource FieldLabel}" />
-            <TextBox Text="{Binding Command, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="dotnet build -c ${configuration}" AutomationProperties.Name="Command" />
+            <!-- Suggests common programs and the commands this workspace's tasks run; any other command can still be typed. -->
+            <ComboBox IsEditable="True" ItemsSource="{Binding Commands}" Text="{Binding Command, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}"
+                      c:Ui.Placeholder="dotnet build -c ${configuration}" AutomationProperties.Name="Command" MaxDropDownHeight="260"
+                      ToolTip="The program or command line to run. Pick a common one or one this workspace's tasks already use, or type another." />
             <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
               <RadioButton Style="{StaticResource Segment}" GroupName="TaskKind" Content="Through PowerShell" IsChecked="{Binding IsProcess, Converter={StaticResource Not}}" ToolTip="The command is a PowerShell command line" />
               <RadioButton Style="{StaticResource Segment}" GroupName="TaskKind" Content="As a program" IsChecked="{Binding IsProcess}" ToolTip="The command is one program, found on PATH, and the arguments are passed to it as they are" />
@@ -157,10 +160,19 @@
                       <ColumnDefinition Width="3*" />
                       <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="NAME"
-                             b:Interaction.FocusWhenTrue="{Binding FocusName}" AutomationProperties.Name="Variable name" />
+                    <ComboBox IsEditable="True" ItemsSource="{Binding DataContext.VariableNames, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                              Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="NAME" MaxDropDownHeight="260"
+                              b:Interaction.FocusWhenTrue="{Binding FocusName}" AutomationProperties.Name="Variable name"
+                              ToolTip="Pick a well-known name or one this workspace's tasks already set, or type another." />
                     <TextBlock Grid.Column="1" Text="=" Margin="5,0" VerticalAlignment="Center" Foreground="{DynamicResource SubtleBrush}" />
-                    <TextBox Grid.Column="2" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="value" AutomationProperties.Name="Variable value" />
+                    <!-- A well-known variable's values are offered, such as Development or 0 and 1; any other value can be typed. -->
+                    <Grid Grid.Column="2">
+                      <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="value" AutomationProperties.Name="Variable value"
+                               Visibility="{Binding ValueChoices.HasItems, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+                      <ComboBox IsEditable="True" ItemsSource="{Binding ValueChoices.Items}" Text="{Binding ValueChoices.Text, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}"
+                                c:Ui.Placeholder="value" AutomationProperties.Name="Variable value" ToolTip="Choose a value this variable takes, or type another"
+                                Visibility="{Binding ValueChoices.HasItems, Converter={StaticResource BooleanToVisibility}}" />
+                    </Grid>
                     <Button Grid.Column="3" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Width="24" Height="24" Margin="4,0,0,0" ToolTip="Remove this variable" AutomationProperties.Name="Remove variable"
                             Command="{Binding DataContext.RemoveVariableCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
                   </Grid>

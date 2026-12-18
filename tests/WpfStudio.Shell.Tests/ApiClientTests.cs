@@ -167,6 +167,35 @@ public sealed class ApiClientTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TheNamespaceBoxOffersEachProjectsModelsNamespaceAndKeepsOneTypedBefore()
+    {
+        var client = await ClientAsync();
+        WpfStudio.Contracts.WorkspaceProject Project(string name, bool executable) => new(name, name, Path.Combine(_root, name, name + ".csproj"), "net10.0", null, executable, []);
+        client.SetWorkspace(new(Path.Combine(_root, "Shop.slnx"), "10.0.100", [Project("Shop.Core", false), Project("Shop.App", true)], []));
+        client.NewRequestCommand.Execute(null);
+        var tab = client.SelectedTab!;
+        tab.BodyMode = BodyMode.Json;
+        tab.Body = """{ "id": 1 }""";
+        tab.GenerateModelsCommand.Execute(null);
+        var generator = client.CodeGenerator;
+        await WaitForAsync(() => generator.IsOpen);
+
+        // The program's project first: its namespace is the one the generator starts with.
+        Assert.Equal(["Shop.App.Models", "Shop.Core.Models"], generator.NamespaceChoices.Items);
+        Assert.Equal("Shop.App.Models", generator.NamespaceChoices.Text);
+        generator.NamespaceChoices.Text = "Shop.Contracts";
+        Assert.Equal("Shop.Contracts", generator.Namespace);
+        await WaitForAsync(() => generator.Preview.Contains("namespace Shop.Contracts", StringComparison.Ordinal));
+
+        // A namespace typed before is kept when the generator opens again, beside the same list.
+        await generator.CloseCommand.ExecuteAsync(null);
+        tab.GenerateModelsCommand.Execute(null);
+        await WaitForAsync(() => generator.IsOpen);
+        Assert.Equal("Shop.Contracts", generator.NamespaceChoices.Text);
+        Assert.Equal(["Shop.App.Models", "Shop.Core.Models"], generator.NamespaceChoices.Items);
+    }
+
+    [Fact]
     public void NetworkSettingsApplyAtOnceAndKeepThePasswordProtected()
     {
         var proxy = new StudioWebProxy();
@@ -232,12 +261,50 @@ public sealed class ApiClientTests : IAsyncLifetime
         Assert.Equal(ApiRequestTabViewModel.TestsSection, tab.ResponseSection);
         var stored = Assert.Single(environment.Variables);
         Assert.Equal(("accessToken", "abc123", true), (stored.Key, stored.Value, stored.Secret));
+        // The JSON target and the capture's expression now suggest the paths the response held.
+        Assert.Equal(["$.token", "$.items", "$.items[0]"], tab.Checks.Tests[1].TargetSuggestions);
+        Assert.Equal(["$.token", "$.items", "$.items[0]"], tab.Checks.Captures[0].ExpressionSuggestions);
 
         // Editing a test clears its result, and the tests are kept with the request.
         tab.Checks.Tests[1].Expected = "2";
         Assert.Equal(CheckState.None, tab.Checks.Tests[1].State);
         Assert.Equal(2, tab.ToModel().Tests.Count);
         Assert.Equal("$.token", Assert.Single(tab.ToModel().Captures).Expression);
+    }
+
+    [Fact]
+    public void TargetsSuggestTheLastResponseHeadersOrPathsForTheSubjectWithoutEditingTheRequest()
+    {
+        var checks = new ChecksEditorViewModel();
+        var edits = 0;
+        checks.Changed += () => edits++;
+        checks.Add(new ResponseTest { Subject = TestSubject.Header, Target = "", Operator = TestOperator.Exists });
+        var row = checks.Tests[0];
+        edits = 0;
+        // Before any response, common headers are offered.
+        Assert.Contains("Content-Type", row.TargetSuggestions);
+
+        checks.ShowTargets(new WpfStudio.Api.Testing.ResponseTargets(["ETag", "X-Trace"], ["$.id"]));
+        // A response arriving does not edit the request.
+        Assert.Equal(0, edits);
+        Assert.Equal(["ETag", "X-Trace"], row.TargetSuggestions);
+        row.Subject = TestSubject.JsonValue;
+        Assert.Equal(["$.id"], row.TargetSuggestions);
+        // A target that a newer response lacks stays in the list, so the dropdown does not clear it.
+        row.Target = "$.id";
+        checks.ShowTargets(new WpfStudio.Api.Testing.ResponseTargets([], ["$.name"]));
+        Assert.Equal(["$.id", "$.name"], row.TargetSuggestions);
+        Assert.Equal("$.id", row.Target);
+        // So does a target when the response has nothing to suggest at all, as a body that is not JSON has not.
+        checks.ShowTargets(new WpfStudio.Api.Testing.ResponseTargets([], []));
+        Assert.Equal(["$.id"], row.TargetSuggestions);
+        Assert.Equal("$.id", row.Target);
+        row.Subject = TestSubject.Status;
+        Assert.Empty(row.TargetSuggestions);
+        // Rows added later suggest the same.
+        checks.ShowTargets(new WpfStudio.Api.Testing.ResponseTargets(["ETag", "X-Trace"], ["$.id"]));
+        checks.Add(new ResponseCapture { Source = CaptureSource.Header });
+        Assert.Equal(["ETag", "X-Trace"], checks.Captures[0].ExpressionSuggestions);
     }
 
     [Fact]

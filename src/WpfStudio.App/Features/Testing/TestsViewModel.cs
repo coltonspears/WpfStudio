@@ -20,7 +20,8 @@ public interface ITestHost : IWorkbenchHost
     /// one workspace operation that Stop ends. Nothing runs when a build fails or there is no target. The text
     /// <paramref name="run"/> returns becomes the status.
     /// </summary>
-    Task RunTestsAsync(Func<CancellationToken, Task<IReadOnlyList<string>>> targets, Func<string, CancellationToken, Task<string>> run, CancellationToken cancel);
+    /// <param name="configuration">The run setup's configuration, built and tested in place of the build toolbar's; null for the toolbar's.</param>
+    Task RunTestsAsync(Func<CancellationToken, Task<IReadOnlyList<string>>> targets, Func<string, CancellationToken, Task<string>> run, CancellationToken cancel, string? configuration = null);
     /// <summary>False when no debugger can be used now; the person has been told why.</summary>
     Task<bool> PrepareDebuggerAsync();
     Task AttachDebuggerAsync(int processId, CancellationToken cancel);
@@ -31,6 +32,14 @@ public interface ITestHost : IWorkbenchHost
     Task OpenFrameAsync(StackFrameText frame);
     /// <summary>The outcomes shown above tests in the editor changed.</summary>
     void TestResultsChanged();
+    /// <summary>The build configurations the solution has.</summary>
+    IReadOnlyList<string> Configurations { get; }
+    /// <summary>Where WpfStudio keeps its own state, outside every repository.</summary>
+    string DataDirectory { get; }
+    /// <summary>The configuration the build toolbar has chosen.</summary>
+    string Configuration { get; }
+    /// <summary>Asks for a settings file; null when the person cancelled.</summary>
+    Task<string?> PickRunSettingsAsync(string? folder);
 }
 
 /// <summary>
@@ -39,13 +48,19 @@ public interface ITestHost : IWorkbenchHost
 /// </summary>
 public sealed partial class TestsViewModel : ObservableObject
 {
-    /// <summary>Tests chosen by name, so that the same ones run again after the list was read anew. What is null stands for all there are.</summary>
-    private sealed record TestKey(string? ProjectPath = null, string? ClassName = null, string? Method = null)
+    /// <summary>
+    /// Tests chosen by name, so that the same ones run again after the list was read anew. What is null stands for all there are. A
+    /// <paramref name="Trait"/>, written as "Name: Value", chooses the tests that carry it. <paramref name="CaseFilter"/> narrows a
+    /// method to one of its cases.
+    /// </summary>
+    private sealed record TestKey(string? ProjectPath = null, string? ClassName = null, string? Method = null, string? Trait = null, string? CaseFilter = null)
     {
         public bool Covers(TestNode test) => (ProjectPath is null || ProjectPath.Equals(test.ProjectPath, StringComparison.OrdinalIgnoreCase))
-            && (ClassName is null || ClassName == test.Test.ClassName) && (Method is null || Method == test.Test.Method);
+            && (ClassName is null || ClassName == test.Test.ClassName) && (Method is null || Method == test.Test.Method)
+            && (Trait is null || test.Entry?.Traits is { } traits && traits.Any(trait => trait.ToString() == Trait));
     }
-    private sealed record TestTarget(string Path, string? Filter, IReadOnlyList<TestNode> Tests);
+    /// <param name="IsCase">Runs one case of its test, whose other cases keep what they did.</param>
+    private sealed record TestTarget(string Path, string? Filter, IReadOnlyList<TestNode> Tests, bool IsCase = false);
 
     private static readonly TestKey[] Everything = [new()];
     private readonly ITestHost _host;
@@ -65,13 +80,13 @@ public sealed partial class TestsViewModel : ObservableObject
     {
         _host = host; _workspace = workspace; _build = build; _dispatcher = dispatcher; _messenger = messenger;
         messenger.Register<TestsViewModel, WorkspaceChangedMessage>(this, static (tests, message) => tests.WorkspaceChanged(message.Workspace));
-        messenger.Register<TestsViewModel, DocumentSavedMessage>(this, static (tests, message) => { if (message.Document.Extension == ".cs") tests.Invalidate(); });
+        messenger.Register<TestsViewModel, DocumentSavedMessage>(this, static (tests, message) => { tests.NoteChanged(message.Document.Path); if (message.Document.Extension == ".cs") tests.Invalidate(); });
     }
 
-    /// <summary>The projects with tests, each with its classes.</summary>
+    /// <summary>The rows at the top of the list: the projects with tests, each with its classes, or the groups <see cref="GroupBy"/> makes.</summary>
     public BulkObservableCollection<TestNode> Projects { get; } = [];
     /// <summary>The row selected in the tree, which publishes its selection as it is.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Selected))] public partial object? SelectedRow { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Selected), nameof(IsCaseSelected))] public partial object? SelectedRow { get; set; }
     public TestNode? Selected => SelectedRow as TestNode;
     partial void OnSelectedRowChanged(object? value) => ShowDetails();
     [ObservableProperty] public partial TestDetails? Details { get; private set; }
@@ -86,9 +101,10 @@ public sealed partial class TestsViewModel : ObservableObject
     [ObservableProperty] public partial bool IsRunning { get; private set; }
     /// <summary>True while the pane can be seen. The tests are only looked for then, or when some are to run.</summary>
     [ObservableProperty] public partial bool IsShown { get; set; }
-    partial void OnIsShownChanged(bool value) => RefreshIfShown();
+    partial void OnIsShownChanged(bool value) { RefreshIfShown(); if (value) EnsureRunSetupAsync().Forget(fault => _host.ReportStatus(fault.Message)); }
     /// <summary>Another workspace operation is going on, which a run has to wait for.</summary>
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(DebugCommand), nameof(RunAllCommand), nameof(RunFailedCommand), nameof(RunAgainCommand))]
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(DebugCommand), nameof(RunAllCommand), nameof(RunFailedCommand), nameof(RunAgainCommand), nameof(RunAffectedCommand),
+        nameof(RunCaseCommand), nameof(DebugCaseCommand))]
     public partial bool IsHostBusy { get; set; }
 
     // ------------------------------------------------------------------ Finding the tests
@@ -100,6 +116,7 @@ public sealed partial class TestsViewModel : ObservableObject
         {
             _workspacePath = workspace?.Path;
             _all.Clear(); _byName.Clear(); _last = null; SelectedRow = null;
+            ForgetChanges(); _groups.Clear(); ForgetRunSetup();
             RunAgainCommand.NotifyCanExecuteChanged();
             Publish();
         }
@@ -151,7 +168,9 @@ public sealed partial class TestsViewModel : ObservableObject
         var projects = tests.Select(test => test.ProjectPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var gone in _all.SelectMany(project => project.Methods()).Where(row => !declared.Contains(row) && (row.Entry is not null || !projects.Contains(row.ProjectPath))).ToArray()) Remove(gone);
         Sort();
+        ReadTraitChoices();
         Publish();
+        MarkProjectsAsync([.. projects]).Forget(fault => _host.ReportStatus(fault.Message));
     }
 
     private TestNode FindOrAdd(string projectPath, TestName test)
@@ -220,22 +239,26 @@ public sealed partial class TestsViewModel : ObservableObject
     private void ApplyFilter()
     {
         var terms = Filter.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        // One that failed stays while it runs again.
-        static bool Failed(TestNode test) => test.Results.Any(result => result.Outcome == TestOutcome.Failed);
-        bool Shows(TestNode test) => (!FailedOnly || Failed(test))
-            && terms.All(term => test.Test.FullName.Contains(term, StringComparison.OrdinalIgnoreCase) || test.Parent!.Parent!.Name.Contains(term, StringComparison.OrdinalIgnoreCase));
-        static void Show(BulkObservableCollection<TestNode> shown, IEnumerable<TestNode> rows)
-        {
-            var list = rows.ToArray();
-            if (!shown.SequenceEqual(list)) shown.ReplaceAll(list);
-        }
+        bool Shows(TestNode test) => ShowsByState(test) && ShowsByTrait(test)
+            && terms.All(term => test.Test.FullName.Contains(term, StringComparison.OrdinalIgnoreCase) || test.Parent!.Parent!.Name.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || test.TraitText.Contains(term, StringComparison.OrdinalIgnoreCase));
+        // Only the cases that failed, when that is all the list is narrowed to.
+        bool failedCasesOnly = FailedOnly && !NotRunOnly && !SlowOnly;
+        // Under a trait, an outcome or a duration a test is not under its class, so the class is named beside it.
+        bool flat = GroupBy is TestGrouping.Trait or TestGrouping.Outcome or TestGrouping.Duration;
         foreach (var type in _all.SelectMany(project => project.All))
         {
-            foreach (var test in type.All) Show(test.Children, FailedOnly ? test.All.Where(Failed) : test.All);
+            foreach (var test in type.All) { test.Context = flat ? type.Name : ""; Show(test.Children, failedCasesOnly ? test.All.Where(Failed) : test.All); }
             Show(type.Children, type.All.Where(Shows));
         }
         foreach (var project in _all) Show(project.Children, project.All.Where(type => type.Children.Count > 0));
-        Show(Projects, _all.Where(project => project.Children.Count > 0));
+        Show(Projects, GroupBy == TestGrouping.Project ? _all.Where(project => project.Children.Count > 0) : Group());
+    }
+
+    private static void Show(BulkObservableCollection<TestNode> shown, IEnumerable<TestNode> rows)
+    {
+        var list = rows.ToArray();
+        if (!shown.SequenceEqual(list)) shown.ReplaceAll(list);
     }
 
     private void ShowDetails()
@@ -265,8 +288,8 @@ public sealed partial class TestsViewModel : ObservableObject
     private Task RunRowAsync(TestNode? row, bool debug)
     {
         if (row is null) { _host.ReportStatus("Select a test, a class or a project first"); return Task.CompletedTask; }
-        // One case cannot be picked out by name in every test framework, so its test runs with all of them.
-        var keys = new[] { KeyOf(row) };
+        if (row.Kind == TestNodeKind.Case) return RunCaseRowAsync(row, debug);
+        var keys = KeysOf(row);
         return RunAsync(() => keys, debug, default);
     }
 
@@ -289,25 +312,34 @@ public sealed partial class TestsViewModel : ObservableObject
     };
 
     /// <param name="choose">Called once the list is up to date, so that a test written a moment ago is found.</param>
-    private async Task RunAsync(Func<IReadOnlyList<TestKey>> choose, bool debug, CancellationToken cancel)
+    private Task RunAsync(Func<IReadOnlyList<TestKey>> choose, bool debug, CancellationToken cancel) => RunAsync(_ => Task.FromResult<IReadOnlyList<TestKey>?>(choose()), debug, cancel);
+
+    /// <param name="choose">Null when nothing is to run and the person has been told why.</param>
+    /// <param name="settles">A run of these tests that ends well tests every change made before it, as a run of all of them does.</param>
+    private async Task RunAsync(Func<CancellationToken, Task<IReadOnlyList<TestKey>?>> choose, bool debug, CancellationToken cancel, bool settles = false)
     {
         bool isReady = true;
         if (debug) { isReady = false; await _host.GuardAsync(async () => isReady = await _host.PrepareDebuggerAsync()); }
         if (!isReady) return;
+        // Before the build, which is of the configuration the setup chose.
+        await EnsureRunSetupAsync();
         IReadOnlyList<TestTarget> plan = [];
+        IReadOnlyDictionary<string, int>? changes = null;
         await _host.RunTestsAsync(async token =>
         {
             await ReadTestsAsync(token);
-            var keys = choose();
+            if (await choose(token) is not { } keys) return [];
             plan = Plan(keys);
             if (plan.Count == 0) { _host.ReportStatus("There is no test here"); return []; }
+            // Taken after the documents were saved, so that what was saved for this run is tested by it.
+            if (settles || ReferenceEquals(keys, Everything)) changes = SnapshotChanges();
             _last = keys;
             RunAgainCommand.NotifyCanExecuteChanged();
             _messenger.Send(new ShowToolMessage(Workbenches.Tests));
             // The whole solution is built at once when all of it is to run, and only what is needed otherwise.
             return plan.Count > 1 && plan.Count == _all.Count && _host.WorkspacePath is { } path && !path.EndsWith("proj", StringComparison.OrdinalIgnoreCase)
                 ? [path] : plan.Select(target => target.Path).ToArray();
-        }, (configuration, token) => RunPlanAsync(plan, configuration, debug, token), cancel);
+        }, (configuration, token) => RunPlanAsync(plan, configuration, debug, token, changes), cancel, RunSetup.Applied.Configuration);
     }
 
     private IReadOnlyList<TestTarget> Plan(IReadOnlyList<TestKey> keys)
@@ -319,12 +351,14 @@ public sealed partial class TestsViewModel : ObservableObject
         {
             var tests = project.Methods().ToArray();
             var chosen = tests.Where(test => keys.Any(key => key.Covers(test))).ToArray();
-            if (chosen.Length > 0) plan.Add(new(project.ProjectPath, chosen.Length == tests.Length ? null : TestFilter.ForMethods(chosen.Select(test => test.Test)), chosen));
+            if (keys is [{ CaseFilter: { } filter }] && chosen.Length > 0) plan.Add(new(project.ProjectPath, filter, chosen, IsCase: true));
+            else if (chosen.Length > 0) plan.Add(new(project.ProjectPath, chosen.Length == tests.Length ? null : FilterFor(keys, chosen), chosen));
         }
         return plan;
     }
 
-    private async Task<string> RunPlanAsync(IReadOnlyList<TestTarget> plan, string configuration, bool debug, CancellationToken token)
+    /// <param name="changes">The changes this run tests, which are forgotten when it ends well.</param>
+    private async Task<string> RunPlanAsync(IReadOnlyList<TestTarget> plan, string configuration, bool debug, CancellationToken token, IReadOnlyDictionary<string, int>? changes = null)
     {
         var chosen = plan.SelectMany(target => target.Tests).ToArray();
         var silent = new List<string>(); var broken = new List<string>();
@@ -355,6 +389,7 @@ public sealed partial class TestsViewModel : ObservableObject
             RefreshIfShown();
         }
         if (cancelled) return "Test run cancelled";
+        if (silent.Count == 0 && broken.Count == 0 && changes is not null) Settle(changes);
         if (silent.Count > 0) return $"{string.Join(", ", silent)} ended without results. Output says why.";
         if (broken.Count > 0) return $"{string.Join(", ", broken)} ended with an error, so results can be missing. Output says why.";
         return ran.Total == 0 ? "No test ran"
@@ -394,10 +429,11 @@ public sealed partial class TestsViewModel : ObservableObject
         }
         TestRunResult result;
         using (var output = new BufferedBuildProgress(_dispatcher, batch => _host.AppendOutput(string.Join(Environment.NewLine, batch.Select(line => line.Text)))))
-            result = await _build.RunTestsAsync(new(target.Path, configuration, target.Filter, debug, CoverageFor()), step =>
+            result = await _build.RunTestsAsync(new(target.Path, configuration, target.Filter, debug, CoverageFor(), RunSetup.Applied), step =>
             {
                 output.Report(new(step.Text, step.IsError));
-                if (step.Finished is { } test)
+                // A case's result waits for the results file, so that the other cases keep theirs.
+                if (step.Finished is { } test && !target.IsCase)
                 {
                     finished.Enqueue(test);
                     if (Interlocked.Exchange(ref posted, 1) == 0) ShowSoonAsync().Forget();
@@ -441,11 +477,13 @@ public sealed partial class TestsViewModel : ObservableObject
         {
             added |= !_byName.TryGetValue(results.Key, out var rows) || !rows.Exists(row => row.ProjectPath.Equals(target.Path, StringComparison.OrdinalIgnoreCase));
             var test = FindOrAdd(target.Path, results.Key);
-            test.Results = results.OrderBy(result => result.Case, StringComparer.Ordinal).ToArray();
+            // One case that ran again takes the place of what it did before, beside the others.
+            var kept = target.IsCase ? test.Results.Where(old => !results.Any(result => result.Case == old.Case)) : [];
+            test.Results = kept.Concat(results).OrderBy(result => result.Case, StringComparer.Ordinal).ToArray();
             recorded.Add(test);
         }
         // Chosen, and not run after all: what it did before says nothing any more.
-        if (run is { HasResults: true, Cancelled: false })
+        if (run is { HasResults: true, Cancelled: false } && !target.IsCase)
             foreach (var test in target.Tests) if (!recorded.Contains(test)) test.Results = [];
         foreach (var test in target.Tests) test.IsAwaited = false;
         if (added) Sort();
@@ -472,5 +510,5 @@ public sealed partial class TestsViewModel : ObservableObject
     });
 
     [RelayCommand] private Task OpenFrameAsync(TestFrame? frame) => frame is null ? Task.CompletedTask : _host.GuardAsync(() => _host.OpenFrameAsync(frame.Frame));
-    [RelayCommand] private void ClearFilter() { Filter = ""; FailedOnly = false; }
+    [RelayCommand] private void ClearFilter() { Filter = ""; FailedOnly = false; NotRunOnly = false; SlowOnly = false; SelectedTrait = AnyTrait; }
 }

@@ -28,12 +28,17 @@ public interface IWorkspaceMutationHost
 public interface IStudioToolsHost : IWorkspaceMutationHost, ICodingAgentHost
 {
     void OpenFile(string path);
+    /// <summary>Opens a file at a one-based line and column, as going to a definition does.</summary>
+    void OpenFileAt(string path, int line, int column) => OpenFile(path);
     /// <summary>A commit, checkout or merge changed the repository.</summary>
     void GitRepositoryChanged();
     /// <summary>A Git operation rewrote working files.</summary>
     void GitWorkspaceFilesChanged();
     /// <summary>Brings the DevOps workbench forward, loading the Git repository it follows if that has not happened yet.</summary>
     void ShowDevOps();
+    /// <summary>Runs dotnet with these arguments in a new Terminal tab, where the user can answer it (a package source's sign-in).</summary>
+    Task RunDotNetInTerminalAsync(string title, string workingDirectory, IReadOnlyList<string> arguments) =>
+        throw new NotSupportedException("The terminal cannot run commands here. Run the command yourself.");
 }
 
 /// <summary>Composition and workspace coordination for optional tools.</summary>
@@ -52,13 +57,14 @@ public sealed class StudioFeatures : IDisposable
         Packages = new(packages, dialogs, () => Git?.IsBusy == true ? Task.FromException<bool>(new InvalidOperationException("Wait for the Git operation to finish.")) : Host.SaveBeforeMutationAsync(), () => Host.WorkspaceChangedAsync(),
             (title, changes, warnings) => Host.ReviewChangesAsync(title, changes, warnings), desktop);
         Packages.StatusReported += status => _host?.ReportStatus(status);
+        Packages.RunInTerminal = (title, directory, arguments) => Host.RunDotNetInTerminalAsync(title, directory, arguments);
         Git = new(git, desktop, _ => Packages.IsBusy ? Task.FromException<bool>(new InvalidOperationException("Wait for the package operation to finish.")) : Host.SaveBeforeMutationAsync()) { AutoSelect = true, Dialogs = dialogs };
         Git.OpenFileRequested += path => _host?.OpenFile(path);
         Git.RepositoryChanged += () => _host?.GitRepositoryChanged();
         Git.WorkspaceFilesChanged += () => _host?.GitWorkspaceFilesChanged();
         DevOps = new(Git, git, devOpsCredentials, devOpsProviders, desktop, dialogs, clipboard);
         DevOps.ShowRequested += () => _host?.ShowDevOps();
-        apiClient.Attach(path => _host?.OpenFile(path));
+        apiClient.Attach(path => _host?.OpenFile(path), (path, line, column) => _host?.OpenFileAt(path, line, column));
         messenger.Register<StudioFeatures, WorkspaceChangedMessage>(this, static (features, message) =>
         {
             features.Packages.SetWorkspace(message.Workspace);

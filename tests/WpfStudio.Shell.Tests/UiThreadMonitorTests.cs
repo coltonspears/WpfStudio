@@ -61,8 +61,12 @@ public sealed class UiThreadMonitorTests
     public async Task ABusyUiThreadIsReportedWithWhatKeptItBusy()
     {
         // The probe asks every 100 ms. How many answers fit in a fixed wait depends on how busy the machine is, so wait for them.
-        var observed = await ObserveAsync(async dispatcher => await dispatcher.InvokeAsync(() => Thread.Sleep(600)),
-            perf => perf.Snapshot().Any(stat => stat is { Area: PerfAreas.UiLatency, Name: "UI thread", Count: >= 3 }));
+        // It asks first when its own thread first wakes, which on a loaded machine can be a few hundred milliseconds after it
+        // starts: the thread is made busy only once the probe has answered, and for long enough that a late question still
+        // measures a wait well over the limit.
+        var observed = await ObserveAsync(async dispatcher => await dispatcher.InvokeAsync(() => Thread.Sleep(800)),
+            perf => perf.Snapshot().Any(stat => stat is { Area: PerfAreas.UiLatency, Name: "UI thread", Count: >= 3 }),
+            ready: perf => perf.Snapshot().Any(stat => stat is { Area: PerfAreas.UiLatency, Name: "UI thread", Count: >= 1 }));
         // The longest, because a cold start can keep the thread from its first answer too.
         var stall = observed.Slow.Where(operation => operation.Area == PerfAreas.UiLatency).MaxBy(operation => operation.Milliseconds);
         Assert.True(stall is { Name: "UI thread", Milliseconds: >= 400 }, observed.Names);
@@ -143,7 +147,7 @@ public sealed class UiThreadMonitorTests
     }
 
     /// <summary>Runs a scenario on a dispatcher thread of its own with a monitor attached, and returns what the monitor recorded.</summary>
-    private static Task<Observed> ObserveAsync(Func<Dispatcher, Task> scenario, Func<PerfMonitor, bool>? until = null)
+    private static Task<Observed> ObserveAsync(Func<Dispatcher, Task> scenario, Func<PerfMonitor, bool>? until = null, Func<PerfMonitor, bool>? ready = null)
     {
         var completion = new TaskCompletionSource<Observed>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
@@ -160,8 +164,10 @@ public sealed class UiThreadMonitorTests
                     using (var monitor = new UiThreadMonitor(dispatcher, perf))
                     {
                         monitor.Start();
-                        await scenario(dispatcher);
                         var deadline = DateTime.UtcNow.AddSeconds(30);
+                        while (ready is not null && !ready(perf) && DateTime.UtcNow < deadline) await Task.Delay(20);
+                        await scenario(dispatcher);
+                        deadline = DateTime.UtcNow.AddSeconds(30);
                         while (until is not null && !until(perf) && DateTime.UtcNow < deadline) await Task.Delay(50);
                         // Long enough for the probe to be answered after the scenario's last work.
                         await Task.Delay(400);

@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+package shop.common;
+
+option csharp_namespace = "WpfStudio.Api.Tests.Grpc.Proto";
+
+// Imported by orders.proto from a subfolder, so the descriptor tests cover imports.
+message Money {
+  string currency = 1;
+  int64 units = 2;
+  int32 nanos = 3;
+}

@@ -100,11 +100,13 @@
 
   <DataTemplate x:Key="CommitTemplate" DataType="{x:Type git:GitCommit}">
    <Grid Margin="0,3" ToolTip="{Binding DisplayDate}">
-    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-    <Border Width="26" Height="26" CornerRadius="13" Background="{Binding AvatarIndex, Converter={StaticResource AvatarBrush}}" VerticalAlignment="Top" Margin="0,1,10,0" ToolTip="{Binding Author}">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+    <!-- The graph: the row's lanes reach across the item's padding (5) and margin (1) and this grid's margin (3) to meet the next row's. -->
+    <local:GitGraphCell Commit="{Binding}" Graph="{Binding Tag.Graph, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Overhang="9" DotCenter="14" IsHitTestVisible="False"/>
+    <Border Grid.Column="1" Width="26" Height="26" CornerRadius="13" Background="{Binding AvatarIndex, Converter={StaticResource AvatarBrush}}" VerticalAlignment="Top" Margin="0,1,10,0" ToolTip="{Binding Author}">
      <TextBlock Text="{Binding Initials}" Foreground="White" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
     </Border>
-    <StackPanel Grid.Column="1">
+    <StackPanel Grid.Column="2">
      <DockPanel>
       <TextBlock DockPanel.Dock="Right" Text="{Binding ShortId}" FontFamily="{StaticResource CodeFont}" FontSize="11" Foreground="{DynamicResource SubtleBrush}" Margin="8,1,0,0"/>
       <TextBlock Text="{Binding Subject}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
@@ -247,8 +249,9 @@
        <TextBlock Text="NEW BRANCH" Style="{StaticResource SectionLabel}" Margin="0,16,0,8"/>
        <DockPanel>
         <Button DockPanel.Dock="Right" Content="Create" c:Ui.Icon="Plus" Command="{Binding CreateBranchCommand}" Style="{StaticResource AccentButton}" Margin="8,0,0,0"/>
-        <TextBox Text="{Binding NewBranchName, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="feature/my-change" AutomationProperties.Name="New branch name"
-                 ToolTip="The new branch starts at the current commit and becomes the current branch"/>
+        <!-- The folders the branches are named under are offered; typing is not completed, so a half-typed name is not turned into a folder. -->
+        <ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding NewBranchChoices.Items}" Text="{Binding NewBranchChoices.Text, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="feature/my-change"
+                  AutomationProperties.Name="New branch name" ToolTip="The new branch starts at the current commit and becomes the current branch. Choose a folder such as feature/, then type the rest."/>
        </DockPanel>
        <!-- Git's naming rules, checked as the name is typed, so Create is only offered for a name Git will take. -->
        <TextBlock Text="{Binding NewBranchProblem, Mode=OneWay}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0"
@@ -460,6 +463,10 @@
        <Button Style="{StaticResource IconButton}" c:Ui.Icon="Close" Width="22" Height="22" HorizontalAlignment="Right" Margin="0,0,3,0" Command="{Binding ClearHistoryFilterCommand}"
                ToolTip="Clear filter" AutomationProperties.Name="Clear filter" Visibility="{Binding IsHistoryFiltered, Converter={StaticResource BooleanToVisibility}}"/>
       </Grid>
+      <!-- An author search offers the authors of the loaded commits; picking one searches all history for them. -->
+      <ComboBox DockPanel.Dock="Top" ItemsSource="{Binding Authors}" SelectedItem="{Binding ChosenAuthor}" Margin="0,6,0,0" c:Ui.Placeholder="Or choose an author of the loaded commits"
+                AutomationProperties.Name="Author" ToolTip="Search all history for commits by this author. Any other name can still be typed above."
+                Visibility="{Binding IsAuthorSearch, Converter={StaticResource BooleanToVisibility}}"/>
       <TextBlock DockPanel.Dock="Top" Text="{Binding HistoryHeading}" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="2,8,0,6" TextTrimming="CharacterEllipsis"/>
       <Button DockPanel.Dock="Bottom" Style="{StaticResource QuietButton}" Content="Load older commits" c:Ui.Icon="ChevronDown" Command="{Binding LoadMoreHistoryCommand}" HorizontalAlignment="Stretch" Margin="0,6,0,0"
               Visibility="{Binding HasMoreHistory, Converter={StaticResource BooleanToVisibility}}"/>

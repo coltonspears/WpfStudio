@@ -160,6 +160,7 @@
               </StackPanel>
             </RadioButton>
           </UniformGrid>
+          <wl:WindowLayoutSettingsView xmlns:wl="clr-namespace:WpfStudio.App.Features.WindowLayouts" DataContext="{Binding WindowLayouts}" />
           <Border Style="{StaticResource Card}" Background="{DynamicResource AccentSoftBrush}" BorderThickness="0">
             <DockPanel>
               <c:Glyph DockPanel.Dock="Left" Kind="Text" Width="16" Height="16" Margin="0,1,10,0" VerticalAlignment="Top" Foreground="{DynamicResource AccentBrush}" />
@@ -190,11 +191,14 @@
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="150" /></Grid.ColumnDefinitions>
                 <StackPanel>
                   <TextBlock Text="Font family" Style="{StaticResource RowName}" Margin="0,0,0,6" />
-                  <ComboBox IsEditable="True" ItemsSource="{Binding Editor.Fonts.Families}" Text="{Binding Editor.FontFamily, UpdateSourceTrigger=LostFocus}"
+                  <!-- The installed families; the saved one stays first in the list even when it has since been uninstalled. -->
+                  <ComboBox IsEditable="True" ItemsSource="{Binding Editor.FontFamilyChoices}" Text="{Binding Editor.FontFamily, UpdateSourceTrigger=LostFocus}"
                             MaxDropDownHeight="360" AutomationProperties.Name="Editor font family" ToolTip="Fixed-width fonts are listed first. Type a list such as 'JetBrains Mono, Consolas' to fall back when a font is missing.">
                     <ComboBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ComboBox.ItemsPanel>
                     <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" FontFamily="{Binding}" FontSize="13" /></DataTemplate></ComboBox.ItemTemplate>
                   </ComboBox>
+                  <TextBlock Text="{Binding Editor.FontFamilyNote}" Foreground="{DynamicResource WarningBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,4,0,0"
+                             Visibility="{Binding Editor.FontFamilyNote, Converter={StaticResource Presence}}" />
                 </StackPanel>
                 <StackPanel Grid.Column="2">
                   <TextBlock Text="Size" Style="{StaticResource RowName}" Margin="0,0,0,6" />
@@ -291,6 +295,7 @@
                 <StackPanel><TextBlock Text="Marker bar beside the scroll bar" Style="{StaticResource RowName}" /><TextBlock Text="The whole file at a glance: its problems, the lines changed since the last commit and the selected word. Click a mark to go there." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>
               <Border Style="{StaticResource Divider}" /><CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.ShowNavigationBar}"><StackPanel><TextBlock Text="Navigation bar above the editor" Style="{StaticResource RowName}" /><TextBlock Text="In C#, the file's types and the members of the one the caret is in, each a list to filter and jump from (Alt+M opens the members). In XAML, the elements around the caret; click one to select its tag." Style="{StaticResource RowNote}" /></StackPanel></CheckBox>
+              <c:StickyScrollSettingsView />
             </StackPanel>
           </Border>
 
@@ -414,6 +419,7 @@
             </StackPanel>
           </Border>
           <fmt:FormattingSettingsView xmlns:fmt="clr-namespace:WpfStudio.App.Features.Formatting" />
+          <session:SessionSettingsView xmlns:session="clr-namespace:WpfStudio.App.Features.Session" />
           <TextBlock Text="CHANGES FROM OTHER PROGRAMS" Style="{StaticResource GroupLabel}" />
           <Border Style="{StaticResource Group}">
             <StackPanel>
@@ -456,6 +462,7 @@
               </CheckBox>
             </StackPanel>
           </Border>
+          <insp:XamlHotReloadSettings xmlns:insp="clr-namespace:WpfStudio.App.Features.Inspection" />
           <TextBlock Text="BEFORE RUNNING" Style="{StaticResource GroupLabel}" />
           <Border Style="{StaticResource Group}">
             <DockPanel>
@@ -627,7 +634,12 @@
                       </DockPanel>
                       <Grid Margin="0,6,0,0">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="10" /><ColumnDefinition Width="*" /><ColumnDefinition Width="10" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                        <TextBox Text="{Binding Command}" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" c:Ui.Placeholder="Program" ToolTip="The program: a name looked up on PATH, or a full path" AutomationProperties.Name="Program" />
+                        <!-- A name looked up on PATH is typed; Browse picks a program file and puts its full path here. -->
+                        <DockPanel>
+                          <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="FolderOpen" Margin="4,0,0,0" Command="{Binding DataContext.BrowseAgentProgramCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                  ToolTip="Browse for the program file" AutomationProperties.Name="Browse for the program" />
+                          <TextBox Text="{Binding Command}" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" c:Ui.Placeholder="Program" ToolTip="The program: a name looked up on PATH, or a full path" AutomationProperties.Name="Program" />
+                        </DockPanel>
                         <TextBox Grid.Column="2" Text="{Binding Arguments}" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" c:Ui.Placeholder="Arguments" ToolTip="Arguments of every session" AutomationProperties.Name="Arguments" />
                         <TextBox Grid.Column="4" Text="{Binding ToolArguments}" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" c:Ui.Placeholder="Arguments for WpfStudio's tools" ToolTip="Arguments added only when the session is connected to WpfStudio's tools" AutomationProperties.Name="Arguments for WpfStudio's tools" />
                       </Grid>
@@ -645,7 +657,10 @@
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="10" /><ColumnDefinition Width="160" /><ColumnDefinition Width="10" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                   <TextBox Text="{Binding NewAgentName, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="Name" AutomationProperties.Name="New agent name" />
-                  <TextBox Grid.Column="2" Text="{Binding NewAgentCommand, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" c:Ui.Placeholder="Program" AutomationProperties.Name="New agent program" />
+                  <DockPanel Grid.Column="2">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="FolderOpen" Margin="4,0,0,0" Command="{Binding BrowseNewAgentProgramCommand}" ToolTip="Browse for the program file" AutomationProperties.Name="Browse for the new agent's program" />
+                    <TextBox Text="{Binding NewAgentCommand, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" c:Ui.Placeholder="Program" ToolTip="The program: a name looked up on PATH, or a full path" AutomationProperties.Name="New agent program" />
+                  </DockPanel>
                   <TextBox Grid.Column="4" Text="{Binding NewAgentArguments, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" c:Ui.Placeholder="Arguments" AutomationProperties.Name="New agent arguments" />
                   <Button Grid.Column="5" Content="Add" c:Ui.Icon="Plus" Command="{Binding AddAgentCommand}" Margin="8,0,0,0" />
                 </Grid>
@@ -887,26 +902,7 @@
       </ContentControl>
 
       <!-- ================================================== Keyboard shortcuts -->
-      <DockPanel Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Shortcuts}" Margin="28,22,28,0">
-        <StackPanel DockPanel.Dock="Top">
-          <TextBlock Text="Keyboard shortcuts" Style="{StaticResource PageTitle}" />
-          <TextBlock Text="Every command with a shortcut. Search by name, menu or keys." Style="{StaticResource PageIntro}" Margin="0,0,0,12" />
-          <TextBox Text="{Binding ShortcutFilter, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="Search shortcuts, such as 'build' or 'Ctrl+Shift'" Margin="0,0,0,12" AutomationProperties.Name="Search shortcuts" />
-        </StackPanel>
-        <ListBox ItemsSource="{Binding Shortcuts}" Focusable="False" Margin="-4,0,-4,16">
-          <ListBox.ItemTemplate>
-            <DataTemplate>
-              <DockPanel>
-                <ItemsControl DockPanel.Dock="Right" Style="{StaticResource KeyCaps}" ItemsSource="{Binding Shortcut, Converter={StaticResource ToKeyCaps}}" />
-                <Border DockPanel.Dock="Left" Style="{StaticResource Badge}" Width="62" Margin="0,0,12,0">
-                  <TextBlock Text="{Binding Category}" FontSize="11" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" />
-                </Border>
-                <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-              </DockPanel>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-      </DockPanel>
+      <keymap:KeyboardShortcutsHost xmlns:keymap="clr-namespace:WpfStudio.App.Features.Keymap" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter=Shortcuts, FallbackValue=Collapsed}" />
     </Grid>
   </DockPanel>
 </UserControl>

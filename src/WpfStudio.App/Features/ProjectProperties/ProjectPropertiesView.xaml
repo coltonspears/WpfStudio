@@ -4,7 +4,8 @@
              xmlns:c="clr-namespace:WpfStudio.App.Controls"
              xmlns:b="clr-namespace:WpfStudio.App.Behaviors"
              xmlns:pp="clr-namespace:WpfStudio.App.Features.ProjectProperties"
-             xmlns:tasks="clr-namespace:WpfStudio.App.Features.Tasks">
+             xmlns:tasks="clr-namespace:WpfStudio.App.Features.Tasks"
+             xmlns:ci="clr-namespace:WpfStudio.Core.ChoiceInputs;assembly=WpfStudio.Core">
   <!-- Project properties: the project picker on top, pages on the left, rows of label, control and description on the right.
        DataContext is ProjectPropertiesViewModel. Laid out like Settings. -->
   <UserControl.Resources>
@@ -236,6 +237,10 @@
                           Command="{Binding DataContext.BrowseExecutableCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Choose the program to start" />
                   <TextBox Text="{Binding ExecutablePath, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="C:\Tools\host.exe" AutomationProperties.Name="Program" />
                 </DockPanel>
+                <DockPanel Margin="0,4,0,0" Visibility="{Binding ExecutableNote, Converter={StaticResource Presence}}">
+                  <c:Glyph Kind="Warning" Width="13" Height="13" Margin="0,1,6,0" VerticalAlignment="Top" Foreground="{DynamicResource WarningBrush}" />
+                  <TextBlock Text="{Binding ExecutableNote}" TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource WarningBrush}" />
+                </DockPanel>
               </StackPanel>
               <TextBlock Text="Command-line arguments" Style="{StaticResource FieldLabel}" />
               <TextBox Text="{Binding CommandLineArgs, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="Quote an argument that has spaces" AutomationProperties.Name="Command-line arguments" />
@@ -244,6 +249,10 @@
                 <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Browse…" Margin="6,0,0,0"
                         Command="{Binding DataContext.BrowseWorkingDirectoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Choose the folder the program starts in" />
                 <TextBox Text="{Binding WorkingDirectory, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="The output folder" AutomationProperties.Name="Working folder" />
+              </DockPanel>
+              <DockPanel Margin="0,4,0,0" Visibility="{Binding WorkingDirectoryNote, Converter={StaticResource Presence}}">
+                <c:Glyph Kind="Warning" Width="13" Height="13" Margin="0,1,6,0" VerticalAlignment="Top" Foreground="{DynamicResource WarningBrush}" />
+                <TextBlock Text="{Binding WorkingDirectoryNote}" TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource WarningBrush}" />
               </DockPanel>
               <DockPanel Margin="0,14,0,4">
                 <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" c:Ui.Icon="Plus" Content="Add" Command="{Binding AddEnvironmentVariableCommand}" MinHeight="22" Padding="6,0"
@@ -260,10 +269,28 @@
                         <ColumnDefinition Width="3*" />
                         <ColumnDefinition Width="Auto" />
                       </Grid.ColumnDefinitions>
-                      <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="NAME"
-                               b:Interaction.FocusWhenTrue="{Binding FocusName}" AutomationProperties.Name="Variable name" />
+                      <!-- The names the .NET runtime and hosts read are suggested; any other can be typed. -->
+                      <ComboBox IsEditable="True" IsTextSearchEnabled="True" TextSearch.TextPath="Name" ItemsSource="{x:Static ci:ChoiceInputEnvironment.WellKnown}"
+                                Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="NAME" MaxDropDownHeight="320"
+                                b:Interaction.FocusWhenTrue="{Binding FocusName}" AutomationProperties.Name="Variable name" ToolTip="Choose a variable the .NET runtime reads, or type any name">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate DataType="{x:Type ci:ChoiceInputVariable}">
+                            <StackPanel MaxWidth="380">
+                              <TextBlock Text="{Binding Name}" FontFamily="{StaticResource CodeFont}" />
+                              <TextBlock Text="{Binding Description}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                            </StackPanel>
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
                       <TextBlock Grid.Column="1" Text="=" Margin="5,0" VerticalAlignment="Center" Foreground="{DynamicResource SubtleBrush}" />
-                      <TextBox Grid.Column="2" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="value" AutomationProperties.Name="Variable value" />
+                      <!-- A well-known variable's values are offered, such as Development or 0 and 1; any other value can be typed. -->
+                      <Grid Grid.Column="2">
+                        <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="value" AutomationProperties.Name="Variable value"
+                                 Visibility="{Binding ValueChoices.HasItems, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+                        <ComboBox IsEditable="True" ItemsSource="{Binding ValueChoices.Items}" Text="{Binding ValueChoices.Text, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}"
+                                  c:Ui.Placeholder="value" AutomationProperties.Name="Variable value" ToolTip="Choose a value this variable takes, or type another"
+                                  Visibility="{Binding ValueChoices.HasItems, Converter={StaticResource BooleanToVisibility}}" />
+                      </Grid>
                       <Button Grid.Column="3" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Width="24" Height="24" Margin="4,0,0,0" ToolTip="Remove this variable" AutomationProperties.Name="Remove variable"
                               Command="{Binding DataContext.RemoveEnvironmentVariableCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
                     </Grid>

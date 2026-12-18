@@ -12,7 +12,7 @@ namespace WpfStudio.App.Features.Api;
 /// <summary>Collections in the sidebar: creating, renaming, importing, exporting and saving requests into them.</summary>
 public sealed partial class ApiClientViewModel
 {
-    private const string ImportFilter = "API descriptions, collections and request files (*.json;*.yaml;*.yml;*.http;*.rest)|*.json;*.yaml;*.yml;*.http;*.rest|All files (*.*)|*.*";
+    private const string ImportFilter = "API descriptions, collections and request files (*.json;*.yaml;*.yml;*.http;*.rest;*.har)|*.json;*.yaml;*.yml;*.http;*.rest;*.har|All files (*.*)|*.*";
 
     internal ApiCollection? FindCollection(string? id) => id is null ? null : _collections.FirstOrDefault(collection => collection.Id == id);
 
@@ -162,6 +162,7 @@ public sealed partial class ApiClientViewModel
             try { await _store.DeleteCollectionAsync(node.Collection.Id); }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { Status = "The collection's file could not be deleted: " + exception.Message; }
             foreach (var tab in Tabs.Where(tab => tab.CollectionId == node.Collection.Id)) { tab.CollectionId = null; tab.SavedRequestId = null; tab.IsDirty = true; }
+            ForgetResponses(node.Collection.AllRequests().Select(entry => entry.Request.Id).ToList());
         }
         else
         {
@@ -169,6 +170,7 @@ public sealed partial class ApiClientViewModel
             else if (node.Folder is { } folder) (node.Parent?.Folder?.Folders ?? node.Collection.Folders).Remove(folder);
             var removed = node.Descendants().Prepend(node).Where(item => item.Request is not null).Select(item => item.Request!.Id).ToHashSet(StringComparer.Ordinal);
             foreach (var tab in Tabs.Where(tab => tab.CollectionId == node.Collection.Id && tab.SavedRequestId is not null && removed.Contains(tab.SavedRequestId))) { tab.SavedRequestId = null; tab.IsDirty = true; }
+            ForgetResponses(removed);
             await SaveCollectionAsync(node.Collection);
         }
         SelectedNode = null;
@@ -239,7 +241,7 @@ public sealed partial class ApiClientViewModel
     [RelayCommand]
     private async Task ImportFileAsync()
     {
-        var path = await _files.OpenFileAsync("Import an OpenAPI document, a Postman collection or environment, or an .http file", ImportFilter);
+        var path = await _files.OpenFileAsync("Import an OpenAPI document, a Postman or Insomnia export, a HAR file, or an .http file", ImportFilter);
         if (path is null) return;
         string text;
         try { text = await File.ReadAllTextAsync(path, _lifetime.Token); }
