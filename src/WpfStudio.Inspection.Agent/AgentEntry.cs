@@ -72,13 +72,25 @@ public static class AgentEntry
                 return;
             var hello = new InspectionHello(InspectionProtocol.Version, token, Environment.ProcessId,
                 Environment.Version.ToString(), typeof(AgentEntry).Assembly.GetName().Version?.ToString() ?? "1",
-                ["tree", "properties", "bindings", "early-binding-traces", "source-hints", "multiple-dispatchers", "pick", "highlight", "property-edit", "modules", "source-property-validation", "layout", "layout-overlay", "appearance", "binding-source", "data-capture"]);
+                ["tree", "properties", "bindings", "early-binding-traces", "source-hints", "multiple-dispatchers", "pick", "highlight", "property-edit", "modules", "source-property-validation", "layout", "layout-overlay", "appearance", "binding-source", "data-capture", UiTestRecordProtocol.Capability]);
             await InspectionWire.WriteAsync(pipe, InspectionMessage.Create("hello", 0, hello), connect.Token).ConfigureAwait(false);
             var welcomeMessage = await InspectionWire.ReadAsync(pipe, connect.Token).ConfigureAwait(false);
             if (welcomeMessage is not { Kind: "hello", Id: 0, Error: null } ||
                 welcomeMessage.GetPayload<InspectionWelcome>().ProtocolVersion != InspectionProtocol.Version) return;
             await using var inspector = new RunningInspector(traces, resources);
             using var lifetime = new CancellationTokenSource();
+            // Responses and a recording's notifications share the pipe; one frame is written at a time. A notification is not given
+            // up when its recording stops, since a frame cut short would corrupt the pipe: only the connection's end stops it.
+            using var writing = new SemaphoreSlim(1, 1);
+            inspector.UiTestRecordNotify = async message =>
+            {
+                try { await WriteAsync(pipe, writing, message, lifetime.Token).ConfigureAwait(false); }
+                catch (Exception)
+                {
+                    try { lifetime.Cancel(); } catch (ObjectDisposedException) { }
+                    throw;
+                }
+            };
             var nextRequest = ReadNextAsync(pipe, lifetime);
             try
             {
@@ -121,6 +133,12 @@ public static class AgentEntry
                                 await inspector.SetPropertyAsync(request.GetPayload<InspectionPropertyEdit>(), lifetime.Token).ConfigureAwait(false)),
                             "edit-status" => InspectionMessage.Create("edit-status", request.Id,
                                 await inspector.GetEditStatusAsync(request.GetPayload<InspectionEditStatusRequest>()).ConfigureAwait(false)),
+                            UiTestRecordProtocol.StartKind => InspectionMessage.Create(UiTestRecordProtocol.StartKind, request.Id,
+                                await inspector.StartUiTestRecordingAsync(request.GetPayload<UiTestRecordStartRequest>()).ConfigureAwait(false)),
+                            UiTestRecordProtocol.StopKind => InspectionMessage.Create(UiTestRecordProtocol.StopKind, request.Id,
+                                await inspector.StopUiTestRecordingAsync(request.GetPayload<UiTestRecordStopRequest>()).ConfigureAwait(false)),
+                            UiTestRecordProtocol.DescribeKind => InspectionMessage.Create(UiTestRecordProtocol.DescribeKind, request.Id,
+                                await inspector.DescribeUiTestElementAsync(request.GetPayload<UiTestRecordDescribeRequest>()).ConfigureAwait(false)),
                             "detach" => InspectionMessage.Create("detach", request.Id, new { }),
                             _ => InspectionMessage.Create(request.Kind, request.Id, new { }, "Unsupported inspection request.")
                         };
@@ -130,9 +148,7 @@ public static class AgentEntry
                         response = InspectionMessage.Create(request.Kind, request.Id, new { },
                             RunningInspector.Limit(exception.GetBaseException().Message, 1500));
                     }
-                    using var write = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-                    write.CancelAfter(TimeSpan.FromSeconds(5));
-                    await InspectionWire.WriteAsync(pipe, response, write.Token).ConfigureAwait(false);
+                    await WriteAsync(pipe, writing, response, lifetime.Token).ConfigureAwait(false);
                     if (request.Kind == "detach") return;
                 }
             }
@@ -154,6 +170,19 @@ public static class AgentEntry
             if (context?.IsCollectible == true) context.Unload();
             GC.KeepAlive(context);
         }
+    }
+
+    /// <summary>Writes one frame, at most five seconds after the pipe is free.</summary>
+    private static async Task WriteAsync(Stream pipe, SemaphoreSlim writing, InspectionMessage message, CancellationToken lifetime)
+    {
+        await writing.WaitAsync(lifetime).ConfigureAwait(false);
+        try
+        {
+            using var write = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
+            write.CancelAfter(TimeSpan.FromSeconds(5));
+            await InspectionWire.WriteAsync(pipe, message, write.Token).ConfigureAwait(false);
+        }
+        finally { writing.Release(); }
     }
 
     private static async Task<InspectionMessage?> ReadNextAsync(Stream pipe, CancellationTokenSource lifetime)
