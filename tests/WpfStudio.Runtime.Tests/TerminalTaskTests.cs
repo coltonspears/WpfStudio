@@ -32,6 +32,18 @@ public sealed class TerminalTaskTests
     }
 
     [Fact]
+    public async Task AProgramThatEndsAtOnceStillStartsAndReportsItsExitCode()
+    {
+        // `exit` ends cmd.exe as soon as it starts. Started enough times, one used to end before the session looked it up by id,
+        // and the session failed to start instead of reporting the exit code.
+        for (var run = 0; run < 40; run++)
+        {
+            await using var session = new ConPtySession(Cmd, "/d /c exit 7", Path.GetTempPath(), new ConPtyOptions { KeepOutputFlowing = true });
+            Assert.Equal(7, await session.Exited.WaitAsync(TimeSpan.FromSeconds(15)));
+        }
+    }
+
+    [Fact]
     public async Task OutputKeepsFlowingWithNoRendererReadingIt()
     {
         // Thousands of writes would fill the bounded channel many times over and stop the program if it waited for a reader.
