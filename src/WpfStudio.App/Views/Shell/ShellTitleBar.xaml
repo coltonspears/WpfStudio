@@ -329,6 +329,7 @@
           <MenuItem Header="Run all tests with coverage" c:Ui.Icon="Gauge" Command="{Binding Coverage.RunAllCommand}" />
           <MenuItem Header="Run test at caret with coverage" Command="{Binding RunTestAtCaretWithCoverageCommand}" />
           <MenuItem Header="Show coverage" Command="{Binding ShowCoverageCommand}" />
+          <MenuItem Header="Test run setup…" c:Ui.Icon="Settings" Command="{Binding Tests.ShowRunSetupCommand}" ToolTip="A settings file, environment variables, a configuration, a framework and arguments for every test run" />
           <Separator />
           <MenuItem Header="Run build task" Command="{Binding Tasks.RunBuildTaskCommand}" ToolTip="The default task of the build group in tasks.json" />
           <MenuItem Header="Run test task" Command="{Binding Tasks.RunTestTaskCommand}" ToolTip="The default task of the test group in tasks.json" />

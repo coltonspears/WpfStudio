@@ -1,0 +1,74 @@
+<UserControl x:Class="WpfStudio.App.Features.Testing.TestRunSetupView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:testing="clr-namespace:WpfStudio.App.Features.Testing">
+  <!-- The run setup of the Tests pane, over the list of tests while it is open. DataContext is TestRunSetupViewModel. Each change applies at once. -->
+  <DockPanel Background="{DynamicResource SurfaceBrush}">
+    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,1">
+      <DockPanel Margin="10,6,8,6">
+        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" Width="26" Height="26" ToolTip="Back to the tests" AutomationProperties.Name="Back to the tests" />
+        <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" c:Ui.Icon="Trash" Content="Clear" Command="{Binding ClearCommand}" Margin="4,0"
+                ToolTip="Run tests as the projects and the build toolbar say, without a settings file, variables or arguments of your own" />
+        <c:Glyph DockPanel.Dock="Left" Kind="Settings" Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}" />
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="Run setup" FontWeight="SemiBold" />
+          <TextBlock Text="Every test run of this solution uses it: Run, Debug, Run affected, coverage and agents' runs." Foreground="{DynamicResource SubtleBrush}" FontSize="11" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="12,8,12,12" MaxWidth="760" HorizontalAlignment="Left">
+        <TextBlock Text="SETTINGS FILE" Style="{StaticResource SectionLabel}" Margin="0,4,0,4" />
+        <StackPanel Orientation="Horizontal">
+          <ComboBox Style="{StaticResource ToolbarCombo}" Width="360" ItemsSource="{Binding SettingsChoices}" SelectedItem="{Binding SelectedSettings}" DisplayMemberPath="Label"
+                    DropDownOpened="SettingsDropDownOpened" AutomationProperties.Name="Settings file"
+                    ToolTip="A .runsettings file passed with --settings. A project's own RunSettingsFilePath is used unless you choose another." />
+          <TextBlock Text="Looking for settings files…" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0"
+                     Visibility="{Binding IsFindingSettings, Converter={StaticResource BooleanToVisibility}}" />
+        </StackPanel>
+
+        <TextBlock Text="ENVIRONMENT VARIABLES" Style="{StaticResource SectionLabel}" Margin="0,14,0,4" />
+        <ItemsControl ItemsSource="{Binding Variables}" Focusable="False" AutomationProperties.Name="Environment variables">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type testing:TestRunSetupVariableRow}">
+              <Grid Margin="0,0,0,4">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition Width="*" MinWidth="160" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="Name" FontFamily="{StaticResource CodeFont}" Margin="0,0,6,0" AutomationProperties.Name="Variable name" />
+                <TextBox Grid.Column="1" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged, Delay=250}" c:Ui.Placeholder="Value" FontFamily="{StaticResource CodeFont}" AutomationProperties.Name="Variable value" />
+                <Button Grid.Column="2" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Width="26" Height="26" Margin="4,0,0,0" ToolTip="Remove this variable" AutomationProperties.Name="Remove this variable"
+                        Command="{Binding DataContext.RemoveVariableCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" FontSize="11" Margin="2,2,0,0"
+                           Visibility="{Binding Error, Converter={StaticResource Presence}}" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="Type the value again" Foreground="{DynamicResource WarningBrush}" FontSize="11" Margin="2,2,0,0"
+                           Visibility="{Binding IsUnreadable, Converter={StaticResource BooleanToVisibility}}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Style="{StaticResource QuietButton}" c:Ui.Icon="Plus" Content="Add variable" Command="{Binding AddVariableCommand}" HorizontalAlignment="Left"
+                ToolTip="Set a variable in the environment of the test process, such as a connection string" />
+        <TextBlock Text="{Binding UnreadableNote}" Foreground="{DynamicResource WarningBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding UnreadableNote, Converter={StaticResource Presence}}" />
+        <TextBlock Text="{x:Static testing:TestRunSetupViewModel.StorageNote}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" />
+
+        <TextBlock Text="CONFIGURATION AND FRAMEWORK" Style="{StaticResource SectionLabel}" Margin="0,14,0,4" />
+        <StackPanel Orientation="Horizontal">
+          <ComboBox Style="{StaticResource ToolbarCombo}" Width="180" ItemsSource="{Binding ConfigurationChoices}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding SelectedConfiguration}"
+                    ToolTip="The configuration to build and test, in place of the build toolbar's" AutomationProperties.Name="Configuration" />
+          <ComboBox Style="{StaticResource ToolbarCombo}" Width="160" Margin="8,0,0,0" ItemsSource="{Binding FrameworkChoices}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding SelectedFramework}"
+                    ToolTip="Run the tests for one target framework only; a project that does not target it runs for all of its own" AutomationProperties.Name="Framework" />
+        </StackPanel>
+
+        <TextBlock Text="EXTRA ARGUMENTS" Style="{StaticResource SectionLabel}" Margin="0,14,0,4" />
+        <TextBox Text="{Binding ExtraArguments, UpdateSourceTrigger=PropertyChanged, Delay=250}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="For example --blame-hang --blame-hang-timeout 5m"
+                 ToolTip="Added at the end of the command, split the way launch profile arguments are" AutomationProperties.Name="Extra arguments" />
+        <TextBlock Text="The command a run starts:" Foreground="{DynamicResource SubtleBrush}" FontSize="11" Margin="0,6,0,2" />
+        <TextBox Text="{Binding CommandPreview, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0" TextWrapping="Wrap" FontFamily="{StaticResource CodeFont}" FontSize="11.5"
+                 Foreground="{DynamicResource SubtleBrush}" AutomationProperties.Name="Command a run starts" />
+        <TextBlock Text="{Binding PlatformNote}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding PlatformNote, Converter={StaticResource Presence}}" />
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

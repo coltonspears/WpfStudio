@@ -338,6 +338,27 @@ Checked by reading: each new binding names a public member of its DataContext an
 
 Not validated, and to be checked on Windows: every changed control as drawn and with the keyboard (arrows, type-ahead, Enter, Esc, typing past the list); that the property dropdown keeps the typed text and caret while the inspection refreshes, and that choosing an item applies nothing until **Try value**; the colour swatches; the compiled-mode lists on a real project; the server list with LocalDB installed and without it; the database list against a real server, a wrong password and an unreachable host (the 10 s limit); the Microsoft.Data.SqlClient keyword `0x1` and the logging keyword `0x4` actually producing events; the DevOps number box bound to the setting's text; both themes; and the Shell and Database suites.
 
+## Test run setup, single test cases and Microsoft.Testing.Platform (2026-12-18)
+
+**Run setup** in the Tests pane sets a `.runsettings` file, environment variables, a configuration, a framework and extra arguments for every test run of the solution; a case row of a parameterized test can be run or debugged alone; test projects on Microsoft.Testing.Platform are marked and run as their own application.
+
+How a run is built, in `src/WpfStudio.Workspace/Testing/BuildService.Tests.cs` and `BuildService.TestRunSetup.cs`: VSTest projects run `dotnet test` with `--framework`, `--settings` and the extra arguments added; the filter is written with MSBuild's escapes (`%2C`, `%3B`, `%22`, `%25`), because `dotnet test` hands it to MSBuild as a property, where a comma or semicolon splits it. Microsoft.Testing.Platform projects (found from the project file, its `Directory.Build.props`/`.targets`/`Directory.Packages.props` and `global.json`, then confirmed with `dotnet msbuild -getProperty`) run as `dotnet <app>.dll --results-directory … --report-trx` (or `--report-xunit-trx` for xUnit.net v3) once per target framework, because the .NET 10 SDK refuses them in `dotnet test`'s VSTest mode. Variables go into the process environment only; the echoed command lists their names, and their values (six characters or more) are replaced by `•••` in Output. A case filter uses the name the framework gives the case: xUnit `DisplayName`, NUnit `FullyQualifiedName` with its arguments, MSTest `Name`.
+
+**This entry was not produced on the Windows workstation the rest of this record describes.** It was written and checked in a Linux container with no Windows machine and no Wine, with .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran: not the application, not the Tests pane, and not the Shell or App suites.
+
+| Check | Result |
+| --- | --- |
+| `WpfStudio.App`, `WpfStudio.Workspace`, `WpfStudio.Shell.Tests`, `WpfStudio.Workspace.Tests` | 0 warnings, 0 errors |
+| New Workspace classes `TestRunSetupInvocationTests`, `TestRunSetupProjectTests`, `TestCaseSelectionTests` (with `TestRunSetupSamples`), natively on Linux | 133 of 133 passed; with `TestRunReadingTests` 161 of 161 |
+| The same classes with the filter's MSBuild escaping and the hiding of values in Output removed | 2 failed, as they should |
+| Whole Workspace suite | 71 failed, 1591 passed, 1 skipped: the same 71 integration tests that fail on Linux without this change, none of them about tests |
+| By hand, real projects: xUnit 2.9.3, NUnit 4.6.1, MSTest 4.5.3 (VSTest), MSTest 4.5.3 with `EnableMSTestRunner`, xUnit.net v3 4.0.4 with `UseMicrosoftTestingPlatformRunner`, xUnit.net v3 on its native runner | Through `BuildService.RunTestsAsync`: the MSTest runner and xUnit.net v3 projects were found to use the platform and ran with results read (8 and 9 results); single cases `Many (2)`, `("a,b")`, `("x(y)")` ran exactly one case on every framework; a variable reached the test process; the native xUnit.net v3 project said how to switch on the platform runner and started nothing. Names with `( ) & \| = ! ~ \`, a comma, a semicolon and a space ran one case each through `dotnet test`; a name with a quote after a backslash cannot be passed and runs the whole test, as the status says |
+| New Shell cases `TestRunSetupViewModelTests` (5) and `TestCaseRowTests` (1) | Compiled, not run |
+
+Checked by reading: every binding in `TestRunSetupView.xaml` and the pane's new button, dot, context menu items and platform note names a public member; the form is built only when the run setup is first opened (its host is collapsed until then).
+
+Not validated, and to be checked on Windows: the form as drawn in both themes and at narrow widths, and with the keyboard; the settings dropdown's search on a large solution; **Browse…** and its file dialog; Windows data protection of saved values, and a setup saved under another account; debugging one case and a Microsoft.Testing.Platform project with the debugger attached; a solution run under a `global.json` that asks for the platform runner; coverage and live progress, which Microsoft.Testing.Platform projects run without; and the Shell suite.
+
 ## Affected tests, test traits and grouping (2026-12-17)
 
 **Run affected tests** asks the language worker which tests the changed files can affect and runs only those; the Tests pane groups tests by project, namespace, class, trait, outcome or duration, shows traits, and narrows the list with **Failed**, **Not run** and **Slow** chips and a trait picker.
