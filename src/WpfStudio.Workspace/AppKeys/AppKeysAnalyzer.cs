@@ -148,16 +148,19 @@ internal sealed class AppKeysAnalyzer
         var bound = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (use, (rootKey, rootName)) in uses)
         {
-            var builtIn = AppKeysBuiltIns.IsBuiltIn(use.CommandId);
-            IEnumerable<(AppKeysGesture? Gesture, string Text)> gestures = builtIn
-                ? AppKeysBuiltIns.GesturesOf(use.CommandId).Select(gesture => ((AppKeysGesture?)gesture, gesture.Display))
-                : _definitions.TryGetValue(use.CommandId, out var defined) ? defined.Select(gesture => (gesture.Gesture, gesture.GestureText)) : [];
-            foreach (var (gesture, text) in gestures)
+            // A built-in command keeps its own gestures and gains those the code adds, as ApplicationCommands.Save.InputGestures.Add does.
+            var gestures = new List<(AppKeysKind Kind, AppKeysGesture? Gesture, string Text)>();
+            if (AppKeysBuiltIns.IsBuiltIn(use.CommandId))
+                gestures.AddRange(AppKeysBuiltIns.GesturesOf(use.CommandId).Select(gesture => (AppKeysKind.BuiltIn, (AppKeysGesture?)gesture, gesture.Display)));
+            if (_definitions.TryGetValue(use.CommandId, out var defined))
+                gestures.AddRange(defined.Where(added => added.Gesture is null || !gestures.Any(known => known.Gesture == added.Gesture))
+                    .Select(added => (AppKeysKind.CommandGesture, added.Gesture, added.GestureText)));
+            foreach (var (kind, gesture, text) in gestures)
             {
                 bound.Add(use.CommandId);
                 _rows.Add(new()
                 {
-                    Kind = builtIn ? AppKeysKind.BuiltIn : AppKeysKind.CommandGesture, Gesture = gesture, GestureText = text, Command = use.Command, CommandId = use.CommandId,
+                    Kind = kind, Gesture = gesture, GestureText = text, Command = use.Command, CommandId = use.CommandId,
                     Path = use.Path, Line = use.Line, Column = use.Column, Start = use.Start, Length = use.Length, RootKey = rootKey, Root = rootName,
                     Scope = $"{rootName} (CommandBinding)", Project = _project,
                 });
@@ -179,11 +182,12 @@ internal sealed class AppKeysAnalyzer
         }
     }
 
-    /// <summary>The gestures a command carries: a built-in one's (with the text editor's for EditingCommands), or those the code gives it.</summary>
+    /// <summary>The gestures a command carries: a built-in one's (with the text editor's for EditingCommands) and those the code gives it.</summary>
     private List<AppKeysGesture> GesturesOf(string command)
     {
-        if (AppKeysBuiltIns.IsBuiltIn(command)) return [.. AppKeysBuiltIns.GesturesOf(command, inTextControls: true)];
-        return _definitions.TryGetValue(command, out var defined) ? [.. defined.Where(gesture => gesture.Gesture is not null).Select(gesture => gesture.Gesture!)] : [];
+        List<AppKeysGesture> gestures = AppKeysBuiltIns.IsBuiltIn(command) ? [.. AppKeysBuiltIns.GesturesOf(command, inTextControls: true)] : [];
+        if (_definitions.TryGetValue(command, out var defined)) gestures.AddRange(defined.Where(gesture => gesture.Gesture is not null).Select(gesture => gesture.Gesture!));
+        return gestures;
     }
 
     // ------------------------------------------------------------------ Findings

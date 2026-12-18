@@ -195,6 +195,36 @@ public sealed class AppKeysScannerTests
     }
 
     [Fact]
+    public async Task AGestureTheCodeAddsToABuiltInCommandIsKeptBesideItsOwn()
+    {
+        var map = await MapAsync(new Dictionary<string, string>
+        {
+            [WindowPath] = $$"""
+                <Window x:Class="Shop.MainWindow" {{Ns}}>
+                  <Window.CommandBindings><CommandBinding Command="Save" Executed="OnSave" /></Window.CommandBindings>
+                  <Menu><MenuItem Header="_File"><MenuItem Header="_Save" Command="Save" InputGestureText="Ctrl+Shift+S" /></MenuItem></Menu>
+                </Window>
+                """,
+            [CodeBehindPath] = """
+                using System.Windows.Input;
+                namespace Shop;
+                public partial class MainWindow
+                {
+                    public MainWindow() => ApplicationCommands.Save.InputGestures.Add(new KeyGesture(Key.S, ModifierKeys.Control | ModifierKeys.Shift));
+                }
+                """,
+        });
+
+        var save = map.Bindings.Where(row => row.CommandId == "ApplicationCommands.Save" && row.RootKey == WindowPath).ToList();
+        Assert.Contains(save, row => row.Kind == AppKeysKind.BuiltIn && row.Gesture?.Display == "Ctrl+S");
+        Assert.Contains(save, row => row.Kind == AppKeysKind.CommandGesture && row.Gesture?.Display == "Ctrl+Shift+S");
+        // The menu shows the gesture the code gave Save, so it does not contradict it, and the key is not free.
+        Assert.DoesNotContain(map.Findings, finding => finding.Id == AppKeysRules.Contradicts);
+        var grid = AppKeysFreeKeys.Grid(map, null, WindowPath, AppKeysModifiers.Control | AppKeysModifiers.Shift);
+        Assert.Equal(AppKeysKeyUse.Taken, grid.Single(key => key.Label == "S").Use);
+    }
+
+    [Fact]
     public async Task TheRootsAreTheWindowsAndClassesWithKeys()
     {
         var map = await ShopAsync();
