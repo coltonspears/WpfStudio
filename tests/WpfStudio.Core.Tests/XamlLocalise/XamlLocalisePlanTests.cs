@@ -1,13 +1,17 @@
 using System.Xml.Linq;
 using WpfStudio.Core.Resx;
 using WpfStudio.Core.Wpf.XamlLocalise;
-using static WpfStudio.Core.Tests.XamlLocalise.XamlLocaliseScannerTests;
 
 namespace WpfStudio.Core.Tests.XamlLocalise;
 
 /// <summary>The exact text each move writes: XAML rewritten to read the generated class, and the .resx with its new entries.</summary>
 public sealed class XamlLocalisePlanTests
 {
+    // Forwarded rather than imported with "using static": a name imported that way loses to a namespace of the same name
+    // (WpfStudio.Core.Xaml is one), so a new namespace elsewhere could break these tests.
+    private const string Head = XamlLocaliseScannerTests.Head;
+    private static string Markup(string body) => XamlLocaliseScannerTests.Markup(body);
+
     private static readonly ResourceClassReference Target = new("Shop.Localization", "Strings", "Shop", IsPublic: true);
     private const string Declaration = " xmlns:p=\"clr-namespace:Shop.Localization\"";
     private static readonly string HeadWithPrefix = Head[..^1] + Declaration + ">";
@@ -24,7 +28,7 @@ public sealed class XamlLocalisePlanTests
         return XamlLocalisePlan.Rewrite(text, moves, target ?? Target, assembly);
     }
 
-    private static string Move(string body) => MoveAll(Xaml(body));
+    private static string Move(string body) => MoveAll(Markup(body));
 
     // ------------------------------------------------------------------ Attributes and setters
     [Fact]
@@ -60,7 +64,7 @@ public sealed class XamlLocalisePlanTests
     public void AClassInAnotherAssemblyIsDeclaredWithItsAssembly()
     {
         var target = Target with { AssemblyName = "Shop.Resources" };
-        var text = Xaml("<Button Content=\"Save all\" />");
+        var text = Markup("<Button Content=\"Save all\" />");
         Assert.Equal(Head[..^1] + " xmlns:p=\"clr-namespace:Shop.Localization;assembly=Shop.Resources\">\n<Button Content=\"{x:Static p:Strings.SaveAll}\" />\n</Window>", MoveAll(text, target));
     }
 
@@ -149,7 +153,7 @@ public sealed class XamlLocalisePlanTests
     {
         var body = "<TextBlock xml:space=\"preserve\">  Save\n  all </TextBlock>";
         Assert.Equal(Expected("<TextBlock xml:space=\"preserve\" Text=\"{x:Static p:Strings.SaveAll}\" />"), Move(body));
-        var finding = XamlLocaliseScanner.Scan("View.xaml", Xaml(body)).Findings[0];
+        var finding = XamlLocaliseScanner.Scan("View.xaml", Markup(body)).Findings[0];
         var resx = XamlLocalisePlan.AddEntries("<root>\n</root>\n", [("SaveAll", finding.Text)]);
         Assert.Equal("  Save\n  all ", ResxFile.Parse(resx).Find("SaveAll")!.Value);
     }
@@ -185,6 +189,20 @@ public sealed class XamlLocalisePlanTests
             Move("<Button>\n  <ToolTipService.ToolTip>Save the file</ToolTipService.ToolTip>\n</Button>"));
 
     [Fact]
+    public void APropertyElementWithItsOwnNamespaceIsLeftAsItIs()
+    {
+        // Moved to an attribute, "local" would mean another namespace on the parent (or none), so the text stays.
+        var body = "<Button><local:SearchPlaceholder.Value xmlns:local=\"clr-namespace:App\">Search here</local:SearchPlaceholder.Value></Button>";
+        var text = Markup(body);
+        Assert.Same(text, MoveAll(text));
+    }
+
+    [Fact]
+    public void AnAttachedPropertyElementWithAnInheritedPrefixMoves() =>
+        Assert.Equal(Expected("<Button local:SearchPlaceholder.Value=\"{x:Static p:Strings.SearchHere}\"></Button>"),
+            Move("<Button><local:SearchPlaceholder.Value>Search here</local:SearchPlaceholder.Value></Button>"));
+
+    [Fact]
     public void TwoPropertyElementsOfOneElementKeepTheirOrder() =>
         Assert.Equal(Expected("<Expander Header=\"{x:Static p:Strings.Details}\" ToolTip=\"{x:Static p:Strings.ShowTheDetails}\">\n</Expander>"),
             Move("<Expander>\n  <Expander.Header>Details</Expander.Header>\n  <Expander.ToolTip>Show the details</Expander.ToolTip>\n</Expander>"));
@@ -201,7 +219,7 @@ public sealed class XamlLocalisePlanTests
     [Fact]
     public void CarriageReturnLineFeedsAreKept()
     {
-        var text = Xaml("<StackPanel>\n  <TextBlock\n    Margin=\"2\">Save all</TextBlock>\n  <Button>\n    <Button.Content>Open it</Button.Content>\n  </Button>\n</StackPanel>").Replace("\n", "\r\n");
+        var text = Markup("<StackPanel>\n  <TextBlock\n    Margin=\"2\">Save all</TextBlock>\n  <Button>\n    <Button.Content>Open it</Button.Content>\n  </Button>\n</StackPanel>").Replace("\n", "\r\n");
         var result = MoveAll(text);
         Assert.Equal(Expected("<StackPanel>\n  <TextBlock\n    Margin=\"2\"\n    Text=\"{x:Static p:Strings.SaveAll}\" />\n  <Button Content=\"{x:Static p:Strings.OpenIt}\">\n  </Button>\n</StackPanel>").Replace("\n", "\r\n"), result);
         Assert.DoesNotContain("\n", result.Replace("\r\n", ""));
@@ -232,7 +250,7 @@ public sealed class XamlLocalisePlanTests
     [Fact]
     public void NothingToMoveLeavesTheTextAlone()
     {
-        var text = Xaml("<Button Content=\"{Binding Caption}\" />");
+        var text = Markup("<Button Content=\"{Binding Caption}\" />");
         Assert.Same(text, XamlLocalisePlan.Rewrite(text, [], Target, "Shop"));
     }
 
@@ -275,24 +293,24 @@ public sealed class XamlLocalisePlanTests
         """;
 
     // ------------------------------------------------------------------ The .resx
-    private const string Resx = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<root>\n  <data name=\"Greeting\" xml:space=\"preserve\">\n    <value>Hello</value>\n  </data>\n</root>\n";
+    private const string ResxBefore = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<root>\n  <data name=\"Greeting\" xml:space=\"preserve\">\n    <value>Hello</value>\n  </data>\n</root>\n";
 
     [Fact]
     public void EntriesAreAddedAfterTheLastOne() =>
         Assert.Equal("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<root>\n  <data name=\"Greeting\" xml:space=\"preserve\">\n    <value>Hello</value>\n  </data>\n"
             + "  <data name=\"SaveAll\" xml:space=\"preserve\">\n    <value>Save &amp; close</value>\n  </data>\n"
             + "  <data name=\"Ready\" xml:space=\"preserve\">\n    <value>Ready</value>\n  </data>\n</root>\n",
-            XamlLocalisePlan.AddEntries(Resx, [("SaveAll", "Save & close"), ("Ready", "Ready")]));
+            XamlLocalisePlan.AddEntries(ResxBefore, [("SaveAll", "Save & close"), ("Ready", "Ready")]));
 
     [Fact]
     public void AnEntryTheResxHoldsWithTheSameTextIsNotAddedTwice() =>
-        Assert.Equal(Resx, XamlLocalisePlan.AddEntries(Resx, [("Greeting", "Hello")]));
+        Assert.Equal(ResxBefore, XamlLocalisePlan.AddEntries(ResxBefore, [("Greeting", "Hello")]));
 
     [Fact]
     public void AnEntryTheResxHoldsWithOtherTextIsRefused() =>
-        Assert.Throws<InvalidOperationException>(() => XamlLocalisePlan.AddEntries(Resx, [("Greeting", "Hi")]));
+        Assert.Throws<InvalidOperationException>(() => XamlLocalisePlan.AddEntries(ResxBefore, [("Greeting", "Hi")]));
 
     [Fact]
     public void AnEntryAddedTwiceInOneBatchIsWrittenOnce() =>
-        Assert.Single(ResxFile.Parse(XamlLocalisePlan.AddEntries(Resx, [("SaveAll", "Save all"), ("SaveAll", "Save all")])).Entries, entry => entry.Name == "SaveAll");
+        Assert.Single(ResxFile.Parse(XamlLocalisePlan.AddEntries(ResxBefore, [("SaveAll", "Save all"), ("SaveAll", "Save all")])).Entries, entry => entry.Name == "SaveAll");
 }

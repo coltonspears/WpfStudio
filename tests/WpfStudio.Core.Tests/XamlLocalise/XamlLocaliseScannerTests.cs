@@ -7,9 +7,9 @@ public sealed class XamlLocaliseScannerTests
 {
     internal const string Head = "<Window xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" xmlns:d=\"http://schemas.microsoft.com/expression/blend/2008\" xmlns:local=\"clr-namespace:Shop\" xmlns:sys=\"clr-namespace:System;assembly=mscorlib\">";
 
-    internal static string Xaml(string body) => Head + "\n" + body + "\n</Window>";
+    internal static string Markup(string body) => Head + "\n" + body + "\n</Window>";
 
-    private static IReadOnlyList<XamlLocaliseFinding> Find(string body) => XamlLocaliseScanner.Scan("View.xaml", Xaml(body)).Findings;
+    private static IReadOnlyList<XamlLocaliseFinding> Find(string body) => XamlLocaliseScanner.Scan("View.xaml", Markup(body)).Findings;
 
     private static XamlLocaliseFinding Single(string body) => Assert.Single(Find(body));
 
@@ -313,6 +313,18 @@ public sealed class XamlLocaliseScannerTests
     }
 
     [Fact]
+    public void APropertyElementThatDeclaresItsOwnNamespaceIsMovedByHand()
+    {
+        var finding = Single("<Button><app:SearchPlaceholder.Value xmlns:app=\"clr-namespace:App\">Search here</app:SearchPlaceholder.Value></Button>");
+        Assert.False(finding.CanMove);
+        Assert.Contains("declares a namespace", finding.Blocked);
+    }
+
+    [Fact]
+    public void APropertyElementWhosePrefixTheParentAlsoHasStillMoves() =>
+        Assert.True(Single("<Button><local:SearchPlaceholder.Value>Search here</local:SearchPlaceholder.Value></Button>").CanMove);
+
+    [Fact]
     public void APropertyElementWithAnElementInsideIsNotText() =>
         Assert.Empty(Find("<Button><Button.Content><Image /></Button.Content></Button>"));
 
@@ -330,7 +342,7 @@ public sealed class XamlLocaliseScannerTests
     }
 
     [Fact]
-    public void TheNamespaceDeclarationsOfTheRootAreNotFound() => Assert.Empty(XamlLocaliseScanner.Scan("View.xaml", Xaml("")).Findings);
+    public void TheNamespaceDeclarationsOfTheRootAreNotFound() => Assert.Empty(XamlLocaliseScanner.Scan("View.xaml", Markup("")).Findings);
 
     [Theory]
     [InlineData("obj/Debug/View.g.xaml", true)]
@@ -355,7 +367,7 @@ public sealed class XamlLocaliseScannerTests
     [Fact]
     public void ThePositionIsTheValueOnItsLineAndColumn()
     {
-        var text = Xaml("<StackPanel>\n  <Button Content=\"Save it\" />\n  <TextBlock>\n    Open it\n  </TextBlock>\n</StackPanel>");
+        var text = Markup("<StackPanel>\n  <Button Content=\"Save it\" />\n  <TextBlock>\n    Open it\n  </TextBlock>\n</StackPanel>");
         var findings = XamlLocaliseScanner.Scan("View.xaml", text).Findings;
         Assert.Equal((3, 20), (findings[0].Line, findings[0].Column));
         Assert.Equal((5, 5), (findings[1].Line, findings[1].Column));
@@ -366,7 +378,7 @@ public sealed class XamlLocaliseScannerTests
     [Fact]
     public void PositionsCountCarriageReturnLineFeedAsOneLineBreak()
     {
-        var text = Xaml("<StackPanel>\r\n  <Button Content=\"Save it\" />\r\n  <TextBlock>Line\r\n  two</TextBlock>\r\n</StackPanel>").Replace("\n", "\r\n").Replace("\r\r\n", "\r\n");
+        var text = Markup("<StackPanel>\r\n  <Button Content=\"Save it\" />\r\n  <TextBlock>Line\r\n  two</TextBlock>\r\n</StackPanel>").Replace("\n", "\r\n").Replace("\r\r\n", "\r\n");
         var findings = XamlLocaliseScanner.Scan("View.xaml", text).Findings;
         Assert.Equal((3, 20), (findings[0].Line, findings[0].Column));
         Assert.Equal((4, 14), (findings[1].Line, findings[1].Column));
@@ -376,7 +388,7 @@ public sealed class XamlLocaliseScannerTests
     [Fact]
     public void PositionsAreExactAfterMultiByteCharacters()
     {
-        var text = Xaml("<StackPanel Tag=\"Café 😀 ünïcode\">\n  <Button Tag=\"日本語😀\" Content=\"Grüße 😀 an alle\" />\n</StackPanel>");
+        var text = Markup("<StackPanel Tag=\"Café 😀 ünïcode\">\n  <Button Tag=\"日本語😀\" Content=\"Grüße 😀 an alle\" />\n</StackPanel>");
         var finding = Assert.Single(XamlLocaliseScanner.Scan("View.xaml", text).Findings);
         Assert.Equal("Grüße 😀 an alle", text.Substring(finding.Offset, finding.Text.Length));
         Assert.Equal(3, finding.Line);

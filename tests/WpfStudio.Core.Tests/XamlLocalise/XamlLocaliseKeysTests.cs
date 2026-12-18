@@ -7,7 +7,7 @@ namespace WpfStudio.Core.Tests.XamlLocalise;
 public sealed class XamlLocaliseKeysTests
 {
     private static IReadOnlyList<XamlLocaliseFinding> Find(string body) =>
-        XamlLocaliseScanner.Scan("View.xaml", XamlLocaliseScannerTests.Xaml(body)).Findings;
+        XamlLocaliseScanner.Scan("View.xaml", XamlLocaliseScannerTests.Markup(body)).Findings;
 
     private static IReadOnlyList<ResxEntry> Entries(params (string Name, string Value)[] entries)
     {

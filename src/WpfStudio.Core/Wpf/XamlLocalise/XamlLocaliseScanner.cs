@@ -242,6 +242,14 @@ public static class XamlLocaliseScanner
                 Add(parent, at, property, shown, XamlLocaliseShape.PropertyElement, null, "A comment sits inside the text, so it is moved by hand.", default);
                 return;
             }
+            // A prefix declared on the property element itself means nothing on the parent, so the attribute it would become
+            // could name another property or none: such text is moved by hand rather than written as XAML that may not load.
+            if (element.Xml.Attributes().Any(attribute => attribute.IsNamespaceDeclaration))
+            {
+                Add(parent, at, property, shown, XamlLocaliseShape.PropertyElement, null,
+                    $"{element.Name} declares a namespace of its own, which its parent does not have, so it is moved by hand.", default);
+                return;
+            }
             if (parent.Attributes.Any(attribute => attribute.Name == attributeName))
             {
                 Add(parent, at, property, shown, XamlLocaliseShape.PropertyElement, null, $"The element also sets {attributeName}, which XAML does not allow.", default);
