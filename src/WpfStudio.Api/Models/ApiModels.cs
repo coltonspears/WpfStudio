@@ -91,6 +91,8 @@ public sealed class ApiRequest
     public string Body { get; set; } = "";
     /// <summary>The variables of a GraphQL body, as a JSON object; empty for none.</summary>
     public string GraphQLVariables { get; set; } = "";
+    /// <summary>Which operation of a GraphQL document with several is sent, as <c>operationName</c>; null to send none.</summary>
+    public string? GraphQLOperation { get; set; }
     public List<KeyValue> Form { get; set; } = [];
     public string BodyFilePath { get; set; } = "";
     public ApiAuth Auth { get; set; } = new();
@@ -104,8 +106,34 @@ public sealed class ApiRequest
     public List<ResponseTest> Tests { get; set; } = [];
     /// <summary>Values taken from the response into variables, so a later request can use them.</summary>
     public List<ResponseCapture> Captures { get; set; } = [];
+    /// <summary>For a WebSocket request: messages saved to send again. Null until one is saved, so older files stay as they were.</summary>
+    public List<SavedMessage>? Messages { get; set; }
+    /// <summary>For a request made from the solution's code: where that code is, for Go to code. Null for any other request.</summary>
+    public CodeLink? Code { get; set; }
 
     public static string NewId() => Guid.NewGuid().ToString("N");
+}
+
+/// <summary>A WebSocket message kept with its request, to send again.</summary>
+public sealed class SavedMessage
+{
+    /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
+    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+    public string Name { get; set; } = "";
+    public string Text { get; set; } = "";
+    public bool IsJson { get; set; }
+}
+
+/// <summary>The code a request was found in: an HttpClient call, a Refit method or an ASP.NET Core endpoint.</summary>
+public sealed class CodeLink
+{
+    /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
+    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+    public string FilePath { get; set; } = "";
+    public int Line { get; set; }
+    public int Column { get; set; }
+    /// <summary>What was found there, as the sidebar described it, such as "HttpClient call" or "Controller action".</summary>
+    public string Kind { get; set; } = "";
 }
 
 public sealed class ApiFolder

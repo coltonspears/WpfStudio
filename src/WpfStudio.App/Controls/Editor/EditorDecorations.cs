@@ -49,24 +49,19 @@ internal sealed class SemanticColorizer : DocumentColorizingTransformer
 /// </summary>
 internal sealed class InlayHintGenerator(EditorSurface owner) : VisualLineElementGenerator
 {
-    private List<InlayHint> _hints = [];
+    // Where each hint is now, beside the hint as it arrived: every keystroke moves them all, and moving them in place
+    // does not make a new list and a new hint for each one.
+    private readonly ShiftingPoints<InlayHint> _hints = new();
     private int _emittedAt = -1;
     public bool Enabled { get; set; } = true;
-    public void Set(IReadOnlyList<InlayHint> hints) => _hints = [.. hints.OrderBy(hint => hint.Position).DistinctBy(hint => hint.Position)];
-    public void Clear() => _hints = [];
-    public void Shift(int offset, int removed, int inserted)
-    {
-        if (_hints.Count == 0) return;
-        var shifted = new List<InlayHint>(_hints.Count);
-        foreach (var hint in _hints)
-            if (DecorationOffsets.MapPoint(hint.Position, offset, removed, inserted) is { } position) shifted.Add(hint with { Position = position });
-        _hints = shifted;
-    }
+    public void Set(IReadOnlyList<InlayHint> hints) => _hints.Set(hints.Select(hint => (hint.Position, hint)));
+    public void Clear() => _hints.Clear();
+    public void Shift(int offset, int removed, int inserted) => _hints.Shift(offset, removed, inserted);
     public override void StartGeneration(ITextRunConstructionContext context) { base.StartGeneration(context); _emittedAt = -1; }
     public override int GetFirstInterestedOffset(int startOffset)
     {
         if (!Enabled || _hints.Count == 0) return -1;
-        var index = IndexAtOrAfter(startOffset);
+        var index = _hints.FirstAtOrAfter(startOffset);
         if (index < _hints.Count && _hints[index].Position == _emittedAt) index++;
         if (index >= _hints.Count) return -1;
         var position = _hints[index].Position;
@@ -74,10 +69,10 @@ internal sealed class InlayHintGenerator(EditorSurface owner) : VisualLineElemen
     }
     public override VisualLineElement? ConstructElement(int offset)
     {
-        var index = IndexAtOrAfter(offset);
+        var index = _hints.FirstAtOrAfter(offset);
         if (index >= _hints.Count || _hints[index].Position != offset || offset == _emittedAt) return null;
         _emittedAt = offset;
-        var hint = _hints[index];
+        var hint = _hints[index].Value;
         var size = Math.Max(8, owner.FontSize - 1.5);
         var padding = new Thickness(3, 0, 3, 0);
         var text = new TextBlock { Text = hint.Text, FontFamily = owner.FontFamily, FontSize = size };
@@ -91,12 +86,6 @@ internal sealed class InlayHintGenerator(EditorSurface owner) : VisualLineElemen
         // Align the hint's text baseline with the line's baseline instead of its bottom edge.
         TextBlock.SetBaselineOffset(chip, padding.Top + size * owner.FontFamily.Baseline);
         return new HintElement(chip);
-    }
-    private int IndexAtOrAfter(int offset)
-    {
-        int low = 0, high = _hints.Count;
-        while (low < high) { var middle = (low + high) / 2; if (_hints[middle].Position < offset) low = middle + 1; else high = middle; }
-        return low;
     }
 }
 internal sealed class HintElement(UIElement element) : InlineObjectElement(0, element)

@@ -1,0 +1,103 @@
+<UserControl x:Class="WpfStudio.App.Features.ClipboardHistory.ClipboardHistoryOverlay"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:b="clr-namespace:WpfStudio.App.Behaviors">
+  <!-- Edit › Paste from history (Ctrl+Shift+V), in the command palette's place: the filter on top, the entries on the left,
+       the selected entry's text on the right in the code font. DataContext: ClipboardHistoryViewModel. -->
+  <Grid Background="{DynamicResource OverlayBrush}">
+    <Grid.InputBindings>
+      <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
+    </Grid.InputBindings>
+    <Border Style="{StaticResource OverlayCard}" Width="900" Height="520" MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}" VerticalAlignment="Top" Margin="24,72,24,24" Padding="0"
+            AutomationProperties.Name="Paste from clipboard history">
+      <DockPanel>
+        <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="16,6,12,6">
+          <DockPanel>
+            <c:Glyph DockPanel.Dock="Left" Kind="Copy" Width="18" Height="18" Margin="0,0,6,0" Foreground="{DynamicResource MutedBrush}" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" ToolTip="Close (Esc)" VerticalAlignment="Center" Focusable="False" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Clear history" c:Ui.Icon="Trash" Command="{Binding ClearCommand}" Margin="0,0,8,0" VerticalAlignment="Center" Focusable="False"
+                    ToolTip="Forget every entry. The history is kept in memory only and is gone when WpfStudio closes." />
+            <Border DockPanel.Dock="Right" Style="{StaticResource Badge}" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="The file the entry is pasted into">
+              <TextBlock Text="{Binding Target, StringFormat='into {0}'}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
+            </Border>
+            <TextBox x:Name="FilterBox" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" FontSize="15" BorderThickness="0" Background="Transparent" MinHeight="40" Padding="4,0"
+                     c:Ui.Placeholder="Paste from clipboard history: type to filter" b:Interaction.FocusCaretEnd="True" AutomationProperties.Name="Filter the clipboard history"
+                     PreviewKeyDown="OnFilterKeyDown">
+              <TextBox.InputBindings>
+                <KeyBinding Key="Enter" Command="{Binding PasteCommand}" />
+                <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
+                <KeyBinding Key="Down" Command="{Binding NextCommand}" />
+                <KeyBinding Key="Up" Command="{Binding PreviousCommand}" />
+              </TextBox.InputBindings>
+            </TextBox>
+          </DockPanel>
+        </Border>
+        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,8" Background="{DynamicResource WindowBrush}" CornerRadius="0,0,10,10">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <ItemsControl Style="{StaticResource KeyCaps}" ItemsSource="{Binding Source='Esc', Converter={StaticResource ToKeyCaps}}" />
+              <TextBlock Text="close" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="2,0,0,0" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <ItemsControl Style="{StaticResource KeyCaps}" ItemsSource="{Binding Source='↑+↓', Converter={StaticResource ToKeyCaps}}" />
+              <TextBlock Text="select" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="2,0,14,0" />
+              <ItemsControl Style="{StaticResource KeyCaps}" ItemsSource="{Binding Source='Enter', Converter={StaticResource ToKeyCaps}}" />
+              <TextBlock Text="paste" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="2,0,14,0" />
+              <ItemsControl Style="{StaticResource KeyCaps}" ItemsSource="{Binding Source='1–9', Converter={StaticResource ToKeyCaps}}" />
+              <TextBlock Text="paste that entry (before typing)" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="2,0,14,0" />
+              <ItemsControl Style="{StaticResource KeyCaps}" ItemsSource="{Binding Source='Del', Converter={StaticResource ToKeyCaps}}" />
+              <TextBlock Text="forget" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="2,0,0,0" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="400" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <ListBox x:Name="EntryList" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" b:Interaction.ActivateCommand="{Binding PasteCommand}" b:Interaction.FollowSelection="True"
+                   Padding="0,6" Focusable="False" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Clipboard history entries">
+            <ListBox.ItemContainerStyle>
+              <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                <Setter Property="Margin" Value="6,1" />
+                <Setter Property="Padding" Value="8,5" />
+                <Setter Property="AutomationProperties.Name" Value="{Binding FirstLine}" />
+                <Setter Property="AutomationProperties.HelpText" Value="{Binding Details}" />
+                <Style.Triggers>
+                  <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="{DynamicResource SelectionBrush}" /></Trigger>
+                </Style.Triggers>
+              </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid ToolTip="{Binding Details}">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                  <TextBlock Grid.RowSpan="2" Text="{Binding NumberLabel}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Top" Margin="0,2,0,0" />
+                  <TextBlock Grid.Column="1" Text="{Binding FirstLine}" FontFamily="Cascadia Code, Cascadia Mono, Consolas" FontSize="12" TextTrimming="CharacterEllipsis" />
+                  <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,2,0,0">
+                    <TextBlock Text="{Binding Size}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" />
+                    <TextBlock Text="{Binding Shape, StringFormat=' · {0}'}" Foreground="{DynamicResource AccentBrush}" FontSize="11" Visibility="{Binding HasShape, Converter={StaticResource BooleanToVisibility}}" />
+                    <TextBlock Text="{Binding Ago, StringFormat=' · {0}'}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" />
+                    <TextBlock Text="{Binding Source, StringFormat=' · {0}'}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" TextTrimming="CharacterEllipsis" Visibility="{Binding HasSource, Converter={StaticResource BooleanToVisibility}}" />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock Text="{Binding EmptyText}" Foreground="{DynamicResource SubtleBrush}" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24"
+                     Visibility="{Binding IsEmpty, Converter={StaticResource BooleanToVisibility}}" />
+          <Border Grid.Column="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
+            <TextBox Text="{Binding Preview, Mode=OneWay}" IsReadOnly="True" IsTabStop="False" Focusable="False" BorderThickness="0" Background="Transparent" Padding="12,10"
+                     FontFamily="Cascadia Code, Cascadia Mono, Consolas" FontSize="12" TextWrapping="NoWrap" AcceptsReturn="True"
+                     HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Text of the selected entry" />
+          </Border>
+        </Grid>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

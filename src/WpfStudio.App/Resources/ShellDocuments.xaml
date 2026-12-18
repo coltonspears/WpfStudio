@@ -56,6 +56,7 @@
                       Visibility="{Binding Split.CanSplit, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}"
                       AutomationProperties.Name="Split XAML and preview" ToolTip="Show the live preview beside the XAML in this tab (Shift+F7)" />
             <Button Style="{StaticResource ContextChip}" Content="{Binding ResxViewSwitchLabel}" ToolTip="{Binding ResxViewSwitchHint}" Command="{Binding SwitchResxViewCommand}" Visibility="{Binding IsResx, Converter={StaticResource BooleanToVisibility}}" AutomationProperties.Name="Switch between the table and the XML" />
+            <Button Style="{StaticResource ContextChip}" c:Ui.Icon="Eye" Content="{Binding MarkdownPreview.ChipLabel, FallbackValue=Preview}" ToolTip="{Binding MarkdownPreview.ChipHint, FallbackValue={x:Null}}" Command="{Binding MarkdownPreview.CycleCommand, FallbackValue={x:Null}}" Visibility="{Binding IsMarkdown, Converter={StaticResource BooleanToVisibility}}" AutomationProperties.Name="Switch between the text, the text with the preview, and the preview" />
           </StackPanel>
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <TextBlock Text="{Binding Location}" Foreground="{DynamicResource SubtleBrush}" FontSize="11.5" VerticalAlignment="Center" />
@@ -80,6 +81,7 @@
             <ContentControl Content="{Binding ResxTable}" Focusable="False" Visibility="{Binding ShowsResxTable, Converter={StaticResource BooleanToVisibility}}">
               <ContentControl.ContentTemplate><DataTemplate><resources:ResxTableView /></DataTemplate></ContentControl.ContentTemplate>
             </ContentControl>
+            <ContentControl Content="{Binding MarkdownPreview}" Focusable="False" IsTabStop="False" Visibility="{Binding MarkdownPreview.IsShown, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}"><ContentControl.ContentTemplate><DataTemplate><c:MarkdownPreviewView /></DataTemplate></ContentControl.ContentTemplate></ContentControl>
           </Grid>
         </DockPanel>
       </designer:XamlSplitHost>

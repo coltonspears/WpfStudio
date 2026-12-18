@@ -34,18 +34,34 @@ public sealed class PreviewClientTests
         Assert.True((await otherClient.RenderAsync(Request())).Success);
         using var process = Process.GetProcessById(client.ProcessId!.Value);
         using var otherProcess = Process.GetProcessById(otherClient.ProcessId!.Value);
-        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.RenderAsync(HangingRequest(), cancellation.Token));
-        await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
-        Assert.Null(client.ProcessId);
-        Assert.False(otherProcess.HasExited);
-        var restarted = await client.RenderAsync(Request(3));
-        Assert.True(restarted.Success);
-        Assert.NotEqual(process.Id, client.ProcessId);
-        var staleEdit = await client.SetPropertyAsync(new(original.Version, original.Nodes[0].Id, "Width", "300"));
-        Assert.False(staleEdit.Success);
-        Assert.Equal(3, staleEdit.Snapshot.Version);
-        Assert.True((await otherClient.RenderAsync(Request(2))).Success);
+        string directory = Directory.CreateTempSubdirectory("WpfStudio.Preview.CancelTest.").FullName;
+        try
+        {
+            string marker = Path.Combine(directory, "entered.txt");
+            using var cancellation = new CancellationTokenSource();
+            var hanging = client.RenderAsync(WithAssembly(Request(2)) with
+            {
+                Text = "<probe:SignaledHangingPreviewControl xmlns:probe='clr-namespace:WpfStudio.Preview.Tests;assembly=WpfStudio.Preview.Tests' MarkerPath='" +
+                    SecurityElement.Escape(marker) + "'/>"
+            }, cancellation.Token);
+            // Cancel only once the host is inside the control that never returns. A cancellation that arrives before the
+            // request is sent leaves the healthy host running, as it should, and then there is no process exit to wait
+            // for: a fixed delay before cancelling did that on a busy machine.
+            await WaitForFileAsync(marker);
+            cancellation.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => hanging);
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Null(client.ProcessId);
+            Assert.False(otherProcess.HasExited);
+            var restarted = await client.RenderAsync(Request(3));
+            Assert.True(restarted.Success);
+            Assert.NotEqual(process.Id, client.ProcessId);
+            var staleEdit = await client.SetPropertyAsync(new(original.Version, original.Nodes[0].Id, "Width", "300"));
+            Assert.False(staleEdit.Success);
+            Assert.Equal(3, staleEdit.Snapshot.Version);
+            Assert.True((await otherClient.RenderAsync(Request(2))).Success);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
     }
 
     [Fact]
@@ -70,12 +86,16 @@ public sealed class PreviewClientTests
     [Fact]
     public async Task TimeoutTerminatesHungConstructorAndAllowsRecovery()
     {
-        await using var client = new PreviewClient(HostPath, TimeSpan.FromSeconds(4));
+        await using var client = new PreviewClient(HostPath, TimeSpan.FromMinutes(1));
         Assert.True((await client.RenderAsync(WithAssembly(Request()))).Success);
         using var process = Process.GetProcessById(client.ProcessId!.Value);
+        // Only the request that hangs gets a short limit. Starting a preview process, before it and again after it, can take
+        // longer than that on a busy machine, and a limit that ends the start would fail the test for the wrong reason.
+        client.RequestTimeout = TimeSpan.FromSeconds(4);
         await Assert.ThrowsAsync<TimeoutException>(() => client.RenderAsync(HangingRequest()));
         await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Null(client.ProcessId);
+        client.RequestTimeout = TimeSpan.FromMinutes(1);
         Assert.True((await client.RenderAsync(Request(3))).Success);
     }
 

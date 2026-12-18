@@ -33,6 +33,8 @@ public static class CodeActionCatalog
     public static int FixProviderCount => Loaded.Value.Fixes.Length;
     public static void Warm() => _ = Loaded.Value;
     public static int RefactoringProviderCount => Loaded.Value.Refactorings.Length;
+    /// <summary>The IDE's own C# analyzers (IDExxxx rules), which a fix-all runs for the rule it fixes.</summary>
+    internal static ImmutableArray<DiagnosticAnalyzer> BuiltInAnalyzers => Loaded.Value.Analyzers;
 
     private static Providers Load()
     {
@@ -85,6 +87,8 @@ public static class CodeActionCatalog
         budget.CancelAfter(limit);
         var token = budget.Token;
         var results = new ConcurrentBag<CodeActionCandidate>();
+        // Each fix with the provider and diagnostic it came from, for its "Fix all in …" entries.
+        var fixes = new ConcurrentBag<(CodeActionCandidate Fix, CodeFixProvider Provider, Diagnostic Diagnostic)>();
         ImmutableArray<Diagnostic> diagnostics;
         try { diagnostics = await DiagnosticsAsync(document, span, providers, token).ConfigureAwait(false); }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { diagnostics = []; } // Budget spent; offer refactorings only.
@@ -96,7 +100,11 @@ public static class CodeActionCatalog
             try
             {
                 await item.provider.RegisterCodeFixesAsync(new CodeFixContext(document, item.diagnostic,
-                    (action, _) => results.Add(new(action.Title, "Fix", action, rank)), ct)).ConfigureAwait(false);
+                    (action, _) =>
+                    {
+                        CodeActionCandidate fix = new(action.Title, "Fix", action, rank);
+                        results.Add(fix); fixes.Add((fix, item.provider, item.diagnostic));
+                    }, ct)).ConfigureAwait(false);
             }
             catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested) { }
         })).ConfigureAwait(false);
@@ -117,7 +125,9 @@ public static class CodeActionCatalog
         })).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
 
-        return Flatten(results).Where(candidate => candidate.Action is not CodeActionWithOptions)
+        // Fix-all entries carry their fix's title and rank, so they sort directly after it.
+        var fixAll = fixes.SelectMany(entry => Flatten([entry.Fix]).SelectMany(leaf => CodeActionFixAll.For(leaf, entry.Provider, entry.Diagnostic, document)));
+        return Flatten(results).Concat(fixAll).Where(candidate => candidate.Action is not CodeActionWithOptions)
             .GroupBy(candidate => candidate.Title, StringComparer.Ordinal).Select(group => group.OrderBy(c => c.Rank).First())
             .OrderBy(candidate => candidate.Rank).ThenBy(candidate => candidate.Title, StringComparer.CurrentCultureIgnoreCase).Take(MaximumActions).ToArray();
     }

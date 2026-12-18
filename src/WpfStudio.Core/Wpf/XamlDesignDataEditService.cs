@@ -17,7 +17,7 @@ public sealed record XamlDesignDataRequest(string Path, string Text, long Versio
 /// view's root element, with the namespace declarations it needs and the design namespace marked ignorable so the
 /// declaration has no effect on a build. It changes no editor buffer.
 /// </summary>
-public static class XamlDesignDataEditService
+public static partial class XamlDesignDataEditService
 {
     private const string Design = "http://schemas.microsoft.com/expression/blend/2008";
     private const string Compatibility = "http://schemas.openxmlformats.org/markup-compatibility/2006";

@@ -3,7 +3,9 @@ using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.Contracts;
+using WpfStudio.Core.ChoiceInputs;
 using WpfStudio.Core.Documents;
+using WpfStudio.Core.Packages;
 
 namespace WpfStudio.App.Features.Packages;
 
@@ -31,6 +33,7 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
         _service = service; _dialogs = dialogs; _saveBeforeChange = saveBeforeChange; _workspaceChanged = workspaceChanged;
         _reviewChanges = reviewChanges; _desktop = desktop;
         InitializeSolutionTools();
+        Versions.CollectionChanged += VersionsChanged;
     }
 
     public ObservableCollection<WorkspaceProject> Projects { get; } = [];
@@ -54,11 +57,18 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(InstallCommand), nameof(RemoveCommand), nameof(LoadVersionsCommand))]
-    [NotifyPropertyChangedFor(nameof(InstallLabel), nameof(InstalledVersionLabel))]
+    [NotifyPropertyChangedFor(nameof(InstallLabel), nameof(InstalledVersionLabel), nameof(PackageIdProblem))]
     public partial string PackageId { get; set; } = "";
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(InstallCommand))]
+    [NotifyPropertyChangedFor(nameof(VersionProblem))]
     public partial string SelectedVersion { get; set; } = "";
+    /// <summary>Why <c>dotnet add package</c> would refuse the typed ID, said beside it while it is typed; null when it would not.</summary>
+    public string? PackageIdProblem => ChoiceInputPackages.IdProblem(PackageId);
+    /// <summary>Why the typed version cannot be installed from here (a range, a float, not a version); null when it can.</summary>
+    public string? VersionProblem => ChoiceInputPackages.VersionProblem(SelectedVersion);
+    /// <summary>A warning for an exact version the loaded list does not hold. It does not stop Install: another source may have it.</summary>
+    [ObservableProperty] public partial string? VersionNote { get; private set; }
     [ObservableProperty] public partial string Description { get; set; } = "Choose an installed package or search a feed. You can also enter an exact package ID and version.";
     [ObservableProperty] public partial string Authors { get; set; } = "";
     [ObservableProperty] public partial string DownloadLabel { get; set; } = "";
@@ -157,7 +167,21 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
 
     private bool CanRefresh() => !_disposed && !IsBusy && SelectedProject is not null && !IsSolutionScope;
     private bool CanSearch() => CanRefresh() && SelectedSource is not null;
-    private bool CanInstall() => CanRefresh() && !string.IsNullOrWhiteSpace(PackageId) && !string.IsNullOrWhiteSpace(SelectedVersion);
+    private bool CanInstall() => CanRefresh() && !string.IsNullOrWhiteSpace(PackageId) && !string.IsNullOrWhiteSpace(SelectedVersion) && PackageIdProblem is null && VersionProblem is null;
+
+    partial void OnSelectedVersionChanged(string value) => VersionNote = ChoiceInputPackages.UnlistedNote(value, Versions);
+
+    /// <summary>
+    /// The note depends on whether the list is empty and holds the version, so it is read again only when that can change: the
+    /// list cleared, its first version added, or the chosen version added. Lists of hundreds are filled one version at a time.
+    /// </summary>
+    private void VersionsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        var version = SelectedVersion.Trim();
+        if (e.Action != System.Collections.Specialized.NotifyCollectionChangedAction.Add || Versions.Count == 1
+            || e.NewItems?.OfType<string>().Any(added => PackageVersions.AreEqual(added, version)) == true)
+            VersionNote = ChoiceInputPackages.UnlistedNote(version, Versions);
+    }
     private bool CanRemove() => CanRefresh() && Installed.Any(x => !x.IsTransitive && x.Id.Equals(PackageId.Trim(), StringComparison.OrdinalIgnoreCase));
     private bool CanLoadVersions() => CanSearch() && !string.IsNullOrWhiteSpace(PackageId);
     private bool CanCancel() => IsBusy;

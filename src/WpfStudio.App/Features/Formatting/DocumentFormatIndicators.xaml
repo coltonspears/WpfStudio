@@ -1,0 +1,26 @@
+<UserControl x:Class="WpfStudio.App.Features.Formatting.DocumentFormatIndicators"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:fmt="clr-namespace:WpfStudio.App.Features.Formatting">
+  <!-- The status bar's encoding and line endings of the active document. DataContext is the shell.
+       Each opens a menu, built when it opens, that reopens or saves in another encoding or converts the line endings. -->
+  <UserControl.Resources>
+    <fmt:EncodingLabelConverter x:Key="EncodingLabel" />
+    <Style x:Key="IndicatorButton" TargetType="Button" BasedOn="{StaticResource ToolbarButton}">
+      <Setter Property="Height" Value="22" />
+      <Setter Property="Padding" Value="7,0" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="Foreground" Value="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=DockPanel}}" />
+    </Style>
+  </UserControl.Resources>
+  <StackPanel Orientation="Horizontal">
+    <Button x:Name="EncodingButton" Style="{StaticResource IndicatorButton}" Click="ShowEncodings"
+            Content="{Binding ActiveDocument.State.Encoding, Mode=OneWay, Converter={StaticResource EncodingLabel}}"
+            ToolTip="The file's encoding. Click to reopen it in another encoding, or to save it in one."
+            AutomationProperties.Name="Encoding" />
+    <Button x:Name="LineEndingButton" Style="{StaticResource IndicatorButton}" Click="ShowLineEndings"
+            Content="{Binding ActiveDocument.LineEndingLabel, Mode=OneWay}" ToolTip="{Binding ActiveDocument.LineEndingToolTip, Mode=OneWay}"
+            AutomationProperties.Name="Line endings" />
+  </StackPanel>
+</UserControl>

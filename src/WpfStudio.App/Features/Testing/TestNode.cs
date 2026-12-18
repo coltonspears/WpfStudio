@@ -7,15 +7,16 @@ using WpfStudio.Workspace.Testing;
 
 namespace WpfStudio.App.Features.Testing;
 
-public enum TestNodeKind { Project, Class, Method, Case }
+/// <summary>A <see cref="Group"/> row stands for a namespace, a trait, an outcome or a duration, when the list is grouped by one.</summary>
+public enum TestNodeKind { Project, Class, Method, Case, Group }
 
-/// <summary>A row of the Tests pane: a project, a class in it, a test, or one case of a test that ran with several.</summary>
+/// <summary>A row of the Tests pane: a project, a class in it, a test, one case of a test that ran with several, or a group of them.</summary>
 public sealed partial class TestNode : ObservableObject, ITreeRow
 {
     private IReadOnlyList<TestResult> _results = [];
 
     internal TestNode(TestNodeKind kind, TestNode? parent, string projectPath, TestName test, string name, string detail = "")
-    { Kind = kind; Parent = parent; ProjectPath = projectPath; Test = test; Name = name; Detail = detail; IsExpanded = kind == TestNodeKind.Project; }
+    { Kind = kind; Parent = parent; ProjectPath = projectPath; Test = test; Name = name; Detail = detail; IsExpanded = kind is TestNodeKind.Project or TestNodeKind.Group; }
 
     public TestNodeKind Kind { get; }
     public TestNode? Parent { get; }
@@ -25,9 +26,22 @@ public sealed partial class TestNode : ObservableObject, ITreeRow
     public string Name { get; }
     /// <summary>Muted text after the name: the namespace of a class.</summary>
     public string Detail { get; }
-    public string ToolTip => Kind switch { TestNodeKind.Project => ProjectPath, TestNodeKind.Class => Test.ClassName, _ => Test.FullName };
+    public string ToolTip => Kind switch { TestNodeKind.Project => ProjectPath, TestNodeKind.Class => Test.ClassName, TestNodeKind.Group => Name, _ => Test.FullName };
     /// <summary>Where the test is declared. Null when only a result tells of it, as for one a source generator wrote.</summary>
-    public TestMethodEntry? Entry { get; internal set; }
+    public TestMethodEntry? Entry
+    {
+        get;
+        internal set
+        {
+            if (field is not null && value is not null && (field.Traits ?? []).SequenceEqual(value.Traits ?? [])) { field = value; return; }
+            field = value;
+            OnPropertyChanged(nameof(TraitText));
+        }
+    }
+    /// <summary>The traits of a test, as "Category: Slow · Owner: Ann".</summary>
+    public string TraitText => Entry?.Traits is { Count: > 0 } traits ? string.Join(" · ", traits.Select(trait => trait.ToString()).Distinct()) : "";
+    /// <summary>The class of a test, shown beside it when the list is grouped so that the test is not under its class.</summary>
+    [ObservableProperty] public partial string Context { get; internal set; } = "";
 
     /// <summary>Every row below this one; <see cref="Children"/> are those the filter lets through.</summary>
     internal List<TestNode> All { get; } = [];

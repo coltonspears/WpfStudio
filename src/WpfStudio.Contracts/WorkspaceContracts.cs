@@ -94,7 +94,7 @@ public static class XamlRefactoringKinds
 public sealed record DocumentPositionRequest(string Path, int Position, long Version);
 public sealed record DocumentRequest(string Path, long Version);
 public sealed record WorkspaceDiagnostic(string Id, string Message, string Severity, string? Path, int Line, int Column, int Start, int Length,
-    string? ProjectPath = null, string? ProjectName = null);
+    string? ProjectPath = null, string? ProjectName = null, string? HelpLink = null);
 /// <summary>
 /// The compiler errors of every project an edit can have broken, whether or not the files they are in are open. <paramref name="Total"/>
 /// is how many there are when <paramref name="Errors"/> was cut short, and <paramref name="PendingProjects"/> how many projects are still to be checked.
@@ -167,18 +167,24 @@ public sealed record InlayHint(int Position, string Text, string Kind);
 /// <summary>
 /// Reference counts above a declaration. <paramref name="XamlReferences"/> counts verified XAML uses (bindings,
 /// event handlers); <paramref name="XamlName"/> names the generated member XAML uses, such as SaveCommand.
+/// <paramref name="StartLine"/> and <paramref name="EndLine"/> span the whole declaration, attributes included.
+/// <paramref name="Counted"/> is false when the time for counting ran out first, and the counts then say nothing.
 /// </summary>
-/// <summary><paramref name="StartLine"/> and <paramref name="EndLine"/> span the whole declaration, attributes included.</summary>
-public sealed record CodeLensEntry(int Line, int Position, string Name, int References, int XamlReferences, string? XamlName = null, int StartLine = 0, int EndLine = 0, TestLens? Test = null);
+public sealed record CodeLensEntry(int Line, int Position, string Name, int References, int XamlReferences, string? XamlName = null, int StartLine = 0, int EndLine = 0, TestLens? Test = null, bool Counted = true);
 /// <summary>Set for a test, and without <paramref name="Method"/> for a class with tests. The class is named as in <see cref="TestMethodEntry"/>.</summary>
 public sealed record TestLens(string ClassName, string? Method);
 /// <summary><paramref name="Counted"/> is how many declarations were searched for this answer; the rest kept counts no edit could have changed.</summary>
-public sealed record CodeLensResult(long Version, IReadOnlyList<CodeLensEntry> Entries, bool Complete, string? Status = null, int Counted = 0);
+public sealed record CodeLensResult(long Version, IReadOnlyList<CodeLensEntry> Entries, bool Complete, string? Status = null, int Counted = 0)
+{
+    /// <summary>Declarations after this many in a file get no lens.</summary>
+    public const int MaximumDeclarations = 300;
+}
 /// <summary>
 /// A test method of the loaded solution. <paramref name="ClassName"/> is written as test adapters write it, with nested types after a plus,
 /// and is the class the test runs as, which for an inherited test is not the one the place shows. The declaration begins with its attributes.
+/// <paramref name="Traits"/> are those of the method and of the class it runs as.
 /// </summary>
-public sealed record TestMethodEntry(string ProjectPath, string ClassName, string Method, string Path, int Line, int Column, int StartLine, int EndLine);
+public sealed record TestMethodEntry(string ProjectPath, string ClassName, string Method, string Path, int Line, int Column, int StartLine, int EndLine, IReadOnlyList<TestTrait>? Traits = null);
 public sealed record EditorDecorationsResult(long Version, IReadOnlyList<SemanticSpan> Spans, IReadOnlyList<InlayHint> Hints);
 /// <summary>
 /// <paramref name="ApiChanges"/> are the declarations other projects can use that the edit renames, removes or changes, by project:
@@ -199,6 +205,9 @@ public interface IWorkspaceRpc
     /// <summary>What <see cref="GetProjectErrorsAsync"/> answers has changed.</summary>
     event EventHandler? ProjectErrorsChanged;
     Task<WorkspaceSnapshot> LoadAsync(LoadWorkspaceRequest request, CancellationToken cancellationToken);
+    /// <summary>Which of a loaded project's references its code and XAML use, per compilation; compiles the project, so ask on demand only.</summary>
+    Task<ProjectDependencyUseResult> GetProjectDependencyUseAsync(ProjectDependencyUseRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new ProjectDependencyUseResult([], "This language worker cannot tell which references are used. Restart the workspace."));
     /// <summary>Loads with MSBuild while the current solution keeps serving requests. Fails without changing anything.</summary>
     Task<bool> PrepareRefreshAsync(LoadWorkspaceRequest request, CancellationToken cancellationToken);
     /// <summary>Replaces the current solution with the prepared one; open buffers must be replayed afterwards.</summary>
@@ -211,9 +220,18 @@ public interface IWorkspaceRpc
     /// <summary>Finds unused resources, names and aliases, and StaticResource uses that fail at run time, across the solution.</summary>
     Task<XamlCleanupResult> AnalyzeXamlCleanupAsync(XamlCleanupRequest request, CancellationToken cancellationToken)
         => Task.FromResult(new XamlCleanupResult(request.Generation, false, [], 0, 0, 0, Status: "This language worker does not support XAML cleanup analysis."));
+    /// <summary>Finds literal values the solution's XAML repeats, and those equal to a resource the places can already reach.</summary>
+    Task<XamlRepeatedValuesResult> FindXamlRepeatedValuesAsync(XamlRepeatedValuesRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new XamlRepeatedValuesResult(request.Generation, false, [], 0, 0, 0, Status: "This language worker cannot look for repeated XAML values. Restart the workspace."));
+    /// <summary>Computes the edit that turns chosen repeated values into resource references. It changes no file.</summary>
+    Task<XamlRefactoringResult> EditXamlRepeatedValuesAsync(XamlRepeatedValueEditRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new XamlRefactoringResult(null, "This language worker cannot change repeated XAML values. Restart the workspace."));
     Task<RefreshDiskDocumentsResult> RefreshDiskDocumentsAsync(RefreshDiskDocumentsRequest request, CancellationToken cancellationToken);
     Task<XamlCompletionResult> GetXamlCompletionsAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
     Task<IReadOnlyList<SourceLocation>> GetXamlDefinitionAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
+    /// <summary>The solution's dependency-injection registrations, what asks for each service, and missing, captive and circular dependencies.</summary>
+    Task<DiRegistrationReport> FindDiRegistrationsAsync(DiRegistrationRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new DiRegistrationReport(false, [], [], [], [], [], Status: "This language worker cannot list service registrations. Restart the language service."));
     Task<XamlHoverInfo?> GetXamlHoverAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
     Task<IReadOnlyList<XamlCodeAction>> GetXamlCodeActionsAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
     /// <summary>The XAML refactorings that apply at the caret or selection: extract to resource or style, wrap, convert and the like.</summary>
@@ -231,16 +249,28 @@ public interface IWorkspaceRpc
     Task<IReadOnlyList<SourceLocation>> GetDefinitionAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
     /// <summary>As <see cref="GetDefinitionAsync"/>, and says why when there is nowhere to go.</summary>
     Task<DefinitionResult> FindDefinitionAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
+    /// <summary>Go to definition for a symbol declared in an assembly: its type decompiled into a cached read-only file. Cancellable.</summary>
+    Task<DecompiledSourceResult> GetDecompiledSourceAsync(DecompiledSourceRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new DecompiledSourceResult([], "This language worker cannot decompile. Restart the language service."));
     /// <summary>The members of the type declared at the position that are declared in other files: other parts of it, and its source base types.</summary>
     Task<TypeMembersResult> GetTypeMembersAsync(DocumentPositionRequest request, CancellationToken cancellationToken)
         => Task.FromResult(new TypeMembersResult(request.Version, []));
     Task<IReadOnlyList<SourceLocation>> FindReferencesAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
+    /// <summary>The solution's outgoing HttpClient calls, Refit-style interfaces and ASP.NET Core endpoints, as requests the API client can send.</summary>
+    Task<HttpCallSearchResult> FindHttpCallsAsync(HttpCallSearchRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new HttpCallSearchResult([], false, "This language worker cannot search for HTTP calls. Restart WpfStudio."));
     /// <summary>Implementations of an interface or abstract member, overrides of a virtual member, or types derived from the type at the position.</summary>
     Task<IReadOnlyList<SourceLocation>> FindImplementationsAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
     /// <summary>The calls to a method, property, constructor, event or indexer, including calls through the interface members and base members it implements or overrides.</summary>
     Task<CallHierarchyResult> FindCallersAsync(CallHierarchyRequest request, CancellationToken cancellationToken);
     /// <summary>The methods, constructors, properties and events the body of a member calls.</summary>
     Task<CallHierarchyResult> FindCallsFromAsync(CallHierarchyRequest request, CancellationToken cancellationToken);
+    /// <summary>The base types, interfaces and derived types of the type at a position, or of the type the request's id names.</summary>
+    Task<TypeHierarchyResult> GetTypeHierarchyAsync(TypeHierarchyRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new TypeHierarchyResult("", null, [], Status: "This language worker cannot show type hierarchies. Restart the workspace."));
+    /// <summary>What the member or type at a position overrides, implements or derives from, nearest first.</summary>
+    Task<BaseTargetsResult> FindBasesAsync(TypeHierarchyRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new BaseTargetsResult("", [], "This language worker cannot go to base members. Restart the workspace."));
     Task<IReadOnlyList<SymbolSearchResult>> SearchSymbolsAsync(SymbolSearchRequest request, CancellationToken cancellationToken);
     Task<SymbolReferenceResult> FindSymbolReferencesAsync(SymbolReferenceRequest request, CancellationToken cancellationToken);
     Task<WorkspaceEditResult> FormatDocumentAsync(DocumentRequest request, CancellationToken cancellationToken);
@@ -252,23 +282,46 @@ public interface IWorkspaceRpc
     Task<WorkspaceEditResult> CleanupScopeAsync(CodeCleanupScopeRequest request, CancellationToken cancellationToken)
         => Task.FromResult(new WorkspaceEditResult([], ["This language worker does not support code cleanup. Restart WpfStudio."]));
     Task<WorkspaceEditResult> RenameAsync(RenameRequest request, CancellationToken cancellationToken);
+    /// <summary>The parameters of the member at the position, and how far a change to them reaches.</summary>
+    Task<ChangeSignatureInfo> GetChangeSignatureAsync(ChangeSignatureRequest request, CancellationToken cancellationToken)
+        => Task.FromException<ChangeSignatureInfo>(new NotSupportedException("This language worker cannot change signatures. Restart WpfStudio."));
+    /// <summary>Computes, but does not apply, the solution-wide edit that gives the member a new parameter list.</summary>
+    Task<WorkspaceEditResult> ChangeSignatureAsync(ChangeSignatureApplyRequest request, CancellationToken cancellationToken)
+        => Task.FromException<WorkspaceEditResult>(new NotSupportedException("This language worker cannot change signatures. Restart WpfStudio."));
+    /// <summary>Computes, but does not apply, a <see cref="BodyRefactoringKinds"/> refactoring.</summary>
+    Task<WorkspaceEditResult> RefactorMemberAsync(BodyRefactoringRequest request, CancellationToken cancellationToken)
+        => Task.FromException<WorkspaceEditResult>(new NotSupportedException("This language worker cannot do this refactoring. Restart WpfStudio."));
     Task<WorkspaceEditResult> RefactorAsync(RefactorRequest request, CancellationToken cancellationToken);
+    /// <summary>Generate constructor, Equals and GetHashCode or overrides, extract interface and pull members up, where they apply at a position, with their choices.</summary>
+    Task<MemberRefactoringsResult> GetMemberRefactoringsAsync(MemberRefactoringsRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new MemberRefactoringsResult(request.Version, []));
+    /// <summary>Computes, but does not apply, the edits of a member refactoring with the chosen members and options.</summary>
+    Task<WorkspaceEditResult> ApplyMemberRefactoringAsync(ApplyMemberRefactoringRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new WorkspaceEditResult([], ["This language worker does not support member refactorings. Restart WpfStudio."]));
     /// <summary>Semantic colouring and inline parameter-name and type hints for a synchronized C# document.</summary>
     Task<EditorDecorationsResult> GetEditorDecorationsAsync(DocumentRequest request, CancellationToken cancellationToken);
     /// <summary>The pieces of syntax around a selection, smallest first; what "extend selection" grows to.</summary>
     Task<IReadOnlyList<SourceRange>> GetSelectionRangesAsync(SyntaxRequest request, CancellationToken cancellationToken);
     /// <summary>The types and members a C# text declares, in order.</summary>
     Task<IReadOnlyList<OutlineEntry>> GetOutlineAsync(SyntaxRequest request, CancellationToken cancellationToken);
+    /// <summary>Code metrics of one project's C# code, per type and member, generated code left out. Only ever asked for by the user.</summary>
+    Task<CodeMetricsResult> GetCodeMetricsAsync(CodeMetricsRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new CodeMetricsResult(request.Generation, false, request.ProjectPath, "", [], [], Status: "This language worker cannot calculate code metrics. Restart WpfStudio."));
     /// <summary>C# and XAML reference counts for the declarations in a synchronized C# document.</summary>
     Task<CodeLensResult> GetCodeLensAsync(DocumentRequest request, CancellationToken cancellationToken);
     /// <summary>Errors in the projects edits have reached, including in files that are not open.</summary>
     Task<ProjectErrorsResult> GetProjectErrorsAsync(CancellationToken cancellationToken);
     /// <summary>The solution's tests, found by their attributes without building anything.</summary>
     Task<IReadOnlyList<TestMethodEntry>> GetTestsAsync(CancellationToken cancellationToken);
+    /// <summary>The tests that changes to these files can affect: those declared in them, and those of dependent test projects that use what they declare.</summary>
+    Task<AffectedTestsResult> GetAffectedTestsAsync(AffectedTestsRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new AffectedTestsResult([], 0, [], Status: "This language worker cannot work out affected tests. Restart the workspace."));
     /// <summary>Roslyn's C# code fixes for diagnostics at the span and refactorings available there.</summary>
     Task<CodeActionsResult> GetCodeActionsAsync(CodeActionsRequest request, CancellationToken cancellationToken);
     /// <summary>Computes, but does not apply, the edits of an action returned by <see cref="GetCodeActionsAsync"/>.</summary>
     Task<WorkspaceEditResult> ApplyCodeActionAsync(ApplyCodeActionRequest request, CancellationToken cancellationToken);
+    /// <summary>Computes, but does not apply, the edits that suppress one C# problem in source or in the project's suppression file.</summary>
+    Task<WorkspaceEditResult> SuppressDiagnosticAsync(SuppressDiagnosticRequest request, CancellationToken cancellationToken);
 }
 
 public enum BuildOperation { Restore, Build, Rebuild, Clean, Run, Test }

@@ -60,6 +60,8 @@ internal interface IDocumentSessionHost
     /// <summary>What the test a lens is above did when it last ran.</summary>
     TestOutcome OutcomeOfTest(CodeLensEntry entry);
     Task RunTestOfLensAsync(CodeLensEntry entry, bool debug);
+    /// <summary>Whether the open projects hold the file, or may: which files they hold is only known once they have loaded.</summary>
+    bool IsInWorkspace(string path);
     void RefreshEditorDiagnostics();
     void RefreshRelated(EditorViewModel editor);
     /// <summary>An editor joined the tabs: its navigation bar, pin and places are wired to the shell.</summary>
@@ -70,6 +72,8 @@ internal interface IDocumentSessionHost
     Task RefreshWpfAsync();
     /// <summary>Formats and tidies a document before an explicit save; returns a note for the status bar, or an empty string.</summary>
     Task<string> PrepareSaveAsync(EditorViewModel document);
+    /// <summary>Shows a binary file in quick look instead of the editor; false when it cannot be shown.</summary>
+    Task<bool> QuickLookAsync(string path);
 }
 
 /// <summary>
@@ -82,8 +86,8 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
 
     public async Task OpenDocumentAsync(string path)
     {
-        if (Path.GetExtension(path).ToLowerInvariant() is ".dll" or ".exe" or ".pdb" or ".png" or ".jpg" or ".jpeg" or ".ico" or ".ttf" or ".otf" or ".zip")
-        { host.Status = "Manage binary assets through WPF Explorer; this file is not editable source text"; return; }
+        if (Path.GetExtension(path).ToLowerInvariant() is ".dll" or ".exe" or ".pdb" or ".png" or ".jpg" or ".jpeg" or ".ico" or ".ttf" or ".otf" or ".zip" or ".gif" or ".bmp" or ".tif" or ".tiff")
+        { if (!await host.QuickLookAsync(path)) host.Status = "Manage binary assets through WPF Explorer; this file is not editable source text"; return; }
         var doc = host.Store.Find(path) ?? await host.Store.OpenAsync(path);
         AddDocument(doc);
     }
@@ -106,7 +110,8 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
             ShowInlayHints = host.ShowInlayHints,
             ShowInlineBlame = host.ShowInlineBlame,
             ShowCodeLens = host.ShowCodeLens,
-            ShowQuickInfo = host.ShowQuickInfo
+            ShowQuickInfo = host.ShowQuickInfo,
+            IsInWorkspace = () => host.IsInWorkspace(state.Path)
         };
         state.ContentChanged += OnDocumentContentChanged;
         vm.CodeLensRequested += (entry, position) => _ = host.GuardAsync(async () =>

@@ -1,13 +1,14 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.FindSymbols;
+using Microsoft.CodeAnalysis.Text;
 using WpfStudio.Contracts;
 
 namespace WpfStudio.Workspace;
 
 public sealed partial class WorkspaceEngine
 {
-    private const int CodeLensDeclarations = 300;
+    private const int CodeLensDeclarations = CodeLensResult.MaximumDeclarations;
     private static readonly TimeSpan CodeLensBudget = TimeSpan.FromSeconds(12);
     // Counts are asked for after every pause in typing, and the watcher and its periodic check already report what changes on disk.
     private static readonly TimeSpan DiskVerificationHolds = TimeSpan.FromSeconds(15);
@@ -120,8 +121,8 @@ public sealed partial class WorkspaceEngine
         var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
         var model = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
         if (root is null || model is null) return null;
-        return root.DescendantNodes(node => node is not (BlockSyntax or ArrowExpressionClauseSyntax or AccessorListSyntax))
-            .Select(node => Declared(model, node, cancellationToken)).Where(found => found is not null).Select(found => found!.Value)
+        return LensDeclarations(root)
+            .Select(found => (Symbol: model.GetDeclaredSymbol(found.Declaration, cancellationToken)!, found.Identifier)).Where(found => found.Symbol is not null)
             .Take(CodeLensDeclarations + 1).ToArray();
     }
 
@@ -132,12 +133,12 @@ public sealed partial class WorkspaceEngine
         bool hasTests = TestMethods.HasFramework(document.Project);
         foreach (var (symbol, identifier) in declarations.Take(CodeLensDeclarations))
         {
-            if (!counts.TryGetValue(CountKey(symbol), out var count)) continue;
+            // One that was not counted in time is sent all the same: the editor already left room for its row.
+            bool counted = counts.TryGetValue(CountKey(symbol), out var count);
             // The editor shows the lens above the declaration's first line and Git history for all of its lines.
-            var declaration = identifier.Parent?.AncestorsAndSelf().FirstOrDefault(node => node is MemberDeclarationSyntax) ?? identifier.Parent;
-            var span = declaration?.Span ?? identifier.Span;
+            var span = DeclarationSpan(identifier);
             entries.Add(new(text.Lines.GetLinePosition(identifier.SpanStart).Line + 1, identifier.SpanStart, symbol.Name, count.References, count.XamlReferences, count.XamlName,
-                text.Lines.GetLinePosition(span.Start).Line + 1, text.Lines.GetLinePosition(span.End).Line + 1, hasTests ? TestMethods.LensOf(symbol) : null));
+                text.Lines.GetLinePosition(span.Start).Line + 1, text.Lines.GetLinePosition(span.End).Line + 1, hasTests ? TestMethods.LensOf(symbol) : null, counted));
         }
         return entries;
     }
@@ -161,22 +162,30 @@ public sealed partial class WorkspaceEngine
         || symbol is INamedTypeSymbol && symbol.Name.EndsWith("Attribute", StringComparison.Ordinal) && changedNames.Contains(symbol.Name[..^"Attribute".Length])
         || symbol is IMethodSymbol { MethodKind: MethodKind.Constructor, ContainingType: { } type } && changedNames.Contains(type.Name);
 
+    /// <summary>
+    /// The declarations that get lenses, from syntax alone. The editor leaves room for their rows before the first answer arrives,
+    /// and finds them with <c>CSharpDeclarations.Find</c> in WpfStudio.Core, so a change here needs the same one there.
+    /// </summary>
+    internal static IEnumerable<(SyntaxNode Declaration, SyntaxToken Identifier)> LensDeclarations(SyntaxNode root) =>
+        root.DescendantNodes(node => node is not (BlockSyntax or ArrowExpressionClauseSyntax or AccessorListSyntax)).Select(Declared).OfType<(SyntaxNode, SyntaxToken)>();
+
+    /// <summary>The whole declaration a lens is for, attributes included.</summary>
+    internal static TextSpan DeclarationSpan(SyntaxToken identifier) =>
+        identifier.Parent?.AncestorsAndSelf().FirstOrDefault(node => node is MemberDeclarationSyntax)?.Span ?? identifier.Parent?.Span ?? identifier.Span;
+
     // Types and members get lenses. Fields only when the Toolkit turns them into properties XAML binds to.
-    private static (ISymbol Symbol, SyntaxToken Identifier)? Declared(SemanticModel model, SyntaxNode node, CancellationToken token)
+    private static (SyntaxNode Declaration, SyntaxToken Identifier)? Declared(SyntaxNode node) => node switch
     {
-        (SyntaxNode Declaration, SyntaxToken Identifier)? target = node switch
-        {
-            BaseTypeDeclarationSyntax type => (type, type.Identifier),
-            DelegateDeclarationSyntax @delegate => (@delegate, @delegate.Identifier),
-            MethodDeclarationSyntax method => (method, method.Identifier),
-            ConstructorDeclarationSyntax constructor => (constructor, constructor.Identifier),
-            PropertyDeclarationSyntax property => (property, property.Identifier),
-            EventDeclarationSyntax @event => (@event, @event.Identifier),
-            FieldDeclarationSyntax { Declaration.Variables: [var variable] } field when HasAttribute(field.AttributeLists, "ObservableProperty") => (variable, variable.Identifier),
-            _ => null
-        };
-        return target is { } found && model.GetDeclaredSymbol(found.Declaration, token) is { } symbol ? (symbol, found.Identifier) : null;
-    }
+        ExtensionBlockDeclarationSyntax => null, // It has no name to refer to.
+        BaseTypeDeclarationSyntax type => (type, type.Identifier),
+        DelegateDeclarationSyntax @delegate => (@delegate, @delegate.Identifier),
+        MethodDeclarationSyntax method => (method, method.Identifier),
+        ConstructorDeclarationSyntax constructor => (constructor, constructor.Identifier),
+        PropertyDeclarationSyntax property => (property, property.Identifier),
+        EventDeclarationSyntax @event => (@event, @event.Identifier),
+        FieldDeclarationSyntax { Declaration.Variables: [var variable] } field when HasAttribute(field.AttributeLists, "ObservableProperty") => (variable, variable.Identifier),
+        _ => null
+    };
 
     private static bool HasAttribute(SyntaxList<AttributeListSyntax> lists, string name) => lists.SelectMany(list => list.Attributes)
         .Any(attribute => attribute.Name.ToString().Split('.')[^1] is var simple && (simple == name || simple == name + "Attribute"));

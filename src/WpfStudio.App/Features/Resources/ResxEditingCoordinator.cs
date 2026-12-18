@@ -258,7 +258,7 @@ public sealed class ResxEditingCoordinator : IResxTableHost
         else _host.ReportStatus($"{info.DesignerName} changed on disk while it was generated; save {neutral.Name} again to update it.");
     }
 
-    private static string? ReadLinkedText(string directory, string relative)
+    internal static string? ReadLinkedText(string directory, string relative)
     {
         try
         {
@@ -369,7 +369,7 @@ public sealed class ResxEditingCoordinator : IResxTableHost
     }
 
     /// <summary>The .resx files with a class in the source's project and the projects it references.</summary>
-    private async Task<(IReadOnlyList<ResxMoveTarget> Targets, string SourceAssembly)> FindTargetsAsync(string sourcePath, bool xaml, CancellationToken token)
+    internal async Task<(IReadOnlyList<ResxMoveTarget> Targets, string SourceAssembly)> FindTargetsAsync(string sourcePath, bool xaml, CancellationToken token)
     {
         var projects = _host.LoadedProjects;
         var owner = projects.FirstOrDefault(project => project.Files.Any(file => file.Path.Equals(sourcePath, StringComparison.OrdinalIgnoreCase)));

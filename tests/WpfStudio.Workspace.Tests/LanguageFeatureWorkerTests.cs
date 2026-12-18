@@ -515,6 +515,37 @@ public sealed class LanguageFeatureWorkerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TypeHierarchyAndGoToBaseCrossTheWorker()
+    {
+        await using var engine = new WorkspaceClient();
+        await engine.LoadAsync(new LoadWorkspaceRequest(Project));
+        var text = await File.ReadAllTextAsync(Source);
+        await engine.UpdateDocumentAsync(new(Source, text, 1, Analyze: false));
+
+        var hierarchy = await engine.GetTypeHierarchyAsync(new(Source, text.IndexOf("class OrderStore", StringComparison.Ordinal) + 8, 1));
+        Assert.Equal("OrderStore", hierarchy.Type);
+        Assert.Equal(["IOrderStore", "object", "OrderStore"], hierarchy.Nodes.Select(node => node.Name).ToArray());
+        Assert.Equal([TypeHierarchyRelation.Interface, TypeHierarchyRelation.Base, TypeHierarchyRelation.Self], hierarchy.Nodes.Select(node => node.Relation).ToArray());
+        Assert.Equal(["Save"], hierarchy.Nodes[0].Members);
+        Assert.Equal(2, hierarchy.Nodes[0].Location!.Line);
+        Assert.Null(hierarchy.Nodes[1].Location);
+        Assert.False(string.IsNullOrEmpty(hierarchy.Nodes[1].Assembly));
+        Assert.Equal(1, hierarchy.Nodes[2].Parent);
+
+        var contract = await engine.GetTypeHierarchyAsync(new(Source, 0, 0, TypeId: hierarchy.Nodes[0].TypeId));
+        Assert.Equal(["IOrderStore", "OrderStore"], contract.Nodes.Select(node => node.Name).ToArray());
+
+        var bases = await engine.FindBasesAsync(new(Source, text.IndexOf("public void Save", StringComparison.Ordinal) + 13, 1));
+        Assert.Equal("OrderStore.Save", bases.Symbol);
+        var target = Assert.Single(bases.Targets);
+        Assert.Equal(("IOrderStore.Save", 2), (target.Name, target.Location!.Line));
+
+        var none = await engine.FindBasesAsync(new(Source, text.IndexOf("void Save()", StringComparison.Ordinal) + 6, 1));
+        Assert.Empty(none.Targets);
+        Assert.NotNull(none.Status);
+    }
+
+    [Fact]
     public async Task DecorationsDescribeTheSynchronizedVersion()
     {
         await using var engine = new WorkspaceClient();

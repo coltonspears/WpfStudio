@@ -1,0 +1,125 @@
+<UserControl x:Class="WpfStudio.App.Features.Dependencies.ProjectDependenciesOverlay"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:WpfStudio.App.Features.Dependencies"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls">
+  <!-- Tools > Project dependencies. The DataContext is a ProjectDependenciesViewModel. -->
+  <Grid Background="{DynamicResource OverlayBrush}">
+    <Grid.InputBindings>
+      <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
+    </Grid.InputBindings>
+    <Border Style="{StaticResource OverlayCard}" Width="1040" Height="660" Margin="16" Padding="24,20" AutomationProperties.Name="Project dependencies">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+          <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" ToolTip="Close (Esc)" AutomationProperties.Name="Close" />
+          <c:Glyph DockPanel.Dock="Left" Kind="Nodes" Width="18" Height="18" Margin="0,0,10,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="Project dependencies" FontSize="20" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal" VerticalAlignment="Center" />
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Caption}" FontSize="12" Margin="0,0,0,12"
+                   Text="What each project references and what those bring in, from its last restore, and which of its own references nothing appears to use, from the language service. Use by reflection or by name at run time is not visible." />
+
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+          <ComboBox DockPanel.Dock="Left" Width="240" ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}" DisplayMemberPath="Name" AutomationProperties.Name="Project" />
+          <Button DockPanel.Dock="Right" Content="Stop" c:Ui.Icon="Stop" Command="{Binding StopCommand}" Margin="8,0,0,0" ToolTip="Stop checking; what was checked stays"
+                  Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibility}}" />
+          <Button DockPanel.Dock="Right" Content="Refresh" c:Ui.Icon="Refresh" Command="{Binding RefreshCommand}" Margin="8,0,0,0" ToolTip="Read the restore files again and check every reference again" />
+          <TextBox Margin="8,0,0,0" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=250}" c:Ui.Placeholder="Filter by package or project"
+                   ToolTip="Show only references that are, or bring in, a package or project whose name contains this" AutomationProperties.Name="Filter by package or project" />
+        </DockPanel>
+
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+          <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock Text="{Binding Status}" Style="{StaticResource Caption}" Margin="0,2,0,0" Visibility="{Binding Status, Converter={StaticResource Presence}}" AutomationProperties.LiveSetting="Polite" />
+          <ProgressBar Height="4" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}" Margin="0,6,0,0" AutomationProperties.Name="Progress"
+                       Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibility}}">
+            <ProgressBar.Template>
+              <ControlTemplate TargetType="ProgressBar">
+                <Border Background="{DynamicResource BorderBrush}" CornerRadius="2">
+                  <Grid x:Name="PART_Track">
+                    <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{DynamicResource AccentBrush}" CornerRadius="2" />
+                  </Grid>
+                </Border>
+              </ControlTemplate>
+            </ProgressBar.Template>
+          </ProgressBar>
+        </StackPanel>
+
+        <Border Style="{StaticResource Card}" Padding="0">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="3*" MinWidth="240" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="2*" MinWidth="220" /></Grid.ColumnDefinitions>
+
+            <TreeView ItemsSource="{Binding Roots}" BorderThickness="0" Background="Transparent" Padding="4"
+                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Projects and their references">
+              <TreeView.ItemContainerStyle>
+                <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                  <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay, FallbackValue=False}" />
+                  <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay, FallbackValue=False}" />
+                  <Setter Property="AutomationProperties.Name" Value="{Binding Name, FallbackValue=''}" />
+                </Style>
+              </TreeView.ItemContainerStyle>
+              <TreeView.Resources>
+                <HierarchicalDataTemplate DataType="{x:Type local:DependencyTreeNode}" ItemsSource="{Binding Children}">
+                  <StackPanel Orientation="Horizontal" Margin="0,1" ToolTip="{Binding Reason}">
+                    <c:Glyph Kind="{Binding Icon}" Width="14" Height="14" Margin="0,0,6,0" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="Label" Text="{Binding Name}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" Margin="7,0,0,0" VerticalAlignment="Center" Visibility="{Binding Detail, Converter={StaticResource Presence}}" />
+                    <c:Glyph Kind="Warning" Width="12" Height="12" Margin="7,0,0,0" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" Visibility="{Binding HasWarning, Converter={StaticResource BooleanToVisibility}}" />
+                    <Border x:Name="BadgeBox" Style="{StaticResource Badge}" Margin="8,0,0,0" Visibility="{Binding Badge, Converter={StaticResource Presence}}">
+                      <TextBlock x:Name="BadgeText" Text="{Binding Badge}" FontSize="10.5" Foreground="{DynamicResource MutedBrush}" />
+                    </Border>
+                    <TextBlock Text="checking…" Foreground="{DynamicResource SubtleBrush}" FontSize="11" FontStyle="Italic" Margin="8,0,0,0" VerticalAlignment="Center"
+                               Visibility="{Binding IsChecking, Converter={StaticResource BooleanToVisibility}}" />
+                  </StackPanel>
+                  <HierarchicalDataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding Kind}" Value="{x:Static local:DependencyNodeKind.Project}">
+                      <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Kind}" Value="{x:Static local:DependencyNodeKind.Transitive}">
+                      <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsUnused}" Value="True">
+                      <Setter TargetName="BadgeBox" Property="Background" Value="{DynamicResource WarningSoftBrush}" />
+                      <Setter TargetName="BadgeText" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                    </DataTrigger>
+                  </HierarchicalDataTemplate.Triggers>
+                </HierarchicalDataTemplate>
+              </TreeView.Resources>
+            </TreeView>
+
+            <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch" ResizeBehavior="PreviousAndNext" Background="Transparent" />
+
+            <Border Grid.Column="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
+              <Grid>
+                <TextBlock Text="Select a reference or a package to see why it is here" Foreground="{DynamicResource SubtleBrush}" TextWrapping="Wrap" TextAlignment="Center"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16" Visibility="{Binding SelectedNode, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+                <DockPanel Margin="14,10,10,10" Visibility="{Binding SelectedNode, Converter={StaticResource Presence}}">
+                  <StackPanel DockPanel.Dock="Top">
+                    <TextBlock Text="{Binding SelectedNode.Name}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding SelectedNode.Detail}" Style="{StaticResource Caption}" Margin="0,2,0,0" Visibility="{Binding SelectedNode.Detail, Converter={StaticResource Presence}}" />
+                    <Border Style="{StaticResource Badge}" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="{Binding SelectedNode.Badge, Converter={StaticResource Presence}}">
+                      <TextBlock Text="{Binding SelectedNode.Badge}" FontSize="11" />
+                    </Border>
+                    <TextBlock Text="{Binding SelectedNode.Reason}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding SelectedNode.Reason, Converter={StaticResource Presence}}" />
+                    <Button Content="Remove reference…" c:Ui.Icon="Trash" Command="{Binding RemoveCommand}" HorizontalAlignment="Left" Margin="0,12,0,0"
+                            ToolTip="Shows the change to the project file for review; once it is applied, the project is restored"
+                            Visibility="{Binding SelectedNode.Entry, Converter={StaticResource Presence}}" />
+                    <TextBlock Text="{Binding WhyTitle}" Style="{StaticResource SectionLabel}" Margin="0,16,0,6" Visibility="{Binding WhyTitle, Converter={StaticResource Presence}}" />
+                    <TextBlock Text="{Binding WhyNote}" Style="{StaticResource Caption}" Margin="0,0,0,6" Visibility="{Binding WhyNote, Converter={StaticResource Presence}}" />
+                  </StackPanel>
+                  <ListBox ItemsSource="{Binding WhyPaths}" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                           AutomationProperties.Name="Why it is here" Visibility="{Binding WhyPaths.Count, Converter={StaticResource Presence}}">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" Margin="0,2" />
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </DockPanel>
+              </Grid>
+            </Border>
+          </Grid>
+        </Border>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>
