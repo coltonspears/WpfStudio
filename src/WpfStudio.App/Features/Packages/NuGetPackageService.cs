@@ -129,7 +129,8 @@ public sealed partial class NuGetPackageService : INuGetPackageService, IDisposa
 
     /// <summary>The enabled sources of <c>dotnet nuget list source</c>, Detailed (with their names) or Short.</summary>
     public static IReadOnlyList<PackageSource> ParseSources(string output) =>
-        [.. PackageFeedList.Parse(output).Where(source => source.Enabled).Select(source => new PackageSource(source.Name, source.Address))];
+        [.. PackageFeedList.Parse(output).Where(source => source.Enabled).DistinctBy(source => source.Address, StringComparer.OrdinalIgnoreCase)
+            .Select(source => new PackageSource(source.Name, source.Address))];
 
     public static IReadOnlyList<InstalledPackage> ParseInstalledPackages(string output)
     {

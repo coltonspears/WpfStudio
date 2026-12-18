@@ -58,7 +58,8 @@ public partial class PackagesViewModel
     private void FillSources(IEnumerable<PackageSource> sources, string? previousAddress)
     {
         var remembered = _workspacePath is { } workspace ? _settings.SourceByWorkspace?.GetValueOrDefault(workspace) : null;
-        var list = sources.Where(source => !ReferenceEquals(source, AllSources)).ToArray();
+        // One feed under two names is searched once, also by All sources.
+        var list = sources.Where(source => !ReferenceEquals(source, AllSources)).DistinctBy(source => source.Address, StringComparer.OrdinalIgnoreCase).ToArray();
         _applyingInventory = true;
         try
         {

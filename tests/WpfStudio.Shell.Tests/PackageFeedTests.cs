@@ -92,6 +92,17 @@ public sealed class PackageFeedTests : IDisposable
     }
 
     [Fact]
+    public async Task AllSourcesSearchesOneFeedOnceEvenUnderTwoNames()
+    {
+        var service = new FakeFeedService { SourceList = [Public, Company, new("company-mirror", Company.Address.ToUpperInvariant())] };
+        using var vm = Create(service);
+        await vm.ActivateAsync();
+        Assert.Equal([PackagesViewModel.AllSources, Public, Company], vm.Sources);
+        await vm.SearchCommand.ExecuteAsync(null);
+        Assert.Equal(["company", "nuget.org"], service.Searched.Select(call => call.Source.Name).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public async Task ASourceWithoutAnswersIsListedWithItsSentence()
     {
         var service = new FakeFeedService
@@ -708,6 +719,22 @@ public sealed class PackageFeedTests : IDisposable
         Assert.Equal(["nuget", "list", "source", "--format", "Detailed"], Assert.Single(runner.Calls, call => call.Args[0] == "nuget").Args);
         // The dropdown shows the real names now.
         Assert.Equal([new PackageSource("company", "https://pkgs.example.test/v3/index.json")], NuGetPackageService.ParseSources(runner.List));
+    }
+
+    private const string OneFeedTwoNames = "Registered Sources:\n  1.  mirror [Disabled]\n      https://pkgs.example.test/v3/index.json\n  2.  company [Enabled]\n      HTTPS://pkgs.example.test/v3/index.json\n  3.  copy [Enabled]\n      https://pkgs.example.test/v3/index.json\n";
+
+    [Fact]
+    public void BrowseKeepsTheEnabledFeedWhenADisabledNameSharesItsAddress() =>
+        // Disabled entries go first, then repeated addresses: one feed, searched once, under its first enabled name.
+        Assert.Equal([new PackageSource("company", "HTTPS://pkgs.example.test/v3/index.json")], NuGetPackageService.ParseSources(OneFeedTwoNames));
+
+    [Fact]
+    public async Task TheSourcesTabListsEveryNameOfOneFeedSoEachCanBeManaged()
+    {
+        var runner = new EchoRunner { List = OneFeedTwoNames };
+        using var service = new NuGetPackageService(new HttpClient(new StatusStub(_ => (HttpStatusCode.OK, "{}"))), runner);
+        var list = await service.ListFeedSourcesAsync(Path.GetDirectoryName(_project)!, _root, default);
+        Assert.Equal([("mirror", false), ("company", true), ("copy", true)], list.Sources.Select(source => (source.Name, source.Enabled)));
     }
 
     [Fact]

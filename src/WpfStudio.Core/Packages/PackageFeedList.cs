@@ -34,7 +34,9 @@ public static partial class PackageFeedList
                     !brief.Groups["flags"].Value.Contains('D', StringComparison.Ordinal)));
             }
         }
-        return [.. sources.DistinctBy(source => source.Address, StringComparer.OrdinalIgnoreCase)];
+        // Every named source is kept, even two that share an address (layered nuget.config files can define one feed under two names,
+        // one of them disabled): the Sources tab must show both. Browse drops repeated addresses itself, after keeping the enabled ones.
+        return [.. sources.Distinct()];
     }
 
     /// <summary>The sources with the config file each comes from, as the config chain says.</summary>

@@ -59,8 +59,16 @@ public sealed class PackageFeedSourceTests
     public void NoSourcesReadsAsAnEmptyList(string output) => Assert.Empty(PackageFeedList.Parse(output));
 
     [Fact]
-    public void TheSameAddressTwiceIsListedOnce() =>
-        Assert.Single(PackageFeedList.Parse("  1.  a [Enabled]\n      https://x.example.test/v3/index.json\n  2.  b [Enabled]\n      HTTPS://X.example.test/v3/index.json\n"));
+    public void TwoNamesForOneAddressAreBothListedWithTheirOwnState()
+    {
+        // Layered nuget.config files can define one feed twice under different names, one of them disabled.
+        var sources = PackageFeedList.Parse("  1.  mirror [Disabled]\n      https://x.example.test/v3/index.json\n  2.  company [Enabled]\n      HTTPS://X.example.test/v3/index.json\n");
+        Assert.Equal([("mirror", false), ("company", true)], sources.Select(source => (source.Name, source.Enabled)));
+    }
+
+    [Fact]
+    public void AnEntryRepeatedExactlyIsListedOnce() =>
+        Assert.Single(PackageFeedList.Parse("  1.  a [Enabled]\n      https://x.example.test/v3/index.json\n  1.  a [Enabled]\n      https://x.example.test/v3/index.json\n"));
 
     [Fact]
     public void FilesComeFromTheConfigChain()
