@@ -158,7 +158,7 @@ public sealed class CollectionRunner(ApiSender sender, TimeProvider? time = null
         // With a data file each chosen row is one pass. Its variables, lowest first: the collection's, the environment's
         // (with what earlier passes captured), the row's values, then what this pass's own requests captured.
         var data = options.Data;
-        var rows =data is null ? null : (options.DataRows ?? Enumerable.Range(0, data.Rows.Count).ToArray()).Where(row => row >= 0 && row < data.Rows.Count).Take(RunOptions.MaxIterations).ToArray();
+        var rows = data is null ? null : (options.DataRows ?? Enumerable.Range(0, data.Rows.Count).ToArray()).Where(row => row >= 0 && row < data.Rows.Count).Take(RunOptions.MaxIterations).ToArray();
         var iterations = rows?.Length ?? Math.Clamp(options.Iterations, 1, RunOptions.MaxIterations);
         var checksStatus = data is null ? null : StatusChecked(data, plan, collection, environment);
         var delay = Math.Clamp(options.DelayMilliseconds, 0, RunOptions.MaxDelayMilliseconds);
