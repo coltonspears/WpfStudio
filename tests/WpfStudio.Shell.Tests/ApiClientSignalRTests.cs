@@ -134,7 +134,7 @@ public sealed class ApiClientSignalRTests : IAsyncLifetime
         Assert.Equal(6, tab.Stream.Entries.Count);
 
         tab.Stream.CopyEntryCommand.Execute(tab.Stream.Entries[1]);
-        Assert.Equal("[\n  \"hi\"\n]", _desktop.ClipboardText?.ReplaceLineEndings("\n"));
+        Assert.Equal("[\n  \"hi\"\n]", _desktop.Copied[^1].ReplaceLineEndings("\n"));
     }
 
     [Fact]
