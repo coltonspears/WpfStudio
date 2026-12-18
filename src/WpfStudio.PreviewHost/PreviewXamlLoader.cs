@@ -18,19 +18,20 @@ internal sealed class PreviewXamlLoader(PreviewAssemblyResolver assemblies, Prev
     /// <summary>Starts a render with no design markup on record, so a failure before any source is read is not put down to it.</summary>
     public void BeginRender() => UsedDesignMarkup = false;
 
-    public PreviewLoad Load(PreviewRequest request, Assembly? assembly, PreviewScenarioActivation? activation, CancellationToken cancellationToken) =>
-        request.Mode == PreviewMode.Compiled ? LoadCompiled(request, assembly, activation) : LoadSource(request, assembly, activation, cancellationToken);
+    /// <summary><paramref name="variant"/> adds its theme once the application's resources for the render are in place, before the view is created.</summary>
+    public PreviewLoad Load(PreviewRequest request, Assembly? assembly, PreviewScenarioActivation? activation, CancellationToken cancellationToken, PreviewVariantScope? variant = null) =>
+        request.Mode == PreviewMode.Compiled ? LoadCompiled(request, assembly, activation, variant) : LoadSource(request, assembly, activation, cancellationToken, variant);
 
-    private static PreviewLoad LoadCompiled(PreviewRequest request, Assembly? assembly, PreviewScenarioActivation? activation)
+    private static PreviewLoad LoadCompiled(PreviewRequest request, Assembly? assembly, PreviewScenarioActivation? activation, PreviewVariantScope? variant)
     {
         if (assembly is null) throw new InvalidOperationException("Compiled preview requires a built project assembly.");
-        var (root, build) = CompiledPreview.Create(request, assembly, activation);
+        var (root, build) = CompiledPreview.Create(request, assembly, activation, variant);
         return new(root, null, build, $"Compiled view {build.ViewTypeName} · build {build.AssemblySha256[..12]}. Unsaved XAML is not included. " +
             (build.ApplicationResourcePath is null ? "Application resources were not requested. " : "Compiled application resources loaded. ") +
             "Project App constructor and startup are not executed.");
     }
 
-    private PreviewLoad LoadSource(PreviewRequest request, Assembly? assembly, PreviewScenarioActivation? activation, CancellationToken cancellationToken)
+    private PreviewLoad LoadSource(PreviewRequest request, Assembly? assembly, PreviewScenarioActivation? activation, CancellationToken cancellationToken, PreviewVariantScope? variant)
     {
         if (assembly is not null)
         {
@@ -40,6 +41,7 @@ internal sealed class PreviewXamlLoader(PreviewAssemblyResolver assemblies, Prev
                     ? $"Built application resources '{request.ApplicationResourcePath}' loaded; App construction and startup are not executed. Rebuild to update those resources."
                     : $"The build contains no '{request.ApplicationResourcePath}' application resource; source preview uses the view's own resources.", "Information"));
         }
+        variant?.ApplyResources(assembly);
         log.AddRange(assemblies.PrepareXamlNamespaces(request.Text));
         var document = PreviewDocument.Parse(request, assembly);
         UsedDesignMarkup = document.UsesDesignMarkup;

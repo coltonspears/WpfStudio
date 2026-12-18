@@ -42,6 +42,36 @@ public sealed partial class ProjectPropertiesViewModelTests
     }
 
     [Fact]
+    public async Task AWellKnownVariableOffersItsValuesAndKeepsASavedValueThatIsNotOneOfThem()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(LaunchPath)!);
+        File.WriteAllText(LaunchPath, "{\r\n  \"profiles\": {\r\n    \"Shop\": {\r\n      \"commandName\": \"Project\",\r\n      \"environmentVariables\": {\r\n"
+            + "        \"ASPNETCORE_ENVIRONMENT\": \"Qa\",\r\n        \"SHOP_MODE\": \"fast\"\r\n      }\r\n    }\r\n  }\r\n}\r\n");
+        await _properties.OpenAsync(_projectPath);
+        var profile = Assert.Single(_properties.Profiles);
+        var environment = profile.EnvironmentVariables.Single(row => row.Name == "ASPNETCORE_ENVIRONMENT");
+        Assert.Equal(["Development", "Staging", "Production"], environment.ValueChoices.Items);
+        Assert.Equal("Qa", environment.ValueChoices.Text);
+        var mode = profile.EnvironmentVariables.Single(row => row.Name == "SHOP_MODE");
+        Assert.False(mode.ValueChoices.HasItems);
+        Assert.Equal("fast", mode.Value);
+        Assert.False(_properties.HasChanges);
+
+        environment.ValueChoices.Text = "Staging";
+        Assert.Equal("Staging", environment.Value);
+        Assert.True(_properties.HasChanges);
+        // A name typed later offers that variable's values; the value typed before stays until another is chosen.
+        mode.Name = "DOTNET_gcServer";
+        Assert.Equal(["0", "1"], mode.ValueChoices.Items);
+        Assert.Equal("fast", mode.ValueChoices.Text);
+        mode.ValueChoices.Text = "1";
+        await _properties.ApplyCommand.ExecuteAsync(null);
+        var written = File.ReadAllText(LaunchPath);
+        Assert.Contains("\"ASPNETCORE_ENVIRONMENT\": \"Staging\"", written, StringComparison.Ordinal);
+        Assert.Contains("\"DOTNET_gcServer\": \"1\"", written, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AProgramOrWorkingFolderThatIsNotThereIsMarkedWithoutHoldingApply()
     {
         await _properties.OpenAsync(_projectPath);

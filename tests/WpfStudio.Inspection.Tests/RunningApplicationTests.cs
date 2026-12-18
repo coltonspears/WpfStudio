@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Pipes;
 using WpfStudio.Inspection.Protocol;
 using WpfStudio.Runtime.Inspection;
@@ -159,6 +160,35 @@ public sealed class RunningApplicationTests
         Assert.Equal("ping", await app.SendAsync("ping", timeout.Token));
         Assert.Equal("change", await app.SendAsync("change", timeout.Token));
         Assert.False(app.HasExited);
+    }
+
+    [Fact]
+    public async Task WindowWalkIsNotCutShortByTimeItsDispatcherThreadSpendsWaiting()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+        await using var session = new InspectionSession();
+        await using var app = new FixtureApplication("net10.0-windows");
+        app.Start(InspectionAgentUnderTest.CreateEnvironment(new Dictionary<string, string>(), session));
+        session.ExpectProcess(app.ProcessId);
+        InspectionAgentUnderTest.AssertLoadedAgent(await app.WaitForReadyAsync(timeout.Token));
+        await session.WaitForConnectionAsync(timeout.Token);
+        // StallingPanel sleeps for 600 ms whenever the agent lists its children, as a thread the machine does not schedule
+        // waits: longer than the walk's half second, so a budget counted by the clock ends the walk before the rest of the window.
+        await app.SendAsync("tree-stall", timeout.Token);
+        // Every walk is held, so a clock budget never reads the window whole. A real pause on top of the 600 ms can still pass
+        // the one-second deadline, which a later walk is unlikely to meet again.
+        InspectionTree? tree = null;
+        for (int attempt = 0; attempt < 3 && tree is not { Truncated: false }; attempt++)
+        {
+            long started = Stopwatch.GetTimestamp();
+            tree = await session.SnapshotAsync(cancellationToken: timeout.Token);
+            // Sleep(600) can end up to one clock tick early.
+            Assert.True(Stopwatch.GetElapsedTime(started) >= TimeSpan.FromMilliseconds(550), "The agent's walk was not held by StallingPanel.");
+        }
+        Assert.False(tree!.Truncated, tree.Status ?? "The walk stopped before the end of the window.");
+        Assert.Single(tree.Nodes, node => node.Name == "StalledChild");
+        Assert.Single(tree.Nodes, node => node.Name == "PrimaryPickButton");
+        Assert.Single(tree.Nodes, node => node.Name == "SecondaryWindow");
     }
 
     internal static InspectionProperty Property(InspectionElement element, string name) =>

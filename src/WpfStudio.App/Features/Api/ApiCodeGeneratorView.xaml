@@ -155,7 +155,9 @@
               <Border Style="{StaticResource OptionGroup}">
                 <StackPanel>
                   <TextBlock Text="Namespace" Style="{StaticResource FieldLabel}" Margin="0,4,0,4" />
-                  <TextBox Text="{Binding Namespace, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" AutomationProperties.Name="Namespace" />
+                  <!-- Each project's Models namespace is offered; typing is not completed, so a shorter namespace can still be typed. -->
+                  <ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding NamespaceChoices.Items}" Text="{Binding NamespaceChoices.Text, UpdateSourceTrigger=PropertyChanged}"
+                            FontFamily="{StaticResource CodeFont}" AutomationProperties.Name="Namespace" ToolTip="Choose the Models namespace of one of the solution's projects, or type another" />
                   <TextBlock Text="Serialization framework" Style="{StaticResource FieldLabel}" />
                   <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" HorizontalAlignment="Left">
                     <StackPanel Orientation="Horizontal">

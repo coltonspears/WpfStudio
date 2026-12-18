@@ -8,6 +8,9 @@ namespace WpfStudio.Workspace.Tests;
 /// <summary>The performance measurements of a real worker, as they reach the client over the workspace connection.</summary>
 public sealed class WorkerDiagnosticsTests : IAsyncLifetime
 {
+    // What the report holds is tested here, not whether a worker on a loaded machine answers within the 5 seconds the perf log waits.
+    private static readonly TimeSpan Unhurried = TimeSpan.FromMinutes(2);
+
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "WpfStudio-WorkerDiagnostics-" + Guid.NewGuid().ToString("N"));
     private string Project => Path.Combine(_directory, "Library.csproj");
     private string Source => Path.Combine(_directory, "Orders.cs");
@@ -54,7 +57,7 @@ public sealed class WorkerDiagnosticsTests : IAsyncLifetime
             Assert.InRange(load.Milliseconds, 250, calls["LoadAsync"].MaxMilliseconds);
         }
 
-        var report = await client.GetWorkerPerformanceReportAsync(reset: true);
+        var report = await client.GetWorkerPerformanceReportAsync(reset: true, timeout: Unhurried);
         Assert.NotNull(report);
         Assert.StartsWith("Language worker, last ", report);
         Assert.Matches(@"(?m)^\s+worker\s+1\s.*\sLoadAsync\r?$", report);
@@ -63,7 +66,7 @@ public sealed class WorkerDiagnosticsTests : IAsyncLifetime
         Assert.Matches(@"(?m)^\s+pool wait\s+\d+\s.*\sthread pool\r?$", report);
 
         // The report started the worker's counting again, so the next one covers only what follows it.
-        var next = await client.GetWorkerPerformanceReportAsync();
+        var next = await client.GetWorkerPerformanceReportAsync(timeout: Unhurried);
         Assert.NotNull(next);
         Assert.DoesNotMatch(@"(?m)\sLoadAsync\r?$", next);
         Assert.Matches(@"(?m)^\s+worker\s+1\s.*\sGetPerformanceReportAsync\r?$", next);

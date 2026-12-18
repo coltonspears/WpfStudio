@@ -60,6 +60,9 @@
       <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" c:Ui.Icon="Bug" Command="{Binding Tests.DebugCommand}" Width="26" Height="26" ToolTip="Debug the selected tests" AutomationProperties.Name="Debug the selected tests" />
       <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" c:Ui.Icon="Error" Command="{Binding Tests.RunFailedCommand}" Width="26" Height="26" ToolTip="Run the tests that failed" AutomationProperties.Name="Run the tests that failed" />
       <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" c:Ui.Icon="Restart" Command="{Binding Tests.RunAgainCommand}" Width="26" Height="26" ToolTip="Run the same tests again" AutomationProperties.Name="Run the same tests again" />
+      <StackPanel DockPanel.Dock="Left" Orientation="Horizontal"><Button Style="{StaticResource IconButton}" c:Ui.Icon="Continue" Command="{Binding Tests.RunUntilFailureCommand}" Width="26" Height="26" ToolTip="Run until failure: the playlist shown, or else the selected tests, again and again until a run fails" AutomationProperties.Name="Run until failure" /><Button Style="{StaticResource IconButton}" c:Ui.Icon="Timeline" Command="{Binding Tests.CheckForFlakyTestsCommand}" Width="26" Height="26" ToolTip="Flaky check: run them that many times and list each test that did not pass every time" AutomationProperties.Name="Check for flaky tests" /></StackPanel>
+      <ComboBox DockPanel.Dock="Left" Style="{StaticResource ToolbarCombo}" Width="68" ItemsSource="{x:Static testing:TestsViewModel.RepeatCounts}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Tests.RepeatCount}" ToolTip="How many times Run until failure and the flaky check run the tests at most" AutomationProperties.Name="Repeat count" />
+      <ComboBox DockPanel.Dock="Left" Style="{StaticResource ToolbarCombo}" Width="150" Margin="4,0,0,0" ItemsSource="{Binding Tests.PlaylistChoices}" SelectedItem="{Binding Tests.SelectedPlaylist}" DisplayMemberPath="Label" IsDropDownOpen="{Binding Tests.IsPlaylistPickerOpen}" ToolTip="Playlist: show and run only the tests a .playlist file names, as Visual Studio's Test Explorer keeps them" AutomationProperties.Name="Playlist" />
       <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" c:Ui.Icon="Stop" Command="{Binding CancelOperationCommand}" Width="26" Height="26" ToolTip="Stop the run" AutomationProperties.Name="Stop the run"
               Visibility="{Binding Tests.IsRunning, Converter={StaticResource BooleanToVisibility}}" />
       <TextBox DockPanel.Dock="Left" Width="200" Margin="6,0,0,0" Text="{Binding Tests.Filter, UpdateSourceTrigger=PropertyChanged, Delay=150}" c:Ui.Placeholder="Filter tests" ToolTip="Match the test, class or project name; terms are combined" AutomationProperties.Name="Filter tests">
@@ -100,6 +103,10 @@
                       Visibility="{Binding Tests.IsCaseSelected, Converter={StaticResource BooleanToVisibility}}" />
             <MenuItem Header="Debug this case" c:Ui.Icon="Bug" Command="{Binding Tests.DebugCaseCommand}" CommandParameter="{Binding Tests.Selected}" ToolTip="Debug only this case of the test, by its name"
                       Visibility="{Binding Tests.IsCaseSelected, Converter={StaticResource BooleanToVisibility}}" />
+            <MenuItem Header="Run until failure" c:Ui.Icon="Continue" Command="{Binding Tests.RunUntilFailureCommand}" CommandParameter="{Binding Tests.Selected}" ToolTip="Run these tests again and again, at most as many times as the toolbar says, until a run fails" />
+            <MenuItem Header="Check for flaky tests" c:Ui.Icon="Timeline" Command="{Binding Tests.CheckForFlakyTestsCommand}" CommandParameter="{Binding Tests.Selected}" ToolTip="Run these tests as many times as the toolbar says and list each one that did not pass every time" />
+            <MenuItem Header="Add to playlist" c:Ui.Icon="List" ItemsSource="{Binding Tests.PlaylistMenu}" DisplayMemberPath="Label"><MenuItem.ItemContainerStyle><Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}"><Setter Property="Command" Value="{Binding Command}" /><Setter Property="CommandParameter" Value="{Binding}" /></Style></MenuItem.ItemContainerStyle></MenuItem>
+            <MenuItem Header="Remove from playlist" c:Ui.Icon="Minus" Command="{Binding Tests.RemoveFromPlaylistCommand}" CommandParameter="{Binding Tests.Selected}" Visibility="{Binding Tests.IsPlaylistShown, Converter={StaticResource BooleanToVisibility}}" />
             <MenuItem Header="Go to test" c:Ui.Icon="Target" Command="{Binding Tests.OpenCommand}" CommandParameter="{Binding Tests.Selected}" />
             <MenuItem Header="Ask the agent about this failure" c:Ui.Icon="Chat" Command="{Binding AskAgentAboutTestCommand}" CommandParameter="{Binding Tests.Details}"
                       ToolTip="Type the test, its message and the top of its stack trace into the coding agent's prompt; you press Enter" />
@@ -174,6 +181,11 @@
     <!-- The run setup, over the tests while it is open. Its form is built when it is first opened. -->
     <ContentControl Grid.Row="2" Content="{Binding Tests.RunSetup}" Focusable="False" Visibility="{Binding Tests.IsRunSetupOpen, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}">
       <ContentControl.ContentTemplate><DataTemplate><testing:TestRunSetupView /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
+
+    <!-- Playlists and repeated runs: a playlist's note, the New playlist form and the flaky check's report, over the tests. Built when one is first shown. -->
+    <ContentControl Grid.Row="2" Content="{Binding Tests}" Focusable="False" Visibility="{Binding Tests.IsPlaylistPanelShown, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}">
+      <ContentControl.ContentTemplate><DataTemplate><testing:TestPlaylistPanel /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
   </Grid>
 </UserControl>

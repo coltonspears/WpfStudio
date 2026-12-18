@@ -13,6 +13,10 @@
         <ResourceDictionary Source="ApiRequestSections.xaml" />
       </ResourceDictionary.MergedDictionaries>
 
+      <!-- gRPC parts, built only when a gRPC request shows them. -->
+      <DataTemplate x:Key="GrpcRequestHost"><api:GrpcRequestView /></DataTemplate>
+      <DataTemplate x:Key="GrpcStreamHost"><api:GrpcStreamView /></DataTemplate>
+
       <!-- A request: name and location, the address bar, its sections, and the response below. -->
       <DataTemplate x:Key="RequestEditor" DataType="{x:Type api:ApiRequestTabViewModel}">
         <DockPanel>
@@ -30,7 +34,9 @@
               <Button Style="{StaticResource ToolbarButton}" c:Ui.Icon="Braces" Content="Generate C#" Command="{Binding GenerateModelsCommand}" ToolTip="Generate C# models from the response, the body or the request's OpenAPI schemas" />
               <Border Width="1" Margin="6,4" Background="{DynamicResource BorderBrush}" />
               <ComboBox Style="{StaticResource ToolbarCombo}" ItemsSource="{Binding SnippetTargets}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding CopyTarget}" Width="150"
-                        AutomationProperties.Name="Copy as" ToolTip="The language Copy as writes the request in" />
+                        AutomationProperties.Name="Copy as" ToolTip="The language Copy as writes the request in" Visibility="{Binding HasGrpcBody, Converter={StaticResource Hidden}}" />
+              <TextBlock Text="grpcurl" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="6,0" ToolTip="A gRPC request is copied as a grpcurl command"
+                         Visibility="{Binding HasGrpcBody, Converter={StaticResource BooleanToVisibility}}" />
               <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Eye" IsChecked="{Binding CopyWithCredentials}" AutomationProperties.Name="Include credentials"
                             ToolTip="Include credentials and secret variables in what is copied. Off: they are left as placeholders such as &lt;token&gt; and {{name}}." />
               <Button Style="{StaticResource IconButton}" c:Ui.Icon="Copy" Command="{Binding CopyAsCommand}" ToolTip="Copy as the chosen language, with variables filled in" />
@@ -129,6 +135,9 @@
                 <Grid Visibility="{Binding HasGraphQLBody, Converter={StaticResource BooleanToVisibility}}">
                   <api:GraphQLBodyView />
                 </Grid>
+                <!-- gRPC: the service, method and message, and the .proto files or server reflection that describe them. -->
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource GrpcRequestHost}" Focusable="False"
+                                Visibility="{Binding HasGrpcBody, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}" />
                 <StackPanel Visibility="{Binding HasFileBody, Converter={StaticResource BooleanToVisibility}}">
                   <TextBlock Text="The file's bytes are sent as the body." Style="{StaticResource Caption}" Margin="0,0,0,6" />
                   <DockPanel>
@@ -230,6 +239,8 @@
                         <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding ResponseSection, Converter={StaticResource Choice}, ConverterParameter=History}" Tag="{Binding History.CountLabel}" Content="History"
                                      ToolTip="The responses kept for this request, to look at or compare" />
                         <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding ResponseSection, Converter={StaticResource Choice}, ConverterParameter=Stream}" Content="Stream" Visibility="{Binding Stream.IsActive, Converter={StaticResource BooleanToVisibility}}" />
+                        <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding ResponseSection, Converter={StaticResource Choice}, ConverterParameter=Messages}" Content="Messages"
+                                     ToolTip="The messages of the server stream, as they arrived" Visibility="{Binding Grpc.HasStream, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}" />
                       </StackPanel>
                     </DockPanel>
                   </Border>
@@ -271,6 +282,8 @@
                     <Grid Visibility="{Binding ResponseSection, Converter={StaticResource EqualsVisibility}, ConverterParameter=Stream}">
                       <api:ApiStreamView DataContext="{Binding Stream}" />
                     </Grid>
+                    <ContentControl Content="{Binding Grpc}" ContentTemplate="{StaticResource GrpcStreamHost}" Focusable="False"
+                                    Visibility="{Binding ResponseSection, Converter={StaticResource EqualsVisibility}, ConverterParameter=Messages, FallbackValue=Collapsed}" />
                   </Grid>
                 </DockPanel>
               </Grid>

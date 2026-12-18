@@ -1,6 +1,7 @@
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WpfStudio.Core.ChoiceInputs;
 using WpfStudio.Core.Wpf.XamlPropertyGrid;
 
 namespace WpfStudio.App.Features.XamlPropertyGrid;
@@ -46,7 +47,7 @@ public sealed partial class XamlPropertyGridRowViewModel : ObservableObject
     public double MaximumValue => Spec.Maximum;
 
     /// <summary>The attribute's decoded value; null when no attribute sets it.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsSet), nameof(IsMarkup), nameof(EditorTemplate), nameof(Swatch), nameof(ResourceText))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsSet), nameof(IsMarkup), nameof(EditorTemplate), nameof(Swatch), nameof(ResourceText), nameof(FontChoices), nameof(FontNote))]
     [NotifyCanExecuteChangedFor(nameof(ResetCommand))]
     public partial string? Value { get; private set; }
     /// <summary>Where the property is set with element syntax or as content; such a row is read-only.</summary>
@@ -200,6 +201,16 @@ public sealed partial class XamlPropertyGridRowViewModel : ObservableObject
     // ------------------------------------------------------------------ Font family
 
     public Services.FontCatalog Fonts => _owner.Fonts;
+    /// <summary>The installed families, with the family the attribute names first when they lack it, so the dropdown shows it chosen.</summary>
+    public IReadOnlyList<string> FontChoices => ChoiceInputFonts.WithCurrent(Fonts.Families, Value);
+    /// <summary>What is drawn here when the family the attribute names first is not installed; empty when it is, or for another kind of row.</summary>
+    public string FontNote => Kind == XamlPropertyGridEditorKind.FontFamily && !IsMarkup ? ChoiceInputFonts.MissingNote(Value, Fonts.Names, "the default font") ?? "" : "";
+    /// <summary>The installed families have been read: the list and the note follow them.</summary>
+    internal void FontsChanged()
+    {
+        if (Kind != XamlPropertyGridEditorKind.FontFamily) return;
+        OnPropertyChanged(nameof(FontChoices)); OnPropertyChanged(nameof(FontNote));
+    }
     /// <summary>A family picked from the dropdown; a typed name is written from <see cref="EditText"/> when the box loses focus.</summary>
     [ObservableProperty] public partial string? SelectedFont { get; set; }
     partial void OnSelectedFontChanged(string? value)

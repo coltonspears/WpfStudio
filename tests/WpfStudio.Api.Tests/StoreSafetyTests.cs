@@ -19,12 +19,12 @@ public sealed class StoreSafetyTests : IDisposable
     {
         Directory.CreateDirectory(_directory);
         // Written by a newer build: a body kind this build does not know.
-        var request = """{"name":"Unsaved edits","url":"https://example.com","bodyMode":"Grpc"}""";
+        var request = """{"name":"Unsaved edits","url":"https://example.com","bodyMode":"Carrier"}""";
         var text = name switch
         {
             "session.json" => "{\"tabs\":[{\"request\":" + request + ",\"isDirty\":true}]}",
             "history.json" => "[{\"request\":" + request + "}]",
-            _ => "{\"environments\":[{\"name\":\"Staging\",\"variables\":[{\"key\":\"k\",\"value\":\"v\",\"kind\":\"Grpc\"}]}],\"activeEnvironmentId\":{\"bad\":1}}",
+            _ => "{\"environments\":[{\"name\":\"Staging\",\"variables\":[{\"key\":\"k\",\"value\":\"v\",\"kind\":\"Carrier\"}]}],\"activeEnvironmentId\":{\"bad\":1}}",
         };
         await File.WriteAllTextAsync(PathOf(name), text);
         var store = new ApiStore(_directory, PlainSecretProtector.Instance);
