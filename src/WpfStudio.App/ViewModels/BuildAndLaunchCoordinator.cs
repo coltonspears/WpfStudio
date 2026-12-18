@@ -160,7 +160,9 @@ internal sealed partial class BuildAndLaunchCoordinator(
     });
 
     /// <summary>Saves, builds what <paramref name="targets"/> names and then runs its tests, all under one lease, so Stop ends whichever part is going on.</summary>
-    public Task RunTestsAsync(Func<CancellationToken, Task<IReadOnlyList<string>>> targets, Func<string, CancellationToken, Task<string>> run, CancellationToken cancel) => host.GuardAsync(async () =>
+    /// <param name="configurationOverride">The configuration to build and test in place of the build toolbar's, as a test run setup chooses.</param>
+    public Task RunTestsAsync(Func<CancellationToken, Task<IReadOnlyList<string>>> targets, Func<string, CancellationToken, Task<string>> run, CancellationToken cancel,
+        string? configurationOverride = null) => host.GuardAsync(async () =>
     {
         if (host.Workspace == null || lifecycle.TryEnter(cancel) is not { } lease) return;
         try
@@ -168,7 +170,7 @@ internal sealed partial class BuildAndLaunchCoordinator(
             if (!await documents.SaveAllDocumentsAsync()) return;
             var paths = await targets(lease.Token);
             if (paths.Count == 0) return;
-            var configuration = host.Configuration;
+            var configuration = configurationOverride ?? host.Configuration;
             host.Output = "";
             using (var progress = CreateBuildProgress())
                 foreach (var path in paths)

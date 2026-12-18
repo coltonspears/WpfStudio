@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
+using WpfStudio.Core.Projects.FileNesting;
 
 namespace WpfStudio.App.Features.Workbench;
 
@@ -37,8 +38,15 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(EditFileLabel))] public partial ExplorerNode? SelectedNode { get; set; }
     /// <summary>Shows only files whose name contains this text, with their folders expanded.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsFiltered))] public partial string Filter { get; set; } = "";
-    /// <summary>Nests code-behind under its XAML (MainWindow.xaml.cs under MainWindow.xaml) and partial files under their main file.</summary>
-    [ObservableProperty] public partial bool NestRelatedFiles { get; set; } = true;
+    /// <summary>
+    /// Whether related files are nested at all: the yes-or-no that settings.json keeps and the toolbar button shows.
+    /// Turning it on brings back the way of nesting chosen last.
+    /// </summary>
+    public bool NestRelatedFiles
+    {
+        get => NestingMode != FileNestingMode.Off;
+        set { if (value != NestRelatedFiles) NestingMode = value ? _lastNesting : FileNestingMode.Off; }
+    }
     /// <summary>All the projects of the open solution, loaded or not, in its order. Those not loaded are shown greyed so they can be loaded again.</summary>
     public IReadOnlyList<string> SolutionProjects { get; set; } = [];
     /// <summary>The solution the workspace file names: itself, or the solution a solution filter points at. It names the solution node.</summary>
@@ -60,7 +68,6 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
         Rebuild(keepState: false);
         if (state is { } previous) ExplorerNode.RestoreState(Nodes, previous);
     }
-    partial void OnNestRelatedFilesChanged(bool value) { if (_host.WorkspacePath != null) Rebuild(keepState: true); }
     [RelayCommand] private void ClearFilter() => Filter = "";
     [RelayCommand] private void ToggleNesting()
     {
@@ -88,7 +95,9 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
     public void ShowFiles(string root, IEnumerable<string> files)
     {
         Nodes.Clear();
-        foreach (var node in ExplorerNode.FromFiles(root, files, nestRelated: NestRelatedFiles)) Nodes.Add(node);
+        ApplyStoredNesting();
+        _looseFiles = (root, files as IReadOnlyList<string> ?? files.ToArray());
+        foreach (var node in ExplorerNode.FromFiles(root, _looseFiles.Value.Files, null, NestingMode)) Nodes.Add(node);
     }
 
     /// <summary>
@@ -99,8 +108,11 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
     {
         var state = ExplorerNode.CaptureState(Nodes);
         Nodes.Clear();
+        ApplyStoredNesting();
+        if (_projects.Count > 0) _looseFiles = null;
         var filter = Filter.Trim();
-        var projects = _projects.Select(project => filter.Length == 0 ? ExplorerNode.ForProject(project, NestRelatedFiles) : ExplorerNode.ForFilteredProject(project, filter, NestRelatedFiles))
+        var nesting = NestingMode;
+        var projects = _projects.Select(project => filter.Length == 0 ? ExplorerNode.ForProject(project, nesting) : ExplorerNode.ForFilteredProject(project, filter, nesting))
             .OfType<ExplorerNode>().ToArray();
         var (children, loadedDetail) = WithUnloadedProjects(projects, filter.Length > 0);
         if (_host.WorkspacePath is { } workspace && children.Length > 0 && !Path.GetExtension(workspace).Equals(".csproj", StringComparison.OrdinalIgnoreCase))
@@ -131,6 +143,7 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
     public void Clear()
     {
         _stateBeforeFilter = null; Filter = "";
+        _looseFiles = null;
         Nodes.Clear();
     }
 }

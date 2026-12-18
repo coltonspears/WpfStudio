@@ -4,7 +4,8 @@
              xmlns:vm="clr-namespace:WpfStudio.App.ViewModels"
              xmlns:controls="clr-namespace:WpfStudio.App.Controls"
              xmlns:c="clr-namespace:WpfStudio.App.Controls"
-             xmlns:b="clr-namespace:WpfStudio.App.Behaviors">
+             xmlns:b="clr-namespace:WpfStudio.App.Behaviors"
+             xmlns:nesting="clr-namespace:WpfStudio.Core.Projects.FileNesting;assembly=WpfStudio.Core">
   <UserControl.Resources>
     <HierarchicalDataTemplate DataType="{x:Type vm:ExplorerNode}" ItemsSource="{Binding Children}">
       <StackPanel Orientation="Horizontal" ToolTip="{Binding ToolTip}">
@@ -29,7 +30,7 @@
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
         <Button Style="{StaticResource QuietButton}" Content="Load all" Command="{Binding LoadAllProjectsCommand}" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"
                 ToolTip="Load every project of the solution" Visibility="{Binding IsPartiallyLoaded, Converter={StaticResource BooleanToVisibility}}" />
-        <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Tree" IsChecked="{Binding Explorer.NestRelatedFiles}" ToolTip="Nest related files: code-behind under XAML, partial files under their main file" Height="26" />
+        <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Tree" IsChecked="{Binding Explorer.NestRelatedFiles}" ToolTip="Nest related files, such as code-behind under its XAML. Right-click the tree and choose File nesting for more" Height="26" />
         <Button Style="{StaticResource IconButton}" c:Ui.Icon="NewFile" Command="{Binding NewWpfItemCommand}" ToolTip="New WPF item (Ctrl+Shift+N)" Width="26" Height="26" />
         <Button Style="{StaticResource IconButton}" c:Ui.Icon="Refresh" Command="{Binding ReloadWorkspaceCommand}" ToolTip="Reload workspace" Width="26" Height="26" />
         <Button Style="{StaticResource IconButton}" c:Ui.Icon="FolderOpen" Command="{Binding OpenWorkspaceCommand}" ToolTip="Open solution or project (Ctrl+Shift+O)" Width="26" Height="26" />
@@ -102,6 +103,11 @@
             <MenuItem Header="Git changes…" c:Ui.Icon="Git" Command="{Binding OpenGitCommand}" />
             <MenuItem Header="Open containing folder" c:Ui.Icon="FolderOpen" Command="{Binding Explorer.RevealSelectedCommand}" />
             <MenuItem Header="Copy full path" c:Ui.Icon="Link" Command="{Binding Explorer.CopySelectedPathCommand}" />
+            <MenuItem Header="File nesting" c:Ui.Icon="Tree" ToolTip="How related files, such as code-behind, nest under the file they belong to">
+              <MenuItem Header="Off" IsChecked="{Binding Explorer.IsNestingOff, Mode=OneWay}" Command="{Binding Explorer.ChooseNestingCommand}" CommandParameter="{x:Static nesting:FileNestingMode.Off}" ToolTip="List every file on its own" />
+              <MenuItem Header="As Visual Studio does" IsChecked="{Binding Explorer.IsNestingAsVisualStudio, Mode=OneWay}" Command="{Binding Explorer.ChooseNestingCommand}" CommandParameter="{x:Static nesting:FileNestingMode.VisualStudio}" ToolTip="Code-behind under XAML, Designer and generated files under their source, appsettings.Development.json under appsettings.json" />
+              <MenuItem Header="Also partial-class files" IsChecked="{Binding Explorer.IsNestingWithPartialFiles, Mode=OneWay}" Command="{Binding Explorer.ChooseNestingCommand}" CommandParameter="{x:Static nesting:FileNestingMode.WithPartialFiles}" ToolTip="As Visual Studio does, and Name.Part.cs under Name.cs" />
+            </MenuItem>
             <Separator Visibility="{Binding Explorer.SelectedNode.ProjectPath, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Properties" c:Ui.Icon="Settings" Command="{Binding OpenSelectedProjectPropertiesCommand}" InputGestureText="Alt+Enter" Visibility="{Binding Explorer.SelectedNode.ProjectPath, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
           </ContextMenu>

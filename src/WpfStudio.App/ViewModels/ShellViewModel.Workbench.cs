@@ -67,7 +67,7 @@ public sealed partial class ShellViewModel
         yield return Command("Window", "Close saved tabs", CloseSavedDocumentsCommand, icon: "Close", detail: "Keep tabs with unsaved edits");
         yield return Command("Window", "Close tabs to the right", CloseDocumentsToRightCommand, icon: "Close");
         foreach (var entry in TabCommands()) yield return entry;
-        yield return Command("View", Explorer.NestRelatedFiles ? "Stop nesting related files in Solution Explorer" : "Nest related files in Solution Explorer", Explorer.ToggleNestingCommand, icon: "Tree", detail: "Code-behind under XAML, partial files under their main file");
+        yield return Command("View", Explorer.NestRelatedFiles ? "Stop nesting related files in Solution Explorer" : "Nest related files in Solution Explorer", Explorer.ToggleNestingCommand, icon: "Tree", detail: "Code-behind under XAML, generated files under their source");
         yield return Command("View", "Task List", ShowToolCommand, Workbenches.TaskList, icon: "Check", detail: "TODO, HACK and FIXME comments, and your own to-do items");
         yield return Command("View", "Refresh Task List", TaskList.RefreshCommand, icon: "Refresh");
         foreach (var entry in AccessibilityCommands()) yield return entry;

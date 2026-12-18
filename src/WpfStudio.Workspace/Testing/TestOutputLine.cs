@@ -40,6 +40,7 @@ public static partial class TestOutputLine
     [GeneratedRegex(@"(?<value>\d+(?:\.\d+)?)\s*(?<unit>ms|h|m|s)")]
     private static partial Regex Duration();
 
-    [GeneratedRegex(@"^\s*Process Id: (?<id>\d+), Name: (?<name>\S+)")]
+    // VSTest prints the line on its own; Microsoft.Testing.Platform puts "Waiting for debugger to attach..." before it.
+    [GeneratedRegex(@"^\s*(?:Waiting for debugger to attach\.\.\. )?Process Id: (?<id>\d+), Name: (?<name>\S+)")]
     private static partial Regex WaitingHost();
 }

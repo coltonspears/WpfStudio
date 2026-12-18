@@ -12,8 +12,11 @@ public sealed partial class ShellViewModel : ITestHost
 {
     public TestsViewModel Tests { get; }
 
-    Task ITestHost.RunTestsAsync(Func<CancellationToken, Task<IReadOnlyList<string>>> targets, Func<string, CancellationToken, Task<string>> run, CancellationToken cancel) =>
-        BuildAndLaunch.RunTestsAsync(targets, run, cancel);
+    Task ITestHost.RunTestsAsync(Func<CancellationToken, Task<IReadOnlyList<string>>> targets, Func<string, CancellationToken, Task<string>> run, CancellationToken cancel, string? configuration) =>
+        BuildAndLaunch.RunTestsAsync(targets, run, cancel, configuration);
+    IReadOnlyList<string> ITestHost.Configurations => Configurations;
+    string ITestHost.DataDirectory => _paths.DataDirectory;
+    Task<string?> ITestHost.PickRunSettingsAsync(string? folder) => _files.OpenFileAsync("Choose a test settings file", "Test settings|*.runsettings|All files|*.*", folder);
     async Task<bool> ITestHost.PrepareDebuggerAsync()
     {
         if (Debugger.IsActive) { Status = "The debugger is already running"; return false; }
@@ -48,6 +51,7 @@ public sealed partial class ShellViewModel : ITestHost
         yield return Command("Tests", "Debug test at caret", DebugTestAtCaretCommand, icon: "Bug", detail: "Breakpoints in the test and in what it calls are hit");
         yield return Command("Tests", "Run failed tests", Tests.RunFailedCommand, icon: "Error", detail: "The ones that failed when they last ran");
         yield return Command("Tests", "Run the same tests again", Tests.RunAgainCommand, icon: "Restart");
+        yield return Command("Tests", "Test run setup…", Tests.ShowRunSetupCommand, icon: "Settings", detail: "A settings file, environment variables, a configuration, a framework and arguments for every test run");
         yield return Command("View", "Tests", ShowToolCommand, Workbenches.Tests, icon: "Flask", detail: "Every test of the solution and what it did when it last ran");
     }
 }

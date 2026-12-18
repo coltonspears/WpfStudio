@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
+using WpfStudio.Contracts;
 
 namespace WpfStudio.Workspace.Testing;
 
@@ -17,10 +18,10 @@ public static class TrxReader
         var root = XDocument.Load(reader).Root;
         if (root is null) return [];
         XNamespace ns = root.Name.Namespace;
-        var methods = new Dictionary<string, (string Class, string Method)>(StringComparer.OrdinalIgnoreCase);
+        var methods = new Dictionary<string, (string Class, string Method, TestFramework? Framework)>(StringComparer.OrdinalIgnoreCase);
         foreach (var test in root.Elements(ns + "TestDefinitions").Elements(ns + "UnitTest"))
             if ((string?)test.Attribute("id") is { } id && test.Element(ns + "TestMethod") is { } method)
-                methods[id] = ((string?)method.Attribute("className") ?? "", (string?)method.Attribute("name") ?? "");
+                methods[id] = ((string?)method.Attribute("className") ?? "", (string?)method.Attribute("name") ?? "", FrameworkOf((string?)method.Attribute("adapterTypeName")));
 
         var results = new List<TestResult>();
         foreach (var result in root.Elements(ns + "Results").Descendants(ns + "UnitTestResult"))
@@ -28,7 +29,7 @@ public static class TrxReader
             // A data-driven MSTest method is listed with each of its rows inside it.
             if (result.Element(ns + "InnerResults") is not null) continue;
             var title = (string?)result.Attribute("testName") ?? "";
-            var (className, name) = methods.GetValueOrDefault((string?)result.Attribute("testId") ?? "");
+            var (className, name, framework) = methods.GetValueOrDefault((string?)result.Attribute("testId") ?? "");
             if (string.IsNullOrEmpty(className)) (className, name) = Split(title);
             var test = new TestName(PlainClass(className), WithoutArguments(name, className));
             var output = result.Element(ns + "Output");
@@ -36,10 +37,25 @@ public static class TrxReader
             results.Add(new(test.ClassName, test.Method, CaseOf(title, test), OutcomeOf((string?)result.Attribute("outcome")),
                 TimeSpan.TryParse((string?)result.Attribute("duration"), CultureInfo.InvariantCulture, out var duration) ? duration : TimeSpan.Zero,
                 Text(error?.Element(ns + "Message")), Text(error?.Element(ns + "StackTrace")),
-                string.Join(Environment.NewLine, new[] { Text(output?.Element(ns + "StdOut")), Text(output?.Element(ns + "StdErr")) }.Where(text => text.Length > 0))));
+                string.Join(Environment.NewLine, new[] { Text(output?.Element(ns + "StdOut")), Text(output?.Element(ns + "StdErr")) }.Where(text => text.Length > 0)),
+                SelectableTitle(title, className, framework), framework));
         }
         return results;
     }
+
+    /// <summary>The framework by the adapter that ran a test: executor://xunit/VsTestRunner3/netcore/, executor://nunit3testexecutor/, executor://MSTestExtension/4.5.3.</summary>
+    internal static TestFramework? FrameworkOf(string? adapter) =>
+        adapter is null ? null
+        : adapter.Contains("nunit", StringComparison.OrdinalIgnoreCase) ? TestFramework.NUnit
+        : adapter.Contains("xunit", StringComparison.OrdinalIgnoreCase) ? TestFramework.XUnit
+        : adapter.Contains("mstest", StringComparison.OrdinalIgnoreCase) ? TestFramework.MSTest : null;
+
+    /// <summary>
+    /// The name a filter picks one run of a test out by. NUnit's full name is its class, with a fixture's arguments, and the title with the
+    /// test's arguments; xUnit and MSTest go by the title itself.
+    /// </summary>
+    private static string SelectableTitle(string title, string className, TestFramework? framework) =>
+        framework == TestFramework.NUnit && className.Length > 0 && !title.StartsWith(className + ".", StringComparison.Ordinal) ? className + "." + title : title;
 
     private static string Text(XElement? element) => element?.Value.Trim() is { } text ? text.Length <= MaximumText ? text : text[..MaximumText] + "…" : "";
 
