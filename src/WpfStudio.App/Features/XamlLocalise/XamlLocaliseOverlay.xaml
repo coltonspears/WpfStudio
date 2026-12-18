@@ -1,0 +1,154 @@
+<UserControl x:Class="WpfStudio.App.Features.XamlLocalise.XamlLocaliseOverlay"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:WpfStudio.App.Features.XamlLocalise"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:b="clr-namespace:WpfStudio.App.Behaviors">
+  <!-- Find XAML text to move to resources: the scope, the target .resx and a table of the texts found, with a name each.
+       The DataContext is a XamlLocaliseViewModel; Move builds one change that the change review shows before anything is written. -->
+  <Grid Background="{DynamicResource OverlayBrush}">
+    <Grid.InputBindings>
+      <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
+    </Grid.InputBindings>
+    <Border Style="{StaticResource OverlayCard}" Width="1040" Height="700" Margin="24" Padding="24,20" VerticalAlignment="Center"
+            MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}" MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Grid}}"
+            AutomationProperties.Name="Find XAML text to move to resources">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+          <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" ToolTip="Close (Esc)" AutomationProperties.Name="Close" />
+          <c:Glyph DockPanel.Dock="Left" Kind="Globe" Width="18" Height="18" Margin="0,0,10,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="Find XAML text to move to resources" FontSize="20" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal" VerticalAlignment="Center" />
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Caption}" FontSize="12" Margin="0,0,0,14" TextWrapping="Wrap"
+                   Text="Text a person reads, in attributes, setters and element content. Each ticked text moves to the .resx under its name and the XAML reads it with {x:Static}; the change review shows every file first." />
+
+        <!-- Scope and target -->
+        <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="16" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <StackPanel Grid.Column="0">
+            <TextBlock Text="LOOK IN" Style="{StaticResource SectionLabel}" />
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" c:Ui.Icon="Stop" Content="Stop" Command="{Binding CancelScanCommand}" Margin="6,0,0,0"
+                      Visibility="{Binding IsScanning, Converter={StaticResource BooleanToVisibility}}" ToolTip="Stop the scan" />
+              <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" c:Ui.Icon="Refresh" Content="Scan again" Command="{Binding RescanCommand}" Margin="6,0,0,0"
+                      Visibility="{Binding IsScanning, Converter={StaticResource Presence}, ConverterParameter=Invert}" ToolTip="Read the files again" />
+              <ComboBox ItemsSource="{Binding Scopes}" SelectedItem="{Binding Scope}" DisplayMemberPath="Display" AutomationProperties.Name="Look in" b:Interaction.FocusWhenVisible="True"
+                        ToolTip="The active XAML file, or every XAML file of a loaded project" />
+            </DockPanel>
+          </StackPanel>
+          <StackPanel Grid.Column="2">
+            <TextBlock Text="RESOURCE FILE" Style="{StaticResource SectionLabel}" />
+            <ComboBox ItemsSource="{Binding Targets}" SelectedItem="{Binding Target}" DisplayMemberPath="Display" AutomationProperties.Name="Resource file"
+                      ToolTip="The .resx the texts move to; it needs a public strongly typed class for {x:Static}">
+              <ComboBox.ItemContainerStyle>
+                <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                  <Setter Property="IsEnabled" Value="{Binding IsAvailable}" />
+                  <Setter Property="ToolTip" Value="{Binding Unavailable}" />
+                </Style>
+              </ComboBox.ItemContainerStyle>
+            </ComboBox>
+          </StackPanel>
+        </Grid>
+
+        <!-- No usable target -->
+        <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="10,6" CornerRadius="4" Background="{DynamicResource WarningSoftBrush}" Visibility="{Binding TargetMessage, Converter={StaticResource Presence}}">
+          <TextBlock Text="{Binding TargetMessage}" TextWrapping="Wrap" />
+        </Border>
+
+        <!-- The list no longer matches the files -->
+        <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="10,6" CornerRadius="4" Background="{DynamicResource WarningSoftBrush}" Visibility="{Binding IsOutOfDate, Converter={StaticResource BooleanToVisibility}}">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" c:Ui.Icon="Refresh" Content="Scan again" Command="{Binding RescanCommand}" Margin="8,0,0,0" />
+            <TextBlock Text="A file in the scope changed since the scan, so this list is out of date." TextWrapping="Wrap" VerticalAlignment="Center" />
+          </DockPanel>
+        </Border>
+
+        <!-- Filter and ticks -->
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+          <CheckBox DockPanel.Dock="Right" Content="One key for identical text" IsChecked="{Binding ShareIdenticalKeys}" VerticalAlignment="Center" Margin="12,0,0,0"
+                    ToolTip="Texts that are the same, character for character, get one resource" />
+          <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Suggested" Command="{Binding TickSuggestedCommand}" Margin="4,0,0,0" ToolTip="Tick the texts that read like words, as after the scan" />
+          <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="None" Command="{Binding TickNoneCommand}" Margin="4,0,0,0" ToolTip="Untick the texts shown" />
+          <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="All" Command="{Binding TickAllCommand}" Margin="4,0,0,0" ToolTip="Tick every text shown that can move" />
+          <TextBox Width="260" HorizontalAlignment="Left" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=150}" c:Ui.Placeholder="Filter texts, names, properties and files"
+                   AutomationProperties.Name="Filter texts" VerticalAlignment="Center" />
+        </DockPanel>
+
+        <!-- Summary and actions -->
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+          <TextBlock Text="{Binding Skipped}" Style="{StaticResource Caption}" TextWrapping="Wrap" MaxHeight="48" Margin="0,0,0,6" ToolTip="{Binding Skipped}"
+                     Visibility="{Binding Skipped, Converter={StaticResource Presence}}" />
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <Button Content="Close" Command="{Binding CloseCommand}" />
+              <Button Content="Move to resources…" c:Ui.Icon="Globe" Command="{Binding ApplyCommand}" Style="{StaticResource AccentButton}" Margin="8,2,0,2" ToolTip="Review the change to every file first" />
+            </StackPanel>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="{Binding Summary}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Summary}" />
+              <TextBlock Text="{Binding Progress}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" Visibility="{Binding Progress, Converter={StaticResource Presence}}" />
+              <TextBlock Text="{Binding ApplyError}" Foreground="{DynamicResource DangerBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ApplyError}" Visibility="{Binding ApplyError, Converter={StaticResource Presence}}" />
+            </StackPanel>
+          </DockPanel>
+        </StackPanel>
+
+        <!-- The table -->
+        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4">
+          <DockPanel>
+            <Grid DockPanel.Dock="Top" Margin="8,6,24,6" TextElement.Foreground="{DynamicResource MutedBrush}">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="28" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="230" />
+                <ColumnDefinition Width="190" />
+                <ColumnDefinition Width="190" />
+              </Grid.ColumnDefinitions>
+              <TextBlock Grid.Column="1" Text="TEXT" Style="{StaticResource SectionLabel}" Margin="0" />
+              <TextBlock Grid.Column="2" Text="NAME" Style="{StaticResource SectionLabel}" Margin="0" />
+              <TextBlock Grid.Column="3" Text="PROPERTY" Style="{StaticResource SectionLabel}" Margin="0" />
+              <TextBlock Grid.Column="4" Text="FILE" Style="{StaticResource SectionLabel}" Margin="0" />
+            </Grid>
+            <ListBox x:Name="Table" ItemsSource="{Binding VisibleRows}" SelectedItem="{Binding SelectedRow}" BorderThickness="0" HorizontalContentAlignment="Stretch"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                     AutomationProperties.Name="Texts found" MouseDoubleClick="OnTableDoubleClick" KeyDown="OnTableKeyDown">
+              <ListBox.ItemTemplate>
+                <DataTemplate DataType="{x:Type local:XamlLocaliseRowViewModel}">
+                  <Grid x:Name="Row" Margin="0,3">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="28" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="230" />
+                      <ColumnDefinition Width="190" />
+                      <ColumnDefinition Width="190" />
+                    </Grid.ColumnDefinitions>
+                    <CheckBox Grid.Column="0" IsChecked="{Binding IsTicked}" IsEnabled="{Binding CanMove}" VerticalAlignment="Top" Margin="0,3,0,0"
+                              AutomationProperties.Name="{Binding Text, StringFormat=Move {0}}" />
+                    <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                      <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text}" Margin="0,3,0,0" />
+                      <TextBlock Text="{Binding Reason}" Style="{StaticResource Caption}" TextWrapping="Wrap" Visibility="{Binding Reason, Converter={StaticResource Presence}}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Margin="0,0,10,0" Visibility="{Binding CanMove, Converter={StaticResource BooleanToVisibility}}">
+                      <TextBox Text="{Binding Key, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" AutomationProperties.Name="{Binding Text, StringFormat=Name for {0}}" />
+                      <TextBlock Text="Uses the existing name" Style="{StaticResource Caption}" Visibility="{Binding UsesExisting, Converter={StaticResource BooleanToVisibility}}" />
+                      <TextBlock Text="{Binding KeyError}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" FontSize="11" Visibility="{Binding KeyError, Converter={StaticResource Presence}}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="3" Text="{Binding Property}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Property}" Margin="0,3,10,0" />
+                    <TextBlock Grid.Column="4" Text="{Binding Location}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Location}" Margin="0,3,0,0" Foreground="{DynamicResource SubtleBrush}" />
+                  </Grid>
+                  <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding CanMove}" Value="False">
+                      <Setter TargetName="Row" Property="Opacity" Value="0.7" />
+                    </DataTrigger>
+                  </DataTemplate.Triggers>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+        </Border>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

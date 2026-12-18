@@ -167,13 +167,18 @@ public sealed record InlayHint(int Position, string Text, string Kind);
 /// <summary>
 /// Reference counts above a declaration. <paramref name="XamlReferences"/> counts verified XAML uses (bindings,
 /// event handlers); <paramref name="XamlName"/> names the generated member XAML uses, such as SaveCommand.
+/// <paramref name="StartLine"/> and <paramref name="EndLine"/> span the whole declaration, attributes included.
+/// <paramref name="Counted"/> is false when the time for counting ran out first, and the counts then say nothing.
 /// </summary>
-/// <summary><paramref name="StartLine"/> and <paramref name="EndLine"/> span the whole declaration, attributes included.</summary>
-public sealed record CodeLensEntry(int Line, int Position, string Name, int References, int XamlReferences, string? XamlName = null, int StartLine = 0, int EndLine = 0, TestLens? Test = null);
+public sealed record CodeLensEntry(int Line, int Position, string Name, int References, int XamlReferences, string? XamlName = null, int StartLine = 0, int EndLine = 0, TestLens? Test = null, bool Counted = true);
 /// <summary>Set for a test, and without <paramref name="Method"/> for a class with tests. The class is named as in <see cref="TestMethodEntry"/>.</summary>
 public sealed record TestLens(string ClassName, string? Method);
 /// <summary><paramref name="Counted"/> is how many declarations were searched for this answer; the rest kept counts no edit could have changed.</summary>
-public sealed record CodeLensResult(long Version, IReadOnlyList<CodeLensEntry> Entries, bool Complete, string? Status = null, int Counted = 0);
+public sealed record CodeLensResult(long Version, IReadOnlyList<CodeLensEntry> Entries, bool Complete, string? Status = null, int Counted = 0)
+{
+    /// <summary>Declarations after this many in a file get no lens.</summary>
+    public const int MaximumDeclarations = 300;
+}
 /// <summary>
 /// A test method of the loaded solution. <paramref name="ClassName"/> is written as test adapters write it, with nested types after a plus,
 /// and is the class the test runs as, which for an inherited test is not the one the place shows. The declaration begins with its attributes.
@@ -224,6 +229,9 @@ public interface IWorkspaceRpc
     Task<RefreshDiskDocumentsResult> RefreshDiskDocumentsAsync(RefreshDiskDocumentsRequest request, CancellationToken cancellationToken);
     Task<XamlCompletionResult> GetXamlCompletionsAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
     Task<IReadOnlyList<SourceLocation>> GetXamlDefinitionAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
+    /// <summary>The solution's dependency-injection registrations, what asks for each service, and missing, captive and circular dependencies.</summary>
+    Task<DiRegistrationReport> FindDiRegistrationsAsync(DiRegistrationRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new DiRegistrationReport(false, [], [], [], [], [], Status: "This language worker cannot list service registrations. Restart the language service."));
     Task<XamlHoverInfo?> GetXamlHoverAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
     Task<IReadOnlyList<XamlCodeAction>> GetXamlCodeActionsAsync(XamlCompletionRequest request, CancellationToken cancellationToken);
     /// <summary>The XAML refactorings that apply at the caret or selection: extract to resource or style, wrap, convert and the like.</summary>
