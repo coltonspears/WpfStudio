@@ -8,7 +8,7 @@ The server is **off until you turn it on**, listens on this computer only, and a
 
 ![Settings, Agents: the server running, its address and token, what an agent may do, and the setup text for a client](images/mcp/agents-settings.png)
 
-The picture was drawn in a test harness that registers the tracing and workspace tools, hence 22 tools, and before the Build and test level existed. The application registers every tool set below: 60 tools at the default levels, 63 with every level on.
+The picture was drawn in a test harness that registers the tracing and workspace tools, hence 22 tools, and before the Build and test level existed. The application registers every tool set below: 82 tools at the default levels, 87 with every level on.
 
 ## Turn it on and connect a client
 
@@ -41,6 +41,8 @@ Tools are sorted into four levels, and a tool you have not allowed is not offere
 Build and test and Start programs need Control as well: they are greyed out on the page while it is off. Settings saved before the Build and test level existed load with it off.
 
 The tools for quick actions, coverage, search, tasks, packages, Git and the API client sit at the same levels. **Read** also covers the quick actions at a place, the coverage result, Find in workspace, the tasks and their output, the packages, Git status, diffs and history, and the API client's saved requests. **Control the IDE** also covers applying a quick action through the change review, stopping a task and sending a saved API request whose method is `GET`, `HEAD` or `OPTIONS`. **Build and test** also covers running tests with coverage, and **Start programs** also covers running a task and sending a saved API request with any other method (`POST`, `PUT`, `PATCH`, `DELETE`…), which can change data on its server.
+
+The tools for affected tests, code structure, code metrics, build timing and project structure mostly read. **Read** covers which tests the changes affect, the traits of tests, type hierarchies, callers, code metrics and Git hotspots, the newest build timing report, the project graph and references, and a project's settings. **Control the IDE** also covers applying a fix to every place a diagnostic is reported, through the change review. **Build and test** also covers running the affected tests from `tests_affected`.
 
 Beside the levels, one more setting, **Agents may save open documents**, decides whether a tool may write the editor's unsaved edits to disk. It is off by default, and settings saved before it existed load with it off. Saving replaces what was on disk with text you may not have meant to keep, so while it is off:
 
@@ -101,7 +103,8 @@ With it on, these tools save as the IDE's own commands do: a file that already h
 
 | Tool | Level | What it does |
 | --- | --- | --- |
-| `tests_list` | Read | The solution's xUnit, NUnit and MSTest tests as the Tests pane has them, found in the source without a build: project, class, method, file, line and last outcome; filters and pages |
+| `tests_list` | Read | The solution's xUnit, NUnit and MSTest tests as the Tests pane has them, found in the source without a build: project, class, method, file, line, last outcome and traits (such as `Category: Slow`); filters, `trait` among them, and pages |
+| `tests_affected` | Read; Build and test with `run` | The tests the changed files can affect, as **Run affected tests** works them out: tests in a changed file, tests whose code uses a changed type, and the tests of projects that depend on a project whose XAML, resources or project file changed. Unsaved edits count as changed. `since` is `last_test_run` or `last_commit` (without it, what the Tests pane is set to). Returns the tests with file, line, last outcome and traits, the changed files (at most 50) and which projects were narrowed by the language service, at most `max` (100 by default, at most 1,000). With `run` it also runs them through the Tests pane as `tests_run` does, which needs the Build and test level; without that level a call with `run` is refused |
 | `tests_run` | Build and test | Run all tests, or projects, classes and methods by name, or only those that failed, through the Tests pane, where you watch the run. Waits for the end by default with progress, and returns the totals and each failure's message and first stack lines; a failed build returns its errors instead. `wait: false` returns once the run has started |
 | `coverage_run` | Build and test | Run all tests, or projects, classes and methods by name, with coverage, as **Run all tests with coverage** does. The result shows in the Tests pane and beside the code; the call returns the total line coverage |
 | `coverage_summary` | Read | The coverage result the IDE holds, whoever ran it: when it ran, the total, each project, and each file least covered first, paged |
@@ -140,10 +143,24 @@ Every tool here takes a place (path, line and column, all 1-based) or a `symbol`
 | `code_references` | Read | Every use of a symbol across C# and XAML, grouped by file with the line's text, paged. Exact: namesakes are not included |
 | `code_implementations` | Read | What implements an interface or member, or overrides a virtual one |
 | `code_symbol_info` | Read | The signature and documentation the editor's hover shows, also for framework and package symbols |
+| `code_type_hierarchy` | Read | A type's base types, the type, what derives from it or implements it and its interfaces, as **Type hierarchy** shows them: relation, depth and parent row, file and line or assembly, and the members that override or implement. At most `max` rows (200 by default, at most 1,000) in tree order |
+| `code_callers` | Read | The calls to a method, constructor, property or event across the solution, as **Find callers** lists them: the calling member, file, line, column, the line of source and the interface or base member a call goes through. At most `max` (100 by default, at most 500) |
+| `code_metrics` | Read | Maintainability index, cyclomatic complexity, depth of inheritance, class coupling and lines, as the **Code metrics** view calculates them, for the solution, one `project` or the types of one `.cs` file, at `level` project, namespace, type or member, with the view's attention mark under your thresholds. `sortBy` maintainability, complexity, coupling or lines; `onlyAttention`. With `hotspots` it also reads twelve months of Git history and ranks members (or types) by complexity times changes. At most `max` rows and as many hotspots (50 by default, at most 500). Large solutions take a while |
 | `code_rename` | Control | Rename a symbol and every use, XAML bindings and event handlers included. Without `apply` it returns the plan: files, edit counts and warnings. With `apply` the IDE shows you its change review, as for its own rename, and the call waits for your answer; once you accept, the changed files are saved when **Agents may save open documents** is on, except those that already had unsaved edits, and otherwise left unsaved in tabs. The result lists every file with whether it was saved and why a save failed, and a save goes on even if the agent cancels the call. **Undo last workspace edit** takes the whole rename back |
 | `code_format` | Control | Format a C# or XAML file as **Format document** does, in the editor where you see it, then bring back the document you were in. It is saved only when **Agents may save open documents** is on and it had no unsaved edits. When formatting cannot run, such as while the language service is not running, the call fails and says why |
+| `code_fix_all` | Control | Apply the fix for one diagnostic `id` (`IDE0005`, `CA1822`…) to every place it is reported in a `document`, `project` or `solution`, as Ctrl+.'s **Fix all** does. It finds a place the diagnostic is reported (in `path`, else from the Problems list), takes the fix-all offered there and shows the change in the change review, waiting for your answer. When several fixes are offered, the error lists them and `title` chooses one. Changed files are saved as for `code_rename`; the result lists them, at most `max` (200 by default, at most 500) |
 
 The rename asks you rather than applying directly. A rename touches files across the solution, including XAML the agent may never have read, and the review is the IDE's own: it shows each change, refuses when a file changed in the meantime, and keeps the whole edit undoable. An agent that only wants to know what a rename would do asks for the plan, which changes nothing.
+
+### Build timing and project structure
+
+These read what the IDE already holds or what is on disk. None of them builds, restores or changes a project file.
+
+| Tool | Level | What it does |
+| --- | --- | --- |
+| `build_timing` | Read | The newest timed build of the open solution, from **Build > Build with timing report**: how it ended and how long it took, restore time, each project with its time, share and whether it was built or up to date, the slowest targets and tasks over every project, the report's findings and how it compares with the previous timed build. At most `max` projects, targets and tasks (20 by default, at most 200). When no timed build is kept, the error says to run one |
+| `project_dependencies` | Read | Without `project`, every loaded project with what it references and what references it. With `project`, its project and package references with the versions restore chose and whether each is used, appears unused or cannot be told and why (`checkUse`, on by default), and the packages they bring in, from the last restore. With `package` as well, every way that package reaches the project, shortest first. At most `max` (100 by default, at most 500) |
+| `project_properties` | Read | A project's settings as the **Project properties** form reads them from the project file on disk: page, name, value and where the value comes from (`project`, `inherited` from `Directory.Build.props`, `conditioned`, `complex`, or `not_set` with `includeNotSet`), filtered by `page`. Also the names of the launch profiles, never their environment variables or command lines. A user name and password inside an address, such as a package feed's, is shown as `(redacted)` |
 
 ### Open documents
 
@@ -242,6 +259,7 @@ The server lets a program act inside your IDE, so it is built to refuse everythi
 - **A token on every request.** 256 random bits, compared in constant time; a request without it gets 401. Loopback is shared by every program and every user of the machine, and the token is what tells yours apart. It is stored protected for your Windows account (DPAPI) in `mcp.json` in WpfStudio's data folder. **Replace…** makes a new one and cuts off every client that has the old one.
 - **Least privilege.** The four levels above. Building and testing, and starting programs, are off unless you allow them, and a tool that needs them says so instead of failing vaguely.
 - **Files.** Recordings and exports are written to WpfStudio's trace folder and nowhere else; an export takes a file name, not a path. `trace_open` and `memory_capture` read a file you name by full path. The build, problems, tests, code, editor, debugger and XAML tools take only paths inside the folder of the open solution, and refuse any other, including a path through a link or junction that leads out of the folder.
+- **Project settings.** `project_properties` returns launch profiles by name only, since their environment variables and command lines can hold secrets, and replaces the user name and password inside any address in a setting with `(redacted)`. It never reads user secrets.
 - **Nothing is hidden.** Recent activity shows what was called.
 
 What it does not protect against:
