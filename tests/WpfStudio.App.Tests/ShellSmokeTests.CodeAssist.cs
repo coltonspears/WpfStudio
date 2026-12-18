@@ -185,6 +185,8 @@ public sealed partial class ShellSmokeTests
         await shell.LoadWorkspaceAsync(path);
         await UntilAsync(() => !shell.IsProjectModelRefreshing, "MSBuild to replace the saved project model");
         Assert.False(shell.Workspace!.Cached, shell.Status);
+        // The workspace's last tabs come back once it has loaded, and the one that was in front then takes the front from a tab opened meanwhile.
+        await shell.Session.Restoring;
     }
 
     // Symbols changing close an open popup, and rightly so. Waits for the document to go quiet.
