@@ -21,6 +21,8 @@ public sealed class CodingAgentsViewModelTests
     {
         var starter = new FakeAgentStarter();
         var context = new ShellTestContext(configure: services => services.AddSingleton<IAgentProcessStarter>(starter));
+        // The build machine's own proxy must not show up in the environments these tests compare; ProxyEnvironmentShellTests cover it.
+        context.Shell.Network.PassProxyToTerminals = false;
         var agents = context.Shell.CodingAgents;
         await agents.InitializeAsync();
         return (context, starter, agents);

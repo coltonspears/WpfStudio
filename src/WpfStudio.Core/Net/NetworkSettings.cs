@@ -28,4 +28,6 @@ public sealed record NetworkSettings
     public bool UseDefaultCredentials { get; init; }
     public string ProxyUserName { get; init; } = "";
     public string? ProtectedProxyPassword { get; init; }
+    /// <summary>Terminals and coding agent sessions get this proxy as HTTP_PROXY, HTTPS_PROXY and NO_PROXY (see <see cref="ProxyEnvironment"/>).</summary>
+    public bool PassProxyToTerminals { get; init; } = true;
 }

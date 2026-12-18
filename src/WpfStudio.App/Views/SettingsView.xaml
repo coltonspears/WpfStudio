@@ -563,6 +563,14 @@
                 <TextBlock Text="Leave the user name empty when the proxy needs no sign-in. The password is protected for your Windows account in settings.json." Style="{StaticResource RowNote}" Margin="0,6,0,4" />
                 <TextBlock Text="{Binding Notice}" Foreground="{DynamicResource WarningBrush}" FontSize="11.5" TextWrapping="Wrap" Visibility="{Binding Notice, Converter={StaticResource Presence}}" />
               </StackPanel>
+              <Border Style="{StaticResource Divider}" Margin="0,8,0,2" />
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding PassProxyToTerminals}" AutomationProperties.Name="Give terminals and coding agents this proxy">
+                <StackPanel>
+                  <TextBlock Text="Give terminals and coding agents this proxy (HTTP_PROXY, HTTPS_PROXY, NO_PROXY)" Style="{StaticResource RowName}" />
+                  <TextBlock Text="Applies to terminals and agent sessions started from now on. Programs started there can read a proxy password given here." Style="{StaticResource RowNote}" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding TerminalProxyNotes}" Style="{StaticResource RowNote}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding TerminalProxyNotes, Converter={StaticResource Presence}}" />
+                </StackPanel>
+              </CheckBox>
             </StackPanel>
           </Border>
           <TextBlock Text="TEST" Style="{StaticResource GroupLabel}" />
