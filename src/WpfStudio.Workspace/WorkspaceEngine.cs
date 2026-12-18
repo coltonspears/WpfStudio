@@ -440,17 +440,55 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         return current.WithChanges(new TextChange(TextSpan.FromBounds(prefix, synchronized.Length - suffix), after[prefix..(after.Length - suffix)]));
     }
 
-    /// <summary>The names that appear a different number of times after an edit.</summary>
-    private static IEnumerable<string> ChangedNames(SyntaxNode before, SyntaxNode after)
+    /// <summary>
+    /// The names that appear a different number of times after an edit, counting identifiers in structured trivia too. A tree parsed
+    /// again after an edit shares every part the edit left alone with the tree before it, so only the parts that are not shared are
+    /// counted: a shared part holds the same identifiers on both sides and adds nothing to any difference. Counting both whole trees
+    /// took 45 ms of every keystroke in an 8,000-line file, most of it building the structure of each documentation comment.
+    /// </summary>
+    internal static IEnumerable<string> ChangedNames(SyntaxNode before, SyntaxNode after)
     {
         var uses = new Dictionary<string, int>(StringComparer.Ordinal);
-        void Count(SyntaxNode root, int by)
+        void Count(SyntaxNodeOrToken part, int by)
         {
-            foreach (var token in root.DescendantTokens(descendIntoTrivia: true))
-                if (token.IsKind(SyntaxKind.IdentifierToken)) uses[token.ValueText] = uses.GetValueOrDefault(token.ValueText) + by;
+            if (part.AsNode() is { } node)
+            {
+                foreach (var token in node.DescendantTokens(descendIntoTrivia: true)) Add(token, by);
+                return;
+            }
+            var single = part.AsToken();
+            Add(single, by);
+            foreach (var trivia in single.LeadingTrivia.Concat(single.TrailingTrivia))
+                if (trivia.GetStructure() is { } structure)
+                    foreach (var token in structure.DescendantTokens(descendIntoTrivia: true)) Add(token, by);
         }
-        Count(before, 1);
-        Count(after, -1);
+        void Add(SyntaxToken token, int by)
+        {
+            if (token.IsKind(SyntaxKind.IdentifierToken)) uses[token.ValueText] = uses.GetValueOrDefault(token.ValueText) + by;
+        }
+        void Compare(SyntaxNodeOrToken old, SyntaxNodeOrToken now)
+        {
+            if (old.IsIncrementallyIdenticalTo(now)) return;
+            if (old.AsNode() is not { } oldNode || now.AsNode() is not { } newNode || oldNode.RawKind != newNode.RawKind)
+            {
+                Count(old, 1);
+                Count(now, -1);
+                return;
+            }
+            var oldParts = oldNode.ChildNodesAndTokens();
+            var newParts = newNode.ChildNodesAndTokens();
+            int start = 0, oldEnd = oldParts.Count, newEnd = newParts.Count;
+            while (start < oldEnd && start < newEnd && oldParts[start].IsIncrementallyIdenticalTo(newParts[start])) start++;
+            while (oldEnd > start && newEnd > start && oldParts[oldEnd - 1].IsIncrementallyIdenticalTo(newParts[newEnd - 1])) { oldEnd--; newEnd--; }
+            if (oldEnd - start == newEnd - start)
+                for (int i = start; i < oldEnd; i++) Compare(oldParts[i], newParts[i]);
+            else
+            {
+                for (int i = start; i < oldEnd; i++) Count(oldParts[i], 1);
+                for (int i = start; i < newEnd; i++) Count(newParts[i], -1);
+            }
+        }
+        Compare(before, after);
         return uses.Where(pair => pair.Value != 0).Select(pair => pair.Key);
     }
 
