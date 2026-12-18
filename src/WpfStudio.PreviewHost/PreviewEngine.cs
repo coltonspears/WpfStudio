@@ -36,6 +36,8 @@ public sealed class PreviewEngine : IPreviewRpc, IDisposable
     private string? _status;
     private PreviewBuildProvenance? _build;
     private PreviewScenarioProvenance? _scenario;
+    /// <summary>What the current render's variant changed, put back when its preview is cleared.</summary>
+    private PreviewVariantScope? _variant;
 
     public PreviewEngine(Dispatcher dispatcher, string? shadowDirectory = null, string? shadowToken = null,
         string? sessionId = null, int parentProcessId = 0)
@@ -70,7 +72,10 @@ public sealed class PreviewEngine : IPreviewRpc, IDisposable
                 _log.AddRange(_assemblies.UnresolvedAssemblies().Select(message => new PreviewDiagnostic(message, "Warning")));
             }
             _log.AddRange(_assemblies.SymbolDirectoryLoads());
-            return Snapshot();
+            var snapshot = Snapshot();
+            // The view is built and drawn: the thread's cultures go back now, its theme when the preview is cleared.
+            _variant?.RestoreCulture();
+            return snapshot;
         }, cancellationToken);
 
     /// <summary>Loads, hosts and lays out the requested view. Returns what stopped it, with the preview cleared, or null once the view is ready to capture.</summary>
@@ -95,13 +100,16 @@ public sealed class PreviewEngine : IPreviewRpc, IDisposable
                 throw new ArgumentException("Preview dimensions must be between 32 and 4096 pixels.");
             _scene.Width = (int)Math.Ceiling(request.Width);
             _scene.Height = (int)Math.Ceiling(request.Height);
+            _variant = PreviewVariantScope.Enter(request.Variant);
+            _scene.Scale = _variant?.Scale ?? 1;
             if (request.Mode is not (PreviewMode.Source or PreviewMode.Compiled)) throw new InvalidOperationException("Unknown preview mode.");
             var assembly = _assemblies.Load(request);
             // The steps below can each take a while. A render a newer one has replaced stops between them, so the newer one starts sooner.
             cancellationToken.ThrowIfCancellationRequested();
             _scene.ScenarioActivation = PreviewScenarioActivation.Validate(request, assembly);
-            var loaded = _loader.Load(request, assembly, _scene.ScenarioActivation, cancellationToken);
+            var loaded = _loader.Load(request, assembly, _scene.ScenarioActivation, cancellationToken, _variant);
             _scene.Root = loaded.Root; _scene.Document = loaded.Document; _build = loaded.Build; _status = loaded.Status;
+            _variant?.ApplyToRoot(loaded.Root);
             if (request.SizeToRoot) _scene.ApplyRootSize();
             if (_scene.ScenarioActivation is { } activation)
             {
@@ -226,7 +234,7 @@ public sealed class PreviewEngine : IPreviewRpc, IDisposable
         var diagnostics = _log.Snapshot().Concat(bindingFailures.Select(failure => failure.Diagnostic));
         if (dataNotice is not null) diagnostics = diagnostics.Prepend(new PreviewDiagnostic(dataNotice, "Information"));
         string status = _status ?? "Isolated XAML preview. Code-behind and application startup are not executed. Source navigation tracks authored elements, including template instances.";
-        return new(_scene.Version, true, image, _scene.Width, _scene.Height, nodes, diagnostics.Distinct().ToArray(),
+        return new(_scene.Version, true, image, _scene.PixelWidth, _scene.PixelHeight, nodes, diagnostics.Distinct().ToArray(),
             dataNotice is null ? status : dataNotice + " " + status, _build, _scenario, _native.Identity,
             _scene.Document?.DesignData is { Count: > 0 } designData ? designData.ToArray() : null);
     }
@@ -239,6 +247,9 @@ public sealed class PreviewEngine : IPreviewRpc, IDisposable
         _scene.Close();
         _inspector.ForgetBindings();
         _tree.Clear();
+        _variant?.Restore();
+        _variant = null;
+        _scene.Scale = 1;
     }
 
     public void Dispose()
