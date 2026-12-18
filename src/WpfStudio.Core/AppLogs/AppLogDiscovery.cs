@@ -84,19 +84,26 @@ public static partial class AppLogDiscovery
         return new(Sets(search.Found, runStarted), search.Searched, search.Truncated);
     }
 
-    /// <summary>The build output folders: the one given, else bin/&lt;configuration&gt;/&lt;framework&gt; under the project.</summary>
+    /// <summary>
+    /// The build output folders: the one given when it exists, else the folders under bin/&lt;configuration&gt; that hold a build
+    /// (bin/Debug/net8.0 for an SDK project, bin/Debug itself for a classic one), else every folder there.
+    /// </summary>
     private static IReadOnlyList<string> OutputFolders(AppLogProjectInfo project, string projectFolder)
     {
-        if (project.OutputFolder is { Length: > 0 } output) return [Path.GetFullPath(output)];
+        if (project.OutputFolder is { Length: > 0 } output && Directory.Exists(output)) return [Path.GetFullPath(output)];
         string bin = Path.Combine(projectFolder, "bin", project.Configuration);
         if (!Directory.Exists(bin)) return [];
         try
         {
-            var frameworks = Directory.GetDirectories(bin).Take(10).ToList();
-            return frameworks.Count == 0 ? [bin] : frameworks;
+            var folders = Directory.GetDirectories(bin).Take(10).ToList();
+            var built = folders.Prepend(bin).Where(HoldsBuild).ToList();
+            return built.Count > 0 ? built : folders.Count > 0 ? folders : [bin];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
     }
+
+    private static bool HoldsBuild(string folder) =>
+        Directory.EnumerateFiles(folder, "*.dll").Any() || Directory.EnumerateFiles(folder, "*.exe").Any();
 
     /// <summary>A path from a setting: environment variables expanded, relative to the app's folder.</summary>
     private static string Resolve(string path, string baseFolder, AppLogProjectInfo project)

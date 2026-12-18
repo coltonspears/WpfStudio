@@ -96,6 +96,19 @@ public sealed class AppLogDiscoveryTests : IDisposable
     }
 
     [Fact]
+    public void AClassicBuildAndAnOutputFolderNotBuiltYetStillLeadToTheLogs()
+    {
+        File("Shop/Shop.csproj", "<Project />");
+        File("Shop/bin/Debug/Shop.exe", "MZ");
+        File("Shop/bin/Debug/appsettings.json", "{\"Serilog\":{\"WriteTo\":[{\"Name\":\"File\",\"Args\":{\"path\":\"diagnostics/shop.log\"}}]}}");
+        File("Shop/bin/Debug/diagnostics/shop.log");
+        File("Shop/bin/Debug/logs/app.log");
+        var found = AppLogDiscovery.Find(Project() with { OutputFolder = Path.Combine(_root, "Shop", "bin", "x64", "Debug") });
+        Assert.Equal(["app.log", "shop.log"], found.Sets.Select(set => set.Name).Order(StringComparer.Ordinal));
+        Assert.Contains(found.Sets, set => set.Name == "shop.log" && set.Origin == "Serilog in appsettings.json");
+    }
+
+    [Fact]
     public void TheSearchIsBoundedInDepth()
     {
         File("Shop/Shop.csproj", "<Project />");
