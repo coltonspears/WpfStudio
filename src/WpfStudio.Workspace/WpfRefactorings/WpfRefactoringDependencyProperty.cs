@@ -51,16 +51,13 @@ internal sealed class WpfRefactoringDependencyProperty : CodeRefactoringProvider
             case LiteralExpressionSyntax literal when literal.Kind() is SyntaxKind.DefaultLiteralExpression or SyntaxKind.NullLiteralExpression:
                 value = fallback;
                 return true;
-            case DefaultExpressionSyntax explicitDefault:
-                value = explicitDefault.WithoutTrivia().ToString();
-                return true;
-            case { } initializer when model.GetConstantValue(initializer, cancellationToken).HasValue:
+            case { } initializer when initializer is DefaultExpressionSyntax || model.GetConstantValue(initializer, cancellationToken).HasValue:
                 var text = initializer.WithoutTrivia().ToString();
                 var target = nullableValue ? ((INamedTypeSymbol)type).TypeArguments[0] : type;
                 var actual = model.GetTypeInfo(initializer, cancellationToken).Type;
-                // PropertyMetadata takes object: 0 for a double property would box an int, and registration would throw.
+                // PropertyMetadata takes object: 0 or default(int) for a double property would box an int, and registration would throw.
                 value = target.IsValueType && actual is not null && !SymbolEqualityComparer.Default.Equals(actual, target)
-                    ? $"({typeText}){(initializer is LiteralExpressionSyntax or IdentifierNameSyntax or MemberAccessExpressionSyntax ? text : $"({text})")}"
+                    ? $"({typeText}){(initializer is LiteralExpressionSyntax or IdentifierNameSyntax or MemberAccessExpressionSyntax or DefaultExpressionSyntax ? text : $"({text})")}"
                     : text;
                 return true;
             default:

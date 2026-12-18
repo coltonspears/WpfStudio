@@ -258,7 +258,7 @@ internal static class WpfRefactoringSymbols
 
     /// <summary>
     /// The name a backing field for <paramref name="property"/> gets in this type: <c>_name</c>, <c>m_name</c> or <c>name</c>,
-    /// whichever its instance fields mostly use, and <c>_name</c> when it has none. Keywords are escaped.
+    /// whichever its instance fields mostly use, and <c>_name</c> when it has none or when the bare name would be <c>value</c> or <c>field</c>. Keywords are escaped.
     /// </summary>
     public static string BackingFieldName(INamedTypeSymbol type, string property)
     {
@@ -269,7 +269,8 @@ internal static class WpfRefactoringSymbols
         var bare = names.Count(n => n.Length > 0 && char.IsLower(n[0]) && !n.StartsWith("m_", StringComparison.Ordinal));
         var camel = char.ToLowerInvariant(property[0]) + property[1..];
         if (prefixedM > underscore && prefixedM >= bare) return "m_" + camel;
-        if (bare > underscore && bare > prefixedM) return SyntaxFacts.GetKeywordKind(camel) == SyntaxKind.None ? camel : "@" + camel;
+        // Inside the accessors "value" is the setter's parameter and "field" the property's own backing field, and they would hide a field of that name.
+        if (bare > underscore && bare > prefixedM && camel is not ("value" or "field")) return SyntaxFacts.GetKeywordKind(camel) == SyntaxKind.None ? camel : "@" + camel;
         return "_" + camel;
     }
 }

@@ -61,6 +61,35 @@ public sealed class WpfRefactoringDependencyPropertyTests
     }
 
     [Fact]
+    public async Task ExplicitDefaultOfAnotherTypeIsCastToThePropertyType()
+    {
+        // new PropertyMetadata(default(int)) would box an int for a double property, and registration would throw.
+        var after = await ApplyAsync(Convert, Gauge("public double Va$$lue { get; set; } = default(int);"));
+        Assert.Contains("new PropertyMetadata((double)default(int))", after);
+    }
+
+    [Fact]
+    public async Task ExplicitDefaultOfThePropertyTypeIsNotCast()
+    {
+        var after = await ApplyAsync(Convert, Gauge("public double Va$$lue { get; set; } = default(double);"));
+        Assert.Contains("new PropertyMetadata(default(double))", after);
+    }
+
+    [Fact]
+    public async Task ConstantForANullableValueTypeIsCastToTheNullableType()
+    {
+        var after = await ApplyAsync(Convert, Gauge("public double? Va$$lue { get; set; } = 1;"));
+        Assert.Contains("new PropertyMetadata((double?)1)", after);
+    }
+
+    [Fact]
+    public async Task ConstantOfTheUnderlyingTypeOfANullableIsNotCast()
+    {
+        var after = await ApplyAsync(Convert, Gauge("public int? Va$$lue { get; set; } = default(int);"));
+        Assert.Contains("new PropertyMetadata(default(int))", after);
+    }
+
+    [Fact]
     public async Task MatchingConstantIsNotCast()
     {
         var after = await ApplyAsync(Convert, Gauge("public double Va$$lue { get; set; } = 0.5;"));

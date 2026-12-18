@@ -217,6 +217,27 @@ public sealed class WpfRefactoringNotifyingPropertyTests
         Assert.Contains($"set => SetProperty(ref {expected}, value);", after);
     }
 
+    // A bare field called "value" would be the setter's own parameter, and "field" the accessor's own backing field.
+    [Theory]
+    [InlineData("Value", "_value")]
+    [InlineData("Field", "_field")]
+    public async Task BareFieldNameThatAnAccessorWouldShadowGetsAnUnderscore(string property, string expected)
+    {
+        var camel = char.ToLowerInvariant(property[0]) + property[1..];
+        var after = await ApplyAsync($"Convert '{property}' to a notifying property", Person($"private int count;\n    public int {property[..2]}$${property[2..]} {{ get; set; }}"), BaseWithSetProperty);
+        Assert.Contains($"private int {expected};", after);
+        Assert.Contains($"public int {property} {{ get => {expected}; set => SetProperty(ref {expected}, value); }}", after);
+        Assert.DoesNotContain($"ref {camel},", after);
+    }
+
+    [Fact]
+    public async Task BareValueFieldInABlockSetterGetsAnUnderscore()
+    {
+        var after = await ApplyAsync("Convert 'Value' to a notifying property", Person("private int count;\n    public int Va$$lue { get; set; }", "Notifier"), BaseWithRaise);
+        Assert.Contains("if (EqualityComparer<int>.Default.Equals(_value, value)) return;", after);
+        Assert.Contains("_value = value;", after);
+    }
+
     [Fact]
     public async Task KeywordFieldNameIsEscaped()
     {
@@ -359,6 +380,13 @@ public sealed class WpfRefactoringNotifyingPropertyTests
                 [property: System.ComponentModel.Description("Name")]
                 private string _name = "";
             """), after);
+    }
+
+    [Fact]
+    public async Task ObservablePropertyNamedValueInABareFieldClassGetsAnUnderscore()
+    {
+        var after = await ApplyAsync("Convert 'Value' to an [ObservableProperty] field", Toolkit("private int count;\n    public int Va$$lue { get; set; }"), WpfRefactoringHarness.Toolkit);
+        Assert.Contains("private int _value;", after);
     }
 
     [Fact]
