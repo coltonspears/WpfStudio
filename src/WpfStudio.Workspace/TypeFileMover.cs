@@ -78,16 +78,54 @@ public static class TypeFileMover
         if (target.OnlyType) return new(name, path, target.Path, null, null, IsRename: true);
         var layout = Layout.Of(root, text, target.Type);
         if (layout.Problem is { } placement) throw new InvalidOperationException(placement);
+        if (await FileLocalProblemAsync(document, root, target.Type, cancellationToken).ConfigureAwait(false) is { } local) throw new InvalidOperationException(local);
         var usings = Usings(root);
         var candidateNew = Compose(root, text, layout, _ => true);
         var candidateOld = Remove(text, layout.Start, layout.End);
         // The compiler decides which usings each file needs, so that crefs, extension methods and attributes count as uses.
         var (originalUnused, oldUnused, newUnused) = await UnusedAsync(document, candidateOld, target.Path, candidateNew, cancellationToken).ConfigureAwait(false);
-        var newText = Compose(root, text, layout, index => !newUnused.Contains(index));
+        // The new file holds only the usings of the file and of the namespaces around the type, in the same order, so its directive
+        // numbers are translated back to the original file's before Compose leaves out the unused ones.
+        var written = Enumerable.Range(0, usings.Count).Where(index => usings[index].Parent is CompilationUnitSyntax
+            || layout.Namespaces.Contains(usings[index].Parent as BaseNamespaceDeclarationSyntax)).ToArray();
+        var unusedInNew = newUnused.Where(index => index < written.Length).Select(index => written[index]).ToHashSet();
+        var newText = Compose(root, text, layout, index => !unusedInNew.Contains(index));
         // The old file loses only the usings the move made unnecessary; ones nothing used before stay for the user to tidy.
         var oldText = RemoveUsings(candidateOld, CSharpSyntaxTree.ParseText(candidateOld, (CSharpParseOptions?)document.Project.ParseOptions, cancellationToken: cancellationToken),
             oldUnused.Where(index => !originalUnused.Contains(index) && index < usings.Count).ToHashSet(), cancellationToken);
         return new(name, path, target.Path, oldText, newText, ReplacesEmptyFile: target.ReplacesEmptyFile);
+    }
+
+    /// <summary>
+    /// Why the move would break code that compiles now: a <c>file</c> type is visible only in its own file, so the moved type may not
+    /// use one that stays, and a <c>file</c> type that moves may not be used by what stays. Null when neither happens.
+    /// </summary>
+    private static async Task<string?> FileLocalProblemAsync(Document document, CompilationUnitSyntax root, MemberDeclarationSyntax type, CancellationToken cancellationToken)
+    {
+        // Without a file type in the file there is nothing to find, and no semantic model is needed.
+        if (!root.DescendantNodes(node => node is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax or TypeDeclarationSyntax)
+            .OfType<MemberDeclarationSyntax>().Any(member => member.Modifiers.Any(SyntaxKind.FileKeyword))) return null;
+        if (await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false) is not { } model) return null;
+        var name = Name(type);
+        var moved = model.GetDeclaredSymbol(type, cancellationToken) as INamedTypeSymbol;
+        bool Inside(ISymbol symbol, SyntaxNode node) => symbol.DeclaringSyntaxReferences.Any(reference => reference.SyntaxTree == node.SyntaxTree && node.FullSpan.Contains(reference.Span));
+        INamedTypeSymbol? FileType(SimpleNameSyntax use)
+        {
+            var info = model.GetSymbolInfo(use, cancellationToken);
+            var symbol = info.Symbol ?? info.CandidateSymbols.FirstOrDefault();
+            if (symbol is IMethodSymbol { MethodKind: MethodKind.Constructor } constructor) symbol = constructor.ContainingType;
+            for (var current = symbol as INamedTypeSymbol ?? symbol?.ContainingType; current is not null; current = current.ContainingType)
+                if (current.IsFileLocal) return current;
+            return null;
+        }
+        foreach (var use in type.DescendantNodes(descendIntoTrivia: true).OfType<SimpleNameSyntax>())
+            if (FileType(use) is { } local && !Inside(local, type))
+                return $"{name} uses {local.Name}, which is declared with the file modifier and can only be used in this file. Move them together by hand, or remove file from {local.Name} first.";
+        if (moved is null || !moved.IsFileLocal) return null;
+        foreach (var use in root.DescendantNodes(descendIntoTrivia: true).OfType<SimpleNameSyntax>())
+            if (!type.FullSpan.Contains(use.Span) && FileType(use) is { } local && SymbolEqualityComparer.Default.Equals(local.OriginalDefinition, moved.OriginalDefinition))
+                return $"{name} is declared with the file modifier, and {Name(use.Ancestors().OfType<MemberDeclarationSyntax>().LastOrDefault(IsType) ?? type)} in this file uses it. Move them together by hand, or remove file from {name} first.";
+        return null;
     }
 
     private static bool SamePath(string left, string right) => string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), StringComparison.OrdinalIgnoreCase);

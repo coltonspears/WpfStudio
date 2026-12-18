@@ -13,13 +13,28 @@ public sealed class TypeFileMoverTests
         return await TypeFileMover.PlanAsync(document, position, path => existing?.GetValueOrDefault(Path.GetFileName(path)));
     }
 
+    /// <summary>
+    /// The raw string literals here are written with LF line endings, whatever the checkout turned them into: a CRLF checkout on
+    /// Windows makes them CRLF. CRLF sources have tests of their own, written with explicit "\r\n".
+    /// </summary>
+    private static string Lf(string text) => text.ReplaceLineEndings("\n");
+
+    /// <summary>Every line break of <paramref name="text"/> is <paramref name="eol"/>: no lone LF in a CRLF file, no CRLF in an LF one.</summary>
+    private static void AssertEndings(string eol, string? text)
+    {
+        Assert.NotNull(text);
+        if (eol == "\n") Assert.DoesNotContain("\r", text, StringComparison.Ordinal);
+        else Assert.DoesNotContain("\n", text.Replace("\r\n", "", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Contains(eol, text, StringComparison.Ordinal);
+    }
+
     private static async Task<string> RefusedAsync(string source, string file = "Source.cs", IReadOnlyDictionary<string, string>? existing = null) =>
         (await Assert.ThrowsAsync<InvalidOperationException>(() => MoveAsync(source, file, existing))).Message;
 
     [Fact]
     public async Task AFileScopedNamespaceIsKeptAndTheUsingsAreSplitBetweenTheFiles()
     {
-        var plan = await MoveAsync("""
+        var plan = await MoveAsync(Lf("""
             using System;
             using System.Text;
 
@@ -35,9 +50,9 @@ public sealed class TypeFileMoverTests
                 public StringBuilder Notes { get; } = new();
             }
 
-            """);
+            """));
         Assert.Equal("Order.cs", Path.GetFileName(plan.NewPath));
-        Assert.Equal("""
+        Assert.Equal(Lf("""
             using System.Text;
 
             namespace App;
@@ -47,8 +62,8 @@ public sealed class TypeFileMoverTests
                 public StringBuilder Notes { get; } = new();
             }
 
-            """, plan.NewText);
-        Assert.Equal("""
+            """), plan.NewText);
+        Assert.Equal(Lf("""
             using System;
 
             namespace App;
@@ -58,13 +73,13 @@ public sealed class TypeFileMoverTests
                 public DateTime Created { get; set; }
             }
 
-            """, plan.OldText);
+            """), plan.OldText);
     }
 
     [Fact]
     public async Task ABlockNamespaceIsKeptWithItsBracesAndIndentation()
     {
-        var plan = await MoveAsync("""
+        var plan = await MoveAsync(Lf("""
             using System;
             using System.Collections.Generic;
 
@@ -81,8 +96,8 @@ public sealed class TypeFileMoverTests
                 }
             }
 
-            """);
-        Assert.Equal("""
+            """));
+        Assert.Equal(Lf("""
             using System;
 
             namespace App
@@ -93,8 +108,8 @@ public sealed class TypeFileMoverTests
                 }
             }
 
-            """, plan.NewText);
-        Assert.Equal("""
+            """), plan.NewText);
+        Assert.Equal(Lf("""
             using System.Collections.Generic;
 
             namespace App
@@ -105,13 +120,13 @@ public sealed class TypeFileMoverTests
                 }
             }
 
-            """, plan.OldText);
+            """), plan.OldText);
     }
 
     [Fact]
     public async Task UsingsInsideTheNamespaceStayInsideIt()
     {
-        var plan = await MoveAsync("""
+        var plan = await MoveAsync(Lf("""
             namespace App
             {
                 using System;
@@ -128,8 +143,8 @@ public sealed class TypeFileMoverTests
                 }
             }
 
-            """);
-        Assert.Equal("""
+            """));
+        Assert.Equal(Lf("""
             namespace App
             {
                 using System.Text;
@@ -140,8 +155,8 @@ public sealed class TypeFileMoverTests
                 }
             }
 
-            """, plan.NewText);
-        Assert.Equal("""
+            """), plan.NewText);
+        Assert.Equal(Lf("""
             namespace App
             {
                 using System;
@@ -152,7 +167,7 @@ public sealed class TypeFileMoverTests
                 }
             }
 
-            """, plan.OldText);
+            """), plan.OldText);
     }
 
     [Fact]
@@ -166,7 +181,7 @@ public sealed class TypeFileMoverTests
     [Fact]
     public async Task UsingStaticAndAliasesGoWhereTheyAreUsed()
     {
-        var plan = await MoveAsync("""
+        var plan = await MoveAsync(Lf("""
             using static System.Math;
             using Text = System.Text.StringBuilder;
             using System;
@@ -184,7 +199,7 @@ public sealed class TypeFileMoverTests
                 public Text Builder { get; } = new();
             }
 
-            """);
+            """));
         Assert.Contains("using static System.Math;", plan.NewText);
         Assert.Contains("using Text = System.Text.StringBuilder;", plan.NewText);
         Assert.DoesNotContain("using System;", plan.NewText);
@@ -196,7 +211,7 @@ public sealed class TypeFileMoverTests
     [Fact]
     public async Task AUsingNothingNeededBeforeStaysInTheOldFile()
     {
-        var plan = await MoveAsync("""
+        var plan = await MoveAsync(Lf("""
             using System;
             using System.IO;
 
@@ -209,7 +224,7 @@ public sealed class TypeFileMoverTests
 
             public class $$Move { }
 
-            """);
+            """));
         Assert.Contains("using System.IO;", plan.OldText);
         Assert.DoesNotContain("using", plan.NewText);
     }
@@ -217,7 +232,7 @@ public sealed class TypeFileMoverTests
     [Fact]
     public async Task AttributesDocumentationAndCommentsMoveWithTheType()
     {
-        var plan = await MoveAsync("""
+        var plan = await MoveAsync(Lf("""
             using System;
 
             namespace App;
@@ -230,8 +245,8 @@ public sealed class TypeFileMoverTests
             [Obsolete("Use Order2")]
             public class $$Order { }
 
-            """);
-        Assert.Equal("""
+            """));
+        Assert.Equal(Lf("""
             using System;
 
             namespace App;
@@ -242,14 +257,14 @@ public sealed class TypeFileMoverTests
             [Obsolete("Use Order2")]
             public class Order { }
 
-            """, plan.NewText);
+            """), plan.NewText);
         Assert.Equal("namespace App;\n\npublic class Keep { }\n", plan.OldText);
     }
 
     [Fact]
     public async Task TheFileHeaderIsCopiedAndKept()
     {
-        var plan = await MoveAsync("""
+        var plan = await MoveAsync(Lf("""
             // Copyright (c) Contoso.
             // Licensed under MIT.
 
@@ -259,7 +274,7 @@ public sealed class TypeFileMoverTests
 
             public class $$B { }
 
-            """);
+            """));
         Assert.Equal("// Copyright (c) Contoso.\n// Licensed under MIT.\n\nnamespace App;\n\npublic class B { }\n", plan.NewText);
         Assert.StartsWith("// Copyright (c) Contoso.", plan.OldText);
     }
@@ -464,7 +479,7 @@ public sealed class TypeFileMoverTests
     [Fact]
     public async Task BothFilesCompileAfterTheMove()
     {
-        var source = """
+        var source = Lf("""
             using System;
             using System.Linq;
 
@@ -484,7 +499,7 @@ public sealed class TypeFileMoverTests
                 public DateTime Placed { get; set; }
             }
 
-            """;
+            """);
         var position = source.IndexOf("$$", StringComparison.Ordinal);
         source = source.Replace("$$", "", StringComparison.Ordinal);
         using var fixture = new TypeFileFixture();
@@ -502,7 +517,7 @@ public sealed class TypeFileMoverTests
     [Fact]
     public async Task AUsingNeededOnlyByACrefMovesWithTheType()
     {
-        var plan = await MoveAsync("""
+        var plan = await MoveAsync(Lf("""
             using System.Text;
 
             namespace App;
@@ -512,7 +527,7 @@ public sealed class TypeFileMoverTests
             /// <summary>Like a <see cref="StringBuilder"/>.</summary>
             public class $$Buffer { }
 
-            """);
+            """));
         Assert.Contains("using System.Text;", plan.NewText);
         Assert.DoesNotContain("using System.Text;", plan.OldText);
     }
@@ -553,4 +568,72 @@ public sealed class TypeFileMoverTests
     [Fact]
     public async Task GeneratedFilesAreNotChanged() =>
         Assert.Contains("generated", await RefusedAsync("namespace App;\n\npublic class A { }\n\npublic class $$B { }\n", "Source.g.cs"));
+
+    [Fact]
+    public async Task UsingsOfAnEarlierNamespaceDoNotShiftWhichUsingsTheNewFileKeeps()
+    {
+        var plan = await MoveAsync(Lf("""
+            namespace First
+            {
+                using System.Linq;
+
+                public static class Query { public static int Count(int[] values) => values.Count(); }
+            }
+
+            namespace App
+            {
+                using System.Text;
+                using System.Collections;
+
+                public class Keep { public IEnumerable? Items; }
+
+                public class $$Buffer { public StringBuilder Text { get; } = new(); }
+            }
+
+            """));
+        Assert.Equal(Lf("""
+            namespace App
+            {
+                using System.Text;
+
+                public class Buffer { public StringBuilder Text { get; } = new(); }
+            }
+
+            """), plan.NewText);
+        Assert.Contains("using System.Collections;", plan.OldText);
+        Assert.Contains("using System.Linq;", plan.OldText);
+    }
+
+    [Fact]
+    public async Task ATypeThatUsesAFileTypeThatStaysIsRefused() =>
+        Assert.Equal("Customer uses Cache, which is declared with the file modifier and can only be used in this file. Move them together by hand, or remove file from Cache first.",
+            await RefusedAsync("namespace App;\n\npublic class $$Customer { public void M() { _ = new Cache(); } }\n\nfile class Cache { }\n"));
+
+    [Fact]
+    public async Task AFileTypeThatOthersInTheFileUseIsRefused() =>
+        Assert.Equal("Cache is declared with the file modifier, and Customer in this file uses it. Move them together by hand, or remove file from Cache first.",
+            await RefusedAsync("namespace App;\n\npublic class Customer { public void M() { _ = new Cache(); } }\n\nfile class $$Cache { }\n"));
+
+    [Fact]
+    public async Task AFileTypeNothingElseUsesMoves()
+    {
+        var plan = await MoveAsync("namespace App;\n\npublic class Customer { }\n\nfile class $$Cache { public Cache Self => this; }\n");
+        Assert.Equal("namespace App;\n\nfile class Cache { public Cache Self => this; }\n", plan.NewText);
+    }
+
+    // Every part the new file is built from (header, #nullable and #define state, usings, a block namespace, a repeated #if, the
+    // closing brace) and the blank lines tidied in the old file, once with each line ending.
+    private const string EveryPart = "// Header.\n\n#define TRACE\n#nullable enable\nusing System;\nusing System.Text;\n\nnamespace App\n{\n#if DEBUG\n    public class A { public DateTime When; }\n\n    /// <summary>B.</summary>\n    public class $$B { public StringBuilder Text = new(); }\n#endif\n\n    public class C { }\n}\n";
+
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public async Task BothFilesKeepTheLineEndingOfTheSource(string eol)
+    {
+        var plan = await MoveAsync(EveryPart.Replace("\n", eol, StringComparison.Ordinal));
+        AssertEndings(eol, plan.NewText);
+        AssertEndings(eol, plan.OldText);
+        Assert.Equal("// Header.\n\n#define TRACE\n#nullable enable\n\nusing System.Text;\n\nnamespace App\n{\n#if DEBUG\n    /// <summary>B.</summary>\n    public class B { public StringBuilder Text = new(); }\n#endif\n}\n"
+            .Replace("\n", eol, StringComparison.Ordinal), plan.NewText);
+    }
 }
