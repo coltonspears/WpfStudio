@@ -245,6 +245,9 @@
       <ContentControl.ContentTemplate><DataTemplate><shell:MemberChoiceOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
 
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" xmlns:ssr="clr-namespace:WpfStudio.App.Features.StructuralSearch" DataContext="{Binding StructuralSearch}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}">
+      <ContentControl.ContentTemplate><DataTemplate><ssr:StructuralSearchOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding ProjectPicker}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><shell:ProjectLoadPickerOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>

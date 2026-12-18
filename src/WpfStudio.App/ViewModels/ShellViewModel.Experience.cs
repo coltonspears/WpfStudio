@@ -130,6 +130,7 @@ public sealed partial class ShellViewModel
         yield return Command("File", "Close document", CloseActiveCommand, shortcut: "Ctrl+W");
         foreach (var entry in SessionCommands()) yield return entry;
         yield return Command("Edit", "Find in workspace…", FindInWorkspaceCommand, icon: "Search");
+        yield return Command("Edit", "Structural search and replace…", OpenStructuralSearchCommand, icon: "Braces", detail: "Find C# by its shape, such as $x$ == null, and rewrite every match");
         foreach (var entry in EditorEssentialCommands()) yield return entry;
         yield return Command("Edit", "Undo last workspace edit", UndoWorkspaceEditCommand);
         foreach (var entry in ClipboardHistoryCommands()) yield return entry;
