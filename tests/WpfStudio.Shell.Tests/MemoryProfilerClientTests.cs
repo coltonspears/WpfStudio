@@ -43,6 +43,9 @@ public sealed class MemoryProfilerClientTests
             await session.DisposeAsync();
             Assert.False(fixture.HasExited);
             var dump = Path.Combine(Path.GetTempPath(), "WpfStudio-WorkerDump-" + Guid.NewGuid().ToString("N") + ".dmp");
+            // The 32-bit capture goes to a file of its own, not over the dump the worker has just refused and may still have open.
+            var sameBitness = Path.Combine(Path.GetTempPath(), "WpfStudio-WorkerDump-" + Guid.NewGuid().ToString("N") + ".dmp");
+            var opened = dump;
             try
             {
                 using (var file = File.Create(dump))
@@ -54,13 +57,18 @@ public sealed class MemoryProfilerClientTests
                     Assert.Contains("WOW64", unsupported.Message);
                     Assert.Contains("ProcDump -ma", unsupported.Message);
                     // A same-bitness writer captures x86 thread contexts instead of the WOW64 subsystem.
-                    var writerStart = new ProcessStartInfo(path) { UseShellExecute = false, CreateNoWindow = true };
-                    writerStart.ArgumentList.Add("--dump"); writerStart.ArgumentList.Add(fixture.Id.ToString()); writerStart.ArgumentList.Add(dump);
+                    var writerStart = new ProcessStartInfo(path) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
+                    writerStart.ArgumentList.Add("--dump"); writerStart.ArgumentList.Add(fixture.Id.ToString()); writerStart.ArgumentList.Add(sameBitness);
                     using var writer = Process.Start(writerStart)!;
-                    await writer.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
-                    Assert.Equal(0, writer.ExitCode);
+                    var writerErrors = writer.StandardError.ReadToEndAsync();
+                    // A full dump of the 32-bit process can take a while among many parallel tests: this waits for the writer to end, up to a
+                    // deadline, and a writer that fails says why.
+                    try { await writer.WaitForExitAsync().WaitAsync(TimeSpan.FromMinutes(2)); }
+                    catch (TimeoutException) { writer.Kill(); throw; }
+                    Assert.True(writer.ExitCode == 0, $"The dump writer ended with {writer.ExitCode}: {await writerErrors}");
+                    opened = sameBitness;
                 }
-                await using var loaded = await client.OpenAsync(new(DumpPath: dump));
+                await using var loaded = await client.OpenAsync(new(DumpPath: opened));
                 Assert.Equal(framework32 ? "X86" : "X64", loaded.Summary.Architecture);
                 Assert.True(loaded.Summary.IsComplete, string.Join("; ", loaded.Summary.CoverageNotes));
                 var loadedPage = Assert.Single((await loaded.GetObjectsAsync(new(type.Key))).Objects);
@@ -70,6 +78,7 @@ public sealed class MemoryProfilerClientTests
             {
                 Assert.Equal(Path.TrimEndingDirectorySeparator(Path.GetTempPath()), Path.GetDirectoryName(Path.GetFullPath(dump)), ignoreCase: true);
                 File.Delete(dump);
+                File.Delete(sameBitness);
             }
         }
         finally { if (!fixture.HasExited) fixture.Kill(); }
