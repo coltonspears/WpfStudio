@@ -308,12 +308,14 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
     {
         StreamMessages.Clear();
         _received = 0;
+        _streamOpen = true;
         StreamSummary = "Waiting for the first message…";
         OnPropertyChanged(nameof(HasStream));
     }
 
     internal void ClearStream()
     {
+        _streamOpen = false;
         if (StreamMessages.Count == 0 && StreamSummary.Length == 0) return;
         StreamMessages.Clear();
         StreamSummary = "";
@@ -321,6 +323,8 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
     }
 
     private int _received;
+    // Messages are posted to this thread, so the last can come after the call has ended; the end's summary stays.
+    private bool _streamOpen;
 
     /// <summary>How many messages the stream being shown has brought, including any no longer listed.</summary>
     internal int Received => _received;
@@ -331,12 +335,13 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
         var text = message.Text;
         StreamMessages.Add(new GrpcStreamEntry(_received, at, text, System.Text.Encoding.UTF8.GetByteCount(text)));
         while (StreamMessages.Count > MaxStreamEntries) StreamMessages.RemoveAt(0);
-        StreamSummary = _received == 1 ? "1 message so far" : _received.ToString("N0", CultureInfo.CurrentCulture) + " messages so far";
+        if (_streamOpen) StreamSummary = _received == 1 ? "1 message so far" : _received.ToString("N0", CultureInfo.CurrentCulture) + " messages so far";
         if (_received == 1) OnPropertyChanged(nameof(HasStream));
     }
 
     internal void EndStream(string summary)
     {
+        _streamOpen = false;
         StreamSummary = summary;
         OnPropertyChanged(nameof(HasStream));
     }
