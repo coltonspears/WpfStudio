@@ -29,8 +29,8 @@ public sealed record PreviewVariantChoices(PreviewVariantDimension Across, Previ
     /// <summary>
     /// The same choices with only what <paramref name="catalog"/> offers: a remembered theme or culture the project no longer
     /// has is dropped, every dimension gets an axis, a fixed value that is gone goes back to the default, ticked values follow
-    /// the catalog's order, a dimension never chosen before gets the default ticks, and the custom size is kept within what
-    /// the preview can draw.
+    /// the catalog's order, a dimension never chosen before, or whose ticked values are all gone, gets the default ticks, and
+    /// the custom size is kept within what the preview can draw. Values the user unticked stay unticked.
     /// </summary>
     public PreviewVariantChoices Normalize(PreviewVariantCatalog catalog)
     {
@@ -43,12 +43,15 @@ public sealed record PreviewVariantChoices(PreviewVariantDimension Across, Previ
             var values = catalog.ValuesOf(dimension);
             string fixedKey = catalog.Find(dimension, axis?.Fixed)?.Key ?? catalog.DefaultKey(dimension);
             var ticked = axis?.Ticked ?? [];
-            IReadOnlyList<string> kept = [.. values.Where(value => ticked.Contains(value.Key, StringComparer.OrdinalIgnoreCase)).Select(value => value.Key)];
-            if (axis is null) kept = catalog.DefaultTicked(dimension);
+            IReadOnlyList<string> kept = Known(values, ticked);
+            if (axis is null || kept.Count == 0 && ticked.Count > 0) kept = Known(values, catalog.DefaultTicked(dimension));
             axes.Add(new(dimension, fixedKey, kept));
         }
         return new(across, down, axes, Clamp(CustomWidth, 1024), Clamp(CustomHeight, 768));
     }
+
+    private static IReadOnlyList<string> Known(IReadOnlyList<PreviewVariantValue> values, IReadOnlyList<string> keys) =>
+        [.. values.Where(value => keys.Contains(value.Key, StringComparer.OrdinalIgnoreCase)).Select(value => value.Key)];
 
     private static double Clamp(double value, double fallback) => double.IsFinite(value) ? Math.Round(Math.Clamp(value, MinimumSize, MaximumSize)) : fallback;
 }

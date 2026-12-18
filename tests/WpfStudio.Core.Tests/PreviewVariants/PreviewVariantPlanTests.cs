@@ -79,8 +79,11 @@ public sealed class PreviewVariantPlanTests
         Assert.False(plan.CanRender);
         Assert.Equal("Tick at least one theme to render.", plan.Problem);
 
-        var flows = PreviewVariantPlan.Create(Catalog, new(Dimension.Culture, Dimension.Flow, [new(Dimension.Flow, "culture", ["nope"])]), "MainView.xaml");
+        var flows = PreviewVariantPlan.Create(Catalog, new(Dimension.Culture, Dimension.Flow, [new(Dimension.Flow, "culture", [])]), "MainView.xaml");
         Assert.Equal("Tick at least one flow direction to render.", flows.Problem);
+        // Ticks the project no longer offers are not the user unticking everything: the first ones come back.
+        var gone = PreviewVariantPlan.Create(Catalog, new(Dimension.Theme, Dimension.Nothing, [new(Dimension.Theme, "app", ["Themes/Gone.xaml"])]), "MainView.xaml");
+        Assert.Equal(["en-US · As the app", "en-US · Dark"], gone.Tiles.Select(tile => tile.Caption));
     }
 
     [Fact]
