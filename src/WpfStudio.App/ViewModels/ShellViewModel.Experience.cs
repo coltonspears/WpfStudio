@@ -255,6 +255,7 @@ public sealed partial class ShellViewModel
         yield return Command("Debug", "Delete all breakpoints", Breakpoints.DeleteAllCommand, shortcut: "Ctrl+Shift+F9", icon: "Trash", detail: "Every breakpoint of this workspace, after asking");
         yield return Command("Debug", "Show breakpoints", Breakpoints.ShowCommand, icon: "Bug", detail: "Conditions, enabled state and binding status");
         yield return Command("Debug", "Threads and stacks…", ShowDebugThreadsCommand, icon: "Bug", detail: "Every thread of the paused program, its stack and what it is waiting for");
+        yield return Command("Debug", "App logs…", OpenAppLogsCommand, icon: "Output", detail: "The log files your app writes, as entries to filter, search and follow");
         yield return Command("Debug", "Install or reinstall the debugger", Debugger.InstallAdapterCommand, icon: "Bug", detail: "Download netcoredbg into your WpfStudio profile");
         yield return Command("Debug", "Attach to process…", ShowToolCommand, Workbenches.Debugger, icon: "Plug");
         yield return Command("View", "Solution Explorer", ShowToolCommand, Workbenches.Explorer, icon: "Folder");

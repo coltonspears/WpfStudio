@@ -364,6 +364,7 @@
           <MenuItem Header="Add watch" Command="{Binding Breakpoints.AddWatchCommand}" />
           <MenuItem Header="Show breakpoints" Command="{Binding Breakpoints.ShowCommand}" />
           <MenuItem Header="Threads and stacks…" Command="{Binding ShowDebugThreadsCommand}" ToolTip="Every thread of the paused program, its stack and what it is waiting for" />
+          <MenuItem Header="App logs…" c:Ui.Icon="Output" Command="{Binding OpenAppLogsCommand}" ToolTip="The log files your app writes, as entries to filter, search and follow" xmlns:logs="clr-namespace:WpfStudio.App.Features.AppLogs" logs:AppLogsOverlayHost.Model="{Binding AppLogs}" />
           <Separator />
           <MenuItem Header="Run to cursor" Command="{Binding RunToCursorCommand}" InputGestureText="Ctrl+F10" ToolTip="Run to the caret line, starting debugging if needed (Ctrl+F10)" />
           <MenuItem Header="Restart debugging" c:Ui.Icon="Restart" Command="{Binding RestartDebuggingCommand}" InputGestureText="Ctrl+Shift+F5" ToolTip="Stop, build and start the program again (Ctrl+Shift+F5)" />

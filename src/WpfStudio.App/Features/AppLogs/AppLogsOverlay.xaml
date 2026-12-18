@@ -1,0 +1,338 @@
+<UserControl x:Class="WpfStudio.App.Features.AppLogs.AppLogsOverlay"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:WpfStudio.App.Features.AppLogs"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:b="clr-namespace:WpfStudio.App.Behaviors">
+  <!-- Debug › App logs…: the app's log files as entries, filtered and followed, with the selected entry whole beside the list.
+       Near full-window, like Threads and stacks. DataContext: AppLogsViewModel. -->
+  <UserControl.Resources>
+    <!-- A level as a small badge: quiet for trace, debug and information, coloured from warning up. -->
+    <Style x:Key="AppLogLevelBadge" TargetType="Border">
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Padding" Value="4,0" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource MutedBrush}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Level}" Value="Information"><Setter Property="TextElement.Foreground" Value="{DynamicResource TextBrush}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Level}" Value="Warning">
+          <Setter Property="Background" Value="{DynamicResource WarningSoftBrush}" />
+          <Setter Property="TextElement.Foreground" Value="{DynamicResource WarningBrush}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Level}" Value="Error">
+          <Setter Property="Background" Value="{DynamicResource DangerSoftBrush}" />
+          <Setter Property="TextElement.Foreground" Value="{DynamicResource DangerBrush}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Level}" Value="Fatal">
+          <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
+          <Setter Property="TextElement.Foreground" Value="{DynamicResource OnAccentBrush}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <!-- A stack frame with source, as a link that opens it. -->
+    <Style x:Key="AppLogFrameLink" TargetType="Button">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Focusable" Value="True" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border Background="Transparent" Padding="2,1">
+              <ContentPresenter />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- A read-only, selectable text: the message and the JSON can be copied in part. -->
+    <Style x:Key="AppLogText" TargetType="TextBox">
+      <Setter Property="IsReadOnly" Value="True" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="FontFamily" Value="{StaticResource CodeFont}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+  </UserControl.Resources>
+  <Grid Background="{DynamicResource OverlayBrush}">
+    <Grid.InputBindings>
+      <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
+    </Grid.InputBindings>
+    <Border Style="{StaticResource OverlayCard}" Margin="20,16" Padding="0" AutomationProperties.Name="App logs">
+      <DockPanel>
+        <Border DockPanel.Dock="Top" Padding="22,14,14,12" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" ToolTip="Close (Esc)" AutomationProperties.Name="Close" VerticalAlignment="Top" />
+            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Pause" Content="Pause" IsChecked="{Binding IsPaused}" Margin="0,0,8,0" VerticalAlignment="Top"
+                          ToolTip="Stop reading the file. What it gains in the meantime shows when you turn this off." />
+            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="ArrowDown" Content="Follow" IsChecked="{Binding Follow}" Margin="0,0,4,0" VerticalAlignment="Top"
+                          ToolTip="Keep the newest entry in view as the file grows. Scrolling up turns this off." />
+            <c:Glyph DockPanel.Dock="Left" Kind="Output" Width="20" Height="20" Foreground="{DynamicResource AccentBrush}" Margin="0,0,10,0" VerticalAlignment="Center" />
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="App logs" FontSize="18" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal" />
+              <TextBlock Style="{StaticResource Caption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite">
+                <Run Text="{Binding StatusText, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding FormatText, Mode=OneWay}" Foreground="{DynamicResource SubtleBrush}" />
+              </TextBlock>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <!-- Where the entries come from: a project's logs as the search found them, a file chosen with Browse…, or the editor's file. -->
+        <WrapPanel DockPanel.Dock="Top" Margin="22,10,22,0">
+          <TextBlock Text="Project" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource MutedBrush}" />
+          <ComboBox Width="200" ItemsSource="{Binding Projects}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedProject}" AutomationProperties.Name="Project"
+                    ToolTip="The project whose app's logs are listed: its build output, its logs folders, its Serilog and NLog settings and its data folders" />
+          <TextBlock Text="Log" VerticalAlignment="Center" Margin="14,0,6,0" Foreground="{DynamicResource MutedBrush}" />
+          <ComboBox Width="340" ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}" AutomationProperties.Name="Log file">
+            <ComboBox.ItemTemplate>
+              <DataTemplate DataType="{x:Type local:AppLogFileChoice}">
+                <StackPanel ToolTip="{Binding ToolTip}" Margin="0,1">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding Name}" />
+                    <Border Style="{StaticResource Badge}" Margin="8,0,0,0" Visibility="{Binding IsRecent, Converter={StaticResource BooleanToVisibility}}">
+                      <TextBlock Text="this run" FontSize="10" Foreground="{DynamicResource AccentBrush}" />
+                    </Border>
+                  </StackPanel>
+                  <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                </StackPanel>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <ComboBox Width="280" Margin="6,0,0,0" ItemsSource="{Binding SetFiles}" DisplayMemberPath="Label" SelectedItem="{Binding SelectedSetFile}" AutomationProperties.Name="File of the rolling log"
+                    ToolTip="The files of this rolling log, newest first: choose an older one to read it" Visibility="{Binding IsRolling, Converter={StaticResource BooleanToVisibility}}" />
+          <Button Content="Browse…" c:Ui.Icon="FolderOpen" Command="{Binding BrowseCommand}" Margin="10,0,0,0" ToolTip="Choose a log file the list does not offer" />
+          <Button Content="{Binding ActiveFileLabel}" c:Ui.Icon="File" Command="{Binding OpenActiveFileCommand}" Margin="6,0,0,0" ToolTip="Read the file open in the editor as a log"
+                  Visibility="{Binding ActiveFile, Converter={StaticResource Presence}}" />
+          <Button Style="{StaticResource QuietButton}" Content="Refresh" c:Ui.Icon="Refresh" Command="{Binding RefreshCommand}" Margin="6,0,0,0" ToolTip="Search the project's folders again for log files" />
+        </WrapPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding FindMessage}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="22,6,22,0" Visibility="{Binding FindMessage, Converter={StaticResource Presence}}" />
+
+        <!-- What happened to the file: truncated, replaced by a rolling logger, gone, or unreadable. -->
+        <Border DockPanel.Dock="Top" Margin="22,10,22,0" Padding="12,8" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource WarningBrush}"
+                Visibility="{Binding Notice, Converter={StaticResource Presence}}">
+          <DockPanel>
+            <c:Glyph DockPanel.Dock="Left" Kind="Warning" Width="16" Height="16" Foreground="{DynamicResource WarningBrush}" Margin="0,0,10,0" VerticalAlignment="Top" />
+            <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+          </DockPanel>
+        </Border>
+
+        <!-- Filters: levels with their counts, category, text or pattern, and time. -->
+        <WrapPanel DockPanel.Dock="Top" Margin="22,10,22,0">
+          <ItemsControl ItemsSource="{Binding Levels}" Focusable="False" VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type local:AppLogLevelChip}">
+                <ToggleButton Style="{StaticResource ToolbarToggle}" Content="{Binding Label}" IsChecked="{Binding IsChecked}" AutomationProperties.Name="{Binding Name}"
+                              ToolTip="Show or hide this level's entries; the count is of the entries the other filters keep" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <ComboBox Width="240" Margin="12,0,0,0" ItemsSource="{Binding Categories}" DisplayMemberPath="Label" SelectedValuePath="Name" SelectedValue="{Binding CategoryFilter}"
+                    AutomationProperties.Name="Category" ToolTip="Only this category's entries, and those of the categories below it" />
+          <TextBox Width="240" Margin="12,0,0,0" VerticalContentAlignment="Center" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}"
+                   c:Ui.Placeholder="Search messages, exceptions, properties" AutomationProperties.Name="Search the entries" b:Interaction.FocusWhenVisible="True" />
+          <ToggleButton Style="{StaticResource ToolbarToggle}" Content=".*" IsChecked="{Binding IsRegex}" AutomationProperties.Name="Regular expression"
+                        ToolTip="Search with a .NET regular expression" />
+          <ComboBox Width="200" Margin="12,0,0,0" ItemsSource="{Binding TimeRanges}" DisplayMemberPath="Label" SelectedValuePath="Range" SelectedValue="{Binding TimeRange}"
+                    AutomationProperties.Name="Time range" ToolTip="Only the entries written in this time; This run starts when WpfStudio last started the app" />
+          <StackPanel Orientation="Horizontal" Margin="8,0,0,0" Visibility="{Binding IsCustomRange, Converter={StaticResource BooleanToVisibility}}">
+            <TextBlock Text="From" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource MutedBrush}" />
+            <ComboBox Width="140" ItemsSource="{Binding Days}" DisplayMemberPath="Label" SelectedValuePath="Day" SelectedValue="{Binding FromDay}" AutomationProperties.Name="From day" />
+            <ComboBox Width="56" Margin="4,0,0,0" ItemsSource="{Binding Hours}" ItemStringFormat="{}{0:00}" SelectedItem="{Binding FromHour}" AutomationProperties.Name="From hour" />
+            <TextBlock Text=":" VerticalAlignment="Center" Margin="2,0" />
+            <ComboBox Width="56" ItemsSource="{Binding Minutes}" ItemStringFormat="{}{0:00}" SelectedItem="{Binding FromMinute}" AutomationProperties.Name="From minute" />
+            <TextBlock Text="to" VerticalAlignment="Center" Margin="10,0,6,0" Foreground="{DynamicResource MutedBrush}" />
+            <ComboBox Width="140" ItemsSource="{Binding Days}" DisplayMemberPath="Label" SelectedValuePath="Day" SelectedValue="{Binding ToDay}" AutomationProperties.Name="To day" />
+            <ComboBox Width="56" Margin="4,0,0,0" ItemsSource="{Binding Hours}" ItemStringFormat="{}{0:00}" SelectedItem="{Binding ToHour}" AutomationProperties.Name="To hour" />
+            <TextBlock Text=":" VerticalAlignment="Center" Margin="2,0" />
+            <ComboBox Width="56" ItemsSource="{Binding Minutes}" ItemStringFormat="{}{0:00}" SelectedItem="{Binding ToMinute}" AutomationProperties.Name="To minute" />
+          </StackPanel>
+        </WrapPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding PatternProblem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="22,6,22,0"
+                   Visibility="{Binding PatternProblem, Converter={StaticResource Presence}}" AutomationProperties.LiveSetting="Polite" />
+        <!-- One repeated message chosen in Top messages. -->
+        <Border DockPanel.Dock="Top" Margin="22,8,22,0" Padding="10,6" CornerRadius="6" Background="{DynamicResource AccentSoftBrush}"
+                Visibility="{Binding HasGroupFilter, Converter={StaticResource BooleanToVisibility}}">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Show every message" Command="{Binding ClearGroupFilterCommand}" />
+            <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+              <Run Text="Only the entries of " /><Run Text="{Binding GroupFilter, Mode=OneWay}" FontFamily="{StaticResource CodeFont}" />
+            </TextBlock>
+          </DockPanel>
+        </Border>
+        <!-- Busy sweep while the file is read or filtered. The bar is created only while busy. -->
+        <ContentControl DockPanel.Dock="Top" Margin="22,8,22,0" Height="2" Content="" Focusable="False" IsTabStop="False" IsHitTestVisible="False">
+          <ContentControl.Style><Style TargetType="ContentControl"><Setter Property="Visibility" Value="Hidden"/><Style.Triggers>
+            <DataTrigger Binding="{Binding IsBusy}" Value="True">
+              <Setter Property="Visibility" Value="Visible"/>
+              <Setter Property="ContentTemplate"><Setter.Value><DataTemplate><ProgressBar Style="{StaticResource ActivityBar}"/></DataTemplate></Setter.Value></Setter>
+            </DataTrigger>
+          </Style.Triggers></Style></ContentControl.Style>
+        </ContentControl>
+
+        <TabControl Margin="12,6,12,12" SelectedIndex="{Binding SelectedTab}">
+          <!-- ============================================================ Entries -->
+          <TabItem Header="Entries">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="360" />
+                <ColumnDefinition Width="5" />
+                <ColumnDefinition Width="460" MinWidth="240" />
+              </Grid.ColumnDefinitions>
+              <DockPanel>
+                <Grid DockPanel.Dock="Top" Margin="8,6,6,2" TextElement.Foreground="{DynamicResource MutedBrush}" TextElement.FontSize="11">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="96" /><ColumnDefinition Width="44" /><ColumnDefinition Width="160" /><ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="Time" />
+                  <TextBlock Grid.Column="1" Text="Level" />
+                  <TextBlock Grid.Column="2" Text="Category" />
+                  <TextBlock Grid.Column="3" Text="Message" />
+                </Grid>
+                <Grid>
+                  <ListBox x:Name="EntryList" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" AutomationProperties.Name="Log entries"
+                           HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.ScrollChanged="EntriesScrolled"
+                           VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Item">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate DataType="{x:Type local:AppLogRowViewModel}">
+                        <Grid AutomationProperties.Name="{Binding Message}">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="96" /><ColumnDefinition Width="44" /><ColumnDefinition Width="160" /><ColumnDefinition Width="*" />
+                          </Grid.ColumnDefinitions>
+                          <TextBlock Text="{Binding Time}" ToolTip="{Binding FullTime}" FontFamily="{StaticResource CodeFont}" FontSize="12" Foreground="{DynamicResource MutedBrush}" />
+                          <Border Grid.Column="1" Style="{StaticResource AppLogLevelBadge}">
+                            <TextBlock Text="{Binding LevelText}" FontFamily="{StaticResource CodeFont}" FontSize="10" FontWeight="SemiBold" />
+                          </Border>
+                          <TextBlock Grid.Column="2" Text="{Binding ShortCategory}" ToolTip="{Binding Category}" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                          <DockPanel Grid.Column="3">
+                            <c:Glyph DockPanel.Dock="Right" Kind="Error" Width="12" Height="12" Foreground="{DynamicResource DangerBrush}" Margin="6,0,0,0" ToolTip="Has an exception"
+                                     Visibility="{Binding HasException, Converter={StaticResource BooleanToVisibility}}" />
+                            <TextBlock Text="{Binding Message}" TextTrimming="CharacterEllipsis" />
+                          </DockPanel>
+                        </Grid>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                  <!-- Above the list, which has a background of its own. -->
+                  <TextBlock Text="No entries to show. Choose a log file, or show more levels, categories or time." Style="{StaticResource Caption}" Margin="8,6" IsHitTestVisible="False"
+                             Visibility="{Binding Rows.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+                </Grid>
+              </DockPanel>
+              <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource BorderBrush}" />
+              <!-- The selected entry whole. -->
+              <Grid Grid.Column="2" Margin="12,6,4,0">
+                <TextBlock Text="Select an entry to see it whole: its message, template, properties and exception, with links to the source of each frame."
+                           Style="{StaticResource Caption}" TextWrapping="Wrap" Visibility="{Binding Details, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" DataContext="{Binding Details}" Visibility="{Binding Converter={StaticResource Presence}}">
+                  <StackPanel>
+                    <DockPanel>
+                      <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Copy as JSON" c:Ui.Icon="Braces" Margin="4,0,0,0" ToolTip="Copy the entry's JSON line, indented"
+                              Command="{Binding DataContext.CopyJsonCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" Visibility="{Binding IsJson, Converter={StaticResource BooleanToVisibility}}" />
+                      <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Copy" c:Ui.Icon="Copy" ToolTip="Copy the entry as text: time, level, category, message, properties and exception"
+                              Command="{Binding DataContext.CopyEntryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                      <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding Category}" Foreground="{DynamicResource MutedBrush}" FontFamily="{StaticResource CodeFont}" FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap"
+                               Visibility="{Binding Category, Converter={StaticResource Presence}}" />
+                    <TextBlock Text="MESSAGE" Style="{StaticResource SectionLabel}" Margin="0,12,0,4" />
+                    <TextBox Style="{StaticResource AppLogText}" Text="{Binding Message, Mode=OneWay}" AutomationProperties.Name="Message" />
+                    <StackPanel Visibility="{Binding Template, Converter={StaticResource Presence}}">
+                      <TextBlock Text="TEMPLATE" Style="{StaticResource SectionLabel}" Margin="0,12,0,4" />
+                      <TextBox Style="{StaticResource AppLogText}" Text="{Binding Template, Mode=OneWay}" Foreground="{DynamicResource MutedBrush}" AutomationProperties.Name="Template" />
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding HasProperties, Converter={StaticResource BooleanToVisibility}}">
+                      <TextBlock Text="PROPERTIES" Style="{StaticResource SectionLabel}" Margin="0,12,0,4" />
+                      <ItemsControl ItemsSource="{Binding Properties}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate DataType="{x:Type local:AppLogPropertyRow}">
+                            <Grid Margin="0,1">
+                              <Grid.ColumnDefinitions><ColumnDefinition Width="150" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                              <TextBlock Text="{Binding Name}" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" Margin="0,0,8,0" />
+                              <TextBox Grid.Column="1" Style="{StaticResource AppLogText}" Text="{Binding Value, Mode=OneWay}" AutomationProperties.Name="{Binding Name}" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding HasException, Converter={StaticResource BooleanToVisibility}}">
+                      <TextBlock Text="EXCEPTION" Style="{StaticResource SectionLabel}" Margin="0,12,0,4" />
+                      <ItemsControl ItemsSource="{Binding Frames}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate DataType="{x:Type local:AppLogFrameViewModel}">
+                            <Grid>
+                              <Button Style="{StaticResource AppLogFrameLink}" Command="{Binding DataContext.OpenFrameCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                      Visibility="{Binding HasSource, Converter={StaticResource BooleanToVisibility}}" ToolTip="Open this file at this line" AutomationProperties.Name="{Binding Text}">
+                                <TextBlock FontFamily="{StaticResource CodeFont}" FontSize="12" TextWrapping="Wrap">
+                                  <Run Text="{Binding Text, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Location, Mode=OneWay}" Foreground="{DynamicResource AccentBrush}" FontSize="11" />
+                                </TextBlock>
+                              </Button>
+                              <TextBlock x:Name="Plain" Text="{Binding Text}" FontFamily="{StaticResource CodeFont}" FontSize="12" TextWrapping="Wrap" Margin="2,1"
+                                         Visibility="{Binding HasSource, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+                            </Grid>
+                            <DataTemplate.Triggers>
+                              <DataTrigger Binding="{Binding IsFrame}" Value="True"><Setter TargetName="Plain" Property="Foreground" Value="{DynamicResource SubtleBrush}" /></DataTrigger>
+                            </DataTemplate.Triggers>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </StackPanel>
+                </ScrollViewer>
+              </Grid>
+            </Grid>
+          </TabItem>
+
+          <!-- ============================================================ Top messages -->
+          <TabItem Header="Top messages">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="8,8,8,6"
+                         Text="The messages that repeat most among the entries the filters keep: by template, or by the message with its numbers, IDs and quoted values masked. Click one to show only its entries." />
+              <ContentControl DockPanel.Dock="Top" Margin="8,0,8,4" Height="2" Content="" Focusable="False" IsTabStop="False" IsHitTestVisible="False">
+                <ContentControl.Style><Style TargetType="ContentControl"><Setter Property="Visibility" Value="Hidden"/><Style.Triggers>
+                  <DataTrigger Binding="{Binding IsGrouping}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                    <Setter Property="ContentTemplate"><Setter.Value><DataTemplate><ProgressBar Style="{StaticResource ActivityBar}"/></DataTemplate></Setter.Value></Setter>
+                  </DataTrigger>
+                </Style.Triggers></Style></ContentControl.Style>
+              </ContentControl>
+              <Grid DockPanel.Dock="Top" Margin="8,0,6,2" TextElement.Foreground="{DynamicResource MutedBrush}" TextElement.FontSize="11">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="70" /><ColumnDefinition Width="44" /><ColumnDefinition Width="*" /><ColumnDefinition Width="290" /></Grid.ColumnDefinitions>
+                <TextBlock Text="Count" />
+                <TextBlock Grid.Column="1" Text="Level" />
+                <TextBlock Grid.Column="2" Text="Message" />
+                <TextBlock Grid.Column="3" Text="First and last" />
+              </Grid>
+              <ListBox ItemsSource="{Binding Groups}" AutomationProperties.Name="Top messages" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                       b:Interaction.ActivateCommand="{Binding ShowGroupCommand}" b:Interaction.ActivateOnClick="True" VirtualizingPanel.IsVirtualizing="True">
+                <ListBox.ItemTemplate>
+                  <DataTemplate DataType="{x:Type local:AppLogGroupViewModel}">
+                    <Grid AutomationProperties.Name="{Binding Key}">
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="70" /><ColumnDefinition Width="44" /><ColumnDefinition Width="*" /><ColumnDefinition Width="290" /></Grid.ColumnDefinitions>
+                      <TextBlock Text="{Binding CountText}" FontWeight="SemiBold" />
+                      <Border Grid.Column="1" Style="{StaticResource AppLogLevelBadge}">
+                        <TextBlock Text="{Binding LevelText}" FontFamily="{StaticResource CodeFont}" FontSize="10" FontWeight="SemiBold" />
+                      </Border>
+                      <TextBlock Grid.Column="2" Text="{Binding Key}" ToolTip="{Binding Key}" FontFamily="{StaticResource CodeFont}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                      <TextBlock Grid.Column="3" Text="{Binding When}" Foreground="{DynamicResource MutedBrush}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </DockPanel>
+          </TabItem>
+        </TabControl>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>
