@@ -60,7 +60,8 @@ public sealed class BenchmarkToolsTests
     [Fact]
     public async Task ARunThatEndsInTimeIsComparedWithThePreviousRun()
     {
-        var host = new FakeBenchmarkHost(OneProject) { Finish = _ => [Result("ArraySort", 100), Result("LinqOrder", 300, allocated: 96)] };
+        // ArraySort only allocates more, which is a regression of its own; LinqOrder is slower and allocates more.
+        var host = new FakeBenchmarkHost(OneProject) { Finish = _ => [Result("ArraySort", 100, allocated: 32), Result("LinqOrder", 300, allocated: 96)] };
         host.Runs.Add(RunOf("20261218-100000", 0, [Result("ArraySort", 100), Result("LinqOrder", 250, allocated: 64)]));
         await using var server = await McpTestServer.StartAsync([new BenchmarkToolProvider(host)], allowBuild: true);
         var agent = await server.ConnectAsync();
@@ -79,8 +80,13 @@ public sealed class BenchmarkToolsTests
         Assert.Equal("20261218-100000", report.Str("comparedWith"));
         Assert.Equal("previous", report.Str("comparison"));
         Assert.Equal(1, report.GetProperty("slower").GetInt32());
-        Assert.Equal(1, report.GetProperty("moreAllocations").GetInt32());
-        var regression = Assert.Single(report.Items("regressions"));
+        Assert.Equal(2, report.GetProperty("moreAllocations").GetInt32());
+        var regressions = report.Items("regressions").ToArray();
+        Assert.Equal(2, regressions.Length);
+        Assert.Equal("SortingBenchmarks.ArraySort", regressions[0].Str("benchmark"));
+        Assert.False(regressions[0].GetProperty("slower").GetBoolean());
+        Assert.Equal("more", regressions[0].Str("allocation"));
+        var regression = regressions[1];
         Assert.Equal("SortingBenchmarks.LinqOrder", regression.Str("benchmark"));
         Assert.True(regression.GetProperty("slower").GetBoolean());
         Assert.Equal(20, regression.Num("changePercent"));

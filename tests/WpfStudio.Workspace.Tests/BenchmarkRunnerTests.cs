@@ -104,7 +104,8 @@ public sealed class BenchmarkRunnerTests : IDisposable
         Assert.False(process.Killed);
 
         await cancel.CancelAsync();
-        var outcome = await running;
+        // Without the kill the fake process never ends: the deadline makes that a failure, not a hang.
+        var outcome = await running.WaitAsync(TimeSpan.FromSeconds(30));
 
         Assert.True(process.Killed);
         Assert.True(process.Disposed);
