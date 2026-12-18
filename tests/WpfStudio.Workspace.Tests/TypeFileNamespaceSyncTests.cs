@@ -347,7 +347,7 @@ public sealed class TypeFileNamespaceSyncTests
         using var fixture = new TypeFileFixture();
         var app = fixture.Project("App");
         fixture.File(app, "../Shared/Linked.cs", "namespace Shared;\n\npublic class Linked { }\n");
-        fixture.File(app, "obj/Debug/Generated.g.cs", "namespace Wrong;\n\npublic class Generated { }\n");
+        fixture.File(app, "Generated/Client.g.cs", "namespace Wrong;\n\npublic class Generated { }\n");
         fixture.File(app, "Models/Two.cs", "namespace A { public class X { } }\nnamespace B { public class Y { } }\n");
         fixture.File(app, "Models/None.cs", "public class Loose { }\n");
         var (after, plan) = await SyncAsync(fixture);
@@ -491,5 +491,23 @@ public sealed class TypeFileNamespaceSyncTests
         Assert.Equal("Root.Space", TypeFileNamespaceSync.RootNamespace(fixture.Solution.GetProject(app)!));
         Assert.Equal("My_App.Core", TypeFileNamespaceSync.RootNamespace(fixture.Solution.GetProject(bare)!));
         await Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task BuildOutputUnderObjIsNeitherMovedNorCounted()
+    {
+        // What a restored and built SDK project adds to the compilation: assembly attributes and assembly info under obj.
+        using var fixture = new TypeFileFixture();
+        var app = fixture.Project("App");
+        fixture.File(app, "obj/Debug/net10.0/.NETCoreApp,Version=v10.0.AssemblyAttributes.cs", "using System;\n[assembly: global::System.Runtime.Versioning.TargetFrameworkAttribute(\".NETCoreApp,Version=v10.0\")]\n");
+        fixture.File(app, "obj/Debug/net10.0/App.AssemblyInfo.cs", "using System;\nusing System.Reflection;\n[assembly: AssemblyTitle(\"App\")]\n");
+        fixture.File(app, "obj/Debug/net10.0/App.GlobalUsings.g.cs", "global using global::System;\n");
+        fixture.File(app, "obj/Debug/net10.0/App.Designer.g.cs", "namespace App.Obj.Debug { public class Generated { } }\n");
+        fixture.File(app, "Models/Customer.cs", "namespace App.Models;\n\npublic class Customer { }\n");
+        var (after, plan) = await SyncAsync(fixture);
+        Assert.Empty(after);
+        Assert.Equal(0, plan.Moved);
+        Assert.Equal(0, plan.Skipped);
+        Assert.Empty(plan.Notes);
     }
 }

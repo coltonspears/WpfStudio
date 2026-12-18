@@ -89,6 +89,9 @@ public static class TypeFileNamespaceSync
                 _ => true
             };
             if (!inScope) continue;
+            // Build output under obj (assembly info, global usings) is no file of the user's, so it is passed over without a note;
+            // a generated file kept with the sources is counted, since the user may wonder why it did not move.
+            if (GeneratedPaths.IsIntermediate(path)) continue;
             if (IsGenerated(path)) { skip("that are generated"); continue; }
             var documents = group.ToArray();
             if (documents.Any(document => document.Project.FilePath is not { } project || !IsUnder(path, Path.GetDirectoryName(project)!)))
