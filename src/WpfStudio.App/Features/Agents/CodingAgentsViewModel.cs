@@ -627,8 +627,10 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
         _disposed = true;
         _server.Changed -= ServerChanged;
         _messenger.UnregisterAll(this);
-        // Settings changed in the last moment before exit are written now rather than lost with the pending save.
-        var settings = Snapshot();
+        // Settings changed in the last moment before exit are written now rather than lost with the pending save. Only then is
+        // the list read: there is a change only once loading has ended, and none can start now, while a load still running
+        // (on a pool thread where there is no UI thread, as in tests) may be filling the list.
+        var settings = _unsaved ? Snapshot() : null;
         _save.Dispose();
         await _lifetime.CancelAsync();
         IAgentProcess[] processes = [];
@@ -638,7 +640,7 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
             try { await process.DisposeAsync(); }
             catch (Exception exception) when (exception is IOException or InvalidOperationException or Win32Exception) { }
         }
-        if (_unsaved)
+        if (_unsaved && settings is not null)
         {
             try { await _store.SaveAsync(settings); }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }

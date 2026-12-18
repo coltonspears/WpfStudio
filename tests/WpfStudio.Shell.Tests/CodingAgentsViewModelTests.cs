@@ -451,6 +451,19 @@ public sealed class CodingAgentsViewModelTests
     }
 
     [Fact]
+    public async Task AChangeMadeJustBeforeClosingIsSavedAsTheListCloses()
+    {
+        var (context, _, agents) = await StartAsync();
+        await using var _ = context;
+
+        // Closed at once, before the delayed save would run: the change is written as the list closes.
+        agents.ConnectToTools = false;
+        await agents.DisposeAsync();
+
+        Assert.False((await new AgentSettingsStore(DataFolder(context)).LoadAsync()).ConnectToTools);
+    }
+
+    [Fact]
     public async Task ClosingOrSwitchingTheSolutionOrWpfStudioAsksBeforeSessionsEnd()
     {
         var (context, starter, agents) = await StartAsync();

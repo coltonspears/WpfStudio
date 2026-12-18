@@ -294,6 +294,7 @@
           <Separator />
           <MenuItem Header="Rename resource key…" c:Ui.Icon="Tag" Command="{Binding RenameResourceCommand}" />
           <MenuItem Header="Find repeated XAML values…" c:Ui.Icon="Search" Command="{Binding FindRepeatedXamlValuesCommand}" ToolTip="List values the solution's XAML writes again and again, and turn them into resources" />
+          <MenuItem Header="Keyboard map of this app…" c:Ui.Icon="Keyboard" Command="{Binding OpenAppKeysCommand}" ToolTip="See every shortcut, mouse gesture and access key of the app you are building, their conflicts, and which shortcuts are still free" xmlns:ak="clr-namespace:WpfStudio.App.Features.AppKeys" ak:AppKeysOverlayHost.Model="{Binding AppKeys}" />
           <MenuItem Header="Assets" c:Ui.Icon="Image">
             <MenuItem Header="Import asset…" Command="{Binding ImportAssetCommand}" />
             <MenuItem Header="Import SVG as XAML…" Command="{Binding ImportSvgCommand}" ToolTip="Convert an SVG to a DrawingImage, a Viewbox of paths or path data" />
@@ -368,6 +369,7 @@
           <MenuItem Header="Add watch" Command="{Binding Breakpoints.AddWatchCommand}" />
           <MenuItem Header="Show breakpoints" Command="{Binding Breakpoints.ShowCommand}" />
           <MenuItem Header="Threads and stacks…" Command="{Binding ShowDebugThreadsCommand}" ToolTip="Every thread of the paused program, its stack and what it is waiting for" />
+          <MenuItem Header="App logs…" c:Ui.Icon="Output" Command="{Binding OpenAppLogsCommand}" ToolTip="The log files your app writes, as entries to filter, search and follow" xmlns:logs="clr-namespace:WpfStudio.App.Features.AppLogs" logs:AppLogsOverlayHost.Model="{Binding AppLogs}" />
           <Separator />
           <MenuItem Header="Run to cursor" Command="{Binding RunToCursorCommand}" InputGestureText="Ctrl+F10" ToolTip="Run to the caret line, starting debugging if needed (Ctrl+F10)" />
           <MenuItem Header="Restart debugging" c:Ui.Icon="Restart" Command="{Binding RestartDebuggingCommand}" InputGestureText="Ctrl+Shift+F5" ToolTip="Stop, build and start the program again (Ctrl+Shift+F5)" />
@@ -396,6 +398,7 @@
           <MenuItem Header="Performance profiler…" c:Ui.Icon="Gauge" Command="{Binding ShowToolCommand}" CommandParameter="Performance" ToolTip="Record a .NET process and see where the time goes: flame graph, call tree, hot spots and thread timeline" />
           <MenuItem Header="Agents (MCP server)…" c:Ui.Icon="Plug" Command="{Binding OpenSettingsCommand}" CommandParameter="Agents" ToolTip="Let a coding agent use the profilers and the workspace of this IDE" />
           <MenuItem Header="API load run…" c:Ui.Icon="Gauge" Command="{Binding OpenApiLoadRunCommand}" ToolTip="Send a request or a collection from many users at once and see how the server holds up" />
+          <MenuItem xmlns:ac="clr-namespace:WpfStudio.App.Features.ApiContract" Header="Check API against OpenAPI…" c:Ui.Icon="Target" Command="{Binding OpenApiContractCommand}" ac:ApiContractOverlayHost.Model="{Binding ApiContract}" ToolTip="Check the responses of a collection's requests against its OpenAPI description, and list the operations no request calls" />
           <MenuItem Header="API client…" c:Ui.Icon="Request" Command="{Binding OpenApiClientCommand}" ToolTip="Send HTTP requests, import OpenAPI or Postman collections and generate C# models" />
           <MenuItem Header="C# _scratchpad" c:Ui.Icon="Braces" ToolTip="Single C# files run with dotnet run: real NuGet packages and the projects of this solution">
             <MenuItem Header="New scratchpad" c:Ui.Icon="NewFile" Command="{Binding Scratchpad.NewCommand}" />
