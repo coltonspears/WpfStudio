@@ -144,7 +144,7 @@ public sealed class ApiLoadExportTests
             new ApiLoadFigures { Name = requestName, Method = "GET", Completed = 600, Timed = 600, Median = 10, Percentile95 = 20 },
             new ApiLoadFigures { Name = "Account / Log in", Method = "POST", Completed = 600, Errors = 12, Timed = 590, Median = 15, Percentile95 = 900 },
         ],
-        Seconds = [new ApiLoadSecond(1, 35, 0, 15.25), new ApiLoadSecond(2, 41, 2, 830)],
+        Seconds = [new ApiLoadSecond(1, 35, 0, 15.25, 35), new ApiLoadSecond(2, 41, 2, 830, 39)],
         Finished = true,
         Verdict = new ApiLoadVerdict(false, "Failed: 95th percentile 812 ms is over 500 ms"),
     };
@@ -186,8 +186,8 @@ public sealed class ApiLoadExportTests
     {
         var lines = ApiLoadExport.ToCsv(Snapshot()).Split("\r\n");
 
-        Assert.Equal("Request,Method,Requests,Errors,Error rate (%),Cut off,Requests per second,Median (ms),90th percentile (ms),95th percentile (ms),99th percentile (ms),Slowest (ms),Bytes", lines[0]);
-        Assert.Equal("All requests,,1200,12,1,0,40,12.4,40,812,1500,2100,5000", lines[1]);
+        Assert.Equal("Request,Method,Requests,Errors,Error rate (%),Cut off,Requests per second,Median (ms),90th percentile (ms),95th percentile (ms),99th percentile (ms),Slowest (ms),Bytes,Timed responses,Not checked", lines[0]);
+        Assert.Equal("All requests,,1200,12,1,0,40,12.4,40,812,1500,2100,5000,1190,0", lines[1]);
         Assert.StartsWith("Ping,GET,600,0,0,", lines[2], StringComparison.Ordinal);
         Assert.StartsWith("Account / Log in,POST,600,12,2,", lines[3], StringComparison.Ordinal);
         Assert.Equal("", lines[4]);

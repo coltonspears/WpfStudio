@@ -102,9 +102,12 @@ public sealed class ApiLoadRunner
         try
         {
             var cookies = new CookieContainer();
+            // What earlier requests capture has no value before the run; requests that use it are checked with stand-ins.
+            var captured = new HashSet<string>(StringComparer.Ordinal);
             foreach (var step in _steps)
             {
-                var connection = Check(step);
+                var connection = Check(step, captured);
+                captured.UnionWith(step.Request.Captures.Where(capture => capture.Enabled).Select(capture => capture.Variable.Trim()).Where(name => name.Length > 0));
                 if (!invokers.TryGetValue(connection, out var invoker)) invokers[connection] = invoker = new HttpMessageInvoker(CreateHandler(connection, cookies), disposeHandler: true);
                 step.Invoker = invoker;
             }
@@ -145,9 +148,12 @@ public sealed class ApiLoadRunner
 
     /// <summary>
     /// What would stop a request on every send, found before anything is sent: a proxy that is not valid, an OAuth 2.0
-    /// token that is missing or out of date, an address or body that cannot be built.
+    /// token that is missing or out of date, an address or body that cannot be built. A variable that an earlier request
+    /// captures (<paramref name="captured"/>) and nothing else defines gets its value only during the run, as in the
+    /// collection runner: the request is built with stand-ins for it instead, a whole address and then a plain value,
+    /// so what is wrong with the request on its own is still found, and what depends on the capture is found when it is sent.
     /// </summary>
-    private ApiLoadConnection Check(Step step)
+    private ApiLoadConnection Check(Step step, IReadOnlySet<string> captured)
     {
         var request = step.Request;
         var proxy = _options.ResolveProxy?.Invoke(request, _collection) ?? ProxyResolution.Resolve(ProxyConfiguration.SystemDefault, _collection.Proxy, request.Proxy);
@@ -156,9 +162,23 @@ public sealed class ApiLoadRunner
         var typedAuthorization = request.Headers.Exists(header => header.Enabled && header.Key.Trim().Equals("Authorization", StringComparison.OrdinalIgnoreCase));
         if (auth.Kind == AuthKind.OAuth2 && !typedAuthorization && (auth.OAuth?.Token is not { AccessToken.Length: > 0 } token || OAuthClient.IsExpired(token, _time.GetUtcNow())))
             throw new ApiRequestException($"{step.Name} signs in with OAuth 2.0 and has no current token. Send it once in the API client to get a new one, then start the load run.");
-        try { using var probe = ApiRequestBuilder.Build(request, _collection, NewResolver(Variables(_collection.Variables), Variables(_environment?.Variables))); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { throw new ApiRequestException($"{step.Name}: {exception.Message}", exception); }
-        catch (ApiRequestException exception) { throw new ApiRequestException($"{step.Name}: {exception.Message}", exception); }
+        var known = NewResolver(Variables(_collection.Variables), Variables(_environment?.Variables));
+        var pending = captured.Where(name => !known.TryGet(name, out _)).ToList();
+        Exception? problem = null;
+        string?[] standIns = pending.Count == 0 ? [null] : CaptureStandIns;
+        foreach (var standIn in standIns)
+        {
+            var variables = Variables(_collection.Variables);
+            if (standIn is not null) variables.AddRange(pending.Select(name => new KeyValue(name, standIn)));
+            try
+            {
+                using var probe = ApiRequestBuilder.Build(request, _collection, NewResolver(variables, Variables(_environment?.Variables)));
+                problem = null;
+                break;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ApiRequestException) { problem ??= exception; }
+        }
+        if (problem is not null) throw new ApiRequestException($"{step.Name}: {problem.Message}", problem);
         return new ApiLoadConnection(proxy.Configuration, request.Settings.VerifyCertificates, request.Settings.FollowRedirects, request.Settings.UseCookies);
     }
 
@@ -238,7 +258,7 @@ public sealed class ApiLoadRunner
                 byte[]? body;
                 (bytes, body) = await DrainAsync(response.Content, step.NeedsBody, linked.Token).ConfigureAwait(false);
                 var milliseconds = _time.GetElapsedTime(started).TotalMilliseconds;
-                Record(index, status, Judge(step, response, body, milliseconds, variables), milliseconds, bytes);
+                Record(index, status, Judge(step, response, body, bytes, milliseconds, variables), milliseconds, bytes);
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { Record(index, status, ApiLoadFailure.Cancelled, null, bytes); }
             catch (OperationCanceledException) when (timeout.IsCancellationRequested) { Record(index, status, ApiLoadFailure.TimedOut, null, bytes); }
@@ -279,14 +299,18 @@ public sealed class ApiLoadRunner
     /// <summary>
     /// Whether a response counts as a failure. A request with tests of its own is judged by them, as the collection runner
     /// does, so a test that expects 404 passes on 404; without tests, 400 and above fail. Captures go into the user's variables.
+    /// When the body is longer than a run keeps, the tests that read it are not run on the start of it, which could pass
+    /// a "does not contain" or fail a JSON test wrongly: the other tests still decide a failure, and if they pass, the
+    /// response is counted as not checked.
     /// </summary>
-    private static ApiLoadFailure Judge(Step step, HttpResponseMessage response, byte[]? body, double milliseconds, UserVariables variables)
+    private static ApiLoadFailure Judge(Step step, HttpResponseMessage response, byte[]? body, long bytes, double milliseconds, UserVariables variables)
     {
         var status = (int)response.StatusCode;
         if (!step.HasChecks) return ApiLoadFailures.IsErrorStatus(status) ? ApiLoadFailure.HttpStatus : ApiLoadFailure.None;
-        var bytes = body ?? [];
+        var kept = body ?? [];
+        var truncated = body is not null && bytes > body.Length;
         var contentType = response.Content.Headers.ContentType;
-        var text = ApiSender.Decode(bytes, contentType);
+        var text = ApiSender.Decode(kept, contentType);
         var mediaType = contentType?.MediaType;
         var checkable = new ApiResponse
         {
@@ -294,23 +318,29 @@ public sealed class ApiLoadRunner
             ReasonPhrase = response.ReasonPhrase ?? response.StatusCode.ToString(),
             HttpVersion = "HTTP/" + response.Version,
             Headers = [.. response.Headers.Concat(response.Content.Headers).SelectMany(header => header.Value.Select(value => new KeyValue(header.Key, value)))],
-            Body = bytes,
-            Truncated = body is not null && body.Length >= ApiLoadRunnerOptions.MaxCheckedBodyBytes,
+            Body = kept,
+            Truncated = truncated,
             ElapsedMilliseconds = (long)milliseconds,
             MediaType = mediaType,
             Text = text,
             Pretty = text,
             IsJson = mediaType?.Contains("json", StringComparison.OrdinalIgnoreCase) == true,
         };
-        var outcome = ResponseChecks.Evaluate(step.Request, checkable, variables.Resolver);
+        var unjudged = truncated && step.BodyTests;
+        var outcome = ResponseChecks.Evaluate(unjudged ? step.WithoutBodyTests : step.Request, checkable, variables.Resolver);
         if (outcome.Captures.Count > 0)
         {
             ResponseChecks.Apply(outcome.Captures, variables.Target, out var changed);
             if (changed) variables.Refresh();
         }
-        if (outcome.Tests.Count > 0) return outcome.AllPassed ? ApiLoadFailure.None : ApiLoadFailure.CheckFailed;
+        if (!outcome.AllPassed) return ApiLoadFailure.CheckFailed;
+        if (unjudged) return ApiLoadFailure.NotChecked;
+        if (outcome.Tests.Count > 0) return ApiLoadFailure.None;
         return ApiLoadFailures.IsErrorStatus(status) ? ApiLoadFailure.HttpStatus : ApiLoadFailure.None;
     }
+
+    /// <summary>What a captured variable stands for while a request is checked before the run: a whole address, else a plain value such as an id.</summary>
+    private static readonly string?[] CaptureStandIns = ["http://captured.invalid/", "1"];
 
     private VariableResolver NewResolver(List<KeyValue> collection, List<KeyValue>? environment) => new(collection, environment, _time);
 
@@ -324,9 +354,22 @@ public sealed class ApiLoadRunner
         public TimeSpan Timeout { get; } = timeout;
         public HttpMessageInvoker? Invoker { get; set; }
         public bool HasChecks { get; } = request.Tests.Exists(test => test.Enabled) || request.Captures.Exists(capture => capture.Enabled && capture.Variable.Trim().Length > 0);
-        /// <summary>Tests or captures that read the body; the others look at the status, the time and the headers only.</summary>
-        public bool NeedsBody { get; } = request.Tests.Exists(test => test.Enabled && test.Subject is TestSubject.Body or TestSubject.JsonValue)
+        /// <summary>Tests that read the body; the others look at the status, the time and the headers only.</summary>
+        public bool BodyTests { get; } = request.Tests.Exists(ReadsBody);
+        /// <summary>The request with only the tests that do not read the body, for a response whose body was too long to keep whole.</summary>
+        public ApiRequest WithoutBodyTests => field ??= WithoutBody(Request);
+        /// <summary>Tests or captures that read the body.</summary>
+        public bool NeedsBody { get; } = request.Tests.Exists(ReadsBody)
             || request.Captures.Exists(capture => capture.Enabled && capture.Source is CaptureSource.JsonValue or CaptureSource.Regex or CaptureSource.Body);
+
+        private static bool ReadsBody(ResponseTest test) => test.Enabled && test.Subject is TestSubject.Body or TestSubject.JsonValue;
+
+        private static ApiRequest WithoutBody(ApiRequest request)
+        {
+            var copy = ApiJson.Clone(request);
+            copy.Tests.RemoveAll(ReadsBody);
+            return copy;
+        }
     }
 
     /// <summary>A user's own copy of the variables, which captures write into, as the collection runner's run does.</summary>

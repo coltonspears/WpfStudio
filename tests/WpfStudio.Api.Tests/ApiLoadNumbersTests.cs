@@ -415,7 +415,7 @@ public sealed class ApiLoadRecorderTests
         recorder.Record(0, TimeSpan.FromSeconds(0.5), 200, ApiLoadFailure.None, 10, 0);
         recorder.Record(0, TimeSpan.FromSeconds(2.5), 500, ApiLoadFailure.HttpStatus, 30, 0);
         var seconds = recorder.Read(TimeSpan.FromSeconds(3)).Seconds;
-        Assert.Equal([new ApiLoadSecond(1, 1, 0, 10), new ApiLoadSecond(2, 0, 0, 0), new ApiLoadSecond(3, 1, 1, 30)], seconds);
+        Assert.Equal([new ApiLoadSecond(1, 1, 0, 10, 1), new ApiLoadSecond(2, 0, 0, 0, 0), new ApiLoadSecond(3, 1, 1, 30, 1)], seconds);
         // Only whole seconds are asked for while the run goes on.
         Assert.Single(recorder.Read(TimeSpan.FromSeconds(1.5), throughSecond: 0).Seconds);
 

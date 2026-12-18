@@ -24,6 +24,10 @@ public sealed class ApiLoadRecord
     public double Seconds { get; set; }
     public long Completed { get; set; }
     public long Errors { get; set; }
+    /// <summary>Responses that arrived in full, whose times the percentiles are of. Null in runs kept before it was recorded.</summary>
+    public long? Timed { get; set; }
+    /// <summary>Responses whose body tests could not be judged; 0 in runs kept before it was recorded.</summary>
+    public long Unchecked { get; set; }
     public double RequestsPerSecond { get; set; }
     public double Median { get; set; }
     public double Percentile90 { get; set; }
@@ -34,13 +38,20 @@ public sealed class ApiLoadRecord
     public string Verdict { get; set; } = "";
     public bool Stopped { get; set; }
 
-    public double ErrorRate => Completed == 0 ? 0 : 100.0 * Errors / Completed;
+    public double ErrorRate => Completed - Unchecked <= 0 ? 0 : 100.0 * Errors / (Completed - Unchecked);
+
+    /// <summary>
+    /// Whether the run has response times: some response arrived in full. A run kept before the count was recorded has
+    /// them when its 95th percentile is above 0, as no response is timed at 0.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasTimes => Timed is { } timed ? timed > 0 : Percentile95 > 0;
 
     public static ApiLoadRecord From(ApiLoadSnapshot snapshot) => new()
     {
         StartedAt = snapshot.StartedAt, Collection = snapshot.Collection, CollectionId = snapshot.CollectionId, RequestId = snapshot.RequestId, Target = snapshot.Target,
         Environment = snapshot.Environment, EnvironmentId = snapshot.EnvironmentId, Plan = snapshot.Plan, Seconds = Math.Round(snapshot.Elapsed.TotalSeconds, 3),
-        Completed = snapshot.Totals.Completed, Errors = snapshot.Totals.Errors, RequestsPerSecond = snapshot.Totals.RequestsPerSecond,
+        Completed = snapshot.Totals.Completed, Errors = snapshot.Totals.Errors, Timed = snapshot.Totals.Timed, Unchecked = snapshot.Totals.Unchecked, RequestsPerSecond = snapshot.Totals.RequestsPerSecond,
         Median = snapshot.Totals.Median, Percentile90 = snapshot.Totals.Percentile90, Percentile95 = snapshot.Totals.Percentile95, Percentile99 = snapshot.Totals.Percentile99,
         Slowest = snapshot.Totals.Slowest, Passed = snapshot.Verdict.Passed, Verdict = snapshot.Verdict.Text, Stopped = snapshot.Stopped,
     };
@@ -95,11 +106,14 @@ public sealed class ApiLoadHistory(string directory)
         finally { _gate.Release(); }
     }
 
-    /// <summary>The newest run in <paramref name="records"/> (oldest first) that <paramref name="record"/> can be compared with.</summary>
+    /// <summary>
+    /// The newest run in <paramref name="records"/> (oldest first) that <paramref name="record"/> can be compared with:
+    /// not stopped early, and with response times, so a run where every request failed is never the baseline.
+    /// </summary>
     public static ApiLoadRecord? Previous(IReadOnlyList<ApiLoadRecord> records, ApiLoadRecord record)
     {
         for (var i = records.Count - 1; i >= 0; i--)
-            if (records[i].Id != record.Id && !records[i].Stopped && records[i].Completed > 0 && records[i].IsComparableWith(record)) return records[i];
+            if (records[i].Id != record.Id && !records[i].Stopped && records[i].Completed > 0 && records[i].HasTimes && records[i].IsComparableWith(record)) return records[i];
         return null;
     }
 
@@ -122,18 +136,21 @@ public static class ApiLoadComparison
 {
     /// <summary>
     /// "95th percentile 412 ms, 18 % slower than the last run", "… 5 % faster …", "… the same as the last run" (within
-    /// 1 %), or with no earlier run, just the 95th percentile and that there is nothing to compare with.
+    /// 1 %), or with no earlier run, just the 95th percentile and that there is nothing to compare with. A run where
+    /// no response arrived in full has no times: it says so, and only how its errors compare, never that it was faster.
     /// </summary>
     public static string Describe(ApiLoadRecord current, ApiLoadRecord? previous)
     {
         var now = "95th percentile " + ApiLoadText.Milliseconds(current.Percentile95);
         if (current.Completed == 0) return "No request completed, so there is nothing to compare.";
-        if (previous is null || previous.Percentile95 <= 0) return now + "; no earlier run of this request with this load to compare with.";
-        var change = (current.Percentile95 - previous.Percentile95) / previous.Percentile95 * 100;
-        var rounded = Math.Round(Math.Abs(change));
-        var errors = Math.Abs(current.ErrorRate - previous.ErrorRate) >= 0.1
+        if (previous is not null && !previous.HasTimes) previous = null;
+        var errors = previous is not null && Math.Abs(current.ErrorRate - previous.ErrorRate) >= 0.1
             ? $" Errors {ApiLoadText.Percent(current.ErrorRate)}, {(current.ErrorRate > previous.ErrorRate ? "up" : "down")} from {ApiLoadText.Percent(previous.ErrorRate)}."
             : "";
+        if (!current.HasTimes) return "No response arrived in full, so there are no response times to compare." + errors;
+        if (previous is null) return now + "; no earlier run of this request with this load to compare with.";
+        var change = (current.Percentile95 - previous.Percentile95) / previous.Percentile95 * 100;
+        var rounded = Math.Round(Math.Abs(change));
         if (rounded < 1) return now + ", the same as the last run." + errors;
         return $"{now}, {rounded.ToString("0", CultureInfo.InvariantCulture)} % {(change > 0 ? "slower" : "faster")} than the last run.{errors}";
     }

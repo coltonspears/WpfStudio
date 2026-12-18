@@ -39,12 +39,13 @@ public sealed class ApiLoadRecorder
             if (failure != ApiLoadFailure.None) bucket.Failures[failure] = bucket.Failures.GetValueOrDefault(failure) + 1;
             if (failure == ApiLoadFailure.Cancelled) { bucket.Cancelled++; return; }
             bucket.Completed++;
-            if (failure != ApiLoadFailure.None) bucket.Errors++;
+            if (failure == ApiLoadFailure.NotChecked) bucket.Unchecked++;
+            else if (failure != ApiLoadFailure.None) bucket.Errors++;
             if (milliseconds is { } time) bucket.Times.Record(time);
             var second = Math.Clamp((int)Math.Floor(Math.Max(0, at.TotalSeconds)), 0, MaxSeconds - 1);
             var cell = _seconds[second] ??= new SecondCell();
             cell.Requests++;
-            if (failure != ApiLoadFailure.None) cell.Errors++;
+            if (failure is not (ApiLoadFailure.None or ApiLoadFailure.NotChecked)) cell.Errors++;
             if (milliseconds is { } secondTime) cell.Times.Record(secondTime);
             _lastSecond = Math.Max(_lastSecond, second);
         }
@@ -64,7 +65,7 @@ public sealed class ApiLoadRecorder
             var last = Math.Min(throughSecond ?? _lastSecond, MaxSeconds - 1);
             var series = new List<ApiLoadSecond>(Math.Max(0, last + 1));
             for (var i = 0; i <= last; i++)
-                series.Add(_seconds[i] is { } cell ? new ApiLoadSecond(i + 1, cell.Requests, cell.Errors, cell.Times.ValueAt(95)) : new ApiLoadSecond(i + 1, 0, 0, 0));
+                series.Add(_seconds[i] is { } cell ? new ApiLoadSecond(i + 1, cell.Requests, cell.Errors, cell.Times.ValueAt(95), cell.Times.Count) : new ApiLoadSecond(i + 1, 0, 0, 0, 0));
             return (total.Figures(seconds), rows, series);
         }
     }
@@ -77,6 +78,7 @@ public sealed class ApiLoadRecorder
         public long Completed { get; set; }
         public long Errors { get; set; }
         public long Cancelled { get; set; }
+        public long Unchecked { get; set; }
         public long Bytes { get; set; }
 
         public void Add(Bucket other)
@@ -84,13 +86,13 @@ public sealed class ApiLoadRecorder
             Times.Add(other.Times);
             foreach (var (code, count) in other.Statuses) Statuses[code] = Statuses.GetValueOrDefault(code) + count;
             foreach (var (kind, count) in other.Failures) Failures[kind] = Failures.GetValueOrDefault(kind) + count;
-            Completed += other.Completed; Errors += other.Errors; Cancelled += other.Cancelled; Bytes += other.Bytes;
+            Completed += other.Completed; Errors += other.Errors; Cancelled += other.Cancelled; Unchecked += other.Unchecked; Bytes += other.Bytes;
         }
 
         public ApiLoadFigures Figures(double seconds) => new()
         {
             Name = name, RequestId = id, Method = method,
-            Completed = Completed, Errors = Errors, Cancelled = Cancelled, Bytes = Bytes,
+            Completed = Completed, Errors = Errors, Cancelled = Cancelled, Unchecked = Unchecked, Bytes = Bytes,
             RequestsPerSecond = Completed / seconds,
             Timed = Times.Count,
             Median = Times.ValueAt(50), Percentile90 = Times.ValueAt(90), Percentile95 = Times.ValueAt(95), Percentile99 = Times.ValueAt(99), Slowest = Times.Max,

@@ -44,19 +44,20 @@ public static class ApiLoadExport
     /// <summary>
     /// Two tables, one after the other: the totals (and a row per request), then the per-second series. Numbers are
     /// written without units or grouping and with a full stop for decimals, whatever the culture, so a spreadsheet
-    /// reads them as numbers.
+    /// reads them as numbers. Times are left empty where no response arrived in full: 0 would read as instant.
     /// </summary>
     public static string ToCsv(ApiLoadSnapshot snapshot)
     {
         var builder = new StringBuilder();
-        Line(builder, "Request", "Method", "Requests", "Errors", "Error rate (%)", "Cut off", "Requests per second", "Median (ms)", "90th percentile (ms)", "95th percentile (ms)", "99th percentile (ms)", "Slowest (ms)", "Bytes");
+        Line(builder, "Request", "Method", "Requests", "Errors", "Error rate (%)", "Cut off", "Requests per second", "Median (ms)", "90th percentile (ms)", "95th percentile (ms)", "99th percentile (ms)", "Slowest (ms)", "Bytes", "Timed responses", "Not checked");
         foreach (var row in new[] { snapshot.Totals }.Concat(snapshot.Requests))
             Line(builder, row.Name, row.Method, Number(row.Completed), Number(row.Errors), Number(row.ErrorRate), Number(row.Cancelled), Number(row.RequestsPerSecond),
-                Number(row.Median), Number(row.Percentile90), Number(row.Percentile95), Number(row.Percentile99), Number(row.Slowest), Number(row.Bytes));
+                Time(row.Timed, row.Median), Time(row.Timed, row.Percentile90), Time(row.Timed, row.Percentile95), Time(row.Timed, row.Percentile99), Time(row.Timed, row.Slowest),
+                Number(row.Bytes), Number(row.Timed), Number(row.Unchecked));
         builder.Append("\r\n");
         Line(builder, "Second", "Requests", "Errors", "95th percentile (ms)");
         foreach (var second in snapshot.Seconds)
-            Line(builder, Number(second.Second), Number(second.Requests), Number(second.Errors), Number(second.Percentile95));
+            Line(builder, Number(second.Second), Number(second.Requests), Number(second.Errors), Time(second.Timed, second.Percentile95));
         return builder.ToString();
     }
 
@@ -75,6 +76,7 @@ public static class ApiLoadExport
 
     private static string Number(long value) => value.ToString(CultureInfo.InvariantCulture);
     private static string Number(double value) => Math.Round(value, 3).ToString("0.###", CultureInfo.InvariantCulture);
+    private static string Time(long timed, double milliseconds) => timed == 0 ? "" : Number(milliseconds);
 
     /// <summary>Text that cannot break a table row or start a block: pipes escaped, line breaks as spaces.</summary>
     private static string Cell(string text) => text.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("|", "\\|", StringComparison.Ordinal).Replace('\r', ' ').Replace('\n', ' ');

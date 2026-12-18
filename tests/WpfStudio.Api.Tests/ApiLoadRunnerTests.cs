@@ -57,7 +57,7 @@ public sealed class ApiLoadRunnerClockTests
         Assert.Equal(2, live.ActiveUsers);
         Assert.Equal(TimeSpan.FromSeconds(2), live.Elapsed);
         Assert.Equal(40, live.Totals.Completed);
-        Assert.Equal([new ApiLoadSecond(1, 18, 0, 100), new ApiLoadSecond(2, 20, 0, 100)], live.Seconds);
+        Assert.Equal([new ApiLoadSecond(1, 18, 0, 100, 18), new ApiLoadSecond(2, 20, 0, 100, 20)], live.Seconds);
 
         stop.Cancel();
         var final = await run;

@@ -19,8 +19,14 @@ public enum ApiLoadFailure
     Tls,
     /// <summary>Cut off because the run stopped; counted apart, and not in the error rate.</summary>
     Cancelled,
-    /// <summary>Anything else, such as a proxy that refused the request or a body file that went missing.</summary>
+    /// <summary>Anything else, such as a proxy that refused the request, a body file that went missing, or an address that a capture was to fill in and did not.</summary>
     Other,
+    /// <summary>
+    /// The response came back, but a test of the request reads its body, and the body is longer than a load run keeps
+    /// (<see cref="ApiLoadRunnerOptions.MaxCheckedBodyBytes"/>): judging the test on the start of it would be a guess.
+    /// Counted apart, neither as passed nor as an error, and not in the error rate.
+    /// </summary>
+    NotChecked,
 }
 
 /// <summary>Sorts what went wrong with a request into the kinds a load run reports.</summary>
@@ -37,6 +43,7 @@ public static class ApiLoadFailures
         ApiLoadFailure.Dns => "Name not found (DNS)",
         ApiLoadFailure.Tls => "Secure connection failed (TLS)",
         ApiLoadFailure.Cancelled => "Cut off when the run stopped",
+        ApiLoadFailure.NotChecked => "Not checked: body over 1 MB",
         _ => "Other failure",
     };
 
