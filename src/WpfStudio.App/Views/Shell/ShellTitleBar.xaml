@@ -145,6 +145,14 @@
           <MenuItem Header="Select all" Command="ApplicationCommands.SelectAll" InputGestureText="Ctrl+A" />
           <MenuItem Header="Extend selection" Command="{Binding ExtendSelectionCommand}" InputGestureText="Shift+Alt+=" />
           <MenuItem Header="Shrink selection" Command="{Binding ShrinkSelectionCommand}" InputGestureText="Shift+Alt+-" />
+          <MenuItem Header="Carets" ToolTip="Ctrl+Alt+Click adds or removes a caret anywhere">
+            <MenuItem Header="Add next occurrence" Command="{Binding AddNextOccurrenceCommand}" InputGestureText="Shift+Alt+." />
+            <MenuItem Header="Select every occurrence" Command="{Binding SelectAllOccurrencesCommand}" InputGestureText="Shift+Alt+;" />
+            <MenuItem Header="Remove the caret added last" Command="{Binding RemoveLastCaretCommand}" InputGestureText="Shift+Alt+," />
+            <MenuItem Header="Add a caret on the line above" Command="{Binding AddCaretAboveCommand}" InputGestureText="Ctrl+Alt+Up" />
+            <MenuItem Header="Add a caret on the line below" Command="{Binding AddCaretBelowCommand}" InputGestureText="Ctrl+Alt+Down" />
+            <MenuItem Header="Back to one caret" Command="{Binding SingleCaretCommand}" InputGestureText="Esc" />
+          </MenuItem>
           <Separator />
           <MenuItem Header="Find in file…" c:Ui.Icon="Search" Command="ApplicationCommands.Find" InputGestureText="Ctrl+F" />
           <MenuItem Header="Find in workspace…" Command="{Binding FindInWorkspaceCommand}" />
@@ -162,6 +170,7 @@
           <Separator />
           <MenuItem Header="Go to line…" c:Ui.Icon="ArrowRight" Command="{Binding GoToLineCommand}" InputGestureText="Ctrl+G" />
           <MenuItem Header="Replace in files…" c:Ui.Icon="Swap" Command="{Binding ReplaceInFilesCommand}" InputGestureText="Ctrl+Shift+H" />
+          <MenuItem Header="Structural search and replace…" c:Ui.Icon="Braces" Command="{Binding OpenStructuralSearchCommand}" />
           <Separator />
           <MenuItem Header="Toggle bookmark" c:Ui.Icon="Pin" Command="{Binding ToggleBookmarkCommand}" InputGestureText="Ctrl+F2" />
           <MenuItem Header="Next bookmark" Command="{Binding NextBookmarkCommand}" InputGestureText="F8" />
@@ -193,6 +202,7 @@
           <MenuItem Header="SQL Server" c:Ui.Icon="Database" Command="{Binding ShowToolCommand}" CommandParameter="Database" />
           <Separator />
           <MenuItem Header="Inline hints" IsCheckable="True" IsChecked="{Binding ShowInlayHints}" ToolTip="Parameter names for literal arguments and types of var declarations in C#" />
+          <MenuItem Header="Inline values while debugging" IsCheckable="True" IsChecked="{Binding InlineDebugValues.ShowValues}" ToolTip="While the debugger is stopped, each variable's value after the lines of the stopped method that use it" />
           <MenuItem Header="Reference counts (CodeLens)" IsCheckable="True" IsChecked="{Binding ShowCodeLens}" ToolTip="C# references and XAML bindings or handlers, above each C# type and member" />
           <MenuItem Header="Blame for every line" IsCheckable="True" IsChecked="{Binding BlameLines.ShowEveryLine}" ToolTip="Author and date beside each run of lines from one commit, shaded by age, in any file in Git" />
           <MenuItem Header="Current line's author" IsCheckable="True" IsChecked="{Binding BlameLines.ShowCurrentLine}" ToolTip="Who last changed the caret's line, when and why, after the line's end; point at it for the commit" />
@@ -246,6 +256,9 @@
           <MenuItem Header="Use block body" Command="{Binding BodyRefactoringCommand}" CommandParameter="BlockBody" />
           <MenuItem Header="Invert if" Command="{Binding BodyRefactoringCommand}" CommandParameter="InvertIf" />
           <MenuItem Header="Organize usings…" Command="{Binding RefactorCommand}" CommandParameter="OrganizeUsings" />
+          <MenuItem Header="Move type to its own file" Command="{Binding MoveTypeToFileCommand}" ToolTip="Move the type at the caret to a file named after it" />
+          <MenuItem Header="Rename file to match type" Command="{Binding RenameFileToTypeCommand}" ToolTip="Name the file after the one type it declares" />
+          <MenuItem Header="Sync namespaces with folders…" Command="{Binding SyncNamespacesCommand}" ToolTip="Make each namespace the project's root namespace plus the folder path, and follow every use" />
           <MenuItem Header="Use var…" Command="{Binding RefactorCommand}" CommandParameter="UseVar" />
           <MenuItem Header="Use explicit type…" Command="{Binding RefactorCommand}" CommandParameter="UseExplicitType" />
           <MenuItem Header="Generate constructor…" Command="{Binding GenerateMembersCommand}" CommandParameter="Constructor" />
@@ -258,6 +271,7 @@
           <Separator />
           <MenuItem Header="Format document" c:Ui.Icon="Braces" Command="{Binding FormatCommand}" InputGestureText="Ctrl+Shift+F" />
           <MenuItem Header="Add .editorconfig…" Command="{Binding AddEditorConfigCommand}" ToolTip="Writes one in the solution's folder from the editor settings and how the files are laid out" />
+          <MenuItem Header="Find unused code…" c:Ui.Icon="Search" Command="{Binding FindUnusedCodeCommand}" ToolTip="Types and members nothing in the solution's C# or XAML uses, with a reviewed removal" />
           <Separator />
           <MenuItem Header="Find callers" Command="{Binding FindCallersCommand}" InputGestureText="Ctrl+Alt+H" ToolTip="Calls to the method, property, constructor or event at the caret, listed in Search results" />
           <MenuItem Header="Find calls from here" Command="{Binding FindCallsFromHereCommand}" ToolTip="What the member at the caret calls, listed in Search results" />
@@ -285,6 +299,7 @@
           </MenuItem>
           <MenuItem Header="Element properties…" c:Ui.Icon="SymbolProperty" Command="{Binding OpenXamlPropertyGridCommand}" InputGestureText="F4" ToolTip="Edit the properties of the XAML element at the caret, with an editor for each type" />
           <MenuItem Header="Refresh WPF index" c:Ui.Icon="Refresh" Command="{Binding RefreshWpfCommand}" />
+          <MenuItem Header="Extract to UserControl…" c:Ui.Icon="Layers" Command="{Binding ExtractUserControlCommand}" ToolTip="Move the element at the caret into a new UserControl" />
           <MenuItem Header="Find unused XAML…" c:Ui.Icon="Search" Command="{Binding FindUnusedXamlCommand}" />
           <MenuItem Header="Compare all view snapshots…" c:Ui.Icon="Diff" Command="{Binding CompareAllViewSnapshotsCommand}" />
         </MenuItem>
@@ -314,6 +329,7 @@
           <MenuItem Header="Run all tests with coverage" c:Ui.Icon="Gauge" Command="{Binding Coverage.RunAllCommand}" />
           <MenuItem Header="Run test at caret with coverage" Command="{Binding RunTestAtCaretWithCoverageCommand}" />
           <MenuItem Header="Show coverage" Command="{Binding ShowCoverageCommand}" />
+          <MenuItem Header="Test run setup…" c:Ui.Icon="Settings" Command="{Binding Tests.ShowRunSetupCommand}" ToolTip="A settings file, environment variables, a configuration, a framework and arguments for every test run" />
           <Separator />
           <MenuItem Header="Run build task" Command="{Binding Tasks.RunBuildTaskCommand}" ToolTip="The default task of the build group in tasks.json" />
           <MenuItem Header="Run test task" Command="{Binding Tasks.RunTestTaskCommand}" ToolTip="The default task of the test group in tasks.json" />
@@ -361,6 +377,7 @@
           <MenuItem Header="NuGet packages…" c:Ui.Icon="Package" Command="{Binding OpenPackagesCommand}" />
           <MenuItem Header="Project dependencies…" c:Ui.Icon="Nodes" Command="{Binding OpenProjectDependenciesCommand}" />
           <MenuItem Header="Git changes…" c:Ui.Icon="Git" Command="{Binding OpenGitCommand}" />
+          <MenuItem Header="Rebase commits…" c:Ui.Icon="Commit" Command="{Binding OpenRebasePlanCommand}" />
           <MenuItem Header="_DevOps" c:Ui.Icon="PullRequest">
             <MenuItem Header="Pull requests…" c:Ui.Icon="PullRequest" Command="{Binding OpenDevOpsTabCommand}" CommandParameter="0" />
             <MenuItem Header="{Binding Features.DevOps.WorkItemsTitle}" HeaderStringFormat="{}{0}…" c:Ui.Icon="WorkItem" Command="{Binding OpenDevOpsTabCommand}" CommandParameter="1" />

@@ -33,17 +33,61 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
-  build-and-test:
-    name: Build and test
+  # The suites took 31 minutes one after another on one runner, after 6 minutes of setup and build. They run here in two
+  # groups on two runners at once, so a pull request's result comes in about 15 to 17 minutes. Each group
+  # still runs its suites one at a time: on one four-core runner, the suites together start preview hosts, language
+  # workers, LocalDB and inspected applications all at once, which it cannot serve within the suites' time budgets.
+  tests:
+    name: Test (${{ matrix.name }})
     if: ${{ !inputs.profile_startup }}
     runs-on: windows-latest
-    # The suites took 37 minutes side by side; one at a time takes longer.
-    timeout-minutes: 120
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: workspace
+            name: Workspace and core
+            projects: >-
+              tests/WpfStudio.Core.Tests tests/WpfStudio.Workspace.Tests tests/WpfStudio.Database.Tests
+              tests/WpfStudio.Profiling.Tests tests/WpfStudio.CodeAssist.Tests tests/WpfStudio.Api.Tests tests/WpfStudio.Mcp.Tests
+          # Shell before App: the shell smoke test in App keeps its five-second start budget only once WPF has been used on the runner.
+          - group: wpf
+            name: Shell and WPF
+            projects: >-
+              tests/WpfStudio.Runtime.Tests tests/WpfStudio.NativeView.Tests tests/WpfStudio.Shell.Tests
+              tests/WpfStudio.App.Tests tests/WpfStudio.Preview.Tests tests/WpfStudio.Inspection.Tests
+    env:
+      PROJECTS: ${{ matrix.projects }}
+      TEST_PROJECT: ${{ inputs.test_project }}
+      # A run started by hand that names one test project runs it in the first group only.
+      RUNS: ${{ !inputs.test_project || matrix.group == 'workspace' }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
 
+      # Every test project runs in exactly one group, so a new one cannot be left out of CI without failing here.
+      - name: Check every test project has a group
+        if: ${{ env.RUNS == 'true' }}
+        shell: pwsh
+        env:
+          ALL_GROUPS: >-
+            tests/WpfStudio.Core.Tests tests/WpfStudio.Workspace.Tests tests/WpfStudio.Database.Tests
+            tests/WpfStudio.Profiling.Tests tests/WpfStudio.CodeAssist.Tests tests/WpfStudio.Api.Tests tests/WpfStudio.Mcp.Tests
+            tests/WpfStudio.Runtime.Tests tests/WpfStudio.NativeView.Tests tests/WpfStudio.Shell.Tests
+            tests/WpfStudio.App.Tests tests/WpfStudio.Preview.Tests tests/WpfStudio.Inspection.Tests
+        run: |
+          $grouped = $env:ALL_GROUPS -split '\s+' | Where-Object { $_ }
+          # The test projects are the solution's tests\X\X.csproj. A project left out of the solution, such as a measurement
+          # harness, is not built or run by CI.
+          $found = Select-String -Path WpfStudio.sln -Pattern '"tests\\([^\\"]+)\\\1\.csproj"' | ForEach-Object { "tests/$($_.Matches[0].Groups[1].Value)" }
+          $missing = $found | Where-Object { $grouped -notcontains $_ }
+          $twice = $grouped | Group-Object | Where-Object Count -gt 1 | ForEach-Object Name
+          if ($missing) { "Not in a test group in ci.yml: $($missing -join ', ')"; exit 1 }
+          if ($twice) { "In more than one test group in ci.yml: $($twice -join ', ')"; exit 1 }
+
       - name: Install the .NET SDK from global.json
+        if: ${{ env.RUNS == 'true' }}
         uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
@@ -51,6 +95,7 @@ jobs:
       # windows-latest is not always the same machine, and some results depend on it: which integer kernels ONNX Runtime picks
       # (AVX2 against VNNI or AMX), the desktop's size, and running elevated. Recorded so a failure can be matched to its runner.
       - name: Describe the runner
+        if: ${{ env.RUNS == 'true' }}
         shell: pwsh
         run: |
           $cpu = Get-CimInstance Win32_Processor
@@ -66,50 +111,92 @@ jobs:
       # The shell smoke test checks the layout of the default 1480x940 window, and the runner's 1024x768 desktop capped it at
       # 1044x788, where the Packages page cannot show its buttons.
       - name: Give the desktop the size the shell smoke test lays out
+        if: ${{ env.RUNS == 'true' }}
         shell: pwsh
         run: ./tools/Set-DesktopSize.ps1 -Width 1920 -Height 1080
 
+      # Each group restores and builds its own test projects, the solution's projects in their folders (fixtures, some of which
+      # a test project copies by path rather than references) and what they reference, not the whole solution: the first group
+      # needs neither the application nor the preview and inspection hosts, which took most of its build. A run started by
+      # hand that names one test project builds that one.
+      - name: Choose what to build
+        if: ${{ env.RUNS == 'true' }}
+        shell: pwsh
+        run: |
+          if ($env:TEST_PROJECT) { $projects = @($env:TEST_PROJECT) }
+          else { $projects = $env:PROJECTS -split '\s+' | Where-Object { $_ } }
+          $inSolution = @(Select-String -Path WpfStudio.sln -Pattern '"([^"]+\.csproj)"' | ForEach-Object { $_.Matches[0].Groups[1].Value })
+          $paths = @($projects | ForEach-Object {
+            $folder = (Split-Path ($(if ($_ -like '*.csproj') { $_ } else { "$_/x.csproj" })) -Parent) -replace '/', '\'
+            $inSolution | Where-Object { $_.StartsWith("$folder\", [StringComparison]::OrdinalIgnoreCase) }
+          } | Sort-Object -Unique)
+          if (-not $paths) { "No project of the solution is in: $($projects -join ', ')"; exit 1 }
+          @{ solution = @{ path = 'WpfStudio.sln'; projects = $paths } } | ConvertTo-Json -Depth 4 | Set-Content ci-group.slnf -Encoding utf8
+          Get-Content ci-group.slnf
+
       - name: Restore
-        run: dotnet restore WpfStudio.sln
+        if: ${{ env.RUNS == 'true' }}
+        run: dotnet restore ci-group.slnf
 
       # The Runtime project copies the pinned debugger into its output, as it does from source (see README).
       - name: Download the pinned debugger
+        if: ${{ env.RUNS == 'true' }}
         shell: pwsh
         run: ./tools/Get-Debugger.ps1
 
       - name: Build
-        run: dotnet build WpfStudio.sln --configuration Release --no-restore
+        if: ${{ env.RUNS == 'true' }}
+        run: dotnet build ci-group.slnf --configuration Release --no-restore
 
-      # One test assembly at a time (-m:1). Together, the twelve suites start preview hosts, language workers, LocalDB and
-      # inspected applications all at once, which a four-core runner cannot serve within the suites' time budgets.
-      # A run started by hand can name one test project, to try a change to it without the half hour the others take.
+      # The group's suites one at a time, each to the end even when one fails, so one run reports every failure.
+      # A run started by hand can name one test project, to try a change to it without the time the others take.
       # Alone, the smoke test is the runner's first use of WPF: constructing the window took 1.7 to 2.6 s in such runs, against
       # 0.2 s after the other suites. Its start time then says nothing about a regression, so the five-second limit is kept
-      # for the full run only.
+      # for the groups only.
       - name: Test
+        if: ${{ env.RUNS == 'true' }}
         shell: pwsh
-        env:
-          TEST_PROJECT: ${{ inputs.test_project }}
         run: |
-          $target = if ($env:TEST_PROJECT) { $env:TEST_PROJECT } else { 'WpfStudio.sln' }
-          if ($env:TEST_PROJECT) { $env:WPFSTUDIO_TEST_STARTUP_BUDGET_SECONDS = '30' }
-          dotnet test $target --configuration Release --no-build -m:1 --logger trx --results-directory TestResults
+          if ($env:TEST_PROJECT) { $env:WPFSTUDIO_TEST_STARTUP_BUDGET_SECONDS = '30'; $projects = @($env:TEST_PROJECT) }
+          else { $projects = $env:PROJECTS -split '\s+' | Where-Object { $_ } }
+          $failed = @()
+          foreach ($project in $projects) {
+            dotnet test $project --configuration Release --no-build --logger trx --results-directory TestResults
+            if ($LASTEXITCODE -ne 0) { $failed += $project }
+          }
+          if ($failed) { "Failed: $($failed -join ', ')"; exit 1 }
 
       # The smoke test prints the shell's start time, which the console shows only for a failed test.
       - name: Report the shell's start time
-        if: always()
+        if: ${{ always() && env.RUNS == 'true' }}
         shell: pwsh
         run: |
           if (Test-Path TestResults) { Select-String -Path TestResults/*.trx -Pattern 'Shell construction to rendered idle' | ForEach-Object { $_.Line.Trim() } }
 
       - name: Keep the test results
-        if: failure()
+        if: ${{ failure() && env.RUNS == 'true' }}
         uses: actions/upload-artifact@v7
         with:
-          name: test-results
+          name: test-results-${{ matrix.group }}
           path: TestResults
           if-no-files-found: ignore
           retention-days: 14
+
+  # One check that says whether every group passed, under the name the single test job had.
+  build-and-test:
+    name: Build and test
+    needs: tests
+    # Not after a cancel (a newer push to the same pull request), which would report a failure for a commit no one waits on.
+    if: ${{ !cancelled() && !inputs.profile_startup }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Say whether every test group passed
+        env:
+          RESULT: ${{ needs.tests.result }}
+        run: |
+          echo "Test groups: $RESULT"
+          test "$RESULT" = success
 
   # Run by hand, in place of the tests: starts the built application with an empty profile, as tools/Smoke-Portable.ps1
   # does, and prints how long each start took, the application's own report of what its UI thread ran, and where the

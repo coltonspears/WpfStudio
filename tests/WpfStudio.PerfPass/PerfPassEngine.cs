@@ -67,6 +67,29 @@ internal sealed class PerfPassEngine(PerfPassRecorder recorder, string solution,
         if (runs("refs")) await ReferencesAsync(engine, service);
         if (runs("find")) await FindInFilesAsync();
         if (runs("xaml")) await XamlAsync(engine);
+        if (runs("typing")) await TypingAsync(engine, large);
+    }
+
+    /// <summary>Typing a line into a method body of the 8,000-line file, one update per character, as the editor sends them.</summary>
+    private async Task TypingAsync(WorkspaceEngine engine, string large)
+    {
+        if (!_open.ContainsKey(large)) await OpenAsync(engine, large);
+        await SettleAsync();
+        var original = _open[large].Text;
+        const string marker = "Entry 500.";
+        int anchor = original.IndexOf("var name = item.Name.Trim();", original.IndexOf(marker, StringComparison.Ordinal), StringComparison.Ordinal) + "var name = item.Name.Trim();".Length;
+        const string typed = "\n        var probe = string.Join(\",\", name, \"/* text */\"); // note";
+        for (int rep = 0; rep < reps; rep++)
+        {
+            for (int length = 1; length <= typed.Length; length++)
+            {
+                var text = original.Insert(anchor, typed[..length]);
+                await recorder.TimeAsync("C#: typing in a method of the 8,000-line file, per keystroke", () => SetAsync(engine, large, text, analyze: false),
+                    result => result.Accepted + " " + result.DeclarationsChanged);
+            }
+            await SetAsync(engine, large, original, analyze: false);
+            await SettleAsync();
+        }
     }
 
     private async Task OpenAsync(WorkspaceEngine engine, string path)

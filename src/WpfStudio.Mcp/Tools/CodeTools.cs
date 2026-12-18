@@ -225,7 +225,7 @@ internal sealed class CodeTools(ICodeHost host, IStudioHost studio, StudioMcpOpt
     }
 
     /// <summary>The place a model means: the one it gave, or the declaration its name stands for when exactly one does.</summary>
-    private async Task<CodePosition> PositionAsync(string? path, int? line, int? column, string? symbol, CancellationToken cancellationToken)
+    internal async Task<CodePosition> PositionAsync(string? path, int? line, int? column, string? symbol, CancellationToken cancellationToken)
     {
         string? full = string.IsNullOrWhiteSpace(path) ? null : await ToolInput.FilePathAsync(studio, path, cancellationToken).ConfigureAwait(false);
         if (line is < 1 || column is < 1) throw new McpException("line and column are 1-based.");

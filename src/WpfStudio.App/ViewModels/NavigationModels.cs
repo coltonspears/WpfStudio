@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using WpfStudio.Contracts;
+using WpfStudio.Core.Projects.FileNesting;
 
 namespace WpfStudio.App.ViewModels;
 
@@ -73,12 +74,15 @@ public sealed partial class ExplorerNode : ObservableObject
     public static ExplorerNode ForUnloadedProject(string projectPath) =>
         new(System.IO.Path.GetFileNameWithoutExtension(projectPath), projectPath, ExplorerNodeKind.Project, projectPath: projectPath, detail: "not loaded") { IsUnloaded = true };
 
-    public static ExplorerNode ForProject(WorkspaceProject project, bool nestRelated = true)
+    public static ExplorerNode ForProject(WorkspaceProject project, bool nestRelated = true) => ForProject(project, NestingFor(nestRelated));
+
+    /// <summary>The project's node; its files are listed, and nested as <paramref name="nesting"/> says, when it is first expanded.</summary>
+    public static ExplorerNode ForProject(WorkspaceProject project, FileNestingMode nesting)
     {
         var files = project.Files.Where(f => !f.IsGenerated).Select(f => f.Path).Append(project.ProjectPath).ToArray();
         return new(project.Name, project.ProjectPath, ExplorerNodeKind.Project, () =>
         {
-            var children = FromFiles(System.IO.Path.GetDirectoryName(project.ProjectPath)!, files, project.ProjectPath, nestRelated);
+            var children = FromFiles(System.IO.Path.GetDirectoryName(project.ProjectPath)!, files, project.ProjectPath, nesting, LinksOf(project, nesting));
             return project.Dependencies is { Count: > 0 } dependencies ? children.Prepend(ForDependencies(project, dependencies)) : children;
         }, project.ProjectPath);
     }
@@ -87,18 +91,25 @@ public sealed partial class ExplorerNode : ObservableObject
     /// The project with only the files and dependencies whose name contains <paramref name="filter"/>, or null when nothing matches.
     /// A filter with a path separator matches the path relative to the project folder instead.
     /// </summary>
-    public static ExplorerNode? ForFilteredProject(WorkspaceProject project, string filter, bool nestRelated = true)
+    public static ExplorerNode? ForFilteredProject(WorkspaceProject project, string filter, bool nestRelated = true) => ForFilteredProject(project, filter, NestingFor(nestRelated));
+
+    /// <inheritdoc cref="ForFilteredProject(WorkspaceProject, string, bool)"/>
+    /// <remarks>A match nested under a file that does not match is shown under it all the same, so it is found where it lives.</remarks>
+    public static ExplorerNode? ForFilteredProject(WorkspaceProject project, string filter, FileNestingMode nesting)
     {
         var root = System.IO.Path.GetDirectoryName(project.ProjectPath)!;
         var byPath = filter.Contains('/') || filter.Contains('\\');
         var needle = byPath ? filter.Replace('/', System.IO.Path.DirectorySeparatorChar).Replace('\\', System.IO.Path.DirectorySeparatorChar) : filter;
         bool Matches(string path) => (byPath ? System.IO.Path.GetRelativePath(root, path) : System.IO.Path.GetFileName(path)).Contains(needle, StringComparison.OrdinalIgnoreCase);
-        var files = project.Files.Where(f => !f.IsGenerated).Select(f => f.Path).Append(project.ProjectPath).Where(Matches).ToArray();
+        var all = project.Files.Where(f => !f.IsGenerated).Select(f => f.Path).Append(project.ProjectPath).ToArray();
+        var files = all.Where(Matches).ToArray();
         ProjectDependency[] dependencies = byPath ? [] : (project.Dependencies ?? []).Where(d => d.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToArray();
         if (files.Length == 0 && dependencies.Length == 0) return null;
+        var links = LinksOf(project, nesting);
+        var shown = WithNestingParents(files, all, nesting, links);
         return new(project.Name, project.ProjectPath, ExplorerNodeKind.Project, () =>
         {
-            var children = FromFiles(root, files, project.ProjectPath, nestRelated);
+            var children = FromFiles(root, shown, project.ProjectPath, nesting, links);
             return dependencies.Length > 0 ? children.Prepend(ForDependencies(project, dependencies)) : children;
         }, project.ProjectPath, detail: files.Length == 1 ? "1 match" : $"{files.Length} matches");
     }
@@ -151,48 +162,39 @@ public sealed partial class ExplorerNode : ObservableObject
             node.IsExpanded = state.Expanded.Contains(node.Key);
             if (node.Key == state.Selected) node.IsSelected = true;
             if (node.IsExpanded) RestoreState(node.Children, state);
+            // A file that now nests under one that was not expanded: the parent opens so the selection stays in view.
+            else if (node.Kind == ExplorerNodeKind.File && state.Selected is { } selected && RevealNested(node, selected)) node.IsExpanded = true;
         }
     }
-    public static IEnumerable<ExplorerNode> FromFiles(string root, IEnumerable<string> paths, string? projectPath = null, bool nestRelated = true)
+    public static IEnumerable<ExplorerNode> FromFiles(string root, IEnumerable<string> paths, string? projectPath = null, bool nestRelated = true) =>
+        FromFiles(root, paths, projectPath, NestingFor(nestRelated));
+
+    /// <summary>
+    /// The folders and files below <paramref name="root"/>: folders first, each built when first expanded, then files with
+    /// related files nested under the file they belong to. <paramref name="links"/> are the project file's DependentUpon links.
+    /// </summary>
+    public static IEnumerable<ExplorerNode> FromFiles(string root, IEnumerable<string> paths, string? projectPath, FileNestingMode nesting, FileNestingLinks? links = null)
     {
         var files = paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var groups = files.GroupBy(path => { var relative = System.IO.Path.GetRelativePath(root, path); var split = relative.IndexOf(System.IO.Path.DirectorySeparatorChar); return split < 0 ? "" : relative[..split]; }).ToArray();
-        foreach (var group in groups.Where(g => g.Key != "").OrderBy(g => g.Key))
+        foreach (var group in groups.Where(g => g.Key != "").OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
         {
             var subRoot = System.IO.Path.Combine(root, group.Key); var subFiles = group.ToArray();
-            yield return new ExplorerNode(group.Key, subRoot, true, () => FromFiles(subRoot, subFiles, projectPath, nestRelated), projectPath);
+            yield return new ExplorerNode(group.Key, subRoot, true, () => FromFiles(subRoot, subFiles, projectPath, nesting, links), projectPath);
         }
-        var level = groups.Where(g => g.Key == "").SelectMany(g => g).OrderBy(System.IO.Path.GetFileName, StringComparer.OrdinalIgnoreCase).ToArray();
-        var nodes = level.ToDictionary(path => System.IO.Path.GetFileName(path), path => new ExplorerNode(System.IO.Path.GetFileName(path), path, false, projectPath: projectPath), StringComparer.OrdinalIgnoreCase);
-        var names = new HashSet<string>(nodes.Keys, StringComparer.OrdinalIgnoreCase);
-        foreach (var path in level)
-        {
-            var name = System.IO.Path.GetFileName(path);
-            var parent = nestRelated ? NestingParent(name, names) : null;
-            if (parent == null) yield return nodes[name];
-            else nodes[parent].Children.Add(nodes[name]);
-        }
+        var level = groups.Where(g => g.Key == "").SelectMany(g => g).OrderBy(System.IO.Path.GetFileName, StringComparer.OrdinalIgnoreCase)
+            .Select(path => new ExplorerNode(System.IO.Path.GetFileName(path), path, false, projectPath: projectPath)).ToArray();
+        foreach (var node in Nest(level, nesting, links?.InFolder(System.IO.Path.GetFullPath(root)))) yield return node;
     }
 
-    private static readonly string[] DesignerOwners = [".resx", ".settings"];
     /// <summary>
-    /// The file in the same folder that <paramref name="fileName"/> belongs under, the way Visual Studio nests files:
-    /// MainWindow.xaml.cs under MainWindow.xaml, Resources.Designer.cs under Resources.resx, and ShellViewModel.Tools.cs or
-    /// appsettings.Development.json under ShellViewModel.cs or appsettings.json. Null when the file stands on its own.
+    /// The file in the same folder that <paramref name="fileName"/> belongs under: MainWindow.xaml.cs under MainWindow.xaml,
+    /// Resources.Designer.cs under Resources.resx, and ShellViewModel.Tools.cs or appsettings.Development.json under
+    /// ShellViewModel.cs or appsettings.json. Null when the file stands on its own.
     /// </summary>
     /// <param name="siblings">The file names in the folder, compared without regard to case.</param>
-    public static string? NestingParent(string fileName, IReadOnlySet<string> siblings)
-    {
-        bool Has(string candidate) => !candidate.Equals(fileName, StringComparison.OrdinalIgnoreCase) && siblings.Contains(candidate);
-        var stem = System.IO.Path.GetFileNameWithoutExtension(fileName);
-        var extension = System.IO.Path.GetExtension(fileName);
-        if (stem.Contains('.') && Has(stem)) return stem;
-        if (stem.EndsWith(".Designer", StringComparison.OrdinalIgnoreCase))
-            foreach (var owner in DesignerOwners) if (Has(stem[..^".Designer".Length] + owner)) return stem[..^".Designer".Length] + owner;
-        for (var dot = stem.LastIndexOf('.'); dot > 0; dot = stem.LastIndexOf('.', dot - 1))
-            if (Has(stem[..dot] + extension)) return stem[..dot] + extension;
-        return null;
-    }
+    public static string? NestingParent(string fileName, IReadOnlySet<string> siblings) =>
+        FileNestingRules.ParentByRules(fileName, candidate => siblings.Contains(candidate) ? candidate : null, FileNestingMode.WithPartialFiles);
 }
 /// <summary>
 /// A place a search, a reference query or a navigation found. <see cref="Text"/> is the line of code it is on when that is

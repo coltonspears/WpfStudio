@@ -212,6 +212,12 @@ public static class StudioServices
         services.AddSingleton<IMcpToolProvider>(sp => new BuildToolProvider(sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new ProblemsToolProvider(sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new TestsToolProvider(sp.GetRequiredService<IdeMcpHost>()));
+        // Affected tests, code structure and metrics, build timing and project structure: one more host carries their calls to the shell.
+        services.AddSingleton<AnalysisMcpHost>();
+        services.AddSingleton<IMcpToolProvider>(sp => new TestImpactToolProvider(sp.GetRequiredService<AnalysisMcpHost>(), sp.GetRequiredService<IdeMcpHost>()));
+        services.AddSingleton<IMcpToolProvider>(sp => new CodeInsightToolProvider(sp.GetRequiredService<AnalysisMcpHost>(), sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IdeMcpHost>(),
+            sp.GetRequiredService<WorkspaceToolsMcpHost>(), sp.GetRequiredService<IStudioHost>()));
+        services.AddSingleton<IMcpToolProvider>(sp => new ProjectInsightToolProvider(sp.GetRequiredService<AnalysisMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new CodeToolProvider(sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new EditorToolProvider(sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new DebugToolProvider(sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));

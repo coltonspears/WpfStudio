@@ -298,6 +298,19 @@ public sealed class DebuggerFlowTests
     });
 
     [Fact]
+    public Task ChangingAValueSaysTheFramesValuesWereReadAgain() => WithAttachedModelAsync("debug-parity", async model =>
+    {
+        await Until(() => model.Locals.Count == 2);
+        int refreshed = 0;
+        model.ValuesRefreshed += (_, _) => refreshed++;
+        var answer = model.Locals[0];
+        answer.BeginEditCommand.Execute(null);
+        answer.EditText = "99";
+        await answer.CommitEditCommand.ExecuteAsync(null);
+        await Until(() => refreshed == 1); // The editor's inline values read the frame again on this.
+    });
+
+    [Fact]
     public Task AnAdapterThatDidNotAdvertiseSetVariableIsNotAskedToChangeValues() => WithAttachedModelAsync("debug-step", async model =>
     {
         await Until(() => model.Locals.Count == 2 && model.Watches.Count == 1);

@@ -75,6 +75,7 @@ public sealed partial class EditorSurface : TextEditor
         InitializePreferenceChrome();
         _folding = new EditorFolding(this);
         GitBlameLineView.Install(this);
+        DebugInlineView.Install(this);
         _hover = new EditorHover(this);
         _typing = new EditorTyping(this);
         _signature = new EditorSignatureHelp(this);
@@ -91,6 +92,7 @@ public sealed partial class EditorSurface : TextEditor
         TextArea.TextEntering += _completion.OnTextEntering;
         CommandManager.AddPreviewExecutedHandler(TextArea, _completion.OnPreviewExecuted);
         InitializeEditing();
+        MultiCaretLayer.Install(this);
         PreviewMouseDown += (_, _) => { _completion.CancelPending(); _hover.Cancel(); };
         LostKeyboardFocus += (_, _) => { _completion.CancelPending(); _lineSuggestion.Cancel(); _signature.Close(); };
         PreviewKeyDown += OnPreviewKeyDown;
@@ -113,6 +115,7 @@ public sealed partial class EditorSurface : TextEditor
     internal EditorViewModel? AttachedModel => _attached;
     internal EditorLineSuggestion LineSuggestion => _lineSuggestion;
     internal Task CommitCompletionAsync(Func<CancellationToken, Task<(long Version, TextEdit Edit)>> resolve, string? punctuation = null) => _completion.CommitAsync(resolve, punctuation);
+    internal void CancelCompletion() { _completion.CancelPending(); _completion.CancelRequest(); _completion.CloseWindow(); }
     internal BlameHistoryCard? CreateHistoryCard(string name, int first, int last, BlameHistory history) => _annotations.CreateHistoryCard(name, first, last, history);
     internal LineChangeCard CreateChangeCard(LineChange change) => _annotations.CreateChangeCard(change);
     internal bool IsHistoryPopupOpen => _annotations.IsHistoryOpen;

@@ -28,6 +28,8 @@ internal static class XamlSyntax
         public List<Element> Children { get; } = [];
         public List<Attribute> Attributes { get; } = [];
         public string? Namespace => LookupNamespace(SplitName(Name).Prefix);
+        /// <summary>Whether <see cref="XamlSchemaService.IgnoredElement"/> holds for this element: 0 not yet known, 1 no, 2 yes.</summary>
+        internal int Ignored;
         public string? LookupNamespace(string prefix)
         {
             var name = prefix.Length == 0 ? "xmlns" : "xmlns:" + prefix;

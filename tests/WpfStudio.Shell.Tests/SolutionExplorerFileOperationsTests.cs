@@ -10,7 +10,7 @@ using WpfStudio.Core.Wpf;
 namespace WpfStudio.Shell.Tests;
 
 /// <summary>Solution Explorer's file commands against a real temporary solution, with the shell replaced by a recording host.</summary>
-public sealed class SolutionExplorerFileOperationsTests : IDisposable
+public sealed partial class SolutionExplorerFileOperationsTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("WpfStudio-Explorer-").FullName;
     private string At(params string[] parts) => Path.Combine([_root, .. parts]);

@@ -47,10 +47,20 @@ public sealed class KeyboardShortcutsViewModelTests : IDisposable
         }
     }
 
+    /// <summary>The keymap file's text, or null while there is none to read. The page saves in the background, and a read that meets
+    /// the file while it is being written fails; that is "not saved yet", not an error.</summary>
+    private string? SavedText()
+    {
+        try { return File.Exists(KeymapFile) ? File.ReadAllText(KeymapFile) : null; }
+        catch (IOException) { return null; }
+    }
+
+    /// <summary>Waits until the saved keymap holds <paramref name="expected"/> and returns the text that did.</summary>
     private async Task<string> SavedTextAsync(string expected)
     {
-        await WaitForAsync(() => File.Exists(KeymapFile) && File.ReadAllText(KeymapFile).Contains(expected, StringComparison.Ordinal));
-        return await File.ReadAllTextAsync(KeymapFile);
+        string? text = null;
+        await WaitForAsync(() => (text = SavedText())?.Contains(expected, StringComparison.Ordinal) == true);
+        return text!;
     }
 
     [Fact]

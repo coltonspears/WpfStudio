@@ -534,6 +534,12 @@ public static class ReleaseNoteCatalog
             "Git history above members, and a reload prompt for files changed outside WpfStudio.",
             "Support for legacy .NET Framework projects and their references.",
         ]),
+        new("Unreleased", "Several carets",
+        [
+            "Ctrl+Alt+Click adds a caret or removes one. Shift+Alt+. selects the word at the caret and then each next occurrence, Shift+Alt+; selects every occurrence, Shift+Alt+, takes back the caret added last, and Ctrl+Alt+Up or Down adds one above or below. Esc goes back to one caret. Edit > Carets has them all.",
+            "Typing, Enter, Tab, Backspace, Delete, the arrow keys, Home and End act at every caret, one undo step per keystroke. Paste gives each caret one line when the clipboard holds a line for each, and copy puts the selections one per line.",
+            "Completion, signature help, the line suggestion, snippets and bracket pairing pause while there is more than one caret, and come back with the last one.",
+        ]),
         new("2026-10-26", "Code intelligence and Git",
         [
             "CodeLens reference counts for C# and XAML.",

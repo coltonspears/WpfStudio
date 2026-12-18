@@ -17,6 +17,14 @@
     <Border DockPanel.Dock="Top" Padding="10,6" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <ComboBox Style="{StaticResource ToolbarCombo}" ItemsSource="{Binding StreamKinds}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding IsHub}" Width="170" Margin="0,0,6,0"
+                    Visibility="{Binding CanChooseKind, Converter={StaticResource BooleanToVisibility}}" AutomationProperties.Name="Stream kind"
+                    ToolTip="What the address is: a plain WebSocket or event stream, or a SignalR hub, which needs a negotiation and a handshake first" />
+          <ComboBox Style="{StaticResource ToolbarCombo}" ItemsSource="{Binding HubTargets}" SelectedItem="{Binding TargetFilter}" Width="150" Margin="0,0,6,0"
+                    Visibility="{Binding IsSignalR, Converter={StaticResource BooleanToVisibility}}" AutomationProperties.Name="Filter by hub method"
+                    ToolTip="Show only the messages of one hub method: those the hub called, and the answers to those invoked" />
+          <ToggleButton Style="{StaticResource ToolbarToggle}" Content="Show pings" IsChecked="{Binding ShowPings}" Margin="0,0,6,0" ToolTip="Show the pings the hub and the client send to keep the connection alive"
+                        Visibility="{Binding IsHub, Converter={StaticResource BooleanToVisibility}}" />
           <TextBox Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=200}" Width="180" c:Ui.Placeholder="Filter" ToolTip="Show only entries whose type, id or data contains this text" AutomationProperties.Name="Filter entries" />
           <Button Style="{StaticResource ToolbarButton}" Content="Stop" c:Ui.Icon="Stop" Command="{Binding StopCommand}" Margin="6,0,0,0" ToolTip="Stop reading the event stream, or close the WebSocket connection"
                   Visibility="{Binding IsLive, Converter={StaticResource BooleanToVisibility}}" />
@@ -28,6 +36,53 @@
           <TextBlock Text="{Binding CountText}" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{DynamicResource MutedBrush}" />
         </StackPanel>
       </DockPanel>
+    </Border>
+
+    <!-- A plain send was answered as a SignalR hub answers: offer to connect to it as one. -->
+    <Border DockPanel.Dock="Top" Padding="10,6" Background="{DynamicResource WarningSoftBrush}" Visibility="{Binding ShowHubOffer, Converter={StaticResource BooleanToVisibility}}">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="Connect as a SignalR hub" c:Ui.Icon="Plug" Command="{Binding UseHubCommand}"
+                ToolTip="Make this request a SignalR hub and connect: negotiate, open the WebSocket and shake hands" />
+        <TextBlock Text="This address answered like a SignalR hub. A hub needs a negotiation and a handshake before it says anything." TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0" />
+      </DockPanel>
+    </Border>
+
+    <!-- SignalR hub: connection choices and the Invoke row. -->
+    <Border DockPanel.Dock="Bottom" Padding="10,8" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+            Visibility="{Binding IsHub, Converter={StaticResource BooleanToVisibility}}">
+      <StackPanel>
+        <DockPanel Margin="0,0,0,6">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button Style="{StaticResource ToolbarButton}" Content="Reconnect" c:Ui.Icon="Refresh" Command="{Binding ReconnectCommand}" ToolTip="Negotiate and connect to the hub again (Ctrl+Enter)"
+                    Visibility="{Binding CanReconnect, Converter={StaticResource BooleanToVisibility}}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal">
+            <ToggleButton Style="{StaticResource ToolbarToggle}" Content="Skip negotiation" IsChecked="{Binding SkipNegotiation}"
+                          ToolTip="Open the WebSocket straight away, without POST /negotiate. The hub must allow it, as ASP.NET Core does when WebSockets is its only transport in use." />
+            <TextBlock Text="{Binding AccessTokenNote}" Style="{StaticResource Caption}" Margin="10,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"
+                       Visibility="{Binding AccessTokenNote, Converter={StaticResource Presence}}" />
+          </StackPanel>
+        </DockPanel>
+        <DockPanel Margin="0,0,0,6">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <ComboBox Style="{StaticResource ToolbarCombo}" ItemsSource="{Binding InvokeModes}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding InvokeMode}" Width="170" Margin="8,0,0,0"
+                      AutomationProperties.Name="How to invoke" ToolTip="Wait for the method's result, send without waiting for one, or collect the items of a stream until it completes" />
+            <Button Style="{StaticResource AccentButton}" Content="Invoke" c:Ui.Icon="Play" MinWidth="88" Margin="8,0,0,0" Command="{Binding InvokeCommand}" IsEnabled="{Binding CanInvoke}"
+                    ToolTip="Call the hub method with the arguments (Ctrl+Enter in the arguments). {{variables}} are filled in." />
+            <Button Style="{StaticResource ToolbarButton}" Content="Cancel stream" c:Ui.Icon="Stop" Margin="6,0,0,0" Command="{Binding CancelStreamCommand}" ToolTip="Ask the hub to stop the newest stream still running"
+                    Visibility="{Binding HasRunningStream, Converter={StaticResource BooleanToVisibility}}" />
+          </StackPanel>
+          <TextBlock Text="Method" VerticalAlignment="Center" Margin="0,0,8,0" />
+          <ComboBox IsEditable="True" ItemsSource="{Binding HubMethods}" Text="{Binding HubMethod, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}"
+                    AutomationProperties.Name="Hub method" ToolTip="The hub method to call. The methods used with this request are listed and kept with it." />
+        </DockPanel>
+        <TextBox Text="{Binding HubArguments, UpdateSourceTrigger=PropertyChanged, Delay=250}" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" MinHeight="40" MaxHeight="140"
+                 VerticalScrollBarVisibility="Auto" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="Arguments as a JSON array, such as [&quot;hello&quot;, 3]" AutomationProperties.Name="Hub method arguments">
+          <TextBox.InputBindings><KeyBinding Key="Return" Modifiers="Control" Command="{Binding InvokeCommand}" /></TextBox.InputBindings>
+        </TextBox>
+        <TextBlock Text="{Binding ArgumentsError}" Foreground="{DynamicResource DangerBrush}" FontSize="11.5" Margin="0,3,0,0" TextWrapping="Wrap"
+                   Visibility="{Binding HasArgumentsError, Converter={StaticResource BooleanToVisibility}}" />
+      </StackPanel>
     </Border>
 
     <!-- WebSocket composer. -->
@@ -74,6 +129,8 @@
                 <TextBlock DockPanel.Dock="Left" Text="{Binding Kind}" FontWeight="SemiBold" Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}" Margin="0,0,8,0" VerticalAlignment="Center" />
                 <TextBlock DockPanel.Dock="Left" Text="{Binding Id, StringFormat='#{0}'}" Foreground="{DynamicResource MutedBrush}" Margin="0,0,8,0" VerticalAlignment="Center"
                            Visibility="{Binding Id, Converter={StaticResource Presence}}" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Copy" ToolTip="Copy the entry, JSON indented" AutomationProperties.Name="Copy entry"
+                        Command="{Binding DataContext.CopyEntryCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" />
                 <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" Foreground="{DynamicResource MutedBrush}" Margin="8,0,4,0" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding Preview}" FontFamily="{StaticResource CodeFont}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                            Visibility="{Binding IsExpanded, Converter={StaticResource Hidden}}" />
@@ -86,7 +143,7 @@
       </ListBox>
       <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24" Visibility="{Binding Entries.Count, Converter={StaticResource EqualsVisibility}, ConverterParameter=0}">
         <c:Glyph Kind="Plug" Width="28" Height="28" Foreground="{DynamicResource SubtleBrush}" HorizontalAlignment="Center" />
-        <TextBlock Text="Nothing yet. Events and messages show here as they arrive." Foreground="{DynamicResource MutedBrush}" Margin="0,10,0,0" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
+        <TextBlock Text="{Binding EmptyText}" Foreground="{DynamicResource MutedBrush}" Margin="0,10,0,0" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
         <TextBlock Text="The newest 2,000 are kept; older ones are let go and counted." Style="{StaticResource Caption}" Margin="0,4,0,0" HorizontalAlignment="Center" />
       </StackPanel>
     </Grid>

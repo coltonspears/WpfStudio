@@ -1,0 +1,61 @@
+<UserControl x:Class="WpfStudio.App.Features.Packages.PackageFeedsView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="clr-namespace:WpfStudio.App.Controls">
+ <!-- The Package sources tab of the Packages pane. DataContext: PackageFeedsViewModel. Built only when the tab is first shown. -->
+ <DockPanel Margin="0,7,0,0">
+  <StackPanel DockPanel.Dock="Top" Margin="0,0,0,5">
+   <WrapPanel>
+    <Button Content="Refresh" c:Ui.Icon="Refresh" Command="{Binding RefreshCommand}" ToolTip="Read the sources again, as dotnet nuget list source sees them for the selected project" Margin="0,0,10,4"/>
+   </WrapPanel>
+   <TextBlock Text="{Binding Status}" Style="{StaticResource Caption}" Visibility="{Binding Status, Converter={StaticResource Presence}}" Margin="0,3,0,0"/>
+   <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" FontSize="11" Visibility="{Binding Problem, Converter={StaticResource Presence}}" Margin="0,4,0,0"/>
+  </StackPanel>
+  <Expander DockPanel.Dock="Bottom" Header="Add a source" Foreground="{DynamicResource TextBrush}" Margin="0,8,0,0">
+   <StackPanel Margin="0,6,0,0">
+    <TextBlock Text="Name" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,0,0,4"/>
+    <TextBox Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}" ToolTip="The name nuget.config gives the source, such as Company packages" AutomationProperties.Name="New source name"/>
+    <TextBlock Text="{Binding NameProblem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0" Visibility="{Binding NameProblem, Converter={StaticResource Presence}}"/>
+    <TextBlock Text="Address" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,9,0,4"/>
+    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+     <TextBox Text="{Binding NewAddress, UpdateSourceTrigger=PropertyChanged}" ToolTip="An https URL of a NuGet feed (Azure Artifacts, GitHub Packages, …) or a folder of .nupkg files" AutomationProperties.Name="New source address"/>
+     <Button Grid.Column="1" Content="Browse…" Command="{Binding BrowseCommand}" Visibility="{Binding CanBrowse, Converter={StaticResource BooleanToVisibility}}" Margin="5,0,0,0" Padding="7,4" ToolTip="Choose a folder of packages"/>
+    </Grid>
+    <TextBlock Text="{Binding AddressProblem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0" Visibility="{Binding AddressProblem, Converter={StaticResource Presence}}"/>
+    <TextBlock Text="{Binding AddressWarning}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0" Visibility="{Binding AddressWarning, Converter={StaticResource Presence}}"/>
+    <TextBlock Text="Save to" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,9,0,4"/>
+    <ComboBox ItemsSource="{Binding Targets}" SelectedItem="{Binding SelectedTarget}" DisplayMemberPath="Label" ToolTip="The nuget.config the source is written to: the solution's applies to everyone who clones it, yours to every solution you open" AutomationProperties.Name="Configuration file for the new source"/>
+    <Grid Margin="0,9,0,0" IsEnabled="{Binding AcceptsCredentials}"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+     <StackPanel>
+      <TextBlock Text="User name (optional)" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,0,0,4"/>
+      <TextBox Text="{Binding NewUserName, UpdateSourceTrigger=PropertyChanged}" ToolTip="For a feed that asks for a user name and password. Feeds that take a personal access token accept any user name." AutomationProperties.Name="New source user name"/>
+     </StackPanel>
+     <StackPanel Grid.Column="2">
+      <TextBlock Text="Password or token (optional)" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,0,0,4"/>
+      <PasswordBox x:Name="PasswordInput" PasswordChanged="OnPasswordChanged" ToolTip="Handed to dotnet nuget add source, which stores it encrypted on Windows. The IDE keeps no copy." AutomationProperties.Name="New source password or token"/>
+     </StackPanel>
+    </Grid>
+    <TextBlock Text="{Binding CredentialProblem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0" Visibility="{Binding CredentialProblem, Converter={StaticResource Presence}}"/>
+    <TextBlock Text="Leave both empty when the feed signs you in through a credential provider (Azure Artifacts does); Browse offers Sign in… when it needs you." Style="{StaticResource Caption}" Margin="0,4,0,0"/>
+    <Button Content="Add source" Command="{Binding AddCommand}" Style="{DynamicResource AccentButton}" HorizontalAlignment="Left" Margin="0,10,0,0" ToolTip="Run dotnet nuget add source with these values, then read the sources again"/>
+   </StackPanel>
+  </Expander>
+  <Grid>
+   <ListBox ItemsSource="{Binding Sources}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" BorderThickness="0" Foreground="{DynamicResource TextBrush}" VirtualizingPanel.IsVirtualizing="True" AutomationProperties.Name="Package sources">
+    <ListBox.ItemTemplate><DataTemplate>
+     <Grid Margin="2,5"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <StackPanel>
+       <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/><Border Style="{StaticResource Badge}" Margin="6,0,0,0"><TextBlock Text="{Binding StateText}" FontSize="11"/></Border></StackPanel>
+       <TextBlock Text="{Binding Address}" Foreground="{DynamicResource AccentBrush}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding Address}" Margin="0,3,0,0"/>
+       <TextBlock Text="{Binding FromText}" Foreground="{DynamicResource MutedBrush}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding FromText}"/>
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="8,0,0,0">
+       <Button Content="{Binding ToggleLabel}" Command="{Binding DataContext.ToggleCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" Margin="0,0,6,0" ToolTip="Turn the source on or off without removing it (dotnet nuget enable or disable source)"/>
+       <Button Content="Remove…" Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" ToolTip="Remove the source from its nuget.config, after asking"/>
+      </StackPanel>
+     </Grid>
+    </DataTemplate></ListBox.ItemTemplate>
+   </ListBox>
+   <TextBlock Text="No package sources to show. Refresh to read them, or add one below." Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="12" IsHitTestVisible="False" Visibility="{Binding Sources.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}"/>
+  </Grid>
+ </DockPanel>
+</UserControl>

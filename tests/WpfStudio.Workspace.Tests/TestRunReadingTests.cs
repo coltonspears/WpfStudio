@@ -18,7 +18,8 @@ public sealed class TestRunReadingTests
               <Output><StdOut>before</StdOut><ErrorInfo><Message>Expected 1 &lt; 2</Message><StackTrace>   at Shop.Cart.Inner.Adds() in C:\Shop\Cart.cs:line 7</StackTrace></ErrorInfo></Output>
             </UnitTestResult>
             """));
-        Assert.Equal(new TestResult("Shop.Cart+Inner", "Adds", "", TestOutcome.Failed, TimeSpan.FromSeconds(1.5), "Expected 1 < 2", @"at Shop.Cart.Inner.Adds() in C:\Shop\Cart.cs:line 7", "before"), result);
+        Assert.Equal(new TestResult("Shop.Cart+Inner", "Adds", "", TestOutcome.Failed, TimeSpan.FromSeconds(1.5), "Expected 1 < 2", @"at Shop.Cart.Inner.Adds() in C:\Shop\Cart.cs:line 7", "before",
+            "Shop.Cart+Inner.Adds"), result);
     }
 
     // The same method as xUnit, NUnit and MSTest write it.
