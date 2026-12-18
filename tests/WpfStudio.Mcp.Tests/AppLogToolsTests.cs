@@ -167,6 +167,11 @@ public sealed class AppLogToolsTests : IDisposable
         Assert.Contains("No project of the open solution is named 'Nope'", await agent.FailAsync("logs_list", new { project = "Nope" }));
         Assert.Contains("is not a level", await agent.FailAsync("logs_read", new { minLevel = "loud" }));
         Assert.Contains("longer than 500 characters", await agent.FailAsync("logs_read", new { text = new string('x', 501) }));
+        Assert.Contains("longer than 1,000 characters", await agent.FailAsync("logs_read", new { path = new string('x', 1001) }));
+        Assert.Contains("longer than 300 characters", await agent.FailAsync("logs_list", new { project = new string('x', 301) }));
+        string since = await agent.FailAsync("logs_read", new { since = new string('7', 400) });
+        Assert.Contains("is neither an ISO 8601 time", since);
+        Assert.True(since.Length < 400, "The refusal repeats only the start of a long value.");
     }
 
     [Fact]

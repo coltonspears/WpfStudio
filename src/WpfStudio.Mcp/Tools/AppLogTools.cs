@@ -113,8 +113,9 @@ internal sealed class AppLogTools(IAppLogHost host)
 
     private async Task<AppLogSources> Find(string? project, CancellationToken cancellationToken)
     {
+        if (project is { Length: > 300 }) throw new McpException("project is longer than 300 characters. Pass the project's name, file name or path.");
         try { return await host.FindLogsAsync(string.IsNullOrWhiteSpace(project) ? null : project.Trim(), cancellationToken).ConfigureAwait(false); }
-        catch (InvalidOperationException ex) { throw new McpException(ex.Message); }
+        catch (InvalidOperationException ex) { throw new McpException(ToolInput.Clip(ex.Message, 2000)!); }
     }
 
     /// <summary>The file to read: one the search found, or one under the solution folder. Anything else on the machine is refused.</summary>
@@ -122,6 +123,7 @@ internal sealed class AppLogTools(IAppLogHost host)
     {
         var listed = sources.Found.Sets.SelectMany(set => set.Files).Select(file => file.Path).ToArray();
         string wanted = (path ?? "").Trim();
+        if (wanted.Length > 1000) throw new McpException("path is longer than 1,000 characters. Pass a path logs_list printed.");
         if (wanted.Length == 0)
         {
             if (listed.Length > 0) return listed[0];
@@ -152,7 +154,7 @@ internal sealed class AppLogTools(IAppLogHost host)
     {
         IReadOnlySet<AppLogLevel>? levels = null;
         if (!string.IsNullOrWhiteSpace(minLevel))
-            levels = AppLogLevels.Parse(minLevel) is { } level ? AppLogQuery.From(level) : throw new McpException($"'{minLevel}' is not a level. Use trace, debug, information, warning, error or fatal.");
+            levels = AppLogLevels.Parse(minLevel) is { } level ? AppLogQuery.From(level) : throw new McpException($"'{ToolInput.Clip(minLevel, 40)}' is not a level. Use trace, debug, information, warning, error or fatal.");
         text = string.IsNullOrEmpty(text) ? null : text;
         if (text is { Length: > 500 }) throw new McpException("text is longer than 500 characters. Search for a shorter, telling part of the message.");
         if (regex && text is not null && AppLogSearch.PatternProblem(text) is { } problem) throw new McpException(problem + " Fix the pattern, or search with regex false.");
@@ -187,7 +189,7 @@ internal sealed class AppLogTools(IAppLogHost host)
             if (span is { } back) return DateTimeOffset.Now - back;
         }
         if (AppLogJson.TimeOf(value) is { Time: { } time }) return time;
-        throw new McpException($"{name} '{value}' is neither an ISO 8601 time (2024-05-01T12:00:00+02:00) nor a span back from now (30s, 15m, 2h, 1d).");
+        throw new McpException($"{name} '{ToolInput.Clip(value, 60)}' is neither an ISO 8601 time (2024-05-01T12:00:00+02:00) nor a span back from now (30s, 15m, 2h, 1d).");
     }
 
     internal static AppLogReadResult ReadFile(string file, AppLogQuery query, int count, bool groups, CancellationToken cancellationToken, long mostBytes = MostBytes)
