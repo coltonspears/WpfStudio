@@ -21,6 +21,16 @@ public sealed class RebasePlanViewModelTests
         public Func<Task<bool>>? Save;
         public string? RebaseBlockedReason { get; set; }
         public Task<bool> SaveBeforeRebaseAsync() => Save?.Invoke() ?? Task.FromResult(true);
+        /// <summary>The Git pane is running an action of its own, so it takes no other.</summary>
+        public bool GitBusy;
+        public readonly List<string> GitOperations = [];
+        public async Task<bool> RunAsGitOperationAsync(string label, Func<CancellationToken, Task> action, CancellationToken cancel)
+        {
+            if (GitBusy) return false;
+            GitOperations.Add(label);
+            await action(cancel);
+            return true;
+        }
         public void RebasePlanChangedRepository() => Changes++;
         public void ShowRebaseConflicts() => ConflictsShown++;
         public void ReportRebaseStatus(string text) => Reported = text;
@@ -46,7 +56,9 @@ public sealed class RebasePlanViewModelTests
             LastCount = lastCount;
             return ReadRange?.Invoke(onto, lastCount) ?? Task.FromResult(Range);
         }
-        public Task<RebasePlanRunResult> StartAsync(RebasePlanRequest request, CancellationToken cancellationToken = default) { Started = request; return Next(); }
+        /// <summary>When set, runs in place of the default start, after the request is recorded.</summary>
+        public Func<CancellationToken, Task<RebasePlanRunResult>>? Start;
+        public Task<RebasePlanRunResult> StartAsync(RebasePlanRequest request, CancellationToken cancellationToken = default) { Started = request; return Start?.Invoke(cancellationToken) ?? Next(); }
         public Task<RebasePlanRunResult> ContinueAsync(string root, CancellationToken cancellationToken = default) { Calls.Add("continue"); return Next(); }
         public Task<RebasePlanRunResult> SkipAsync(string root, CancellationToken cancellationToken = default) { Calls.Add("skip"); return Next(); }
         public Task AbortAsync(string root, CancellationToken cancellationToken = default) { Calls.Add("abort"); CurrentStop = null; return Task.CompletedTask; }
@@ -426,6 +438,85 @@ public sealed class RebasePlanViewModelTests
         host.Save = null;
         await form.StartCommand.ExecuteAsync(null);
         Assert.NotNull(runner.Started);
+    }
+
+    [Fact]
+    public async Task EveryCommandThatChangesTheRepositoryRunsAsTheGitPanesAction()
+    {
+        var (form, runner, host) = await OpenAsync();
+        await form.OpenAsync();
+        Assert.Empty(host.GitOperations);
+
+        runner.Results.Enqueue(new(ConflictAt(Two), ""));
+        runner.Results.Enqueue(new(ConflictAt(Three), ""));
+        runner.Results.Enqueue(new(ConflictAt(Four), ""));
+        form.Rows[3].Action = A.Drop;
+        await form.StartCommand.ExecuteAsync(null);
+        await form.ContinueCommand.ExecuteAsync(null);
+        await form.SkipCommand.ExecuteAsync(null);
+        await form.AbortCommand.ExecuteAsync(null);
+        form.Rows[3].Action = A.Drop;
+        await form.StartCommand.ExecuteAsync(null);
+        await form.UndoCommand.ExecuteAsync(null);
+        Assert.Equal(["Rebase", "Continue the rebase", "Skip a commit in the rebase", "Abort the rebase", "Rebase", "Undo the rebase"], host.GitOperations);
+        Assert.Equal(["continue", "skip", "abort", "undo topic"], runner.Calls);
+    }
+
+    [Fact]
+    public async Task WhileTheGitPaneRunsAnActionNothingRunsAndTheFormSaysWhy()
+    {
+        var (form, runner, host) = await OpenAsync();
+        form.Rows[3].Action = A.Drop;
+        host.GitBusy = true;
+        await form.StartCommand.ExecuteAsync(null);
+        Assert.Null(runner.Started);
+        Assert.Equal("Wait for the Git operation to finish.", form.Problem);
+        // Nothing ran, so the plan is kept as it was.
+        Assert.Equal(A.Drop, form.Rows[3].Action);
+
+        host.GitBusy = false;
+        runner.Results.Enqueue(new(ConflictAt(Two), ""));
+        await form.StartCommand.ExecuteAsync(null);
+        Assert.True(form.IsStopped);
+        host.GitBusy = true;
+        await form.ContinueCommand.ExecuteAsync(null);
+        await form.SkipCommand.ExecuteAsync(null);
+        await form.AbortCommand.ExecuteAsync(null);
+        Assert.Empty(runner.Calls);
+        Assert.True(form.IsStopped);
+        Assert.Equal("Wait for the Git operation to finish.", form.Error);
+    }
+
+    [Fact]
+    public async Task ThroughTheGitPaneARefusalAndACancelStillReachTheForm()
+    {
+        var refusing = new RefusingRunner(new FakeRunner());
+        var host = new FakeHost();
+        var form = new RebasePlanViewModel(refusing, host);
+        await form.OpenAsync();
+        form.Rows[3].Action = A.Drop;
+        await form.StartCommand.ExecuteAsync(null);
+        Assert.Equal(["Rebase"], host.GitOperations);
+        Assert.Equal("The branch has changed since the plan was made.", form.Error);
+
+        var (cancelled, runner, cancelledHost) = await OpenAsync();
+        var started = new TaskCompletionSource();
+        runner.Start = async token =>
+        {
+            started.SetResult();
+            await Task.Delay(Timeout.Infinite, token);
+            return new(null, "");
+        };
+        cancelled.Rows[3].Action = A.Drop;
+        var run = cancelled.StartCommand.ExecuteAsync(null);
+        await started.Task;
+        Assert.True(cancelled.IsBusy);
+        // The form's Cancel reaches the command the Git pane is running.
+        cancelled.CancelCommand.Execute(null);
+        await run;
+        Assert.Equal(["Rebase"], cancelledHost.GitOperations);
+        Assert.Equal("Cancelled. Git stopped where it was; the form shows whether the rebase is still waiting.", cancelled.Status);
+        Assert.False(cancelled.IsBusy);
     }
 
     private sealed class RefusingRunner(FakeRunner inner) : IRebasePlanRunner

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Runtime.ExceptionServices;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.Features.Git;
 using WpfStudio.App.Features.RebasePlan;
@@ -47,7 +48,27 @@ public sealed partial class ShellViewModel : IRebasePlanHost
     /// which every Git or package action that changes files asks first.
     /// </summary>
     string? IRebasePlanHost.RebaseBlockedReason =>
-        Features.Git.IsBusy ? "Wait for the Git operation to finish." : Features.Packages.IsBusy ? "Wait for the package operation to finish." : null;
+        Features.Git.IsBusy ? RebasePlanViewModel.GitBusyText : Features.Packages.IsBusy ? "Wait for the package operation to finish." : null;
+
+    /// <summary>
+    /// The pane runs nothing else while this holds its gate (and Packages refuse while it is busy). The pane's own token is not passed
+    /// on: it is cancelled by the pane's Stop and by opening another workspace, and killing Git in the middle of a rebase is left to
+    /// the form's Cancel. Opening another workspace waits for the command instead. The pane reports a failure in its log as for its own
+    /// actions; the form gets the same exception back.
+    /// </summary>
+    async Task<bool> IRebasePlanHost.RunAsGitOperationAsync(string label, Func<CancellationToken, Task> action, CancellationToken cancel)
+    {
+        var ran = false;
+        ExceptionDispatchInfo? failure = null;
+        await ((IGitOperationHost)Features.Git).RunAsync(label, async _ =>
+        {
+            ran = true;
+            try { await action(cancel); }
+            catch (Exception ex) { failure = ExceptionDispatchInfo.Capture(ex); throw; }
+        }, cancel);
+        failure?.Throw();
+        return ran;
+    }
 
     void IRebasePlanHost.RebasePlanChangedRepository()
     {

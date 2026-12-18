@@ -17,6 +17,12 @@ public interface IRebasePlanHost
     Task<bool> SaveBeforeRebaseAsync();
     /// <summary>Why no rebase may start now, such as a Git or package operation still running; null when it may.</summary>
     string? RebaseBlockedReason { get; }
+    /// <summary>
+    /// Runs a Git command that changes the repository as the Git pane's one running action, so none of the pane's own actions can run
+    /// beside it, even with the form closed. False when the pane would not take it (another action is running), and then nothing ran.
+    /// The action's exceptions, cancellation included, reach the caller; <paramref name="cancel"/> is the only thing that cancels it.
+    /// </summary>
+    Task<bool> RunAsGitOperationAsync(string label, Func<CancellationToken, Task> action, CancellationToken cancel);
     /// <summary>Git changed the branch and working files: refresh the Git pane, the editors' change margins and the project.</summary>
     void RebasePlanChangedRepository();
     /// <summary>Shows the conflicted files in the Git pane, where the conflict resolver is.</summary>
@@ -323,19 +329,19 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
         }
         if (host.RebaseBlockedReason is { } nowBlocked) { Problem = nowBlocked; return; }
         _running = preview;
-        await OperateAsync("Rebasing…", token => runner.StartAsync(request, token), branch);
+        await OperateAsync("Rebasing…", "Rebase", token => runner.StartAsync(request, token), branch);
     }
 
     private bool CanResume() => !IsBusy && Stop is not null;
 
     [RelayCommand(CanExecute = nameof(CanResume))]
     private Task ContinueAsync() => Repository is { } repository
-        ? OperateAsync("Continuing…", token => runner.ContinueAsync(repository.Root, token), Stop?.Progress.Branch)
+        ? OperateAsync("Continuing…", "Continue the rebase", token => runner.ContinueAsync(repository.Root, token), Stop?.Progress.Branch)
         : Task.CompletedTask;
 
     [RelayCommand(CanExecute = nameof(CanResume))]
     private Task SkipAsync() => Repository is { } repository
-        ? OperateAsync("Skipping the commit…", token => runner.SkipAsync(repository.Root, token), Stop?.Progress.Branch)
+        ? OperateAsync("Skipping the commit…", "Skip a commit in the rebase", token => runner.SkipAsync(repository.Root, token), Stop?.Progress.Branch)
         : Task.CompletedTask;
 
     [RelayCommand(CanExecute = nameof(CanResume))]
@@ -346,10 +352,11 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
         string? failure = null;
         try
         {
-            await RunAsync("Aborting…", async token => { await runner.AbortAsync(repository.Root, token); return true; });
+            await RunAsync("Aborting…", async token => { await runner.AbortAsync(repository.Root, token); return true; }, "Abort the rebase");
             _running = null;
             Report(branch is null ? "The rebase was aborted; the branch is back where it was." : $"The rebase was aborted; {branch} is back where it was.");
         }
+        catch (GitBusyException) { Error = GitBusyText; return; }
         catch (Exception ex) when (IsGitFailure(ex)) { failure = Explain(ex); }
         catch (OperationCanceledException) { failure = "Aborting was cancelled. The form shows where the rebase stands."; }
         host.RebasePlanChangedRepository();
@@ -377,7 +384,7 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
         if (!await SaveAsync()) return;
         try
         {
-            var id = await RunAsync("Undoing the rebase…", token => runner.UndoAsync(repository.Root, branch, token));
+            var id = await RunAsync("Undoing the rebase…", token => runner.UndoAsync(repository.Root, branch, token), "Undo the rebase");
             _finishedBranch = null;
             CanUndo = false;
             Report($"The rebase was undone: {branch} is back at {(id.Length > 7 ? id[..7] : id)}.");
@@ -388,11 +395,18 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
         await ReloadAsync(keepStatus: true);
     }
 
-    private async Task OperateAsync(string busyText, Func<CancellationToken, Task<RebasePlanRunResult>> operation, string? branch)
+    private async Task OperateAsync(string busyText, string gitLabel, Func<CancellationToken, Task<RebasePlanRunResult>> operation, string? branch)
     {
         Error = "";
         RebasePlanRunResult result;
-        try { result = await RunAsync(busyText, operation); }
+        try { result = await RunAsync(busyText, operation, gitLabel); }
+        catch (GitBusyException)
+        {
+            // Nothing ran, so the plan on screen stays as the user left it: no reload. Beside Start when planning, else on top.
+            if (Stop is null) Problem = GitBusyText;
+            else Error = GitBusyText;
+            return;
+        }
         catch (Exception ex) when (IsGitFailure(ex))
         {
             // Reloading shows where things stand; the refusal is shown after it, since reading the plan clears old errors.
@@ -446,14 +460,30 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
         host.ReportRebaseStatus(text);
     }
 
-    /// <summary>Runs one runner call with the form busy and cancellable.</summary>
-    private async Task<T> RunAsync<T>(string busyText, Func<CancellationToken, Task<T>> operation)
+    /// <summary>The refusal when the Git pane is running an action of its own; the same words as the shell's reason before saving.</summary>
+    public const string GitBusyText = "Wait for the Git operation to finish.";
+
+    /// <summary>The Git pane would not take the command, so nothing ran: the plan and the repository are as they were.</summary>
+    private sealed class GitBusyException() : InvalidOperationException(GitBusyText);
+
+    /// <summary>
+    /// Runs one runner call with the form busy and cancellable. A call that changes the repository names <paramref name="gitLabel"/> and
+    /// runs as the Git pane's action, so the pane's own actions wait for it; when the pane is busy nothing runs and the call fails.
+    /// </summary>
+    private async Task<T> RunAsync<T>(string busyText, Func<CancellationToken, Task<T>> operation, string? gitLabel = null)
     {
         using var cancel = new CancellationTokenSource();
         _operation = cancel;
         BusyText = busyText;
         IsBusy = true;
-        try { return await operation(cancel.Token); }
+        try
+        {
+            if (gitLabel is null) return await operation(cancel.Token);
+            T result = default!;
+            if (!await host.RunAsGitOperationAsync(gitLabel, async token => result = await operation(token), cancel.Token))
+                throw new GitBusyException();
+            return result;
+        }
         finally
         {
             IsBusy = false;
