@@ -2383,6 +2383,20 @@ The local win-x64 package was refreshed (`resources-publish.log`). Four overlapp
 
 The [feature tour](docs/xaml-feature-tour.md) contains six actual automated loaded-app captures, copied unchanged into `docs/images/xaml/` for GitHub documentation. Captions distinguish observed UI from physical-input acceptance. README links and tour asset paths were checked. The new screenshots and tests do not establish physical input/IME/DPI behavior, large-workspace latency, arbitrary runtime resource attribution, or completion of the [full designer goal](docs/xaml-devtools-design.md#full-goal-acceptance-ledger).
 
+## API client: HAR and Insomnia imports (2026-12-17)
+
+The API client's import reads a HAR file (HAR 1.2, from a browser's network tab) and an Insomnia export (format 4, JSON) as collections. Credentials in either are imported as empty secret variables, never with their values. Written in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran and the import command was not used in the window.
+
+- 192 new tests in `WpfStudio.Api.Tests` ran natively and passed: `HarImportTests` (121), `InsomniaImportTests` (62) and `HarImportDetectionTests` (9). Every sample is written by hand in the tests; none is a capture of a real site. Credentials in the samples are made at run time, and the credential tests serialise the whole import result and its warnings and search them for each value.
+- With the credential replacement switched off in the code, 19 of those tests failed (every credential header, query parameter and JSON property case, the warning, and the Insomnia header case); with it restored, all of them passed.
+- A review found three faults, each now with tests that failed before the fix (7 failed, then all passed): credentials in a JSON body over 4 MiB were kept (bodies are now scrubbed in one streaming pass, at any size); requests that differed only in a kept header were dropped as duplicates (the kept headers are now part of what makes a repeat); and an Insomnia body type such as `text/yaml` was sent as the body kind's default (it is now kept as a `Content-Type` header unless one is typed).
+- A HAR of 2,000 entries is read in full: the test checks the counts, not a time. The 100 MB refusal is checked with a stream that only reports its length, and nothing is read from it. A truncated file and malformed JSON give a `FormatException` that says what to do.
+- The existing importers' samples (OpenAPI 3.1 YAML, Swagger 2.0, a Postman collection and environment, a WpfStudio export, a curl command) still import under their own format names.
+- Built with 0 warnings and 0 errors: `WpfStudio.Api`, `WpfStudio.Api.Tests` and `WpfStudio.App`. The only App change is the import command's file filter, which now lists `*.har`, and its dialog title.
+- Checked by reading: the import command reads the file as text, so the shared reader's 64 MB limit applies there before the HAR reader's own 100 MB one.
+
+Not validated: importing a HAR saved by Chrome, Edge or Firefox, or an export written by a current Insomnia, on Windows; whether a browser records URL-encoded form fields encoded or decoded (they are decoded here); sending an imported request; the status line that lists the import's warnings in the window.
+
 ## XAML DevTools: native Tab handoff and focus scrolling (2026-09-28)
 
 Boundary Tab traversal now moves focus synchronously through the editor's native container. Each attachment and call has a checked identity; repeated or opposite-direction calls no longer share a latest-only heartbeat slot. The editor verifies the actual child process/window, parent, current focus and temporary sender property before traversing. The preview pane participates in its parent's tab order as a local navigation group. Unknown callback outcomes end native interaction instead of replaying traversal.
