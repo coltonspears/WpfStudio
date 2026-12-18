@@ -28,8 +28,8 @@ public sealed partial class EditorViewModel
     public string IndentationToolTip => IndentationOverride is not null
         ? "Indentation chosen for this file until it is closed. Click to change or convert it."
         : Indentation.Source is { } source
-            ? $"Indentation set by {source}. Click to convert this file's indentation."
-            : "Indentation from the editor settings: no .editorconfig sets it for this file. Click to convert this file's indentation.";
+            ? $"Indentation set by {source}. Click to choose or convert this file's indentation."
+            : "Indentation from the editor settings: no .editorconfig sets it for this file. Click to choose or convert this file's indentation.";
 
     /// <summary>The column the guide is drawn at when the <c>.editorconfig</c> sets <c>max_line_length</c>; null otherwise.</summary>
     public int? ColumnGuide => EditorConfig.MaxLineLength;

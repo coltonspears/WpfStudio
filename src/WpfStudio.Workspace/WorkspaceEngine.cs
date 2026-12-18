@@ -681,7 +681,8 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         var line = diagnostic.Location.GetMappedLineSpan();
         var span = diagnostic.Location.SourceSpan;
         return new WorkspaceDiagnostic(diagnostic.Id, diagnostic.GetMessage(), diagnostic.Severity.ToString(), diagnostic.Location.IsInSource ? line.Path : null,
-            diagnostic.Location.IsInSource ? line.StartLinePosition.Line + 1 : 0, diagnostic.Location.IsInSource ? line.StartLinePosition.Character + 1 : 0, span.Start, span.Length);
+            diagnostic.Location.IsInSource ? line.StartLinePosition.Line + 1 : 0, diagnostic.Location.IsInSource ? line.StartLinePosition.Character + 1 : 0, span.Start, span.Length,
+            HelpLink: string.IsNullOrWhiteSpace(diagnostic.Descriptor.HelpLinkUri) ? null : diagnostic.Descriptor.HelpLinkUri);
     }
 
     private static async Task<SourceLocation> ToLocationAsync(Location location, string? display, CancellationToken cancellationToken)

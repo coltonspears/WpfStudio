@@ -20,7 +20,12 @@ public sealed partial class DocumentState : ObservableObject
     /// <summary>The tab title: • marks unsaved edits, ⚠ a disk version changed outside WpfStudio that awaits a choice.</summary>
     public string Title => Name + (IsDirty ? " •" : "") + (HasExternalChange ? " ⚠" : "");
     /// <summary>Set before a save to change the file's encoding, as an .editorconfig charset asks.</summary>
-    public Encoding Encoding { get; set; }
+    [ObservableProperty] public partial Encoding Encoding { get; set; }
+    /// <summary>
+    /// The user chose <see cref="Encoding"/> from the status bar while the file is open. A save then keeps it instead of
+    /// switching to the <c>.editorconfig</c> charset.
+    /// </summary>
+    public bool EncodingChosen { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDirty), nameof(Title))] public partial string? DiskHash { get; private set; }
     public long Version { get; private set; }
     public bool IsDirty => DiskHash == null || Content != SavedText;

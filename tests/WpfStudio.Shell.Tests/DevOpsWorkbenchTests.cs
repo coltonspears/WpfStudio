@@ -10,7 +10,7 @@ namespace WpfStudio.Shell.Tests;
 /// The DevOps workbench against a scripted service and a real Git repository whose remote is on Azure DevOps or GitHub. Each test
 /// runs on a dispatcher thread, as the workbench runs on the UI thread.
 /// </summary>
-public sealed class DevOpsWorkbenchTests
+public sealed partial class DevOpsWorkbenchTests
 {
     private const string AzureRemote = "https://dev.azure.com/contoso/Web/_git/Web.App";
     private const string GitHubRemote = "git@github.com:octo-org/hello.git";
@@ -233,8 +233,12 @@ public sealed class DevOpsWorkbenchTests
         await devOps.WhenIdleAsync();
         Assert.Contains("retry 3", context.Provider.Calls);
 
-        context.Dialogs.Prompts.Enqueue("release/1");
-        await pipelines.RunPipelineCommand.ExecuteAsync(new DevOpsPipeline("9", "CI", "https://x"));
+        // Run opens a form with the remote's branches; the branch typed there is queued as typed.
+        pipelines.RunPipelineCommand.Execute(new DevOpsPipeline("9", "CI", "https://x"));
+        await devOps.WhenIdleAsync();
+        Assert.True(pipelines.IsRunFormOpen);
+        pipelines.RunBranch = "release/1";
+        await pipelines.StartRunCommand.ExecuteAsync(null);
         await devOps.WhenIdleAsync();
         Assert.Contains("queue 9 release/1", context.Provider.Calls);
     });

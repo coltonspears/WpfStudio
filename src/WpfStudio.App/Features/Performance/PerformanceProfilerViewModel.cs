@@ -8,6 +8,7 @@ using WpfStudio.App.Services;
 using WpfStudio.Contracts;
 using WpfStudio.Contracts.Profiling;
 using WpfStudio.Core;
+using WpfStudio.Core.ChoiceInputs;
 
 namespace WpfStudio.App.Features.Performance;
 
@@ -68,7 +69,10 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
     /// <summary>Activities of every ActivitySource. The target then creates activities it would otherwise skip.</summary>
     [ObservableProperty] public partial bool RecordSpans { get; set; } = true;
     /// <summary>More EventSource providers, in dotnet-trace syntax, separated by commas or spaces.</summary>
-    [ObservableProperty] public partial string ExtraProviders { get; set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ProvidersProblem)), NotifyCanExecuteChangedFor(nameof(StartCommand), nameof(LaunchCommand))]
+    public partial string ExtraProviders { get; set; } = "";
+    /// <summary>The first provider entry the recorder could not read, said while it is typed; recording waits until it is fixed.</summary>
+    public string? ProvidersProblem => ChoiceInputProviders.Problem(ExtraProviders);
     public bool IsIdle => !IsBusy;
     public bool HasTrace => SelectedTrace is not null;
     public bool HasRecordings => Recordings.Count > 0;
@@ -95,7 +99,9 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
     }
 
     private bool CanRecord() => !_disposed && !IsBusy;
-    private bool CanStart() => CanRecord() && SelectedProcess is not null;
+    private bool CanStart() => CanRecord() && SelectedProcess is not null && ProvidersProblem is null;
+    // Opening a saved trace reads no providers, so only a new recording waits for them.
+    private bool CanLaunch() => CanRecord() && ProvidersProblem is null;
 
     [RelayCommand]
     private async Task RefreshProcessesAsync()
@@ -118,7 +124,7 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
     private Task StartAsync() => SelectedProcess is { } process ? RecordAsync(new(_traceDirectory, ProcessId: process.Id, Options: Options()), "Connecting to " + process.Name + "…") : Task.CompletedTask;
 
     /// <summary>Starts a program and records it from its first instruction: a project of the solution, or a file the user picks.</summary>
-    [RelayCommand(CanExecute = nameof(CanRecord))]
+    [RelayCommand(CanExecute = nameof(CanLaunch))]
     private async Task LaunchAsync(TraceLaunchTarget? target)
     {
         string? path = target?.Path ?? await _files.OpenFileAsync("Start a .NET program under the profiler", "Programs|*.exe;*.dll|All files|*.*", LaunchTargets.Select(t => Path.GetDirectoryName(t.Path)).FirstOrDefault(Directory.Exists));

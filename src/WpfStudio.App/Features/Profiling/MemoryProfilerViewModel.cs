@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.Contracts;
 using WpfStudio.Contracts.Profiling;
+using WpfStudio.Core.ChoiceInputs;
 
 namespace WpfStudio.App.Features.Profiling;
 
@@ -35,6 +36,23 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
     [ObservableProperty] public partial string BusyMessage { get; set; } = "";
     [ObservableProperty] public partial string ComparisonDescription { get; set; } = "Set a baseline, repeat a workload, then open or capture another snapshot to compare type growth.";
     [ObservableProperty] public partial string DacPath { get; set; } = "";
+    /// <summary>Why the typed DAC cannot be read (no file there, a folder, not a full path); opening and capturing wait until it is fixed or emptied.</summary>
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(OpenDumpCommand), nameof(CaptureCommand))] public partial string? DacProblem { get; private set; }
+    /// <summary>A warning for a file not named like a DAC; it does not stop a capture.</summary>
+    public string? DacNote => DacProblem is null ? ChoiceInputRuntime.DacNameNote(DacPath) : null;
+    private readonly ChoiceInputLatest _dacCheck = new();
+
+    /// <summary>The path is checked off the UI thread once typing pauses; until then the last answer stands.</summary>
+    partial void OnDacPathChanged(string value)
+    {
+        OnPropertyChanged(nameof(DacNote));
+        _dacCheck.RunAsync(token => ChoiceInputRuntime.DacProblemAsync(value, token), problem =>
+        {
+            // The options can be closed while a capture waits for the DAC, so the status line says why.
+            if (problem is not null && DacProblem is null) Status = "Opening and capturing wait for the DAC named in the options: " + problem;
+            DacProblem = problem; OnPropertyChanged(nameof(DacNote));
+        }).Forget();
+    }
     [ObservableProperty] public partial int RuntimeIndex { get; set; }
     /// <summary>Off by default: a capture reads the whole heap. On, the object and reference budgets below apply.</summary>
     [ObservableProperty] public partial bool LimitAnalysis { get; set; }
@@ -76,7 +94,7 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
     partial void OnFocusGraphChanged(bool value) { if (value) SelectedView = GraphView; }
 
     private bool CanLoad() => !_disposed && !IsBusy;
-    private bool CanStartLoad() => CanLoad() && !IsLoadingFirstViews;
+    private bool CanStartLoad() => CanLoad() && !IsLoadingFirstViews && DacProblem is null;
     private bool CanCapture() => CanStartLoad() && SelectedProcess is not null;
     private bool CanUseCapture() => CanLoad() && _session is not null;
     private bool CanClearBaseline() => CanLoad() && HasBaseline;
@@ -300,7 +318,7 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
     public async ValueTask DisposeAsync()
     {
         if (_disposed) return;
-        _disposed = true; _revision++; Timeline.Stop(); _lifetime.Cancel(); CancelSelection(); ResetGroups();
+        _disposed = true; _revision++; Timeline.Stop(); _lifetime.Cancel(); _dacCheck.Cancel(); CancelSelection(); ResetGroups();
         if (_session is not null) await _session.DisposeAsync();
         _session = null; _lifetime.Dispose();
     }
