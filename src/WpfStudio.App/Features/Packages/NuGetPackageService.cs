@@ -36,7 +36,7 @@ public sealed partial class NuGetPackageService : INuGetPackageService, IDisposa
         IReadOnlyList<PackageSource> sources;
         try
         {
-            var result = await _process.RunAsync(directory, ["nuget", "list", "source", "--format", "Short"], null, cancellationToken).ConfigureAwait(false);
+            var result = await _process.RunAsync(directory, PackageFeedCommand.List(), null, cancellationToken).ConfigureAwait(false);
             sources = result.ExitCode == 0 ? ParseSources(result.Output) : [];
             if (result.ExitCode != 0) warnings.Add("Could not evaluate NuGet sources: " + ShortError(result.Display));
         }
@@ -127,11 +127,10 @@ public sealed partial class NuGetPackageService : INuGetPackageService, IDisposa
         return ["add", Path.GetFullPath(projectPath), "package", packageId, "--version", version];
     }
 
-    public static IReadOnlyList<PackageSource> ParseSources(string output) => output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
-        .Where(line => line.TrimStart().StartsWith("E ", StringComparison.Ordinal)).Select(line => line.Trim()[2..].Trim())
-        .Where(address => !string.IsNullOrWhiteSpace(address))
-        .Distinct(StringComparer.OrdinalIgnoreCase)
-        .Select(address => new PackageSource(address.Contains("api.nuget.org", StringComparison.OrdinalIgnoreCase) ? "nuget.org" : address, address)).ToArray();
+    /// <summary>The enabled sources of <c>dotnet nuget list source</c>, Detailed (with their names) or Short.</summary>
+    public static IReadOnlyList<PackageSource> ParseSources(string output) =>
+        [.. PackageFeedList.Parse(output).Where(source => source.Enabled).DistinctBy(source => source.Address, StringComparer.OrdinalIgnoreCase)
+            .Select(source => new PackageSource(source.Name, source.Address))];
 
     public static IReadOnlyList<InstalledPackage> ParseInstalledPackages(string output)
     {
