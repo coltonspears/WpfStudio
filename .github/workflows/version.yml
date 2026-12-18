@@ -7,9 +7,9 @@ name: Version
 #   version:skip     unchanged, for a pull request that sets the version itself or should not count
 #
 # pull_request and not pull_request_target, which GitHub no longer starts in public repositories unless an Actions policy
-# allows it. The cost is that a pull request from a fork gets a token that cannot push, so those are skipped here and the
-# version is raised by hand. The job checks out main as merged and runs main's own scripts, and the pull request's labels
-# reach the script through an environment variable, never pasted into it.
+# allows it. The cost is that a pull request from a fork gets a token that cannot push, so its own run is skipped here; the
+# next pull request from this repository to merge counts it. The job checks out main as merged and runs main's own scripts,
+# and reads labels from the API, never pasting them into the script.
 #
 # If main is protected, either let GitHub Actions push to it, or save a token that may (a fine-grained token with
 # Contents: write) as the repository secret VERSION_BUMP_TOKEN. See docs/releasing.md.
@@ -21,7 +21,9 @@ on:
 permissions:
   contents: write
 
-# One raise at a time, in the order the pull requests merged: each run starts from the version the previous one pushed.
+# One run at a time. GitHub keeps only one run waiting behind the one that runs and cancels any older waiting run, so when
+# several pull requests merge at once most of their runs are cancelled. Each run therefore raises the version for every
+# pull request merged since Version.props last changed on main, not only for its own: the run that is left counts the others.
 concurrency:
   group: version-bump
   cancel-in-progress: false
@@ -29,42 +31,71 @@ concurrency:
 jobs:
   bump:
     name: Raise the version
+    # A pull request labelled version:skip still starts the run, which skips that pull request but counts the others.
     if: >-
       github.event.pull_request.merged == true &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      !contains(github.event.pull_request.labels.*.name, 'version:skip')
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: read
     steps:
       - name: Check out main as merged
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.base.ref }}
           token: ${{ secrets.VERSION_BUMP_TOKEN || github.token }}
+          # The whole history of main, to find where the version last changed.
+          fetch-depth: 0
 
       - name: Raise the version and push it
         shell: pwsh
         env:
-          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          GH_TOKEN: ${{ github.token }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
           BRANCH: ${{ github.event.pull_request.base.ref }}
         run: |
-          $labels = @($env:LABELS | ConvertFrom-Json)
-          $part = if ($labels -contains 'version:major') { 'major' } elseif ($labels -contains 'version:minor') { 'minor' } else { 'patch' }
           function Invoke-Git { git @args; if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' ') failed with exit code $LASTEXITCODE" } }
           Invoke-Git config user.name 'github-actions[bot]'
           Invoke-Git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # The pull requests merged into main since Version.props last changed there, oldest first: "Merge pull request #12 from …"
+          # for a merge commit, "Title (#12)" for a squash. A rebase merge names no pull request and is not counted.
+          function Get-Uncounted {
+            $last = git log --first-parent -1 --format=%H -- Version.props
+            if ($LASTEXITCODE -ne 0) { throw 'git log failed' }
+            if (-not $last) { return @([int]$env:PULL_REQUEST) }
+            $numbers = foreach ($subject in (git log --first-parent --reverse --format=%s "$last..HEAD")) {
+              if ($subject -match '^Merge pull request #(\d+) ') { [int]$Matches[1] }
+              elseif ($subject -match '\(#(\d+)\)$') { [int]$Matches[1] }
+            }
+            @($numbers | Select-Object -Unique)
+          }
           # Another pull request can merge between the checkout and the push. Then start again from the new main.
           for ($attempt = 1; ; $attempt++) {
             $previous = ./tools/Get-Version.ps1
-            $version = ./tools/Bump-Version.ps1 -Part $part
-            # [skip ci]: the change is one line in Version.props, already covered by the pull request's own checks.
-            Invoke-Git commit --quiet -m "Bump version to $version (#$env:PULL_REQUEST) [skip ci]" -- Version.props
+            $raised = @()
+            foreach ($number in Get-Uncounted) {
+              $labels = @(gh api "repos/$env:GITHUB_REPOSITORY/pulls/$number" --jq '.labels[].name')
+              if ($LASTEXITCODE -ne 0) { throw "Could not read the labels of #$number." }
+              if ($labels -contains 'version:skip') { continue }
+              $part = if ($labels -contains 'version:major') { 'major' } elseif ($labels -contains 'version:minor') { 'minor' } else { 'patch' }
+              $null = ./tools/Bump-Version.ps1 -Part $part
+              $raised += "#$number ($part)"
+            }
+            if (-not $raised) {
+              "Nothing to raise: every pull request merged since the version last changed is counted already or labelled version:skip." >> $env:GITHUB_STEP_SUMMARY
+              return
+            }
+            $version = ./tools/Get-Version.ps1
+            $numbers = ($raised | ForEach-Object { ($_ -split ' ')[0] }) -join ', '
+            # [skip ci]: the change is one line in Version.props, already covered by the pull requests' own checks.
+            Invoke-Git commit --quiet -m "Bump version to $version ($numbers) [skip ci]" -- Version.props
             git push origin "HEAD:refs/heads/$env:BRANCH"
             if ($LASTEXITCODE -eq 0) { break }
-            if ($attempt -ge 4) { throw "Could not push the version change to $env:BRANCH after $attempt attempts. If the branch is protected, see docs/releasing.md." }
+            if ($attempt -ge 6) { throw "Could not push the version change to $env:BRANCH after $attempt attempts. If the branch is protected, see docs/releasing.md." }
             Start-Sleep -Seconds (5 * $attempt)
             Invoke-Git fetch --quiet origin $env:BRANCH
             Invoke-Git reset --quiet --hard FETCH_HEAD
           }
-          "Raised the version from **$previous** to **$version** ($part) for #$env:PULL_REQUEST." >> $env:GITHUB_STEP_SUMMARY
+          "Raised the version from **$previous** to **$version** for $($raised -join ', ')." >> $env:GITHUB_STEP_SUMMARY
