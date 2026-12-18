@@ -8,6 +8,7 @@ public sealed class TypeFileXamlSyncTests
     {
         ("App", "App", "CustomerView" or "OrderView" or "MainWindow") => "App.Views",
         ("App", "App", "Other") => "App.Others",
+        ("App", "App", "LocalizeExtension") => "App.Markup",
         ("Lib", "Lib", "Card") => "Lib.Controls",
         _ => null
     };
@@ -65,5 +66,27 @@ public sealed class TypeFileXamlSyncTests
     {
         var (_, problems) = TypeFileXamlSync.Rewrite("""<Grid xmlns:local="clr-namespace:App"><local:CustomerView /><local:Other /></Grid>""", "App", Moved);
         Assert.Contains("different namespaces", Assert.Single(problems).Reason);
+    }
+
+    [Fact]
+    public void AMarkupExtensionWrittenWithoutItsSuffixFollowsItsType() =>
+        Assert.Equal("""<Grid xmlns:local="clr-namespace:App.Markup"><TextBlock Text="{local:Localize Title}" /></Grid>""",
+            Rewrite("""<Grid xmlns:local="clr-namespace:App"><TextBlock Text="{local:Localize Title}" /></Grid>"""));
+
+    [Fact]
+    public void AMarkupExtensionThatMovesBesideATypeThatStaysIsAProblemNamingTheExtension()
+    {
+        var (edits, problems) = TypeFileXamlSync.Rewrite("""<Grid xmlns:local="clr-namespace:App"><local:Settings Text="{local:Localize Title}" /></Grid>""", "App", Moved);
+        Assert.Empty(edits);
+        Assert.Equal(["LocalizeExtension"], Assert.Single(problems).Types);
+    }
+
+    [Fact]
+    public void AnElementIsNotTakenForAMarkupExtension()
+    {
+        // <local:Localize /> is an element, so it names Localize, which stays, and not LocalizeExtension.
+        var (edits, problems) = TypeFileXamlSync.Rewrite("""<Grid xmlns:local="clr-namespace:App"><local:Localize /></Grid>""", "App", Moved);
+        Assert.Empty(edits);
+        Assert.Empty(problems);
     }
 }

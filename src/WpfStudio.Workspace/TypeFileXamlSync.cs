@@ -28,7 +28,8 @@ public static partial class TypeFileXamlSync
             var assembly = declaration.Groups["assembly"].Success ? declaration.Groups["assembly"].Value.Trim() : ownerAssembly;
             var old = value.Value.Trim();
             var used = Uses(text, prefix);
-            var targets = used.Select(name => (Name: name, Target: moved(assembly, old, name))).ToArray();
+            var extensions = ExtensionUses(text, prefix);
+            var targets = used.Select(name => Resolve(assembly, old, name, extensions.Contains(name), moved)).ToArray();
             var moving = targets.Where(item => item.Target is not null).ToArray();
             if (moving.Length == 0) continue;
             var destinations = moving.Select(item => item.Target!).Distinct(StringComparer.Ordinal).ToArray();
@@ -51,6 +52,27 @@ public static partial class TypeFileXamlSync
                 edits.Add(new TextEdit(full.Index, dot, target));
         }
         return (edits.OrderBy(edit => edit.Start).ToArray(), problems);
+    }
+
+    /// <summary>
+    /// The type a name written through a prefix stands for, and its new namespace. <c>{local:Foo}</c> may name <c>FooExtension</c>, as
+    /// XAML lets a markup extension drop its suffix, so a moving <c>FooExtension</c> counts for it.
+    /// </summary>
+    private static (string Name, string? Target) Resolve(string assembly, string space, string name, bool asExtension, Func<string, string, string, string?> moved)
+    {
+        if (moved(assembly, space, name) is { } target) return (name, target);
+        if (asExtension && !name.EndsWith("Extension", StringComparison.Ordinal) && moved(assembly, space, name + "Extension") is { } extension)
+            return (name + "Extension", extension);
+        return (name, null);
+    }
+
+    /// <summary>The names written with <paramref name="prefix"/> in markup extension syntax, <c>{prefix:Name …}</c>.</summary>
+    internal static IReadOnlySet<string> ExtensionUses(string text, string prefix)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (Match use in Regex.Matches(text, @"\{\s*" + Regex.Escape(prefix) + @":(?<name>[\p{L}_][\p{L}\p{Nd}_]*)", RegexOptions.None, TimeSpan.FromSeconds(2)))
+            names.Add(use.Groups["name"].Value);
+        return names;
     }
 
     /// <summary>The type names this XAML writes with <paramref name="prefix"/>: elements, markup extensions, attached properties and type values.</summary>
