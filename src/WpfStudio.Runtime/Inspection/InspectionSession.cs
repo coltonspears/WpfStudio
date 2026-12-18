@@ -454,8 +454,13 @@ public sealed class InspectionSession : IInspectionSession
                 }
                 catch (Exception exception) when (exception is IOException or InvalidDataException or OperationCanceledException or InvalidOperationException)
                 {
-                    Close("The inspector could not send its request. The application is still running.", exception);
-                    throw;
+                    // The application can answer as soon as the frame's bytes are in the pipe, and the reader settle this request and close
+                    // the pipe on that answer while the frame's flush is still to return. What the request settled to is then the outcome.
+                    if (!completion.Task.IsCompleted)
+                    {
+                        Close("The inspector could not send its request. The application is still running.", exception);
+                        throw;
+                    }
                 }
                 InspectionMessage response;
                 try { response = await completion.Task.WaitAsync(deadline.Token).ConfigureAwait(false); }

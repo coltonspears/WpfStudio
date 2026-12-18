@@ -8,7 +8,8 @@ public sealed class ProblemRuleActionsTests
     /// <summary>
     /// A problem in a file of an open solution. No editor, build or analysis reports it, so the pane drops it as its selection the next time
     /// it rebuilds its rows, and opening the solution has queued such a rebuild. A test therefore selects it with <see cref="Select"/> and
-    /// uses the selection before it awaits anything, as a click on the context menu does.
+    /// uses the selection before it awaits anything, as a click on the context menu does. Each test runs on its own dispatcher thread, where
+    /// that rebuild waits its turn: posted inline, it ran on the thread that queued it and could drop the selection between the two.
     /// </summary>
     private static async Task<WorkspaceDiagnostic> CreateProblemAsync(ShellTestContext test, string id = "CA1822", string file = "Src/Orders.cs")
     {
@@ -23,9 +24,8 @@ public sealed class ProblemRuleActionsTests
     }
 
     [Fact]
-    public async Task ASeverityWithoutAnEditorConfigCreatesOneAtTheSolutionRootAndSavesIt()
+    public Task ASeverityWithoutAnEditorConfigCreatesOneAtTheSolutionRootAndSavesIt() => ShellTestContext.OnUiThreadAsync(async test =>
     {
-        await using var test = new ShellTestContext();
         Select(test, await CreateProblemAsync(test));
         Assert.True(test.Shell.Problems.CanConfigureSelected);
 
@@ -40,12 +40,11 @@ public sealed class ProblemRuleActionsTests
         Assert.Equal(change.After, await File.ReadAllTextAsync(Path.Combine(test.Root, ".editorconfig")));
         Assert.Contains("Set CA1822 to none", test.Shell.Status);
         Assert.Empty(test.Dialogs.Errors);
-    }
+    });
 
     [Fact]
-    public async Task ASeverityInTheNearestEditorConfigIsUpdatedInPlace()
+    public Task ASeverityInTheNearestEditorConfigIsUpdatedInPlace() => ShellTestContext.OnUiThreadAsync(async test =>
     {
-        await using var test = new ShellTestContext();
         var config = await test.CreateFileAsync("Src/.editorconfig", "[*.cs]\r\ndotnet_diagnostic.CA1822.severity = warning\r\nindent_size = 4\r\n");
         Select(test, await CreateProblemAsync(test));
 
@@ -56,12 +55,11 @@ public sealed class ProblemRuleActionsTests
 
         Assert.Equal("[*.cs]\r\ndotnet_diagnostic.CA1822.severity = error\r\nindent_size = 4\r\n", await File.ReadAllTextAsync(config));
         Assert.False(File.Exists(Path.Combine(test.Root, ".editorconfig")));
-    }
+    });
 
     [Fact]
-    public async Task ADeclinedReviewChangesNothing()
+    public Task ADeclinedReviewChangesNothing() => ShellTestContext.OnUiThreadAsync(async test =>
     {
-        await using var test = new ShellTestContext();
         Select(test, await CreateProblemAsync(test));
         var pending = test.Shell.SetRuleSeverityCommand.ExecuteAsync("warning");
         await UntilAsync(test, () => test.Shell.IsPreviewOpen);
@@ -69,12 +67,11 @@ public sealed class ProblemRuleActionsTests
         await pending;
         Assert.False(File.Exists(Path.Combine(test.Root, ".editorconfig")));
         Assert.Equal("The rule's severity was not changed.", test.Shell.Status);
-    }
+    });
 
     [Fact]
-    public async Task AXamlProblemOffersNeitherSuppressionNorSeverity()
+    public Task AXamlProblemOffersNeitherSuppressionNorSeverity() => ShellTestContext.OnUiThreadAsync(async test =>
     {
-        await using var test = new ShellTestContext();
         var problem = await CreateProblemAsync(test, "XAMLBIND001", "Views/MainWindow.xaml");
         Select(test, problem);
         Assert.False(test.Shell.Problems.CanConfigureSelected);
@@ -86,12 +83,11 @@ public sealed class ProblemRuleActionsTests
         Assert.Equal("Select a problem in a C# file to set its rule's severity.", test.Shell.Status);
         Assert.False(test.Shell.IsPreviewOpen);
         Assert.False(File.Exists(Path.Combine(test.Root, ".editorconfig")));
-    }
+    });
 
     [Fact]
-    public async Task TheMessageIsCopiedAndTheDocumentationOpenedThroughTheDesktop()
+    public Task TheMessageIsCopiedAndTheDocumentationOpenedThroughTheDesktop() => ShellTestContext.OnUiThreadAsync(async test =>
     {
-        await using var test = new ShellTestContext();
         var problem = await CreateProblemAsync(test);
         Select(test, problem);
         Assert.True(test.Shell.Problems.HasSelectedHelpLink);
@@ -105,7 +101,7 @@ public sealed class ProblemRuleActionsTests
         Assert.False(test.Shell.Problems.HasSelectedHelpLink);
         test.Shell.OpenProblemDocumentationCommand.Execute(null);
         Assert.Single(test.Desktop.Opened);
-    }
+    });
 
     private static async Task UntilAsync(ShellTestContext test, Func<bool> condition)
     {
