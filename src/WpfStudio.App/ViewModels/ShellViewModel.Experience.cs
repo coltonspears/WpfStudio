@@ -174,6 +174,7 @@ public sealed partial class ShellViewModel
         yield return Command("Code", "Use var", RefactorCommand, "UseVar");
         yield return Command("Code", "Use explicit type", RefactorCommand, "UseExplicitType");
         yield return Command("Code", "Move string to resource…", MoveToResourceCommand, icon: "Globe", detail: "Put the string at the caret in a .resx and use the generated property");
+        foreach (var entry in XamlAbbreviationCommands()) yield return entry;
         yield return Command("WPF", "New WPF item…", NewWpfItemCommand, shortcut: "Ctrl+Shift+N", icon: "NewFile", detail: "View + view model, control, dictionary or converter");
         yield return Command("WPF", "Switch view ⇄ view model", SwitchRelatedCommand, shortcut: "F7", icon: "Swap");
         yield return Command("WPF", "Edit a copy of the template…", EditTemplateCopyCommand, icon: "Layers", detail: "Copy the default template of the WPF control at the caret into resources");
