@@ -249,8 +249,9 @@
        <TextBlock Text="NEW BRANCH" Style="{StaticResource SectionLabel}" Margin="0,16,0,8"/>
        <DockPanel>
         <Button DockPanel.Dock="Right" Content="Create" c:Ui.Icon="Plus" Command="{Binding CreateBranchCommand}" Style="{StaticResource AccentButton}" Margin="8,0,0,0"/>
-        <TextBox Text="{Binding NewBranchName, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="feature/my-change" AutomationProperties.Name="New branch name"
-                 ToolTip="The new branch starts at the current commit and becomes the current branch"/>
+        <!-- The folders the branches are named under are offered; typing is not completed, so a half-typed name is not turned into a folder. -->
+        <ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding NewBranchChoices.Items}" Text="{Binding NewBranchChoices.Text, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="feature/my-change"
+                  AutomationProperties.Name="New branch name" ToolTip="The new branch starts at the current commit and becomes the current branch. Choose a folder such as feature/, then type the rest."/>
        </DockPanel>
        <!-- Git's naming rules, checked as the name is typed, so Create is only offered for a name Git will take. -->
        <TextBlock Text="{Binding NewBranchProblem, Mode=OneWay}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0"
@@ -462,6 +463,10 @@
        <Button Style="{StaticResource IconButton}" c:Ui.Icon="Close" Width="22" Height="22" HorizontalAlignment="Right" Margin="0,0,3,0" Command="{Binding ClearHistoryFilterCommand}"
                ToolTip="Clear filter" AutomationProperties.Name="Clear filter" Visibility="{Binding IsHistoryFiltered, Converter={StaticResource BooleanToVisibility}}"/>
       </Grid>
+      <!-- An author search offers the authors of the loaded commits; picking one searches all history for them. -->
+      <ComboBox DockPanel.Dock="Top" ItemsSource="{Binding Authors}" SelectedItem="{Binding ChosenAuthor}" Margin="0,6,0,0" c:Ui.Placeholder="Or choose an author of the loaded commits"
+                AutomationProperties.Name="Author" ToolTip="Search all history for commits by this author. Any other name can still be typed above."
+                Visibility="{Binding IsAuthorSearch, Converter={StaticResource BooleanToVisibility}}"/>
       <TextBlock DockPanel.Dock="Top" Text="{Binding HistoryHeading}" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="2,8,0,6" TextTrimming="CharacterEllipsis"/>
       <Button DockPanel.Dock="Bottom" Style="{StaticResource QuietButton}" Content="Load older commits" c:Ui.Icon="ChevronDown" Command="{Binding LoadMoreHistoryCommand}" HorizontalAlignment="Stretch" Margin="0,6,0,0"
               Visibility="{Binding HasMoreHistory, Converter={StaticResource BooleanToVisibility}}"/>

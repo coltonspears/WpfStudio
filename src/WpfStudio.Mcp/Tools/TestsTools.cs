@@ -23,9 +23,24 @@ public sealed record StudioTestCatalog(IReadOnlyList<StudioTest> Tests, bool Run
 public sealed record StudioTestChoice(string? ProjectPath = null, string? ClassName = null, string? Method = null);
 
 /// <param name="Completed">The tests ran. False when the build failed, the run was cancelled or it never started; <paramref name="Status"/> says which.</param>
-/// <param name="Tests">The chosen tests with what they did.</param>
+/// <param name="Tests">The chosen tests with what they did; after a repeated run, what they did in its last run.</param>
 /// <param name="BuildErrors">What the build reported when it failed, so that no test ran.</param>
-public sealed record StudioTestRun(bool Completed, string Status, TimeSpan Duration, IReadOnlyList<StudioTest> Tests, IReadOnlyList<WorkspaceDiagnostic> BuildErrors);
+/// <param name="Repeat">How often each test passed, when the tests ran more than once.</param>
+public sealed record StudioTestRun(bool Completed, string Status, TimeSpan Duration, IReadOnlyList<StudioTest> Tests, IReadOnlyList<WorkspaceDiagnostic> BuildErrors, StudioTestRepeat? Repeat = null);
+
+/// <summary>How often one test, or one case of it, passed when the same tests ran again and again.</summary>
+/// <param name="Case">The case of a parameterized test; empty for a plain one.</param>
+/// <param name="Runs">The runs that ended.</param>
+/// <param name="FirstFailure">The message of its first failure; null when it never failed.</param>
+/// <param name="FirstFailedRun">The run of that failure, counted from 1; 0 when it never failed.</param>
+public sealed record StudioTestPassCount(string ProjectPath, string ClassName, string Method, string Case, int Runs, int Passed, int Failed, int Skipped, string? FirstFailure, int FirstFailedRun);
+
+/// <summary>The same tests run again and again after one build.</summary>
+/// <param name="Requested">The runs asked for.</param>
+/// <param name="Runs">The runs that ended; fewer when it stopped at a failure or was cancelled.</param>
+/// <param name="FailedRun">The first run in which a test failed, counted from 1; 0 when none did.</param>
+/// <param name="Tests">Each test's pass count, the lowest pass rate first.</param>
+public sealed record StudioTestRepeat(int Requested, int Runs, int FailedRun, IReadOnlyList<StudioTestPassCount> Tests);
 
 /// <summary>The IDE's Tests pane. Every member may be called from any thread.</summary>
 public interface ITestsHost
@@ -36,6 +51,13 @@ public interface ITestsHost
     /// <exception cref="InvalidOperationException">Another operation holds the workspace, or nothing can run; the message says which.</exception>
     /// <param name="saveDocuments">The user lets tools save open documents; without it the run is refused while one has unsaved edits.</param>
     Task<StudioTestRun> RunAsync(IReadOnlyList<StudioTestChoice> choices, bool failedOnly, bool saveDocuments, IProgress<StudioProgress> progress, CancellationToken cancellationToken);
+    /// <summary>
+    /// Builds once and runs the chosen tests <paramref name="repeat"/> times through the Tests pane, stopping after the first run in which a
+    /// test failed when <paramref name="stopOnFailure"/>; returns when the runs ended, with each test's pass count in <see cref="StudioTestRun.Repeat"/>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">As for <see cref="RunAsync"/>.</exception>
+    Task<StudioTestRun> RunRepeatedAsync(IReadOnlyList<StudioTestChoice> choices, bool failedOnly, int repeat, bool stopOnFailure, bool saveDocuments, IProgress<StudioProgress> progress,
+        CancellationToken cancellationToken);
     /// <summary>Stops the test run. False when none was running.</summary>
     Task<bool> CancelAsync(CancellationToken cancellationToken);
 }
@@ -54,10 +76,20 @@ public sealed record TestList(int Total, int Passed, int Failed, int Skipped, in
 public sealed record TestFailure(string Project, string ClassName, string Method, string? Case = null, string? Message = null, string? Stack = null, string? Path = null, int? Line = null);
 
 /// <param name="Completed">The tests ran to the end. False when the build failed, the run was cancelled, or it is still running because wait was false.</param>
-/// <param name="Total">Results of the chosen tests; a parameterized test counts once per case.</param>
+/// <param name="Total">Results of the chosen tests; a parameterized test counts once per case. After a repeated run, those of its last run.</param>
 /// <param name="BuildErrors">Why no test ran, when the build before the run failed.</param>
+/// <param name="Runs">With repeat: the runs that ended.</param>
+/// <param name="FailedRun">With repeat: the first run in which a test failed.</param>
+/// <param name="PassCounts">With repeat: how often each test passed, those that did not pass every time first.</param>
 public sealed record TestRunOutcome(bool Completed, string Status, int Total, int Passed, int Failed, int Skipped, int NotRun, double DurationSeconds,
-    IReadOnlyList<TestFailure> Failures, bool Truncated, IReadOnlyList<ProblemRow>? BuildErrors = null, string? Note = null);
+    IReadOnlyList<TestFailure> Failures, bool Truncated, IReadOnlyList<ProblemRow>? BuildErrors = null, string? Note = null, int? Runs = null, int? FailedRun = null,
+    IReadOnlyList<TestPassCount>? PassCounts = null);
+
+/// <summary>How often a test, or one case of it, passed in a repeated run.</summary>
+/// <param name="FirstFailure">The message of its first failure, shortened.</param>
+/// <param name="FirstFailedRun">The run of that failure, counted from 1.</param>
+public sealed record TestPassCount(string Project, string ClassName, string Method, int Passed, int Runs, string? Case = null, int Failed = 0, int Skipped = 0, string? FirstFailure = null,
+    int? FirstFailedRun = null);
 
 /// <param name="Output">What the test wrote, when asked for one test.</param>
 public sealed record TestResultRow(string Project, string ClassName, string Method, StudioTestOutcome Outcome, double DurationMs, string? Case = null, string? Message = null, string? Stack = null, string? Output = null);
@@ -76,6 +108,7 @@ public sealed class TestsToolProvider(ITestsHost host) : IMcpToolProvider
         """
         tests_list knows the tests from the source, without a build, so a test you just wrote is there. tests_run builds what the chosen tests need, runs them with dotnet test and returns the failures; the user watches the same run in the Tests pane. After fixing, tests_run with failedOnly runs just what failed.
         tests_results reads what each test did when it last ran, whoever ran it, and with test set to Class.Method the whole message, stack trace and output of one.
+        For a test that fails now and then, tests_run with repeat runs the same tests up to 100 times after one build and returns how often each passed; stopOnFailure false runs every time instead of stopping at the first failure.
         tests_run is offered only when the user allowed building and testing under Settings > Agents.
         """;
 
@@ -84,6 +117,10 @@ public sealed class TestsToolProvider(ITestsHost host) : IMcpToolProvider
 
 internal sealed class TestsTools(ITestsHost host, StudioMcpOptions options)
 {
+    private const int MaximumRepeat = 100;
+    // The tests of a repeated run whose pass counts are returned, those that did not pass every time first.
+    private const int MaximumPassCounts = 100;
+
     [McpServerTool(Name = "tests_list", Title = "List the solution's tests", ReadOnly = true, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
     [Description("Lists the test methods of the open solution as the IDE's Tests pane has them: project, class, method, the file and line of the declaration, its traits (\"Category: Slow\") and what each did when it last ran (passed, failed, skipped, not_run). They are found in the source, so no build is needed and a test written a moment ago is listed. Filter by project, class, text or outcome, and page. Use it to find the names tests_run takes.")]
     public async Task<TestList> List(
@@ -122,9 +159,12 @@ internal sealed class TestsTools(ITestsHost host, StudioMcpOptions options)
         [Description("Of the chosen tests (all, when nothing else is given), run only those that failed when they last ran.")] bool failedOnly = false,
         [Description("Wait for the run to end. With false the call returns once the run has started, and tests_results says how it is going.")] bool wait = true,
         [Description("At most this many failed tests in the result, 1 to 100. tests_results has the rest.")] int maxFailures = 20,
+        [Description("Run the chosen tests this many times, 1 to 100, after one build, to catch a test that fails now and then. Above 1 the answer has each test's pass count, those that did not pass every time first, and the failures of the last run.")] int repeat = 1,
+        [Description("With repeat above 1: stop after the first run in which a test failed (true, as Run until failure does), or run every time to see how often each test passes (false).")] bool stopOnFailure = true,
         IProgress<ProgressNotificationValue>? progress = null,
         CancellationToken cancellationToken = default)
     {
+        if (repeat is < 1 or > MaximumRepeat) throw new McpException($"repeat is from 1 to {MaximumRepeat}.");
         var catalog = await host.GetTestsAsync(cancellationToken).ConfigureAwait(false);
         var choices = Choices(catalog, projects, classes, methods);
         if (failedOnly && !catalog.Tests.Any(test => test.Outcome == StudioTestOutcome.Failed && choices.Any(choice => Covers(choice, test))))
@@ -132,13 +172,17 @@ internal sealed class TestsTools(ITestsHost host, StudioMcpOptions options)
         if (!wait)
         {
             // The run outlives this call, so it must not end with it. A refusal comes at once and is still this call's answer.
-            var started = host.RunAsync(choices, failedOnly, options.AllowSaveDocuments, new Progress<StudioProgress>(), CancellationToken.None);
+            var started = Start(new Progress<StudioProgress>(), CancellationToken.None);
             if (await Task.WhenAny(started, Task.Delay(TimeSpan.FromSeconds(2), cancellationToken)).ConfigureAwait(false) == started) return Outcome(await started.ConfigureAwait(false), maxFailures);
             _ = started.ContinueWith(static run => _ = run.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
             return new(false, "The tests are being built and run.", 0, 0, 0, 0, 0, 0, [], false, Note: "The run goes on in the IDE. tests_results says how far it is and what failed; tests_cancel stops it.");
         }
-        var run = await ToolInput.WithProgressAsync(narration => host.RunAsync(choices, failedOnly, options.AllowSaveDocuments, narration, cancellationToken), progress, "Tests", cancellationToken).ConfigureAwait(false);
+        var run = await ToolInput.WithProgressAsync(narration => Start(narration, cancellationToken), progress, "Tests", cancellationToken).ConfigureAwait(false);
         return Outcome(run, maxFailures);
+
+        Task<StudioTestRun> Start(IProgress<StudioProgress> narration, CancellationToken token) => repeat > 1
+            ? host.RunRepeatedAsync(choices, failedOnly, repeat, stopOnFailure, options.AllowSaveDocuments, narration, token)
+            : host.RunAsync(choices, failedOnly, options.AllowSaveDocuments, narration, token);
     }
 
     [McpServerTool(Name = "tests_results", Title = "Results of the last test run", ReadOnly = true, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
@@ -202,8 +246,13 @@ internal sealed class TestsTools(ITestsHost host, StudioMcpOptions options)
             : shown.Length < failed.Length ? $"{failed.Length - shown.Length} more failed tests are not shown. tests_results with outcome failed lists them all."
             : failed.Length > 0 ? "tests_results with test set to Class.Method has the whole message, stack trace and output of one test."
             : null;
+        TestPassCount[]? counts = run.Repeat is { } repeat ? [.. repeat.Tests.Take(MaximumPassCounts).Select(test => new TestPassCount(ProjectName(test.ProjectPath), test.ClassName, test.Method,
+            test.Passed, test.Runs, Empty(test.Case), test.Failed, test.Skipped, ToolInput.Clip(Empty(test.FirstFailure), 500), test.FirstFailedRun > 0 ? test.FirstFailedRun : null))] : null;
+        if (run.Repeat is { } repeated && repeated.Tests.Count > MaximumPassCounts)
+            note = (note is null ? "" : note + " ") + $"The pass counts of {repeated.Tests.Count - MaximumPassCounts} more tests, which passed more often, are not shown.";
         return new(run.Completed, run.Status, results.Length, results.Count(r => r.Result.Outcome == StudioTestOutcome.Passed), failed.Length, results.Count(r => r.Result.Outcome == StudioTestOutcome.Skipped),
-            run.Tests.Count(test => test.Results.Count == 0), Math.Round(run.Duration.TotalSeconds, 1), shown, shown.Length < failed.Length, buildErrors, note);
+            run.Tests.Count(test => test.Results.Count == 0), Math.Round(run.Duration.TotalSeconds, 1), shown, shown.Length < failed.Length, buildErrors, note,
+            run.Repeat?.Runs, run.Repeat is { FailedRun: > 0 } stopped ? stopped.FailedRun : null, counts);
     }
 
     /// <summary>What to run, from the names a model gave. Every name must match something, so that a typo is not a run of nothing.</summary>

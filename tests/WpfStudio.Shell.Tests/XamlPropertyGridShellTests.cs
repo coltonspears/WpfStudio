@@ -177,6 +177,37 @@ public sealed class XamlPropertyGridShellTests
     }
 
     [Fact]
+    public async Task AFontFamilyThatIsNotInstalledStaysInTheListAndSaysWhatIsDrawnInstead()
+    {
+        const string missing = "No Such Font WpfStudio";
+        await using var test = new ShellTestContext();
+        var text = $"<Window {Ns}>\n  <TextBlock FontFamily=\"{missing}\" Text=\"Title\"/>\n</Window>\n";
+        var (editor, steps) = await OpenAsync(test, "<TextBlock", text);
+        var font = Row(test, "FontFamily");
+        Assert.Equal("Font", font.EditorTemplate);
+        Assert.Equal(missing, font.FontChoices[0]);
+        await WaitForAsync(() => font.Fonts.Families.Count > 0 && font.FontNote.Length > 0, "the installed fonts");
+        Assert.Equal(missing, font.FontChoices[0]);
+        Assert.Equal(font.Fonts.Families.Count + 1, font.FontChoices.Count);
+        Assert.StartsWith(missing + " is not installed", font.FontNote, StringComparison.Ordinal);
+        Assert.Equal(0, steps());
+
+        // Picking an installed family writes it; the list is then the installed families alone, with no note.
+        var installed = font.Fonts.Families.First(name => name.All(c => char.IsAsciiLetterOrDigit(c) || c == ' '));
+        font.SelectedFont = installed;
+        Assert.Contains($"FontFamily=\"{installed}\"", editor.State.Content);
+        Assert.Equal(1, steps());
+        await WaitForAsync(() => Row(test, "FontFamily").Value == installed, "the written family");
+        Assert.Same(font.Fonts.Families, Row(test, "FontFamily").FontChoices);
+        Assert.Equal("", Row(test, "FontFamily").FontNote);
+
+        // A binding or resource is the attribute's own business: no note.
+        Row(test, "FontFamily").EditText = "{StaticResource HeadingFont}";
+        await WaitForAsync(() => Row(test, "FontFamily").IsMarkup, "the resource reference");
+        Assert.Equal("", Row(test, "FontFamily").FontNote);
+    }
+
+    [Fact]
     public async Task ACaretOutsideAnyElementOpensNothingAndSaysWhy()
     {
         await using var test = new ShellTestContext();

@@ -192,6 +192,7 @@ public sealed partial class ShellViewModel
         yield return Command("WPF", "New WPF item…", NewWpfItemCommand, shortcut: "Ctrl+Shift+N", icon: "NewFile", detail: "View + view model, control, dictionary or converter");
         yield return Command("WPF", "Switch view ⇄ view model", SwitchRelatedCommand, shortcut: "F7", icon: "Swap");
         yield return Command("WPF", "Edit a copy of the template…", EditTemplateCopyCommand, icon: "Layers", detail: "Copy the default template of the WPF control at the caret into resources");
+        yield return Command("WPF", "Edit binding…", EditBindingCommand, icon: "Link", detail: "Build the binding of the attribute at the caret by picking source, path, mode and converter");
         yield return Command("WPF", "Edit a copy of the style…", EditStyleCopyCommand, icon: "Layers", detail: "Copy the default style of the WPF control at the caret into resources");
         yield return Command("WPF", "Insert observable property…", InsertPropertyCommand, icon: "Plus");
         yield return Command("WPF", "Element properties…", OpenXamlPropertyGridCommand, shortcut: "F4", icon: "SymbolProperty", detail: "Edit the XAML element at the caret with an editor for each property");
@@ -207,6 +208,7 @@ public sealed partial class ShellViewModel
                 yield return new PaletteEntry("Snippet: " + snippet.Title, SnippetDetail(snippet),
                     () => { if (Documents.Contains(editor)) { ActiveDocument = editor; editor.InsertSnippet(snippet); } return Task.CompletedTask; }, "Snippets", Icon: "Braces");
         yield return Command("WPF", "Rename resource key…", RenameResourceCommand, icon: "Tag");
+        yield return Command("WPF", "Edit grid rows and columns…", OpenGridEditorCommand, icon: "Grid", detail: "Insert, move, resize and delete the rows and columns of the Grid at the caret; its children keep their cells");
         yield return Command("WPF", "Find repeated XAML values…", FindRepeatedXamlValuesCommand, icon: "Search");
         yield return Command("WPF", "Refresh WPF index", RefreshWpfCommand, icon: "Refresh");
         yield return Command("WPF", "Insert control…", InsertControlCommand, icon: "Plus", detail: "A WPF control, a control of this project or a layout pattern, at the caret of a XAML file");
@@ -235,6 +237,9 @@ public sealed partial class ShellViewModel
         yield return Command("Build", "Show last timing report", ShowTimingReportCommand, icon: "Gauge", detail: "The last timed build of this workspace, and the ones before it");
         yield return Command("Build", "Restore packages", RestoreCommand, icon: "Package");
         yield return Command("Tests", "Run affected tests", Tests.RunAffectedCommand, shortcut: "Ctrl+Alt+T", icon: "Diff", detail: "Only the tests your changes can affect, worked out from what they use");
+        yield return Command("Tests", "Run tests until they fail", RunTestsUntilFailureCommand, icon: "Continue", detail: "The selected tests, or the playlist shown, again and again until a run fails");
+        yield return Command("Tests", "Check for flaky tests", CheckForFlakyTestsCommand, icon: "Timeline", detail: "Run the selected tests, or the playlist shown, many times and list each test that did not pass every time");
+        yield return Command("Tests", "Choose a test playlist…", Tests.ChoosePlaylistCommand, icon: "List", detail: "Show only the tests of a Visual Studio .playlist file, or open one from anywhere");
         yield return Command("Build", "Cancel running operation", CancelOperationCommand, icon: "Stop");
         yield return Command("Build", "Project properties…", OpenSelectedProjectPropertiesCommand, shortcut: "Alt+Enter", icon: "Settings", detail: "Target framework, build options, versions, publish options and launch profiles");
         yield return Command("Build", "Publish…", OpenPublishCommand, icon: "Export", detail: "Publish a project to a folder: profiles, runtime, single file, ReadyToRun");
@@ -308,6 +313,7 @@ public sealed partial class ShellViewModel
         yield return Command("View", "Reset window layout", ResetLayoutCommand, icon: "Sidebar");
         yield return Command("Tools", "NuGet packages", OpenPackagesCommand, icon: "Package", detail: "Search, install, update, remove");
         yield return Command("Tools", "Project dependencies", OpenProjectDependenciesCommand, icon: "Nodes", detail: "What each project references, why, and what appears unused");
+        yield return Command("Tools", "EF Core migrations", OpenEfMigrationsCommand, icon: "Database", detail: "List, add, remove, apply and script migrations through dotnet ef");
         if (Features.Git is { HasRemote: true } git)
         {
             yield return Command("Tools", git.RemoteText, git.OpenRemoteCommand, icon: "Link", detail: git.Remote!.WebUrl);
@@ -319,6 +325,7 @@ public sealed partial class ShellViewModel
         var devOps = Features.DevOps;
         yield return Command("Tools", "DevOps: Pull requests", OpenDevOpsTabCommand, "0", icon: "PullRequest", detail: "Review, vote, comment, complete and check out pull requests on Azure DevOps or GitHub");
         yield return Command("Tools", "Git: worktrees", OpenGitWorktreesCommand, icon: "Git", detail: "Other folders checked out from this repository: create, open, lock, remove and prune");
+        yield return Command("Tools", "Git: recover lost work", OpenGitRecoverCommand, icon: "Git", detail: "The reflog: commits lost to a reset, amend, rebase or deleted branch, dropped stashes, and Undo");
         yield return Command("Tools", "DevOps: " + devOps.WorkItemsTitle, OpenDevOpsTabCommand, "1", icon: "WorkItem", detail: "Assigned to me, the current iteration, saved queries; change state, comment, create a branch");
         yield return Command("Tools", "DevOps: " + devOps.PipelinesTitle, OpenDevOpsTabCommand, "2", icon: "Pipeline", detail: "Runs, stages, jobs and logs; run, cancel, retry and approve");
         yield return Command("Tools", "DevOps: Access and settings", OpenDevOpsTabCommand, "3", icon: "Plug", detail: "What the signed-in token can do, and the workbench's preferences");

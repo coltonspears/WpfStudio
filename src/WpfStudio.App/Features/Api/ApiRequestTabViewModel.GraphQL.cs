@@ -22,6 +22,7 @@ public sealed partial class ApiRequestTabViewModel
     /// </summary>
     partial void OnBodyModeChanged(BodyMode value)
     {
+        GrpcBodyModeChanged(value);
         if (_loading || value != BodyMode.GraphQL || !Method.Trim().Equals("GET", StringComparison.OrdinalIgnoreCase)) return;
         Method = "POST";
         _owner.Report("GraphQL is sent as a POST. Choose GET to send the query in the address instead.");

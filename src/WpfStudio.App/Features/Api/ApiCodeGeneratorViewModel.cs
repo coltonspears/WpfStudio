@@ -9,6 +9,7 @@ using WpfStudio.Api.Import;
 using WpfStudio.Api.Models;
 using WpfStudio.Api.Storage;
 using WpfStudio.Contracts;
+using WpfStudio.Core.Inputs;
 
 namespace WpfStudio.App.Features.Api;
 
@@ -98,6 +99,9 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject
 
     // Language
     [ObservableProperty] public partial string Namespace { get; set; } = "";
+    /// <summary>A Models namespace for each project of the open solution, the program's first, which the namespace box offers; any namespace can be typed.</summary>
+    public EditableChoices NamespaceChoices => field ??= new(() => Namespace, value => Namespace = value);
+    partial void OnNamespaceChanged(string value) => NamespaceChoices.NotifyTextChanged();
     [ObservableProperty] public partial JsonFramework Framework { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanUseRecords), nameof(CanUseRequired))] public partial CSharpVersion Version { get; set; }
     // Types
@@ -205,6 +209,7 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject
             else Source = Source == CodeSource.Schemas ? CodeSource.Sample : Source;
             var stem = Source == CodeSource.Schemas ? CSharpNames.Pascal(collection?.Name ?? "Models", "Models") : CSharpNames.Pascal(TopLevelName, "Models");
             FileName = (stem.EndsWith("Models", StringComparison.Ordinal) ? stem : stem + (Source == CodeSource.Schemas ? "Models" : "")) + ".cs";
+            NamespaceChoices.Replace([.. (_workspace?.Projects ?? []).OrderByDescending(project => project.IsExecutable).Select(project => NamespaceFor(project.Name) + ".Models").Distinct(StringComparer.Ordinal)]);
             if ((_workspace?.Projects.FirstOrDefault(project => project.IsExecutable) ?? _workspace?.Projects.FirstOrDefault()) is { } project)
             {
                 if (Namespace is "" or "Models") Namespace = NamespaceFor(project.Name) + ".Models";

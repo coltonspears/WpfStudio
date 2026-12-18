@@ -18,6 +18,7 @@ public interface IAgentIdeShell
 
     Task<StudioTestCatalog> TestsForAgentAsync(CancellationToken token);
     Task<StudioTestRun> RunTestsForAgentAsync(IReadOnlyList<StudioTestChoice> choices, bool failedOnly, bool saveDocuments, IProgress<StudioProgress> progress, CancellationToken token);
+    Task<StudioTestRun> RunRepeatedTestsForAgentAsync(IReadOnlyList<StudioTestChoice> choices, bool failedOnly, int repeat, bool stopOnFailure, bool saveDocuments, IProgress<StudioProgress> progress, CancellationToken token);
     bool CancelTestsForAgent();
 
     Task<IReadOnlyList<SymbolSearchResult>> FindSymbolsForAgentAsync(string name, int limit, CancellationToken token);
@@ -70,6 +71,8 @@ public sealed class IdeMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio) :
     public Task<StudioTestCatalog> GetTestsAsync(CancellationToken cancellationToken) => OnUiAsync(async () => AnalysisMcpHost.WithTraits(await Shell.TestsForAgentAsync(cancellationToken), studio.AttachedShell), cancellationToken);
     public Task<StudioTestRun> RunAsync(IReadOnlyList<StudioTestChoice> choices, bool failedOnly, bool saveDocuments, IProgress<StudioProgress> progress, CancellationToken cancellationToken) =>
         OnUiAsync(() => Shell.RunTestsForAgentAsync(choices, failedOnly, saveDocuments, progress, cancellationToken), cancellationToken);
+    public Task<StudioTestRun> RunRepeatedAsync(IReadOnlyList<StudioTestChoice> choices, bool failedOnly, int repeat, bool stopOnFailure, bool saveDocuments, IProgress<StudioProgress> progress,
+        CancellationToken cancellationToken) => OnUiAsync(() => Shell.RunRepeatedTestsForAgentAsync(choices, failedOnly, repeat, stopOnFailure, saveDocuments, progress, cancellationToken), cancellationToken);
     Task<bool> ITestsHost.CancelAsync(CancellationToken cancellationToken) => OnUiAsync(() => Task.FromResult(Shell.CancelTestsForAgent()), cancellationToken);
 
     // ------------------------------------------------------------------ Code
