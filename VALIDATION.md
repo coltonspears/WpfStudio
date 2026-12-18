@@ -698,6 +698,34 @@ Not validated: typing-to-paint, scrolling and editor rendering (no WPF ran), the
 
 Found and not changed: a CodeLens pass stops at the first declaration whose search runs out of the budget, so declarations after it in the same file never get a count. In `EditorViewModel.cs` `Dispose` is the last declaration, so nothing is lost there; in a file with such a member earlier, the lenses after it stay empty. Counting past it would change what the lenses show, so it is left for a change of its own.
 
+## Typing in long C# files and XAML element checks (2026-12-18)
+
+Two changes to the language worker, after the four of "Language worker performance on a large solution" below, on the same synthetic solution and the same harness (`tests/WpfStudio.PerfPass`), in a Linux container (.NET SDK 10.0.405, `EnableWindowsTargeting=true`) with 4 processors shared with other builds (load average 5 to 7). The unchanged and the changed code ran in turn, A B B A, in separate processes; each cell gives the median of each run's samples after the first, and the bytes allocated, which hardly vary between runs. Every answer of both builds was compared by its digest: all answered the same (14 requests for typing, 12 for XAML). No test asserts a duration.
+
+| Request | Before (A runs) | After (B runs) |
+| --- | --- | --- |
+| A keystroke typed into a method of the 8,000-line file (new `typing` block: 66 characters, 264 samples a run) | 33.9 / 41.8 ms, 11.8 MB | 2.0 / 2.8 ms, 0.40 MB |
+| A keystroke and its undo in the 8,000-line file | 74.9 / 90.0 ms, 24.6 MB | 6.6 / 7.4 ms, 1.55 MB |
+| A keystroke in a small file | 0.4 / 0.5 ms, 82 KB | 0.2 / 0.4 ms, 49 KB (time within the noise) |
+| XAML diagnostics after an edit, 1,145-line view | 69.6 / 86.3 ms, 74.5 MB | 65.2 / 68.4 ms, 42.7 MB |
+| XAML diagnostics after an edit, small view | 10.5 / 11.6 ms, 3.16 MB | 6.5 / 9.9 ms, 2.15 MB |
+| XAML completion in a binding path, 1,145-line view | 13.0 / 19.7 ms, 16.9 MB | 7.4 / 7.4 ms, 11.6 MB |
+| Check every project's XAML, again | 167.5 / 216.5 ms, 87.6 MB | 198.5 / 150.7 ms, 66.1 MB (time within the noise) |
+| Check every project's XAML after one file changed | 217.4 / 240.8 ms, 87.5 MB | 231.8 / 188.0 ms, 66.1 MB (time within the noise) |
+
+The XAML rows compare the build with the first change against the build with both; the typing rows compare the code before either.
+
+- **A keystroke counts what it changed** (`WorkspaceEngine.ChangedNames`). After each keystroke the worker finds the identifiers whose number of uses changed, to know which CodeLens counts are stale. It counted every identifier of the old and the new syntax tree, including those in documentation comments and directives, 45 ms in the 8,000-line file. It now walks both trees together and skips every part the incremental parser reused, which is all of the file except the edited member, so only the changed parts are counted. `PerfPassChangedNamesTests` keeps the old counting as the reference and compares the two on 2,250 seeded random edits of five files (inserts, deletions, pasted lines, edits inside strings, comments and documentation, added and removed members, whole-text replacements; documentation comments, `#if` and `#region`, verbatim, raw and interpolated strings, `@` names, Unicode escapes, a file that does not parse) and on six edge cases; leaving out leading trivia, or taking subtrees of the same length as equal, makes it fail. `ChangedText`, which compares the whole text once per keystroke, takes 8% of what is left and was not changed; Roslyn's incremental parse takes 54%.
+- **An element is judged once for whether the markup ignores it** (`XamlSchemaService.IgnoredElement`). Whether an element belongs to a design-time or `mc:Ignorable` namespace was worked out by walking all its ancestors, for every attribute of every element, in each of the five XAML analyzers. The answer is now kept on the parsed element, which belongs to one parse of one text and is never changed after it, so it cannot outlive the text it describes. `PerfPassIgnoredElementTests` compares it with the old walk on every element of the repository's 109 XAML files, asked in random order, and on 600 generated documents with random prefixes, `mc:Ignorable` lists and unclosed elements (more than 1,000 ignored elements); taking only the element itself and not its parents makes it fail.
+
+**First CodeLens count of the 8,000-line file: profiled, not changed.** It took 5.4 to 9.0 s here (median 5.8 s of 7 runs, 1.04 GB allocated) and counts 300 declarations. A median of 3.3 s goes to the XAML scan that every count starts with: 0.1 to 0.3 s comparing closed files with the disk, 0.2 to 0.3 s for resources, and 2.6 to 3.5 s reading the references of 512 XAML files (14,139 references). Over half of that reading is checking event handlers, which compiles one probe per file, and in each probe Roslyn completes the whole project's declarations. Another median 2.5 s goes to the 300 Find References searches: the first takes 0.5 to 0.7 s to build Roslyn's search indexes, and the rest 5.5 ms each. Both scans are kept per compilation for later counts, so only the first count pays. Two changes were tried and dropped. Asking the probe for syntax and method-body errors only, without declaration errors, changed neither time (within the noise) nor allocations (0.5%), because compiling the method bodies completes the same declarations. Searching for several declarations at once would change which declarations are counted when the 12 s budget runs out. No change was found that kept every count while making the first count measurably faster.
+
+**One parse for the five XAML analyzers: not done.** Reading the text (`XamlSyntax.Read`) is about 7% of XAML diagnostics in the profile; event-handler checks take half, most of it the probe compile, and names, bindings and schema checks the rest. Sharing one parse would add an overload to each of the five analyzers, change both callers and save at most about 6%.
+
+- Workspace tests of this change: `PerfPassChangedNamesTests` (7) and `PerfPassIgnoredElementTests` (6) pass, and each failed with its change altered as above. All Workspace test classes named `Xaml*` or `PerfPass*` pass together (975 tests).
+
+Not validated: any of it on Windows, through the named pipe or in the window; typing-to-paint; solutions other than the synthetic one.
+
 ## Performance tracing (2026-11-11)
 
 The IDE now measures itself: how long the UI thread keeps input waiting, every input event and dispatcher operation under the name of the code that ran, every language worker request from both sides, preview requests, Code Assist model runs, the parts of a keystroke and the wait for a completion list. Slow operations are written to `Logs/performance.log` as they happen, and **Help > Performance report** shows everything measured since the last report. See [performance tracing](docs/performance-tracing.md).
