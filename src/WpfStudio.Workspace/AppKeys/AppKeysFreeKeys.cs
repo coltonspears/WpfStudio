@@ -49,7 +49,9 @@ public static class AppKeysFreeKeys
         var scope = root is null ? null : roots.FirstOrDefault(item => item.Key == root);
         var keys = scope is null ? null : new HashSet<string>([scope.Key, .. scope.Related], StringComparer.OrdinalIgnoreCase);
         var rows = map.RowsOf(project, null).Where(row => keys is null || keys.Contains(row.RootKey)).ToList();
-        var controls = (scope is null ? roots.SelectMany(item => item.Controls) : scope.Controls).Distinct().ToList();
+        // A window with a TextBox and no keys of its own still has the TextBox take Ctrl+C there, so the project's grid counts it.
+        var quiet = map.RootsWithoutKeys.Where(item => project is null || item.Project.Equals(project, StringComparison.OrdinalIgnoreCase));
+        var controls = (scope is null ? roots.Concat(quiet).SelectMany(item => item.Controls) : scope.Controls).Distinct().ToList();
         var where = scope?.Name ?? map.Projects.FirstOrDefault(item => item.Path.Equals(project, StringComparison.OrdinalIgnoreCase))?.Name ?? "the solution's WPF projects";
         return [.. GridKeys.Select(key => State(new(key, modifiers), rows, controls, where))];
     }

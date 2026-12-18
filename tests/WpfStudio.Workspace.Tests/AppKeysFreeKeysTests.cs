@@ -88,6 +88,28 @@ public sealed class AppKeysFreeKeysTests
     }
 
     [Fact]
+    public async Task AWindowWithATextBoxAndNoKeysStillTakesItsKeysInTheProjectsGrid()
+    {
+        const string NotesPath = "C:/Shop/NotesWindow.xaml";
+        var map = await AppKeysScannerTests.MapAsync(new Dictionary<string, string>
+        {
+            [OtherPath] = $$"""
+                <Window x:Class="Shop.OtherWindow" {{Ns}}>
+                  <Window.InputBindings><KeyBinding Gesture="Ctrl+K" Command="{Binding KillCommand}" /></Window.InputBindings>
+                </Window>
+                """,
+            [NotesPath] = $$"""<Window x:Class="Shop.NotesWindow" {{Ns}}><TextBox AcceptsReturn="True" /></Window>""",
+        });
+
+        // The notes window has no keys, so it is not one of the roots to choose, but its text box still takes Ctrl+Z.
+        Assert.DoesNotContain(map.Roots, root => root.Key == NotesPath);
+        var grid = AppKeysFreeKeys.Grid(map, null, null, AppKeysModifiers.Control);
+        Assert.Equal(AppKeysKeyUse.HandledByControl, Key(grid, "Z").Use);
+        Assert.Equal(AppKeysKeyUse.HandledByControl, Key(grid, "C").Use);
+        Assert.Equal(AppKeysKeyUse.Taken, Key(grid, "K").Use);
+    }
+
+    [Fact]
     public void AFreeKeyCopiesAsAKeyBinding()
     {
         Assert.Equal("<KeyBinding Gesture=\"Ctrl+Shift+K\" Command=\"{Binding YourCommand}\" />",

@@ -36,6 +36,7 @@ public static class AppKeysScanner
         var rows = new List<AppKeysBinding>();
         var findings = new List<AppKeysFinding>();
         var roots = new List<AppKeysRoot>();
+        var keyless = new List<AppKeysRoot>();
         var budget = Math.Max(0, mostFiles);
         var unread = 0;
         var large = 0;
@@ -67,6 +68,7 @@ public static class AppKeysScanner
             findings.AddRange(analyzer.Findings);
             var used = analyzer.Rows.Select(row => row.RootKey).ToHashSet(StringComparer.Ordinal);
             roots.AddRange(analyzer.Roots.Where(root => used.Contains(root.Key)));
+            keyless.AddRange(analyzer.Roots.Where(root => !used.Contains(root.Key) && root.Controls.Count > 0));
             if (budget == 0 && truncated) break;
         }
         if (unread > 0) notes.Add($"{unread.ToString(CultureInfo.InvariantCulture)} file(s) could not be read.");
@@ -78,7 +80,10 @@ public static class AppKeysScanner
         var sortedFindings = findings.OrderBy(finding => Rank(finding.Severity)).ThenBy(finding => finding.Path, StringComparer.OrdinalIgnoreCase).ThenBy(finding => finding.Start)
             .Take(MostFindings).ToList();
         var listed = projects.Select(project => new AppKeysProject(project.Name, project.ProjectPath)).ToList();
-        return new(listed, roots.OrderBy(root => root.Name, StringComparer.OrdinalIgnoreCase).ToList(), sortedRows, sortedFindings, notes, truncated);
+        return new(listed, roots.OrderBy(root => root.Name, StringComparer.OrdinalIgnoreCase).ToList(), sortedRows, sortedFindings, notes, truncated)
+        {
+            RootsWithoutKeys = keyless,
+        };
     }
 
     /// <summary>Errors first, then warnings, then the rest.</summary>

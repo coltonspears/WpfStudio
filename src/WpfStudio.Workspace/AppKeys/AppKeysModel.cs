@@ -91,6 +91,12 @@ public sealed record AppKeysMap(IReadOnlyList<AppKeysProject> Projects, IReadOnl
 {
     public static AppKeysMap Empty { get; } = new([], [], [], [], [], false);
 
+    /// <summary>
+    /// Windows and views with no keys of their own but with controls that handle keys, such as a TextBox. They are not listed with
+    /// <see cref="Roots"/>, but their controls still take keys in the free-key grid of the whole project.
+    /// </summary>
+    public IReadOnlyList<AppKeysRoot> RootsWithoutKeys { get; init; } = [];
+
     /// <summary>The rows of one project, by its project file, and of one root, by its key; null for all of them.</summary>
     public IEnumerable<AppKeysBinding> RowsOf(string? project, string? root) =>
         Bindings.Where(row => (project is null || row.Project.Equals(project, StringComparison.OrdinalIgnoreCase)) && (root is null || row.RootKey == root));
