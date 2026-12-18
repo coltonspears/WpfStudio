@@ -94,7 +94,7 @@ internal sealed class ApiWsdlLoader
     private static string Size(long bytes) => bytes >= 1024 * 1024 ? $"{bytes / (1024.0 * 1024):0.#} MB" : bytes >= 1024 ? $"{bytes / 1024.0:0.#} KB" : $"{bytes} bytes";
 
     /// <summary>Takes in an import that was fetched as text.</summary>
-    public void Accept(ApiWsdlPending pending, string text) => Accept(pending, Encoding.UTF8.GetByteCount(text), () => XmlReader.Create(new StringReader(text.TrimStart('\uFEFF').TrimStart()), Safe));
+    public void Accept(ApiWsdlPending pending, string text) => Accept(pending, Encoding.UTF8.GetByteCount(text), () => Reader(Xml(text, out var linesBefore), linesBefore));
 
     /// <summary>Takes in an import read from a file; the reader honours its encoding declaration.</summary>
     public void Accept(ApiWsdlPending pending, byte[] bytes) => Accept(pending, bytes.LongLength, () => XmlReader.Create(new MemoryStream(bytes, writable: false), Safe));
@@ -177,18 +177,17 @@ internal sealed class ApiWsdlLoader
     /// <summary>The WSDL as XML, or a <see cref="FormatException"/> that says what is wrong and on which line.</summary>
     private static XDocument ParseWsdl(string text)
     {
-        // A byte order mark or a blank line before the XML declaration is an error to the reader, though not to anyone reading the file.
-        text = text.TrimStart('\uFEFF').TrimStart();
         XDocument document;
+        var xml = Xml(text, out var linesBefore);
         try
         {
-            using var reader = XmlReader.Create(new StringReader(text), Safe);
+            using var reader = Reader(xml, linesBefore);
             document = XDocument.Load(reader, LoadOptions.SetLineInfo);
         }
-        catch (XmlException exception) when (text.IndexOf("<!DOCTYPE", StringComparison.OrdinalIgnoreCase) is var doctype and >= 0)
+        catch (XmlException exception) when (xml.IndexOf("<!DOCTYPE", StringComparison.OrdinalIgnoreCase) is var doctype and >= 0)
         {
             // The reader refuses a DTD without saying where it is.
-            var line = 1 + text.AsSpan(0, doctype).Count('\n');
+            var line = 1 + linesBefore + xml.AsSpan(0, doctype).Count('\n');
             throw new FormatException($"This file declares a DTD (<!DOCTYPE …> on line {line}), which is never read, for safety. Remove the DOCTYPE and import it again.", exception);
         }
         catch (XmlException exception) { throw new FormatException("This is not well-formed XML, so it cannot be read as a WSDL: " + exception.Message, exception); }
@@ -200,6 +199,26 @@ internal sealed class ApiWsdlLoader
         if (root.Name != Wsdl + "definitions")
             throw new FormatException($"This XML is not a WSDL: its root element, on line {Line(root)}, is <{root.Name.LocalName}>{(root.Name.NamespaceName.Length > 0 ? " in the namespace " + root.Name.NamespaceName : "")}, where a WSDL 1.1 document has <definitions> in the namespace {WsdlNamespace}.");
         return document;
+    }
+
+    /// <summary>
+    /// The XML in <paramref name="text"/>. A byte order mark or a blank line before the XML declaration is an error to the
+    /// reader, though not to anyone reading the file, so they are taken off, and <paramref name="linesBefore"/> says how
+    /// many lines that was.
+    /// </summary>
+    private static string Xml(string text, out int linesBefore)
+    {
+        var xml = text.TrimStart('\uFEFF').TrimStart();
+        linesBefore = text.AsSpan(0, text.Length - xml.Length).Count('\n');
+        return xml;
+    }
+
+    /// <summary>A safe reader that counts the lines taken off before the XML, so the line numbers in errors are the file's.</summary>
+    private static XmlReader Reader(string xml, int linesBefore)
+    {
+        var settings = Safe.Clone();
+        settings.LineNumberOffset = linesBefore;
+        return XmlReader.Create(new StringReader(xml), settings);
     }
 
     internal static int Line(XObject node) => node is IXmlLineInfo info && info.HasLineInfo() ? info.LineNumber : 0;

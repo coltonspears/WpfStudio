@@ -52,12 +52,14 @@ public sealed class ApiWsdlImportRulesTests
         Assert.StartsWith("This is a WSDL 2.0 description, which the API client does not read", error.Message, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void MalformedXmlSaysOnWhichLine()
+    [Theory]
+    [InlineData("", "Line 3")]
+    [InlineData("\uFEFF\n\r\n  \n", "Line 6")]
+    public void MalformedXmlSaysOnWhichLineOfTheFile(string before, string line)
     {
-        var error = Assert.Throws<FormatException>(() => ApiImporter.Import("<definitions xmlns=\"http://schemas.xmlsoap.org/wsdl/\">\n  <types>\n</definitions>", "broken.wsdl"));
+        var error = Assert.Throws<FormatException>(() => ApiImporter.Import(before + "<definitions xmlns=\"http://schemas.xmlsoap.org/wsdl/\">\n  <types>\n</definitions>", "broken.wsdl"));
         Assert.StartsWith("This is not well-formed XML, so it cannot be read as a WSDL:", error.Message, StringComparison.Ordinal);
-        Assert.Contains("Line 3", error.Message, StringComparison.Ordinal);
+        Assert.Contains(line, error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -83,6 +85,7 @@ public sealed class ApiWsdlImportRulesTests
     [Theory]
     [InlineData("<schema xmlns=\"http://www.w3.org/2001/XMLSchema\"/>", "This is an XML schema (XSD), not a WSDL.")]
     [InlineData("<project>\n  <name/>\n</project>", "This XML is not a WSDL: its root element, on line 1, is <project>")]
+    [InlineData("\n\n<project/>", "This XML is not a WSDL: its root element, on line 3, is <project>")]
     public void OtherXmlSaysWhatItIs(string text, string expected) =>
         Assert.StartsWith(expected, Assert.Throws<FormatException>(() => ApiImporter.Import(text, "thing.xml")).Message, StringComparison.Ordinal);
 
