@@ -43,6 +43,10 @@ public sealed class PerfPassRenameCheckTests
     [Theory]
     // The other project cannot use the field, yet names it. That is an error already, and the rename changes how it reads.
     [InlineData("public static int Read(Lib.Store store) => store._count;")]
+    // The same identifier, spelled with a Unicode escape or the verbatim prefix.
+    [InlineData("public static int Read(Lib.Store store) => store.\\u005fcount;")]
+    [InlineData("public static int Read(Lib.Store store) => store.\\U0000005fcount;")]
+    [InlineData("public static int Read(Lib.Store store) => store.@_count;")]
     // Its own member has the new name.
     [InlineData("public static int _total = 1; public static int Read(Lib.Store store) => store.Count;")]
     public async Task APrivateRenameCompilesADependentProjectThatHasEitherName(string use)
@@ -77,12 +81,15 @@ public sealed class PerfPassRenameCheckTests
         Assert.Equal(["Lib"], checkedProjects.Select(id => after.GetProject(id)!.Name));
     }
 
-    [Fact]
-    public async Task ARenameThatChangesAnErrorInADependentProjectIsStillRefused()
+    [Theory]
+    [InlineData("store._count")]
+    [InlineData("store.\\u005fcount")]
+    [InlineData("store.@_count")]
+    public async Task ARenameThatChangesAnErrorInADependentProjectIsStillRefused(string use)
     {
         using var workspace = new AdhocWorkspace();
         var solution = Solution(workspace, "public class Store { private int _count; public int Count => _count; }",
-            "namespace App; public static class Use { public static int Read(Lib.Store store) => store._count; }");
+            "namespace App; public static class Use { public static int Read(Lib.Store store) => " + use + "; }");
         var after = await Renamer.RenameSymbolAsync(solution, await DeclaredAsync(solution, "_count"), new SymbolRenameOptions(), "_total");
 
         // The inaccessible field becomes a missing one: a different error the rename would add.

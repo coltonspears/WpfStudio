@@ -65,14 +65,19 @@ public sealed partial class WorkspaceEngine
         return false;
     }
 
-    /// <summary>Whether a document or additional file of the project has one of the names anywhere in its text.</summary>
+    /// <summary>
+    /// Whether a document or additional file of the project may name one of the names: it has one anywhere in its text, or a
+    /// Unicode escape, with which C# can spell any identifier (<c>\u005fcount</c> is <c>_count</c>). The verbatim prefix needs
+    /// nothing more: <c>@_count</c> has <c>_count</c> in it.
+    /// </summary>
     private static async Task<bool> MentionsAnyAsync(Project project, IReadOnlyCollection<string> names, CancellationToken token)
     {
         foreach (var document in project.Documents.Concat(project.AdditionalDocuments))
         {
             token.ThrowIfCancellationRequested();
             string text = (await document.GetTextAsync(token).ConfigureAwait(false)).ToString();
-            if (names.Any(name => text.Contains(name, StringComparison.Ordinal))) return true;
+            if (names.Any(name => text.Contains(name, StringComparison.Ordinal))
+                || text.Contains("\\u", StringComparison.Ordinal) || text.Contains("\\U", StringComparison.Ordinal)) return true;
         }
         return false;
     }
