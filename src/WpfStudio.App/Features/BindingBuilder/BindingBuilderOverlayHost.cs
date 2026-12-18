@@ -13,7 +13,9 @@ public static class BindingBuilderOverlayHost
 {
     public static void Show(BindingBuilderViewModel form)
     {
-        if (Application.Current?.Windows.OfType<MainWindow>().FirstOrDefault() is not { } window) return;
+        // Only the application's own thread may read its windows; the shell opens the form there, a test or a worker may not.
+        if (Application.Current is not { } app || !app.CheckAccess()) return;
+        if (app.Windows.OfType<MainWindow>().FirstOrDefault() is not { } window) return;
         var root = window.Root;
         if (root.Children.OfType<ContentControl>().Any(child => child.Content is BindingBuilderView)) return;
         var host = new ContentControl { Focusable = false, IsTabStop = false, DataContext = form, Content = new BindingBuilderView() };
