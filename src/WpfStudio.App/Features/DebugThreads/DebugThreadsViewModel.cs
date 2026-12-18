@@ -14,6 +14,8 @@ public interface IDebugThreadsHost
     void ShowStatus(string status);
     /// <summary>The overlay opened or closed.</summary>
     void DebugThreadsOpenChanged();
+    /// <summary>Opens the file at the line as the debugger shows a frame of the stopped program.</summary>
+    Task ShowSourceAsync(string path, int line);
 }
 
 public enum DebugThreadsPhase { Reading, Ready, Running, Ended, Failed }
@@ -64,7 +66,7 @@ public sealed partial class DebugThreadsViewModel : ObservableObject
     };
     partial void OnProgressTextChanged(string value) => OnPropertyChanged(nameof(Message));
 
-    /// <summary>The sentence about a deadlock or a blocked UI thread; empty when nothing stands out.</summary>
+    /// <summary>The sentence about a possible deadlock or a blocked UI thread; empty when nothing stands out.</summary>
     [ObservableProperty] public partial string Summary { get; private set; } = "";
     [ObservableProperty] public partial string CountText { get; private set; } = "";
     /// <summary>0 for Threads, 1 for Stacks.</summary>
@@ -204,7 +206,8 @@ public sealed partial class DebugThreadsViewModel : ObservableObject
     private async Task SelectAsync(int threadId, int frameIndex, DebugThreadsFrame? frame)
     {
         if (!HasLists) return;
-        try { await source.SelectFrameAsync(threadId, frameIndex, CancellationToken.None); }
+        bool shown;
+        try { shown = await source.SelectFrameAsync(threadId, frameIndex, CancellationToken.None); }
         // The program ran on, the thread ended, or the debugger did not answer: the view stays as it is and says why.
         catch (Exception ex) { host.ShowStatus(ex.Message); return; }
         if (snapshot is { } current && current.CurrentThreadId != threadId)
@@ -216,7 +219,13 @@ public sealed partial class DebugThreadsViewModel : ObservableObject
         var title = infos.FirstOrDefault(info => info.Id == threadId)?.Thread.Title ?? $"Thread {threadId}";
         if (frame is { HasSource: true })
         {
-            // The editor behind the view shows the frame now.
+            // The editor behind the view shows the frame now. The debugger opens it only when its selection changes; for the frame it
+            // already had selected, another document may be in front since, so the frame is opened here.
+            if (!shown)
+            {
+                try { await host.ShowSourceAsync(frame.Path!, frame.Line); }
+                catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or InvalidOperationException) { host.ShowStatus(ex.Message); return; }
+            }
             host.ShowStatus($"{title} · {frame.ShortName} · {frame.Location}");
             Close();
         }

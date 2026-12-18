@@ -2,8 +2,9 @@ namespace WpfStudio.Core.Debugging.DebugThreads;
 
 /// <summary>
 /// One or two sentences for the top of the threads view, written only when the pattern is clear: a blocked UI thread, a
-/// deadlock between the UI thread and threads waiting for it, several threads waiting for locks. It claims a deadlock only
-/// when both sides are seen, and never says who holds a lock: the debugger does not tell.
+/// possible deadlock between the UI thread and threads waiting for it, several threads waiting for locks. It names a possible
+/// deadlock only when both sides are seen, and never a proven one: the debugger does not show what the UI thread's wait
+/// depends on (the task or lock may finish without the waiting threads), nor who holds a lock.
 /// </summary>
 public static class DebugThreadsSummary
 {
@@ -25,7 +26,7 @@ public static class DebugThreadsSummary
             };
             var synchronousWait = ui.Hint.Activity is DebugThreadsActivity.WaitingForTask or DebugThreadsActivity.WaitingForLock or DebugThreadsActivity.WaitingForSignal or DebugThreadsActivity.WaitingForThread;
             sentences.Add(synchronousWait && others > 0
-                ? $"The UI thread is blocked {how}{where} while {Threads(others)} {(others == 1 ? "waits" : "wait")} for the UI thread: this is a deadlock."
+                ? $"The UI thread is blocked {how}{where} while {Threads(others)} {(others == 1 ? "waits" : "wait")} for the UI thread: a possible deadlock, not proven, as the debugger does not show what the UI thread waits on."
                 : $"The UI thread is blocked {how}{where}.");
         }
         var locked = threads.Count(thread => thread.Hint.Activity == DebugThreadsActivity.WaitingForLock);

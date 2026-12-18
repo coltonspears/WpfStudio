@@ -3,24 +3,24 @@ using static WpfStudio.Core.Tests.DebugThreads.DebugThreadsStacks;
 
 namespace WpfStudio.Core.Tests.DebugThreads;
 
-/// <summary>The sentence at the top of the threads view: there when the pattern is clear, absent otherwise, and never a deadlock from one side alone.</summary>
+/// <summary>The sentence at the top of the threads view: there when the pattern is clear, absent otherwise, and never a possible deadlock from one side alone, nor a proven one.</summary>
 public sealed class DebugThreadsSummaryTests
 {
     private static string Summary(params DebugThreadsThread[] threads) => DebugThreadsSummary.Describe(DebugThreadsGrouping.Analyze(new DebugThreadsSnapshot(1, threads, threads.Length), null));
 
     [Fact]
-    public void TheUiThreadWaitingForATaskWhileThreadsWaitForItIsADeadlock() =>
-        Assert.Equal("The UI thread is blocked waiting for a task (in `OrdersViewModel.Load`) while 2 threads wait for the UI thread: this is a deadlock.",
+    public void TheUiThreadWaitingForATaskWhileThreadsWaitForItIsAPossibleDeadlock() =>
+        Assert.Equal("The UI thread is blocked waiting for a task (in `OrdersViewModel.Load`) while 2 threads wait for the UI thread: a possible deadlock, not proven, as the debugger does not show what the UI thread waits on.",
             Summary(UiBlockedOnTask(), WaitsForUi(7), WaitsForUi(8), IdlePoolThread(9)));
 
     [Fact]
-    public void OneThreadWaitingForTheBlockedUiThreadIsADeadlockInTheSingular() =>
-        Assert.Equal("The UI thread is blocked waiting for a task (in `OrdersViewModel.Load`) while 1 thread waits for the UI thread: this is a deadlock.",
+    public void OneThreadWaitingForTheBlockedUiThreadIsAPossibleDeadlockInTheSingular() =>
+        Assert.Equal("The UI thread is blocked waiting for a task (in `OrdersViewModel.Load`) while 1 thread waits for the UI thread: a possible deadlock, not proven, as the debugger does not show what the UI thread waits on.",
             Summary(WaitsForUi(7), UiBlockedOnTask()));
 
     [Fact]
-    public void TheUiThreadBlockedOnALockWhileAThreadWaitsForItIsADeadlock() =>
-        Assert.StartsWith("The UI thread is blocked waiting for a lock (in `MainWindow.Refresh`) while 1 thread waits for the UI thread: this is a deadlock.",
+    public void TheUiThreadBlockedOnALockWhileAThreadWaitsForItIsAPossibleDeadlock() =>
+        Assert.StartsWith("The UI thread is blocked waiting for a lock (in `MainWindow.Refresh`) while 1 thread waits for the UI thread: a possible deadlock, not proven, as the debugger does not show what the UI thread waits on.",
             Summary(T(1, "Main Thread", Stack([F("System.Threading.Monitor.Enter(object obj)"), Src("Shop.MainWindow.Refresh()", "MainWindow.xaml.cs", 60)], ClickRouting, MessageLoop)), WaitsForUi(7)));
 
     [Fact]
@@ -55,7 +55,7 @@ public sealed class DebugThreadsSummaryTests
     {
         // The loop is deeper than the frames read, so only the name says it is the main thread.
         var deep = new DebugThreadsThread(1, "Main Thread", [.. TaskResultWait, Src("Shop.OrdersViewModel.Load()", "OrdersViewModel.cs", 42)], IsTruncated: true);
-        Assert.Contains("this is a deadlock", Summary(deep, WaitsForUi(7)), StringComparison.Ordinal);
+        Assert.Contains("a possible deadlock, not proven", Summary(deep, WaitsForUi(7)), StringComparison.Ordinal);
         Assert.Equal("", Summary(deep));
     }
 
@@ -67,8 +67,8 @@ public sealed class DebugThreadsSummaryTests
     }
 
     [Fact]
-    public void ADeadlockAndLocksAreBothSaid() =>
-        Assert.Equal("The UI thread is blocked waiting for a task (in `OrdersViewModel.Load`) while 1 thread waits for the UI thread: this is a deadlock. 2 threads wait for a lock.",
+    public void APossibleDeadlockAndLocksAreBothSaid() =>
+        Assert.Equal("The UI thread is blocked waiting for a task (in `OrdersViewModel.Load`) while 1 thread waits for the UI thread: a possible deadlock, not proven, as the debugger does not show what the UI thread waits on. 2 threads wait for a lock.",
             Summary(UiBlockedOnTask(), WaitsForUi(7), InLock(3), InLock(4)));
 
     [Fact]

@@ -59,11 +59,11 @@ public sealed class DebugThreadsViewModelTests
     }
 
     [Fact]
-    public async Task TheSummaryNamesADeadlockAndIsEmptyWithoutOne()
+    public async Task TheSummaryNamesAPossibleDeadlockAndIsEmptyWithoutOne()
     {
         var (model, source, _, _) = Create(Deadlock());
         await model.OpenAsync();
-        Assert.Equal("The UI thread is blocked waiting for a task (in `OrdersViewModel.Load`) while 2 threads wait for the UI thread: this is a deadlock.", model.Summary);
+        Assert.Equal("The UI thread is blocked waiting for a task (in `OrdersViewModel.Load`) while 2 threads wait for the UI thread: a possible deadlock, not proven, as the debugger does not show what the UI thread waits on.", model.Summary);
 
         source.Snapshot = new(1, [Ui(1, idle: true), WaitsForUi(7)], 2);
         await model.RefreshCommand.ExecuteAsync(null);
@@ -110,6 +110,28 @@ public sealed class DebugThreadsViewModelTests
         Assert.Contains(model.Nodes, node => node.IsCurrentPath && node.Title == "3 threads");
         Assert.False(model.IsOpen); // The editor behind shows the frame.
         Assert.Equal(".NET TP Worker · OrdersService.Report · OrdersService.cs:77", host.Statuses[^1]);
+        Assert.Equal([(Root + @"\OrdersService.cs", 77)], host.Shown); // Once: the debugger shows it as its selection changes.
+    }
+
+    [Fact]
+    public async Task GoingToTheFrameTheDebuggerAlreadySelectedShowsItsSourceAgain()
+    {
+        var (model, _, host, _) = Create(Deadlock());
+        await model.OpenAsync();
+        await model.GoToFrameCommand.ExecuteAsync(model.SelectedRow!.Frames[4]);
+        Assert.Equal([(Root + @"\OrdersViewModel.cs", 42)], host.Shown);
+
+        // Another document was opened since; the same frame is chosen again, and the debugger's selection does not change.
+        await model.OpenAsync();
+        await model.GoToFrameCommand.ExecuteAsync(model.SelectedRow!.Frames[4]);
+        Assert.Equal([(Root + @"\OrdersViewModel.cs", 42), (Root + @"\OrdersViewModel.cs", 42)], host.Shown);
+        Assert.False(model.IsOpen);
+
+        // Enter on the current thread goes to its top frame with source, which is the one selected.
+        await model.OpenAsync();
+        await model.SwitchToThreadCommand.ExecuteAsync(model.Rows.Single(row => row.Id == 1));
+        Assert.Equal(3, host.Shown.Count);
+        Assert.Equal((Root + @"\OrdersViewModel.cs", 42), host.Shown[^1]);
     }
 
     [Fact]
@@ -243,6 +265,7 @@ public sealed class DebugThreadsViewModelTests
         model.CopyAllStacksCommand.Execute(null);
         var text = Assert.Single(desktop.Copied).ReplaceLineEndings("\n");
         Assert.StartsWith("4 threads\nThe UI thread is blocked waiting for a task", text, StringComparison.Ordinal);
+        Assert.Contains("for the UI thread: a possible deadlock, not proven, as the debugger does not show what the UI thread waits on.\n", text, StringComparison.Ordinal);
         Assert.Contains("\nThread 1 \"Main Thread\" · UI thread · waiting for a task: synchronous wait on asynchronous code (Task.get_Result) · current\n", text, StringComparison.Ordinal);
         Assert.Equal("Copied the stacks of 4 threads", host.Statuses[^1]);
 
@@ -255,8 +278,8 @@ public sealed class DebugThreadsViewModelTests
 
     private static (DebugThreadsViewModel Model, FakeSource Source, FakeHost Host, FakeDesktop Desktop) Create(DebugThreadsSnapshot snapshot)
     {
-        var source = new FakeSource { Snapshot = snapshot };
         var host = new FakeHost();
+        var source = new FakeSource { Snapshot = snapshot, Host = host };
         var desktop = new FakeDesktop();
         return (new DebugThreadsViewModel(host, source, desktop), source, host, desktop);
     }
@@ -305,6 +328,13 @@ public sealed class DebugThreadsViewModelTests
         public string? SolutionDirectory => Root;
         public void ShowStatus(string status) => Statuses.Add(status);
         public void DebugThreadsOpenChanged() => OpenChanges++;
+        /// <summary>Where the editor was sent, by the debugger (see <see cref="FakeSource"/>) or by the view.</summary>
+        public List<(string Path, int Line)> Shown { get; } = [];
+        public Task ShowSourceAsync(string path, int line)
+        {
+            Shown.Add((path, line));
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class FakeSource : IDebugThreadsSource
@@ -337,10 +367,26 @@ public sealed class DebugThreadsViewModelTests
             return Snapshot;
         }
 
-        public Task SelectFrameAsync(int threadId, int frameIndex, CancellationToken cancellationToken)
+        public required FakeHost Host { get; init; }
+        /// <summary>The debugger's selection: at a stop, the first frame of the current thread.</summary>
+        private (int ThreadId, int FrameIndex)? selection;
+
+        /// <summary>As the debugger does, shows a frame's source only when its selection changes to that frame.</summary>
+        public Task<bool> SelectFrameAsync(int threadId, int frameIndex, CancellationToken cancellationToken)
         {
             Selected.Add((threadId, frameIndex));
-            return Task.CompletedTask;
+            var current = selection ?? (Snapshot.CurrentThreadId, 0);
+            var changed = false;
+            if (current.ThreadId != threadId) { current = (threadId, 0); Show(current); changed = true; }
+            if (frameIndex >= 0 && current.FrameIndex != frameIndex) { current = (threadId, frameIndex); Show(current); changed = true; }
+            selection = current;
+            return Task.FromResult(changed);
+        }
+
+        private void Show((int ThreadId, int FrameIndex) at)
+        {
+            var frames = Snapshot.Threads.First(thread => thread.Id == at.ThreadId).Frames;
+            if (at.FrameIndex < frames.Count && frames[at.FrameIndex] is { HasSource: true } frame) _ = Host.ShowSourceAsync(frame.Path!, frame.Line);
         }
     }
 }

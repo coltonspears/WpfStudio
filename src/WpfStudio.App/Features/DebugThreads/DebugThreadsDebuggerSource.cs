@@ -52,9 +52,10 @@ public sealed class DebugThreadsDebuggerSource : IDebugThreadsSource
 
     /// <summary>
     /// Selects the thread the way the Debugger pane's thread list does, waits for the pane to read its stack, then selects the
-    /// frame, which opens its source. The pane reads the stack a moment after the selection, so this waits for it.
+    /// frame, which opens its source. The pane reads the stack a moment after the selection, so this waits for it. A frame
+    /// already selected is left as it is, and nothing opens: false says so.
     /// </summary>
-    public async Task SelectFrameAsync(int threadId, int frameIndex, CancellationToken cancellationToken)
+    public async Task<bool> SelectFrameAsync(int threadId, int frameIndex, CancellationToken cancellationToken)
     {
         if (!debugger.IsStopped) throw new InvalidOperationException("The program is running. Pause it to choose a thread.");
         var thread = debugger.Threads.FirstOrDefault(candidate => candidate.Id == threadId) ?? throw new InvalidOperationException($"Thread {threadId} is no longer listed by the debugger. Read the threads again.");
@@ -63,14 +64,19 @@ public sealed class DebugThreadsDebuggerSource : IDebugThreadsSource
             // The pane selects the stack's first frame once it has read it; until then nothing is selected.
             debugger.SelectedFrame = null;
             debugger.SelectedThread = thread;
-            if (frameIndex < 0) return;
+            if (frameIndex < 0) return true;
             for (var clock = Stopwatch.StartNew(); debugger.SelectedFrame is null; await Task.Delay(30, cancellationToken))
             {
                 if (!debugger.IsStopped) throw new InvalidOperationException("The program ran on before the thread could be shown.");
                 if (clock.Elapsed > TimeSpan.FromSeconds(5)) throw new InvalidOperationException($"The debugger did not show the stack of thread {threadId} in time. Try again.");
             }
+            // The pane's first frame was selected, and shown, by the switch.
+            if (frameIndex < debugger.Frames.Count && !Equals(debugger.SelectedFrame, debugger.Frames[frameIndex])) debugger.SelectedFrame = debugger.Frames[frameIndex];
+            return true;
         }
-        if (frameIndex >= 0 && frameIndex < debugger.Frames.Count && !Equals(debugger.SelectedFrame, debugger.Frames[frameIndex])) debugger.SelectedFrame = debugger.Frames[frameIndex];
+        if (frameIndex < 0 || frameIndex >= debugger.Frames.Count || Equals(debugger.SelectedFrame, debugger.Frames[frameIndex])) return false;
+        debugger.SelectedFrame = debugger.Frames[frameIndex];
+        return true;
     }
 
     /// <summary>Reports at once, on the reading thread, which is the UI thread; <see cref="Progress{T}"/> would post and could show a count after the read finished.</summary>

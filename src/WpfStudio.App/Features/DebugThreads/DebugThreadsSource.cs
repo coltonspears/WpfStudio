@@ -12,6 +12,10 @@ public interface IDebugThreadsSource
     /// <summary>Every thread and its stack, one thread after another; <paramref name="progress"/> gets the thread being read and the count.</summary>
     /// <exception cref="InvalidOperationException">The program is not stopped, or ran on while it was read.</exception>
     Task<DebugThreadsSnapshot> ReadAsync(int maxThreads, int maxFrames, Action<int, int> progress, CancellationToken cancellationToken);
-    /// <summary>Makes the thread the debugger's current one and selects its frame at <paramref name="frameIndex"/> (from the top), which shows its source. -1 selects only the thread.</summary>
-    Task SelectFrameAsync(int threadId, int frameIndex, CancellationToken cancellationToken);
+    /// <summary>
+    /// Makes the thread the debugger's current one and selects its frame at <paramref name="frameIndex"/> (from the top). -1
+    /// selects only the thread. True when the debugger's selection changed, which shows the frame's source; false when the
+    /// frame was already selected, so nothing was shown.
+    /// </summary>
+    Task<bool> SelectFrameAsync(int threadId, int frameIndex, CancellationToken cancellationToken);
 }
