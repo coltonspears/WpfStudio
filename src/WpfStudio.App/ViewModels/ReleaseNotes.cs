@@ -462,6 +462,11 @@ public static class ReleaseNoteCatalog
             "Solution Explorer nests code-behind under its XAML, Designer files under .resx, and partial files such as ShellViewModel.Tools.cs under their main file. Turn this off from the Solution Explorer toolbar.",
             "Help > About shows the version, runtime and data folder, with a button that copies them for bug reports.",
         ]),
+        new("Unreleased", "Clipboard history and Paste as",
+        [
+            "Edit > Paste from history… (Ctrl+Shift+V) lists the last 30 copies and cuts made in the editors, with a preview; type to filter, and Enter or a number key pastes one as a single undo step. The history is kept in memory only and is gone when WpfStudio closes.",
+            "Edit > Paste as turns the clipboard's text into a C# string literal, verbatim string or raw string, C# classes for a JSON sample, XML-escaped text, comments, or a solution file's path as a relative C# string or a XAML pack URI.",
+        ]),
         new("Unreleased", "Format on save, code cleanup and .editorconfig",
         [
             "Saving can format the whole file or only the lines you changed, for C# and XAML, and never waits more than 2 seconds.",
