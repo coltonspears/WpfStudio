@@ -303,6 +303,7 @@
           <MenuItem Header="Refresh WPF index" c:Ui.Icon="Refresh" Command="{Binding RefreshWpfCommand}" />
           <MenuItem Header="Extract to UserControl…" c:Ui.Icon="Layers" Command="{Binding ExtractUserControlCommand}" ToolTip="Move the element at the caret into a new UserControl" />
           <MenuItem Header="Find unused XAML…" c:Ui.Icon="Search" Command="{Binding FindUnusedXamlCommand}" />
+          <MenuItem Header="Preview variants…" c:Ui.Icon="Grid" Command="{Binding OpenPreviewVariantsCommand}" ToolTip="See the active view in several cultures, themes, sizes and scales side by side" xmlns:pv="clr-namespace:WpfStudio.App.Features.PreviewVariants" pv:PreviewVariantsOverlayHost.Model="{Binding PreviewVariants}" />
           <MenuItem Header="Compare all view snapshots…" c:Ui.Icon="Diff" Command="{Binding CompareAllViewSnapshotsCommand}" />
         </MenuItem>
         <MenuItem Header="_Build">

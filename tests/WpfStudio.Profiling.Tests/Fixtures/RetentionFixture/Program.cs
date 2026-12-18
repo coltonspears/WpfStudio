@@ -38,10 +38,19 @@ internal static class Program
     {
         if (args.Length == 3 && args[0] == "--dump")
         {
-            using var process = Process.GetProcessById(int.Parse(args[1]));
-            using var file = File.Create(args[2]);
-            if (!MiniDumpWriteDump(process.Handle, process.Id, file.SafeFileHandle, 0x2 | 0x4 | 0x800 | 0x1000, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero))
-                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            // A failure is told on standard error and ends the process at once: left unhandled, it would wait on Windows Error Reporting.
+            try
+            {
+                using var process = Process.GetProcessById(int.Parse(args[1]));
+                using var file = File.Create(args[2]);
+                if (!MiniDumpWriteDump(process.Handle, process.Id, file.SafeFileHandle, 0x2 | 0x4 | 0x800 | 0x1000, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero))
+                    throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine(ex.GetType().Name + ": " + ex.Message);
+                Environment.Exit(1);
+            }
             return;
         }
         Cache.Grow(); Collect(); Console.WriteLine("READY");

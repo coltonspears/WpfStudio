@@ -121,6 +121,7 @@ internal sealed partial class PreviewDocument
         }
 
         result.ApplyDesignTimeValues(root, request, projectAssembly, sourceNamespace, sourcePrefix);
+        PreviewVariantScope.MarkLanguage(root, request.Variant, ResolveType(root.Name, projectAssembly));
 
         // Windows retain their real type and use the engine's hidden Window
         // surface, preserving Window ancestor bindings and attached behaviors.
@@ -151,7 +152,7 @@ internal sealed partial class PreviewDocument
     }
 
     /// <summary>Names the project assembly in every <c>clr-namespace</c> mapping that leaves it out, as the XAML compiler does for a project's own markup. Loose XAML has no assembly of its own to default to.</summary>
-    private static void QualifyProjectNamespaces(XElement root, Assembly projectAssembly)
+    internal static void QualifyProjectNamespaces(XElement root, Assembly projectAssembly)
     {
         // An XML name stores its expanded namespace URI independently of the xmlns
         // attribute. Update both together; changing only the declaration leaves custom

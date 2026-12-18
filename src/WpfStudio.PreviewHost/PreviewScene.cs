@@ -16,6 +16,10 @@ internal sealed class PreviewScene
     public long Version { get; set; }
     public int Width { get; set; } = 960;
     public int Height { get; set; } = 640;
+    /// <summary>Device pixels per device-independent pixel in the captured picture: 1 unless a variant renders at another scale (WPF › Preview variants…).</summary>
+    public double Scale { get; set; } = 1;
+    public int PixelWidth => (int)Math.Ceiling(Width * Scale);
+    public int PixelHeight => (int)Math.Ceiling(Height * Scale);
     public FrameworkElement? Root { get; set; }
     public PreviewDocument? Document { get; set; }
     public PreviewScenarioActivation? ScenarioActivation { get; set; }
@@ -77,7 +81,7 @@ internal sealed class PreviewScene
 
     public byte[] CapturePng()
     {
-        var bitmap = new RenderTargetBitmap(Width, Height, 96, 96, PixelFormats.Pbgra32);
+        var bitmap = new RenderTargetBitmap(PixelWidth, PixelHeight, 96 * Scale, 96 * Scale, PixelFormats.Pbgra32);
         bitmap.Render(Viewport);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
