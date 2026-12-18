@@ -199,6 +199,7 @@ public static class StudioServices
         services.AddSingleton<IMcpToolProvider>(sp => new CoverageToolProvider(sp.GetRequiredService<WorkspaceToolsMcpHost>(), sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new SearchToolProvider(sp.GetRequiredService<WorkspaceToolsMcpHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new TaskRunnerToolProvider(sp.GetRequiredService<WorkspaceToolsMcpHost>()));
+        services.AddSingleton<IMcpToolProvider>(sp => new AppLogToolProvider(new AppLogMcpHost(sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<StudioMcpHost>())));
         services.AddSingleton<IMcpToolProvider>(sp => new PackageToolProvider(sp.GetRequiredService<WorkspaceToolsMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new GitToolProvider(sp.GetRequiredService<WorkspaceToolsMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new ApiClientToolProvider(sp.GetRequiredService<WorkspaceToolsMcpHost>()));

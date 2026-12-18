@@ -40,6 +40,8 @@ internal interface IBuildAndLaunchHost
     Task GuardAsync(Func<Task> action);
     void RequestTool(string name);
     void AppendOutput(string line);
+    /// <summary>A project's app is about to start (Run, Debug, Hot Reload, live inspection): App logs… filters This run from here.</summary>
+    void AppRunStarting(string projectPath);
     void RefreshEditorDiagnostics();
     Task RefreshProjectModelAfterBuildAsync();
     /// <summary>A build or rebuild succeeded and has let go of the workspace.</summary>
@@ -135,6 +137,7 @@ internal sealed partial class BuildAndLaunchCoordinator(
             if (scope.Length > 0) host.AppendOutput(label + scope);
             using var progress = CreateBuildProgress();
             BuildResult result;
+            if (operation == BuildOperation.Run) host.AppRunStarting(path);
             try { result = await host.Build.RunAsync(request, progress, lease.Token); }
             catch (FileNotFoundException exception) when (request.NoBuild)
             {
@@ -236,6 +239,7 @@ internal sealed partial class BuildAndLaunchCoordinator(
                 host.Status = ProjectBuilds.NoBuildToRun(project.ProjectPath, configuration, program);
                 return;
             }
+            host.AppRunStarting(project.ProjectPath);
             await host.Debugger.LaunchAsync(new DebugLaunchConfiguration(launch.Program, launch.WorkingDirectory, launch.Arguments, launch.Environment), lease.Token);
             host.Status = "Debugging " + project.Name + host.BuildBeforeRun switch
             {
@@ -306,6 +310,7 @@ internal sealed partial class BuildAndLaunchCoordinator(
             session = new InspectionSession();
             var environment = InspectionLaunch.CreateEnvironment(launch.Environment, session, hook);
             host.RequestTool(Workbenches.LiveInspection);
+            host.AppRunStarting(project.ProjectPath);
             var connection = host.LiveInspection.AttachAsync(attached = session, debug, operation.Token);
             // AttachAsync owns disposal from here: it disposes a session it does not adopt, and
             // Disconnect one it did. The launch environment applies to the target only, never the build or adapter.
