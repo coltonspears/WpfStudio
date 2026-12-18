@@ -30,6 +30,7 @@ public sealed partial class TestsViewModel
     {
         bool ran = false;
         IReadOnlyList<TestTarget> plan = [];
+        await EnsureRunSetupAsync();
         await _host.RunTestsAsync(async token =>
         {
             await ReadTestsAsync(token);
@@ -44,7 +45,7 @@ public sealed partial class TestsViewModel
             _messenger.Send(new ShowToolMessage(Workbenches.Tests));
             return plan.Count > 1 && plan.Count == _all.Count && _host.WorkspacePath is { } path && !path.EndsWith("proj", StringComparison.OrdinalIgnoreCase)
                 ? [path] : plan.Select(target => target.Path).ToArray();
-        }, (configuration, token) => { ran = true; return RunPlanAsync(plan, configuration, debug: false, token); }, cancel);
+        }, (configuration, token) => { ran = true; return RunPlanAsync(plan, configuration, debug: false, token); }, cancel, RunSetup.Applied.Configuration);
         var tests = plan.SelectMany(target => target.Tests).Distinct().Select(ForAgent).ToArray();
         // A run of the whole solution without a known list has its results recorded as they came.
         if (ran && tests.Length == 0) tests = [.. _all.SelectMany(project => project.Methods()).Where(test => test.Results.Count > 0).Select(ForAgent)];

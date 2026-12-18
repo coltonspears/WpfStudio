@@ -44,6 +44,12 @@
     <!-- Toolbar -->
     <DockPanel Margin="10,3,8,3">
       <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Refresh" Command="{Binding Tests.RefreshCommand}" Width="26" Height="26" ToolTip="Look for tests again" AutomationProperties.Name="Look for tests again" />
+      <!-- The dot says that a run setup is active; the tooltip says what it changes. -->
+      <Grid DockPanel.Dock="Right" Margin="0,0,4,0">
+        <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Settings" Content="Run setup" IsChecked="{Binding Tests.IsRunSetupOpen}" ToolTip="{Binding Tests.RunSetupSummary}" AutomationProperties.Name="Run setup" />
+        <Ellipse Width="6" Height="6" Fill="{DynamicResource AccentBrush}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,2,0" IsHitTestVisible="False"
+                 Visibility="{Binding Tests.HasRunSetup, Converter={StaticResource BooleanToVisibility}}" />
+      </Grid>
       <ToggleButton DockPanel.Dock="Right" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Clock" Content="Slow" IsChecked="{Binding Tests.SlowOnly}" ToolTip="List the tests that took longer than a second when they last ran" AutomationProperties.Name="List slow tests" />
       <ToggleButton DockPanel.Dock="Right" Style="{StaticResource ToolbarToggle}" Content="Not run" IsChecked="{Binding Tests.NotRunOnly}" ToolTip="List the tests that have not run yet" AutomationProperties.Name="List tests that have not run" />
       <ToggleButton DockPanel.Dock="Right" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Error" Content="Failed" IsChecked="{Binding Tests.FailedOnly}" ToolTip="List only the tests that failed. Failed, Not run and Slow add to each other" AutomationProperties.Name="List only failed tests" />
@@ -90,6 +96,10 @@
           <ContextMenu>
             <MenuItem Header="Run" c:Ui.Icon="Play" Command="{Binding Tests.RunCommand}" CommandParameter="{Binding Tests.Selected}" />
             <MenuItem Header="Debug" c:Ui.Icon="Bug" Command="{Binding Tests.DebugCommand}" CommandParameter="{Binding Tests.Selected}" />
+            <MenuItem Header="Run this case" c:Ui.Icon="Play" Command="{Binding Tests.RunCaseCommand}" CommandParameter="{Binding Tests.Selected}" ToolTip="Run only this case of the test, by its name"
+                      Visibility="{Binding Tests.IsCaseSelected, Converter={StaticResource BooleanToVisibility}}" />
+            <MenuItem Header="Debug this case" c:Ui.Icon="Bug" Command="{Binding Tests.DebugCaseCommand}" CommandParameter="{Binding Tests.Selected}" ToolTip="Debug only this case of the test, by its name"
+                      Visibility="{Binding Tests.IsCaseSelected, Converter={StaticResource BooleanToVisibility}}" />
             <MenuItem Header="Go to test" c:Ui.Icon="Target" Command="{Binding Tests.OpenCommand}" CommandParameter="{Binding Tests.Selected}" />
             <MenuItem Header="Ask the agent about this failure" c:Ui.Icon="Chat" Command="{Binding AskAgentAboutTestCommand}" CommandParameter="{Binding Tests.Details}"
                       ToolTip="Type the test, its message and the top of its stack trace into the coding agent's prompt; you press Enter" />
@@ -112,6 +122,7 @@
               <TextBlock x:Name="Label" Text="{Binding Name}" VerticalAlignment="Center" />
               <TextBlock Text="{Binding Context}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" Margin="7,0,0,0" VerticalAlignment="Center" Visibility="{Binding Context, Converter={StaticResource Presence}}" />
               <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" Margin="7,0,0,0" VerticalAlignment="Center" Visibility="{Binding Detail, Converter={StaticResource Presence}}" />
+              <TextBlock Text="{Binding PlatformNote}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" Margin="7,0,0,0" VerticalAlignment="Center" Visibility="{Binding PlatformNote, Converter={StaticResource Presence}}" />
               <TextBlock Text="{Binding TraitText}" Foreground="{DynamicResource AccentBrush}" FontSize="11" Margin="7,0,0,0" VerticalAlignment="Center" Visibility="{Binding TraitText, Converter={StaticResource Presence}}" />
               <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="10,0,0,0" VerticalAlignment="Center" />
             </StackPanel>
@@ -159,5 +170,10 @@
 
     <!-- Code coverage, over the tests when it is open. -->
     <testing:CoveragePane Grid.Row="2" DataContext="{Binding Coverage}" />
+
+    <!-- The run setup, over the tests while it is open. Its form is built when it is first opened. -->
+    <ContentControl Grid.Row="2" Content="{Binding Tests.RunSetup}" Focusable="False" Visibility="{Binding Tests.IsRunSetupOpen, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}">
+      <ContentControl.ContentTemplate><DataTemplate><testing:TestRunSetupView /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
   </Grid>
 </UserControl>

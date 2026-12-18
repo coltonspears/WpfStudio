@@ -13,7 +13,8 @@ public sealed record StudioTestResult(string Case, StudioTestOutcome Outcome, Ti
 /// <summary>A test method and what it did when it last ran.</summary>
 /// <param name="ClassName">The full name of its class.</param>
 /// <param name="Path">Where it is declared, when the language service found it.</param>
-public sealed record StudioTest(string ProjectPath, string ClassName, string Method, string? Path, int? Line, StudioTestOutcome Outcome, IReadOnlyList<StudioTestResult> Results);
+/// <param name="Traits">Its traits as the Tests pane shows them ("Category: Slow"): xUnit Trait, NUnit Category and Property, MSTest TestCategory, TestProperty and Priority.</param>
+public sealed record StudioTest(string ProjectPath, string ClassName, string Method, string? Path, int? Line, StudioTestOutcome Outcome, IReadOnlyList<StudioTestResult> Results, IReadOnlyList<string>? Traits = null);
 
 /// <param name="Status">What the Tests pane says: the counts, or why there are no tests.</param>
 public sealed record StudioTestCatalog(IReadOnlyList<StudioTest> Tests, bool Running, string Status);
@@ -42,7 +43,8 @@ public interface ITestsHost
 /// <param name="Project">The test project's name.</param>
 /// <param name="Path">Full path of the file the test is declared in.</param>
 /// <param name="Line">1-based.</param>
-public sealed record TestRow(string Project, string ClassName, string Method, StudioTestOutcome Outcome, string? Path = null, int? Line = null);
+/// <param name="Traits">Its traits, as "Name: Value".</param>
+public sealed record TestRow(string Project, string ClassName, string Method, StudioTestOutcome Outcome, string? Path = null, int? Line = null, IReadOnlyList<string>? Traits = null);
 
 /// <param name="Total">Tests matching the filters, of which <paramref name="Tests"/> is one page.</param>
 public sealed record TestList(int Total, int Passed, int Failed, int Skipped, int NotRun, bool Running, IReadOnlyList<TestRow> Tests, int? NextOffset = null, string? Note = null);
@@ -83,7 +85,7 @@ public sealed class TestsToolProvider(ITestsHost host) : IMcpToolProvider
 internal sealed class TestsTools(ITestsHost host, StudioMcpOptions options)
 {
     [McpServerTool(Name = "tests_list", Title = "List the solution's tests", ReadOnly = true, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Lists the test methods of the open solution as the IDE's Tests pane has them: project, class, method, the file and line of the declaration, and what each did when it last ran (passed, failed, skipped, not_run). They are found in the source, so no build is needed and a test written a moment ago is listed. Filter by project, class, text or outcome, and page. Use it to find the names tests_run takes.")]
+    [Description("Lists the test methods of the open solution as the IDE's Tests pane has them: project, class, method, the file and line of the declaration, its traits (\"Category: Slow\") and what each did when it last ran (passed, failed, skipped, not_run). They are found in the source, so no build is needed and a test written a moment ago is listed. Filter by project, class, text or outcome, and page. Use it to find the names tests_run takes.")]
     public async Task<TestList> List(
         [Description("Only tests of this test project: its name or its path.")] string? project = null,
         [Description("Only tests of this class: its name, with or without namespace (CartTests or Shop.Tests.CartTests).")] string? className = null,
@@ -91,6 +93,7 @@ internal sealed class TestsTools(ITestsHost host, StudioMcpOptions options)
         [Description("Only tests whose last outcome is this: passed, failed, skipped, not_run or running.")] StudioTestOutcome? outcome = null,
         [Description("Skip this many tests; use nextOffset from the previous page.")] int offset = 0,
         [Description("At most this many tests, 1 to 500.")] int limit = 100,
+        [Description("Only tests with this trait: \"Name: Value\" as listed, or a name alone (Category) for any value.")] string? trait = null,
         CancellationToken cancellationToken = default)
     {
         var catalog = await host.GetTestsAsync(cancellationToken).ConfigureAwait(false);
@@ -99,13 +102,14 @@ internal sealed class TestsTools(ITestsHost host, StudioMcpOptions options)
             (projectPath is null || ToolInput.SamePath(test.ProjectPath, projectPath))
             && (string.IsNullOrWhiteSpace(className) || IsClass(test.ClassName, className.Trim()))
             && (string.IsNullOrWhiteSpace(text) || $"{test.ClassName}.{test.Method}".Contains(text.Trim(), StringComparison.OrdinalIgnoreCase))
-            && (outcome is null || test.Outcome == outcome)).ToArray();
+            && (outcome is null || test.Outcome == outcome)
+            && (string.IsNullOrWhiteSpace(trait) || HasTrait(test, trait.Trim()))).ToArray();
         var (page, next) = ToolInput.Page(matching, offset, limit, 500);
         string? note = catalog.Tests.Count == 0 ? catalog.Status
             : matching.Length == 0 ? "No test matches these filters."
             : null;
         return new(matching.Length, Count(matching, StudioTestOutcome.Passed), Count(matching, StudioTestOutcome.Failed), Count(matching, StudioTestOutcome.Skipped), Count(matching, StudioTestOutcome.NotRun),
-            catalog.Running, [.. page.Select(test => new TestRow(ProjectName(test.ProjectPath), test.ClassName, test.Method, test.Outcome, test.Path, test.Line))], next, note);
+            catalog.Running, [.. page.Select(Row)], next, note);
     }
 
     [McpServerTool(Name = "tests_run", Title = "Run tests", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
@@ -178,7 +182,14 @@ internal sealed class TestsTools(ITestsHost host, StudioMcpOptions options)
     public async Task<Done> Cancel(CancellationToken cancellationToken) =>
         new(await host.CancelAsync(cancellationToken).ConfigureAwait(false) ? "The test run is being stopped." : "No test run was going on.");
 
-    private static TestRunOutcome Outcome(StudioTestRun run, int maxFailures)
+    /// <summary>A test as tests_list and tests_affected show it.</summary>
+    internal static TestRow Row(StudioTest test) => new(ProjectName(test.ProjectPath), test.ClassName, test.Method, test.Outcome, test.Path, test.Line, test.Traits is { Count: > 0 } traits ? [.. traits.Take(20)] : null);
+
+    /// <summary>A trait by "Name: Value", or by its name alone for any value.</summary>
+    private static bool HasTrait(StudioTest test, string wanted) => test.Traits is { } traits && traits.Any(trait =>
+        trait.Equals(wanted, StringComparison.OrdinalIgnoreCase) || (!wanted.Contains(':') && trait.StartsWith(wanted + ":", StringComparison.OrdinalIgnoreCase)));
+
+    internal static TestRunOutcome Outcome(StudioTestRun run, int maxFailures)
     {
         var results = run.Tests.SelectMany(test => test.Results.Select(result => (Test: test, Result: result))).ToArray();
         var failed = results.Where(row => row.Result.Outcome == StudioTestOutcome.Failed).ToArray();

@@ -1,0 +1,235 @@
+<UserControl x:Class="WpfStudio.App.Features.DebugThreads.DebugThreadsOverlay"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:WpfStudio.App.Features.DebugThreads"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:b="clr-namespace:WpfStudio.App.Behaviors">
+  <!-- Every thread of the stopped program: as a list with what each is doing (Threads), and merged by their shared frames
+       (Stacks). Near full-window, like local history. DataContext: DebugThreadsViewModel. -->
+  <UserControl.Resources>
+    <!-- A frame with source, as a link that goes to it. -->
+    <Style x:Key="DebugThreadsFrameLink" TargetType="Button">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Focusable" Value="True" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border Background="Transparent" Padding="2,1">
+              <ContentPresenter />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </UserControl.Resources>
+  <Grid Background="{DynamicResource OverlayBrush}">
+    <Grid.InputBindings>
+      <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
+    </Grid.InputBindings>
+    <Border Style="{StaticResource OverlayCard}" Margin="20,16" Padding="0" AutomationProperties.Name="Threads and stacks">
+      <DockPanel>
+        <Border DockPanel.Dock="Top" Padding="22,14,14,12" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" ToolTip="Close (Esc)" AutomationProperties.Name="Close" VerticalAlignment="Top" />
+            <Button DockPanel.Dock="Right" Content="Copy all stacks" c:Ui.Icon="Copy" Command="{Binding CopyAllStacksCommand}" Margin="0,0,10,0" VerticalAlignment="Top"
+                    ToolTip="Copy every thread with its stack as plain text, for an issue or a chat" Visibility="{Binding HasLists, Converter={StaticResource BooleanToVisibility}}" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Refresh" c:Ui.Icon="Refresh" Command="{Binding RefreshCommand}" Margin="0,0,8,0" VerticalAlignment="Top"
+                    ToolTip="Read every thread again" Visibility="{Binding IsReading, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+            <c:Glyph DockPanel.Dock="Left" Kind="Bug" Width="20" Height="20" Foreground="{DynamicResource AccentBrush}" Margin="0,0,10,0" VerticalAlignment="Center" />
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Threads and stacks" FontSize="18" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal" />
+              <TextBlock Text="{Binding CountText}" Style="{StaticResource Caption}" TextWrapping="NoWrap" Margin="0,2,0,0" Visibility="{Binding CountText, Converter={StaticResource Presence}}" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <!-- What stands out, in one or two sentences; absent when nothing does. -->
+        <Border DockPanel.Dock="Top" Margin="22,12,22,0" Padding="12,8" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource WarningBrush}"
+                Visibility="{Binding Summary, Converter={StaticResource Presence}}">
+          <DockPanel>
+            <c:Glyph DockPanel.Dock="Left" Kind="Warning" Width="16" Height="16" Foreground="{DynamicResource WarningBrush}" Margin="0,0,10,0" VerticalAlignment="Top" />
+            <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+          </DockPanel>
+        </Border>
+
+        <Grid>
+          <!-- In place of the lists: the read's progress, Running, the end of the session, or why the read failed. -->
+          <StackPanel Margin="22,20" MaxWidth="640" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="{Binding HasLists, Converter={StaticResource Presence}, ConverterParameter=Invert}">
+            <TextBlock Text="{Binding Message}" FontSize="14" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <!-- Busy sweep. The bar is created only while busy. -->
+            <ContentControl Margin="0,12,0,0" Height="2" Content="" Focusable="False" IsTabStop="False" IsHitTestVisible="False">
+              <ContentControl.Style><Style TargetType="ContentControl"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
+                <DataTrigger Binding="{Binding IsReading}" Value="True">
+                  <Setter Property="Visibility" Value="Visible"/>
+                  <Setter Property="ContentTemplate"><Setter.Value><DataTemplate><ProgressBar Style="{StaticResource ActivityBar}"/></DataTemplate></Setter.Value></Setter>
+                </DataTrigger>
+              </Style.Triggers></Style></ContentControl.Style>
+            </ContentControl>
+            <Button Content="Stop" c:Ui.Icon="Stop" Command="{Binding StopReadingCommand}" HorizontalAlignment="Left" Margin="0,14,0,0" ToolTip="Stop reading the threads"
+                    Visibility="{Binding IsReading, Converter={StaticResource BooleanToVisibility}}" />
+          </StackPanel>
+
+          <TabControl Margin="12,10,12,12" SelectedIndex="{Binding SelectedTab}" Visibility="{Binding HasLists, Converter={StaticResource BooleanToVisibility}}">
+            <!-- ============================================================ Threads -->
+            <TabItem Header="Threads">
+              <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="8,8,8,6" LastChildFill="False">
+                  <TextBox DockPanel.Dock="Left" Width="240" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=150}" c:Ui.Placeholder="Filter by id, name, method or file"
+                           AutomationProperties.Name="Filter threads" b:Interaction.FocusWhenVisible="True" />
+                  <TextBlock DockPanel.Dock="Left" Text="Group by" VerticalAlignment="Center" Margin="14,0,6,0" Foreground="{DynamicResource MutedBrush}" />
+                  <ComboBox DockPanel.Dock="Left" Width="170" ItemsSource="{Binding GroupChoices}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding GroupBy}"
+                            AutomationProperties.Name="Group threads by" />
+                  <CheckBox DockPanel.Dock="Left" Content="Hide threads with no code of this solution" IsChecked="{Binding HideForeign}" VerticalAlignment="Center" Margin="14,0,0,0"
+                            ToolTip="Leave out threads whose stacks have no frame in the solution's source, such as the runtime's own" />
+                </DockPanel>
+                <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Caption}" Margin="8,6,8,0"
+                           Text="Enter or a double-click on a thread makes it the debugger's current thread and shows its top frame with source; on a frame of its stack, that frame." />
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MinWidth="360" />
+                    <ColumnDefinition Width="5" />
+                    <ColumnDefinition Width="420" MinWidth="220" />
+                  </Grid.ColumnDefinitions>
+                  <DockPanel>
+                    <Grid DockPanel.Dock="Top" Margin="6,0,6,2" TextElement.Foreground="{DynamicResource MutedBrush}" TextElement.FontSize="11">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="18" /><ColumnDefinition Width="56" /><ColumnDefinition Width="150" /><ColumnDefinition Width="96" /><ColumnDefinition Width="250" /><ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Grid.Column="1" Text="Id" />
+                      <TextBlock Grid.Column="2" Text="Name" />
+                      <TextBlock Grid.Column="3" Text="Kind" />
+                      <TextBlock Grid.Column="4" Text="What it is doing" />
+                      <TextBlock Grid.Column="5" Text="Top frame" />
+                    </Grid>
+                    <Grid>
+                      <TextBlock Text="No threads match. Clear the filter, or show threads with no code of this solution." Style="{StaticResource Caption}" Margin="8,6"
+                                 Visibility="{Binding IsEmpty, Converter={StaticResource BooleanToVisibility}}" />
+                      <ListBox x:Name="ThreadList" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" AutomationProperties.Name="Threads"
+                               b:Interaction.ActivateCommand="{Binding SwitchToThreadCommand}" HorizontalContentAlignment="Stretch"
+                               VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.IsVirtualizing="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.GroupStyle>
+                          <GroupStyle>
+                            <GroupStyle.HeaderTemplate>
+                              <DataTemplate>
+                                <TextBlock Text="{Binding Name}" Style="{StaticResource SectionLabel}" Margin="6,10,0,4" Visibility="{Binding Name, Converter={StaticResource Presence}}" />
+                              </DataTemplate>
+                            </GroupStyle.HeaderTemplate>
+                          </GroupStyle>
+                        </ListBox.GroupStyle>
+                        <ListBox.ItemTemplate>
+                          <DataTemplate DataType="{x:Type local:DebugThreadsRow}">
+                            <Grid AutomationProperties.Name="{Binding Doing}">
+                              <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="18" /><ColumnDefinition Width="56" /><ColumnDefinition Width="150" /><ColumnDefinition Width="96" /><ColumnDefinition Width="250" /><ColumnDefinition Width="*" />
+                              </Grid.ColumnDefinitions>
+                              <c:Glyph Kind="Play" Width="10" Height="10" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" ToolTip="The debugger's current thread"
+                                       Visibility="{Binding IsCurrent, Converter={StaticResource BooleanToVisibility}}" />
+                              <TextBlock Grid.Column="1" Text="{Binding Id}" FontFamily="{StaticResource CodeFont}" />
+                              <TextBlock Grid.Column="2" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" Margin="0,0,8,0" />
+                              <TextBlock Grid.Column="3" Text="{Binding Kind}" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" />
+                              <TextBlock x:Name="DoingText" Grid.Column="4" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" ToolTip="{Binding DecidedBy}">
+                                <Run Text="{Binding Doing, Mode=OneWay}" />
+                                <Run Text="{Binding DecidedBy, Mode=OneWay}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" />
+                              </TextBlock>
+                              <TextBlock Grid.Column="5" Text="{Binding TopFrame}" TextTrimming="CharacterEllipsis" ToolTip="{Binding TopFrame}" />
+                            </Grid>
+                            <DataTemplate.Triggers>
+                              <DataTrigger Binding="{Binding IsBlocked}" Value="True"><Setter TargetName="DoingText" Property="Foreground" Value="{DynamicResource WarningBrush}" /></DataTrigger>
+                            </DataTemplate.Triggers>
+                          </DataTemplate>
+                        </ListBox.ItemTemplate>
+                      </ListBox>
+                    </Grid>
+                  </DockPanel>
+                  <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource BorderBrush}" />
+                  <!-- The selected thread's whole stack, top first. -->
+                  <DockPanel Grid.Column="2">
+                    <TextBlock DockPanel.Dock="Top" Text="STACK" Style="{StaticResource SectionLabel}" Margin="10,0,0,4" />
+                    <ListBox ItemsSource="{Binding SelectedRow.Frames}" AutomationProperties.Name="Stack of the selected thread" Margin="6,0,0,0"
+                             b:Interaction.ActivateCommand="{Binding GoToFrameCommand}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                      <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type local:DebugThreadsFrameRow}">
+                          <StackPanel Margin="0,1">
+                            <TextBlock x:Name="FrameName" Text="{Binding Name}" FontFamily="{StaticResource CodeFont}" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                            <TextBlock Text="{Binding Location}" Foreground="{DynamicResource MutedBrush}" FontSize="11" Visibility="{Binding HasSource, Converter={StaticResource BooleanToVisibility}}" />
+                          </StackPanel>
+                          <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding HasSource}" Value="False"><Setter TargetName="FrameName" Property="Foreground" Value="{DynamicResource SubtleBrush}" /></DataTrigger>
+                          </DataTemplate.Triggers>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                  </DockPanel>
+                </Grid>
+              </DockPanel>
+            </TabItem>
+
+            <!-- ============================================================ Stacks -->
+            <TabItem Header="Stacks">
+              <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="8,8,8,6">
+                  <CheckBox DockPanel.Dock="Left" Content="Show runtime frames" IsChecked="{Binding ShowRuntimeFrames}" VerticalAlignment="Center"
+                            ToolTip="Show each frame of the async machinery, the thread pool and the dispatcher instead of folding them" />
+                  <TextBlock Text="Threads merged by the frames they share, from where they started. Read down: each line calls the next. Click a frame with source to go there."
+                             Style="{StaticResource Caption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="14,0,0,0" />
+                </DockPanel>
+                <TreeView ItemsSource="{Binding Nodes}" AutomationProperties.Name="Stacks merged by shared frames" VirtualizingPanel.IsVirtualizing="True">
+                  <TreeView.ItemContainerStyle>
+                    <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                      <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay, FallbackValue=True}" />
+                      <Setter Property="AutomationProperties.Name" Value="{Binding Title, FallbackValue=''}" />
+                    </Style>
+                  </TreeView.ItemContainerStyle>
+                  <TreeView.Resources>
+                    <HierarchicalDataTemplate DataType="{x:Type local:DebugThreadsNodeRow}" ItemsSource="{Binding Children}">
+                      <StackPanel Margin="0,4,0,4">
+                        <StackPanel Orientation="Horizontal" ToolTip="{Binding ThreadIds}">
+                          <TextBlock x:Name="Title" Text="{Binding Title}" FontWeight="SemiBold" />
+                          <Border Style="{StaticResource Badge}" Margin="8,0,0,0" Visibility="{Binding IsCurrentPath, Converter={StaticResource BooleanToVisibility}}">
+                            <TextBlock Text="current thread" FontSize="10" Foreground="{DynamicResource AccentBrush}" />
+                          </Border>
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding Lines}" Margin="4,2,0,0" Focusable="False">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type local:DebugThreadsLineRow}">
+                              <Grid>
+                                <Button Style="{StaticResource DebugThreadsFrameLink}" Command="{Binding DataContext.GoToStackFrameCommand, RelativeSource={RelativeSource AncestorType=TreeView}}" CommandParameter="{Binding}"
+                                        Visibility="{Binding HasSource, Converter={StaticResource BooleanToVisibility}}" ToolTip="Go to this frame, making its thread the current one"
+                                        AutomationProperties.Name="{Binding Text}">
+                                  <TextBlock FontFamily="{StaticResource CodeFont}" FontSize="12">
+                                    <Run Text="{Binding Text, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Location, Mode=OneWay}" Foreground="{DynamicResource MutedBrush}" FontSize="11" />
+                                  </TextBlock>
+                                </Button>
+                                <TextBlock x:Name="Plain" Text="{Binding Text}" FontFamily="{StaticResource CodeFont}" FontSize="12" Foreground="{DynamicResource SubtleBrush}" Margin="2,1"
+                                           Visibility="{Binding HasSource, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+                              </Grid>
+                              <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsFolded}" Value="True">
+                                  <Setter TargetName="Plain" Property="FontStyle" Value="Italic" />
+                                  <Setter TargetName="Plain" Property="ToolTip" Value="{Binding FoldedNames}" />
+                                </DataTrigger>
+                              </DataTemplate.Triggers>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                      <HierarchicalDataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsCurrentPath}" Value="True"><Setter TargetName="Title" Property="Foreground" Value="{DynamicResource AccentBrush}" /></DataTrigger>
+                      </HierarchicalDataTemplate.Triggers>
+                    </HierarchicalDataTemplate>
+                  </TreeView.Resources>
+                </TreeView>
+              </DockPanel>
+            </TabItem>
+          </TabControl>
+        </Grid>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

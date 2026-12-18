@@ -103,5 +103,6 @@ public sealed partial class DebuggerViewModel
         foreach (var row in Locals)
             if (fresh.TryGetValue(row.Name, out var value)) row.Update(value.Value, value.VariablesReference);
         await RefreshWatchesAsync(frame.Id);
+        RaiseValuesRefreshed();
     }
 }

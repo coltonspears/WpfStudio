@@ -32,6 +32,8 @@ public sealed partial class GitBranchesViewModel(GitService service, IGitOperati
     public string? NameProblem => NewName.Trim().Length == 0 ? null : GitRefNameRules.Problem(NewName.Trim(), _all.Where(r => r.IsLocal).Select(r => r.Name));
     /// <summary>The local name a remote branch is checked out as: its name on the remote.</summary>
     public string TrackingName => SelectedRef is { IsRemote: true } remote ? remote.RemoteBranch : "";
+    /// <summary>The Worktrees section, made when the tab first shows it; it reads nothing until its view is on screen.</summary>
+    public GitWorktreesViewModel Worktrees => field ??= new(service, host);
 
     partial void OnFilterChanged(string value) => ApplyFilter();
     partial void OnSelectedRefChanged(GitRefInfo? value)
