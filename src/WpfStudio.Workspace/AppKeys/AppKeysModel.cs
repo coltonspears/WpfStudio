@@ -48,6 +48,7 @@ public sealed record AppKeysBinding
     public required string Root { get; init; }
     /// <summary>Where it works: the root, the element that owns the InputBindings, the menu level of an access key.</summary>
     public required string Scope { get; init; }
+    /// <summary>The project file of the project it is in.</summary>
     public string Project { get; init; } = "";
 
     // What the analysis needs and the table does not show.
@@ -90,7 +91,7 @@ public sealed record AppKeysMap(IReadOnlyList<AppKeysProject> Projects, IReadOnl
 {
     public static AppKeysMap Empty { get; } = new([], [], [], [], [], false);
 
-    /// <summary>The rows of one project and one root; null for all of them.</summary>
+    /// <summary>The rows of one project, by its project file, and of one root, by its key; null for all of them.</summary>
     public IEnumerable<AppKeysBinding> RowsOf(string? project, string? root) =>
         Bindings.Where(row => (project is null || row.Project.Equals(project, StringComparison.OrdinalIgnoreCase)) && (root is null || row.RootKey == root));
 

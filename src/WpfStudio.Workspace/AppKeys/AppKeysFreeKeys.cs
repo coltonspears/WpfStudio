@@ -41,6 +41,7 @@ public static class AppKeysFreeKeys
 
     private const int MostNamed = 4;
 
+    /// <summary>The grid of one root, by its key, with the roots whose keys also work in it; or of one project, by its project file; or of every project.</summary>
     public static IReadOnlyList<AppKeysKeyState> Grid(AppKeysMap map, string? project, string? root, AppKeysModifiers modifiers)
     {
         ArgumentNullException.ThrowIfNull(map);
@@ -49,7 +50,7 @@ public static class AppKeysFreeKeys
         var keys = scope is null ? null : new HashSet<string>([scope.Key, .. scope.Related], StringComparer.OrdinalIgnoreCase);
         var rows = map.RowsOf(project, null).Where(row => keys is null || keys.Contains(row.RootKey)).ToList();
         var controls = (scope is null ? roots.SelectMany(item => item.Controls) : scope.Controls).Distinct().ToList();
-        var where = scope?.Name ?? "this project";
+        var where = scope?.Name ?? map.Projects.FirstOrDefault(item => item.Path.Equals(project, StringComparison.OrdinalIgnoreCase))?.Name ?? "the solution's WPF projects";
         return [.. GridKeys.Select(key => State(new(key, modifiers), rows, controls, where))];
     }
 
