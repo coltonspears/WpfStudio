@@ -65,6 +65,13 @@ public static class TestRunSetupCommand
         return Conceal(line, variables);
     }
 
+    /// <summary>
+    /// The <c>dotnet test</c> command a run of <paramref name="projectPath"/> would start with this setup, for the run setup form to show
+    /// below its arguments. The variables' values are not in it.
+    /// </summary>
+    public static string Preview(TestRunSetup setup, string configuration, string projectPath) =>
+        Conceal(Render("dotnet", BuildService.CreateTestArguments(new(projectPath, configuration, Setup: setup), "<results>")), setup.Variables);
+
     /// <summary>A program and its arguments as a Windows command line, with quotes only where an argument needs them.</summary>
     public static string Render(string program, IEnumerable<string> arguments) => string.Join(' ', new[] { program }.Concat(arguments.Select(Quote)));
 
