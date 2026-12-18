@@ -23,6 +23,7 @@ internal static class UnusedCodeRemoval
         if (targets.Count == 0) throw new ArgumentException("Choose something to remove.", nameof(targets));
         var removals = new Dictionary<string, (Document Document, List<(TextSpan Span, string Text)> Edits)>(StringComparer.OrdinalIgnoreCase);
         var fields = new Dictionary<SyntaxNode, (Document Document, HashSet<VariableDeclaratorSyntax> Removed)>();
+        var enums = new Dictionary<EnumDeclarationSyntax, (Document Document, HashSet<EnumMemberDeclarationSyntax> Removed)>();
         var warnings = new List<string>();
         foreach (var target in targets)
         {
@@ -57,6 +58,9 @@ internal static class UnusedCodeRemoval
                 case EnumMemberDeclarationSyntax member:
                     var enumText = await document.GetTextAsync(token).ConfigureAwait(false);
                     foreach (var span in EnumMember(member, enumText)) Add(removals, document, span, "");
+                    var owner = (EnumDeclarationSyntax)member.Parent!;
+                    if (!enums.TryGetValue(owner, out var removedMembers)) enums[owner] = removedMembers = (document, []);
+                    removedMembers.Removed.Add(member);
                     break;
                 case MemberDeclarationSyntax member when member is MethodDeclarationSyntax or PropertyDeclarationSyntax or EventDeclarationSyntax:
                     Add(removals, document, Whole(member, await document.GetTextAsync(token).ConfigureAwait(false)), "");
@@ -74,6 +78,8 @@ internal static class UnusedCodeRemoval
             var kept = variables.Where(variable => !removed.Contains(variable)).Select(variable => variable.ToString());
             Add(removals, document, TextSpan.FromBounds(variables.First().SpanStart, variables.Last().Span.End), string.Join(", ", kept));
         }
+        foreach (var (owner, (document, removed)) in enums)
+            foreach (var (span, text) in await KeepValuesAsync(document, owner, removed, token).ConfigureAwait(false)) Add(removals, document, span, text);
 
         var files = new Dictionary<string, (Document Document, SourceText Text, IReadOnlyList<TextChange> Changes)>(StringComparer.OrdinalIgnoreCase);
         var after = solution;
@@ -161,6 +167,37 @@ internal static class UnusedCodeRemoval
     {
         for (int i = start; i < end; i++) if (!char.IsWhiteSpace(text[i])) return false;
         return true;
+    }
+
+    /// <summary>
+    /// Keeps every remaining member of an enum at the value it had. A member numbered implicitly after a removed one would otherwise
+    /// move down by one, changing what is stored, sent or compared by number, so it is given its value; so is a member whose value was
+    /// written in terms of a removed one. A [Flags] enum is treated the same way: its values stay exactly as they were.
+    /// </summary>
+    private static async Task<List<(TextSpan Span, string Text)>> KeepValuesAsync(Document document, EnumDeclarationSyntax owner, HashSet<EnumMemberDeclarationSyntax> removed,
+        CancellationToken token)
+    {
+        var edits = new List<(TextSpan Span, string Text)>();
+        var model = await document.GetSemanticModelAsync(token).ConfigureAwait(false);
+        if (model is null) return edits;
+        var removedSymbols = removed.Select(member => model.GetDeclaredSymbol(member, token)).OfType<IFieldSymbol>().ToHashSet<ISymbol>(SymbolEqualityComparer.Default);
+        decimal? previous = null;
+        foreach (var member in owner.Members)
+        {
+            if (removed.Contains(member)) continue;
+            if (model.GetDeclaredSymbol(member, token) is not IFieldSymbol { HasConstantValue: true, ConstantValue: { } constant }) { previous = null; continue; }
+            decimal value = Convert.ToDecimal(constant, System.Globalization.CultureInfo.InvariantCulture);
+            string literal = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (member.EqualsValue is { } equals)
+            {
+                if (equals.Value.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>()
+                    .Any(name => model.GetSymbolInfo(name, token).Symbol is { } used && removedSymbols.Contains(used)))
+                    edits.Add((equals.Value.Span, literal));
+            }
+            else if ((previous is { } before ? before + 1 : 0) != value) edits.Add((new TextSpan(member.Identifier.Span.End, 0), " = " + literal));
+            previous = value;
+        }
+        return edits;
     }
 
     /// <summary>An enum member with the comma after it, or the comma before it when it is the last and has none.</summary>

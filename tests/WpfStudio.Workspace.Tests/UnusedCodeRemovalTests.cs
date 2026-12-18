@@ -92,10 +92,36 @@ public sealed class UnusedCodeRemovalTests
     }
 
     [Fact]
+    public async Task TheRemainingEnumMembersKeepTheirValues()
+    {
+        const string code = """
+            [System.Flags]
+            enum Access
+            {
+                None,
+                Read,
+                Spare,
+                Write,
+                Both = Read | Write,
+                Old = Spare + 1,
+                After,
+                Fixed = 40,
+                Next,
+            }
+            static class Program { static void Main() { var all = new[] { Access.None, Access.Read, Access.Write, Access.Both, Access.Old, Access.After, Access.Fixed, Access.Next }; } }
+            """;
+        var (files, warnings) = await RemoveAsync(new UnusedCodeFixture().Code(code), "Spare");
+        // Write would become 2 and After would follow a member that is gone; members already written out stay as they are.
+        Assert.Contains("    None,\n    Read,\n    Write = 3,\n    Both = Read | Write,\n    Old = 3,\n    After,\n    Fixed = 40,\n    Next,\n", files["Code.cs"].ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.DoesNotContain(warnings, warning => warning.Contains("compiler", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task EnumMembersTakeTheirCommas()
     {
         var (middle, _) = await RemoveAsync(new UnusedCodeFixture().Code("enum Size\n{\n    Small,\n    Medium,\n    Large\n}\nstatic class Program { static void Main() { var a = Size.Small; var b = Size.Large; } }"), "Medium");
-        Assert.StartsWith("enum Size\n{\n    Small,\n    Large\n}", middle["Code.cs"]);
+        // Large keeps the value it had.
+        Assert.StartsWith("enum Size\n{\n    Small,\n    Large = 2\n}", middle["Code.cs"]);
         var (last, _) = await RemoveAsync(new UnusedCodeFixture().Code("enum Size\n{\n    Small,\n    Medium,\n    Large\n}\nstatic class Program { static void Main() { var a = Size.Small; var b = Size.Medium; } }"), "Large");
         Assert.StartsWith("enum Size\n{\n    Small,\n    Medium\n}", last["Code.cs"]);
     }
