@@ -27,8 +27,6 @@ public sealed partial class ShellViewModel
     /// <summary>Closes the tabs without unsaved edits, so the ones still open are the ones that need attention.</summary>
     [RelayCommand] private Task CloseSavedDocumentsAsync(object? tab) => GuardAsync(() => CloseTabsAsync(tab, TabCloseKind.Saved));
     [RelayCommand] private Task CloseDocumentsToRightAsync(object? tab) => GuardAsync(() => CloseTabsAsync(tab, TabCloseKind.ToTheRight));
-    /// <summary>Closes tabs one at a time; Cancel on a save prompt keeps that tab and the ones after it open.</summary>
-    private Task CloseDocumentsAsync(IReadOnlyList<EditorViewModel> documents) => DocumentSessions.CloseDocumentsAsync(documents);
 
     // ------------------------------------------------------------------ Help > About / What's new / Check for updates
     [ObservableProperty] public partial bool IsAboutOpen { get; set; }

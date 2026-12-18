@@ -1,8 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.Messaging;
-using ICSharpCode.AvalonEdit.Highlighting;
-using ICSharpCode.AvalonEdit.Rendering;
+using WpfStudio.App.Controls;
 
 namespace WpfStudio.App.Services;
 
@@ -62,24 +61,11 @@ public sealed class ThemeService(IMessenger messenger) : IThemeService
         app.Resources[SystemColors.GrayTextBrushKey] = app.FindResource("SubtleBrush");
         if (!_syntaxConfigured)
         {
-            foreach (var language in new[] { "C#", "XML", "JavaScript" })
-            {
-                var definition = HighlightingManager.Instance.GetDefinition(language);
-                if (definition is null) continue;
-                foreach (var color in definition.NamedHighlightingColors.Where(c => !c.IsFrozen))
-                {
-                    var label = (color.Name ?? "").ToLowerInvariant();
-                    var key = label.Contains("comment") ? "SyntaxComment" : label.Contains("string") || label.Contains("char") || label.Contains("value") ? "SyntaxString" : label.Contains("number") || label.Contains("digit") ? "SyntaxNumber" : label.Contains("type") || label.Contains("tag") ? "SyntaxType" : label.Contains("attribute") ? "SyntaxAttribute" : "SyntaxKeyword";
-                    color.Foreground = new ResourceHighlightingBrush(key);
-                }
-            }
+            // Editors that name a definition themselves, such as a bound SyntaxHighlighting="C#", find these themed as well.
+            foreach (var language in new[] { "C#", "XML", "JavaScript" }) SyntaxHighlightingSelector.Definition(language);
             _syntaxConfigured = true;
         }
         app.Resources[Palette.ResourceKey] = Palette;
         foreach (Window window in app.Windows) { window.InvalidateVisual(); WindowChromeService.ApplyFrame(window, Palette); }
-    }
-    private sealed class ResourceHighlightingBrush(string key) : HighlightingBrush
-    {
-        public override Brush GetBrush(ITextRunConstructionContext context) => Application.Current?.TryFindResource(key) as Brush ?? Brushes.SteelBlue;
     }
 }

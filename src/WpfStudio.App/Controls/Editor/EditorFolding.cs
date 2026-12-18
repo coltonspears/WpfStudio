@@ -45,7 +45,7 @@ internal sealed class EditorFolding
     public void Install()
     {
         if (_owner.ViewModel?.Preferences is { ShowFolding: false } || _manager is not null) return;
-        if (_owner.ViewModel is not { } vm || vm.State.Extension is not (".cs" or ".xaml" or ".xml" or ".csproj" or ".props" or ".targets" or ".resx")) return;
+        if (_owner.ViewModel is not { } vm || (vm.State.Extension is not (".cs" or ".sln") && !vm.FileType.IsXml)) return;
         _manager = FoldingManager.Install(_owner.TextArea);
         InstallVisuals(_manager);
         Update();
@@ -74,8 +74,8 @@ internal sealed class EditorFolding
         _timer.Stop();
         if (_manager is null || _owner.ViewModel is not { } vm) return;
         if (_owner.Document.TextLength > MaximumFoldingCharacters) { _manager.Clear(); SetHoveredFold(null); return; }
-        if (vm.State.Extension == ".cs")
-            _manager.UpdateFoldings(CSharpFoldingCache.Find(_owner.Text).Select(region => new NewFolding(region.Start, region.End) { Name = region.Title }), -1);
+        if (vm.State.Extension is ".cs" or ".sln")
+            _manager.UpdateFoldings((vm.State.Extension == ".cs" ? CSharpFoldingCache.Find(_owner.Text) : SolutionFolding.Find(_owner.Text)).Select(region => new NewFolding(region.Start, region.End) { Name = region.Title }), -1);
         else _xmlFolding.UpdateFoldings(_manager, _owner.Document); // Keeps the previous foldings while XML is malformed.
         // A removed section keeps its last offsets and no longer follows edits, so it must not stay the one drawn as hovered.
         if (_hoveredFold is { } hovered && !_manager.AllFoldings.Contains(hovered)) SetHoveredFold(null);

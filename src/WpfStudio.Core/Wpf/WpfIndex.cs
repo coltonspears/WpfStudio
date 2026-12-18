@@ -49,7 +49,7 @@ public sealed partial class WpfIndexService
             var projectPaths = owners.Select(owner => owner.ProjectPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             token.ThrowIfCancellationRequested();
             var extension = Path.GetExtension(file.Path).ToLowerInvariant();
-            if (extension is ".png" or ".jpg" or ".jpeg" or ".ico" or ".svg" or ".ttf" or ".otf")
+            if (extension is ".png" or ".bmp" or ".jpg" or ".jpeg" or ".gif" or ".ico" or ".tif" or ".tiff" or ".svg" or ".ttf" or ".otf")
             { items.Add(new("Asset", file.Name, file.Path, 1)); continue; }
             if (extension is not (".xaml" or ".cs")) continue;
             string text;

@@ -63,6 +63,7 @@ public sealed partial class ShellViewModel
         yield return Key("Move lines up", "Alt+Up");
         yield return Key("Move lines down", "Alt+Down");
         yield return Key("Comment or uncomment lines", "Ctrl+/");
+        yield return Key("Switch between the text and preview of a Markdown or CSV file", "Ctrl+Shift+V");
         yield return Key("Open a line below", "Ctrl+Enter");
         yield return Key("Open a line above", "Ctrl+Shift+Enter");
     }

@@ -1,5 +1,8 @@
 namespace WpfStudio.Core;
 
+/// <summary>What a document with a rendered view shows: its text, both side by side, or only the rendered view. The numbers are saved.</summary>
+public enum DocumentLayout { Source = 0, Split = 1, Preview = 2 }
+
 /// <summary>How code editors look and behave. Defaults match WpfStudio before these were configurable.</summary>
 public sealed record EditorSettings
 {
@@ -50,4 +53,8 @@ public sealed record EditorSettings
     public bool ShowNavigationBar { get; init; } = true;
     /// <summary>A change to project files on disk refreshes the project model without asking.</summary>
     public bool AutoRefreshProject { get; init; } = true;
+    /// <summary>What a Markdown file opens in: the choice last made for one.</summary>
+    public DocumentLayout MarkdownLayout { get; init; } = DocumentLayout.Split;
+    /// <summary>What a .csv or .tsv file opens in. Its text is seldom what anyone came for.</summary>
+    public DocumentLayout TableLayout { get; init; } = DocumentLayout.Preview;
 }

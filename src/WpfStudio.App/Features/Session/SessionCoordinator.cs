@@ -1,8 +1,8 @@
-using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WpfStudio.App.Features.Documents;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Documents;
@@ -14,8 +14,11 @@ namespace WpfStudio.App.Features.Session;
 /// <summary>What reopening a workspace's tabs needs from the shell. Everything here is called on the UI thread.</summary>
 internal interface ISessionHost
 {
-    ObservableCollection<EditorViewModel> Documents { get; }
-    EditorViewModel? ActiveDocument { get; set; }
+    /// <summary>The tab of every open file, images among the editors, in the order of the tabs.</summary>
+    IReadOnlyList<IDocumentTab> Tabs { get; }
+    /// <summary>The file tab in front; null while a tool pane is.</summary>
+    IDocumentTab? ActiveTab { get; }
+    void Activate(IDocumentTab tab);
     string Status { get; set; }
     /// <summary>True once the shell has started reading its settings at start-up; false in a shell that was never started.</summary>
     bool IsInitialized { get; }
@@ -28,9 +31,14 @@ internal interface ISessionHost
     void AddDocument(DocumentState state);
     /// <summary>Lets go of a document read by <see cref="PrefetchAsync"/> that no tab shows.</summary>
     void ReleasePrefetched(DocumentState state);
-    Task<bool> CloseDocumentAsync(EditorViewModel document);
+    /// <summary>
+    /// Opens a tab for a file that opens as a picture and makes it active, as opening the file does; false for any other file.
+    /// There is no document to read first: the tab is there at once, and its picture is read after it.
+    /// </summary>
+    bool AddImage(string path);
+    Task<bool> CloseTabAsync(IDocumentTab tab);
     /// <summary>Pins a tab, keeps pinned tabs first and remembers the pin, as the tab menu does.</summary>
-    void Pin(EditorViewModel document);
+    void Pin(IDocumentTab tab);
     /// <summary>Whether the tab of <paramref name="path"/> is closing on its own (its close went through the closed-tab stack), rather than with its workspace.</summary>
     bool IsClosingByHand(string path);
     void ReportBackgroundFault(Exception fault);
@@ -43,6 +51,10 @@ internal interface ISessionHost
 /// The shell's tab list is saved a second after it changes (a tab opened, closed or brought to the front), when the workspace's tabs
 /// close with it, and when WpfStudio closes. Tabs that close with their workspace are told apart from tabs closed by hand because only
 /// the latter go through the closed-tab stack: the first of them saves the list as it was, and nothing more is saved until a tab opens.
+/// </para>
+/// <para>
+/// A tab is any file's tab. An editor's comes back with its caret and its scroll position; an image's has neither, and comes back in
+/// its place among the others, pinned or in front as it was.
 /// </para>
 /// </summary>
 public sealed partial class SessionCoordinator : ObservableObject
@@ -157,9 +169,9 @@ public sealed partial class SessionCoordinator : ObservableObject
         _host.Dispatcher.Post(() => { if (_workspace is { } workspace && !_host.IsDisposed) Restoring = Observed(OpenAsync(workspace, startup: true)); });
     }
 
-    internal void DocumentsChanged(NotifyCollectionChangedEventArgs change)
+    internal void TabsChanged(NotifyCollectionChangedEventArgs change)
     {
-        if (_restoring && change.Action == NotifyCollectionChangedAction.Remove && change.OldItems?.Count == 1 && change.OldItems[0] is EditorViewModel leaving && !ClosedByHand(leaving))
+        if (_restoring && change.Action == NotifyCollectionChangedAction.Remove && change.OldItems?.Count == 1 && change.OldItems[0] is IDocumentTab leaving && !ClosedByHand(leaving))
         {
             // The workspace is closing its tabs before the restore finished: no more of its tabs may open, and what was saved stays.
             _restore?.Cancel();
@@ -168,19 +180,19 @@ public sealed partial class SessionCoordinator : ObservableObject
             return;
         }
         if (!_tracking || _restoring) return;
-        if (change.Action == NotifyCollectionChangedAction.Remove && change.OldItems?.Count == 1 && change.OldItems[0] is EditorViewModel removed)
+        if (change.Action == NotifyCollectionChangedAction.Remove && change.OldItems?.Count == 1 && change.OldItems[0] is IDocumentTab removed)
         {
             if (!ClosedByHand(removed))
             {
                 // The workspace is closing its tabs (or an undone edit removed one): keep the list as it was before this one went.
                 if (_frozen) return;
-                var before = _host.Documents.ToList();
+                var before = _host.Tabs.ToList();
                 before.Insert(Math.Clamp(change.OldStartingIndex, 0, before.Count), removed);
                 _frozen = true;
                 CancelPendingSave();
                 // While a branch's tabs are offered, the tabs open were saved for the branch left at the switch, and the offered ones
                 // stay as they are, as at exit and when the workspace changes.
-                if (!HasOffer && !_forgotten) SaveAsync(_workspace!, KeyBranch, Snapshot(before, _host.ActiveDocument ?? removed)).Forget(_host.ReportBackgroundFault);
+                if (!HasOffer && !_forgotten) SaveAsync(_workspace!, KeyBranch, Snapshot(before, _host.ActiveTab ?? removed)).Forget(_host.ReportBackgroundFault);
                 return;
             }
         }
@@ -193,10 +205,10 @@ public sealed partial class SessionCoordinator : ObservableObject
         ScheduleSave();
     }
 
-    internal void ActiveDocumentChanged()
+    internal void ActiveTabChanged()
     {
-        if (_restoring || _host.ActiveDocument is not { } active) return;
-        _lastActive[active.State.Path] = ++_clock;
+        if (_restoring || _host.ActiveTab is not { } active) return;
+        _lastActive[active.ContentId] = ++_clock;
         if (!_tracking || _frozen) return;
         _changedSinceOpen = true; _forgotten = false;
         ScheduleSave();
@@ -207,9 +219,9 @@ public sealed partial class SessionCoordinator : ObservableObject
     {
         if (_workspace is null || !_tracking || _frozen || _restoring || HasOffer || _forgotten) return;
         // A workspace opened with nothing restored and nothing opened keeps what it had saved.
-        if (_host.Documents.Count == 0 && !_changedSinceOpen) return;
+        if (_host.Tabs.Count == 0 && !_changedSinceOpen) return;
         CancelPendingSave();
-        try { _store.Save(Record(_workspace, KeyBranch, Snapshot(_host.Documents, _host.ActiveDocument))); }
+        try { _store.Save(Record(_workspace, KeyBranch, Snapshot(_host.Tabs, _host.ActiveTab))); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
     }
 
@@ -243,7 +255,7 @@ public sealed partial class SessionCoordinator : ObservableObject
     {
         int generation = _generation;
         var token = RestartRestoreToken();
-        var frontAtOpen = _host.ActiveDocument;
+        var frontAtOpen = _host.ActiveTab;
         await _settingsLoaded;
         var headFile = await Task.Run(() => SessionGitHead.FindHeadFile(workspace), token);
         var branch = headFile is null ? null : await Task.Run(() => SessionGitHead.ReadBranch(headFile), token);
@@ -254,7 +266,7 @@ public sealed partial class SessionCoordinator : ObservableObject
         if (generation != _generation) return;
         // A command line that asks for a file as well as the workspace wants that file, not yesterday's tabs around it.
         bool reopen = ReopenTabsOnOpen && !(startup && SessionPlanner.AsksForMoreThanWorkspace(Environment.GetCommandLineArgs().Skip(1).ToArray(), ProjectDiscovery.IsWorkspaceFile));
-        if (reopen && _lastSession is { } record) await RestoreAsync(record, replace: false, reportNothing: false, generation, token, openedMeanwhile: () => ReferenceEquals(_host.ActiveDocument, frontAtOpen) ? null : _host.ActiveDocument);
+        if (reopen && _lastSession is { } record) await RestoreAsync(record, replace: false, reportNothing: false, generation, token, openedMeanwhile: () => ReferenceEquals(_host.ActiveTab, frontAtOpen) ? null : _host.ActiveTab);
         if (generation != _generation) return;
         _tracking = true; _frozen = false; _changedSinceOpen = false;
     }
@@ -266,8 +278,8 @@ public sealed partial class SessionCoordinator : ObservableObject
     private void LeaveWorkspace()
     {
         // Tabs still open when the workspace goes (it was swapped under them) are the ones it had.
-        if (_workspace is { } workspace && _tracking && !_frozen && !_restoring && !HasOffer && !_forgotten && _host.Documents.Count > 0)
-            SaveAsync(workspace, KeyBranch, Snapshot(_host.Documents, _host.ActiveDocument)).Forget(_host.ReportBackgroundFault);
+        if (_workspace is { } workspace && _tracking && !_frozen && !_restoring && !HasOffer && !_forgotten && _host.Tabs.Count > 0)
+            SaveAsync(workspace, KeyBranch, Snapshot(_host.Tabs, _host.ActiveTab)).Forget(_host.ReportBackgroundFault);
         _generation++;
         CancelPendingSave();
         _restore?.Cancel(); _restore = null;
@@ -290,11 +302,11 @@ public sealed partial class SessionCoordinator : ObservableObject
 
     /// <summary>
     /// Brings back the tabs of <paramref name="record"/>. The tabs up to the active one come back together, so the dock shows them in
-    /// their order with the active one in front at once; the rest follow one at a time, each read from disk off the UI thread, leaving
+    /// their order with the active one in front at once; the rest follow one at a time, each text read from disk off the UI thread, leaving
     /// whichever tab is in front where it is. With <paramref name="replace"/>, saved tabs that are not in the session close first.
     /// <paramref name="openedMeanwhile"/> gives the tab that came to the front since the workspace opened; it stays there.
     /// </summary>
-    private async Task RestoreAsync(SessionRecord record, bool replace, bool reportNothing, int generation, CancellationToken token, Func<EditorViewModel?>? openedMeanwhile = null)
+    private async Task RestoreAsync(SessionRecord record, bool replace, bool reportNothing, int generation, CancellationToken token, Func<IDocumentTab?>? openedMeanwhile = null)
     {
         _restoring = true;
         try
@@ -314,24 +326,24 @@ public sealed partial class SessionCoordinator : ObservableObject
             if (generation != _generation || token.IsCancellationRequested) { Release(states); return; }
             // Read before the saved tabs are added, because adding one brings it to the front.
             var opened = openedMeanwhile?.Invoke();
-            EditorViewModel? front = null;
+            IDocumentTab? front = null;
             for (int i = 0; i < first.Count; i++)
             {
-                var editor = Show(first[i], states[i]);
-                if (editor is null) { missing++; continue; }
-                if (ReferenceEquals(first[i], plan.Active)) front = editor;
+                var shown = Show(first[i], states[i]);
+                if (shown is null) { missing++; continue; }
+                if (ReferenceEquals(first[i], plan.Active)) front = shown;
             }
             front = opened ?? front;
-            if (front is not null) { _host.ActiveDocument = front; _lastActive[front.State.Path] = ++_clock; }
+            if (front is not null) { _host.Activate(front); _lastActive[front.ContentId] = ++_clock; }
 
             foreach (var tab in plan.Tabs.Skip(split))
             {
                 var open = Find(tab.Path);
                 var state = open is null ? await _host.PrefetchAsync(tab.Path, token) : null;
                 if (generation != _generation || token.IsCancellationRequested) { Release([state]); return; }
-                var keep = _host.ActiveDocument;
+                var keep = _host.ActiveTab;
                 if (Show(tab, state) is null) { missing++; continue; }
-                if (keep is not null && !ReferenceEquals(keep, _host.ActiveDocument) && _host.Documents.Contains(keep)) _host.ActiveDocument = keep;
+                if (keep is not null && !ReferenceEquals(keep, _host.ActiveTab) && _host.Tabs.Contains(keep)) _host.Activate(keep);
             }
 
             int reopened = plan.Tabs.Count(tab => Find(tab.Path) is not null);
@@ -341,21 +353,21 @@ public sealed partial class SessionCoordinator : ObservableObject
         finally { if (generation == _generation) _restoring = false; }
     }
 
-    /// <summary>The tab of a saved tab: the open one, or a new one for its document. Null when its file could not be read.</summary>
-    private EditorViewModel? Show(SessionTab tab, DocumentState? state)
+    /// <summary>The tab of a saved tab: the open one, or a new one for its document or its picture. Null when its file could not be read.</summary>
+    private IDocumentTab? Show(SessionTab tab, DocumentState? state)
     {
         if (Find(tab.Path) is { } open)
         {
-            if (state is not null && !ReferenceEquals(open.State, state)) _host.ReleasePrefetched(state);
+            if (state is not null && !(open is EditorViewModel shown && ReferenceEquals(shown.State, state))) _host.ReleasePrefetched(state);
             // A tab opened a moment ago (at start-up, the shell reopens the files) still has its caret at the start: put it where it was.
-            if (open.State.CaretOffset == 0 && !open.State.IsDirty) PlaceCaret(open, tab);
+            if (open is EditorViewModel { State: { CaretOffset: 0, IsDirty: false } } editor) PlaceCaret(editor, tab);
             if (tab.IsPinned && !open.IsPinned) _host.Pin(open);
             return open;
         }
-        if (state is null) return null;
-        _host.AddDocument(state);
+        if (state is not null) _host.AddDocument(state);
+        else if (!_host.AddImage(tab.Path)) return null;
         if (Find(tab.Path) is not { } added) return null;
-        PlaceCaret(added, tab);
+        if (added is EditorViewModel document) PlaceCaret(document, tab);
         if (tab.IsPinned && !added.IsPinned) _host.Pin(added);
         return added;
     }
@@ -365,7 +377,7 @@ public sealed partial class SessionCoordinator : ObservableObject
         var offset = SessionPlanner.OffsetOf(editor.State.Content, tab.CaretLine, tab.CaretColumn);
         // The line and column are what the next save writes, even if the tab is never shown and its editor never reports them.
         editor.ReportCaret(Math.Max(1, tab.CaretLine), Math.Max(1, tab.CaretColumn), offset);
-        editor.Navigate(offset);
+        editor.RestoreCaret(offset);
         if (tab.VerticalOffset > 0) editor.PendingScroll = tab.VerticalOffset;
     }
 
@@ -373,16 +385,19 @@ public sealed partial class SessionCoordinator : ObservableObject
     private async Task CloseTabsNotInAsync(SessionRestorePlan plan, int generation)
     {
         var wanted = plan.Tabs.Select(tab => tab.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var document in _host.Documents.Where(document => !wanted.Contains(document.State.Path) && !document.IsPinned && !document.State.IsDirty).ToArray())
+        foreach (var tab in _host.Tabs.Where(tab => !wanted.Contains(tab.ContentId) && !tab.IsPinned && !IsDirty(tab)).ToArray())
         {
             if (generation != _generation) return;
             // Checked again at the moment of closing: an edit made while earlier tabs closed counts.
-            if (document.State.IsDirty || !_host.Documents.Contains(document)) continue;
-            await _host.CloseDocumentAsync(document);
+            if (IsDirty(tab) || !_host.Tabs.Contains(tab)) continue;
+            await _host.CloseTabAsync(tab);
         }
     }
 
-    private EditorViewModel? Find(string path) => _host.Documents.FirstOrDefault(document => document.State.Path.Equals(path, StringComparison.OrdinalIgnoreCase));
+    /// <summary>Only an editor holds text that is not on disk yet; an image shows its file.</summary>
+    private static bool IsDirty(IDocumentTab tab) => tab is EditorViewModel { State.IsDirty: true };
+
+    private IDocumentTab? Find(string path) => _host.Tabs.FirstOrDefault(tab => tab.ContentId.Equals(path, StringComparison.OrdinalIgnoreCase));
 
     private void Release(IEnumerable<DocumentState?> states)
     {
@@ -435,7 +450,7 @@ public sealed partial class SessionCoordinator : ObservableObject
         // A restore of the branch left must not go on filling the tabs of this one.
         _restore?.Cancel();
         if (_restoring) { _restoring = false; _generation++; generation = _generation; }
-        else if (_tracking && !_frozen && !HasOffer && !_forgotten) SaveAsync(workspace, left, Snapshot(_host.Documents, _host.ActiveDocument)).Forget(_host.ReportBackgroundFault);
+        else if (_tracking && !_frozen && !HasOffer && !_forgotten) SaveAsync(workspace, left, Snapshot(_host.Tabs, _host.ActiveTab)).Forget(_host.ReportBackgroundFault);
         CancelPendingSave();
         ClearOffer();
         var record = await _store.LoadAsync(workspace, branch);
@@ -444,9 +459,9 @@ public sealed partial class SessionCoordinator : ObservableObject
         var plan = await Task.Run(() => SessionPlanner.Plan(record, File.Exists));
         if (generation != _generation || branch != _branch) return;
         _tracking = true; _frozen = false;
-        bool differs = plan.Tabs.Count > 0 && !SessionPlanner.SameFiles(plan.Tabs.Select(tab => tab.Path), _host.Documents.Select(document => document.State.Path));
+        bool differs = plan.Tabs.Count > 0 && !SessionPlanner.SameFiles(plan.Tabs.Select(tab => tab.Path), _host.Tabs.Select(tab => tab.ContentId));
         // Unsaved changes belong to the tabs open now; the question would only be about closing them, so it is not asked.
-        if (!differs || _host.Documents.Any(document => document.State.IsDirty)) { _changedSinceOpen = true; ScheduleSave(); return; }
+        if (!differs || _host.Tabs.Any(IsDirty)) { _changedSinceOpen = true; ScheduleSave(); return; }
         _offer = record;
         OfferText = SessionPlanner.Offer(branch, plan.Tabs.Count);
         _host.Status = OfferText + " Press Ctrl+Shift+P and choose Reopen this branch's tabs or Keep current tabs.";
@@ -535,7 +550,7 @@ public sealed partial class SessionCoordinator : ObservableObject
     {
         CancelPendingSave();
         if (_workspace is not { } workspace || !_tracking || _frozen || _restoring || HasOffer || _forgotten || _host.IsDisposed) return Task.CompletedTask;
-        return SaveAsync(workspace, KeyBranch, Snapshot(_host.Documents, _host.ActiveDocument));
+        return SaveAsync(workspace, KeyBranch, Snapshot(_host.Tabs, _host.ActiveTab));
     }
 
     private Task SaveAsync(string workspace, string? branch, IReadOnlyList<SessionTab> tabs)
@@ -550,17 +565,24 @@ public sealed partial class SessionCoordinator : ObservableObject
 
     private static SessionRecord Record(string workspace, string? branch, IReadOnlyList<SessionTab> tabs) => new(workspace, branch, DateTimeOffset.UtcNow, tabs);
 
-    /// <summary>The tabs in their order. With no tab in front (a tool pane is), the one in front last counts as active.</summary>
-    private IReadOnlyList<SessionTab> Snapshot(IReadOnlyList<EditorViewModel> documents, EditorViewModel? active)
+    /// <summary>
+    /// The tabs in their order. With no tab in front (a tool pane is), the one in front last counts as active. An image has no caret
+    /// and nothing to scroll back to, so only its place, its pin and whether it was in front are kept.
+    /// </summary>
+    private IReadOnlyList<SessionTab> Snapshot(IReadOnlyList<IDocumentTab> tabs, IDocumentTab? active)
     {
-        var saved = documents.Where(document => !document.IsReadOnly).ToList();
-        if (active is null || !saved.Contains(active)) active = saved.OrderByDescending(document => _lastActive.GetValueOrDefault(document.State.Path)).FirstOrDefault();
-        return saved.Select(document => new SessionTab(document.State.Path, document.State.CaretLine, document.State.CaretColumn,
-            document.PendingScroll ?? document.ScrollOffset, document.IsPinned, ReferenceEquals(document, active), _lastActive.GetValueOrDefault(document.State.Path))).ToList();
+        var saved = tabs.Where(tab => tab is not EditorViewModel { IsReadOnly: true }).ToList();
+        if (active is null || !saved.Contains(active)) active = saved.OrderByDescending(tab => _lastActive.GetValueOrDefault(tab.ContentId)).FirstOrDefault();
+        return saved.Select(tab =>
+        {
+            var document = tab as EditorViewModel;
+            return new SessionTab(tab.ContentId, document?.State.CaretLine ?? 1, document?.State.CaretColumn ?? 1, document is null ? 0 : document.PendingScroll ?? document.ScrollOffset,
+                tab.IsPinned, ReferenceEquals(tab, active), _lastActive.GetValueOrDefault(tab.ContentId));
+        }).ToList();
     }
 
     /// <summary>A tab closed on its own goes onto the closed-tab stack just before it leaves the list; one that closes with its workspace does not.</summary>
-    private bool ClosedByHand(EditorViewModel removed) => _host.IsClosingByHand(removed.State.Path);
+    private bool ClosedByHand(IDocumentTab removed) => _host.IsClosingByHand(removed.ContentId);
 
     /// <summary>A restore nobody awaits but tests: a cancellation is its normal end, and a fault is reported like any background fault.</summary>
     private async Task Observed(Task work)

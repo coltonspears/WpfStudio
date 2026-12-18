@@ -1722,6 +1722,8 @@ Checked by reading only: every binding, command, resource key and glyph in `Quic
 
 Not validated: anything on screen or by keyboard and mouse, zoom about the pointer, panning, the colour under the pointer, the clipboard, Show in folder, opening a PDF or font in its default app, theme brushes in the preview in both themes, how the preview follows scrolling in a long file, and pictures with unusual DPI or colour formats.
 
+Later the same day: the Markdown preview this section describes was removed when the file-type work (PR #78) was merged with it, and `MarkdownPreviewParserTests` and `MarkdownPreviewShellTests` went with it. Markdown is previewed through the **Source / Split / Preview** bar instead, a picture opens in a tab of its own, and **Quick look** on that tab opens the overlay. `QuickLookShellTests` reach a picture that way now and passed on Windows, with the full window test.
+
 ## Format on save, code cleanup and .editorconfig (2026-12-17)
 
 Checked in a Linux container with .NET SDK 10.0.405, building with `-p:EnableWindowsTargeting=true`. WPF cannot run there, so no window was opened.

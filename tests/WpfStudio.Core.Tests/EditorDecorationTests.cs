@@ -90,6 +90,47 @@ public sealed class EditorDecorationTests
     }
 }
 
+public sealed class SolutionFoldingTests
+{
+    private const string Solution = """
+        Microsoft Visual Studio Solution File, Format Version 12.00
+        Project("{A}") = "App", "App.csproj", "{1}"
+        EndProject
+        Project("{A}") = "Tests", "Tests.csproj", "{2}"
+        	ProjectSection(ProjectDependencies) = postProject
+        		{1} = {1}
+        	EndProjectSection
+        EndProject
+        Global
+        	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+        		Debug|Any CPU = Debug|Any CPU
+        	EndGlobalSection
+        EndGlobal
+        """;
+
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public void ProjectsWithSectionsTheGlobalBlockAndItsSectionsFold(string lineBreak)
+    {
+        var text = Solution.ReplaceLineEndings(lineBreak);
+        var regions = SolutionFolding.Find(text);
+        string LineOf(int offset) => text[..offset].Split(lineBreak)[^1].Trim();
+        Assert.Equal(["Project(\"{A}\") = \"Tests\", \"Tests.csproj\", \"{2}\"", "ProjectSection(ProjectDependencies) = postProject", "Global", "GlobalSection(SolutionConfigurationPlatforms) = preSolution"],
+            regions.Select(region => LineOf(region.Start)));
+        Assert.Equal(["EndProject", "EndProjectSection", "EndGlobal", "EndGlobalSection"], regions.Select(region => LineOf(region.End)));
+    }
+
+    [Fact]
+    public void ABrokenFileFoldsWhatIsWholeInIt()
+    {
+        Assert.Empty(SolutionFolding.Find(""));
+        Assert.Empty(SolutionFolding.Find("EndProject\nEndGlobal\nGlobal\n\n"));
+        // The section is never closed, the block around it is.
+        Assert.Equal(6, Assert.Single(SolutionFolding.Find("Global\n\tGlobalSection(A) = preSolution\n\t\ta = b\nEndGlobal\n")).Start);
+    }
+}
+
 public sealed class ShiftingRangesTests
 {
     [Fact]
@@ -147,6 +188,13 @@ public sealed class WhitespaceCleanupTests
         Assert.Empty(WhitespaceCleanup.Edits("tidy\n", ".cs", true, true));
         Assert.Empty(WhitespaceCleanup.Edits("", ".cs", true, true));
     }
+
+    [Theory]
+    [InlineData(".md", "two spaces break a line  \nlike this\n")]
+    [InlineData(".markdown", "two spaces break a line  \nlike this\n")]
+    [InlineData(".tsv", "a\tb\t\n1\t\t\n")]
+    [InlineData(".csv", "a,b \n")]
+    public void WhitespaceThatMeansSomethingStays(string extension, string text) => Assert.Empty(WhitespaceCleanup.Edits(text, extension, trimTrailingWhitespace: true, ensureFinalNewline: true));
 
     [Fact]
     public void ALastLineOfOnlyWhitespaceIsTrimmedWithoutAddingASecondLineBreak()

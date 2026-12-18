@@ -66,6 +66,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         Explorer = new(this, Projects, _desktop, _clipboard); WpfExplorer = new(); AutoSave = new(this, store, Editor, dispatcher, messenger); Breakpoints = new(this, Debugger, messenger);
         // The group picker and the breakpoint settings are overlays as well, which the designer's native preview must not cover.
         FileGroups.Picker.PropertyChanged += OverlayFormChanged; Breakpoints.Settings.PropertyChanged += OverlayFormChanged;
+        Images = new(dispatcher, tools.WatchOpenDocuments, path => RelatedFileLocator.LocationFor(path, WorkspaceRoot), ReportBackgroundFault, _lifetime.Token);
         InspectionSources = new(this, store); DesignerContext = new(Designer, this);
         LiveInspection = new(dispatcher);
         LiveInspection.AttachHost(this);
@@ -93,6 +94,8 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     public DatabasePaneViewModel Database { get; }
     public Features.Profiling.MemoryProfilerViewModel MemoryProfiler { get; }
     public ObservableCollection<EditorViewModel> Documents { get; } = [];
+    /// <summary>The image tabs. While one is in front, <see cref="ActiveDocument"/> is null, as it is for a workbench.</summary>
+    public ImageDocumentsViewModel Images { get; }
     public ObservableCollection<WorkspaceProject> Projects { get; } = [];
     public ObservableCollection<string> RecentWorkspaces { get; } = [];
     /// <summary>Replaced in one notification: the Search pane groups by file, and grouping re-sorts on every single add.</summary>
@@ -152,7 +155,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand] private void ExpandAll() => ActiveDocument?.SetAllFolded(false);
     public string WindowTitle => Workspace == null ? "WpfStudio" : $"{Path.GetFileNameWithoutExtension(Workspace.Path)} — WpfStudio";
     public bool HasWorkspace => Workspace != null;
-    public bool IsWelcomeVisible => Documents.Count == 0;
+    public bool IsWelcomeVisible => !HasDocuments;
     partial void OnWorkspaceChanged(WorkspaceSnapshot? value) { Messenger.Send(new WorkspaceChangedMessage(value)); NotifyWorkspaceSummary(); _partialPropertySupport.Clear(); XamlAnalysis.Reset(value); }
     partial void OnStartupProjectChanged(WorkspaceProject? value) { if (value != null) _ = GuardAsync(RefreshLaunchChoicesAsync); }
     partial void OnConfigurationChanged(string value) { if (!string.IsNullOrWhiteSpace(value)) ScheduleContextReload(); }
@@ -213,7 +216,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     }
     [RelayCommand] private Task OpenWorkspaceAsync() => GuardAsync(async () => { var path = await _files.OpenFileAsync("Open solution or project", "Solutions, solution filters and projects|*.sln;*.slnx;*.slnf;*.csproj"); if (path != null) await LoadWorkspaceAsync(path); });
     [RelayCommand] private Task OpenRecentAsync(string? path) => path == null ? Task.CompletedTask : GuardAsync(() => LoadWorkspaceAsync(path));
-    [RelayCommand] private Task OpenFileAsync() => GuardAsync(async () => { var path = await _files.OpenFileAsync("Open file", "Source files|*.cs;*.xaml;*.sql;*.json;*.xml;*.props;*.targets;*.csproj;*.md;*.txt|All files|*.*"); if (path != null) await OpenDocumentAsync(path); });
+    [RelayCommand] private Task OpenFileAsync() => GuardAsync(async () => { var path = await _files.OpenFileAsync("Open file", FileTypes.OpenFilter); if (path != null) await OpenDocumentAsync(path); });
     public Task LoadWorkspaceAsync(string path) => WorkspaceLifecycle.LoadWorkspaceAsync(path);
     // Any other status written meanwhile is newer than the refresh's result and stays.
     private bool _statusShowsModelRefresh;
@@ -275,7 +278,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     public Task OpenDocumentAsync(string path) => DocumentSessions.OpenDocumentAsync(path);
     private void AddDocument(DocumentState state) => DocumentSessions.AddDocument(state);
     public Task<bool> CloseDocumentAsync(EditorViewModel document, bool discardChanges = false) => DocumentSessions.CloseDocumentAsync(document, discardChanges);
-    [RelayCommand] private Task CloseActiveAsync() => GuardAsync(async () => { if (ActiveWorkbench is { } workbench) WorkbenchCloseRequested?.Invoke(workbench); else if (ActiveDocument != null) await CloseDocumentAsync(ActiveDocument); });
+    [RelayCommand] private Task CloseActiveAsync() => GuardAsync(async () => { if (ActiveWorkbench is { } workbench) WorkbenchCloseRequested?.Invoke(workbench); else if (Images.Active is { } image) CloseImage(image); else if (ActiveDocument != null) await CloseDocumentAsync(ActiveDocument); });
     private bool CanSaveActiveDocument() => ActiveDocument != null;
     [RelayCommand(CanExecute = nameof(CanSaveActiveDocument))] private Task SaveAsync() => GuardAsync(async () => { if (ActiveDocument != null) await SaveDocumentAsync(ActiveDocument); });
     [RelayCommand] private Task SaveAllAsync() => GuardAsync(async () => await SaveAllDocumentsAsync());
@@ -495,7 +498,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     {
         if (StartupProject == null) return;
         var targetProject = Projects.FirstOrDefault(p => p.ProjectPath == Explorer.SelectedNode?.ProjectPath) ?? StartupProject;
-        var source = await _files.OpenFileAsync("Import resource asset", "Assets|*.png;*.jpg;*.jpeg;*.ico;*.svg;*.ttf;*.otf|All files|*.*"); if (source == null) return;
+        var source = await _files.OpenFileAsync("Import resource asset", "Assets|*.png;*.bmp;*.jpg;*.jpeg;*.gif;*.ico;*.tif;*.tiff;*.svg;*.ttf;*.otf|All files|*.*"); if (source == null) return;
         var destination = Path.Combine(Path.GetDirectoryName(targetProject.ProjectPath)!, "Assets", Path.GetFileName(source));
         if (File.Exists(destination)) throw new IOException("An asset with that name already exists.");
         // A review that is declined must not leave the project file behind as a hidden buffer that no later change on disk refreshes.
@@ -593,7 +596,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         foreach (var doc in Documents) await _store.DeleteRecoveryAsync(doc.State.Path);
         return true;
     }
-    private Task SaveSettingsAsync() => _settings.SaveAsync(new StudioSettings { RecentWorkspaces = RecentWorkspaces.ToList(), OpenDocuments = Documents.Select(d => d.State.Path).ToList(), WorkspacePath = Workspace?.Path, Configuration = Configuration, StartupProject = StartupProject?.ProjectPath, Theme = ThemeName, ShowInlayHints = ShowInlayHints, ShowInlineBlame = ShowInlineBlame, ShowCodeLens = ShowCodeLens, AutoReloadUnchangedFiles = ExternalChanges.AutoReloadUnchangedFiles, ShowQuickInfo = ShowQuickInfo, NestRelatedFiles = Explorer.NestRelatedFiles, Editor = Editor.ToSettings(), CodeAssist = CodeAssist.ToSettings(), Debugging = DebuggingSettings(), Network = Network.ToSettings(), Symbols = Symbols.ToSettings() });
+    private Task SaveSettingsAsync() => _settings.SaveAsync(new StudioSettings { RecentWorkspaces = RecentWorkspaces.ToList(), OpenDocuments = OpenTabs.Select(tab => tab.ContentId).ToList(), WorkspacePath = Workspace?.Path, Configuration = Configuration, StartupProject = StartupProject?.ProjectPath, Theme = ThemeName, ShowInlayHints = ShowInlayHints, ShowInlineBlame = ShowInlineBlame, ShowCodeLens = ShowCodeLens, AutoReloadUnchangedFiles = ExternalChanges.AutoReloadUnchangedFiles, ShowQuickInfo = ShowQuickInfo, NestRelatedFiles = Explorer.NestRelatedFiles, Editor = Editor.ToSettings(), CodeAssist = CodeAssist.ToSettings(), Debugging = DebuggingSettings(), Network = Network.ToSettings(), Symbols = Symbols.ToSettings() });
     private async Task GuardAsync(Func<Task> action)
     {
         try { await action(); }
@@ -611,7 +614,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         if (_disposed) return;
         _disposed = true;
         Messenger.UnregisterAll(this); _workspace.WorkerExited -= WorkerExited;
-        XamlAnalysis.Dispose(); ProjectErrors.Dispose(); ExternalChanges.Dispose(); AutoSave.Dispose(); DisposeSettings(); DisposeProjectRefresh(); TaskList.Dispose(); Tasks.Dispose(); Palette.Dispose();
+        XamlAnalysis.Dispose(); ProjectErrors.Dispose(); ExternalChanges.Dispose(); Images.Dispose(); AutoSave.Dispose(); DisposeSettings(); DisposeProjectRefresh(); TaskList.Dispose(); Tasks.Dispose(); Palette.Dispose();
         FileGroups.Picker.PropertyChanged -= OverlayFormChanged; Breakpoints.Settings.PropertyChanged -= OverlayFormChanged;
         Breakpoints.Dispose();
         Features.Dispose();

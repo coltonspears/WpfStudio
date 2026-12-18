@@ -19,6 +19,7 @@ public sealed partial class ShellViewModel
 
     private void InitializeExperience()
     {
+        InitializeImages();
         Documents.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasDocuments));
         InitializeSplitDesigner();
         InitializeSnippets();
@@ -39,7 +40,8 @@ public sealed partial class ShellViewModel
     public string WorkspaceName => Workspace == null ? "" : Path.GetFileNameWithoutExtension(Workspace.Path);
     public string WorkspaceSummary => Workspace == null ? "" : $"{LoadedProjects.Summary(Workspace)} · .NET SDK {Workspace.SdkVersion}";
     public string CommandCenterText => Workspace == null ? "Search files and commands" : WorkspaceName;
-    public bool HasDocuments => Documents.Count > 0;
+    /// <summary>A file is open in any tab, as text or as an image.</summary>
+    public bool HasDocuments => Documents.Count > 0 || Images.Items.Count > 0;
     private void NotifyWorkspaceSummary()
     {
         OnPropertyChanged(nameof(WorkspaceName)); OnPropertyChanged(nameof(WorkspaceSummary)); OnPropertyChanged(nameof(CommandCenterText));
@@ -85,7 +87,7 @@ public sealed partial class ShellViewModel
         document.RelatedFiles.Clear();
         foreach (var file in related) document.RelatedFiles.Add(new RelatedFile(RelatedFileLocator.RoleFor(path, file), file));
     }
-    private void RefreshAllRelated() { foreach (var document in Documents) RefreshRelated(document); }
+    private void RefreshAllRelated() { foreach (var document in Documents) RefreshRelated(document); Images.RefreshLocations(); }
     private string WorkspaceRoot => Workspace == null ? "" : Path.GetDirectoryName(Path.GetFullPath(Workspace.Path)) ?? "";
     private string RelativeDirectory(string path) => RelatedFileLocator.RelativeDirectory(path, WorkspaceRoot);
 
@@ -280,7 +282,8 @@ public sealed partial class ShellViewModel
         yield return Command("View", "Output", ShowToolCommand, Workbenches.Output, icon: "Output");
         yield return Command("View", "Problems", ShowToolCommand, Workbenches.Problems, icon: "Warning");
         yield return Command("View", "Search results", ShowToolCommand, Workbenches.Search, icon: "Search");
-        if (ActiveDocument is { IsMarkdown: true }) yield return Command("View", "Toggle Markdown preview", ToggleMarkdownPreviewCommand, icon: "Eye", detail: "Text, text beside the preview, or the preview only");
+        if (ActiveDocument?.Preview is { } preview) yield return Command("View", "Toggle preview", preview.ToggleCommand, shortcut: "Ctrl+Shift+V", icon: "Eye", detail: "Between a Markdown page or a table and its text");
+        if (Images.Active is { } picture) yield return Command("View", "Quick look", picture.ShowQuickLookCommand, icon: "Eye", detail: "The picture's colours, pack URI and the other pictures of its folder");
         yield return Command("View", "Terminal", ShowToolCommand, Workbenches.Terminal, shortcut: "Ctrl+`", icon: "Terminal");
         yield return Command("View", "Debugger", ShowToolCommand, Workbenches.Debugger, icon: "Bug");
         yield return Command("View", "SQL Server", ShowToolCommand, Workbenches.Database, icon: "Database");

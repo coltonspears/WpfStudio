@@ -78,6 +78,13 @@ public sealed class SolutionExplorerViewModelTests
         explorer.SelectedNode = null;
         await explorer.EditProjectCommand.ExecuteAsync(null);
         Assert.Equal([projects[1].ProjectPath], host.Opened);
+
+        // On the solution's own node the command is about the solution file, and says so.
+        Assert.Equal("Edit project file", explorer.EditFileLabel);
+        explorer.SelectedNode = explorer.Nodes[0];
+        Assert.Equal("Edit solution file", explorer.EditFileLabel);
+        await explorer.EditProjectCommand.ExecuteAsync(null);
+        Assert.Equal(host.WorkspacePath, host.Opened[^1]);
     }
 
     [Fact]

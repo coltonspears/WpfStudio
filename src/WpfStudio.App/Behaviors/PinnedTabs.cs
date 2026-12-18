@@ -3,12 +3,12 @@ using System.Windows;
 using System.Windows.Threading;
 using AvalonDock;
 using AvalonDock.Layout;
-using WpfStudio.App.ViewModels;
+using WpfStudio.App.Features.Documents;
 
 namespace WpfStudio.App.Behaviors;
 
 /// <summary>
-/// Puts pinned editor tabs before the others in each tab group. The shell keeps its document list in that order, but the dock does not
+/// Puts pinned tabs before the others in each tab group. The shell keeps its document list in that order, but the dock does not
 /// follow a move within the list it shows, so the tabs are moved here whenever the list reorders or grows.
 /// </summary>
 public static class PinnedTabs
@@ -47,5 +47,5 @@ public static class PinnedTabs
         }
     }
 
-    private static bool IsPinned(LayoutContent tab) => tab.Content is EditorViewModel { IsPinned: true };
+    private static bool IsPinned(LayoutContent tab) => tab.Content is IDocumentTab { IsPinned: true };
 }

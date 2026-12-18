@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using WpfStudio.App.Features.Documents;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Projects.FileNesting;
 
@@ -34,18 +35,15 @@ public sealed partial class ExplorerNode : ObservableObject
     public bool IsFolder => Kind is not (ExplorerNodeKind.File or ExplorerNodeKind.Dependency);
     /// <summary>Solutions and loaded projects can be built, rebuilt, cleaned and restored from their context menu.</summary>
     public bool CanBuild => Kind is ExplorerNodeKind.Solution || IsLoadedProject;
+    /// <summary>The node stands for a file or a package of its own; the others only hold nodes and expand.</summary>
+    public bool CanOpen => !IsFolder;
     public string ToolTip => Path.Length > 0 ? Path : Detail.Length > 0 ? $"{Name} {Detail}" : Name;
     public string IconKind => _iconKind ?? Kind switch
     {
         ExplorerNodeKind.Solution => "Solution",
         ExplorerNodeKind.Dependencies => "Dependencies",
-        _ => System.IO.Path.GetExtension(Path).ToLowerInvariant() switch
-        {
-            ".csproj" or ".sln" or ".slnx" or ".slnf" => "Project",
-            _ when IsFolder => "Folder",
-            ".cs" => "CSharp", ".xaml" => "Xaml", ".sql" => "Sql",
-            ".png" or ".jpg" or ".jpeg" or ".ico" or ".svg" or ".ttf" or ".otf" => "Asset", _ => "File"
-        }
+        ExplorerNodeKind.Project => "Project",
+        _ => IsFolder ? "Folder" : FileTypes.For(Path).Icon
     };
     /// <summary>Identifies the same node in a rebuilt tree, so a reload keeps what was expanded and selected.</summary>
     public string Key => $"{Kind}|{ProjectPath}|{Path}|{Name}";

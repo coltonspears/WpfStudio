@@ -48,6 +48,13 @@ public sealed class QuickLookShellTests
         return path;
     }
 
+    /// <summary>A picture opens in a tab of its own; the tab's Quick look button lays the overlay over it.</summary>
+    private static async Task LookAtPictureAsync(ShellTestContext test, string path)
+    {
+        await test.Shell.OpenDocumentAsync(path);
+        await test.Shell.Images.Find(path)!.ShowQuickLookCommand.ExecuteAsync(null);
+    }
+
     private sealed class FakeQuickLookDesktop : IQuickLookDesktop
     {
         public List<BitmapSource> Images { get; } = [];
@@ -57,15 +64,22 @@ public sealed class QuickLookShellTests
     }
 
     [Fact]
-    public async Task OpeningAPngShowsItInQuickLookWithItsSize()
+    public async Task QuickLookOnAnImageTabShowsThePictureWithItsSize()
     {
         await using var test = new ShellTestContext();
         var path = await WriteAsync(test, "Assets/logo.png", Png(3, 2, Colors.Red));
 
+        // Opening the picture gives it a tab and nothing more.
         await test.Shell.OpenDocumentAsync(path);
+        var tab = test.Shell.Images.Find(path)!;
+        Assert.Same(tab, test.Shell.ActiveTab);
+        Assert.False(test.Shell.QuickLook.IsOpen);
+
+        await tab.ShowQuickLookCommand.ExecuteAsync(null);
 
         var quickLook = test.Shell.QuickLook;
         Assert.True(quickLook.IsOpen);
+        Assert.Same(tab, test.Shell.ActiveTab);
         Assert.Empty(test.Shell.Documents);
         Assert.True(quickLook.IsPicture);
         Assert.False(quickLook.IsHex);
@@ -91,6 +105,22 @@ public sealed class QuickLookShellTests
         Assert.Empty(quickLook.Frames);
         Assert.Null(quickLook.Image);
         Assert.False(test.Shell.Designer.IsOverlayOpen);
+        // The tab was under the overlay all along, and is what is left.
+        Assert.Same(tab, Assert.Single(test.Shell.OpenTabs));
+    }
+
+    [Fact]
+    public async Task QuickLookOnATabWhoseFileIsGoneSaysSo()
+    {
+        await using var test = new ShellTestContext();
+        var path = await WriteAsync(test, "logo.png", Png(3, 2, Colors.Red));
+        await test.Shell.OpenDocumentAsync(path);
+        File.Delete(path);
+
+        await test.Shell.Images.Find(path)!.ShowQuickLookCommand.ExecuteAsync(null);
+
+        Assert.False(test.Shell.QuickLook.IsOpen);
+        Assert.StartsWith("logo.png is no longer on disk", test.Shell.Status, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -98,7 +128,7 @@ public sealed class QuickLookShellTests
     {
         await using var test = new ShellTestContext();
         var path = await WriteAsync(test, "big.png", Png(400, 200, Colors.Green));
-        await test.Shell.OpenDocumentAsync(path);
+        await LookAtPictureAsync(test, path);
         var quickLook = test.Shell.QuickLook;
 
         quickLook.SetViewport(200, 200);
@@ -124,7 +154,7 @@ public sealed class QuickLookShellTests
         await using var test = new ShellTestContext();
         var path = await WriteAsync(test, "app.ico", Ico(16, 48, 32));
 
-        await test.Shell.OpenDocumentAsync(path);
+        await LookAtPictureAsync(test, path);
 
         var quickLook = test.Shell.QuickLook;
         // Smallest first, not the file's order (16, 48, 32).
@@ -192,7 +222,7 @@ public sealed class QuickLookShellTests
         var last = await WriteAsync(test, "Icons/a10.png", Png(10, 10, Colors.Red));
         await WriteAsync(test, "Icons/notes.txt", Encoding.ASCII.GetBytes("not a picture"));
 
-        await test.Shell.OpenDocumentAsync(middle);
+        await LookAtPictureAsync(test, middle);
         var quickLook = test.Shell.QuickLook;
         Assert.Equal("2 of 3", quickLook.PositionText);
 
@@ -210,6 +240,8 @@ public sealed class QuickLookShellTests
         Assert.Equal(first, quickLook.Path, ignoreCase: true);
         Assert.True(quickLook.IsOpen);
         Assert.Empty(test.Shell.Documents);
+        // Looking at the folder's other pictures opens no tabs for them.
+        Assert.Equal(middle, Assert.Single(test.Shell.Images.Items).FilePath, ignoreCase: true);
     }
 
     [Fact]
@@ -219,7 +251,7 @@ public sealed class QuickLookShellTests
         var projectPath = Path.GetFullPath(await test.CreateFileAsync("Controls/Controls.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\" />"));
         var asset = await WriteAsync(test, "Controls/Assets/logo.png", Png(2, 2, Color.FromArgb(128, 255, 128, 0)));
         test.Shell.Projects.Add(new WorkspaceProject("controls", "Controls", projectPath, "net10.0-windows", null, false, [new WorkspaceFile(asset, "logo.png", "Resource")], "Company.Controls"));
-        await test.Shell.OpenDocumentAsync(asset);
+        await LookAtPictureAsync(test, asset);
         var quickLook = test.Shell.QuickLook;
         var windows = new FakeQuickLookDesktop();
         quickLook.Windows = windows;
@@ -244,7 +276,7 @@ public sealed class QuickLookShellTests
     {
         await using var test = new ShellTestContext();
         var path = await WriteAsync(test, "loose.png", Png(1, 1, Colors.Red));
-        await test.Shell.OpenDocumentAsync(path);
+        await LookAtPictureAsync(test, path);
 
         test.Shell.QuickLook.CopyPackUriCommand.Execute(null);
 
@@ -258,7 +290,7 @@ public sealed class QuickLookShellTests
         await using var test = new ShellTestContext();
         var path = await WriteAsync(test, "broken.png", Encoding.ASCII.GetBytes("this is not a picture"));
 
-        await test.Shell.OpenDocumentAsync(path);
+        await LookAtPictureAsync(test, path);
 
         var quickLook = test.Shell.QuickLook;
         Assert.True(quickLook.IsOpen);
@@ -272,7 +304,7 @@ public sealed class QuickLookShellTests
     {
         await using var test = new ShellTestContext();
 
-        await test.Shell.OpenDocumentAsync(Path.Combine(test.Root, "gone.png"));
+        await test.Shell.OpenDocumentAsync(Path.Combine(test.Root, "gone.dll"));
 
         Assert.False(test.Shell.QuickLook.IsOpen);
         Assert.Equal("Manage binary assets through WPF Explorer; this file is not editable source text", test.Shell.Status);

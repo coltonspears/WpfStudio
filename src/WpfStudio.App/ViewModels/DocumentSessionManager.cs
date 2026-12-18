@@ -42,6 +42,7 @@ internal interface IDocumentSessionHost
     CodeAssistPreferences CodeAssist { get; }
     DebuggerViewModel Debugger { get; }
     DesignerViewModel Designer { get; }
+    ImageDocumentsViewModel Images { get; }
     StudioFeatures Features { get; }
     AutoSaveCoordinator AutoSave { get; }
     ExternalChangesViewModel ExternalChanges { get; }
@@ -52,6 +53,7 @@ internal interface IDocumentSessionHost
     IAsyncRelayCommand OpenGitCommand { get; }
     Task GuardAsync(Func<Task> action);
     void AppendOutput(string line);
+    void OpenUrl(string url);
     Task ApplyXamlCodeActionAsync(EditorViewModel editor, XamlCodeAction action);
     Task ApplyXamlRefactoringAsync(EditorViewModel editor, XamlRefactoringItem item);
     Task ApplyCSharpCodeActionAsync(EditorViewModel editor, CodeActionEntry action);
@@ -66,9 +68,11 @@ internal interface IDocumentSessionHost
     void RefreshRelated(EditorViewModel editor);
     /// <summary>An editor joined the tabs: its navigation bar, pin and places are wired to the shell.</summary>
     void DocumentOpened(EditorViewModel editor);
-    /// <summary>An editor's tab is about to close by itself, not with its workspace; it can be reopened.</summary>
-    void DocumentClosing(EditorViewModel editor);
+    /// <summary>A tab is about to close by itself, not with its workspace; it can be reopened.</summary>
+    void TabClosing(IDocumentTab tab);
     void NotifyWelcomeVisibleChanged();
+    /// <summary>Brings the tab that was in front before to the front again, after the active one closed.</summary>
+    void ActivateRecentTab();
     Task RefreshWpfAsync();
     /// <summary>Formats and tidies a document before an explicit save; returns a note for the status bar, or an empty string.</summary>
     Task<string> PrepareSaveAsync(EditorViewModel document);
@@ -86,8 +90,14 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
 
     public async Task OpenDocumentAsync(string path)
     {
-        if (Path.GetExtension(path).ToLowerInvariant() is ".dll" or ".exe" or ".pdb" or ".png" or ".jpg" or ".jpeg" or ".ico" or ".ttf" or ".otf" or ".zip" or ".gif" or ".bmp" or ".tif" or ".tiff")
-        { if (!await host.QuickLookAsync(path)) host.Status = "Manage binary assets through WPF Explorer; this file is not editable source text"; return; }
+        switch (FileTypes.For(path).Opening)
+        {
+            case FileOpening.Image: await host.Images.OpenAsync(path); return;
+            // Quick look shows what the editor does not open. A file that is gone has nothing to show, and the status says where such files are managed.
+            case FileOpening.Binary:
+                if (!await host.QuickLookAsync(path)) host.Status = "Manage binary assets through WPF Explorer; this file is not editable source text";
+                return;
+        }
         var doc = host.Store.Find(path) ?? await host.Store.OpenAsync(path);
         AddDocument(doc);
     }
@@ -99,6 +109,7 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         var vm = new EditorViewModel(state, host.WorkspaceClient, host.XamlCompletion, host.Dispatcher, host.AppendOutput, host.XamlResources)
         {
             Preferences = host.Editor,
+            Preview = DocumentPreviewViewModel.For(state, host.Editor, host.Dispatcher, message => { host.Status = message; host.AppendOutput(message); }),
             Performance = host.Performance.Monitor,
             CodeAssist = host.CodeAssist.Engine,
             DataTipEvaluator = (expression, token) => host.Debugger.IsStopped ? host.Debugger.EvaluateDataTipAsync(expression, token) : Task.FromResult<string?>(null),
@@ -136,6 +147,11 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         };
         vm.Diagnostics.CollectionChanged += (_, _) => host.RefreshEditorDiagnostics();
         vm.OpenRequested += path => _ = host.GuardAsync(() => OpenDocumentAsync(path));
+        if (vm.Preview is { } preview)
+        {
+            preview.FileRequested += path => _ = host.GuardAsync(() => OpenDocumentAsync(path));
+            preview.AddressRequested += address => _ = host.GuardAsync(() => { host.OpenUrl(address); return Task.CompletedTask; });
+        }
         host.RefreshRelated(vm);
         host.Documents.Add(vm); host.ActiveDocument = vm; host.Breakpoints.RefreshMarkers();
         host.DocumentOpened(vm);
@@ -158,10 +174,14 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         }
         if (host.Designer.SourcePath == document.State.Path) await host.Designer.CloseAsync();
         document.State.ContentChanged -= OnDocumentContentChanged;
-        host.DocumentClosing(document);
+        host.TabClosing(document);
         document.Dispose(); host.Documents.Remove(document); host.Store.Close(document.State);
         // Update ActiveDocument immediately before awaiting worker close / WPF refresh so no disposed document remains active.
-        if (ReferenceEquals(host.ActiveDocument, document)) host.ActiveDocument = host.Documents.LastOrDefault();
+        if (ReferenceEquals(host.ActiveDocument, document))
+        {
+            host.ActiveDocument = host.Documents.LastOrDefault();
+            if (host.ActiveDocument is null) host.ActivateRecentTab();
+        }
         host.NotifyWelcomeVisibleChanged();
         // Reconcile saved/discarded text before exposing closed-file index issues again. The watcher may not have reported the save yet.
         bool indexIsBehind = document.State.Extension == ".xaml" && host.WpfExplorer.Index?.Texts.TryGetValue(document.State.Path, out var indexedText) == true && indexedText != document.State.Content;
@@ -182,7 +202,7 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
     /// </summary>
     public async Task<bool> CloseAllDocumentsForWorkspaceAsync()
     {
-        if (host.Documents.Count == 0) return true;
+        if (host.Documents.Count == 0) { CloseImages(); return true; }
         // Until every tab is closed, automatic saving must not write edits that are about to be discarded.
         using var holdAutoSave = await host.AutoSave.SuspendAsync();
         var closing = host.Documents.ToArray();
@@ -202,20 +222,31 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
             doc.State.ContentChanged -= OnDocumentContentChanged;
             doc.Dispose(); host.Documents.Remove(doc); host.Store.Close(doc.State); host.XamlAnalysis.UntrackDocument(doc.State);
         }
+        CloseImages();
         host.ActiveDocument = null; host.NotifyWelcomeVisibleChanged();
         return true;
     }
 
+    public void CloseImage(ImageDocumentViewModel image) { host.TabClosing(image); host.Images.Close(image); }
+    private void CloseImages() { foreach (var image in host.Images.Items.ToArray()) host.Images.Close(image); }
+
     /// <summary>Closes tabs one at a time; Cancel on a save prompt keeps that tab and the ones after it open.</summary>
-    public async Task CloseDocumentsAsync(IReadOnlyList<EditorViewModel> documents)
+    public async Task CloseTabsAsync(IReadOnlyList<IDocumentTab> tabs)
     {
         var closed = 0;
-        foreach (var document in documents)
+        // The caller's list can be the open tabs themselves, which change with every tab that closes.
+        tabs = [.. tabs];
+        // Images are never unsaved, so nothing about them can be cancelled, and whatever becomes of the rest they are closed.
+        var images = tabs.OfType<ImageDocumentViewModel>().Where(host.Images.Items.Contains).ToArray();
+        var closesActiveImage = images.Contains(host.Images.Active);
+        foreach (var image in images) { CloseImage(image); closed++; }
+        foreach (var document in tabs.OfType<EditorViewModel>())
         {
             if (!host.Documents.Contains(document)) continue;
             if (!await CloseDocumentAsync(document)) break;
             closed++;
         }
+        if (closesActiveImage && host.ActiveDocument is null && host.Images.Active is null) host.ActivateRecentTab();
         host.Status = closed == 1 ? "Closed 1 tab" : $"Closed {closed} tabs";
     }
 
@@ -275,6 +306,7 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
 
     public async Task<DocumentState?> PrefetchDocumentAsync(string path, CancellationToken token)
     {
+        if (FileTypes.For(path).Opening != FileOpening.Text) return null;
         // Failures are reported when the tab itself is opened.
         try { return await Task.Run(() => host.Store.OpenAsync(path, token)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException) { return null; }

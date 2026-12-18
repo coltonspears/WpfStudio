@@ -31,7 +31,7 @@ public sealed partial class ShellViewModel
     partial void OnActiveDocumentChanged(EditorViewModel? value)
     {
         value?.RefreshCountsIfBehind();
-        if (value != null) { ActiveWorkbench = null; _lastEditor = value; }
+        if (value != null) { ActiveWorkbench = null; Images.Active = null; _lastEditor = value; }
         NotifyActiveDocumentChanged();
     }
     /// <summary>The active editor, or the one that was active before a tool pane took the focus, while its tab is still open.</summary>
@@ -40,6 +40,7 @@ public sealed partial class ShellViewModel
     {
         ActiveWorkbench = name;
         ActiveDocument = null;
+        Images.Active = null;
         // Restored tabs get the same lazy initialization as a menu-opened tab.
         if (name == Workbenches.Git && !_gitToolOpened)
         {

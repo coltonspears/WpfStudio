@@ -10,6 +10,7 @@ using AvalonDock.Core;
 using AvalonDock.Layout;
 using AvalonDock.Serializer.Xml;
 using CommunityToolkit.Mvvm.Messaging;
+using WpfStudio.App.Features.Documents;
 using WpfStudio.App.Features.WindowLayouts;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.App.Services;
@@ -37,7 +38,7 @@ public static class DockingBehavior
         private readonly ShellViewModel shell;
         private readonly Dictionary<string, object> staticContent = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> staticTitles = new(StringComparer.OrdinalIgnoreCase);
-        private readonly HashSet<EditorViewModel> closing = [];
+        private readonly HashSet<IDocumentTab> closing = [];
         private byte[]? defaultLayout;
         private object? welcomeContent;
         private bool restoring;
@@ -50,6 +51,8 @@ public static class DockingBehavior
             manager.ActiveContentChanged += ActiveChanged;
             shell.PropertyChanged += PropertyChanged;
             shell.Documents.CollectionChanged += DocumentsChanged;
+            shell.Images.PropertyChanged += ActiveImageChanged;
+            shell.Images.Items.CollectionChanged += DocumentsChanged;
             shell.ToolRequested += ShowTool;
             shell.WorkbenchCloseRequested += CloseWorkbench;
             shell.LayoutSaveRequested += Save;
@@ -78,7 +81,7 @@ public static class DockingBehavior
                 };
                 staticTitles[pane.ContentId] = pane.Title;
             }
-            foreach (var content in manager.Layout.Descendents().OfType<LayoutContent>().Where(x => x.Content is not EditorViewModel && !string.IsNullOrEmpty(x.ContentId)))
+            foreach (var content in manager.Layout.Descendents().OfType<LayoutContent>().Where(x => x.Content is not IDocumentTab && !string.IsNullOrEmpty(x.ContentId)))
             {
                 if (content.Content is null) continue;
                 staticContent[content.ContentId] = content.Content;
@@ -97,6 +100,12 @@ public static class DockingBehavior
         {
             if (args.PropertyName == nameof(ShellViewModel.ActiveDocument) && shell.ActiveDocument is { } active && !ReferenceEquals(manager.ActiveContent, active)) manager.ActiveContent = active;
         }
+        private void ActiveImageChanged(object? sender, PropertyChangedEventArgs args)
+        {
+            // A new image has no tab in the layout yet. Synchronizing adds it, and puts it in front then.
+            if (args.PropertyName == nameof(ImageDocumentsViewModel.Active) && shell.Images.Active is { } active && !ReferenceEquals(manager.ActiveContent, active)
+                && manager.Layout.Descendents().OfType<LayoutDocument>().Any(document => ReferenceEquals(document.Content, active))) manager.ActiveContent = active;
+        }
         private void ActiveChanged(object? sender, EventArgs args)
         {
             if (restoring) return;
@@ -104,6 +113,7 @@ public static class DockingBehavior
             {
                 if (!ReferenceEquals(shell.ActiveDocument, editor)) shell.ActiveDocument = editor;
             }
+            else if (manager.ActiveContent is ImageDocumentViewModel image) shell.Images.Active = image;
             else if (manager.Layout.Descendents().OfType<LayoutDocument>().FirstOrDefault(d => ReferenceEquals(d.Content, manager.ActiveContent)) is { } document)
                 shell.ActivateWorkbench(Workbenches.IsDocument(document.ContentId) ? document.ContentId : null);
         }
@@ -112,32 +122,33 @@ public static class DockingBehavior
         {
             if (restoring || defaultLayout is null) return;
             var documents = manager.Layout.Descendents().OfType<LayoutDocument>().ToArray();
-            foreach (var document in documents.Where(x => x.Content is EditorViewModel))
+            var tabs = shell.OpenTabs;
+            foreach (var document in documents)
             {
-                var editor = (EditorViewModel)document.Content;
-                if (!shell.Documents.Contains(editor)) { document.Parent?.RemoveChild(document); continue; }
-                document.ContentId = editor.ContentId;
-                document.Title = editor.Title;
+                if (document.Content is not IDocumentTab tab) continue;
+                if (!tabs.Contains(tab)) { document.Parent?.RemoveChild(document); continue; }
+                document.ContentId = tab.ContentId;
+                document.Title = tab.Title;
             }
             var pane = manager.Layout.Descendents().OfType<LayoutDocumentPane>().FirstOrDefault();
             if (pane is null) return;
-            var requestedEditor = shell.ActiveDocument;
-            var activateNewEditor = false;
-            foreach (var editor in shell.Documents.Where(editor => !manager.Layout.Descendents().OfType<LayoutDocument>().Any(x => ReferenceEquals(x.Content, editor))))
+            var requestedTab = shell.ActiveTab;
+            var activateNewTab = false;
+            foreach (var tab in tabs.Where(tab => !manager.Layout.Descendents().OfType<LayoutDocument>().Any(x => ReferenceEquals(x.Content, tab))))
             {
-                pane.Children.Add(new LayoutDocument { Content = editor, ContentId = editor.ContentId, Title = editor.Title });
-                activateNewEditor |= ReferenceEquals(requestedEditor, editor);
+                pane.Children.Add(new LayoutDocument { Content = tab, ContentId = tab.ContentId, Title = tab.Title });
+                activateNewTab |= ReferenceEquals(requestedTab, tab);
             }
             var welcome = manager.Layout.Descendents().OfType<LayoutDocument>().FirstOrDefault(x => x.ContentId == Workbenches.Welcome);
-            if (shell.Documents.Count > 0 && welcome is not null) welcome.Parent?.RemoveChild(welcome);
-            else if (shell.Documents.Count == 0 && welcome is null && welcomeContent is not null) pane.Children.Add(new LayoutDocument { Content = welcomeContent, ContentId = Workbenches.Welcome, Title = "Start", CanClose = false });
-            if (requestedEditor is not null && (activateNewEditor || manager.ActiveContent is null)) manager.ActiveContent = requestedEditor;
+            if (tabs.Count > 0 && welcome is not null) welcome.Parent?.RemoveChild(welcome);
+            else if (tabs.Count == 0 && welcome is null && welcomeContent is not null) pane.Children.Add(new LayoutDocument { Content = welcomeContent, ContentId = Workbenches.Welcome, Title = "Start", CanClose = false });
+            if (requestedTab is not null && (activateNewTab || manager.ActiveContent is null)) manager.ActiveContent = requestedTab;
         }
 #pragma warning disable VSTHRD100 // A WPF event must cancel synchronously; the awaits below are guarded.
         private async void DocumentClosing(object? sender, DocumentClosingEventArgs args)
 #pragma warning restore VSTHRD100
         {
-            if (args.Document.Content is not EditorViewModel document)
+            if (args.Document.Content is not IDocumentTab tab)
             {
                 if (Workbenches.IsDocument(args.Document.ContentId))
                 {
@@ -148,10 +159,14 @@ public static class DockingBehavior
                 return;
             }
             args.Cancel = true;
-            if (!closing.Add(document)) return;
-            try { await shell.CloseDocumentAsync(document); }
+            if (!closing.Add(tab)) return;
+            try
+            {
+                if (tab is ImageDocumentViewModel image) shell.CloseImage(image);
+                else if (tab is EditorViewModel document) await shell.CloseDocumentAsync(document);
+            }
             catch (Exception ex) { shell.Status = "Could not close document: " + ex.Message; }
-            finally { closing.Remove(document); }
+            finally { closing.Remove(tab); }
         }
         private void CloseWorkbench(string name)
         {
@@ -169,6 +184,7 @@ public static class DockingBehavior
             var selected = pane?.Children.FirstOrDefault(d => d.IsSelected)
                 ?? manager.Layout.Descendents().OfType<LayoutDocument>().FirstOrDefault(d => d.IsSelected);
             if (selected?.Content is EditorViewModel editor) shell.ActiveDocument = editor;
+            else if (selected?.Content is ImageDocumentViewModel image) shell.Images.Active = image;
             else shell.ActivateWorkbench(Workbenches.IsDocument(selected?.ContentId) ? selected!.ContentId : null);
         }
         private void ShowTool(string name)
@@ -254,7 +270,7 @@ public static class DockingBehavior
             // The keyboard stays on the tab or pane it was on when the layout still shows it, and goes to the active editor when not.
             if (focused is null) return true;
             var shown = manager.Layout.Descendents().OfType<LayoutContent>().Any(content => ReferenceEquals(content.Content, focused) && content is not LayoutAnchorable { IsVisible: false });
-            var keep = shown ? focused : shell.ActiveDocument;
+            var keep = shown ? focused : shell.ActiveTab;
             if (keep is not null && !ReferenceEquals(manager.ActiveContent, keep)) manager.ActiveContent = keep;
             return true;
         }
@@ -276,9 +292,9 @@ public static class DockingBehavior
                         args.Model.Title = staticTitles[current];
                     }
                     if (id == Workbenches.Agents && !placed.Add(id)) { args.Content = null!; args.Cancel = true; return; }
-                    if (id == Workbenches.Welcome && shell.Documents.Count > 0) { args.Cancel = true; return; }
-                    var editor = shell.Documents.FirstOrDefault(x => string.Equals(x.ContentId, id, StringComparison.OrdinalIgnoreCase));
-                    if (editor is not null) args.Content = editor;
+                    if (id == Workbenches.Welcome && shell.HasDocuments) { args.Cancel = true; return; }
+                    var tab = shell.OpenTabs.FirstOrDefault(x => string.Equals(x.ContentId, id, StringComparison.OrdinalIgnoreCase));
+                    if (tab is not null) args.Content = tab;
                     else if (id is not null && staticContent.TryGetValue(id, out var content)) args.Content = content;
                     else { args.Content = null!; args.Cancel = true; }
                 };
@@ -292,6 +308,7 @@ public static class DockingBehavior
         {
             manager.Loaded -= Loaded; manager.DocumentClosing -= DocumentClosing; manager.ActiveContentChanged -= ActiveChanged;
             shell.PropertyChanged -= PropertyChanged; shell.Documents.CollectionChanged -= DocumentsChanged;
+            shell.Images.PropertyChanged -= ActiveImageChanged; shell.Images.Items.CollectionChanged -= DocumentsChanged;
             shell.WindowLayouts.Detach(this);
             shell.ToolRequested -= ShowTool; shell.WorkbenchCloseRequested -= CloseWorkbench; shell.LayoutSaveRequested -= Save; shell.LayoutRestoreRequested -= Restore; shell.LayoutResetRequested -= Reset; shell.Messenger.UnregisterAll(this);
         }
@@ -302,5 +319,5 @@ public static class DockingBehavior
 public sealed class DocumentDockStyleSelector : StyleSelector
 {
     public Style? DocumentStyle { get; set; }
-    public override Style? SelectStyle(object item, DependencyObject container) => container is LayoutDocumentItem && item is EditorViewModel ? DocumentStyle : null;
+    public override Style? SelectStyle(object item, DependencyObject container) => container is LayoutDocumentItem && item is IDocumentTab ? DocumentStyle : null;
 }

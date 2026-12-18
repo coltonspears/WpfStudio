@@ -1,0 +1,50 @@
+<UserControl x:Class="WpfStudio.App.Features.Documents.DocumentPreviewView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:documents="clr-namespace:WpfStudio.App.Features.Documents"
+             x:Name="Root" Background="{DynamicResource EditorBrush}">
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="14,0,10,0" MinHeight="28">
+      <Border.Style>
+        <Style TargetType="Border">
+          <Style.Triggers>
+            <!-- A page has no bar unless there is something to say about it. -->
+            <MultiDataTrigger>
+              <MultiDataTrigger.Conditions>
+                <Condition Binding="{Binding Details}" Value="" />
+                <Condition Binding="{Binding Note}" Value="" />
+              </MultiDataTrigger.Conditions>
+              <Setter Property="Visibility" Value="Collapsed" />
+            </MultiDataTrigger>
+          </Style.Triggers>
+        </Style>
+      </Border.Style>
+      <DockPanel>
+        <CheckBox DockPanel.Dock="Right" Content="First row is a header" IsChecked="{Binding HasHeader}" FontSize="11.5" VerticalAlignment="Center" Visibility="{Binding Details, Converter={StaticResource Presence}}" />
+        <TextBlock DockPanel.Dock="Left" Text="{Binding Details}" Foreground="{DynamicResource MutedBrush}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,14,0" Visibility="{Binding Details, Converter={StaticResource Presence}}" />
+        <TextBlock Text="{Binding Note}" ToolTip="{Binding Note}" Foreground="{DynamicResource WarningBrush}" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,14,0" />
+      </DockPanel>
+    </Border>
+    <Grid>
+      <documents:MarkdownView Editor="{Binding Editor, ElementName=Root}">
+        <documents:MarkdownView.Style>
+          <Style TargetType="documents:MarkdownView">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers><DataTrigger Binding="{Binding Kind}" Value="{x:Static documents:PreviewKind.Markdown}"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+          </Style>
+        </documents:MarkdownView.Style>
+      </documents:MarkdownView>
+      <documents:TableView>
+        <documents:TableView.Style>
+          <Style TargetType="documents:TableView">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers><DataTrigger Binding="{Binding Kind}" Value="{x:Static documents:PreviewKind.Table}"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+          </Style>
+        </documents:TableView.Style>
+      </documents:TableView>
+      <Border Background="{DynamicResource EditorBrush}" Visibility="{Binding IsEmpty, Converter={StaticResource BooleanToVisibility}}">
+        <TextBlock Text="There is nothing in this file to show yet." Style="{StaticResource Caption}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Border>
+    </Grid>
+  </DockPanel>
+</UserControl>

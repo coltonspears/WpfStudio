@@ -8,6 +8,14 @@ public static class ReleaseNoteCatalog
 {
     public static IReadOnlyList<ReleaseNote> All { get; } =
     [
+        new("Unreleased", "Images, Markdown, tables and project files",
+        [
+            "PNG, BMP, JPEG, GIF, ICO and TIFF files open in a tab of their own, with zoom, the sizes in an icon and the pages of a scan. The picture follows its file when another program saves it, and its tab is reopened with the solution's other tabs.",
+            "Markdown files show the finished page beside the text. It follows your typing and your scrolling, colours code and opens links to other files. Pictures from the web are not loaded.",
+            "CSV and TSV files open as a table. A double click on a row goes to its line in the text.",
+            "Source, Split and Preview above the file switch between the two, as does Ctrl+Shift+V. Your choice is kept for each of the two kinds.",
+            "Solution files have colours and folding, and project files and the other MSBuild files are treated as the XML they are: colours, folding and Ctrl+/. Right-click the solution in Solution Explorer to edit its file.",
+        ]),
         new("Unreleased", "A keyboard map of the app you are building",
         [
             "WPF > Keyboard map of this app… lists every shortcut, mouse gesture and access key of your WPF app, read from its XAML and C#, sorted by gesture with where each is written and where it works.",
@@ -637,11 +645,10 @@ public static class ReleaseNoteCatalog
             "Wrap elements in a container or remove one, and convert between attributes and property elements, StackPanel and Grid, and self-closing and open tags.",
             "On a binding to a member the view model lacks, create the property or command in that class's own style and go to it; a view can also declare the view model named for it as its d:DataContext.",
         ]),
-        new("Unreleased", "Look at pictures and binary files, and preview Markdown",
+        new("Unreleased", "Quick look for pictures and binary files",
         [
-            "Opening a picture shows it in quick look: fitted, zoomable and pannable on a checkerboard, dark or light backdrop, with its size, DPI and pixel format, every size of an icon, and the colour under the pointer. Copy its pack URI, an Image element or the picture itself, and move to the next or previous picture of the folder with the arrow keys.",
-            "Other binary files show the hex of their start and what kind of file they are, with the name and target framework of a .NET assembly.",
-            "A Markdown file's Preview chip shows the rendered text beside the source or on its own. It follows typing and scrolling, and its links open in the browser or in WpfStudio.",
+            "Quick look on an image tab lays the picture over the window: fitted, zoomable and pannable on a checkerboard, dark or light backdrop, with its size, DPI and pixel format, every size of an icon, and the colour under the pointer. Copy its pack URI, an Image element or the picture itself, and move to the next or previous picture of the folder with the arrow keys.",
+            "Opening another binary file shows the hex of its start and what kind of file it is, with the name and target framework of a .NET assembly.",
         ]),
         new("Unreleased", "A more useful completion list",
         [

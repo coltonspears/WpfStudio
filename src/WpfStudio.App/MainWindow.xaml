@@ -111,7 +111,7 @@
     <shell:ExternalChangesBanner DockPanel.Dock="Top" Visibility="{Binding ExternalChanges.HasChanges, Converter={StaticResource BooleanToVisibility}}" />
     <shell:RuntimeBanner DockPanel.Dock="Top" Visibility="{Binding Runtimes.IsVisible, Converter={StaticResource BooleanToVisibility}}" />
     <dock:DockingManager x:Name="DockManager" Margin="6,0,6,0" DocumentsSource="{Binding Documents}" LayoutItemContainerStyleSelector="{StaticResource DocumentStyles}" b:DockingBehavior.Shell="{Binding}"
-                         b:PinnedTabs.Source="{Binding Documents}" DocumentContextMenu="{DynamicResource StudioDocumentContextMenu}"
+                         b:PinnedTabs.Source="{Binding OpenTabs}" DocumentContextMenu="{DynamicResource StudioDocumentContextMenu}"
                          Background="{DynamicResource WindowBrush}" Foreground="{DynamicResource TextBrush}" GridSplitterWidth="5" GridSplitterHeight="5"
                          DocumentPaneControlStyle="{DynamicResource StudioDocumentPaneStyle}" AnchorablePaneControlStyle="{DynamicResource StudioAnchorablePaneStyle}"
                          DocumentHeaderTemplate="{DynamicResource StudioDocumentHeaderTemplate}" AnchorableHeaderTemplate="{DynamicResource StudioAnchorableHeaderTemplate}" AnchorableTitleTemplate="{DynamicResource StudioAnchorableTitleTemplate}">

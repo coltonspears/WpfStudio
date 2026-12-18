@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.IO;
+using WpfStudio.App.Features.Documents;
 using WpfStudio.App.Features.Session;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Documents;
@@ -20,8 +22,11 @@ public sealed partial class ShellViewModel : ISessionHost
     private void InitializeSession()
     {
         Session = new(this, _paths.DataDirectory);
-        Documents.CollectionChanged += (_, change) => Session.DocumentsChanged(change);
+        // The list of every file's tab, which follows the editors and the images as they open and close.
+        _openTabs.CollectionChanged += (_, change) => Session.TabsChanged(change);
         PropertyChanged += SessionShellChanged;
+        // An image coming to the front from another image or from a tool pane changes no editor, so nothing above reports it.
+        Images.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(ImageDocumentsViewModel.Active) && Images.Active is not null) Session.ActiveTabChanged(); };
         LayoutRestoreRequested += Session.StartupFinished;
         // Raised as WpfStudio closes, once unsaved documents were dealt with and while the tabs are still open (and by Save current layout).
         LayoutSaveRequested += Session.Closing;
@@ -32,7 +37,7 @@ public sealed partial class ShellViewModel : ISessionHost
     {
         if (args.PropertyName == nameof(Workspace)) Session.WorkspaceChanged(Workspace?.Path, IsBusy);
         else if (args.PropertyName == nameof(IsBusy)) Session.BusyChanged(IsBusy);
-        else if (args.PropertyName == nameof(ActiveDocument)) Session.ActiveDocumentChanged();
+        else if (args.PropertyName == nameof(ActiveDocument)) Session.ActiveTabChanged();
     }
 
     private IEnumerable<PaletteEntry> SessionCommands()
@@ -51,10 +56,25 @@ public sealed partial class ShellViewModel : ISessionHost
     Task<DocumentState?> ISessionHost.PrefetchAsync(string path, CancellationToken token) => DocumentSessions.PrefetchDocumentAsync(path, token);
     void ISessionHost.AddDocument(DocumentState state) => AddDocument(state);
     void ISessionHost.ReleasePrefetched(DocumentState state) { if (!Documents.Any(document => ReferenceEquals(document.State, state))) _store.Close(state); }
-    Task<bool> ISessionHost.CloseDocumentAsync(EditorViewModel document) => CloseDocumentAsync(document);
-    void ISessionHost.Pin(EditorViewModel document)
+    IReadOnlyList<IDocumentTab> ISessionHost.Tabs => _openTabs;
+    IDocumentTab? ISessionHost.ActiveTab => ActiveTab;
+    void ISessionHost.Activate(IDocumentTab tab) => ActivateTab(tab);
+    bool ISessionHost.AddImage(string path)
     {
-        document.IsPinned = true;
+        if (FileTypes.For(path).Opening != FileOpening.Image) return false;
+        // A file deleted since it was found is only counted as gone, by the restore that asked for it.
+        Images.OpenAsync(path).Forget(fault => { if (fault is not FileNotFoundException) ReportBackgroundFault(fault); });
+        return true;
+    }
+    Task<bool> ISessionHost.CloseTabAsync(IDocumentTab tab)
+    {
+        if (tab is EditorViewModel document) return CloseDocumentAsync(document);
+        if (tab is ImageDocumentViewModel image) CloseImage(image);
+        return Task.FromResult(true);
+    }
+    void ISessionHost.Pin(IDocumentTab tab)
+    {
+        tab.IsPinned = true;
         KeepPinnedFirst();
         SavePinsAsync(except: null).Forget(ReportBackgroundFault);
     }

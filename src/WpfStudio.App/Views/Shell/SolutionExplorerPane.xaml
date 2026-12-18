@@ -60,7 +60,7 @@
               <MenuItem Header="{Binding Explorer.SelectedNode.MenuName}" HeaderStringFormat="Clean only {0}" c:Ui.Icon="Trash" Command="{Binding CleanProjectOnlyCommand}" />
             </MenuItem>
             <Separator Visibility="{Binding Explorer.SelectedNode.CanBuild, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
-            <MenuItem Header="Open" c:Ui.Icon="File" Command="{Binding OpenNodeCommand}" CommandParameter="{Binding Explorer.SelectedNode}" />
+            <MenuItem Header="Open" c:Ui.Icon="File" Command="{Binding OpenNodeCommand}" CommandParameter="{Binding Explorer.SelectedNode}" Visibility="{Binding Explorer.SelectedNode.CanOpen, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="New WPF item…" c:Ui.Icon="NewFile" Command="{Binding NewWpfItemCommand}" InputGestureText="Ctrl+Shift+N" />
             <MenuItem Header="Add to file group…" c:Ui.Icon="Pin" Command="{Binding FileGroups.AddSelectedCommand}" />
             <Separator Visibility="{Binding Explorer.SelectedNode.HasLocation, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
@@ -97,7 +97,7 @@
             <MenuItem Header="Choose projects to load…" Command="{Binding ChooseProjectsToLoadCommand}" Visibility="{Binding Explorer.SelectedNode.IsSolution, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Load all projects" Command="{Binding LoadAllProjectsCommand}" Visibility="{Binding IsPartiallyLoaded, Converter={StaticResource BooleanToVisibility}}" />
             <MenuItem Header="Save as solution filter…" c:Ui.Icon="Save" Command="{Binding SaveSolutionFilterCommand}" Visibility="{Binding Explorer.SelectedNode.IsSolution, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
-            <MenuItem Header="Edit project file" Command="{Binding Explorer.EditProjectCommand}" />
+            <MenuItem Header="{Binding Explorer.EditFileLabel}" c:Ui.Icon="Markup" Command="{Binding Explorer.EditProjectCommand}" />
             <MenuItem Header="Manage NuGet packages…" c:Ui.Icon="Package" Command="{Binding OpenSelectedProjectPackagesCommand}" />
             <Separator />
             <MenuItem Header="Git changes…" c:Ui.Icon="Git" Command="{Binding OpenGitCommand}" />

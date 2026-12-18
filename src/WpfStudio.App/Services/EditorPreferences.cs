@@ -73,6 +73,8 @@ public sealed partial class EditorPreferences : ObservableObject
     [ObservableProperty] public partial bool ShowMarkerBar { get; set; } = true;
     [ObservableProperty] public partial bool ShowNavigationBar { get; set; } = true;
     [ObservableProperty] public partial bool AutoRefreshProject { get; set; } = true;
+    [ObservableProperty] public partial DocumentLayout MarkdownLayout { get; set; } = DocumentLayout.Split;
+    [ObservableProperty] public partial DocumentLayout TableLayout { get; set; } = DocumentLayout.Preview;
 
     // Values typed into the settings page are kept inside ranges the editor can draw.
     partial void OnFontSizeChanged(double value) { if (!double.IsFinite(value) || value < MinimumFontSize || value > MaximumFontSize) FontSize = Math.Clamp(double.IsFinite(value) ? value : 13, MinimumFontSize, MaximumFontSize); }
@@ -105,6 +107,8 @@ public sealed partial class EditorPreferences : ObservableObject
         CompleteWhileTyping = settings.CompleteWhileTyping; PostfixTemplates = settings.PostfixTemplates; ShowMarkerBar = settings.ShowMarkerBar;
         ShowNavigationBar = settings.ShowNavigationBar;
         AutoRefreshProject = settings.AutoRefreshProject;
+        // A settings file can hold any number.
+        MarkdownLayout = Enum.IsDefined(settings.MarkdownLayout) ? settings.MarkdownLayout : DocumentLayout.Split; TableLayout = Enum.IsDefined(settings.TableLayout) ? settings.TableLayout : DocumentLayout.Preview;
         _savedFontFamily = FontFamily;
         OnPropertyChanged(nameof(FontFamilyChoices));
     }
@@ -121,7 +125,8 @@ public sealed partial class EditorPreferences : ObservableObject
         HighlightMatchingBrackets = HighlightMatchingBrackets, ShowIndentationGuides = ShowIndentationGuides, HighlightOccurrences = HighlightOccurrences,
         ControlClickNavigation = ControlClickNavigation, CompleteWhileTyping = CompleteWhileTyping,
         ShowNavigationBar = ShowNavigationBar,
-        PostfixTemplates = PostfixTemplates, ShowMarkerBar = ShowMarkerBar, AutoRefreshProject = AutoRefreshProject
+        PostfixTemplates = PostfixTemplates, ShowMarkerBar = ShowMarkerBar, AutoRefreshProject = AutoRefreshProject,
+        MarkdownLayout = MarkdownLayout, TableLayout = TableLayout
     };
 
     [RelayCommand] private void Reset() => Load(new EditorSettings());

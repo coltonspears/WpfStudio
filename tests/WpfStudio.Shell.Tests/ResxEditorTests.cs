@@ -77,7 +77,7 @@ public sealed class ResxEditorTests
 
         await WaitUntilAsync(() => Reads(designer, "Looks up a localized string similar to Welcome."), "the regenerated class");
         var expected = ResxClassGenerator.Generate(ResxFile.Parse(await File.ReadAllTextAsync(resx)).Entries, Options);
-        Assert.Equal(expected, await File.ReadAllTextAsync(designer));
+        Assert.Equal(expected, ReadWhileReplaced(designer));
     });
 
     [Fact]
@@ -149,8 +149,18 @@ public sealed class ResxEditorTests
     /// <summary>The save that writes the class is still running: a read that meets the writer means "not yet", not a failure.</summary>
     private static bool Reads(string path, string text)
     {
-        try { return File.ReadAllText(path).Contains(text, StringComparison.Ordinal); }
+        try { return ReadWhileReplaced(path).Contains(text, StringComparison.Ordinal); }
         catch (IOException) { return false; }
+    }
+
+    /// <summary>
+    /// Reads a file that the app may be replacing at this moment. <see cref="File.ReadAllText(string)"/> does not share the file's
+    /// deletion, so it fails on such a file, and while it holds the file it makes the app's replace fail instead.
+    /// </summary>
+    private static string ReadWhileReplaced(string path)
+    {
+        using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+        return reader.ReadToEnd();
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition, string what)

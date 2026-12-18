@@ -1,5 +1,4 @@
 using System.IO;
-using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.Features.QuickLook;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Wpf;
@@ -7,8 +6,8 @@ using WpfStudio.Core.Wpf;
 namespace WpfStudio.App.ViewModels;
 
 /// <summary>
-/// Quick look for pictures and other binary files the editor does not open, and the shell's side of the Markdown
-/// preview. The overlay's model is created the first time it is asked for.
+/// Quick look for the binary files the editor does not open, and for a picture from the button on its tab. The
+/// overlay's model is created the first time it is asked for.
 /// </summary>
 public sealed partial class ShellViewModel : IQuickLookHost
 {
@@ -70,11 +69,9 @@ public sealed partial class ShellViewModel : IQuickLookHost
         else UpdateDesignerOverlay();
     }
 
-    /// <summary>View › Toggle Markdown preview: text, text and preview side by side, preview only.</summary>
-    [RelayCommand]
-    private void ToggleMarkdownPreview()
+    /// <summary>An image tab's Quick look button. The picture keeps its tab; the overlay lies over it until it is closed.</summary>
+    private async Task ShowImageInQuickLookAsync(string path)
     {
-        if (ActiveDocument?.MarkdownPreview is not { } preview) { Status = "Open a Markdown file to preview it"; return; }
-        preview.CycleCommand.Execute(null);
+        if (!await ((IDocumentSessionHost)this).QuickLookAsync(path)) Status = $"{Path.GetFileName(path)} is no longer on disk, so there is nothing to look at";
     }
 }

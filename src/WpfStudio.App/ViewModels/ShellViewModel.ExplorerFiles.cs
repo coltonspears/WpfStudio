@@ -172,8 +172,8 @@ public sealed partial class ShellViewModel : ISolutionExplorerFileHost
 
     async Task ISolutionExplorerFileHost.FollowMovesAsync(IReadOnlyList<FileMove> moves)
     {
-        var active = ActiveDocument;
-        string? activePath = null;
+        var active = ActiveTab;
+        var activePath = active?.ContentId;
         foreach (var document in Documents.ToArray())
         {
             if (FileMoves.Follow(document.State.Path, moves) is not { } target) continue;
@@ -186,16 +186,23 @@ public sealed partial class ShellViewModel : ISolutionExplorerFileHost
             await DocumentSessions.CloseDocumentAsync(document, discardChanges: true);
             if (dirty) state.Content = content;
             AddDocument(state);
-            Documents.FirstOrDefault(open => ReferenceEquals(open.State, state))?.Navigate(Math.Min(caret, state.Content.Length));
+            Documents.FirstOrDefault(open => ReferenceEquals(open.State, state))?.RestoreCaret(caret);
         }
-        var restore = activePath is null ? active : Documents.FirstOrDefault(document => document.State.Path.Equals(activePath, StringComparison.OrdinalIgnoreCase));
-        if (restore is not null && Documents.Contains(restore)) ActiveDocument = restore;
+        foreach (var image in Images.Items.ToArray())
+        {
+            if (FileMoves.Follow(image.FilePath, moves) is not { } target || !File.Exists(target)) continue;
+            if (ReferenceEquals(image, active)) activePath = target;
+            CloseImage(image);
+            await Images.OpenAsync(target);
+        }
+        if (activePath is not null) ActivateTab(FindTab(activePath));
     }
 
     async Task ISolutionExplorerFileHost.CloseDocumentsAsync(IReadOnlyList<string> paths)
     {
         foreach (var document in Documents.Where(document => paths.Any(path => document.State.Path.Equals(path, StringComparison.OrdinalIgnoreCase) || FileMoves.IsUnder(document.State.Path, path))).ToArray())
             await DocumentSessions.CloseDocumentAsync(document, discardChanges: true);
+        foreach (var image in Images.Items.Where(image => paths.Any(path => image.FilePath.Equals(path, StringComparison.OrdinalIgnoreCase) || FileMoves.IsUnder(image.FilePath, path))).ToArray()) CloseImage(image);
     }
 
     async Task ISolutionExplorerFileHost.OpenAtAsync(string path, int offset)
