@@ -158,6 +158,29 @@ public sealed partial class ApiClientViewModel
         return report;
     }
 
+    /// <summary>Asks for the CSV or JSON file whose rows a run takes, starting in the given folder or the solution's.</summary>
+    internal Task<string?> PickDataFileAsync(string? folder) =>
+        _files.OpenFileAsync("Choose a data file: each row is one pass of the run", "Data files (*.csv;*.json)|*.csv;*.json;*.tsv;*.txt|All files (*.*)|*.*", folder ?? WorkspaceDirectory);
+
+    /// <summary>The runner's memory of data files for the open solution, kept in the API client's own folder.</summary>
+    internal ApiDataRunSettings DataRunSettings => new(ApiDataRunSettings.PathFor(_store.Directory, WorkspaceDirectory));
+
+    /// <summary>The results as CSV, one line per request with a data run's row values, for a spreadsheet.</summary>
+    internal async Task ExportRunCsvAsync(RunReport report)
+    {
+        var name = SafeFileName(report.Folder.Length > 0 ? report.Folder : report.Collection) + ".run.csv";
+        var path = await _files.SaveFileAsync("Save the results as CSV", "CSV (*.csv)|*.csv", name);
+        if (path is null) return;
+        try
+        {
+            // With a byte order mark, so a spreadsheet reads the file as UTF-8.
+            await AtomicFile.WriteAsync(path, [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(RunReportExporter.ToCsv(report))], _lifetime.Token);
+            Status = "Saved the results to " + path;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { Status = "The results could not be saved: " + exception.Message; }
+        catch (OperationCanceledException) { }
+    }
+
     internal async Task ExportRunAsync(RunReport report, bool junit)
     {
         var name = SafeFileName(report.Folder.Length > 0 ? report.Folder : report.Collection) + (junit ? ".junit.xml" : ".run.json");

@@ -27,12 +27,16 @@ public sealed class RunResultViewModel(RequestRunResult result, bool showIterati
 
 /// <summary>
 /// The collection runner: sends every request of a collection or folder in order, with their tests and captures, a
-/// number of times, and lists how each went. The results can be saved as JSON or JUnit XML for a build server.
+/// number of times or once per row of a data file, and lists how each went. The results can be saved as JSON or
+/// JUnit XML for a build server, or as CSV.
 /// </summary>
 public sealed partial class ApiRunnerViewModel : ObservableObject
 {
     private readonly ApiClientViewModel _owner;
     private bool _finished;
+    // The data file of the run being listed, for its rows' headers, and the header results are being added under.
+    private ApiDataRunFile? _listedData;
+    private ApiDataRunGroupViewModel? _group;
 
     internal ApiRunnerViewModel(ApiClientViewModel owner, ApiCollection collection, ApiFolder? folder, string environment)
     {
@@ -44,6 +48,12 @@ public sealed partial class ApiRunnerViewModel : ObservableObject
         Scope = (RequestCount == 1 ? "1 request" : RequestCount + " requests") + " in the order the sidebar shows them, "
             + (environment.Length > 0 ? $"with the {environment} environment." : "with no environment.")
             + " Values a request captures are there for the requests after it.";
+        Data = new ApiDataRunViewModel(this, owner);
+        Data.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ApiDataRunViewModel.SelectedRows)) RunCommand.NotifyCanExecuteChanged();
+            if (e.PropertyName == nameof(ApiDataRunViewModel.DataFile)) OnPropertyChanged(nameof(IterationsEnabled));
+        };
     }
 
     public ApiCollection Collection { get; }
@@ -52,6 +62,10 @@ public sealed partial class ApiRunnerViewModel : ObservableObject
     public string Scope { get; }
     public int RequestCount { get; }
     public ObservableCollection<RunResultViewModel> Results { get; } = [];
+    /// <summary>The data file whose rows are the passes, and the rows to run.</summary>
+    public ApiDataRunViewModel Data { get; }
+    /// <summary>What the results list shows: each result, under a header per row in a run with a data file.</summary>
+    public ObservableCollection<object> ListedResults { get; } = [];
 
     [ObservableProperty] public partial int Iterations { get; set; } = 1;
     [ObservableProperty] public partial int DelayMilliseconds { get; set; }
@@ -59,11 +73,13 @@ public sealed partial class ApiRunnerViewModel : ObservableObject
     [ObservableProperty] public partial string Progress { get; set; } = "";
     [ObservableProperty] public partial double ProgressValue { get; set; }
     [ObservableProperty] public partial double ProgressMaximum { get; set; } = 1;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasReport), nameof(Summary), nameof(SummaryTone)), NotifyCanExecuteChangedFor(nameof(ExportJsonCommand), nameof(ExportJUnitCommand))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasReport), nameof(Summary), nameof(SummaryTone)), NotifyCanExecuteChangedFor(nameof(ExportJsonCommand), nameof(ExportJUnitCommand), nameof(ExportCsvCommand))]
     public partial RunReport? Report { get; set; }
 
     public bool HasReport => Report is not null;
-    public bool CanRun => RequestCount > 0;
+    /// <summary>A data file sets the number of passes: one per row.</summary>
+    public bool IterationsEnabled => !Data.HasFile;
+    public bool CanRun => RequestCount > 0 && (!Data.HasFile || Data.SelectedRows.Count > 0);
     public string Summary => Report?.Summary ?? "";
     public string SummaryTone => Report is null ? "" : Report.Succeeded ? "Success" : Report.Failed + Report.Errors > 0 ? "ServerError" : "Redirect";
 
@@ -71,22 +87,30 @@ public sealed partial class ApiRunnerViewModel : ObservableObject
     private async Task RunAsync(CancellationToken cancellationToken)
     {
         _finished = false;
-        Results.Clear();
+        ClearResults();
         Report = null;
+        // A remembered or just chosen file still being read is waited for, so the run uses it.
+        await Data.SettledAsync();
+        var data = Data.DataFile;
+        var rows = data is null ? null : Data.SelectedRows;
+        if (rows is { Count: 0 }) return;
         var iterations = Math.Clamp(Iterations, 1, RunOptions.MaxIterations);
-        ProgressMaximum = Math.Max(1, RequestCount * iterations);
+        ProgressMaximum = Math.Max(1, RequestCount * (rows?.Count ?? iterations));
         ProgressValue = 0;
         Progress = "Starting…";
-        var options = new RunOptions { Iterations = iterations, DelayMilliseconds = Math.Clamp(DelayMilliseconds, 0, RunOptions.MaxDelayMilliseconds), StopOnFailure = StopOnFailure };
+        _listedData = data;
+        var options = new RunOptions { Iterations = iterations, DelayMilliseconds = Math.Clamp(DelayMilliseconds, 0, RunOptions.MaxDelayMilliseconds), StopOnFailure = StopOnFailure, Data = data, DataRows = rows };
         var report = await _owner.RunAsync(this, options, new Progress<RunProgress>(Show), cancellationToken);
         // Progress reports may still be queued: the finished report is the list from here on.
         _finished = true;
         if (report is null) { Progress = ""; return; }
-        Results.Clear();
-        foreach (var result in report.Results) Results.Add(new RunResultViewModel(result, report.Iterations > 1));
+        ClearResults();
+        _listedData = report.Data;
+        foreach (var result in report.Results) Add(new RunResultViewModel(result, report.Data is null && report.Iterations > 1));
         ProgressValue = report.Results.Count;
         Progress = "";
         Report = report;
+        await Data.RunFinishedAsync(report);
     }
 
     private void Show(RunProgress progress)
@@ -94,10 +118,37 @@ public sealed partial class ApiRunnerViewModel : ObservableObject
         if (_finished) return;
         ProgressValue = progress.Completed;
         if (progress.Starting is { } name) Progress = $"Sending {name} ({progress.Completed + 1} of {progress.Planned})…";
-        if (progress.Result is { } result) Results.Add(new RunResultViewModel(result, Iterations > 1));
+        if (progress.Result is { } result) Add(new RunResultViewModel(result, _listedData is null && Iterations > 1));
+    }
+
+    private void ClearResults()
+    {
+        Results.Clear();
+        ListedResults.Clear();
+        _group = null;
+    }
+
+    /// <summary>Lists a result, under its row's header when the run has a data file: a new header where a new row starts.</summary>
+    private void Add(RunResultViewModel item)
+    {
+        Results.Add(item);
+        if (_listedData is { } data && item.Result.DataRowIndex is { } row)
+        {
+            if (_group?.Index != row) ListedResults.Add(_group = new ApiDataRunGroupViewModel(row, Data.RowTitle(data, row)));
+            _group.Add(item.Result);
+        }
+        ListedResults.Add(item);
+    }
+
+    /// <summary>The rows' headers again, after the choice to show secret-looking values changed.</summary>
+    internal void RefreshGroups()
+    {
+        if (_listedData is not { } data) return;
+        foreach (var group in ListedResults.OfType<ApiDataRunGroupViewModel>()) group.Title = Data.RowTitle(data, group.Index);
     }
 
     [RelayCommand(CanExecute = nameof(HasReport))] private Task ExportJsonAsync() => _owner.ExportRunAsync(Report!, junit: false);
     [RelayCommand(CanExecute = nameof(HasReport))] private Task ExportJUnitAsync() => _owner.ExportRunAsync(Report!, junit: true);
+    [RelayCommand(CanExecute = nameof(HasReport))] private Task ExportCsvAsync() => _owner.ExportRunCsvAsync(Report!);
     [RelayCommand] private void Close() => _owner.CloseRunner(this);
 }

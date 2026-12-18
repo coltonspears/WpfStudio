@@ -232,6 +232,7 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
         var collectionToken = sent?.Auth.OAuth?.Token;
         tab.History.ClearVerdict();
         if (tab.IsWebSocket) { await ConnectWebSocketAsync(tab, request, collection, sent, environment, requestToken, collectionToken, cancellationToken); return; }
+        if (tab.HasGrpcBody) { await tab.Stream.EndConnectionAsync(quiet: true); await SendGrpcAsync(tab, request, collection, sent, environment, requestToken, collectionToken, cancellationToken); return; }
         // The address no longer is a WebSocket one: a connection the tab still has ends before the stream area shows the send.
         await tab.Stream.EndConnectionAsync(quiet: true);
         Status = $"Sending {request.Method} {request.Url}…";
@@ -320,6 +321,7 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
 
     internal void CopyCurl(ApiRequestTabViewModel tab)
     {
+        if (tab.HasGrpcBody) { CopyGrpcurl(tab, includeCredentials: true); return; }
         try
         {
             var command = CurlExporter.Export(tab.ToModel(), FindCollection(tab.CollectionId), ActiveEnvironment.Id.Length == 0 ? null : ActiveEnvironment);
