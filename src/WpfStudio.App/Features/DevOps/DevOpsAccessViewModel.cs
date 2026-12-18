@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.Features.Git;
+using WpfStudio.Core.ChoiceInputs;
 using WpfStudio.Core.DevOps;
 
 namespace WpfStudio.App.Features.DevOps;
@@ -20,7 +21,8 @@ public sealed partial class DevOpsAccessViewModel(IDevOpsHost host) : Observable
 
     [ObservableProperty] public partial bool IsChecking { get; private set; }
     [ObservableProperty] public partial string Summary { get; private set; } = "";
-    [ObservableProperty] public partial string BranchTemplate { get; set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(BranchTemplateProblem), nameof(BranchTemplateNote)), NotifyCanExecuteChangedFor(nameof(SaveSettingsCommand))]
+    public partial string BranchTemplate { get; set; } = "";
     [ObservableProperty] public partial string HiddenStates { get; set; } = "";
     [ObservableProperty] public partial string RefreshSeconds { get; set; } = "";
     [ObservableProperty] public partial bool KeepLogTimestamps { get; set; }
@@ -29,6 +31,12 @@ public sealed partial class DevOpsAccessViewModel(IDevOpsHost host) : Observable
 
     public bool IsAzureDevOps => host.Provider?.Target.Kind == DevOpsProviderKind.AzureDevOps;
     public string BranchPreview => DevOpsText.BranchName(BranchTemplate, 123, "Fix the login page", "Bug");
+    /// <summary>The templates the dropdown offers; any other can be typed.</summary>
+    public static IReadOnlyList<string> BranchTemplates => ChoiceInputDevOps.BranchTemplates;
+    /// <summary>Why the template cannot be saved (no {id}), shown while it is typed; Save waits for it.</summary>
+    public string? BranchTemplateProblem => ChoiceInputDevOps.BranchTemplateProblem(BranchTemplate);
+    /// <summary>A warning for braces that are not a placeholder; the template can still be saved.</summary>
+    public string? BranchTemplateNote => ChoiceInputDevOps.BranchTemplateNote(BranchTemplate);
 
     partial void OnBranchTemplateChanged(string value) => OnPropertyChanged(nameof(BranchPreview));
 
@@ -91,7 +99,9 @@ public sealed partial class DevOpsAccessViewModel(IDevOpsHost host) : Observable
         if (host.Provider is { } provider) host.OpenUrl(provider.TokenPageUrl);
     }
 
-    [RelayCommand]
+    private bool CanSaveSettings() => BranchTemplateProblem is null;
+
+    [RelayCommand(CanExecute = nameof(CanSaveSettings))]
     private async Task SaveSettingsAsync()
     {
         if (!int.TryParse(RefreshSeconds.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) || seconds > 3600)

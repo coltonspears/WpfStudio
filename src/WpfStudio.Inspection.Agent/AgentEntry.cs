@@ -51,7 +51,7 @@ public static class AgentEntry
                 return;
             var hello = new InspectionHello(InspectionProtocol.Version, token, Environment.ProcessId,
                 Environment.Version.ToString(), typeof(AgentEntry).Assembly.GetName().Version?.ToString() ?? "1",
-                ["tree", "properties", "bindings", "early-binding-traces", "source-hints", "multiple-dispatchers", "pick", "highlight", "property-edit", "modules", "source-property-validation", "layout", "layout-overlay", "appearance", "binding-source"]);
+                ["tree", "properties", "bindings", "early-binding-traces", "source-hints", "multiple-dispatchers", "pick", "highlight", "property-edit", "modules", "source-property-validation", "layout", "layout-overlay", "appearance", "binding-source", "data-capture"]);
             await InspectionWire.WriteAsync(pipe, InspectionMessage.Create("hello", 0, hello), connect.Token).ConfigureAwait(false);
             var welcomeMessage = await InspectionWire.ReadAsync(pipe, connect.Token).ConfigureAwait(false);
             if (welcomeMessage is not { Kind: "hello", Id: 0, Error: null } ||
@@ -86,6 +86,8 @@ public static class AgentEntry
                                 await inspector.GetAppearanceAsync(request.GetPayload<AppearanceRequest>()).ConfigureAwait(false)),
                             "binding-source" => InspectionMessage.Create("binding-source", request.Id,
                                 await inspector.GetBindingSourceAsync(request.GetPayload<BindingSourceRequest>()).ConfigureAwait(false)),
+                            "data-capture" => InspectionMessage.Create("data-capture", request.Id,
+                                await inspector.CaptureDataAsync(request.GetPayload<LiveDataCaptureRequest>()).ConfigureAwait(false)),
                             "pick" => InspectionMessage.Create("pick", request.Id,
                                 await inspector.SetPickingAsync(request.GetPayload<InspectionPickRequest>()).ConfigureAwait(false)),
                             "highlight" => InspectionMessage.Create("highlight", request.Id,

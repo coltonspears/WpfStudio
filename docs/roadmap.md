@@ -135,7 +135,7 @@ This has the highest value of what remains: you would use it every day.
 1. Add a **Just My Code** toggle in Settings > Debugging, passed through to `launch`/`attach`. This is a small change and gives the most here.
 2. Add **symbol search paths** and **source file maps** (a build path mapped to a local path, for PDBs built elsewhere). Check which launch arguments the pinned netcoredbg release accepts before building the UI; option names differ between debuggers.
 3. A **Modules** view (DAP `modules` request) showing which DLLs have symbols loaded, with "Load symbols from…" for a chosen PDB folder.
-4. Source Link and decompiled sources: the read-only `GeneratedSources` path already exists. Download Source Link files into it when a frame has no local source.
+4. Source Link and decompiled sources: the read-only `GeneratedSources` path already exists, and Go to definition already decompiles into `GeneratedSources/decompiled`. Download Source Link files into it, or open the decompiled type, when a frame has no local source.
 
 ### 3. Runtime downloader
 - Read the official release metadata (`releases-index.json`, then the channel's `releases.json`) to list versions, download URLs and SHA-512 hashes, so nothing has to be looked up online by hand.

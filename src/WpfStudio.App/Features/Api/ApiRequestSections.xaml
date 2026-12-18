@@ -80,8 +80,10 @@
                 <Grid.ColumnDefinitions><ColumnDefinition Width="28" /><ColumnDefinition Width="140" /><ColumnDefinition Width="*" /><ColumnDefinition Width="170" /><ColumnDefinition Width="*" /><ColumnDefinition Width="32" /></Grid.ColumnDefinitions>
                 <CheckBox IsChecked="{Binding Enabled}" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="Run this test" AutomationProperties.Name="Enabled" />
                 <ComboBox Grid.Column="1" Margin="0,0,4,0" ItemsSource="{x:Static api:ResponseTestRowViewModel.Subjects}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Subject}" AutomationProperties.Name="What is tested" />
-                <TextBox Grid.Column="2" Margin="0,0,4,0" Text="{Binding Target, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="{Binding TargetPlaceholder}"
-                         Visibility="{Binding NeedsTarget, Converter={StaticResource BooleanToVisibility}}" AutomationProperties.Name="Header name or JSON path" />
+                <!-- Suggests the last response's header names or JSON paths; any other can still be typed. -->
+                <ComboBox Grid.Column="2" Margin="0,0,4,0" IsEditable="True" ItemsSource="{Binding TargetSuggestions}" Text="{Binding Target, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}"
+                          c:Ui.Placeholder="{Binding TargetPlaceholder}" MaxDropDownHeight="300" ToolTip="Pick a header or JSON path from the last response, or type one"
+                          Visibility="{Binding NeedsTarget, Converter={StaticResource BooleanToVisibility}}" AutomationProperties.Name="Header name or JSON path" />
                 <ComboBox Grid.Column="3" Margin="0,0,4,0" ItemsSource="{Binding Operators}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Operator}" AutomationProperties.Name="Comparison" />
                 <ComboBox Grid.Column="4" Margin="0,0,4,0" IsEditable="True" ItemsSource="{Binding ExpectedSuggestions}" Text="{Binding Expected, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}"
                           c:Ui.Placeholder="{Binding ExpectedPlaceholder}" Visibility="{Binding NeedsExpected, Converter={StaticResource BooleanToVisibility}}" AutomationProperties.Name="Expected value" />
@@ -114,8 +116,9 @@
                 <CheckBox IsChecked="{Binding Enabled}" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="Capture this value" AutomationProperties.Name="Enabled" />
                 <TextBox Grid.Column="1" Margin="0,0,4,0" Text="{Binding Variable, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="Variable, such as accessToken" AutomationProperties.Name="Variable" />
                 <ComboBox Grid.Column="2" Margin="0,0,4,0" ItemsSource="{x:Static api:ResponseCaptureRowViewModel.Sources}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Source}" AutomationProperties.Name="Captured from" />
-                <TextBox Grid.Column="3" Margin="0,0,4,0" Text="{Binding Expression, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="{Binding ExpressionPlaceholder}"
-                         Visibility="{Binding NeedsExpression, Converter={StaticResource BooleanToVisibility}}" AutomationProperties.Name="JSON path, header or regular expression" />
+                <ComboBox Grid.Column="3" Margin="0,0,4,0" IsEditable="True" ItemsSource="{Binding ExpressionSuggestions}" Text="{Binding Expression, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}"
+                          c:Ui.Placeholder="{Binding ExpressionPlaceholder}" MaxDropDownHeight="300"
+                          Visibility="{Binding NeedsExpression, Converter={StaticResource BooleanToVisibility}}" AutomationProperties.Name="JSON path, header or regular expression" />
                 <StackPanel Grid.Column="4" Orientation="Horizontal">
                   <ToggleButton Style="{StaticResource IconButton}" c:Ui.Icon="Eye" IsChecked="{Binding Secret}" ToolTip="Secret: the variable is hidden on screen, protected for your Windows account on disk, and left out of exports" />
                   <Button Style="{StaticResource IconButton}" c:Ui.Icon="Close" ToolTip="Remove this capture" CommandParameter="{Binding}"

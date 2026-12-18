@@ -42,13 +42,15 @@ internal interface IBuildAndLaunchHost
     void AppendOutput(string line);
     void RefreshEditorDiagnostics();
     Task RefreshProjectModelAfterBuildAsync();
+    /// <summary>A build or rebuild succeeded and has let go of the workspace.</summary>
+    void BuildSucceeded();
     void ReportBackgroundFault(Exception fault);
 }
 
 /// <summary>
 /// Orchestrates build/run/test/debug/inspection launches, launch-choice discovery, and build diagnostic aggregation.
 /// </summary>
-internal sealed class BuildAndLaunchCoordinator(
+internal sealed partial class BuildAndLaunchCoordinator(
     IBuildAndLaunchHost host,
     WorkspaceLifecycleCoordinator lifecycle,
     DocumentSessionManager documents)
@@ -154,6 +156,7 @@ internal sealed class BuildAndLaunchCoordinator(
         // an edited project file: the language service keeps answering, the gate is free at once, and the build's result stays shown.
         // Reloading inside the gate restarted the worker and kept the whole shell busy for a full MSBuild load after every build.
         if (refreshModel) host.RefreshProjectModelAfterBuildAsync().Forget(host.ReportBackgroundFault);
+        if (refreshModel && operation is BuildOperation.Build or BuildOperation.Rebuild) host.BuildSucceeded();
     });
 
     /// <summary>Saves, builds what <paramref name="targets"/> names and then runs its tests, all under one lease, so Stop ends whichever part is going on.</summary>

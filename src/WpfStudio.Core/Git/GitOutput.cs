@@ -20,7 +20,8 @@ public sealed record GitChange(string Path, string? OriginalPath, char IndexStat
     public string Letter => IsConflict ? "!" : IndexStatus == '?' ? "N" : Status[..1];
 }
 
-public sealed record GitCommit(string Id, string ShortId, string Author, string Date, string Subject, string Refs = "", int ParentCount = 1)
+/// <summary>A commit in history. <c>ParentIds</c> holds the parents' full IDs separated by spaces, first parent first, for the history graph.</summary>
+public sealed record GitCommit(string Id, string ShortId, string Author, string Date, string Subject, string Refs = "", int ParentCount = 1, string ParentIds = "")
 {
     public string DisplayDate => DateTimeOffset.TryParse(Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date.LocalDateTime.ToString("MMM d, yyyy · HH:mm") : Date;
     public string RelativeDate => DateTimeOffset.TryParse(Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? GitText.Relative(date) : Date;
@@ -183,7 +184,7 @@ public static class GitOutput
         for (var i = 0; i + 6 < fields.Length; i += 7)
         {
             var parents = fields[i + 6].Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
-            commits.Add(new(fields[i].TrimStart('\r', '\n'), fields[i + 1], fields[i + 2], fields[i + 3], fields[i + 4], fields[i + 5], parents));
+            commits.Add(new(fields[i].TrimStart('\r', '\n'), fields[i + 1], fields[i + 2], fields[i + 3], fields[i + 4], fields[i + 5], parents, fields[i + 6].Trim()));
         }
         return commits;
     }

@@ -4,7 +4,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.Features.Git;
 using WpfStudio.Contracts;
+using WpfStudio.Core.ChoiceInputs;
 using WpfStudio.Core.DevOps;
+using WpfStudio.Core.Inputs;
 
 namespace WpfStudio.App.Features.DevOps;
 
@@ -119,6 +121,7 @@ public sealed partial class PipelinesViewModel(IDevOpsHost host) : ObservableObj
         _list.Cancel();
         _run.Cancel();
         _log.Cancel();
+        CloseRunForm();
         StopPolling();
         _loadedVersion = -1;
         Quietly(() =>
@@ -136,7 +139,7 @@ public sealed partial class PipelinesViewModel(IDevOpsHost host) : ObservableObj
         ListHeading = "";
     }
 
-    internal IEnumerable<Task> Loads => [_list.Task, _run.Task, _log.Task];
+    internal IEnumerable<Task> Loads => [_list.Task, _run.Task, _log.Task, _branches.Task];
 
     /// <summary>The Git pane switched branches: this branch's runs are another branch's now.</summary>
     internal void BranchChanged()
@@ -328,13 +331,67 @@ public sealed partial class PipelinesViewModel(IDevOpsHost host) : ObservableObj
     private DevOpsPipeline? PipelineToRun(DevOpsPipeline? pipeline) => pipeline ?? (ShowsDefinitions ? SelectedDefinition : null) ?? PipelineFilter
         ?? (SelectedRun is { } run ? new DevOpsPipeline(run.PipelineId, run.PipelineName, run.WebUrl) : null);
 
+    // ------------------------------------------------------------------ Run on a branch
+
+    private readonly LatestLoad _branches = new();
+    private DevOpsPipeline? _runTarget;
+
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(StartRunCommand))] public partial bool IsRunFormOpen { get; private set; }
+    [ObservableProperty] public partial string RunFormTitle { get; private set; } = "";
+    /// <summary>The branch to run on, typed or chosen from the remote's branches; any ref Git would take can be sent.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(RunBranchProblem), nameof(RunBranchNote)), NotifyCanExecuteChangedFor(nameof(StartRunCommand))]
+    public partial string RunBranch { get; set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(RunBranchNote))] public partial bool IsReadingBranches { get; private set; }
+    /// <summary>Why the branch list is missing, when it could not be read; the branch can still be typed.</summary>
+    [ObservableProperty] public partial string RunBranchStatus { get; private set; } = "";
+    /// <summary>Asks the view to focus the branch box; the view clears it once done.</summary>
+    [ObservableProperty] public partial bool FocusRunBranch { get; set; }
+    public EditableChoices RunBranchChoices => field ??= new(() => RunBranch, value => RunBranch = value);
+    /// <summary>Why the run cannot start on the typed branch (empty, or a name Git would refuse); Run waits for it.</summary>
+    public string? RunBranchProblem => ChoiceInputDevOps.RunBranchProblem(RunBranch);
+    /// <summary>A warning for a name the remote's branch list does not hold; the run can still be started.</summary>
+    public string? RunBranchNote => IsReadingBranches ? null : ChoiceInputDevOps.RunBranchNote(RunBranch, RunBranchChoices.Items);
+
+    partial void OnRunBranchChanged(string value) => RunBranchChoices.NotifyTextChanged();
+
+    /// <summary>Opens the run form on the current branch, and reads the remote's branches for its dropdown.</summary>
     [RelayCommand(CanExecute = nameof(CanRunPipeline))]
-    private async Task RunPipelineAsync(DevOpsPipeline? pipeline)
+    private void RunPipeline(DevOpsPipeline? pipeline)
     {
         if (PipelineToRun(pipeline) is not { } target) return;
-        var branch = await host.PromptAsync($"Run {target.Name}", $"The branch to run {target.Name} on.", DevOpsViewModel.IsBranchName(host.Git.Branch) ? host.Git.Branch : "main");
-        if (string.IsNullOrWhiteSpace(branch)) return;
-        await QueueAsync(target.Id, target.Name, branch.Trim());
+        _runTarget = target;
+        RunFormTitle = $"Run {target.Name}";
+        RunBranch = DevOpsViewModel.IsBranchName(host.Git.Branch) ? host.Git.Branch : "main";
+        RunBranchStatus = "";
+        IsRunFormOpen = true;
+        FocusRunBranch = true;
+        if (host.Provider is not { } provider) return;
+        _branches.Start(async token =>
+        {
+            var branches = await provider.ListBranchesAsync(token);
+            token.ThrowIfCancellationRequested();
+            RunBranchChoices.Replace(branches);
+            OnPropertyChanged(nameof(RunBranchNote));
+        }, ex => RunBranchStatus = $"The remote's branches could not be read ({ex.Message}). Type the branch to run on.", loading => IsReadingBranches = loading);
+    }
+
+    private bool CanStartRun() => host.CanAct && IsRunFormOpen && _runTarget is not null && RunBranchProblem is null;
+
+    [RelayCommand(CanExecute = nameof(CanStartRun))]
+    private Task StartRunAsync()
+    {
+        if (_runTarget is not { } target || RunBranchProblem is not null) return Task.CompletedTask;
+        var branch = RunBranch.Trim();
+        CloseRunForm();
+        return QueueAsync(target.Id, target.Name, branch);
+    }
+
+    [RelayCommand]
+    private void CloseRunForm()
+    {
+        _branches.Cancel();
+        IsRunFormOpen = false;
+        _runTarget = null;
     }
 
     [RelayCommand(CanExecute = nameof(CanUseRun))]
@@ -440,7 +497,7 @@ public sealed partial class PipelinesViewModel(IDevOpsHost host) : ObservableObj
 
     internal void NotifyCommands()
     {
-        foreach (var command in new IRelayCommand[] { RunPipelineCommand, RunAgainCommand, CancelRunCommand, RetryRunCommand, ApproveCommand, RejectCommand })
+        foreach (var command in new IRelayCommand[] { RunPipelineCommand, RunAgainCommand, CancelRunCommand, RetryRunCommand, ApproveCommand, RejectCommand, StartRunCommand })
             command.NotifyCanExecuteChanged();
     }
 
@@ -460,6 +517,7 @@ public sealed partial class PipelinesViewModel(IDevOpsHost host) : ObservableObj
         _list.Cancel();
         _run.Cancel();
         _log.Cancel();
+        _branches.Cancel();
         StopPolling();
     }
 }

@@ -563,12 +563,15 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
         {
             await SyncAsync(token);
             long version = State.Version;
+            var memberRefactorings = FetchMemberRefactoringsAsync(Math.Clamp(offset, 0, State.Content.Length), version, token);
             var result = await _workspace.GetCodeActionsAsync(new(State.Path, start, length, version), token);
+            var members = await memberRefactorings;
             await _dispatcher.InvokeAsync(() =>
             {
                 if (_disposed || token.IsCancellationRequested || version != State.Version || result.Version != version || contextRevision != QuickFixContextRevision) return;
                 _codeActionsVersion = version;
                 foreach (var action in result.Actions) CodeActions.Add(new(action, ApplyCSharpCodeActionCommand));
+                ShowMemberRefactorings(members);
             }, token);
         }
         catch (OperationCanceledException) { }

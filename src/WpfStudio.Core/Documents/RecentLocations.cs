@@ -13,8 +13,7 @@ public readonly record struct TextChange(int Start, int Removed, int Inserted)
     public static TextChange Between(string before, string after)
     {
         int prefix = before.AsSpan().CommonPrefixLength(after.AsSpan());
-        int suffix = 0, limit = Math.Min(before.Length, after.Length) - prefix;
-        while (suffix < limit && before[before.Length - 1 - suffix] == after[after.Length - 1 - suffix]) suffix++;
+        int suffix = WpfStudio.Core.Text.TextComparison.CommonSuffixLength(before.AsSpan(prefix), after.AsSpan(prefix));
         return new(prefix, before.Length - suffix - prefix, after.Length - suffix - prefix);
     }
 }
