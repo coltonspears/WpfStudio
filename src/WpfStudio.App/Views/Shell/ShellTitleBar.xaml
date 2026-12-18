@@ -290,6 +290,7 @@
           <MenuItem Header="Edit binding…" c:Ui.Icon="Link" Command="{Binding EditBindingCommand}" ToolTip="Build the {Binding} of the attribute at the caret by picking its source, path, mode, converter and format" />
           <MenuItem Header="Edit a copy of the template…" c:Ui.Icon="Layers" Command="{Binding EditTemplateCopyCommand}" ToolTip="Copy the default template of the WPF control at the caret into resources and use it there" />
           <MenuItem Header="Edit a copy of the style…" c:Ui.Icon="Layers" Command="{Binding EditStyleCopyCommand}" ToolTip="Copy the default style of the WPF control at the caret, template included, into resources" />
+          <MenuItem Header="Edit grid rows and columns…" c:Ui.Icon="Grid" Command="{Binding OpenGridEditorCommand}" xmlns:ge="clr-namespace:WpfStudio.App.Features.GridEditor" ge:GridEditorOverlayHost.Model="{Binding GridEditor}" ToolTip="Insert, move, resize and delete the rows and columns of the Grid at the caret; its children keep their cells" />
           <Separator />
           <MenuItem Header="Rename resource key…" c:Ui.Icon="Tag" Command="{Binding RenameResourceCommand}" />
           <MenuItem Header="Find repeated XAML values…" c:Ui.Icon="Search" Command="{Binding FindRepeatedXamlValuesCommand}" ToolTip="List values the solution's XAML writes again and again, and turn them into resources" />
