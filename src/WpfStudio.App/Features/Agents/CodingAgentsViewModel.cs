@@ -52,6 +52,7 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
     private readonly IDesktopService _desktop;
     private readonly IUiDispatcher _dispatcher;
     private readonly IMessenger _messenger;
+    private readonly NetworkPreferences _network;
     private readonly string _dataDirectory;
     private readonly string _userHome;
     private readonly CancellationTokenSource _lifetime = new();
@@ -67,9 +68,11 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
     private int _detection;
 
     public CodingAgentsViewModel(IAgentProcessStarter starter, AgentSettingsStore store, McpServerController server, IUserDialogService dialogs, IFileDialogService files,
-        IClipboardService clipboard, IDesktopService desktop, IUiDispatcher dispatcher, IMessenger messenger, Microsoft.Extensions.Options.IOptions<WpfStudio.Core.StudioPaths> paths)
+        IClipboardService clipboard, IDesktopService desktop, IUiDispatcher dispatcher, IMessenger messenger, Microsoft.Extensions.Options.IOptions<WpfStudio.Core.StudioPaths> paths,
+        NetworkPreferences network)
     {
         _starter = starter; _store = store; _server = server; _dialogs = dialogs; _files = files; _clipboard = clipboard; _desktop = desktop; _dispatcher = dispatcher; _messenger = messenger;
+        _network = network;
         _dataDirectory = paths.Value.DataDirectory;
         _userHome = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         _save = new(_lifetime.Token);
@@ -434,7 +437,10 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
         var workspace = _host?.AgentWorkspaceFolder;
         var folder = workspace is not null && Directory.Exists(workspace) ? workspace : _userHome;
         var connection = ConnectToTools && _server.IsRunning ? new AgentConnection(_server.Endpoint.ToString(), _server.Token, AgentConnectionFile.PathIn(_dataDirectory)) : null;
-        var launch = AgentCommandLine.Create(agent, program, folder, connection, CommandProcessor, _userHome);
+        // The proxy in Settings › Network as it is now, so a change there applies to the next session. Off the UI thread: in
+        // System mode Windows is asked, which can take a moment while an automatic configuration script loads.
+        var proxy = await Task.Run(() => _network.ProxyVariables(), _lifetime.Token);
+        var launch = AgentCommandLine.Create(agent, program, folder, connection, CommandProcessor, _userHome, proxy);
         if (launch.NeedsConfigFile && connection is not null) await AgentConnectionFile.WriteAsync(connection.ConfigFile, _server.Endpoint, _server.Token, _lifetime.Token);
 
         var session = replacing;

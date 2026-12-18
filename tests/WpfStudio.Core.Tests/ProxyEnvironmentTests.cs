@@ -1,3 +1,4 @@
+using System.Text.Json;
 using WpfStudio.Core.Agents;
 using WpfStudio.Core.Net;
 
@@ -203,6 +204,16 @@ public sealed class ProxyEnvironmentTests
         Assert.Equal(2, notesOnly.Notes.Count);
         Assert.Contains("NTLM or Kerberos", notesOnly.Notes[0], StringComparison.Ordinal);
         Assert.Contains(ProxyEnvironment.SystemProbe.Host, notesOnly.Notes[1], StringComparison.Ordinal);
+    }
+
+    // ---- settings ----
+
+    [Fact]
+    public void SettingsSavedBeforeTheTickExistedTurnItOn()
+    {
+        Assert.True(JsonSerializer.Deserialize<StudioSettings>("""{ "Network": { "ProxyMode": 2, "ProxyAddress": "proxy:3128" } }""")!.Network.PassProxyToTerminals);
+        Assert.False(JsonSerializer.Deserialize<StudioSettings>("""{ "Network": { "PassProxyToTerminals": false } }""")!.Network.PassProxyToTerminals);
+        Assert.True(new StudioSettings().Network.PassProxyToTerminals);
     }
 
     // ---- bypass entries ----
