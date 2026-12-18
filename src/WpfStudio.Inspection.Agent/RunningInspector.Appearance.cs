@@ -41,7 +41,7 @@ internal sealed partial class RunningInspector
                     request.OwnerType is not null && request.OwnerType != property.OwnerType ||
                     request.OwnerAssembly is not null && request.OwnerAssembly != property.OwnerAssembly)
                     return Unavailable("The requested property name or owner does not match the observed dependency property.");
-                var snapshot = ResourceStyleReader.Capture(target, property.Property, resources);
+                var snapshot = ResourceStyleReader.Capture(target, property.Property, resources, AgentEntry.AppearanceBudget);
                 token.ThrowIfCancellationRequested();
                 if (_editingDisposed || request.Revision != _revision || source.IsDisposed || source.RootVisual != root || !IsAttached(target, root))
                     return Unavailable("The appearance observation became stale while it was captured.");

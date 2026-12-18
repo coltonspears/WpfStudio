@@ -12,6 +12,11 @@ public static class InspectionProtocol
     public const string PipeVariable = "WPFSTUDIO_INSPECTION_PIPE";
     public const string TokenVariable = "WPFSTUDIO_INSPECTION_TOKEN";
     public const string OwnerVariable = "WPFSTUDIO_INSPECTION_OWNER_PID";
+    /// <summary>
+    /// Milliseconds one appearance capture may hold a dispatcher of the inspected application. Left unset, users get
+    /// ResourceStyleReader's default; tests that check what a capture finds, rather than how fast, set it higher.
+    /// </summary>
+    public const string CaptureBudgetVariable = "WPFSTUDIO_INSPECTION_CAPTURE_BUDGET_MS";
 #if !NETFRAMEWORK
     public static JsonSerializerOptions JsonOptions { get; } = new(JsonSerializerDefaults.Web);
 #endif
