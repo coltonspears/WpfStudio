@@ -291,6 +291,9 @@ public sealed class FrameworkPreviewTests
         {
             await using var client = new PreviewClient(requestTimeout: TimeSpan.FromSeconds(8));
             await Assert.ThrowsAsync<TimeoutException>(() => client.RenderAsync(Source(Application, HangingXaml(Path.Combine(directory, "entered.txt")))));
+            // Only the render that hangs has the short limit. The next one starts a fresh host, which can take longer than that
+            // on a busy machine, and a limit that ended the start would fail the test for the wrong reason.
+            client.RequestTimeout = TimeSpan.FromMinutes(1);
             Assert.True((await client.RenderAsync(Source(Application, version: 2))).Success);
         }
         finally { Directory.Delete(directory, recursive: true); }

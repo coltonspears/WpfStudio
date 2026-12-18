@@ -30,6 +30,8 @@ public sealed partial class ApiRequestTabViewModel : ObservableObject
         Auth = new(allowInherit: true, (settings, cancellationToken) => owner.RequestTokenAsync(this, settings, cancellationToken));
         Checks = new();
         Proxy = new(forRequest: true);
+        History = new(owner, this);
+        Stream = new(owner, this);
         Load(request, collectionId, savedRequestId);
         IsDirty = isDirty;
         Query.Changed += QueryChanged;
@@ -107,12 +109,14 @@ public sealed partial class ApiRequestTabViewModel : ObservableObject
             CollectionId = collectionId; SavedRequestId = savedRequestId;
             Name = request.Name; Method = request.Method; Body = request.Body; BodyMode = request.BodyMode; BodyFilePath = request.BodyFilePath; Description = request.Description;
             GraphQLVariables = request.GraphQLVariables;
+            GraphQLOperation = request.GraphQLOperation;
             Checks.Load(request.Tests, request.Captures);
             TimeoutSeconds = request.Settings.TimeoutSeconds; FollowRedirects = request.Settings.FollowRedirects; VerifyCertificates = request.Settings.VerifyCertificates; UseCookies = request.Settings.UseCookies;
             RequestSchema = request.RequestSchema; ResponseSchema = request.ResponseSchema;
             _address = request.Url;
             Query.Load(request.Query); PathParameters.Load(request.PathParameters); Headers.Load(request.Headers); Form.Load(request.Form);
             Auth.Load(request.Auth); Proxy.Load(request.Proxy);
+            LoadStreams(request);
             _synchronizing = true;
             try { UrlText = RequestUrl.Compose(_address, request.Query); }
             finally { _synchronizing = false; }
@@ -137,6 +141,7 @@ public sealed partial class ApiRequestTabViewModel : ObservableObject
         Form = Form.ToModels(),
         BodyFilePath = BodyFilePath,
         GraphQLVariables = GraphQLVariables,
+        GraphQLOperation = GraphQLOperation,
         Auth = Auth.ToModel(),
         Proxy = Proxy.ToModel(),
         Settings = new RequestSettings { TimeoutSeconds = Math.Max(0, TimeoutSeconds), FollowRedirects = FollowRedirects, VerifyCertificates = VerifyCertificates, UseCookies = UseCookies },
@@ -145,6 +150,8 @@ public sealed partial class ApiRequestTabViewModel : ObservableObject
         ResponseSchema = ResponseSchema,
         Tests = Checks.ToTests(),
         Captures = Checks.ToCaptures(),
+        Messages = Stream.MessagesModel(),
+        Code = Code,
     };
 
     /// <summary>After saving: this tab now edits that saved request.</summary>
@@ -154,6 +161,7 @@ public sealed partial class ApiRequestTabViewModel : ObservableObject
         SavedRequestId = requestId;
         IsDirty = false;
         OnPropertyChanged(nameof(Location));
+        History.Reset();
     }
 
     internal void Refresh() { OnPropertyChanged(nameof(CollectionName)); OnPropertyChanged(nameof(Location)); DescribeProxy(); PreviewVariables(); Auth.RefreshStatus(); }
@@ -164,6 +172,7 @@ public sealed partial class ApiRequestTabViewModel : ObservableObject
         var preview = VariablePreview.For(UrlText, _owner.FindCollection(CollectionId), _owner.CurrentEnvironment);
         UrlPreview = preview?.Text ?? "";
         MissingVariables = preview is { Missing.Count: > 0 } ? "Not defined: " + string.Join(", ", preview.Missing) : "";
+        AddressKindChanged();
     }
 
     /// <summary>Shows a response and how its tests and captures went.</summary>

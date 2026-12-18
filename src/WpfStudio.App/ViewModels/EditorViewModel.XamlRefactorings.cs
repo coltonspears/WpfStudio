@@ -32,7 +32,7 @@ public sealed partial class EditorViewModel
     /// </summary>
     private async Task<IReadOnlyList<XamlRefactoringOffer>> FetchXamlRefactoringsAsync(XamlRefactoringRequest request, CancellationToken token)
     {
-        try { return await _workspace.GetXamlRefactoringsAsync(request, token); }
+        try { return [.. await _workspace.GetXamlRefactoringsAsync(request, token), .. await TemplateCopyOffersAsync(request, token)]; }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex) { _report("XAML refactorings: " + ex.Message); return []; }
     }

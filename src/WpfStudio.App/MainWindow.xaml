@@ -38,10 +38,12 @@
     <KeyBinding Key="B" Modifiers="Control+Shift" Command="{Binding BuildCommand}" />
     <KeyBinding Key="B" Modifiers="Control" Command="{Binding BuildCurrentProjectCommand}" />
     <KeyBinding Key="T" Modifiers="Control+Shift" Command="{Binding RunTestAtCaretCommand}" />
+    <KeyBinding Key="T" Modifiers="Control+Alt" Command="{Binding Tests.RunAffectedCommand}" />
     <KeyBinding Key="PageDown" Modifiers="Alt+Shift" Command="{Binding NextUncoveredCommand}" />
     <KeyBinding Key="PageUp" Modifiers="Alt+Shift" Command="{Binding PreviousUncoveredCommand}" />
     <KeyBinding Key="F5" Command="{Binding DebugCommand}" />
     <KeyBinding Key="F5" Modifiers="Control" Command="{Binding RunCommand}" />
+    <KeyBinding Key="F10" Modifiers="Alt" Command="{Binding RunWithHotReloadCommand}" />
     <KeyBinding Key="F5" Modifiers="Shift" Command="{Binding Debugger.StopCommand}" />
     <KeyBinding Key="F7" Command="{Binding SwitchRelatedCommand}" />
     <KeyBinding Key="F7" Modifiers="Shift" Command="{Binding ToggleSplitCommand}" />
@@ -56,6 +58,7 @@
     <KeyBinding Key="F12" Modifiers="Shift" Command="{Binding FindReferencesCommand}" />
     <KeyBinding Key="F12" Modifiers="Control" Command="{Binding GoToImplementationCommand}" />
     <KeyBinding Key="F12" Modifiers="Alt" Command="{Binding PeekDefinitionCommand}" />
+    <KeyBinding Key="F4" Command="{Binding OpenXamlPropertyGridCommand}" />
     <KeyBinding Key="T" Modifiers="Control" Command="{Binding GoToSymbolCommand}" />
     <KeyBinding Key="OemMinus" Modifiers="Control" Command="{Binding NavigateBackCommand}" />
     <KeyBinding Key="OemMinus" Modifiers="Control+Shift" Command="{Binding NavigateForwardCommand}" />
@@ -66,6 +69,8 @@
     <KeyBinding Key="F8" Command="{Binding NextBookmarkCommand}" />
     <KeyBinding Key="F8" Modifiers="Shift" Command="{Binding PreviousBookmarkCommand}" />
     <KeyBinding Key="H" Modifiers="Control+Alt" Command="{Binding FindCallersCommand}" />
+    <KeyBinding Key="F12" Modifiers="Control+Alt" Command="{Binding ShowTypeHierarchyCommand}" />
+    <KeyBinding Key="Home" Modifiers="Alt" Command="{Binding GoToBaseCommand}" />
     <KeyBinding Key="Oem5" Modifiers="Alt" Command="{Binding ShowFileStructureCommand}" />
     <KeyBinding Key="M" Modifiers="Alt" Command="{Binding OpenMemberListCommand}" />
     <KeyBinding Key="Back" Modifiers="Control+Shift" Command="{Binding LastEditCommand}" />
@@ -75,8 +80,10 @@
     <KeyBinding Key="PageUp" Modifiers="Alt" Command="{Binding PreviousIssueCommand}" />
     <KeyBinding Key="OemPlus" Modifiers="Alt+Shift" Command="{Binding ExtendSelectionCommand}" />
     <KeyBinding Key="OemMinus" Modifiers="Alt+Shift" Command="{Binding ShrinkSelectionCommand}" />
+    <KeyBinding Key="S" Modifiers="Alt+Shift" Command="{Binding SurroundWithCommand}" />
     <KeyBinding Key="F2" Command="{Binding RenameSymbolCommand}" />
     <KeyBinding Key="F" Modifiers="Control+Shift" Command="{Binding FormatCommand}" />
+    <KeyBinding Key="F6" Modifiers="Control" Command="{Binding ChangeSignatureCommand}" />
     <KeyBinding Key="N" Modifiers="Control+Shift" Command="{Binding NewWpfItemCommand}" />
     <KeyBinding Key="OemComma" Modifiers="Control" Command="{Binding OpenSettingsCommand}" />
     <KeyBinding Key="Return" Modifiers="Alt" Command="{Binding OpenSelectedProjectPropertiesCommand}" />
@@ -191,6 +198,9 @@
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="20" Focusable="False" IsTabStop="False" Content="{Binding}" Visibility="{Binding Palette.IsOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><shell:CommandPaletteOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" xmlns:propertygrid="clr-namespace:WpfStudio.App.Features.XamlPropertyGrid" DataContext="{Binding XamlPropertyGrid}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}">
+      <ContentControl.ContentTemplate><DataTemplate><propertygrid:XamlPropertyGridOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
 
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="30" Focusable="False" IsTabStop="False" Content="{Binding}" Visibility="{Binding IsScaffoldOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><shell:NewItemOverlay /></DataTemplate></ContentControl.ContentTemplate>
@@ -199,27 +209,48 @@
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="30" Focusable="False" IsTabStop="False" DataContext="{Binding Explorer}" Content="{Binding}" Visibility="{Binding IsFormOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><shell:SolutionExplorerFormOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
+    <ContentControl xmlns:toolbox="clr-namespace:WpfStudio.App.Features.XamlToolbox" Grid.RowSpan="4" Panel.ZIndex="30" Focusable="False" IsTabStop="False" DataContext="{Binding XamlToolbox}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><toolbox:XamlToolboxOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
 
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding FileGroups.Picker}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><shell:FileGroupPickerOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
+    <ContentControl xmlns:insights="clr-namespace:WpfStudio.App.Features.BuildInsights" Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding BuildInsights}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}">
+      <ContentControl.ContentTemplate><DataTemplate><insights:BuildInsightsOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding XamlRefactoringForm}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><shell:XamlRefactoringOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding MemberChoiceForm}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><shell:MemberChoiceOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
 
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding ProjectPicker}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><shell:ProjectLoadPickerOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding ChangeSignatureForm}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><shell:ChangeSignatureOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
 
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding ResxEditing.MoveToResource}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><resources:MoveToResourceOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding TemplateCopy}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" xmlns:templatecopy="clr-namespace:WpfStudio.App.Features.TemplateCopy">
+      <ContentControl.ContentTemplate><DataTemplate><templatecopy:TemplateCopyOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
 
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding Breakpoints.Settings}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><debugging:BreakpointSettingsOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
+    <ContentControl xmlns:wl="clr-namespace:WpfStudio.App.Features.WindowLayouts" Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding WindowLayouts.Dialog}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><wl:WindowLayoutDialog /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding Accessibility}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><a11y:XamlAccessibilityOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding ProjectDependencies}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" xmlns:deps="clr-namespace:WpfStudio.App.Features.Dependencies">
+      <ContentControl.ContentTemplate><DataTemplate><deps:ProjectDependenciesOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
 
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="40" Focusable="False" IsTabStop="False" Content="{Binding}" Visibility="{Binding IsPreviewOpen, Converter={StaticResource BooleanToVisibility}}">
@@ -228,6 +259,9 @@
 
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="38" Focusable="False" IsTabStop="False" DataContext="{Binding History}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><history:LocalHistoryOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
+    <ContentControl xmlns:snapshots="clr-namespace:WpfStudio.App.Features.Snapshots" Grid.RowSpan="4" Panel.ZIndex="38" Focusable="False" IsTabStop="False" DataContext="{Binding ViewSnapshots}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><snapshots:ViewSnapshotsOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
 
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="55" Focusable="False" IsTabStop="False" Content="{Binding}" Visibility="{Binding IsAboutOpen, Converter={StaticResource BooleanToVisibility}}">
@@ -257,5 +291,8 @@
         </ContentControl>
       </Border>
     </Grid>
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="38" Focusable="False" IsTabStop="False" DataContext="{Binding CodeMetrics}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}" xmlns:metrics="clr-namespace:WpfStudio.App.Features.CodeMetrics">
+      <ContentControl.ContentTemplate><DataTemplate><metrics:CodeMetricsOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
   </Grid>
 </Window>

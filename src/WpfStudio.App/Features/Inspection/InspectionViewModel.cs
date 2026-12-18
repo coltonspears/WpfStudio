@@ -66,6 +66,7 @@ public sealed partial class InspectionViewModel(IUiDispatcher dispatcher) : Obse
         _stateChanged = () => dispatcher.Post(() => { if (generation == _generation && ReferenceEquals(_session, session)) UpdateState(); });
         session.StateChanged += _stateChanged;
         UpdateState();
+        StartHotReload(generation);
         try
         {
             var hello = await session.WaitForConnectionAsync(cancellationToken);
@@ -140,6 +141,7 @@ public sealed partial class InspectionViewModel(IUiDispatcher dispatcher) : Obse
             var tree = await session.SnapshotAsync(cancellationToken: _poll?.Token ?? default);
             if (generation != _generation || _disposed || IsPaused) return;
             _revision = tree.Revision;
+            _lastTreeTruncated = tree.Truncated;
             RebuildTree(tree.Nodes);
             UpdateDevToolsSnapshot(tree);
             Traces.Clear(); foreach (var trace in tree.Traces) Traces.Add(trace);
@@ -279,6 +281,7 @@ public sealed partial class InspectionViewModel(IUiDispatcher dispatcher) : Obse
         var session = _session; _session = null;
         LayoutDetails.Clear("Inspector disconnected. Connect and refresh to observe current layout.");
         EndDevToolsSession();
+        ResetHotReload();
         if (session != null)
         {
             if (_stateChanged != null) session.StateChanged -= _stateChanged;

@@ -47,7 +47,8 @@ public enum PaletteMode { Files, Recent, Commands, Symbols, Outline, Line, Locat
 /// </summary>
 public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposable
 {
-    private const int MaximumResults = 80, MaximumOutline = 1000;
+    // Files and places can number in the thousands. The commands are a fixed list that people also browse, so it has room for all of them.
+    private const int MaximumResults = 80, MaximumCommands = 1000, MaximumOutline = 1000;
     private const StringComparison IgnoreCase = StringComparison.OrdinalIgnoreCase;
     private readonly ICommandPaletteHost _host;
     private CancellationTokenSource? _symbolSearch;
@@ -159,7 +160,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
                 .Select(file => (path: file.Path, score: Best(FuzzyScore(file.Name, query), FuzzyScore(file.Relative, query) - 20)))
                 .Where(x => x.score != null).OrderByDescending(x => x.score).ThenBy(x => x.path.Length).Select(x => FileAt(x.path));
         }
-        foreach (var entry in results.Take(MaximumResults)) Results.Add(entry);
+        foreach (var entry in results.Take(IsCommandMode ? MaximumCommands : MaximumResults)) Results.Add(entry);
         Selected = Results.FirstOrDefault();
     }
 

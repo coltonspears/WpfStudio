@@ -134,6 +134,8 @@
     <!-- What the list below is: a search's matches, a symbol's references, a type's implementations. -->
     <TextBlock DockPanel.Dock="Top" Text="{Binding SearchResultsTitle}" Margin="12,0,10,6" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"
                ToolTip="{Binding SearchResultsTitle}" Visibility="{Binding SearchResultsTitle, Converter={StaticResource Presence}}" />
+    <!-- A type hierarchy takes the list's place while it is shown; the list below it is empty then. -->
+    <sh:TypeHierarchyView xmlns:sh="clr-namespace:WpfStudio.App.Views.Shell" DockPanel.Dock="Top" DataContext="{Binding TypeHierarchy}" Visibility="{Binding Converter={StaticResource Presence}}" />
     <ListBox ItemsSource="{Binding Source={StaticResource ResultsByFile}}" SelectedItem="{Binding SelectedSearchResult}" b:Interaction.ActivateCommand="{Binding NavigateSearchCommand}"
              HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Search results">
