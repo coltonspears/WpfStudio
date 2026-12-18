@@ -15,7 +15,11 @@ public sealed partial class EditorViewModel
         if (!IsXaml || _disposed || !_workspace.IsConnected || _xamlContextUnavailable is not null) return [];
         long version = State.Version, revision = XamlContextRevision;
         var resources = CaptureResources();
-        var result = await _workspace.GetXamlCompletionsAsync(new(State.Path, text, Math.Clamp(position, 0, text.Length), version, XamlProjectPath, resources.Overlays), token);
+        // The worker refuses a text for this file that differs from its open-buffer snapshot, and the query's text cuts one start tag
+        // down, so it goes without this file's own snapshot. The generation still tells a stale answer.
+        var path = System.IO.Path.GetFullPath(State.Path);
+        var overlays = resources.Overlays.Where(overlay => !System.IO.Path.GetFullPath(overlay.Path).Equals(path, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var result = await _workspace.GetXamlCompletionsAsync(new(State.Path, text, Math.Clamp(position, 0, text.Length), version, XamlProjectPath, overlays), token);
         return IsCurrentAnalysis(version, revision, resources.Generation, token) && result is { Available: true, Completion: { } completion } ? completion.Items : [];
     }
 }
