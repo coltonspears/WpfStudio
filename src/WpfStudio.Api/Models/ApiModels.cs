@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace WpfStudio.Api.Models;
 
 /// <summary>What a request sends as its body.</summary>
-public enum BodyMode { None, Json, Text, Xml, FormUrlEncoded, Multipart, File, GraphQL }
+public enum BodyMode { None, Json, Text, Xml, FormUrlEncoded, Multipart, File, GraphQL, Grpc }
 
 /// <summary>How a request signs in. <see cref="Inherit"/> uses its collection's.</summary>
 public enum AuthKind { Inherit, None, Bearer, Basic, ApiKey, OAuth2 }
@@ -110,6 +110,8 @@ public sealed class ApiRequest
     public List<SavedMessage>? Messages { get; set; }
     /// <summary>For a request made from the solution's code: where that code is, for Go to code. Null for any other request.</summary>
     public CodeLink? Code { get; set; }
+    /// <summary>For a gRPC request: where its descriptors come from and which method it calls; its message is <see cref="Body"/>. Null for any other request, so older files stay as they were.</summary>
+    public GrpcRequestSettings? Grpc { get; set; }
 
     public static string NewId() => Guid.NewGuid().ToString("N");
 }

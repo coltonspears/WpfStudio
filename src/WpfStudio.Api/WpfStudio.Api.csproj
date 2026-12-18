@@ -9,6 +9,8 @@
 
   <ItemGroup>
     <PackageReference Include="YamlDotNet" Version="16.3.0" />
+    <!-- Reads .proto files and the descriptors gRPC server reflection returns. Its types stay inside this project: they share namespaces with Google.Protobuf. -->
+    <PackageReference Include="protobuf-net.Reflection" Version="3.4.52" PrivateAssets="compile" />
   </ItemGroup>
 
   <ItemGroup>

@@ -287,6 +287,7 @@
           <Separator />
           <MenuItem Header="Insert observable property…" c:Ui.Icon="Plus" Command="{Binding InsertPropertyCommand}" />
           <MenuItem Header="Insert relay command…" c:Ui.Icon="Plus" Command="{Binding InsertCommandCommand}" />
+          <MenuItem Header="Edit binding…" c:Ui.Icon="Link" Command="{Binding EditBindingCommand}" ToolTip="Build the {Binding} of the attribute at the caret by picking its source, path, mode, converter and format" />
           <MenuItem Header="Edit a copy of the template…" c:Ui.Icon="Layers" Command="{Binding EditTemplateCopyCommand}" ToolTip="Copy the default template of the WPF control at the caret into resources and use it there" />
           <MenuItem Header="Edit a copy of the style…" c:Ui.Icon="Layers" Command="{Binding EditStyleCopyCommand}" ToolTip="Copy the default style of the WPF control at the caret, template included, into resources" />
           <Separator />
@@ -376,6 +377,7 @@
         </MenuItem>
         <MenuItem Header="_Tools">
           <MenuItem Header="NuGet packages…" c:Ui.Icon="Package" Command="{Binding OpenPackagesCommand}" />
+          <MenuItem xmlns:ef="clr-namespace:WpfStudio.App.Features.EfMigrations" Header="EF Core migrations…" c:Ui.Icon="Database" Command="{Binding OpenEfMigrationsCommand}" ef:EfMigrationsOverlayHost.Model="{Binding EfMigrations}" ToolTip="List, add, remove and apply Entity Framework Core migrations, and script them, through the dotnet ef tool" />
           <MenuItem Header="Project dependencies…" c:Ui.Icon="Nodes" Command="{Binding OpenProjectDependenciesCommand}" />
           <MenuItem Header="Git changes…" c:Ui.Icon="Git" Command="{Binding OpenGitCommand}" />
           <MenuItem Header="Rebase commits…" c:Ui.Icon="Commit" Command="{Binding OpenRebasePlanCommand}" />

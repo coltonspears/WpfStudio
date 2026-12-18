@@ -22,6 +22,7 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
     private bool _refreshAfterOperation;
     private bool _disposed;
     private int _outputEpoch;
+    private readonly Lock _outputGate = new();
     private string? _workspacePath;
 
     /// <param name="reviewChanges">Shows a solution edit in the change review; true when the user applies it.</param>
@@ -309,8 +310,13 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
     private void AppendOutput(string line)
     {
         const int limit = 128 * 1024;
-        Output += line + Environment.NewLine;
-        if (Output.Length > limit) Output = "[Earlier output trimmed]\n" + Output[^limit..];
+        // A Progress posts each line to the context it was made on. Made where there is no single-threaded one (a test, a
+        // worker thread), two lines can arrive at once, and a plain "+=" would keep only one of them.
+        lock (_outputGate)
+        {
+            var output = Output + line + Environment.NewLine;
+            Output = output.Length > limit ? "[Earlier output trimmed]\n" + output[^limit..] : output;
+        }
     }
     public void Dispose() { _disposed = true; _operation?.Cancel(); _versionLoads.Cancel(); _search?.Cancel(); }
 }

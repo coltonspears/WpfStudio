@@ -70,7 +70,18 @@ public sealed partial class XamlPropertyGridViewModel(IXamlPropertyGridHost host
         _editor = editor;
         Search = "";
         IsOpen = true;
+        FollowFonts();
         await ShowAsync(read.Element, text, "");
+    }
+
+    private bool _followingFonts;
+
+    /// <summary>Font rows offer the installed families, which fill in from a background thread the first time they are read; once, since the grid lives as long as the shell.</summary>
+    private void FollowFonts()
+    {
+        if (_followingFonts) return;
+        _followingFonts = true;
+        Fonts.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(FontCatalog.Families)) foreach (var row in _rows) row.FontsChanged(); };
     }
 
     [RelayCommand]

@@ -191,11 +191,14 @@
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="150" /></Grid.ColumnDefinitions>
                 <StackPanel>
                   <TextBlock Text="Font family" Style="{StaticResource RowName}" Margin="0,0,0,6" />
-                  <ComboBox IsEditable="True" ItemsSource="{Binding Editor.Fonts.Families}" Text="{Binding Editor.FontFamily, UpdateSourceTrigger=LostFocus}"
+                  <!-- The installed families; the saved one stays first in the list even when it has since been uninstalled. -->
+                  <ComboBox IsEditable="True" ItemsSource="{Binding Editor.FontFamilyChoices}" Text="{Binding Editor.FontFamily, UpdateSourceTrigger=LostFocus}"
                             MaxDropDownHeight="360" AutomationProperties.Name="Editor font family" ToolTip="Fixed-width fonts are listed first. Type a list such as 'JetBrains Mono, Consolas' to fall back when a font is missing.">
                     <ComboBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ComboBox.ItemsPanel>
                     <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" FontFamily="{Binding}" FontSize="13" /></DataTemplate></ComboBox.ItemTemplate>
                   </ComboBox>
+                  <TextBlock Text="{Binding Editor.FontFamilyNote}" Foreground="{DynamicResource WarningBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,4,0,0"
+                             Visibility="{Binding Editor.FontFamilyNote, Converter={StaticResource Presence}}" />
                 </StackPanel>
                 <StackPanel Grid.Column="2">
                   <TextBlock Text="Size" Style="{StaticResource RowName}" Margin="0,0,0,6" />
@@ -631,7 +634,12 @@
                       </DockPanel>
                       <Grid Margin="0,6,0,0">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="10" /><ColumnDefinition Width="*" /><ColumnDefinition Width="10" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                        <TextBox Text="{Binding Command}" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" c:Ui.Placeholder="Program" ToolTip="The program: a name looked up on PATH, or a full path" AutomationProperties.Name="Program" />
+                        <!-- A name looked up on PATH is typed; Browse picks a program file and puts its full path here. -->
+                        <DockPanel>
+                          <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="FolderOpen" Margin="4,0,0,0" Command="{Binding DataContext.BrowseAgentProgramCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                  ToolTip="Browse for the program file" AutomationProperties.Name="Browse for the program" />
+                          <TextBox Text="{Binding Command}" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" c:Ui.Placeholder="Program" ToolTip="The program: a name looked up on PATH, or a full path" AutomationProperties.Name="Program" />
+                        </DockPanel>
                         <TextBox Grid.Column="2" Text="{Binding Arguments}" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" c:Ui.Placeholder="Arguments" ToolTip="Arguments of every session" AutomationProperties.Name="Arguments" />
                         <TextBox Grid.Column="4" Text="{Binding ToolArguments}" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" c:Ui.Placeholder="Arguments for WpfStudio's tools" ToolTip="Arguments added only when the session is connected to WpfStudio's tools" AutomationProperties.Name="Arguments for WpfStudio's tools" />
                       </Grid>
@@ -649,7 +657,10 @@
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="10" /><ColumnDefinition Width="160" /><ColumnDefinition Width="10" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                   <TextBox Text="{Binding NewAgentName, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="Name" AutomationProperties.Name="New agent name" />
-                  <TextBox Grid.Column="2" Text="{Binding NewAgentCommand, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" c:Ui.Placeholder="Program" AutomationProperties.Name="New agent program" />
+                  <DockPanel Grid.Column="2">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="FolderOpen" Margin="4,0,0,0" Command="{Binding BrowseNewAgentProgramCommand}" ToolTip="Browse for the program file" AutomationProperties.Name="Browse for the new agent's program" />
+                    <TextBox Text="{Binding NewAgentCommand, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" c:Ui.Placeholder="Program" ToolTip="The program: a name looked up on PATH, or a full path" AutomationProperties.Name="New agent program" />
+                  </DockPanel>
                   <TextBox Grid.Column="4" Text="{Binding NewAgentArguments, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" c:Ui.Placeholder="Arguments" AutomationProperties.Name="New agent arguments" />
                   <Button Grid.Column="5" Content="Add" c:Ui.Icon="Plus" Command="{Binding AddAgentCommand}" Margin="8,0,0,0" />
                 </Grid>

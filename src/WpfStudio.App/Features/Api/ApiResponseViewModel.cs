@@ -26,9 +26,9 @@ public sealed partial class ApiResponseViewModel : ObservableObject
     /// <summary>Show the body as received rather than indented.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Body))] public partial bool ShowRaw { get; set; }
 
-    public string StatusText => Response is null ? "Error" : $"{Response.StatusCode} {Response.ReasonPhrase}";
+    public string StatusText => GrpcStatusText ?? (Response is null ? "Error" : $"{Response.StatusCode} {Response.ReasonPhrase}");
     /// <summary>Success, Redirect, ClientError, ServerError or Error, for the status chip's colour.</summary>
-    public string Tone => Response?.StatusCode switch
+    public string Tone => GrpcTone ?? Response?.StatusCode switch
     {
         >= 200 and < 300 => "Success",
         >= 300 and < 400 => "Redirect",

@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.Contracts;
+using WpfStudio.Core.ChoiceInputs;
+using WpfStudio.Core.Inputs;
 using WpfStudio.Core.Tasks;
 using WpfStudio.Runtime.Terminal;
 
@@ -64,8 +66,14 @@ public sealed partial class TaskItemViewModel(StudioTask task) : ObservableObjec
 /// <summary>One environment variable of the New task form.</summary>
 public sealed partial class EnvironmentVariableRow : ObservableObject
 {
+    public EnvironmentVariableRow() => ValueChoices = new(() => Value, value => Value = value);
+
     [ObservableProperty] public partial string Name { get; set; } = "";
     [ObservableProperty] public partial string Value { get; set; } = "";
+    /// <summary>The values a well-known variable takes (Development, Staging, Production; 0 and 1), which the value box offers; empty for any other name.</summary>
+    public EditableChoices ValueChoices { get; }
+    partial void OnNameChanged(string value) => ValueChoices.Replace(ChoiceInputEnvironment.ValuesFor(value));
+    partial void OnValueChanged(string value) => ValueChoices.NotifyTextChanged();
     /// <summary>Asks the view to focus the name; the view clears it once done.</summary>
     [ObservableProperty] public partial bool FocusName { get; set; }
 }
