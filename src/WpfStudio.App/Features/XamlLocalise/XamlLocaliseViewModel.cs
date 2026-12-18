@@ -89,7 +89,11 @@ public sealed partial class XamlLocaliseViewModel(IResxEditingHost host, ResxEdi
         finally { _choosingScope = false; }
         IsOpen = true;
         if (kept is null) await ScanAsync();
-        else await CheckUpToDateAsync();
+        else
+        {
+            if (await RefreshTargetsAsync()) Progress = $"{Target?.Name} changed since the scan; the names were checked against it again.";
+            await CheckUpToDateAsync();
+        }
     }
 
     private static bool SameScope(XamlLocaliseScope a, XamlLocaliseScope b) =>
@@ -193,12 +197,7 @@ public sealed partial class XamlLocaliseViewModel(IResxEditingHost host, ResxEdi
                     row.SetTicked(finding.IsSuggested);
                     Rows.Add(row);
                 }
-            // The .resx with the most entries is most likely the app's main one; one XAML cannot use comes last.
-            Targets = targets.OrderBy(target => !target.IsAvailable).ThenByDescending(target => target.Neutral.Entries.Count).ToArray();
-            TargetMessage = Targets.Count == 0
-                ? "No .resx with a strongly typed class is in this project or the projects it references. Open a .resx, tick Public and choose Create strongly typed class in its table, then scan again."
-                : Targets.All(target => !target.IsAvailable) ? Targets[0].Unavailable! : "";
-            Target = Targets.FirstOrDefault(target => target.IsAvailable) ?? Targets.FirstOrDefault();
+            SetTargets(targets, null);
             Skipped = string.Join(Environment.NewLine, _scans.Where(file => file.Skipped is not null).Select(file => $"{Path.GetFileName(file.Path)}: {file.Skipped}"));
             HasResults = true;
         }
@@ -206,6 +205,34 @@ public sealed partial class XamlLocaliseViewModel(IResxEditingHost host, ResxEdi
         Suggest();
         UpdateVisible();
         Progress = Rows.Count == 0 ? "No text to move was found." : "";
+    }
+
+    /// <summary>The targets, the .resx with the most entries first (most likely the app's main one) and one XAML cannot use last; the choice by path.</summary>
+    private void SetTargets(IReadOnlyList<ResxMoveTarget> targets, string? chosen)
+    {
+        Targets = targets.OrderBy(target => !target.IsAvailable).ThenByDescending(target => target.Neutral.Entries.Count).ToArray();
+        TargetMessage = Targets.Count == 0
+            ? "No .resx with a strongly typed class is in this project or the projects it references. Open a .resx, tick Public and choose Create strongly typed class in its table, then scan again."
+            : Targets.All(target => !target.IsAvailable) ? Targets[0].Unavailable! : "";
+        Target = (chosen is null ? null : Targets.FirstOrDefault(target => target.ResxPath.Equals(chosen, StringComparison.OrdinalIgnoreCase)))
+            ?? Targets.FirstOrDefault(target => target.IsAvailable) ?? Targets.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Reads the targets again, so names are reused and checked against the .resx as it is now rather than as it was at the
+    /// scan: an entry edited or deleted since must not be referenced as if it still held the text. True when the chosen
+    /// target's text changed (or it is gone); the names are then suggested and checked again.
+    /// </summary>
+    private async Task<bool> RefreshTargetsAsync()
+    {
+        if (_scannedScope is not { } scope) return false;
+        var previous = Target;
+        var (targets, _) = await resx.FindTargetsAsync(scope.ProbePath, xaml: true, host.Lifetime);
+        _bulk = true;
+        try { SetTargets(targets, previous?.ResxPath); }
+        finally { _bulk = false; }
+        Suggest();
+        return previous is not null && (Target is null || !Target.ResxPath.Equals(previous.ResxPath, StringComparison.OrdinalIgnoreCase) || Target.Neutral.Text != previous.Neutral.Text);
     }
 
     private static string Location(XamlLocaliseScope scope, XamlLocaliseFinding finding)
@@ -335,6 +362,14 @@ public sealed partial class XamlLocaliseViewModel(IResxEditingHost host, ResxEdi
     private async Task ApplyCoreAsync()
     {
         Check();
+        if (!CanApply()) return;
+        // The .resx may have changed since the scan or the last opening: names that reuse an entry are only right if it still
+        // holds the text, so they are checked again first, and nothing is moved when that changes the picture.
+        if (await RefreshTargetsAsync())
+        {
+            Progress = $"{Target?.Name} changed since the scan; the names were checked against it again. Look them over and move again.";
+            return;
+        }
         if (!CanApply() || Target is not { } target) return;
         var ticked = Rows.Where(row => row.IsTicked && row.CanMove).ToArray();
         var scans = _scans;
@@ -354,16 +389,19 @@ public sealed partial class XamlLocaliseViewModel(IResxEditingHost host, ResxEdi
         }
         var options = target.Options;
         var changes = new List<FileChange>();
-        var added = ticked.Where(row => !row.UsesExisting).Select(row => (row.Key, Value: row.Finding.Text)).Distinct().ToArray();
-        if (added.Length != 0)
+        // Every name goes through AddEntries, reused ones too: an entry that still holds the text is left alone, one that holds
+        // other text refuses the move, and one deleted since is added back, so no reference is left pointing at nothing.
+        var entries = ticked.Select(row => (row.Key, Value: row.Finding.Text)).Distinct().ToArray();
+        var before = host.DocumentStore.Find(target.ResxPath)?.Content ?? await ReadDiskAsync(target.ResxPath, host.Lifetime) ?? "";
+        var after = XamlLocalisePlan.AddEntries(before, entries);
+        int added = ResxFile.Parse(after).Entries.Count - ResxFile.Parse(before).Entries.Count;
+        if (after != before)
         {
-            var before = host.DocumentStore.Find(target.ResxPath)?.Content ?? await ReadDiskAsync(target.ResxPath, host.Lifetime) ?? "";
-            var after = XamlLocalisePlan.AddEntries(before, added);
-            changes.Add(new(target.ResxPath, before, after, $"Add {added.Length} entr{(added.Length == 1 ? "y" : "ies")}"));
+            changes.Add(new(target.ResxPath, before, after, $"Add {added} entr{(added == 1 ? "y" : "ies")}"));
             var designerBefore = host.DocumentStore.Find(target.Info.DesignerPath)?.Content ?? await ReadDiskAsync(target.Info.DesignerPath, host.Lifetime) ?? "";
             var directory = Path.GetDirectoryName(target.ResxPath) ?? "";
             var designer = await Task.Run(() => ResxClassGenerator.Generate(ResxFile.Parse(after).Entries, options, relative => ResxEditingCoordinator.ReadLinkedText(directory, relative)));
-            if (designer != designerBefore) changes.Add(new(target.Info.DesignerPath, designerBefore, designer, designerBefore.Length == 0 ? "New strongly typed class" : $"Add {added.Length} propert{(added.Length == 1 ? "y" : "ies")}"));
+            if (designer != designerBefore) changes.Add(new(target.Info.DesignerPath, designerBefore, designer, designerBefore.Length == 0 ? "New strongly typed class" : $"Add {added} propert{(added == 1 ? "y" : "ies")}"));
         }
         var reference = new ResourceClassReference(options.Namespace, options.ClassName, target.AssemblyName, options.IsPublic);
         var assembly = _sourceAssembly;

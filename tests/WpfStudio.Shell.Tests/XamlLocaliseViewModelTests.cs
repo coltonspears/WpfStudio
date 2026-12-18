@@ -270,6 +270,52 @@ public sealed class XamlLocaliseViewModelTests
     });
 
     [Fact]
+    public Task ReopeningAfterTheResxChangedChecksTheNamesAgainstIt() => ShellTestContext.OnUiThreadAsync(async test =>
+    {
+        var fixture = await CreateFixtureAsync(test);
+        var model = await ScanAsync(test, fixture);
+        Assert.True(Row(model, "Save all").UsesExisting);
+        model.CloseCommand.Execute(null);
+        await File.WriteAllTextAsync(fixture.Resx, ResxText.Replace("<value>Save all</value>", "<value>Save everything</value>"));
+
+        await test.Shell.FindXamlTextForResourcesCommand.ExecuteAsync(null);
+        Assert.True(model.IsOpen);
+        Assert.False(model.IsOutOfDate);
+        var save = Row(model, "Save all");
+        Assert.False(save.UsesExisting);
+        Assert.NotEqual("Common_Save", save.Key);
+        Assert.Equal("Save everything", model.Target!.Neutral.Find("Common_Save")!.Value);
+        Assert.Equal("", model.ApplyError);
+    });
+
+    [Fact]
+    public Task MovingChecksTheResxAgainWhenEveryNameIsReused() => ShellTestContext.OnUiThreadAsync(async test =>
+    {
+        var fixture = await CreateFixtureAsync(test);
+        var model = await ScanAsync(test, fixture);
+        model.TickNoneCommand.Execute(null);
+        Row(model, "Save all").IsTicked = true;
+        Assert.True(Row(model, "Save all").UsesExisting);
+        // The entry the row would reuse is deleted while the list is open.
+        await File.WriteAllTextAsync(fixture.Resx, System.Text.RegularExpressions.Regex.Replace(ResxText, @"\s*<data name=""Common_Save"".*?</data>", "", System.Text.RegularExpressions.RegexOptions.Singleline));
+        Assert.DoesNotContain("Common_Save", await File.ReadAllTextAsync(fixture.Resx));
+
+        await model.ApplyCommand.ExecuteAsync(null);
+        Assert.False(test.Shell.IsPreviewOpen);
+        Assert.Contains("changed since the scan", model.Progress);
+        Assert.False(Row(model, "Save all").UsesExisting);
+        Assert.True(model.IsOpen);
+
+        // Moving again adds the entry the reference needs.
+        var apply = model.ApplyCommand.ExecuteAsync(null);
+        await WaitUntilAsync(() => test.Shell.IsPreviewOpen, "the change review");
+        var resx = test.Shell.ChangeReview.Changes.Single(change => Path.GetFullPath(change.Path) == fixture.Resx);
+        Assert.Equal("Save all", ResxFile.Parse(resx.After).Find(Row(model, "Save all").Key)!.Value);
+        test.Shell.ChangeReview.CancelCommand.Execute(null);
+        await apply.WaitAsync(TimeSpan.FromSeconds(10));
+    });
+
+    [Fact]
     public Task OneKeyForIdenticalTextCanBeTurnedOff() => ShellTestContext.OnUiThreadAsync(async test =>
     {
         await test.CreateFileAsync("Shop/Shop.csproj", ProjectText);
