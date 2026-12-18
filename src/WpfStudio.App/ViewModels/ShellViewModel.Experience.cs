@@ -299,6 +299,7 @@ public sealed partial class ShellViewModel
         yield return Command("Tools", "Open the regular expression at the caret in the workbench", OpenRegexAtCaretCommand, icon: "Search", detail: "The C# string literal at the caret, with the RegexOptions written beside it");
         yield return Command("Tools", "Network and proxy settings", OpenSettingsCommand, NetworkPage, icon: "Globe", detail: "The proxy for the API client, the DevOps workbench and downloads");
         yield return Command("Tools", "Symbol directories settings", OpenSettingsCommand, SymbolsPage, icon: "FolderOpen", detail: "Folders the XAML designer searches for assemblies a project's build does not provide");
+        yield return Command("Build", "Manage user secrets…", ManageUserSecretsCommand, icon: "Braces", detail: CurrentProject is { } secrets ? secrets.Name + ": secrets kept outside the repository" : "Secrets of the current project, kept outside the repository");
         yield return MemoryCommand("Capture memory snapshot", MemoryProfiler.CaptureCommand, icon: "Camera", detail: "Snapshot the selected process's managed heap");
         yield return MemoryCommand("Open memory dump…", MemoryProfiler.OpenDumpCommand, icon: "FolderOpen");
         yield return MemoryCommand("Compare memory snapshots", MemoryProfiler.ShowViewCommand, "4", icon: "Timeline", detail: "Live memory, snapshot history and type growth");

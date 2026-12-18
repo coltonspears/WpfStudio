@@ -291,6 +291,9 @@
       <ContentControl.ContentTemplate><DataTemplate><quicklook:QuickLookOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
 
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="38" Focusable="False" IsTabStop="False" DataContext="{Binding UserSecrets}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" xmlns:us="clr-namespace:WpfStudio.App.Features.UserSecrets">
+      <ContentControl.ContentTemplate><DataTemplate><us:UserSecretsOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="38" Focusable="False" IsTabStop="False" DataContext="{Binding History}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><history:LocalHistoryOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
