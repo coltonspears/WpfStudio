@@ -197,6 +197,7 @@ public sealed partial class ShellViewModel
         yield return Command("WPF", "Refresh WPF index", RefreshWpfCommand, icon: "Refresh");
         yield return Command("WPF", "Insert control…", InsertControlCommand, icon: "Plus", detail: "A WPF control, a control of this project or a layout pattern, at the caret of a XAML file");
         yield return Command("WPF", "Import asset…", ImportAssetCommand, icon: "Image");
+        yield return Command("WPF", "Import SVG as XAML…", ImportSvgCommand, icon: "Image", detail: "A DrawingImage, a Viewbox of paths or path data from an .svg file or the clipboard");
         yield return Command("WPF", "Show pack URI", ShowPackUriCommand, icon: "Link");
         yield return Command("WPF", "Pick colour…", PickXamlColourCommand, icon: "Eye", detail: "Change the colour value at the caret in a XAML file");
         // The solution's commands keep their short names, which rank first for "build"; the detail says what they cover.
