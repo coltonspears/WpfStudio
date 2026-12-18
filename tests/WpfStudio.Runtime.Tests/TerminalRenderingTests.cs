@@ -124,14 +124,18 @@ public sealed class TerminalRenderingTests
     public async Task TheProfileIsInTheDataFolderAnAncestorNamesAndOtherwiseInWpfStudiosOwn()
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var step = "starting";
         var thread = new Thread(() =>
         {
             try
             {
+                Volatile.Write(ref step, "creating its first WPF elements");
                 var surface = new TerminalSurface();
                 var pane = new Border { Child = new Grid { Children = { surface } } };
                 // Where an installed WpfStudio has always kept it, unless WPFSTUDIO_DATA_DIRECTORY moves all of its data.
+                Volatile.Write(ref step, "reading the profile folder with no data folder set");
                 Assert.Equal(Path.Combine(AppPaths.DataDirectory, "WebView2"), surface.ProfileFolder);
+                Volatile.Write(ref step, "reading the profile folder under a pane that names one");
                 var elsewhere = Path.Combine(Path.GetTempPath(), "WpfStudio.Elsewhere");
                 TerminalSurface.SetDataFolder(pane, elsewhere);
                 Assert.Equal(Path.Combine(elsewhere, "WebView2"), surface.ProfileFolder);
@@ -140,7 +144,10 @@ public sealed class TerminalRenderingTests
             catch (Exception ex) { completion.TrySetException(ex); }
         }) { IsBackground = true, Name = "Terminal profile folder test" };
         thread.SetApartmentState(ApartmentState.STA); thread.Start();
-        await completion.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        // A guard against a hang, not a time budget: this thread sets up WPF from nothing while the run's other classes start
+        // shells, browsers and builds, and on a loaded runner it was not done after 20 seconds. Should it hang, the failure names the step.
+        try { await completion.Task.WaitAsync(TimeSpan.FromSeconds(120)); }
+        catch (TimeoutException) { Assert.Fail($"The test's thread was still {Volatile.Read(ref step)} after two minutes."); }
     }
 
     // Shares this class with the other WebView2 test because the override is process-wide: xunit runs a class's tests one at a time.
