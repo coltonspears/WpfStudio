@@ -311,7 +311,8 @@ public static partial class AppLogDiscovery
                 string name = Path.GetFileName(file);
                 if (IsLogName(name) || MaybeLog(name) && Sniff(file)) Add(file, origin);
             }
-            foreach (string child in folders) Folder(child, origin, depth - 1);
+            // A linked folder can lead anywhere on the machine, so the walk goes into real folders only.
+            foreach (string child in folders) if (!IsLink(new DirectoryInfo(child))) Folder(child, origin, depth - 1);
         }
 
         /// <summary>The files a configured path names: the path itself, and the files of its rolling set beside it.</summary>
@@ -340,7 +341,9 @@ public static partial class AppLogDiscovery
                 if (_files >= MaxFiles) { Truncated = true; return; }
                 _files++;
                 string fileName = Path.GetFileName(file);
-                if (fileName.Equals(name, StringComparison.OrdinalIgnoreCase) || SetKey(fileName) != fileName || IsLogName(fileName)) Add(file, origin);
+                // The settings name the file, but they are the project's text: what they name must still be a log, by its name or its first lines.
+                bool named = fileName.Equals(name, StringComparison.OrdinalIgnoreCase) || SetKey(fileName) != fileName || IsLogName(fileName);
+                if (named && (IsLogName(fileName) || MaybeLog(fileName) && Sniff(file))) Add(file, origin);
             }
         }
 
@@ -358,9 +361,18 @@ public static partial class AppLogDiscovery
             try
             {
                 var info = new FileInfo(full);
+                // A linked file stands for whatever it leads to, which need not be a log: it is left out, so its name can't open another file.
+                if (IsLink(info)) return;
                 Found.Add((new AppLogFile(full, info.Length, info.LastWriteTimeUtc), origin));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+
+        /// <summary>A symbolic link or junction; one that can't be looked at counts as a link.</summary>
+        private static bool IsLink(FileSystemInfo info)
+        {
+            try { return info.LinkTarget is not null; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
         }
     }
 }

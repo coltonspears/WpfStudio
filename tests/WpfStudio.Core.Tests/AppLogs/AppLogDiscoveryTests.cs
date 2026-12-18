@@ -109,6 +109,37 @@ public sealed class AppLogDiscoveryTests : IDisposable
     }
 
     [Fact]
+    public void LinksAndSettingsThatNameFilesOtherThanLogsAreLeftOut()
+    {
+        File("Shop/Shop.csproj", "<Project />");
+        string output = Path.Combine(_root, "Shop", "bin", "Debug", "net8.0");
+        File("Shop/bin/Debug/net8.0/logs/app.log");
+        string settings = File("elsewhere/settings.json", "{ \"Theme\": \"Dark\" }");
+        string notes = File("elsewhere/notes", "A file that is no log\n");
+        string other = File("elsewhere/other.log");
+        // The settings are the project's text: a path there that names a file that is no log is not taken.
+        File("Shop/appsettings.json", "{\"Serilog\":{\"WriteTo\":[{\"Name\":\"File\",\"Args\":{\"path\":" + System.Text.Json.JsonSerializer.Serialize(settings)
+            + "}},{\"Name\":\"File\",\"Args\":{\"path\":" + System.Text.Json.JsonSerializer.Serialize(notes) + "}}]}}");
+        // A linked file or folder among the logs can lead anywhere, so the search leaves it out.
+        TryLink(Path.Combine(output, "logs", "linked.log"), other, directory: false);
+        TryLink(Path.Combine(output, "logs", "more"), Path.Combine(_root, "elsewhere"), directory: true);
+
+        var found = AppLogDiscovery.Find(Project(output));
+        Assert.Equal(["app.log"], found.Sets.Select(set => set.Name));
+    }
+
+    /// <summary>A link, where this process may make one; Windows lets only an elevated process or Developer Mode do so.</summary>
+    private static void TryLink(string link, string target, bool directory)
+    {
+        try
+        {
+            if (directory) Directory.CreateSymbolicLink(link, target);
+            else System.IO.File.CreateSymbolicLink(link, target);
+        }
+        catch (Exception ex) when (OperatingSystem.IsWindows() && ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    [Fact]
     public void TheSearchIsBoundedInDepth()
     {
         File("Shop/Shop.csproj", "<Project />");

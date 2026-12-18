@@ -164,6 +164,10 @@ public sealed class AppLogToolsTests : IDisposable
         string link = Path.Combine(Solution, "Shop", "linked.log");
         if (TryLinkFile(link, other)) Assert.Contains("is a link that leads to", await agent.FailAsync("logs_read", new { path = link }));
 
+        // A link among the app's logs is not one of them: the search leaves it out, so its name can't open the file it leads to.
+        string logsLink = Path.Combine(Output, "logs", "linked.log");
+        if (TryLinkFile(logsLink, other)) Assert.Contains("is a link that leads to", await agent.FailAsync("logs_read", new { path = logsLink }));
+
         Assert.Contains("No project of the open solution is named 'Nope'", await agent.FailAsync("logs_list", new { project = "Nope" }));
         Assert.Contains("is not a level", await agent.FailAsync("logs_read", new { minLevel = "loud" }));
         Assert.Contains("longer than 500 characters", await agent.FailAsync("logs_read", new { text = new string('x', 501) }));
