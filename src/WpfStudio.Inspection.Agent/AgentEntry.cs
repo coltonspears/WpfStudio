@@ -13,9 +13,13 @@ public static class AgentEntry
 {
     private static int _initialized;
 
+    /// <summary>How long one appearance capture may hold a dispatcher of this application.</summary>
+    internal static TimeSpan AppearanceBudget { get; private set; } = ResourceStyleReader.DefaultBudget;
+
     public static void Initialize(string pipe, string token, int ownerPid)
     {
         if (Interlocked.Exchange(ref _initialized, 1) != 0) return;
+        AppearanceBudget = ReadAppearanceBudget();
         var context = AssemblyLoadContext.GetLoadContext(typeof(AgentEntry).Assembly);
         BindingTraceBuffer? traces = null;
         StaticResourceEvidenceCollector? resources = null;
@@ -36,6 +40,23 @@ public static class AgentEntry
             resources?.Dispose();
             if (context?.IsCollectible == true) context.Unload();
         }
+    }
+
+    /// <summary>
+    /// The budget a launch asked for, or the default. The variable is removed, as the startup hook removes its own, so the
+    /// application and the programs it starts never see it.
+    /// </summary>
+    private static TimeSpan ReadAppearanceBudget()
+    {
+        try
+        {
+            string? text = Environment.GetEnvironmentVariable(InspectionProtocol.CaptureBudgetVariable);
+            if (text is null) return ResourceStyleReader.DefaultBudget;
+            Environment.SetEnvironmentVariable(InspectionProtocol.CaptureBudgetVariable, null);
+            return int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int milliseconds) &&
+                milliseconds is > 0 and <= 120_000 ? TimeSpan.FromMilliseconds(milliseconds) : ResourceStyleReader.DefaultBudget;
+        }
+        catch (Exception) { return ResourceStyleReader.DefaultBudget; }
     }
 
     private static async Task RunAsync(string pipeName, string token, int ownerPid, BindingTraceBuffer traces, StaticResourceEvidenceCollector resources,
