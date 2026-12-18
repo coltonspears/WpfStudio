@@ -27,7 +27,7 @@ internal sealed class GitBlameLineNote(EditorSurface owner, GitBlameLineView vie
         if (textView.GetVisualLine(note.Line) is not { } line) return;
         var end = line.GetVisualPosition(line.VisualLength, VisualYPosition.TextTop) - textView.ScrollOffset;
         var text = Format(textView, note.Text);
-        var x = end.X + textView.WideSpaceWidth * 2; // Two spaces of padding after the text.
+        var x = end.X + textView.WideSpaceWidth * 2 + owner.DebugInlineWidth(note.Line); // Two spaces of padding after the text, and after the debugger's values.
         var y = end.Y + Math.Max(0, (textView.DefaultLineHeight - text.Height) / 2);
         drawingContext.DrawText(text, new Point(x, y));
         Bounds = new Rect(x, y, text.Width, text.Height);
