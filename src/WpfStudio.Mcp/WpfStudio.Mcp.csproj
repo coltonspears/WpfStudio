@@ -4,6 +4,8 @@
     <!-- Kestrel ships in the ASP.NET Core shared framework only; there is no package to carry it. -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../WpfStudio.Contracts/WpfStudio.Contracts.csproj" />
+    <!-- The log tools read files with the same reader as Debug › App logs…, so both see the same entries. -->
+    <ProjectReference Include="../WpfStudio.Core/WpfStudio.Core.csproj" />
     <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
   </ItemGroup>
   <ItemGroup><InternalsVisibleTo Include="WpfStudio.Mcp.Tests" /></ItemGroup>
