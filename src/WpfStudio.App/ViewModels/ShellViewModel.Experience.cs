@@ -238,6 +238,7 @@ public sealed partial class ShellViewModel
         yield return Command("Build", "Show last timing report", ShowTimingReportCommand, icon: "Gauge", detail: "The last timed build of this workspace, and the ones before it");
         yield return Command("Build", "Restore packages", RestoreCommand, icon: "Package");
         yield return Command("Tests", "Run affected tests", Tests.RunAffectedCommand, shortcut: "Ctrl+Alt+T", icon: "Diff", detail: "Only the tests your changes can affect, worked out from what they use");
+        yield return Command("Tests", "Record UI test…", OpenUiTestRecordCommand, icon: "Record", detail: "Record clicks, typing and choices in the app running with inspection, then write them as a test");
         yield return Command("Tests", "Run tests until they fail", RunTestsUntilFailureCommand, icon: "Continue", detail: "The selected tests, or the playlist shown, again and again until a run fails");
         yield return Command("Tests", "Check for flaky tests", CheckForFlakyTestsCommand, icon: "Timeline", detail: "Run the selected tests, or the playlist shown, many times and list each test that did not pass every time");
         yield return Command("Tests", "Choose a test playlist…", Tests.ChoosePlaylistCommand, icon: "List", detail: "Show only the tests of a Visual Studio .playlist file, or open one from anywhere");
@@ -285,6 +286,8 @@ public sealed partial class ShellViewModel
         yield return Command("View", "SQL Server", ShowToolCommand, Workbenches.Database, icon: "Database");
         yield return Command("Tools", "Memory profiler", ShowToolCommand, Workbenches.Profiler, icon: "Layers", detail: "Dumps, live snapshots, GC roots and reference-removal estimates");
         yield return Command("Tools", "Performance profiler", ShowToolCommand, Workbenches.Performance, icon: "Gauge", detail: "Record a .NET process: flame graph, call tree, hot spots, thread timeline and findings");
+        yield return Command("Tools", "Benchmarks", OpenBenchmarksCommand, icon: "Timeline", detail: "Run BenchmarkDotNet benchmarks and see which got slower or allocate more than before");
+        yield return Command("Tools", "Run benchmark at caret", RunBenchmarkAtCaretCommand, icon: "Play", detail: "The [Benchmark] method around the caret, or every benchmark of its class");
         yield return Command("Tools", "Open performance trace…", OpenPerformanceTraceCommand, icon: "FolderOpen", detail: "A .nettrace or .etl file recorded here, by dotnet-trace, by PerfView or by an agent");
         yield return Command("Tools", "Agents and MCP server settings", OpenSettingsCommand, AgentsPage, icon: "Plug", detail: "Coding agents, and the tools they may use in this IDE: traces, snapshots, the open solution");
         foreach (var entry in ScratchpadCommands()) yield return entry;

@@ -57,6 +57,7 @@ internal static class Program
         var appearance = new AppearanceFixture(directory, primary, childPickButton!);
         var bindingSources = new BindingSourceProbeFixture(directory, primary);
         var treeWalk = new TreeWalkFixture(primary);
+        var uiTestRecord = new UiTestRecordFixture();
 
         File.WriteAllText(Path.Combine(directory, "ready.json"), JsonSerializer.Serialize(new
         {
@@ -90,6 +91,7 @@ internal static class Program
             appearance.Apply(request.Action);
             bindingSources.Apply(request.Action);
             treeWalk.Apply(request.Action);
+            uiTestRecord.Apply(request.Action);
             if (request.Action == "change") ((RuntimeViewModel)primary.DataContext).DisplayName = "Updated while running";
             if (request.Action == "close-popup") popup.IsOpen = false;
             if (request.Action == "break") BreakpointTarget();

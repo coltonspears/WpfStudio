@@ -29,6 +29,8 @@
     <!-- Live data capture: the agent's walker and the preview host's constructor-free reader are plain .NET and are tested here. -->
     <Compile Include="..\..\src\Shared\LiveDataGraphWalker.cs" Link="LiveData\LiveDataGraphWalker.cs" />
     <Compile Include="..\..\src\Shared\DesignDataObjectReader.cs" Link="LiveData\DesignDataObjectReader.cs" />
+    <!-- The UI test recorder's locator choice and keystroke coalescing are plain .NET and are tested here. -->
+    <Compile Include="..\..\src\Shared\UiTestRecordRecorder.cs" Link="UiTestRecord\UiTestRecordRecorder.cs" />
   </ItemGroup>
 
   <ItemGroup>

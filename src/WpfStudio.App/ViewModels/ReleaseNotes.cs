@@ -8,6 +8,63 @@ public static class ReleaseNoteCatalog
 {
     public static IReadOnlyList<ReleaseNote> All { get; } =
     [
+        new("Unreleased", "A keyboard map of the app you are building",
+        [
+            "WPF > Keyboard map of this app… lists every shortcut, mouse gesture and access key of your WPF app, read from its XAML and C#, sorted by gesture with where each is written and where it works.",
+            "It points out a menu that shows a shortcut nothing binds, a gesture WPF refuses, the same key bound twice, two equal access keys, and a window shortcut a text box or list takes first. Most of these also appear in Problems as you edit.",
+            "Tick Ctrl, Alt or Shift to see which letters, digits and function keys are still free in a window, and click a free one to copy a KeyBinding for it.",
+            "Agents can read the same map, with its problems and free keys, through the wpf_key_map tool.",
+        ]),
+        new("Unreleased", "Read your app's logs",
+        [
+            "Debug > App logs… lists the log files your app writes, found from its project: the build output, logs folders, Serilog and NLog settings, and its AppData folders.",
+            "The chosen file shows as entries you can filter by level, category, text or regular expression, and time, including \"this run\". It is followed as it grows, and read again when a rolling logger truncates or replaces it.",
+            "The selected entry shows whole, and each stack frame with a file opens its line, even when the path comes from a build server.",
+            "Top messages groups repeated messages so the noisy ones stand out; click one to see only its entries.",
+            "Agents can list and read the same logs with logs_list and logs_read, which read only the app's logs and files in the solution.",
+        ]),
+        new("Unreleased", "Check an API against its OpenAPI description",
+        [
+            "Tools > Check API against OpenAPI… holds each request of an API client collection against the operation its OpenAPI 3.0 or 3.1 description documents, with no tests to write.",
+            "Each response must have a documented status and content type, the headers marked required, and a JSON body that fits the schema. A finding shows where, which rule, what was expected and what came.",
+            "The responses are the latest in each request's history, which sends nothing, or are sent now, and requests that can change data are sent only when you tick them.",
+            "Filter the list by errors, warnings and passed requests, see the documented operations no request calls, and export the check as Markdown or JSON. Agents can run it too, as api_contract_check.",
+        ]),
+        new("Unreleased", "Test playlists, and tests that fail now and then",
+        [
+            "The Tests pane opens Visual Studio .playlist files and shows only their tests. Run all, Run affected, Run failed and the counts follow the playlist shown.",
+            "Add tests to a playlist from the context menu, take them out, or save a new playlist beside the solution.",
+            "Run until failure runs the selected tests or the playlist up to 100 times after one build, stops at the first failing run and shows its results.",
+            "The flaky check lists every test that did not pass every time, such as \"Orders.SavesTwice: passed 7 of 10\", with its first failure one click away.",
+        ]),
+        new("Unreleased", "See a view in other languages, themes and sizes at once",
+        [
+            "WPF > Preview variants… renders the active XAML view as a grid of up to 12 tiles, varying size, culture, flow direction, theme or scale across and down.",
+            "Cultures come from the project's resx files and satellite folders, and themes from its Themes folder or Light, Dark and HighContrast dictionaries, applied for that render only.",
+            "Tiles render one after another from the XAML in the editor. A tile that fails shows why, Cancel stops after the current tile, and Render again lights up when the XAML or the choices change.",
+            "Click a tile to see it at 100% with Previous, Next and Copy image, or save every tile as a PNG named after its caption.",
+        ]),
+        new("Unreleased", "Import a WSDL into the API client",
+        [
+            "The API client's import reads WSDL 1.1, from a .wsdl or .xml file or from an address ending in ?wsdl or ?singleWsdl.",
+            "Each operation becomes a SOAP request ready to send, with the right headers for SOAP 1.1 or 1.2 and a complete envelope filled in with sample values from the schema.",
+            "Requests are grouped by port, the service address becomes the {{baseUrl}} variable, and each request checks that the answer holds no SOAP Fault.",
+            "Schemas the WSDL imports are read from beside the file, or from the same host only, and anything skipped is named in the status bar.",
+        ]),
+        new("Unreleased", "Edit a grid's rows and columns",
+        [
+            "Put the caret in a Grid and choose WPF > Edit grid rows and columns… to see its rows and columns side by side with their sizes, limits, shared size groups and how many children each holds.",
+            "Insert, move and delete them with the buttons or the keyboard. Deleting a row that holds children asks whether to move them to the row above or delete them.",
+            "A preview lists every child that moves, and Apply writes everything as one change that Ctrl+Z undoes, keeping each child in its cell and leaving the rest of the file untouched.",
+            "In XAML, Ctrl+. on a Grid's child offers Insert row above… and Insert row below….",
+        ]),
+        new("Unreleased", "Recover lost work",
+        [
+            "Tools > Recover lost work… shows Git's reflog for HEAD or any branch and marks the commits no branch or tag has any more: the ones a hard reset, amend, rebase or deleted branch left behind.",
+            "Select one to see its files, then create a branch there, check it out, reset to it, cherry-pick it or copy its SHA. Each action that is not available says why.",
+            "Find dropped stashes brings back stashes that were dropped or popped but not yet deleted.",
+            "When your last Git action was a reset, amend, merge, pull or rebase, a bar at the top undoes it after saying exactly where the branch goes back to.",
+        ]),
         new("Unreleased", "Code stays where it is when a file opens",
         [
             "The rows above C# types and members, with their reference counts and Git history, have their room from the first moment. Bars stand there until the text arrives, and the code no longer moves down.",
