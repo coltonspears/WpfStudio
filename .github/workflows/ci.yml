@@ -78,7 +78,9 @@ jobs:
             tests/WpfStudio.App.Tests tests/WpfStudio.Preview.Tests tests/WpfStudio.Inspection.Tests
         run: |
           $grouped = $env:ALL_GROUPS -split '\s+' | Where-Object { $_ }
-          $found = Get-ChildItem tests -Directory | Where-Object { Test-Path (Join-Path $_.FullName "$($_.Name).csproj") } | ForEach-Object { "tests/$($_.Name)" }
+          # The test projects are the solution's tests\X\X.csproj. A project left out of the solution, such as a measurement
+          # harness, is not built or run by CI.
+          $found = Select-String -Path WpfStudio.sln -Pattern '"tests\\([^\\"]+)\\\1\.csproj"' | ForEach-Object { "tests/$($_.Matches[0].Groups[1].Value)" }
           $missing = $found | Where-Object { $grouped -notcontains $_ }
           $twice = $grouped | Group-Object | Where-Object Count -gt 1 | ForEach-Object Name
           if ($missing) { "Not in a test group in ci.yml: $($missing -join ', ')"; exit 1 }
@@ -113,7 +115,8 @@ jobs:
         shell: pwsh
         run: ./tools/Set-DesktopSize.ps1 -Width 1920 -Height 1080
 
-      # Each group restores and builds its own test projects and what they reference, not the whole solution: the first group
+      # Each group restores and builds its own test projects, the solution's projects in their folders (fixtures, some of which
+      # a test project copies by path rather than references) and what they reference, not the whole solution: the first group
       # needs neither the application nor the preview and inspection hosts, which took most of its build. A run started by
       # hand that names one test project builds that one.
       - name: Choose what to build
@@ -122,10 +125,12 @@ jobs:
         run: |
           if ($env:TEST_PROJECT) { $projects = @($env:TEST_PROJECT) }
           else { $projects = $env:PROJECTS -split '\s+' | Where-Object { $_ } }
+          $inSolution = @(Select-String -Path WpfStudio.sln -Pattern '"([^"]+\.csproj)"' | ForEach-Object { $_.Matches[0].Groups[1].Value })
           $paths = @($projects | ForEach-Object {
-            $project = if ($_ -like '*.csproj') { $_ } else { "$_/$(Split-Path $_ -Leaf).csproj" }
-            $project -replace '/', '\'
-          })
+            $folder = (Split-Path ($(if ($_ -like '*.csproj') { $_ } else { "$_/x.csproj" })) -Parent) -replace '/', '\'
+            $inSolution | Where-Object { $_.StartsWith("$folder\", [StringComparison]::OrdinalIgnoreCase) }
+          } | Sort-Object -Unique)
+          if (-not $paths) { "No project of the solution is in: $($projects -join ', ')"; exit 1 }
           @{ solution = @{ path = 'WpfStudio.sln'; projects = $paths } } | ConvertTo-Json -Depth 4 | Set-Content ci-group.slnf -Encoding utf8
           Get-Content ci-group.slnf
 
