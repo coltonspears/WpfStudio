@@ -220,6 +220,7 @@
        <Button Command="{Binding Canvas.ZoomInCommand}" Style="{StaticResource CanvasBarButton}" c:Ui.Icon="ZoomIn" AutomationProperties.Name="Zoom in" ToolTip="Zoom in (Ctrl+wheel)"/>
        <ToggleButton IsChecked="{Binding Canvas.IsZoomToFit}" Style="{StaticResource IconButton}" Width="26" Height="24" c:Ui.Icon="Fit" AutomationProperties.Name="Zoom to fit" ToolTip="Fit the artboard in the canvas"/>
        <Button Command="{Binding Canvas.ZoomToActualSizeCommand}" Style="{StaticResource CanvasBarButton}" c:Ui.Icon="ActualSize" AutomationProperties.Name="Actual size" ToolTip="Actual size (100%)"/>
+       <snapshots:ViewSnapshotDesignerButtons xmlns:snapshots="clr-namespace:WpfStudio.App.Features.Snapshots"/>
       </StackPanel>
       <StackPanel VerticalAlignment="Center">
        <TextBlock Text="{Binding SelectionDescription}" TextTrimming="CharacterEllipsis" ToolTip="{Binding SelectionDescription}"

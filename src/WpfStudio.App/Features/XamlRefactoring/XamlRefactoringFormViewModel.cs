@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
+using WpfStudio.Core.ChoiceInputs;
 using WpfStudio.Workspace.Xaml;
 using Kinds = WpfStudio.Contracts.XamlRefactoringKinds;
 
@@ -91,6 +92,8 @@ public sealed partial class XamlRefactoringFormViewModel(Func<XamlRefactoringFor
     [ObservableProperty] public partial IReadOnlyList<string> Containers { get; private set; } = [];
     /// <summary>The container element. The list holds the usual ones; any other element, with its prefix, can be typed.</summary>
     [ObservableProperty] public partial string Container { get; set; } = "";
+    /// <summary>Why the typed container is not an element name (a space, angle brackets, a property such as Grid.Row); said while it is typed.</summary>
+    public string? ContainerProblem => IsWrap ? ChoiceInputXaml.ContainerProblem(Container) : null;
 
     // ------------------------------------------------------------------ Binding
 
@@ -105,7 +108,7 @@ public sealed partial class XamlRefactoringFormViewModel(Func<XamlRefactoringFor
 
     public bool CanApply => IsOpen && !IsBusy && KeyProblem is null
         && (!IsStyle || Setters.Any(setter => setter.IsSelected))
-        && (!IsWrap || Container.Trim().Length > 0);
+        && (!IsWrap || Container.Trim().Length > 0 && ContainerProblem is null);
 
     /// <summary>Shows the form for <paramref name="offer"/>, filled with what the worker suggested.</summary>
     public void Open(EditorViewModel editor, XamlRefactoringRequest request, XamlRefactoringOffer offer)
@@ -179,7 +182,7 @@ public sealed partial class XamlRefactoringFormViewModel(Func<XamlRefactoringFor
         OnPropertyChanged(nameof(IsBinding)); OnPropertyChanged(nameof(HasKey));
         OnPropertyChanged(nameof(DynamicOnlyReason)); OnPropertyChanged(nameof(CanChooseStatic));
         OnPropertyChanged(nameof(OtherUses)); OnPropertyChanged(nameof(HasOtherUses)); OnPropertyChanged(nameof(ReplaceAllLabel));
-        OnPropertyChanged(nameof(KeyProblem));
+        OnPropertyChanged(nameof(KeyProblem)); OnPropertyChanged(nameof(ContainerProblem));
         OnPropertyChanged(nameof(TargetType)); OnPropertyChanged(nameof(BasedOn)); OnPropertyChanged(nameof(BasedOnNote));
         OnPropertyChanged(nameof(MatchingSiblings)); OnPropertyChanged(nameof(HasMatchingSiblings)); OnPropertyChanged(nameof(SiblingsLabel));
         if (!HasMatchingSiblings && ApplyToSiblings) ApplyToSiblings = false;

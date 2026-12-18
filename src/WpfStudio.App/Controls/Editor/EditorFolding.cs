@@ -75,7 +75,7 @@ internal sealed class EditorFolding
         if (_manager is null || _owner.ViewModel is not { } vm) return;
         if (_owner.Document.TextLength > MaximumFoldingCharacters) { _manager.Clear(); SetHoveredFold(null); return; }
         if (vm.State.Extension == ".cs")
-            _manager.UpdateFoldings(CSharpFolding.Find(_owner.Text).Select(region => new NewFolding(region.Start, region.End) { Name = region.Title }), -1);
+            _manager.UpdateFoldings(CSharpFoldingCache.Find(_owner.Text).Select(region => new NewFolding(region.Start, region.End) { Name = region.Title }), -1);
         else _xmlFolding.UpdateFoldings(_manager, _owner.Document); // Keeps the previous foldings while XML is malformed.
         // A removed section keeps its last offsets and no longer follows edits, so it must not stay the one drawn as hovered.
         if (_hoveredFold is { } hovered && !_manager.AllFoldings.Contains(hovered)) SetHoveredFold(null);
@@ -87,6 +87,23 @@ internal sealed class EditorFolding
         Update();
         foreach (var section in _manager.AllFoldings) section.IsFolded = folded;
         if (folded) _owner.TextArea.Caret.BringCaretToView();
+    }
+
+    /// <summary>
+    /// Ctrl+M, Ctrl+M: folds or unfolds the block that starts on the line at <paramref name="offset"/>, or else the
+    /// innermost block around it. False when there is no block there (or folding is off).
+    /// </summary>
+    public bool ToggleAt(int offset)
+    {
+        if (_manager is null) return false;
+        Update();
+        var line = _owner.Document.GetLineByOffset(Math.Clamp(offset, 0, _owner.Document.TextLength));
+        var section = _manager.AllFoldings.FirstOrDefault(candidate => candidate.StartOffset >= line.Offset && candidate.StartOffset <= line.EndOffset)
+            ?? _manager.GetFoldingsContaining(offset).LastOrDefault();
+        if (section is null) return false;
+        section.IsFolded = !section.IsFolded;
+        if (section.IsFolded && _owner.CaretOffset > section.StartOffset && _owner.CaretOffset < section.EndOffset) _owner.CaretOffset = section.StartOffset;
+        return true;
     }
 
     private void InstallVisuals(FoldingManager manager)

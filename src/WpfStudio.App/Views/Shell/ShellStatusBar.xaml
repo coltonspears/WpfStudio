@@ -49,7 +49,7 @@
             <Run Text="Ln " /><Run Text="{Binding ActiveDocument.State.CaretLine, Mode=OneWay}" /><Run Text=",  Col " /><Run Text="{Binding ActiveDocument.State.CaretColumn, Mode=OneWay}" />
           </TextBlock>
           <fmt:IndentationIndicator xmlns:fmt="clr-namespace:WpfStudio.App.Features.Formatting" VerticalAlignment="Center" Visibility="{Binding ActiveDocument, Converter={StaticResource Presence}}" />
-          <TextBlock Style="{StaticResource StatusText}" Text="{Binding ActiveDocument.EncodingLabel}" Visibility="{Binding ActiveDocument, Converter={StaticResource Presence}}" />
+          <fmt:DocumentFormatIndicators xmlns:fmt="clr-namespace:WpfStudio.App.Features.Formatting" VerticalAlignment="Center" Visibility="{Binding ActiveDocument, Converter={StaticResource Presence}}" />
           <TextBlock Style="{StaticResource StatusText}" Text="{Binding ActiveDocument.LanguageLabel}" Visibility="{Binding ActiveDocument, Converter={StaticResource Presence}}" />
         </StackPanel>
         <StackPanel Orientation="Horizontal">

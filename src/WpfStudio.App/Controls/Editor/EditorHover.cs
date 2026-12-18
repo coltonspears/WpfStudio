@@ -64,6 +64,11 @@ internal sealed class EditorHover
                 Show(parts = parts with { DataTip = dataTip });
             }
             if (!vm.ShowQuickInfo) return;
+            if (vm.IsXaml && await WpfStudio.App.Features.XamlColours.XamlGeometryPreview.ReadAsync(vm.State.Content, offset, token) is { } shape)
+            {
+                if (token.IsCancellationRequested || vm != _owner.ViewModel || version != vm.State.Version) return;
+                Show(parts = parts with { Geometry = shape });
+            }
             if (vm.IsCSharp)
             {
                 var info = await vm.QuickInfoAsync(offset, token);

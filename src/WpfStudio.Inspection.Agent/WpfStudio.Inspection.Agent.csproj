@@ -4,6 +4,7 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Shared/LiveDataGraphWalker.cs" Link="LiveDataGraphWalker.cs" />
     <ProjectReference Include="../WpfStudio.Inspection.Protocol/WpfStudio.Inspection.Protocol.csproj" />
     <ProjectReference Include="../WpfStudio.Wpf.PropertyEditing/WpfStudio.Wpf.PropertyEditing.csproj" />
     <ProjectReference Include="../WpfStudio.Wpf.Diagnostics/WpfStudio.Wpf.Diagnostics.csproj" />

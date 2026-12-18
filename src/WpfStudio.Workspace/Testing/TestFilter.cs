@@ -1,4 +1,5 @@
 using System.Text;
+using WpfStudio.Contracts;
 
 namespace WpfStudio.Workspace.Testing;
 
@@ -17,6 +18,30 @@ public static class TestFilter
         var names = tests.Distinct().ToArray();
         return Join(names.Select(Method).Concat(names.GroupBy(name => name.ClassName, StringComparer.Ordinal).Select(FixtureWithArguments)))
             ?? Join(names.Select(name => name.ClassName).Distinct(StringComparer.Ordinal).Select(Class));
+    }
+
+    /// <summary>
+    /// The filter for the tests that carry any of these traits, as each framework's adapter reads it: xUnit by the trait's own name, NUnit and
+    /// MSTest categories as TestCategory, NUnit properties by name, MSTest priorities as Priority. Null when one of them cannot be picked
+    /// out by a filter, which is so for an MSTest TestProperty: run the tests by name then.
+    /// </summary>
+    public static string? ForTraits(IEnumerable<TestTrait> traits)
+    {
+        var terms = new List<string>();
+        foreach (var trait in traits.Distinct())
+        {
+            var property = trait switch
+            {
+                { Framework: TestFramework.XUnit } => trait.Name,
+                { Framework: TestFramework.NUnit or TestFramework.MSTest, Name: "Category" } => "TestCategory",
+                { Framework: TestFramework.NUnit } => trait.Name,
+                { Framework: TestFramework.MSTest, Name: "Priority" } => "Priority",
+                _ => null
+            };
+            if (property is null) return null;
+            terms.Add($"{Escape(property)}={Escape(trait.Value)}");
+        }
+        return Join(terms);
     }
 
     /// <summary>One method. NUnit puts the arguments of a test case into its full name, so a name that goes on with a bracket counts too.</summary>

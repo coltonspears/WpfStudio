@@ -3,7 +3,11 @@ using WpfStudio.Core.Documents;
 
 namespace WpfStudio.Core.Wpf;
 
-public enum ScaffoldKind { ViewAndViewModel, UserControl, ResourceDictionary, Converter, ViewModel, ObservableProperty, RelayCommand }
+/// <summary>
+/// What New WPF item creates. The kinds added with Insert control come after the existing ones so stored values keep their
+/// meaning; the order the form lists them in is <see cref="XamlToolbox.XamlToolboxScaffoldChoices"/>'s.
+/// </summary>
+public enum ScaffoldKind { ViewAndViewModel, UserControl, ResourceDictionary, Converter, ViewModel, ObservableProperty, RelayCommand, ViewAndPlainViewModel, Window, Page, CustomControl, AttachedProperty, Behavior }
 
 public sealed partial class ScaffoldingService
 {
@@ -58,7 +62,8 @@ public sealed partial class ScaffoldingService
         }
         if (kind == ScaffoldKind.ResourceDictionary) Add(name + ".xaml", ScaffoldTemplates.ResourceDictionary(name));
         if (kind == ScaffoldKind.Converter) Add(name + ".cs", ScaffoldTemplates.Converter(ns, name));
-        if (addDataTemplate && kind == ScaffoldKind.ViewAndViewModel) Add(name + "Templates.xaml", ScaffoldTemplates.DataTemplates(ns, name, vmName));
+        await AddXamlToolboxKindAsync(kind, project, context, rootDirectory, ns, name, vmName, Add, changes, token);
+        if (addDataTemplate && kind is ScaffoldKind.ViewAndViewModel or ScaffoldKind.ViewAndPlainViewModel) Add(name + "Templates.xaml", ScaffoldTemplates.DataTemplates(ns, name, vmName));
         if (project.AddExplicitItems(changes.Where(c => c.Before.Length == 0).Select(c => c.Path), context) is { } items)
         {
             changes.RemoveAll(c => c.Path == projectPath);

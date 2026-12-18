@@ -76,6 +76,7 @@ public sealed partial class ShellViewModel
         CodeAssist.PropertyChanged += CodeAssistPreferenceChanged;
         Network.Changed += ScheduleSettingsSave;
         Symbols.Changed += ScheduleSettingsSave;
+        InitializeXamlHotReload();
         Debugger.PropertyChanged += DebuggerPreferenceChanged;
         InitializeFormatting();
     }
@@ -102,9 +103,10 @@ public sealed partial class ShellViewModel
         Debugger.JustMyCode = settings.JustMyCode;
         Debugger.StepFiltering = settings.StepFiltering;
         Debugger.StopAtEntry = settings.StopAtEntry;
+        LiveInspection.XamlHotReload = settings.XamlHotReload;
         BuildBeforeRun = Enum.IsDefined(settings.BuildBeforeRun) ? settings.BuildBeforeRun : default;
     }
-    private WpfStudio.Core.DebuggingSettings DebuggingSettings() => new() { JustMyCode = Debugger.JustMyCode, StepFiltering = Debugger.StepFiltering, StopAtEntry = Debugger.StopAtEntry, BuildBeforeRun = BuildBeforeRun };
+    private WpfStudio.Core.DebuggingSettings DebuggingSettings() => new() { JustMyCode = Debugger.JustMyCode, StepFiltering = Debugger.StepFiltering, StopAtEntry = Debugger.StopAtEntry, BuildBeforeRun = BuildBeforeRun, XamlHotReload = LiveInspection.XamlHotReload };
     private void EditorPreferenceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
     {
         ScheduleSettingsSave();

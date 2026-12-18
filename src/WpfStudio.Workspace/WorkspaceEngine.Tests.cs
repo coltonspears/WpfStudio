@@ -47,8 +47,9 @@ public sealed partial class WorkspaceEngine
                     if (own && (!declaration.Span.Contains(method.Locations[0].SourceSpan) || method.Locations[0].SourceTree != root.SyntaxTree)) continue;
                     var place = method.Locations[0].GetLineSpan();
                     var whole = method.DeclaringSyntaxReferences[0] is { } reference ? reference.SyntaxTree.GetLineSpan(reference.Span, cancellationToken) : place;
+                    var traits = Testing.TestTraits.Of(method, type);
                     tests.Add(new(path, TestMethods.FullName(type), method.Name, place.Path, place.StartLinePosition.Line + 1, place.StartLinePosition.Character + 1,
-                        whole.StartLinePosition.Line + 1, whole.EndLinePosition.Line + 1));
+                        whole.StartLinePosition.Line + 1, whole.EndLinePosition.Line + 1, traits.Count == 0 ? null : traits));
                 }
             }
         }
