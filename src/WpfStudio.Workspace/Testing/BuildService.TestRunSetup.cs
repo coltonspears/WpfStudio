@@ -92,9 +92,10 @@ public sealed partial class BuildService
     /// <summary>
     /// The arguments for a Microsoft.Testing.Platform application, after the path of its assembly. The filter is the VSTest filter, which
     /// MSTest, NUnit and xUnit.net v3 all read from <c>--filter</c>; no MSBuild stands between, so it is passed as it is. xUnit.net v3 reads no
-    /// settings file.
+    /// settings file. Without a settings file in the setup, the project's own <c>RunSettingsFilePath</c> is passed, which <c>dotnet test</c> reads
+    /// through MSBuild but an application started on its own does not.
     /// </summary>
-    internal static IEnumerable<string> CreateTestingPlatformArguments(TestRunRequest request, string reportOption, string resultsDirectory)
+    internal static IEnumerable<string> CreateTestingPlatformArguments(TestRunRequest request, string reportOption, string resultsDirectory, TestRunSetupProject? project = null)
     {
         yield return "--results-directory";
         yield return resultsDirectory;
@@ -104,7 +105,7 @@ public sealed partial class BuildService
         yield return "8";
         yield return "--no-ansi";
         yield return "--no-progress";
-        if (request.Setup?.SettingsFile is { Length: > 0 } settings && reportOption != "--report-xunit-trx")
+        if ((request.Setup?.SettingsFile is { Length: > 0 } chosen ? chosen : project?.RunSettingsFile) is { Length: > 0 } settings && reportOption != "--report-xunit-trx")
         {
             yield return "--settings";
             yield return settings;
@@ -137,7 +138,7 @@ public sealed partial class BuildService
                 return [];
             }
             // The tests find the files that were copied beside them, as they do under dotnet test.
-            starts.Add(ProcessRunner.DotNet(folder, [program, .. CreateTestingPlatformArguments(request, report, resultsDirectory)]));
+            starts.Add(ProcessRunner.DotNet(folder, [program, .. CreateTestingPlatformArguments(request, report, resultsDirectory, project)]));
         }
         return starts;
     }

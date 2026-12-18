@@ -112,6 +112,23 @@ public sealed class TestRunSetupInvocationTests
     }
 
     [Theory]
+    [InlineData("--report-trx", false, true)]
+    [InlineData("--report-trx", true, true)]
+    [InlineData("--report-xunit-trx", false, false)]
+    [InlineData("--report-xunit-trx", true, false)]
+    public void ATestingPlatformApplicationGetsTheProjectsOwnSettingsFileUnlessTheSetupChoosesAnother(string report, bool chosen, bool passed)
+    {
+        var own = Path.Combine(Path.GetTempPath(), "My shop", "project.runsettings");
+        var project = new TestRunSetupProject(ProjectPath, TestRunSetupRunner.TestingPlatform, ["net10.0"], own);
+        var request = new TestRunRequest(ProjectPath, "Debug", Setup: new(chosen ? SettingsPath : null));
+        string[] arguments = [.. BuildService.CreateTestingPlatformArguments(request, report, "results", project)];
+
+        var index = Array.IndexOf(arguments, "--settings");
+        Assert.Equal(passed, index >= 0);
+        if (passed) Assert.Equal(chosen ? SettingsPath : own, arguments[index + 1]);
+    }
+
+    [Theory]
     [InlineData("--report-trx", "Microsoft.Testing.Platform.dll", "Microsoft.Testing.Extensions.TrxReport.dll", "MSTest.TestFramework.dll")]
     [InlineData("--report-xunit-trx", "Microsoft.Testing.Platform.dll", "xunit.v3.core.dll", "xunit.v3.mtp-v2.dll")]
     [InlineData("--report-trx", "xunit.v3.core.dll", "Microsoft.Testing.Extensions.TrxReport.dll", "x.dll")]
