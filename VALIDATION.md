@@ -1963,6 +1963,20 @@ The win-x64 package was refreshed (`publish-final.log`). The overlapping layout 
 
 The [feature tour](docs/xaml-feature-tour.md#move-and-resize-with-a-source-review) adds actual loaded-app captures of the draft and review. These automated captures and input-adapter checks do not establish physical-input acceptance. [Layout editing limits](docs/xaml-preview-interaction.md#move-and-resize-authored-elements) include reparenting, Grid track reassignment, toolbox insertion, templates, transformed/right-to-left frames and layout expressions. The [remaining roadmap](docs/xaml-devtools-design.md#full-goal-acceptance-ledger) still applies; this milestone does not establish Visual Studio parity or superiority.
 
+## C# scratchpad (2026-12-17)
+
+**Tools > C# scratchpad** creates, lists, renames and deletes single C# files in the data folder's `scratchpads` folder and runs the active one with `dotnet run file.cs` (Ctrl+Alt+F5). The output goes to the Output pane, the editor goes to the first error or to the line an exception came from, and Stop ends the whole process tree. Two commands add `#:project` and `#:package` lines.
+
+Checked in a Linux container (.NET SDK 10.0.405, `EnableWindowsTargeting=true`), not on Windows. No WPF code ran: no window, menu, overlay or keyboard shortcut was seen.
+
+- Core tests of this change pass, 141 of 141 (`ScratchpadStoreTests`, `ScratchpadDirectivesTests`, `ScratchpadOutputTests`, `ScratchpadProjectsTests`, `ScratchpadRunTests`). The run tests start real `dotnet run` processes: the SDK check, output on both streams and an exit code, the starting program with its `Dump` output and a build time, a compile error at its line in a file whose name has spaces and parentheses, the lines of an exception's frames, `Console.ReadLine` getting the end of input, Stop killing a program and the process it started, a `#:project` reference to a .NET library in a folder with a space, and `#:package Humanizer.Core@2.14.1`, which restored from nuget.org here (the test is skipped when nuget.org cannot be reached).
+- Seen failing without the code: with the process tree left alive on Stop and without the line that ends a build, 2 of 2 tests failed (Stop timed out; no build time). With input left open, the input test hung until it was stopped.
+- A scratchpad that references a WPF library builds here; it cannot start, because Linux has no Windows Desktop runtime. On Windows the same test checks the program's output.
+- Compiled only, not run: `WpfStudio.App` (0 warnings, 0 errors), `WpfStudio.Shell.Tests` with 10 new tests in `ScratchpadShellTests` (new, list, rename and delete, Run only for a scratchpad and after saving, output and the first error, an exception's line, an SDK that is too old, Stop, the project reference on and off, and the versions offered by Add package). `WpfStudio.App.Tests` is not changed and was not built.
+- Checked by reading: every resource key, converter, icon name and binding path in the new XAML, the menu and the key binding.
+
+Not validated: any of it on Windows or in the window; how the Windows console encodes output (the starting program sets UTF-8, a file without that line may not); exit codes and stack traces as Windows prints them; package suggestions while typing an id, which run `dotnet package search` and could not reach the search service here; IntelliSense in a scratchpad, which is outside the solution; the shell tests above.
+
 ## Current-source XAML fields (2026-09-28)
 
 Direct name, type, insertion and removal edits now update editor-derived C# page declarations from current evaluated XAML. The worker retains authored sources separately from its semantic solution, replaces only positively identified WPF page output, and leaves generated files unchanged on disk. Completion, diagnostics and C# F12 use current source; editor declarations do not establish runtime identity or replace compiling saved XAML. Reviewed name edits synchronize authored buffers and derived fields together without retaining compiler-baseline rename history.

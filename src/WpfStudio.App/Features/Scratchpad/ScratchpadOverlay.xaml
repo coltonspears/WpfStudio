@@ -1,0 +1,121 @@
+<UserControl x:Class="WpfStudio.App.Features.Scratchpad.ScratchpadOverlay"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:WpfStudio.App.Features.Scratchpad"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:b="clr-namespace:WpfStudio.App.Behaviors">
+  <!-- The scratchpad overlay's two forms: the open list (open, rename, delete) and Add package. The DataContext is a
+       ScratchpadViewModel; its Overlay property says which form shows. -->
+  <Grid Background="{DynamicResource OverlayBrush}">
+    <Grid.InputBindings>
+      <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
+    </Grid.InputBindings>
+
+    <!-- ============================================================ Open scratchpad -->
+    <Border Style="{StaticResource OverlayCard}" Width="680" VerticalAlignment="Center" Padding="28,24" AutomationProperties.Name="Open scratchpad"
+            Visibility="{Binding IsListOpen, Converter={StaticResource BooleanToVisibility}}">
+      <StackPanel>
+        <DockPanel Margin="0,0,0,4">
+          <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" ToolTip="Close (Esc)" />
+          <c:Glyph DockPanel.Dock="Left" Kind="Braces" Width="18" Height="18" Margin="0,0,10,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="C# scratchpads" FontSize="20" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal" VerticalAlignment="Center" />
+        </DockPanel>
+        <TextBlock Text="{Binding ListStatus}" Style="{StaticResource Caption}" FontSize="12" Margin="0,0,0,12" />
+
+        <TextBox Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="Filter by name or code" b:Interaction.FocusWhenVisible="True"
+                 Margin="0,0,0,8" AutomationProperties.Name="Filter scratchpads">
+          <TextBox.InputBindings>
+            <KeyBinding Key="Down" Command="{Binding MoveSelectionCommand}" CommandParameter="1" />
+            <KeyBinding Key="Up" Command="{Binding MoveSelectionCommand}" CommandParameter="-1" />
+            <KeyBinding Key="Enter" Command="{Binding OpenSelectedCommand}" />
+          </TextBox.InputBindings>
+        </TextBox>
+        <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" Height="300" Margin="-4,0,-4,8" Padding="0"
+                 b:Interaction.ActivateCommand="{Binding OpenSelectedCommand}" AutomationProperties.Name="Scratchpads"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListBox.ItemContainerStyle>
+            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+              <Setter Property="Padding" Value="10,6" />
+              <Setter Property="Margin" Value="4,1" />
+              <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+            </Style>
+          </ListBox.ItemContainerStyle>
+          <ListBox.ItemTemplate>
+            <DataTemplate DataType="{x:Type local:ScratchpadListEntry}">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Changed}" Style="{StaticResource Caption}" TextWrapping="NoWrap" VerticalAlignment="Top" Margin="12,1,0,0" />
+                <StackPanel>
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding FirstLine}" Style="{StaticResource Caption}" FontFamily="{StaticResource CodeFont}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                </StackPanel>
+              </DockPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <StackPanel Visibility="{Binding IsRenaming, Converter={StaticResource BooleanToVisibility}}" Margin="0,4,0,0">
+          <TextBlock Text="NEW NAME" Style="{StaticResource SectionLabel}" />
+          <TextBox Text="{Binding RenameText, UpdateSourceTrigger=PropertyChanged}" b:Interaction.FocusWhenVisible="True" AutomationProperties.Name="New scratchpad name">
+            <TextBox.InputBindings>
+              <KeyBinding Key="Enter" Command="{Binding CommitRenameCommand}" />
+              <KeyBinding Key="Escape" Command="{Binding CancelRenameCommand}" />
+            </TextBox.InputBindings>
+          </TextBox>
+          <TextBlock Text="{Binding RenameError}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding RenameError, Converter={StaticResource Presence}}" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+            <Button Content="Cancel" Command="{Binding CancelRenameCommand}" />
+            <Button Content="Rename" Command="{Binding CommitRenameCommand}" Style="{StaticResource AccentButton}" Margin="8,2,0,2" ToolTip="Enter" />
+          </StackPanel>
+        </StackPanel>
+
+        <DockPanel Margin="0,14,0,0">
+          <Button DockPanel.Dock="Left" Content="New scratchpad" c:Ui.Icon="NewFile" Command="{Binding NewCommand}" Style="{StaticResource QuietButton}" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Rename…" Command="{Binding RenameCommand}" />
+            <Button Content="Delete…" c:Ui.Icon="Trash" Command="{Binding DeleteCommand}" Margin="8,0,0,0" />
+            <Button Content="Open" c:Ui.Icon="FolderOpen" Command="{Binding OpenSelectedCommand}" Style="{StaticResource AccentButton}" Margin="8,2,0,2" ToolTip="Enter" />
+          </StackPanel>
+        </DockPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- ============================================================ Add package -->
+    <Border Style="{StaticResource OverlayCard}" Width="540" VerticalAlignment="Center" Padding="28,24" AutomationProperties.Name="Add package to scratchpad"
+            Visibility="{Binding IsAddPackageOpen, Converter={StaticResource BooleanToVisibility}}">
+      <StackPanel>
+        <DockPanel Margin="0,0,0,4">
+          <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" ToolTip="Cancel (Esc)" />
+          <c:Glyph DockPanel.Dock="Left" Kind="Package" Width="18" Height="18" Margin="0,0,10,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="Add package" FontSize="20" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal" VerticalAlignment="Center" />
+        </DockPanel>
+        <TextBlock Text="Adds a #:package line under the scratchpad's other directives. The next run restores it from your package sources." Style="{StaticResource Caption}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,16" />
+
+        <TextBlock Text="PACKAGE ID" Style="{StaticResource SectionLabel}" />
+        <TextBox Text="{Binding PackageId, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="Humanizer.Core" b:Interaction.FocusWhenVisible="True" AutomationProperties.Name="Package id">
+          <TextBox.InputBindings>
+            <KeyBinding Key="Enter" Command="{Binding ConfirmAddPackageCommand}" />
+          </TextBox.InputBindings>
+        </TextBox>
+        <TextBlock Text="{Binding PackageIdError}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding PackageIdError, Converter={StaticResource Presence}}" />
+        <ListBox ItemsSource="{Binding Suggestions}" SelectedItem="{Binding SelectedSuggestion}" MaxHeight="150" Margin="-4,6,-4,0" Padding="0"
+                 Visibility="{Binding Suggestions.Count, Converter={StaticResource Presence}}" AutomationProperties.Name="Matching packages">
+          <ListBox.ItemContainerStyle>
+            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+              <Setter Property="Padding" Value="10,4" />
+              <Setter Property="Margin" Value="4,0" />
+            </Style>
+          </ListBox.ItemContainerStyle>
+        </ListBox>
+
+        <TextBlock Text="VERSION" Style="{StaticResource SectionLabel}" Margin="0,14,0,0" />
+        <ComboBox ItemsSource="{Binding Versions}" SelectedItem="{Binding SelectedVersion}" DisplayMemberPath="Label" AutomationProperties.Name="Package version" />
+        <TextBlock Text="{Binding LookupStatus}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding LookupStatus, Converter={StaticResource Presence}}" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
+          <Button Content="Cancel" Command="{Binding CloseCommand}" />
+          <Button Content="Add package" c:Ui.Icon="Plus" Command="{Binding ConfirmAddPackageCommand}" Style="{StaticResource AccentButton}" Margin="8,2,0,2" ToolTip="Enter" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

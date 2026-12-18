@@ -373,6 +373,16 @@
           <MenuItem Header="Agents (MCP server)…" c:Ui.Icon="Plug" Command="{Binding OpenSettingsCommand}" CommandParameter="Agents" ToolTip="Let a coding agent use the profilers and the workspace of this IDE" />
           <MenuItem Header="API load run…" c:Ui.Icon="Gauge" Command="{Binding OpenApiLoadRunCommand}" ToolTip="Send a request or a collection from many users at once and see how the server holds up" />
           <MenuItem Header="API client…" c:Ui.Icon="Request" Command="{Binding OpenApiClientCommand}" ToolTip="Send HTTP requests, import OpenAPI or Postman collections and generate C# models" />
+          <MenuItem Header="C# _scratchpad" c:Ui.Icon="Braces" ToolTip="Single C# files run with dotnet run: real NuGet packages and the projects of this solution">
+            <MenuItem Header="New scratchpad" c:Ui.Icon="NewFile" Command="{Binding Scratchpad.NewCommand}" />
+            <MenuItem Header="Open scratchpad…" c:Ui.Icon="FolderOpen" Command="{Binding Scratchpad.OpenListCommand}" />
+            <Separator />
+            <MenuItem Header="Run scratchpad" c:Ui.Icon="Play" Command="{Binding Scratchpad.RunCommand}" InputGestureText="Ctrl+Alt+F5" />
+            <MenuItem Header="Stop scratchpad" c:Ui.Icon="Stop" Command="{Binding Scratchpad.StopCommand}" />
+            <Separator />
+            <MenuItem Header="Reference the current project" c:Ui.Icon="Link" Command="{Binding Scratchpad.ReferenceProjectCommand}" ToolTip="Add or remove #:project for the project Build project builds" />
+            <MenuItem Header="Add package…" c:Ui.Icon="Package" Command="{Binding Scratchpad.AddPackageCommand}" />
+          </MenuItem>
           <MenuItem Header="Generate C# models…" c:Ui.Icon="Braces" Command="{Binding OpenModelGeneratorCommand}" ToolTip="System.Text.Json or Newtonsoft.Json classes from a JSON sample, a JSON Schema or OpenAPI schemas" />
           <MenuItem Header="Regular expression workbench…" c:Ui.Icon="Search" Command="{Binding OpenRegexWorkbenchCommand}" ToolTip="Try a pattern on sample text with the .NET engine: matches, groups, replace, split, an explanation and the C# code" />
           <Separator />
