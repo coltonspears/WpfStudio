@@ -40,6 +40,8 @@ public sealed partial class GridEditorViewModel : ObservableObject
     private EditorViewModel? _editor;
     private string _text = "";
     private CancellationTokenSource? _preview;
+    /// <summary>The preview being planned, or the last one; Apply lets it answer first.</summary>
+    private Task _previewing = Task.CompletedTask;
     private int _generation;
 
     public GridEditorViewModel(IGridEditorHost host)
@@ -151,7 +153,13 @@ public sealed partial class GridEditorViewModel : ObservableObject
         var change = Change();
         GridEditorPlan plan;
         IsApplying = true;
-        try { plan = await Task.Run(() => GridEditorPlanner.Plan(text, grid, change)); }
+        try
+        {
+            // The preview of the last change may still be on its way. It answers first: arriving after this, it would put its own
+            // message, usually none, over a refusal below, and the form would stay open without saying why.
+            await Task.WhenAny(_previewing);
+            plan = await Task.Run(() => GridEditorPlanner.Plan(text, grid, change));
+        }
         finally { IsApplying = false; }
         if (!IsOpen || !ReferenceEquals(Grid, grid)) return;
         if (plan.Error is { } error) { Message = error; return; }
@@ -222,7 +230,8 @@ public sealed partial class GridEditorViewModel : ObservableObject
         var (rows, columns) = GridEditorPlanner.Counts(grid, change);
         Rows.SetCounts(rows);
         Columns.SetCounts(columns);
-        PreviewAsync(grid, change).Forget(_host.ReportFault);
+        _previewing = PreviewAsync(grid, change);
+        _previewing.Forget(_host.ReportFault);
     }
 
     /// <summary>Plans on a worker against the text read when the form opened; only the newest plan is shown.</summary>
