@@ -130,12 +130,29 @@ public sealed partial class ShellSmokeTests
         await Idle();
         Assert.True(shell.OpenTabs.Count == 0, string.Join("; ", shell.Documents.Select(item => $"{item.State.Name} dirty={item.State.IsDirty}")) + " / " + shell.Status);
 
+        // --- A solution's tabs come back when it opens again: the image in its place among the others and in front, as it was left.
+        var sample = Path.Combine(root, "samples/CounterApp/CounterApp.csproj");
+        await LoadSettledWorkspaceAsync(shell, sample);
+        await shell.CloseAllDocumentsCommand.ExecuteAsync(null);
+        foreach (var path in new[] { solution, picture, table }) await shell.OpenDocumentAsync(path);
+        shell.Images.Active = shell.Images.Find(picture);
+        await LoadSettledWorkspaceAsync(shell, sample);
+        await UntilAsync(() => Tabs().SequenceEqual([solution, picture, table]) && manager.ActiveContent is ImageDocumentViewModel front && front.FilePath == picture && Views<ImageDocumentView>().Length == 1 && Shown()?.PixelWidth == 96,
+            "the solution's tabs with the image in front");
+        // The table is still a table: putting its caret back did not ask for its text.
+        Assert.Equal(DocumentLayout.Preview, shell.Documents.Single(item => item.State.Path == table).Preview!.Mode);
+        Screenshot((FrameworkElement)window.Content, Path.Combine(shots, "session-image.png"));
+        await shell.CloseAllDocumentsCommand.ExecuteAsync(null);
+        await Idle();
+        Assert.Empty(shell.OpenTabs);
+
         T[] Views<T>() where T : FrameworkElement => [.. Descendants<T>(window).Where(view => view.IsVisible)];
         FlowDocument Page() => Descendants<FlowDocumentScrollViewer>(Views<MarkdownView>().Single()).First().Document;
         string Title() => TextOf(0);
         string TextOf(int index) { var block = Page().Blocks.ElementAt(index); return new TextRange(block.ContentStart, block.ContentEnd).Text.Trim(); }
         ScrollViewer Scroller() => Descendants<ScrollViewer>(Views<MarkdownView>().Single()).First();
         DataGrid Grid() => Descendants<DataGrid>(Views<TableView>().Single()).Single();
+        string[] Tabs() => [.. manager.Layout.Descendents().OfType<LayoutDocument>().Select(tab => tab.ContentId).Where(File.Exists)];
         string FirstTab() => manager.Layout.Descendents().OfType<LayoutDocument>().Single(tab => tab.ContentId == picture).Parent.Children.OfType<LayoutDocument>().First().ContentId;
         BitmapSource? Shown() => Descendants<Image>(Views<ImageDocumentView>().Single()).Select(image => image.Source).OfType<BitmapSource>().FirstOrDefault();
     }

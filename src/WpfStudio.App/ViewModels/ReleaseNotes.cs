@@ -10,7 +10,7 @@ public static class ReleaseNoteCatalog
     [
         new("Unreleased", "Images, Markdown, tables and project files",
         [
-            "PNG, BMP, JPEG, GIF, ICO and TIFF files open in a tab of their own, with zoom, the sizes in an icon and the pages of a scan. The picture follows its file when another program saves it.",
+            "PNG, BMP, JPEG, GIF, ICO and TIFF files open in a tab of their own, with zoom, the sizes in an icon and the pages of a scan. The picture follows its file when another program saves it, and its tab is reopened with the solution's other tabs.",
             "Markdown files show the finished page beside the text. It follows your typing and your scrolling, colours code and opens links to other files. Pictures from the web are not loaded.",
             "CSV and TSV files open as a table. A double click on a row goes to its line in the text.",
             "Source, Split and Preview above the file switch between the two, as does Ctrl+Shift+V. Your choice is kept for each of the two kinds.",

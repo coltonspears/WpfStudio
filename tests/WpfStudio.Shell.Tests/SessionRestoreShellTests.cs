@@ -1,3 +1,4 @@
+using WpfStudio.App.Features.Documents;
 using WpfStudio.Contracts;
 using WpfStudio.Core;
 using WpfStudio.Core.Session;
@@ -16,6 +17,16 @@ public sealed class SessionRestoreShellTests
     private static WorkspaceSnapshot Snapshot(string path) => new(path, "test", [], []);
 
     private static string[] Names(ShellTestContext test) => test.Shell.Documents.Select(document => Path.GetFileName(document.State.Path)).ToArray();
+
+    /// <summary>Every tab, images among the editors, in the order of the tabs.</summary>
+    private static string[] TabNames(ShellTestContext test) => test.Shell.OpenTabs.Select(tab => Path.GetFileName(tab.ContentId)).ToArray();
+
+    private static async Task<string> OpenImageAsync(ShellTestContext test, string name, int width = 12)
+    {
+        var path = ImageDocumentTests.WriteImage(test, name, width, 12);
+        await test.Shell.OpenDocumentAsync(path);
+        return path;
+    }
 
     private static async Task<string> OpenWorkspaceAsync(ShellTestContext test, string? branch = null)
     {
@@ -45,7 +56,7 @@ public sealed class SessionRestoreShellTests
     {
         test.Shell.Workspace = null;
         await test.Shell.Session.Saving;
-        foreach (var document in test.Shell.Documents.ToArray()) Assert.True(await test.Shell.CloseDocumentAsync(document));
+        await CloseAllAsync(test);
         whileClosed?.Invoke();
         test.Shell.Workspace = Snapshot(workspace);
         await test.Shell.Session.Restoring;
@@ -65,6 +76,7 @@ public sealed class SessionRestoreShellTests
     private static async Task CloseAllAsync(ShellTestContext test)
     {
         foreach (var document in test.Shell.Documents.ToArray()) Assert.True(await test.Shell.CloseDocumentAsync(document));
+        foreach (var image in test.Shell.Images.Items.ToArray()) test.Shell.CloseImage(image);
     }
 
     [Fact]
@@ -126,6 +138,110 @@ public sealed class SessionRestoreShellTests
         Assert.Equal(opened, shell.ActiveDocument!.State.Path);
         Assert.Equal(["A.cs", "B.cs", "C.cs", "D.cs"], Names(test).Order());
         CloseWorkspace(test);
+    });
+
+    [Fact]
+    public Task ImagesComeBackAmongTheOtherTabsWithTheOneThatWasInFront() => ShellTestContext.OnUiThreadAsync(async test =>
+    {
+        var shell = test.Shell;
+        var workspace = await OpenWorkspaceAsync(test);
+        await OpenAsync(test, "A.cs");
+        var logo = await OpenImageAsync(test, "logo.png", width: 40);
+        await OpenAsync(test, "B.cs");
+        var icon = await OpenImageAsync(test, "icon.png");
+        // Pinned, so first; and the other image is the tab in front.
+        await shell.TogglePinTabCommand.ExecuteAsync(null);
+        shell.Images.Active = shell.Images.Find(logo);
+        Assert.Equal(["icon.png", "A.cs", "logo.png", "B.cs"], TabNames(test));
+
+        await ReopenWorkspaceAsync(test, workspace);
+
+        Assert.Equal(["icon.png", "A.cs", "logo.png", "B.cs"], TabNames(test));
+        var front = Assert.IsType<ImageDocumentViewModel>(shell.ActiveTab);
+        Assert.Equal(logo, front.FilePath);
+        Assert.Null(shell.ActiveDocument);
+        Assert.True(shell.Images.Find(icon)!.IsPinned);
+        Assert.Equal("Reopened 4 tabs", shell.Status);
+        // The tabs are back at once; each picture is read after its tab.
+        for (int i = 0; i < 500 && front.Image is null; i++) await Task.Delay(10);
+        Assert.Equal((40, ""), (front.Image!.PixelWidth, front.Error));
+
+        // At start-up the files are open before the session is read, and the tab that was in front is put there all the same.
+        shell.ActiveDocument = shell.Documents[0];
+        await shell.Session.ReopenLastSessionCommand.ExecuteAsync(null);
+        Assert.Same(front, shell.ActiveTab);
+        Assert.Equal(["icon.png", "A.cs", "logo.png", "B.cs"], TabNames(test));
+        CloseWorkspace(test);
+    });
+
+    [Fact]
+    public Task ASolutionWithOnlyAnImageOpenBringsItBackUnlessItsFileIsGone() => ShellTestContext.OnUiThreadAsync(async test =>
+    {
+        var shell = test.Shell;
+        var workspace = await OpenWorkspaceAsync(test);
+        var logo = await OpenImageAsync(test, "logo.png");
+
+        // Closing the solution closes its tabs with it, before the workspace changes, as a load of another solution does.
+        Assert.True(await shell.DocumentSessions.CloseAllDocumentsForWorkspaceAsync());
+        await shell.Session.Saving;
+        shell.Workspace = null;
+        await shell.Session.Saving;
+        Assert.Empty(shell.OpenTabs);
+        shell.Workspace = Snapshot(workspace);
+        await shell.Session.Restoring;
+
+        Assert.Equal(logo, Assert.Single(shell.OpenTabs).ContentId);
+        Assert.Equal("Reopened 1 tab", shell.Status);
+
+        await ReopenWorkspaceAsync(test, workspace, () => File.Delete(logo));
+        Assert.Empty(shell.OpenTabs);
+        Assert.Equal("No tabs reopened; 1 file no longer exists", shell.Status);
+        Assert.Empty(test.Dialogs.Errors);
+        CloseWorkspace(test);
+    });
+
+    [Fact]
+    public Task ABranchsImagesAreItsTabsTooAndReopeningThemClosesTheOtherBranchsImage() => ShellTestContext.OnUiThreadAsync(async test =>
+    {
+        var shell = test.Shell;
+        await OpenWorkspaceAsync(test, branch: "main");
+        await OpenAsync(test, "A.cs");
+        var logo = await OpenImageAsync(test, "logo.png");
+
+        await SwitchBranchAsync(test, "feature");
+        Assert.False(shell.Session.HasOffer);
+        shell.CloseImage(shell.Images.Find(logo)!);
+        await OpenImageAsync(test, "icon.png");
+        await shell.Session.SaveNowAsync();
+
+        // Only an image tells the two branches' tabs apart, and that is enough to ask.
+        await SwitchBranchAsync(test, "main");
+        Assert.Equal("Switched to main. Reopen the 2 tabs you had here?", shell.Session.OfferText);
+        Assert.Equal(["A.cs", "icon.png"], TabNames(test));
+
+        await shell.Session.ReopenBranchTabsCommand.ExecuteAsync(null);
+
+        Assert.False(shell.Session.HasOffer);
+        Assert.Equal(["A.cs", "logo.png"], TabNames(test));
+        Assert.Equal("Reopened 2 tabs", shell.Status);
+        CloseWorkspace(test);
+    });
+
+    [Fact]
+    public Task AnImageInFrontWhenWpfStudioClosesIsSavedAsTheTabInFront() => ShellTestContext.OnUiThreadAsync(async test =>
+    {
+        var shell = test.Shell;
+        var workspace = await OpenWorkspaceAsync(test);
+        await OpenAsync(test, "A.cs");
+        var logo = await OpenImageAsync(test, "logo.png");
+        await OpenAsync(test, "B.cs");
+        shell.Images.Active = shell.Images.Find(logo);
+
+        Assert.True(await shell.TryCloseAsync());
+
+        var saved = await new SessionStore(Path.Combine(test.Root, "state")).LoadAsync(workspace, null);
+        Assert.Equal(["A.cs", "logo.png", "B.cs"], saved!.Tabs.Select(tab => Path.GetFileName(tab.Path)));
+        Assert.Equal(logo, Assert.Single(saved.Tabs, tab => tab.IsActive).Path);
     });
 
     [Fact]
