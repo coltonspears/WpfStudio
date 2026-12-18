@@ -328,6 +328,22 @@ public sealed class BenchmarksViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task TheCaretRunsTheBenchmarkAsTheSourceHasItNow()
+    {
+        var overlay = new BenchmarksViewModel(_host, Data);
+        Assert.True(await overlay.RunAtAsync(Source, 18));
+        Assert.Equal(["Shop.Bench.Parsing.Fast"], _host.Requests[^1].Filters);
+
+        // Fast renamed where it stands: the caret is still inside the range read before, but that name runs nothing now.
+        var renamed = Catalog();
+        var entry = renamed.Classes[0];
+        _host.Catalog = renamed with { Classes = [entry with { Methods = [entry.Methods[0], entry.Methods[1] with { Name = "Faster" }] }] };
+
+        Assert.True(await overlay.RunAtAsync(Source, 18));
+        Assert.Equal(["Shop.Bench.Parsing.Faster"], _host.Requests[^1].Filters);
+    }
+
+    [Fact]
     public async Task ANewSolutionEmptiesTheWindow()
     {
         var overlay = await OpenAsync();

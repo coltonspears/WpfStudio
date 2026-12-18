@@ -303,11 +303,10 @@ public sealed partial class BenchmarksViewModel : ObservableObject
     public async Task<bool> RunAtAsync(string path, int line)
     {
         if (IsRunning) { _host.ReportStatus("Benchmarks are already running"); return false; }
-        if (_catalogFor != _host.WorkspacePath || BenchmarkCatalogQuery.At(_catalog, path, line) is null)
-        {
-            try { await CatalogAsync(_host.Lifetime); }
-            catch (Exception exception) when (exception is not OperationCanceledException) { _host.ReportStatus("The benchmarks could not be read: " + exception.Message); return false; }
-        }
+        // Read every time: an edit since the last read can rename, add or move benchmarks, and the ranges read before would then run
+        // the wrong benchmark or none. The language worker keeps each project's list until its source changes, so this is quick.
+        try { await CatalogAsync(_host.Lifetime); }
+        catch (Exception exception) when (exception is not OperationCanceledException) { _host.ReportStatus("The benchmarks could not be read: " + exception.Message); return false; }
         if (BenchmarkCatalogQuery.At(_catalog, path, line) is not { } found)
         {
             _host.ReportStatus("The caret is in no benchmark: put it in a [Benchmark] method, or in its class to run them all");
