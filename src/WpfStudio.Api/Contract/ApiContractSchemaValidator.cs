@@ -111,7 +111,8 @@ internal sealed partial class ApiContractSchemaValidator(ApiContractDocument doc
     private bool CheckType(JsonElement value, JsonObject schema, string pointer, ApiContractFindingSink sink)
     {
         if (!schema.TryGetPropertyValue("type", out var typeNode) || typeNode is null) return true;
-        var types = typeNode is JsonArray array ? array.Select(entry => entry?.ToString() ?? "").ToList() : [typeNode.ToString()];
+        // YAML reads an unquoted null in a type list as null itself rather than the word.
+        var types = typeNode is JsonArray array ? array.Select(entry => entry?.ToString() ?? "null").ToList() : [typeNode.ToString()];
         if (types.Any(type => Fits(value, type))) return true;
         var expected = string.Join(" or ", types);
         if (!document.Is31 && schema.Flag("nullable")) expected += " or null";
@@ -274,9 +275,12 @@ internal sealed partial class ApiContractSchemaValidator(ApiContractDocument doc
     private static decimal? Number(JsonNode? node) =>
         node is JsonValue value && value.GetValueKind() == JsonValueKind.Number ? Parse(value.ToJsonString()) : null;
 
+    // Past what a decimal holds, a number is compared as the largest one it does hold: (double)decimal.MaxValue would round up past it.
+    private const double Largest = 7.9e28;
+
     private static decimal? Parse(string raw) =>
         decimal.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var exact) ? exact
-        : double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var real) && double.IsFinite(real) ? (decimal)Math.Clamp(real, (double)decimal.MinValue, (double)decimal.MaxValue) : null;
+        : double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var real) && double.IsFinite(real) ? (decimal)Math.Clamp(real, -Largest, Largest) : null;
 
     private static string Show(decimal number) => number.ToString("G29", CultureInfo.InvariantCulture);
 

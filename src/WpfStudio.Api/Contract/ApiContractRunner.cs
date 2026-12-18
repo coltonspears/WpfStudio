@@ -1,3 +1,4 @@
+using System.Text.Json;
 using WpfStudio.Api.History;
 using WpfStudio.Api.Models;
 using WpfStudio.Api.Requests;
@@ -45,11 +46,22 @@ public sealed class ApiContractRunner
         _sender = sender; _history = history; _time = time ?? TimeProvider.System;
     }
 
-    /// <summary>The latest response of each request in a history store: the newest by when it was received, examples included.</summary>
+    /// <summary>
+    /// The latest response of each request in a history store: the newest by when it was received, examples included. The files are
+    /// only read: unlike the store's own load, which sets an unreadable file aside, a check leaves the folder as it found it.
+    /// </summary>
     public static Func<ApiRequest, CancellationToken, Task<ApiContractResponse?>> FromHistory(ResponseHistoryStore store) => async (request, cancellationToken) =>
     {
-        var file = await store.LoadAsync(request.Id, cancellationToken).ConfigureAwait(false);
-        return file.Entries.MaxBy(entry => entry.ReceivedAt) is { } latest ? ApiContractResponse.From(latest) : null;
+        var safe = new string([.. request.Id.Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')]);
+        var path = Path.Combine(store.Directory, safe + ".json");
+        if (safe.Length == 0 || !File.Exists(path)) return null;
+        try
+        {
+            await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, useAsync: true);
+            var file = await JsonSerializer.DeserializeAsync<ResponseHistoryFile>(stream, ApiJson.Options, cancellationToken).ConfigureAwait(false);
+            return file?.Entries.Where(entry => entry is not null).MaxBy(entry => entry.ReceivedAt) is { } latest ? ApiContractResponse.From(latest) : null;
+        }
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException) { return null; }
     };
 
     /// <summary>Whether a method only reads, and so is sent without <see cref="ApiContractRunOptions.IncludeUnsafe"/>.</summary>

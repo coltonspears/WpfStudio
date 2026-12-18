@@ -84,7 +84,8 @@ internal sealed partial class ApiContractMatcher
         var method = MethodOf(request);
         foreach (var path in candidates)
             if (Best(method, path) is { } operation) return (operation, path);
-        return (null, candidates.Count > 0 ? candidates[^1] : "/");
+        // The likeliest reading, with the server taken off, is what a finding shows.
+        return (null, candidates.Count > 0 ? candidates[0] : "/");
     }
 
     private ApiContractOperation? Best(string method, string path)
