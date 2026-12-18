@@ -20,6 +20,28 @@ public sealed partial class SolutionExplorerFileOperationsTests
         return (explorer, host);
     }
 
+    /// <summary>
+    /// The files of a folder or project as the tree lists them, nested files indented two spaces a level. The node is
+    /// expanded first, as a click does: until then a folder holds only "Loading…", and expanding builds its children at
+    /// once, on this thread.
+    /// </summary>
+    private static string[] Outline(ExplorerNode folder)
+    {
+        folder.IsExpanded = true;
+        Assert.True(folder.HasLoadedChildren, folder.Name + " still shows Loading…");
+        var lines = new List<string>();
+        void Visit(IEnumerable<ExplorerNode> level, int depth)
+        {
+            foreach (var node in level.Where(node => node.Kind == ExplorerNodeKind.File))
+            {
+                lines.Add(new string(' ', depth * 2) + node.Name);
+                Visit(node.Children, depth + 1);
+            }
+        }
+        Visit(folder.Children, 0);
+        return [.. lines];
+    }
+
     /// <summary>The node <paramref name="path"/> is nested under, or null when it is not nested under a file.</summary>
     private static ExplorerNode? NestedUnder(IEnumerable<ExplorerNode> nodes, string path)
     {
@@ -74,23 +96,82 @@ public sealed partial class SolutionExplorerFileOperationsTests
         form.Name = "Shell.Tools.cs";
         await form.AcceptCommand.ExecuteAsync(null);
 
-        // All three files can be reached from the folder, each under the file a plan of the whole folder puts it under.
+        // Each file once, under the file a plan of the whole folder puts it under, siblings in the tree's own order. The
+        // cycle loses the partial-file link of Shell.Tools.cs, the first by name of the two links it may lose.
         var views = Find(explorer.Nodes, At("Shop", "Views"))!;
-        var shown = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        void Walk(IEnumerable<ExplorerNode> level, string? parent) { foreach (var node in level.Where(node => node.Kind == ExplorerNodeKind.File)) { Assert.True(shown.TryAdd(node.Name, parent), node.Name + " is shown twice"); Walk(node.Children, node.Name); } }
-        Walk(views.Children, null);
-        Assert.Equal(["Shell.cs", "Shell.Tools.cs", "Shell.Tools.Extra.cs"], shown.Keys.Order(StringComparer.Ordinal));
-        var plan = FileNestingRules.Plan(shown.Keys, FileNestingMode.WithPartialFiles, new Dictionary<string, string> { ["Shell.cs"] = "Shell.Tools.Extra.cs" });
-        foreach (var (name, parent) in shown) Assert.Equal(plan.ParentOf(name), parent);
-        Assert.Equal("Shell.Tools.Extra.cs", shown["Shell.cs"]);
+        Assert.Equal(["Shell.Tools.cs", "  Shell.Tools.Extra.cs", "    Shell.cs"], Outline(views));
+        var plan = FileNestingRules.Plan(["Shell.cs", "Shell.Tools.cs", "Shell.Tools.Extra.cs"], FileNestingMode.WithPartialFiles, new Dictionary<string, string> { ["Shell.cs"] = "Shell.Tools.Extra.cs" });
+        Assert.Equal("Shell.Tools.Extra.cs", plan.ParentOf("Shell.cs"));
+        Assert.Equal("Shell.Tools.cs", plan.ParentOf("Shell.Tools.Extra.cs"));
+        Assert.Null(plan.ParentOf("Shell.Tools.cs"));
 
-        // A rebuild, with the new file laid over the model as the model was before it, shows the same.
+        // A rebuild, with the new file laid over the model as the model was before it, shows the same, in the same order.
         explorer.Rebuild(keepState: true);
-        ExplorerNode.ExpandAll(explorer.Nodes);
-        var rebuilt = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        void WalkAgain(IEnumerable<ExplorerNode> level, string? parent) { foreach (var node in level.Where(node => node.Kind == ExplorerNodeKind.File)) { rebuilt[node.Name] = parent; WalkAgain(node.Children, node.Name); } }
-        WalkAgain(Find(explorer.Nodes, At("Shop", "Views"))!.Children, null);
-        Assert.Equal(shown.OrderBy(file => file.Key, StringComparer.Ordinal), rebuilt.OrderBy(file => file.Key, StringComparer.Ordinal));
+        Assert.Equal(["Shell.Tools.cs", "  Shell.Tools.Extra.cs", "    Shell.cs"], Outline(Find(explorer.Nodes, At("Shop", "Views"))!));
+    }
+
+    [Fact]
+    public async Task AFileAddedToAFolderNeverExpandedNestsWhenTheFolderIsBuilt()
+    {
+        var (explorer, _) = OpenNested("Views/Page.xaml", "Views/Other.cs");
+        // The tree as it first appears: the project open, its folders not yet built.
+        explorer.Rebuild(keepState: false);
+        var project = Assert.Single(Assert.Single(explorer.Nodes).Children, node => node.Kind == ExplorerNodeKind.Project);
+        project.IsExpanded = true;
+        var views = Assert.Single(project.Children, node => node.Name == "Views");
+        Assert.False(views.HasLoadedChildren);
+
+        explorer.SelectedNode = views;
+        await explorer.AddItemCommand.ExecuteAsync("File");
+        var form = Assert.IsType<ExplorerNameForm>(explorer.Form);
+        form.Name = "Page.xaml.cs";
+        await form.AcceptCommand.ExecuteAsync(null);
+
+        // Selecting the new file built the folder, and the file went under its XAML, once.
+        Assert.True(views.IsExpanded);
+        Assert.Equal(["Other.cs", "Page.xaml", "  Page.xaml.cs"], Outline(views));
+        var page = Assert.Single(views.Children, node => node.Name == "Page.xaml");
+        Assert.True(page.IsExpanded);
+        Assert.True(Assert.Single(page.Children).IsSelected);
+    }
+
+    [Fact]
+    public async Task AFolderAddedThroughTheExplorerStandsWhereTheModelsTreeListsIt()
+    {
+        // Folders and files are both listed ordinally without regard to case, whatever the machine's culture: an
+        // underscore comes after the letters, where a culture's order would put it first.
+        var (explorer, _) = OpenNested("Views/Page.xaml", "Models/Order.cs");
+        explorer.SelectedNode = Assert.Single(Assert.Single(explorer.Nodes).Children, node => node.Kind == ExplorerNodeKind.Project);
+        await explorer.AddItemCommand.ExecuteAsync("Folder");
+        var form = Assert.IsType<ExplorerNameForm>(explorer.Form);
+        form.Name = "_Shared";
+        await form.AcceptCommand.ExecuteAsync(null);
+        string[] FolderNames() => [.. Assert.Single(Assert.Single(explorer.Nodes).Children, node => node.Kind == ExplorerNodeKind.Project).Children.Where(node => node.Kind == ExplorerNodeKind.Folder).Select(node => node.Name)];
+        Assert.Equal(["Models", "Views", "_Shared"], FolderNames());
+
+        // FileNestingExplorerTests.FoldersAreListedOrdinallyWithoutRegardToCase builds the same folders from the model.
+        explorer.Rebuild(keepState: true);
+        Assert.Equal(["Models", "Views", "_Shared"], FolderNames());
+    }
+
+    [Fact]
+    public async Task AFileAddedUnderACollapsedParentJoinsItsNestedFilesInOrderAndOpensIt()
+    {
+        var (explorer, _) = OpenNested("appsettings.json", "appsettings.Development.json");
+        var project = Assert.Single(Assert.Single(explorer.Nodes).Children, node => node.Kind == ExplorerNodeKind.Project);
+        var settings = Assert.Single(project.Children, node => node.Name == "appsettings.json");
+        settings.IsExpanded = false;
+
+        explorer.SelectedNode = project;
+        await explorer.AddItemCommand.ExecuteAsync("File");
+        var form = Assert.IsType<ExplorerNameForm>(explorer.Form);
+        form.Name = "appsettings.Production.json";
+        await form.AcceptCommand.ExecuteAsync(null);
+
+        Assert.True(settings.IsExpanded);
+        Assert.Equal(["appsettings.Development.json", "appsettings.Production.json"], settings.Children.Select(node => node.Name));
+        Assert.True(settings.Children[1].IsSelected);
+        Assert.Equal(["appsettings.json", "  appsettings.Development.json", "  appsettings.Production.json", "Shop.csproj"], Outline(project));
     }
 
     [Fact]

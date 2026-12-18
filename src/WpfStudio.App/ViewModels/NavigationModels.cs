@@ -177,7 +177,7 @@ public sealed partial class ExplorerNode : ObservableObject
     {
         var files = paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var groups = files.GroupBy(path => { var relative = System.IO.Path.GetRelativePath(root, path); var split = relative.IndexOf(System.IO.Path.DirectorySeparatorChar); return split < 0 ? "" : relative[..split]; }).ToArray();
-        foreach (var group in groups.Where(g => g.Key != "").OrderBy(g => g.Key))
+        foreach (var group in groups.Where(g => g.Key != "").OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
         {
             var subRoot = System.IO.Path.Combine(root, group.Key); var subFiles = group.ToArray();
             yield return new ExplorerNode(group.Key, subRoot, true, () => FromFiles(subRoot, subFiles, projectPath, nesting, links), projectPath);

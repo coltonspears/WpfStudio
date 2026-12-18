@@ -26,18 +26,26 @@ public sealed class FileNestingExplorerTests
         return (explorer, host, projects);
     }
 
-    private static ExplorerNode ProjectNode(SolutionExplorerViewModel explorer)
+    /// <summary>
+    /// What a click on a node's arrow does. A project or folder shows "Loading…" until it is first expanded, and expanding
+    /// builds its children at once, on the same thread, so there is nothing to wait for; a file's nested files are built
+    /// with it. Read a node's children only through this.
+    /// </summary>
+    private static ExplorerNode Expanded(ExplorerNode node)
     {
-        var project = Assert.Single(explorer.Nodes);
-        project.IsExpanded = true;
-        return project;
+        node.IsExpanded = true;
+        Assert.True(node.HasLoadedChildren, node.Name + " still shows Loading…");
+        Assert.DoesNotContain(node.Children, child => child.Name == "Loading…" && child.Path.Length == 0);
+        return node;
     }
 
-    private static ExplorerNode Child(ExplorerNode parent, string name)
-    {
-        parent.IsExpanded = true;
-        return Assert.Single(parent.Children, node => node.Name == name);
-    }
+    /// <summary>The names of a node's children, in the order the tree lists them, after expanding it.</summary>
+    private static string[] Names(ExplorerNode node) => [.. Expanded(node).Children.Select(child => child.Name)];
+
+    private static ExplorerNode ProjectNode(SolutionExplorerViewModel explorer) => Expanded(Assert.Single(explorer.Nodes));
+
+    /// <summary>The child called <paramref name="name"/>, with the parent expanded to show it; the child itself is left as it was.</summary>
+    private static ExplorerNode Child(ExplorerNode parent, string name) => Assert.Single(Expanded(parent).Children, node => node.Name == name);
 
     private static IEnumerable<ExplorerNode> All(IEnumerable<ExplorerNode> nodes) => nodes.SelectMany(node => All(node.Children).Prepend(node));
 
@@ -46,10 +54,12 @@ public sealed class FileNestingExplorerTests
     {
         var (explorer, _, _) = Open(FileNestingMode.VisualStudio, "Views/MainWindow.xaml", "Views/MainWindow.xaml.cs", "Views/MainViewModel.cs", "Views/MainViewModel.Commands.cs");
         var views = Child(ProjectNode(explorer), "Views");
-        Assert.Equal(["MainViewModel.Commands.cs", "MainViewModel.cs", "MainWindow.xaml"], views.Children.Select(node => node.Name));
+        // Built when the folder is first expanded, and nested then.
+        Assert.False(views.HasLoadedChildren);
+        Assert.Equal(["MainViewModel.Commands.cs", "MainViewModel.cs", "MainWindow.xaml"], Names(views));
         var window = Child(views, "MainWindow.xaml");
         Assert.Equal(ExplorerNodeKind.File, window.Kind);
-        Assert.Equal("MainWindow.xaml.cs", Assert.Single(window.Children).Name);
+        Assert.Equal(["MainWindow.xaml.cs"], Names(window));
         var codeBehind = window.Children[0];
         Assert.Equal(At("Views", "MainWindow.xaml.cs"), codeBehind.Path);
         Assert.True(codeBehind.IsProjectItem);
@@ -76,7 +86,7 @@ public sealed class FileNestingExplorerTests
     {
         var (explorer, _, _) = Open(FileNestingMode.Off, "MainWindow.xaml", "MainWindow.xaml.cs", "Resources.resx", "Resources.Designer.cs");
         var project = ProjectNode(explorer);
-        Assert.Equal(["MainWindow.xaml", "MainWindow.xaml.cs", "Resources.Designer.cs", "Resources.resx", "Shop.csproj"], project.Children.Select(node => node.Name));
+        Assert.Equal(["MainWindow.xaml", "MainWindow.xaml.cs", "Resources.Designer.cs", "Resources.resx", "Shop.csproj"], Names(project));
         Assert.All(project.Children, node => Assert.Empty(node.Children));
         Assert.False(explorer.NestRelatedFiles);
     }
@@ -85,7 +95,7 @@ public sealed class FileNestingExplorerTests
     public void PartialClassFilesNestOnlyInTheirOwnMode()
     {
         var (explorer, _, _) = Open(FileNestingMode.VisualStudio, "Shell.cs", "Shell.Tools.cs", "Shell.Tools.Extra.cs");
-        Assert.Equal(["Shell.cs", "Shell.Tools.cs", "Shell.Tools.Extra.cs", "Shop.csproj"], ProjectNode(explorer).Children.Select(node => node.Name));
+        Assert.Equal(["Shell.cs", "Shell.Tools.cs", "Shell.Tools.Extra.cs", "Shop.csproj"], Names(ProjectNode(explorer)));
 
         explorer.NestingMode = FileNestingMode.WithPartialFiles;
         var shell = Child(ProjectNode(explorer), "Shell.cs");
@@ -102,7 +112,7 @@ public sealed class FileNestingExplorerTests
         explorer.ChooseNestingCommand.Execute(FileNestingMode.WithPartialFiles);
         Assert.Equal(FileNestingMode.WithPartialFiles, explorer.NestingMode);
         Assert.Equal("Solution Explorer nests related files and partial-class files", host.Status);
-        views = Assert.Single(Assert.Single(explorer.Nodes).Children, node => node.Name == "Views");
+        views = Child(Assert.Single(explorer.Nodes), "Views");
         Assert.True(views.IsExpanded);
         var shell = Assert.Single(views.Children, node => node.Name == "Shell.cs");
         // The selected file now nests under a file that was never expanded: that file opens so the selection stays in view.
@@ -110,8 +120,9 @@ public sealed class FileNestingExplorerTests
         Assert.True(Assert.Single(shell.Children).IsSelected);
 
         explorer.ChooseNestingCommand.Execute(FileNestingMode.VisualStudio);
-        views = Assert.Single(Assert.Single(explorer.Nodes).Children, node => node.Name == "Views");
-        Assert.Equal(["Other.cs", "Shell.cs", "Shell.Tools.cs"], views.Children.Select(node => node.Name));
+        views = Child(Assert.Single(explorer.Nodes), "Views");
+        Assert.True(views.IsExpanded);
+        Assert.Equal(["Other.cs", "Shell.cs", "Shell.Tools.cs"], Names(views));
         Assert.True(views.Children[2].IsSelected);
     }
 
@@ -212,20 +223,30 @@ public sealed class FileNestingExplorerTests
     {
         var (explorer, _, projects) = Open(FileNestingMode.VisualStudio, "Views/MainWindow.xaml", "Views/Other.cs");
         var views = Child(ProjectNode(explorer), "Views");
-        Assert.Equal(["MainWindow.xaml", "Other.cs"], views.Children.Select(node => node.Name));
+        Assert.Equal(["MainWindow.xaml", "Other.cs"], Names(views));
 
         // A file created on disk reaches the tree as the project model's next list of files, and the tree is built again from it.
         projects[0] = Project("Views/MainWindow.xaml", "Views/Other.cs", "Views/MainWindow.xaml.cs");
         explorer.Rebuild(keepState: true);
-        views = Assert.Single(Assert.Single(explorer.Nodes).Children, node => node.Name == "Views");
+        views = Child(Assert.Single(explorer.Nodes), "Views");
         Assert.True(views.IsExpanded);
-        Assert.Equal(["MainWindow.xaml", "Other.cs"], views.Children.Select(node => node.Name));
-        Assert.Equal("MainWindow.xaml.cs", Assert.Single(views.Children[0].Children).Name);
+        Assert.Equal(["MainWindow.xaml", "Other.cs"], Names(views));
+        Assert.Equal(["MainWindow.xaml.cs"], Names(views.Children[0]));
 
         projects[0] = Project("Views/Other.cs", "Views/MainWindow.xaml.cs");
         explorer.Rebuild(keepState: true);
-        views = Assert.Single(Assert.Single(explorer.Nodes).Children, node => node.Name == "Views");
-        Assert.Equal(["MainWindow.xaml.cs", "Other.cs"], views.Children.Select(node => node.Name));
+        views = Child(Assert.Single(explorer.Nodes), "Views");
+        Assert.True(views.IsExpanded);
+        Assert.Equal(["MainWindow.xaml.cs", "Other.cs"], Names(views));
+    }
+
+    [Fact]
+    public void FoldersAreListedOrdinallyWithoutRegardToCase()
+    {
+        // As files are, and as a folder added through the explorer is placed: an underscore after the letters, whatever
+        // the machine's culture would say. SolutionExplorerFileOperationsTests adds _Shared and expects the same order.
+        var (explorer, _, _) = Open(FileNestingMode.VisualStudio, "_Shared/Common.cs", "Views/Page.xaml", "models/Order.cs", "b.cs", "A.cs");
+        Assert.Equal(["models", "Views", "_Shared", "A.cs", "b.cs", "Shop.csproj"], Names(ProjectNode(explorer)));
     }
 
     [Fact]

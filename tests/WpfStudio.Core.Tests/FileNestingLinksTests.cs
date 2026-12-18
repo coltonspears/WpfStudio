@@ -47,7 +47,7 @@ public sealed class FileNestingLinksTests : IDisposable
             </Project>
             """);
         var root = Assert.IsAssignableFrom<IReadOnlyDictionary<string, string>>(links.InFolder(Folder()));
-        Assert.Equal(["A.cs", "B.cs"], root.Keys.Order());
+        Assert.Equal(["A.cs", "B.cs"], root.Keys.Order(StringComparer.OrdinalIgnoreCase));
         Assert.Null(links.InFolder(Folder("Views")));
     }
 
