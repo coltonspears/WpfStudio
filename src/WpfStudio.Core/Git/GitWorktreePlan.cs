@@ -28,7 +28,14 @@ public static class GitWorktreePlan
 {
     /// <summary>What Windows does not allow in a file or folder name, refused on every system so a worktree made here can be used there.</summary>
     private const string WindowsInvalid = "<>:\"/\\|?*";
-    private static readonly string[] ReservedNames = ["CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"];
+    private static readonly string[] ReservedNames = ["CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+        "COM\u00B9", "COM\u00B2", "COM\u00B3", "LPT\u00B9", "LPT\u00B2", "LPT\u00B3"];
+
+    /// <summary>
+    /// True when Windows keeps <paramref name="name"/> for a device: its stem, the part before the first dot (trailing spaces ignored),
+    /// is CON, PRN, AUX, NUL, COM1–9 or LPT1–9 (superscript 1–3 too), whatever extension follows.
+    /// </summary>
+    public static bool IsReservedName(string name) => ReservedNames.Contains(name.Split('.')[0].TrimEnd(' '), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Beside the repository, never in it: <c>&lt;parent&gt;/&lt;repository&gt;.worktrees/&lt;branch as a folder name&gt;</c>, so every
@@ -53,8 +60,10 @@ public static class GitWorktreePlan
         // Windows drops a trailing dot or space from a name, so a folder named so could not be found again.
         for (var i = chars.Length - 1; i >= 0 && chars[i] is '.' or ' '; i--) chars[i] = '-';
         var name = new string(chars);
-        var stem = name.Split('.')[0];
-        return ReservedNames.Contains(stem, StringComparer.OrdinalIgnoreCase) ? name + "-" : name;
+        // The stem is what Windows reserves, so the mark goes right after it: "LPT1.x" becomes "LPT1-.x", not "LPT1.x-".
+        if (!IsReservedName(name)) return name;
+        var dot = name.IndexOf('.', StringComparison.Ordinal);
+        return dot < 0 ? name + "-" : name[..dot] + "-" + name[dot..];
     }
 
     /// <summary>
@@ -77,6 +86,7 @@ public static class GitWorktreePlan
             if (part.FirstOrDefault(c => c < ' ' || WindowsInvalid.Contains(c, StringComparison.Ordinal)) is var bad and not '\0')
                 return bad < ' ' ? "A folder name cannot contain a control character." : $"A folder name cannot contain {bad}.";
             if (part[^1] is '.' or ' ') return $"A folder name cannot end with a dot or a space: \"{part}\".";
+            if (IsReservedName(part)) return $"Windows keeps \"{part}\" for a device, so no folder can have that name. Choose another.";
         }
         if (GitWorktreePaths.IsInside(full, repositoryRoot)) return "This folder is inside the repository. Choose one outside it, such as the suggested one.";
         if (GitWorktreePaths.IsInside(repositoryRoot, full)) return "The repository is inside this folder. Choose a folder outside the repository.";

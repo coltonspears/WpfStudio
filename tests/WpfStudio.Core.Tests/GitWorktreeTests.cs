@@ -234,11 +234,61 @@ public sealed class GitWorktreeTests
     [InlineData("ünïcode/naïve", "ünïcode-naïve")]
     [InlineData("release.", "release-")]
     [InlineData("con", "con-")]
-    [InlineData("LPT1.x", "LPT1.x-")]
+    [InlineData("LPT1.x", "LPT1-.x")]
+    [InlineData("com3.tar.gz", "com3-.tar.gz")]
+    [InlineData("LPT\u00B9", "LPT\u00B9-")]
+    [InlineData("aux/x", "aux-x")]
+    [InlineData("feature/nul", "feature-nul")]
     [InlineData("", "worktree")]
     [InlineData("  ", "worktree")]
     [InlineData("tab\there", "tab-here")]
     public void TurnsABranchIntoOneFolderName(string branch, string expected) => Assert.Equal(expected, GitWorktreePlan.FolderName(branch));
+
+    [Theory]
+    [InlineData("LPT1.x")]
+    [InlineData("con")]
+    [InlineData("Nul.txt")]
+    [InlineData("COM\u00B2.data")]
+    [InlineData("aux.release.1")]
+    public void NoSuggestedFolderIsAReservedDeviceName(string branch)
+    {
+        var folder = GitWorktreePlan.FolderName(branch);
+        Assert.False(GitWorktreePlan.IsReservedName(folder), folder);
+        var root = Path.Combine(Path.GetTempPath(), "WpfStudio-Reserved-" + Guid.NewGuid().ToString("N"), "repo");
+        Assert.Null(GitWorktreePlan.FolderProblem(GitWorktreePlan.SuggestFolder(root, branch), root, []));
+    }
+
+    [Theory]
+    [InlineData("LPT1.x-", true)]
+    [InlineData("con", true)]
+    [InlineData("CON .txt", true)]
+    [InlineData("COM\u00B3", true)]
+    [InlineData("LPT1-.x", false)]
+    [InlineData("console", false)]
+    [InlineData("com10", false)]
+    public void KnowsTheNamesWindowsKeepsForDevices(string name, bool reserved) => Assert.Equal(reserved, GitWorktreePlan.IsReservedName(name));
+
+    [Theory]
+    [InlineData("LPT1.x-")]
+    [InlineData("nul")]
+    [InlineData("aux.d/inner")]
+    public void AFolderWithAReservedNameInAnySegmentIsRefused(string relative)
+    {
+        var container = Path.Combine(Path.GetTempPath(), "WpfStudio-Reserved-" + Guid.NewGuid().ToString("N"));
+        var problem = GitWorktreePlan.FolderProblem(Path.Combine(container, relative.Replace('/', Path.DirectorySeparatorChar)), Path.Combine(container, "repo"), []);
+        Assert.Contains("for a device", problem);
+    }
+
+    [Theory]
+    [InlineData("ends.")]
+    [InlineData("mid./inner")]
+    [InlineData("mid /inner")]
+    public void AFolderSegmentEndingInADotOrASpaceIsRefused(string relative)
+    {
+        var container = Path.Combine(Path.GetTempPath(), "WpfStudio-Ends-" + Guid.NewGuid().ToString("N"));
+        var problem = GitWorktreePlan.FolderProblem(Path.Combine(container, relative.Replace('/', Path.DirectorySeparatorChar)), Path.Combine(container, "repo"), []);
+        Assert.Contains("dot or a space", problem);
+    }
 
     [Fact]
     public void SuggestsAFolderBesideTheRepository()
