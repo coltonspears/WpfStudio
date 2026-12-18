@@ -243,6 +243,7 @@ public sealed partial class SessionCoordinator : ObservableObject
     {
         int generation = _generation;
         var token = RestartRestoreToken();
+        var frontAtOpen = _host.ActiveDocument;
         await _settingsLoaded;
         var headFile = await Task.Run(() => SessionGitHead.FindHeadFile(workspace), token);
         var branch = headFile is null ? null : await Task.Run(() => SessionGitHead.ReadBranch(headFile), token);
@@ -253,7 +254,7 @@ public sealed partial class SessionCoordinator : ObservableObject
         if (generation != _generation) return;
         // A command line that asks for a file as well as the workspace wants that file, not yesterday's tabs around it.
         bool reopen = ReopenTabsOnOpen && !(startup && SessionPlanner.AsksForMoreThanWorkspace(Environment.GetCommandLineArgs().Skip(1).ToArray(), ProjectDiscovery.IsWorkspaceFile));
-        if (reopen && _lastSession is { } record) await RestoreAsync(record, replace: false, reportNothing: false, generation, token);
+        if (reopen && _lastSession is { } record) await RestoreAsync(record, replace: false, reportNothing: false, generation, token, openedMeanwhile: () => ReferenceEquals(_host.ActiveDocument, frontAtOpen) ? null : _host.ActiveDocument);
         if (generation != _generation) return;
         _tracking = true; _frozen = false; _changedSinceOpen = false;
     }
@@ -291,8 +292,9 @@ public sealed partial class SessionCoordinator : ObservableObject
     /// Brings back the tabs of <paramref name="record"/>. The tabs up to the active one come back together, so the dock shows them in
     /// their order with the active one in front at once; the rest follow one at a time, each read from disk off the UI thread, leaving
     /// whichever tab is in front where it is. With <paramref name="replace"/>, saved tabs that are not in the session close first.
+    /// <paramref name="openedMeanwhile"/> gives the tab that came to the front since the workspace opened; it stays there.
     /// </summary>
-    private async Task RestoreAsync(SessionRecord record, bool replace, bool reportNothing, int generation, CancellationToken token)
+    private async Task RestoreAsync(SessionRecord record, bool replace, bool reportNothing, int generation, CancellationToken token, Func<EditorViewModel?>? openedMeanwhile = null)
     {
         _restoring = true;
         try
@@ -310,6 +312,8 @@ public sealed partial class SessionCoordinator : ObservableObject
             var first = plan.Tabs.Take(split).ToList();
             var states = await Task.WhenAll(first.Select(tab => Find(tab.Path) is null ? _host.PrefetchAsync(tab.Path, token) : Task.FromResult<DocumentState?>(null)));
             if (generation != _generation || token.IsCancellationRequested) { Release(states); return; }
+            // Read before the saved tabs are added, because adding one brings it to the front.
+            var opened = openedMeanwhile?.Invoke();
             EditorViewModel? front = null;
             for (int i = 0; i < first.Count; i++)
             {
@@ -317,6 +321,7 @@ public sealed partial class SessionCoordinator : ObservableObject
                 if (editor is null) { missing++; continue; }
                 if (ReferenceEquals(first[i], plan.Active)) front = editor;
             }
+            front = opened ?? front;
             if (front is not null) { _host.ActiveDocument = front; _lastActive[front.State.Path] = ++_clock; }
 
             foreach (var tab in plan.Tabs.Skip(split))
