@@ -118,8 +118,9 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
     partial void OnSelectedServiceChanged(string? value)
     {
         if (_refreshing || value is null) return;
+        var serviceChanged = value != _service;
         _service = value;
-        FillMethods(null);
+        FillMethods(null, serviceChanged);
         _tab.GrpcEdited();
     }
 
@@ -157,14 +158,14 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
     private Task LoadAsync() => LoadDescriptorsAsync(CancellationToken.None);
 
     /// <summary>The descriptors for a send: those loaded, or loaded now. Throws <see cref="GrpcDescriptorException"/> or <see cref="ApiRequestException"/>.</summary>
-    internal async Task<GrpcProtoSet> DescriptorsForSendAsync(CancellationToken cancellationToken)
+    internal async Task<GrpcProtoSet> DescriptorsForSendAsync(ApiClientViewModel.GrpcCall call, CancellationToken cancellationToken)
     {
         if (Descriptors is { } loaded) return loaded;
-        var set = await LoadDescriptorsAsync(cancellationToken);
+        var set = await LoadDescriptorsAsync(cancellationToken, call);
         return set ?? throw new GrpcDescriptorException(DescriptorStatus.Length > 0 ? DescriptorStatus : "The descriptors could not be loaded.");
     }
 
-    private async Task<GrpcProtoSet?> LoadDescriptorsAsync(CancellationToken cancellationToken)
+    private async Task<GrpcProtoSet?> LoadDescriptorsAsync(CancellationToken cancellationToken, ApiClientViewModel.GrpcCall? call = null)
     {
         _loading?.Cancel();
         _loading?.Dispose();
@@ -174,7 +175,7 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
         DescriptorStatus = UseReflection ? "Asking the server for its services…" : "Reading the .proto files…";
         try
         {
-            var set = await _owner.LoadGrpcDescriptorsAsync(_tab, mine.Token);
+            var set = await _owner.LoadGrpcDescriptorsAsync(_tab, mine.Token, call);
             if (!ReferenceEquals(mine, _loading)) return set;
             Descriptors = set;
             var methods = set.Services.Sum(service => service.Methods.Count);
@@ -203,6 +204,7 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
     private void FillServices()
     {
         if (Descriptors is not { } set) return;
+        var previous = _service;
         _refreshing = true;
         try
         {
@@ -212,11 +214,14 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
             SelectedService = _service.Length == 0 ? null : _service;
         }
         finally { _refreshing = false; }
-        FillMethods(_method);
+        FillMethods(_method, serviceChanged: _service != previous);
     }
 
-    /// <summary>Lists the chosen service's methods and selects <paramref name="keep"/> when it is one, or the first.</summary>
-    private void FillMethods(string? keep)
+    /// <summary>
+    /// Lists the chosen service's methods and selects <paramref name="keep"/> when it is one, or the first. A method of
+    /// another service is another method even with the same name, so its template replaces the message (unless edited).
+    /// </summary>
+    private void FillMethods(string? keep, bool serviceChanged)
     {
         var service = Descriptors?.FindService(_service);
         var before = _method;
@@ -231,7 +236,7 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
         }
         finally { _refreshing = false; }
         _tab.GrpcCallabilityChanged();
-        if (_method != before) { _tab.GrpcEdited(); FillTemplate(force: false); }
+        if (_method != before || serviceChanged) { _tab.GrpcEdited(); FillTemplate(force: false); }
         else if (_tab.Body.Trim().Length == 0) FillTemplate(force: false);
     }
 

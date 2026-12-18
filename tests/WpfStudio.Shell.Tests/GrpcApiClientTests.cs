@@ -106,6 +106,38 @@ public sealed class GrpcApiClientTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AnotherServicesMethodOfTheSameNameGetsItsOwnTemplate()
+    {
+        var path = Path.Combine(_root, "protos", "same.proto");
+        File.WriteAllText(path, """
+            syntax = "proto3";
+            package same;
+
+            message OrderQuery { string order = 1; }
+            message CustomerQuery { string email = 1; }
+            message Found { string text = 1; }
+
+            service Orders { rpc Get (OrderQuery) returns (Found); }
+            service Customers { rpc Get (CustomerQuery) returns (Found); }
+            """);
+        var client = await ClientAsync();
+        var tab = await GrpcTabAsync(client, path);
+        Assert.Contains("\"order\"", tab.Body, StringComparison.Ordinal);
+
+        tab.Grpc.SelectedService = "same.Customers";
+        Assert.Equal("Get", tab.Grpc.SelectedMethod?.Name);
+        Assert.Contains("\"email\"", tab.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"order\"", tab.Body, StringComparison.Ordinal);
+
+        // A message the person edited is still kept.
+        const string edited = """{ "email": "x" }""";
+        tab.Body = edited;
+        tab.Grpc.SelectedService = "same.Orders";
+        Assert.Equal(edited, tab.Body);
+        Assert.Contains("Reset message", client.Status, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AClientStreamingMethodCannotBeSentAndSaysWhy()
     {
         var client = await ClientAsync();

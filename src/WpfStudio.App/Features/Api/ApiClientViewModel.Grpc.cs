@@ -8,17 +8,33 @@ namespace WpfStudio.App.Features.Api;
 
 public sealed partial class ApiClientViewModel
 {
+    /// <summary>The request, collection copy and environment of a call under way, which its reflection uses too.</summary>
+    internal sealed record GrpcCall(ApiRequest Request, ApiCollection? Sent, ApiEnvironment? Environment);
+
     /// <summary>
     /// The descriptors a tab's gRPC request names: its .proto files, read off this thread, or the server's reflection
     /// with the request's address, metadata, proxy and the active environment.
     /// </summary>
-    internal async Task<GrpcProtoSet> LoadGrpcDescriptorsAsync(ApiRequestTabViewModel tab, CancellationToken cancellationToken)
+    /// <param name="call">
+    /// The call that needs them, if one does. Reflection signs in like a send does and may renew an OAuth token: on the
+    /// call's own request and collection copy, so the call uses that token and keeps it afterwards. A refresh token can be
+    /// good for one renewal only, so a token renewed on a copy that is then dropped would leave the next renewal to fail.
+    /// </param>
+    internal async Task<GrpcProtoSet> LoadGrpcDescriptorsAsync(ApiRequestTabViewModel tab, CancellationToken cancellationToken, GrpcCall? call = null)
     {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
+        if (call is not null) return await Sender.LoadGrpcDescriptorsAsync(call.Request, call.Sent, call.Environment, linked.Token);
         var request = tab.ToModel();
         var collection = FindCollection(tab.CollectionId);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
-        // Reflection signs in like a send does, so the sender gets a copy of the collection it may renew a token on.
-        return await Sender.LoadGrpcDescriptorsAsync(request, collection is null ? null : ApiJson.Clone(collection), CurrentEnvironment, linked.Token);
+        var sent = collection is null ? null : ApiJson.Clone(collection);
+        var requestToken = request.Auth.OAuth?.Token;
+        var collectionToken = sent?.Auth.OAuth?.Token;
+        try { return await Sender.LoadGrpcDescriptorsAsync(request, sent, CurrentEnvironment, linked.Token); }
+        finally
+        {
+            // Kept whether or not the services came back: the sign-in can succeed and the reflection call still fail.
+            if (!_lifetime.IsCancellationRequested) await KeepRenewedTokensAsync(tab, request, requestToken, collection, sent, collectionToken);
+        }
     }
 
     internal Task<string?> PickProtoFileAsync() => _files.OpenFileAsync("Choose a .proto file that describes the service", "Protocol Buffers (*.proto)|*.proto|All files (*.*)|*.*", WorkspaceDirectory);
@@ -39,7 +55,7 @@ public sealed partial class ApiClientViewModel
         Status = $"Calling {request.Grpc?.Service}/{request.Grpc?.Method}…";
         try
         {
-            var descriptors = await grpc.DescriptorsForSendAsync(linked.Token);
+            var descriptors = await grpc.DescriptorsForSendAsync(new GrpcCall(request, sent, environment), linked.Token);
             var method = descriptors.FindMethod(request.Grpc?.Service ?? "", request.Grpc?.Method ?? "");
             streaming = method?.ServerStreaming == true;
             // Messages arrive on the sender's thread; Progress posts each to this one, in order.
