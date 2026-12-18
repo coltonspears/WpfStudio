@@ -26,6 +26,8 @@ public sealed partial class XamlLocaliseViewModel(IResxEditingHost host, ResxEdi
 {
     private CancellationTokenSource? _scan;
     private IReadOnlyList<XamlLocaliseFileScan> _scans = [];
+    // The scope the list is from, which a cancelled scan of another scope does not change.
+    private XamlLocaliseScope? _scannedScope;
     private string _sourceAssembly = "";
     private bool _bulk;
     private bool _choosingScope;
@@ -78,7 +80,7 @@ public sealed partial class XamlLocaliseViewModel(IResxEditingHost host, ResxEdi
     {
         var scopes = ListScopes();
         if (scopes.Count == 0) { host.ReportStatus("Open a XAML file, or a solution with XAML files, to find text to move to resources."); return; }
-        var previous = Scope;
+        var previous = _scannedScope;
         Scopes = scopes;
         var kept = HasResults && previous is not null ? scopes.FirstOrDefault(scope => SameScope(scope, previous)) : null;
         // Choosing a scope in the list scans it; here the scan, if any, follows below.
@@ -148,12 +150,13 @@ public sealed partial class XamlLocaliseViewModel(IResxEditingHost host, ResxEdi
             }, token);
             if (!ReferenceEquals(_scan, scan)) return;
             _scans = scans;
+            _scannedScope = scope;
             _sourceAssembly = assembly;
             ShowResults(scope, targets);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            if (ReferenceEquals(_scan, scan)) Progress = HasResults ? "Scan cancelled; the list is from the scan before." : "Scan cancelled.";
+            if (ReferenceEquals(_scan, scan)) Progress = HasResults ? $"Scan cancelled; the list is still that of {_scannedScope?.Display}." : "Scan cancelled.";
         }
         finally
         {
