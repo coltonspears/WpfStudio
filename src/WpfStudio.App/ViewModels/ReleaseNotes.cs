@@ -14,6 +14,19 @@ public static class ReleaseNoteCatalog
             "Typing over a member's name or modifiers leaves its row in place. It used to go until the references were counted again, which moved the code up and back down.",
             "A member whose references could not be counted in time keeps its row and shows a dash.",
         ]),
+        new("Unreleased", "Faster typing in long C# files",
+        [
+            "Typing in a very long C# file no longer slows down as the file grows: each keystroke looks only at the part of the file you changed. In an 8,000-line file a keystroke takes a few milliseconds instead of 35 to 40.",
+            "XAML error checking and completion in large views use about a third less memory, and are faster.",
+            "Results are unchanged: the same errors, completions and reference counts as before.",
+        ]),
+        new("Unreleased", "SignalR hubs in the API client",
+        [
+            "A request can be a SignalR hub, beside WebSocket and event stream. Connect negotiates with the hub, following Azure SignalR Service redirects, opens the WebSocket and shakes hands, and the log shows each step.",
+            "The log shows the methods the hub calls with their arguments, stream items and the hub's close reason, and a dropdown filters it by method.",
+            "The Invoke row calls a hub method with JSON arguments checked as you type, and can wait for the result, send without waiting, or stream results with Cancel stream.",
+            "The methods you use are remembered with the request, with their last arguments.",
+        ]),
         new("Unreleased", "Set up how tests run, and run one case at a time",
         [
             "Run setup in the Tests pane sets a .runsettings file, environment variables, a configuration, a target framework and extra arguments for every test run of the solution, and shows the command before it runs.",
