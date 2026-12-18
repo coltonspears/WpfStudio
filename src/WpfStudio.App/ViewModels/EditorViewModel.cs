@@ -168,6 +168,23 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
     /// <summary>Has the lenses say the outcomes again, if there are any above tests.</summary>
     public void RefreshTestOutcomes() { if (CodeLenses.Any(entry => entry.Test is not null)) CodeLensChanged?.Invoke(); }
     [ObservableProperty] public partial bool ShowCodeLens { get; set; } = true;
+    /// <summary>Whether the open projects hold this file, or may once they have loaded; set by the shell. Only their files get lenses.</summary>
+    public Func<bool>? IsInWorkspace { get; init; }
+    /// <summary>
+    /// Rows for this text are still to come. The editor leaves room for them when it first draws the file, rather than
+    /// moving the code down once they arrive.
+    /// </summary>
+    public bool AwaitsCodeLens => IsCSharp && !IsReadOnly && CodeLensVersion != State.Version
+        && (ShowCodeLens || ShowInlineBlame && (AwaitsBlame || BlameFailed || Blame.Count > 0)) && IsInWorkspace?.Invoke() == true;
+    /// <summary>The last attempt to get the lenses failed. The next edit or change to the projects tries again.</summary>
+    public bool CodeLensFailed { get; private set; }
+    private void SetCodeLensFailed(bool failed)
+    {
+        // A failure is always announced: it may be the first answer since the projects loaded, and the rows may no longer be awaited.
+        if (_disposed || !IsCSharp || !failed && !CodeLensFailed) return;
+        CodeLensFailed = failed;
+        if (CodeLensVersion != State.Version) CodeLensChanged?.Invoke();
+    }
     // Lens rows also carry Git history, so declarations are still needed while blame is shown.
     partial void OnShowCodeLensChanged(bool value) => UpdateLensRows();
     private void UpdateLensRows()
@@ -185,24 +202,34 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
     {
         _codeLensWork.Cancel();
         if (!IsCSharp || IsReadOnly || !(ShowCodeLens || ShowInlineBlame) || _disposed || !_workspace.IsConnected) return;
+        SetCodeLensFailed(false);
         // Counting scans every XAML file, so wait for a pause in typing.
         _codeLensWork.ScheduleBackgroundAsync(TimeSpan.FromMilliseconds(CodeLensVersion < 0 ? 300 : 1500), async token =>
         {
             CodeLensResult result;
             try { result = await _workspace.GetCodeLensAsync(new(State.Path, version), token); }
             // The worker turns requests away while it synchronizes buffers and XAML fields, and nothing else will ask again until the next edit.
-            catch (Exception) when (!token.IsCancellationRequested && attempt < CodeLensRetries)
+            catch (Exception) when (!token.IsCancellationRequested)
             {
-                _dispatcher.Post(() => { if (!token.IsCancellationRequested && !_disposed && version == State.Version) ScheduleCodeLens(version, attempt + 1); });
+                _dispatcher.Post(() =>
+                {
+                    if (token.IsCancellationRequested || _disposed || version != State.Version) return;
+                    if (attempt < CodeLensRetries) ScheduleCodeLens(version, attempt + 1);
+                    else SetCodeLensFailed(true);
+                });
                 return;
             }
             await _dispatcher.InvokeAsync(() =>
             {
-                if (token.IsCancellationRequested || _disposed || version != State.Version || result.Version != version) return;
-                CodeLenses = result.Entries; CodeLensVersion = version;
-                CodeLensChanged?.Invoke();
+                if (!token.IsCancellationRequested && version == State.Version) ShowCounts(result);
             }, token);
         }).Forget(); // Optional: a failure leaves the previous lenses.
+    }
+    internal void ShowCounts(CodeLensResult result)
+    {
+        if (_disposed || result.Version != State.Version) return;
+        CodeLenses = result.Entries; CodeLensVersion = result.Version;
+        CodeLensChanged?.Invoke();
     }
     /// <summary>Asks the editor to collapse (true) or expand (false) every folding.</summary>
     public event Action<bool>? FoldingRequested;
@@ -350,9 +377,12 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
         && (!IsXaml || _resources?.IsCurrent(resourceGeneration) != false);
     private async Task AnalyzeAsync(string text, long version, long semanticRevision, XamlResourceSnapshot resources, CancellationToken token)
     {
+        // An analysis that was overtaken says nothing about the lenses: the one that overtook it is still to bring them.
+        void PostNoCodeLens() => _dispatcher.Post(() => { if (IsCurrentAnalysis(version, semanticRevision, resources.Generation, token)) SetCodeLensFailed(true); });
         try
         {
-            if (!_workspace.IsConnected || !IsCurrentAnalysis(version, semanticRevision, resources.Generation, token)) return;
+            if (!_workspace.IsConnected) { PostNoCodeLens(); return; }
+            if (!IsCurrentAnalysis(version, semanticRevision, resources.Generation, token)) return;
             IReadOnlyList<WorkspaceDiagnostic> diagnostics;
             EditorDecorationsResult? decorations = null;
             string? status = null;
@@ -371,6 +401,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
             else if (State.Extension == ".cs")
             {
                 var result = await _workspace.UpdateDocumentAsync(new(State.Path, text, version), token);
+                if (!result.Accepted) PostNoCodeLens(); // The file is in none of the projects.
                 if (!result.Accepted || result.Version != version) return;
                 diagnostics = result.Diagnostics;
                 // Colouring and hints are optional and refresh with the next analysis; diagnostics apply regardless.
@@ -401,6 +432,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
                 if (!IsCurrentAnalysis(version, semanticRevision, resources.Generation, token)) return;
                 if (State.Extension == ".xaml") Diagnostics.Clear();
                 LanguageStatus = "Language service unavailable";
+                SetCodeLensFailed(true);
                 _report(ex.Message);
             }, CancellationToken.None);
         }
@@ -563,12 +595,15 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
         {
             await SyncAsync(token);
             long version = State.Version;
+            var memberRefactorings = FetchMemberRefactoringsAsync(Math.Clamp(offset, 0, State.Content.Length), version, token);
             var result = await _workspace.GetCodeActionsAsync(new(State.Path, start, length, version), token);
+            var members = await memberRefactorings;
             await _dispatcher.InvokeAsync(() =>
             {
                 if (_disposed || token.IsCancellationRequested || version != State.Version || result.Version != version || contextRevision != QuickFixContextRevision) return;
                 _codeActionsVersion = version;
                 foreach (var action in result.Actions) CodeActions.Add(new(action, ApplyCSharpCodeActionCommand));
+                ShowMemberRefactorings(members);
             }, token);
         }
         catch (OperationCanceledException) { }

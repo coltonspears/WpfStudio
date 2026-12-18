@@ -19,6 +19,8 @@ public interface IBreakpointEditingHost
     /// <summary>Runs an operation, reporting a failure in the status bar and Output instead of faulting the caller.</summary>
     Task GuardAsync(Func<Task> action);
     void ReportStatus(string status);
+    /// <summary>The solution's symbols matching <paramref name="query"/>, for "Break at function" to suggest; none without a workspace.</summary>
+    Task<IReadOnlyList<SymbolSearchResult>> SearchSymbolsAsync(string query, int limit, CancellationToken token) => Task.FromResult<IReadOnlyList<SymbolSearchResult>>([]);
 }
 
 /// <summary>
@@ -38,9 +40,14 @@ public sealed partial class BreakpointEditingViewModel : ObservableObject, IDisp
     {
         _host = host; _debugger = debugger; _messenger = messenger;
         Settings = new(SaveSettingsAsync);
+        _debugger.FunctionNameSource = SuggestFunctionNamesAsync;
         _debugger.Breakpoints.CollectionChanged += BreakpointsChanged;
         _messenger.Register<BreakpointEditingViewModel, EditBreakpointMessage>(this, static (editing, message) => editing.Settings.Open(message.Breakpoint.Path, message.Breakpoint.Line, message.Breakpoint));
     }
+
+    /// <summary>Method names for the debugger's "Break at function" box, from the workspace's symbol search.</summary>
+    private async Task<IReadOnlyList<string>> SuggestFunctionNamesAsync(string query, CancellationToken token) =>
+        WpfStudio.Core.Debugging.FunctionBreakpointNames.From(await _host.SearchSymbolsAsync(query, 80, token));
 
     /// <summary>The settings form of one breakpoint: its condition, hit count and tracepoint message.</summary>
     public BreakpointSettingsViewModel Settings { get; }

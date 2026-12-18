@@ -10,6 +10,7 @@ using ICSharpCode.AvalonEdit.Rendering;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Git;
+using WpfStudio.Core.Text;
 using WpfStudio.Workspace.Testing;
 
 namespace WpfStudio.App.Controls.Editor;
@@ -17,6 +18,10 @@ namespace WpfStudio.App.Controls.Editor;
 /// <summary>
 /// Git change margin, and in C# a row above each type and member with its reference counts and Git history. The
 /// row is part of the declaration's first line, so nothing clickable sits beside the code itself.
+/// <para>
+/// The rows are there from the first time a file is drawn. Until the language worker says what they read, they hold faint bars
+/// where the text will be, above the declarations <see cref="CSharpDeclarations"/> finds, so the code stays where it is.
+/// </para>
 /// </summary>
 internal sealed class EditorAnnotations
 {
@@ -31,6 +36,12 @@ internal sealed class EditorAnnotations
         public BlameHistory? History { get; set; }
     }
     private List<TrackedLens> _lenses = [];
+    /// <summary>Where declarations start, while lenses are still to come for them. One that has its lens already shows that.</summary>
+    private List<int> _reserved = [];
+    // An edit replaced text where a declaration with a row starts. One may start there still, as when public became internal.
+    private bool _startOverwritten;
+    // A row was drawn without text, and what Git says may change it.
+    private bool _rowAwaitsBlame;
     private IReadOnlyList<BlameLine>? _blameShown;
     private readonly Popup _changePopup = new() { StaysOpen = false, AllowsTransparency = true, Placement = PlacementMode.Right, PopupAnimation = PopupAnimation.Fade };
     private readonly Popup _historyPopup = new() { StaysOpen = false, AllowsTransparency = true, Placement = PlacementMode.Bottom, PopupAnimation = PopupAnimation.Fade };
@@ -55,9 +66,26 @@ internal sealed class EditorAnnotations
 
     public bool IsHistoryOpen => _historyPopup.IsOpen;
 
-    public void ClearCodeLens() => _lenses = [];
+    public void ClearCodeLens() { _lenses = []; DropReserved(); }
 
     private bool ShowsLensRows => _owner.ViewModel is { IsCSharp: true } vm && (vm.ShowCodeLens || vm.ShowInlineBlame);
+
+    /// <summary>
+    /// Shows the rows there are, and leaves room for those still to come. Only for a file that is about to be drawn, or when the
+    /// rows are turned on: later on, making room is what moves the code.
+    /// </summary>
+    public void ReserveCodeLens()
+    {
+        if (_lenses.Count == 0 && _owner.ViewModel is { AwaitsCodeLens: true }) FindReserved();
+        ApplyCodeLens();
+    }
+
+    private void FindReserved()
+    {
+        _reserved = [.. CSharpDeclarations.Find(_owner.Text, CodeLensResult.MaximumDeclarations)];
+        _startOverwritten = false;
+    }
+    private void DropReserved() { _reserved = []; _startOverwritten = false; }
 
     public void ApplyCodeLens()
     {
@@ -75,22 +103,43 @@ internal sealed class EditorAnnotations
                 { History = previous.FirstOrDefault(lens => lens.Position == entry.Position)?.History });
             }
         }
+        if (_owner.ViewModel is not { AwaitsCodeLens: true }) DropReserved();
         _owner.TextArea.TextView.Redraw();
     }
 
+    /// <summary>
+    /// Has the rows follow an edit. One stays above its declaration while the name or a modifier is typed over, because taking it
+    /// away until the next counts arrive moves the code up and down again.
+    /// </summary>
     public void ShiftCodeLens(int offset, int removed, int inserted)
     {
+        if (_reserved.Count > 0)
+        {
+            var moved = _reserved.Select(start => DecorationOffsets.MapPoint(start, offset, removed, inserted)).OfType<int>().ToList();
+            _startOverwritten |= moved.Count < _reserved.Count;
+            _reserved = moved;
+        }
         if (_lenses.Count == 0) return;
         var kept = new List<TrackedLens>(_lenses.Count);
         foreach (var lens in _lenses)
-            if (WpfStudio.Core.Text.DecorationOffsets.MapPoint(lens.Position, offset, removed, inserted) is { } moved
-                && WpfStudio.Core.Text.DecorationOffsets.MapPoint(lens.Start, offset, removed, inserted) is { } start)
-            {
-                lens.Position = moved; lens.Start = start;
-                lens.End = WpfStudio.Core.Text.DecorationOffsets.MapPoint(lens.End, offset, removed, inserted) ?? Math.Max(start, offset + inserted);
-                kept.Add(lens);
-            }
+        {
+            var position = DecorationOffsets.MapPoint(lens.Position, offset, removed, inserted);
+            var start = DecorationOffsets.MapPoint(lens.Start, offset, removed, inserted);
+            // The name is still there, so what now stands before it on its line starts the declaration.
+            if (start is null && position is not null && StartsLine(offset, inserted)) start = offset;
+            if (start is not { } first) { _startOverwritten = true; continue; }
+            lens.Position = position ?? offset; lens.Start = first;
+            lens.End = DecorationOffsets.MapPoint(lens.End, offset, removed, inserted) ?? Math.Max(first, offset + inserted);
+            kept.Add(lens);
+        }
         _lenses = kept;
+    }
+
+    /// <summary>Whether an insertion stays on one line and only whitespace comes before it there.</summary>
+    private bool StartsLine(int offset, int inserted)
+    {
+        var line = _owner.Document.GetLineByOffset(offset);
+        return offset + inserted <= line.EndOffset && TextUtilities.GetLeadingWhitespace(_owner.Document, line).EndOffset >= offset;
     }
 
     public void OnGitChanged()
@@ -98,10 +147,13 @@ internal sealed class EditorAnnotations
         var vm = _owner.ViewModel;
         // Git reports again after every save and refresh, usually with nothing new. A popup closes only when what it shows stopped being true.
         if (_changePopup.IsOpen && (_shownChange is null || vm?.LineChanges.Contains(_shownChange) != true)) _changePopup.IsOpen = false;
-        _changeMargin.Update(); // The margin appears once the file is known to be in a repository.
+        _changeMargin.Update();
+        // Room was left for history only, and now there will be none.
+        if (_reserved.Count > 0 && vm is { AwaitsCodeLens: false }) DropReserved();
         // Line changes arrive after every edit, and only the margin shows those.
-        if (ReferenceEquals(_blameShown, vm?.Blame)) return;
+        else if (ReferenceEquals(_blameShown, vm?.Blame) && !(_rowAwaitsBlame && vm is { AwaitsBlame: false })) return;
         _blameShown = vm?.Blame;
+        _rowAwaitsBlame = false;
         if (_historyPopup.IsOpen && (_shownHistory is not { } shown || vm is null
             || GitBlame.Summarize(vm.Blame, shown.First, shown.Last)?.Describe(DateTimeOffset.Now) != shown.Summary)) _historyPopup.IsOpen = false;
         _owner.TextArea.TextView.Redraw(); // Lens rows show the new blame.
@@ -140,7 +192,7 @@ internal sealed class EditorAnnotations
             foreach (var lens in lenses)
             {
                 var entry = lens.Entry;
-                var text = (entry.References == 1 ? "1 reference" : $"{entry.References} references")
+                var text = (!entry.Counted ? "– references" : entry.References == 1 ? "1 reference" : $"{entry.References} references")
                     + (entry.XamlReferences > 0 ? $" · {entry.XamlReferences} in XAML" + (entry.XamlName is { } name ? $" via {name}" : "") : "");
                 Separator();
                 var block = LensLink(text + (lenses.Count > 1 ? $" ({entry.Name})" : ""));
@@ -179,7 +231,31 @@ internal sealed class EditorAnnotations
                 row.Children.Add(block);
             }
         }
-        return row.Children.Count == 0 ? null : row;
+        if (row.Children.Count > 0) return row;
+        return vm.AwaitsBlame || vm.BlameFailed ? CreateReservedRow() : null;
+    }
+
+    /// <summary>A row whose text is still to come: bars about as long as it will be, or only the space when getting it failed.</summary>
+    private StackPanel CreateReservedRow()
+    {
+        _rowAwaitsBlame = true;
+        var view = _owner.TextArea.TextView;
+        var scale = Math.Max(8, _owner.FontSize - 2) / _owner.FontSize;
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Height = view.DefaultLineHeight * scale };
+        if (_owner.ViewModel is not { CodeLensFailed: false } vm) return row;
+        void Bar(int characters)
+        {
+            var bar = new Border
+            {
+                Width = characters * view.WideSpaceWidth * scale, Height = Math.Round(_owner.FontSize * 0.55), CornerRadius = new CornerRadius(3),
+                Margin = new Thickness(0, 0, 3 * view.WideSpaceWidth * scale, 0), VerticalAlignment = VerticalAlignment.Center, Opacity = 0.22
+            };
+            bar.SetResourceReference(Border.BackgroundProperty, "InlayHintBrush");
+            row.Children.Add(bar);
+        }
+        if (vm.ShowCodeLens) Bar("0 references".Length);
+        if (vm.ShowInlineBlame && (vm.AwaitsBlame || vm.Blame.Count > 0)) Bar("Ada Lovelace, 3 days ago".Length);
+        return row;
     }
 
     /// <summary>What a test did when it last ran, in the colour of its outcome. Nothing for one that did not run.</summary>
@@ -301,7 +377,8 @@ internal sealed class EditorAnnotations
     /// <summary>Thin bars beside the line numbers: added (green), changed (accent) and deleted (red marker) since the last commit.</summary>
     private sealed class GitChangeMargin(EditorSurface owner, EditorAnnotations annotations) : AbstractMargin
     {
-        protected override Size MeasureOverride(Size availableSize) => new(owner.ViewModel?.GitBase is null ? 0 : 6, 0);
+        // As wide outside a repository: Git answers after the file is drawn, and a margin that appeared then would move the code aside.
+        protected override Size MeasureOverride(Size availableSize) => new(6, 0);
         protected override void OnRender(DrawingContext context)
         {
             if (TextView is not { VisualLinesValid: true } view || owner.ViewModel is not { } vm || vm.LineChanges.Count == 0) return;
@@ -370,7 +447,7 @@ internal sealed class EditorAnnotations
             if (newTextView != null) newTextView.VisualLinesChanged += Refresh;
         }
         private void Refresh(object? sender, EventArgs e) => InvalidateVisual();
-        public void Update() { InvalidateMeasure(); InvalidateVisual(); }
+        public void Update() => InvalidateVisual();
     }
 
     /// <summary>
@@ -381,16 +458,24 @@ internal sealed class EditorAnnotations
     private sealed class LensRowGenerator(EditorSurface owner, EditorAnnotations annotations) : VisualLineElementGenerator
     {
         private int _emittedAt = -1;
-        public override void StartGeneration(ITextRunConstructionContext context) { base.StartGeneration(context); _emittedAt = -1; }
+        public override void StartGeneration(ITextRunConstructionContext context)
+        {
+            base.StartGeneration(context);
+            _emittedAt = -1;
+            // Here and not at each change, because replacing a word throughout a file is one change per place and is drawn once.
+            if (annotations._startOverwritten) annotations.FindReserved();
+        }
 
         private List<TrackedLens> LensesOn(DocumentLine line) =>
             annotations._lenses.Where(lens => lens.Start >= line.Offset && lens.Start <= line.EndOffset).ToList();
 
+        private bool IsReserved(DocumentLine line) => annotations._reserved.Exists(start => start >= line.Offset && start <= line.EndOffset);
+
         public override int GetFirstInterestedOffset(int startOffset)
         {
-            if (!annotations.ShowsLensRows || annotations._lenses.Count == 0) return -1;
+            if (!annotations.ShowsLensRows || annotations._lenses.Count == 0 && annotations._reserved.Count == 0) return -1;
             var line = CurrentContext.VisualLine.FirstDocumentLine;
-            if (LensesOn(line).Count == 0) return -1;
+            if (LensesOn(line).Count == 0 && !IsReserved(line)) return -1;
             var anchor = TextUtilities.GetLeadingWhitespace(CurrentContext.Document, line).EndOffset;
             return anchor >= startOffset && anchor != _emittedAt ? anchor : -1;
         }
@@ -398,8 +483,10 @@ internal sealed class EditorAnnotations
         public override VisualLineElement? ConstructElement(int offset)
         {
             var line = CurrentContext.VisualLine.FirstDocumentLine;
+            if (offset == _emittedAt) return null;
             var lenses = LensesOn(line);
-            if (offset == _emittedAt || lenses.Count == 0 || annotations.CreateLensRow(lenses) is not { } row) return null;
+            var row = lenses.Count > 0 ? annotations.CreateLensRow(lenses) : IsReserved(line) ? annotations.CreateReservedRow() : null;
+            if (row is null) return null;
             _emittedAt = offset;
             var view = owner.TextArea.TextView;
             var rowHeight = Math.Ceiling(view.DefaultLineHeight * 0.95);

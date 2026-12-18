@@ -301,7 +301,10 @@
      </Border>
 
      <TextBlock Text="INTO" Style="{StaticResource Heading}"/>
-     <ComboBox ItemsSource="{Binding TargetBranches}" IsEditable="True" Text="{Binding TargetBranch, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Target branch" MaxWidth="360" HorizontalAlignment="Left" MinWidth="240"/>
+     <!-- The remote's branches; a typed name the remote does not have is named below and Create waits for a real one. -->
+     <ComboBox ItemsSource="{Binding TargetChoices.Items}" IsEditable="True" Text="{Binding TargetChoices.Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Target branch" MaxWidth="360" HorizontalAlignment="Left" MinWidth="240"
+               MaxDropDownHeight="320" ToolTip="The branch the changes merge into: choose one of the remote's branches"/>
+     <TextBlock Text="{Binding TargetBranchProblem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" FontSize="11.5" Margin="0,4,0,0" Visibility="{Binding TargetBranchProblem, Converter={StaticResource Presence}}"/>
      <TextBlock Text="TITLE" Style="{StaticResource Heading}"/>
      <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Title"/>
      <TextBlock Text="DESCRIPTION" Style="{StaticResource Heading}"/>
@@ -309,6 +312,7 @@
               VerticalContentAlignment="Top" c:Ui.Placeholder="What changes, and why. Filled in from the branch's commits." AutomationProperties.Name="Description"/>
      <TextBlock Style="{StaticResource Heading}"><Run Text="{Binding WorkItemsLabel, Mode=OneWay}"/><Run Text=" (numbers, from the branch name and commits)"/></TextBlock>
      <TextBox Text="{Binding WorkItems, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="12, 34" AutomationProperties.Name="Linked work items" MaxWidth="360" HorizontalAlignment="Left" MinWidth="240"/>
+     <TextBlock Text="{Binding WorkItemsProblem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" FontSize="11.5" Margin="0,4,0,0" Visibility="{Binding WorkItemsProblem, Converter={StaticResource Presence}}"/>
      <CheckBox Content="Create as a draft" IsChecked="{Binding IsDraft}" Margin="0,14,0,0"/>
      <CheckBox Content="Set auto-complete (complete once every required policy passes)" IsChecked="{Binding AutoComplete}" Margin="0,6,0,0" Visibility="{Binding HasAutoComplete, Converter={StaticResource BooleanToVisibility}}"/>
      <StackPanel Orientation="Horizontal" Margin="0,18,0,0">

@@ -1,12 +1,14 @@
 namespace WpfStudio.Workspace.Xaml;
 
 /// <summary>
-/// An element as the XAML navigation bar shows it: its tag name as written, and its <c>x:Name</c>, <c>Name</c> or <c>x:Key</c> when it has
-/// one. <paramref name="Start"/> is its <c>&lt;</c> and <paramref name="StartTagEnd"/> the end of its start tag.
+/// An element as the XAML navigation bar shows it: its tag name as written, then what tells it from its siblings. <paramref name="Label"/>
+/// is <c>#Name</c> for an element with an <c>x:Name</c> or <c>Name</c>, otherwise <c>[Header=Build]</c> for the first of its
+/// <c>Header</c>, <c>Content</c>, <c>Text</c> and <c>x:Key</c>, or null. <paramref name="Start"/> is its <c>&lt;</c> and
+/// <paramref name="StartTagEnd"/> the end of its start tag.
 /// </summary>
 public sealed record XamlPathElement(string Name, string? Label, int Start, int StartTagEnd)
 {
-    public string Display => Label is null ? Name : $"{Name} \"{Label}\"";
+    public string Display => Label is null ? Name : Name + Label;
 }
 
 /// <summary>
@@ -31,7 +33,7 @@ public sealed record XamlElementPath(IReadOnlyList<XamlPathSegment> Segments, bo
 /// </summary>
 public sealed class XamlElementPathTracker
 {
-    private const int MaximumChildren = 500;
+    private const int MaximumChildren = 500, LongestLabel = 32;
     private string? _text;
     private IReadOnlyList<XamlSyntax.Element> _elements = [];
     private bool _wellFormed;
@@ -84,9 +86,20 @@ public sealed class XamlElementPathTracker
         return offset;
     }
 
-    private static XamlPathElement Describe(XamlSyntax.Element element, Func<int, int> map)
+    private static XamlPathElement Describe(XamlSyntax.Element element, Func<int, int> map) => new(element.Name, Label(element), map(element.Start), map(element.StartTagEnd));
+
+    /// <summary>A name says the most; otherwise the attribute a reader would look for: a tab's header, a button's content, a resource's key.</summary>
+    private static string? Label(XamlSyntax.Element element)
     {
-        var label = element.Attribute(XamlSyntax.Language, "Name") ?? element.Attribute("Name") ?? element.Attribute(XamlSyntax.Language, "Key");
-        return new(element.Name, label is { Value.Text.Length: > 0 } ? label.Value.Text : null, map(element.Start), map(element.StartTagEnd));
+        if ((element.Attribute(XamlSyntax.Language, "Name") ?? element.Attribute("Name")) is { Value.Text.Length: > 0 } name) return "#" + Shorten(name.Value.Text);
+        foreach (var attribute in (ReadOnlySpan<XamlSyntax.Attribute?>)[element.Attribute("Header"), element.Attribute("Content"), element.Attribute("Text"), element.Attribute(XamlSyntax.Language, "Key")])
+            if (attribute is { Value.Text.Length: > 0 }) return $"[{attribute.Name}={Shorten(attribute.Value.Text)}]";
+        return null;
+    }
+
+    private static string Shorten(string value)
+    {
+        value = value.ReplaceLineEndings(" ").Trim();
+        return value.Length <= LongestLabel ? value : value[..(LongestLabel - 1)].TrimEnd() + "…";
     }
 }

@@ -198,6 +198,7 @@ internal sealed partial class PreviewDocument
             var document = XDocument.Load(reader, LoadOptions.SetLineInfo | LoadOptions.SetBaseUri);
             var root = document.Root ?? throw new InvalidOperationException("The file has no root element.");
             if (assembly is not null) QualifyProjectNamespaces(root, assembly);
+            if (PreviewData.DesignDataObjectReader.IsConstructorFree(root)) return ConstructorFreeDesignData(source, root, assembly, path);
             using var markupReader = document.CreateReader();
             object value = System.Windows.Markup.XamlReader.Load(markupReader);
             string name = value.GetType().FullName ?? value.GetType().Name;
@@ -210,6 +211,21 @@ internal sealed partial class PreviewDocument
             DesignDiagnostic(source, $"Design data '{location}' could not be loaded, so none is shown: {exception.GetBaseException().Message}");
             return null;
         }
+    }
+
+    /// <summary>
+    /// A design data file marked d:IsDesignTimeCreatable="False", as data captured from a running application is when its
+    /// types cannot be built from XAML: its objects are allocated without constructors and their fields set.
+    /// </summary>
+    private (object? Value, string Kind, string? TypeName, string Summary)? ConstructorFreeDesignData(XObject source, XElement root, Assembly? assembly, string path)
+    {
+        var problems = new List<string>();
+        object? value = PreviewData.DesignDataObjectReader.Read(root, name => ResolveType(name, assembly), problems);
+        if (value is null) throw new InvalidOperationException(problems.FirstOrDefault() ?? "The file describes no object.");
+        string name = value.GetType().FullName ?? value.GetType().Name;
+        if (problems.Count > 0)
+            DesignDiagnostic(source, $"Design data '{Path.GetFileName(path)}' was read with {problems.Count} value(s) left out: " + string.Join(" ", problems.Take(5)), "Information");
+        return (value, PreviewDesignDataKinds.File, name, $"Design data: {name} read from {Path.GetFileName(path)} without running its constructors.");
     }
 
     /// <summary>The file a Source names: from the project root when it starts with a slash (or is a component path), otherwise beside the view.</summary>
