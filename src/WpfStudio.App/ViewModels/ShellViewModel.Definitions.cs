@@ -20,6 +20,7 @@ public sealed partial class ShellViewModel
         if (document.IsXaml) { await GoToXamlDefinitionAsync(document); return; }
         if (!document.IsCSharp) { Status = "Go to definition works in C# and XAML files"; return; }
         if (!_workspace.IsConnected) { await GoToNamedTypeAsync(document, "Definitions are unavailable while the language worker is disconnected."); return; }
+        if (IsDecompiledSource(document)) { await GoToDecompiledAsync(document, document.State.CaretOffset, null); return; }
         var state = document.State;
         int caret = state.CaretOffset;
         DefinitionResult result;
@@ -34,7 +35,7 @@ public sealed partial class ShellViewModel
         if (!ReferenceEquals(document, ActiveDocument) || state.CaretOffset != caret) return;
         if (result.Locations.Count > 0) await ShowDefinitionsAsync(result.Locations, result.Status);
         // A name the worker resolved into an assembly has no source to find. One it could not resolve may be in a project that did not load.
-        else if (result.Resolved) Status = result.Status ?? "No source definition found";
+        else if (result.Resolved) await GoToDecompiledAsync(document, caret, result.Status);
         else await GoToNamedTypeAsync(document, result.Status ?? "No source definition found");
     });
 

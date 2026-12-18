@@ -9,7 +9,8 @@ public sealed record DebugFrame(int Id, string Name, string? Path, int Line)
     public string Location => string.IsNullOrEmpty(Path) || Line <= 0 ? "" : $"{System.IO.Path.GetFileName(Path)}:{Line}";
 }
 public sealed record DapScope(string Name, int VariablesReference);
-public sealed record DapVariable(string Name, string Value, string Type, int VariablesReference);
+/// <param name="EvaluateName">An expression that reads the value again in its frame, such as <c>order.Lines[2]</c>; empty when the adapter sent none.</param>
+public sealed record DapVariable(string Name, string Value, string Type, int VariablesReference, string EvaluateName = "");
 public sealed record DapEvaluation(string Result, string Type, int VariablesReference);
 public sealed record DapExceptionInfo(string ExceptionId, string Description, string? Details);
 /// <param name="SourcePath">Null when the adapter sent no source at all, and empty when it sent one without a path.</param>
@@ -33,7 +34,7 @@ public static class DapMessages
     public static IReadOnlyList<DebugThread> Threads(JsonElement body) => Objects(body, "threads", item => new DebugThread(Int(item, "id"), Text(item, "name")));
     public static IReadOnlyList<DebugFrame> StackFrames(JsonElement body) => Objects(body, "stackFrames", item => new DebugFrame(Int(item, "id"), Text(item, "name"), SourcePath(item), Int(item, "line")));
     public static IReadOnlyList<DapScope> Scopes(JsonElement body) => Objects(body, "scopes", item => new DapScope(Text(item, "name"), Int(item, "variablesReference")));
-    public static IReadOnlyList<DapVariable> Variables(JsonElement body) => Objects(body, "variables", item => new DapVariable(Text(item, "name"), Text(item, "value"), Text(item, "type"), Int(item, "variablesReference")));
+    public static IReadOnlyList<DapVariable> Variables(JsonElement body) => Objects(body, "variables", item => new DapVariable(Text(item, "name"), Text(item, "value"), Text(item, "type"), Int(item, "variablesReference"), Text(item, "evaluateName")));
     public static DapEvaluation Evaluation(JsonElement body) => new(Text(body, "result"), Text(body, "type"), Int(body, "variablesReference"));
     public static DapExceptionInfo ExceptionInfo(JsonElement body) => new(Text(body, "exceptionId"), Text(body, "description"), Member(body, "details") is { } details ? details.ToString() : null);
 

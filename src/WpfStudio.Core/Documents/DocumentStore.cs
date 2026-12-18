@@ -123,6 +123,23 @@ public sealed class DocumentStore
         document.Content = content;
         document.MarkSaved(Hash(bytes));
     }
+    /// <summary>
+    /// Reads the file again in <paramref name="encoding"/>, which the user chose, replacing the editor text as a reload does.
+    /// The bytes on disk are not changed. Returns false when some bytes are not valid in that encoding.
+    /// </summary>
+    public async Task<bool> ReopenAsync(DocumentState document, Encoding encoding, CancellationToken cancellationToken = default)
+    {
+        var version = document.Version;
+        var bytes = await ReadSharedAsync(document.Path, cancellationToken);
+        var reopened = TextEncodings.Read(bytes, encoding);
+        if (document.Version != version) throw new InvalidOperationException("The document was edited while it was read again. Try again.");
+        Reloading?.Invoke(document, reopened.Text);
+        document.Encoding = reopened.Encoding;
+        document.EncodingChosen = true;
+        document.Content = reopened.Text;
+        document.MarkSaved(Hash(bytes));
+        return reopened.RoundTrips;
+    }
     public async Task WriteRecoveryAsync(CancellationToken cancellationToken = default)
     {
         await _recoveryGate.WaitAsync(cancellationToken).ConfigureAwait(false);

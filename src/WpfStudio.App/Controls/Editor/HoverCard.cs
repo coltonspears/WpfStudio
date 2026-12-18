@@ -16,7 +16,9 @@ namespace WpfStudio.App.Controls.Editor;
 internal sealed record HoverParts(QuickInfoResult? QuickInfo, string? DataTip, string? Xaml, IReadOnlyList<WorkspaceDiagnostic> Diagnostics,
     DebugVariableViewModel? DataTipValue = null, Func<string, Task>? AddWatch = null)
 {
-    public bool IsEmpty => QuickInfo is null && DataTipValue is null && string.IsNullOrWhiteSpace(DataTip) && string.IsNullOrWhiteSpace(Xaml) && Diagnostics.Count == 0;
+    /// <summary>The shape of XAML path markup under the pointer.</summary>
+    public WpfStudio.App.Features.XamlColours.XamlGeometryShape? Geometry { get; init; }
+    public bool IsEmpty => QuickInfo is null && DataTipValue is null && string.IsNullOrWhiteSpace(DataTip) && string.IsNullOrWhiteSpace(Xaml) && Diagnostics.Count == 0 && Geometry is null;
 }
 
 /// <summary>
@@ -43,6 +45,7 @@ internal sealed class HoverCard(TextEditor editor)
             card.Children.Add(Caption("Value while paused"));
             card.Children.Add(Code(parts.DataTip!));
         }
+        if (parts.Geometry is { } shape) { Separate(); card.Children.Add(WpfStudio.App.Features.XamlColours.XamlGeometryPreview.Build(shape)); }
         if (!string.IsNullOrWhiteSpace(parts.Xaml)) { Separate(); card.Children.Add(Prose(parts.Xaml!)); }
         if (parts.Diagnostics.Count > 0)
         {
