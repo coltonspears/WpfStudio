@@ -15,6 +15,13 @@ public sealed class RunOptions
     public int DelayMilliseconds { get; set; }
     /// <summary>Stop at the first request that fails a test or cannot be sent.</summary>
     public bool StopOnFailure { get; set; }
+    /// <summary>
+    /// A data file: each of its rows in <see cref="DataRows"/> is one pass, in place of <see cref="Iterations"/>, and its
+    /// columns are variables for that pass's requests. <see cref="ApiDataRunPass"/> gives their order among the others.
+    /// </summary>
+    public ApiDataRunFile? Data { get; set; }
+    /// <summary>The rows of <see cref="Data"/> to send, by index and in this order; null sends every row.</summary>
+    public IReadOnlyList<int>? DataRows { get; set; }
 }
 
 public enum RunOutcome { Passed, Failed, Error }
@@ -23,6 +30,8 @@ public enum RunOutcome { Passed, Failed, Error }
 public sealed class RequestRunResult
 {
     public int Iteration { get; init; } = 1;
+    /// <summary>The data file row of this pass, by index from 0 (people see row DataRowIndex + 1); null in a run without one.</summary>
+    public int? DataRowIndex { get; init; }
     public string RequestId { get; init; } = "";
     public string Name { get; init; } = "";
     /// <summary>The folders that lead to the request, joined with " / "; empty at the top of the collection.</summary>
@@ -56,6 +65,8 @@ public sealed class RunReport
     public DateTimeOffset StartedAt { get; init; }
     public long DurationMilliseconds { get; set; }
     public int Iterations { get; init; } = 1;
+    /// <summary>The data file whose rows were the passes, or null: reports write each row's values beside its results.</summary>
+    public ApiDataRunFile? Data { get; init; }
     /// <summary>Requests the run set out to send: the requests times the iterations.</summary>
     public int Planned { get; init; }
     public List<RequestRunResult> Results { get; } = [];
@@ -144,12 +155,17 @@ public sealed class CollectionRunner(ApiSender sender, TimeProvider? time = null
         environment = environment is null ? null : ApiJson.Clone(environment);
         if (folder is not null) folder = Find(collection.Folders, folder.Id) ?? throw new ArgumentException("The folder is not in the collection.", nameof(folder));
         var plan = Plan(collection, folder);
-        var iterations = Math.Clamp(options.Iterations, 1, RunOptions.MaxIterations);
+        // With a data file each chosen row is one pass. Its variables, lowest first: the collection's, the environment's
+        // (with what earlier passes captured), the row's values, then what this pass's own requests captured.
+        var data = options.Data;
+        var rows =data is null ? null : (options.DataRows ?? Enumerable.Range(0, data.Rows.Count).ToArray()).Where(row => row >= 0 && row < data.Rows.Count).Take(RunOptions.MaxIterations).ToArray();
+        var iterations = rows?.Length ?? Math.Clamp(options.Iterations, 1, RunOptions.MaxIterations);
+        var checksStatus = data is null ? null : StatusChecked(data, plan, collection, environment);
         var delay = Math.Clamp(options.DelayMilliseconds, 0, RunOptions.MaxDelayMilliseconds);
         var report = new RunReport
         {
             Collection = collection.Name, Folder = folder is null ? "" : PathTo(collection.Folders, folder, "") ?? folder.Name,
-            Environment = environment?.Name ?? "", StartedAt = _time.GetLocalNow(), Iterations = iterations, Planned = plan.Count * iterations,
+            Environment = environment?.Name ?? "", StartedAt = _time.GetLocalNow(), Iterations = iterations, Planned = plan.Count * iterations, Data = data,
         };
         var started = _time.GetTimestamp();
         var target = environment?.Variables ?? collection.Variables;
@@ -163,13 +179,14 @@ public sealed class CollectionRunner(ApiSender sender, TimeProvider? time = null
         {
             for (var iteration = 1; iteration <= iterations && !report.StoppedOnFailure; iteration++)
             {
+                var pass = rows is null ? null : new ApiDataRunPass(data!, data!.Rows[rows[iteration - 1]]);
                 foreach (var (request, path) in plan)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     if (!first && delay > 0) await Task.Delay(TimeSpan.FromMilliseconds(delay), _time, cancellationToken).ConfigureAwait(false);
                     first = false;
                     progress?.Report(new RunProgress(report.Results.Count, report.Planned, request.Name, null));
-                    var result = await RunOneAsync(request, path, iteration, collection, environment, target, captured, cancellationToken).ConfigureAwait(false);
+                    var result = await RunOneAsync(request, path, iteration, collection, environment, target, captured, pass, checksStatus?.Contains(request.Id) == true, cancellationToken).ConfigureAwait(false);
                     report.Results.Add(result);
                     progress?.Report(new RunProgress(report.Results.Count, report.Planned, null, result));
                     if (options.StopOnFailure && result.Outcome != RunOutcome.Passed) { report.StoppedOnFailure = report.Results.Count < report.Planned; break; }
@@ -185,23 +202,46 @@ public sealed class CollectionRunner(ApiSender sender, TimeProvider? time = null
         return report;
     }
 
-    private async Task<RequestRunResult> RunOneAsync(ApiRequest request, string path, int iteration, ApiCollection collection, ApiEnvironment? environment, List<KeyValue> target, HashSet<string> captured, CancellationToken cancellationToken)
+    private async Task<RequestRunResult> RunOneAsync(ApiRequest request, string path, int iteration, ApiCollection collection, ApiEnvironment? environment, List<KeyValue> target, HashSet<string> captured, ApiDataRunPass? pass, bool checkStatus, CancellationToken cancellationToken)
     {
+        // A data run sends each request with the row's values over the environment; see ApiDataRunPass for the order.
+        var sendWith = pass is null ? environment : pass.Environment(environment);
+        var row = pass?.Row.Index;
         ApiResponse response;
-        try { response = await sender.SendAsync(request, collection, environment, cancellationToken).ConfigureAwait(false); }
+        try { response = await sender.SendAsync(request, collection, sendWith, cancellationToken).ConfigureAwait(false); }
         catch (Exception exception) when (exception is ApiRequestException or IOException or InvalidOperationException or UnauthorizedAccessException)
         {
-            return new RequestRunResult { Iteration = iteration, RequestId = request.Id, Name = request.Name, Folder = path, Method = request.Method, Url = request.Url, Error = exception.Message };
+            return new RequestRunResult { Iteration = iteration, DataRowIndex = row, RequestId = request.Id, Name = request.Name, Folder = path, Method = request.Method, Url = request.Url, Error = exception.Message };
         }
-        var outcome = ResponseChecks.Evaluate(request, response, new VariableResolver(collection.Variables, environment?.Variables, _time));
+        var variables = new VariableResolver(collection.Variables, sendWith?.Variables, _time);
+        var outcome = ResponseChecks.Evaluate(request, response, variables);
+        var tests = outcome.Tests;
+        if (checkStatus && pass?.CheckStatus(response, variables) is { } status) tests = [.. tests, status];
         var captures = ResponseChecks.Apply(outcome.Captures, target, out _);
-        foreach (var capture in captures.Where(capture => capture.Captured)) captured.Add(capture.Capture.Variable.Trim());
+        foreach (var capture in captures.Where(capture => capture.Captured))
+        {
+            captured.Add(capture.Capture.Variable.Trim());
+            pass?.Captured(capture.Capture.Variable.Trim());
+        }
         return new RequestRunResult
         {
-            Iteration = iteration, RequestId = request.Id, Name = request.Name, Folder = path, Method = request.Method, Url = request.Url,
+            Iteration = iteration, DataRowIndex = row, RequestId = request.Id, Name = request.Name, Folder = path, Method = request.Method, Url = request.Url,
             StatusCode = response.StatusCode, ReasonPhrase = response.ReasonPhrase, ElapsedMilliseconds = response.ElapsedMilliseconds, BodyBytes = response.Body.LongLength,
-            Tests = outcome.Tests, Captures = captures, Warnings = response.Warnings,
+            Tests = tests, Captures = captures, Warnings = response.Warnings,
         };
+    }
+
+    /// <summary>
+    /// The requests the expectedStatus column checks: those that use one of the row's other values, since those are the
+    /// requests the row is about, or every request when none does. Null when the file has no such column.
+    /// </summary>
+    private static HashSet<string>? StatusChecked(ApiDataRunFile data, IReadOnlyList<(ApiRequest Request, string Folder)> plan, ApiCollection collection, ApiEnvironment? environment)
+    {
+        var expected = data.ExpectedStatusIndex;
+        if (expected < 0) return null;
+        var columns = data.Columns.Where((_, index) => index != expected).ToHashSet(StringComparer.Ordinal);
+        var users = plan.Where(entry => ApiDataRunUsage.NamesUsedBy(entry.Request, collection, environment).Any(columns.Contains)).Select(entry => entry.Request.Id).ToHashSet(StringComparer.Ordinal);
+        return users.Count > 0 ? users : plan.Select(entry => entry.Request.Id).ToHashSet(StringComparer.Ordinal);
     }
 
     private static ApiFolder? Find(List<ApiFolder> folders, string id)
