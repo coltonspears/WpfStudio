@@ -188,6 +188,33 @@ public sealed class WindowLayoutShellTests
     });
 
     [Fact]
+    public Task SaveAsOffersTheLayoutsItCanReplaceAndAPickedOneAsksFirst() => ShellTestContext.OnUiThreadAsync(async context =>
+    {
+        var layouts = context.Shell.WindowLayouts;
+        layouts.Attach(new FakeWindow());
+        await layouts.SaveAsCommand.ExecuteAsync(null);
+        var dialog = layouts.Dialog;
+        // Default is the window's own arrangement and cannot be replaced, so it is not offered; the suggestion is a free name.
+        Assert.Equal(["Debugging", "Focus"], dialog.NameChoices.Items);
+        Assert.Equal("My layout", dialog.NameChoices.Text);
+        dialog.NameChoices.Text = "Wide";
+        Assert.Equal("Wide", dialog.Name);
+        await dialog.SaveCommand.ExecuteAsync(null);
+        Assert.False(dialog.IsOpen);
+
+        await layouts.SaveAsCommand.ExecuteAsync(null);
+        Assert.Equal(["Debugging", "Focus", "Wide"], dialog.NameChoices.Items);
+        Assert.Equal("My layout", dialog.NameChoices.Text);
+        dialog.NameChoices.Text = "Wide";
+        await dialog.SaveCommand.ExecuteAsync(null);
+        Assert.True(dialog.IsOpen);
+        Assert.Equal("Wide", dialog.ReplaceName);
+        await dialog.SaveCommand.ExecuteAsync(null);
+        Assert.False(dialog.IsOpen);
+        Assert.Equal(["Default", "Debugging", "Focus", "Wide"], layouts.Catalog.Names);
+    });
+
+    [Fact]
     public Task RenamingInTheDialogKeepsTheRuleAndRefusesANameInUse() => ShellTestContext.OnUiThreadAsync(async context =>
     {
         var layouts = context.Shell.WindowLayouts;

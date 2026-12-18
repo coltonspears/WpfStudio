@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WpfStudio.Core.Inputs;
 using WpfStudio.Core.Layout;
 
 namespace WpfStudio.App.Features.WindowLayouts;
@@ -23,7 +24,9 @@ public sealed partial class WindowLayoutDialogViewModel(WindowLayoutsViewModel o
 
     // ------------------------------------------------------------------ Save as
     [ObservableProperty] public partial string Name { get; set; } = "";
-    partial void OnNameChanged(string value) { ReplaceName = null; Error = ""; }
+    partial void OnNameChanged(string value) { ReplaceName = null; Error = ""; NameChoices.NotifyTextChanged(); }
+    /// <summary>The layouts the arrangement can replace (every one but Default); any new name can still be typed.</summary>
+    public EditableChoices NameChoices => field ??= new(() => Name, value => Name = value);
     /// <summary>The layout that saving will replace once the person confirms; null while nothing is to be replaced.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(SaveLabel))] public partial string? ReplaceName { get; private set; }
     public string SaveLabel => ReplaceName is null ? "Save" : "Replace";
@@ -33,6 +36,7 @@ public sealed partial class WindowLayoutDialogViewModel(WindowLayoutsViewModel o
     {
         _arrangement = arrangement;
         IsManaging = false; IsSavingAs = true;
+        NameChoices.Replace([.. owner.Catalog.Names.Where(name => !WindowLayoutNames.Same(name, WindowLayoutNames.Default))]);
         Name = suggestion; ReplaceName = null; Error = "";
         IsOpen = true; FocusName = true;
     }

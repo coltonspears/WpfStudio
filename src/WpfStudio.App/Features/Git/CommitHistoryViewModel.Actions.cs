@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.Contracts;
+using WpfStudio.Core.ChoiceInputs;
 using WpfStudio.Core.Git;
 
 namespace WpfStudio.App.Features.Git;
@@ -34,7 +35,34 @@ public sealed partial class CommitHistoryViewModel
         ? $"{_searchResults.Count}{(_searchResults.Count >= SearchLimit ? "+" : "")} commit{(_searchResults.Count == 1 ? "" : "s")} {_searchDescription}"
         : SearchKind != GitHistorySearchKind.Loaded ? "Press Enter to search all history" : null;
 
-    partial void OnSearchKindChanged(GitHistorySearchKind value) => ResetSearch();
+    /// <summary>The authors of the loaded commits, most commits first, which an author search offers instead of typing a name.</summary>
+    public IReadOnlyList<string> Authors { get; private set; } = [];
+    public bool IsAuthorSearch => SearchKind == GitHistorySearchKind.Author;
+    /// <summary>The author picked from <see cref="Authors"/>: it fills the search box and searches all history for that author.</summary>
+    [ObservableProperty] public partial string? ChosenAuthor { get; set; }
+
+    partial void OnSearchKindChanged(GitHistorySearchKind value)
+    {
+        ChosenAuthor = null;
+        OnPropertyChanged(nameof(IsAuthorSearch));
+        ResetSearch();
+    }
+
+    partial void OnChosenAuthorChanged(string? value)
+    {
+        if (value is null) return;
+        HistoryFilter = value;
+        if (SearchHistoryCommand.CanExecute(null)) SearchHistoryCommand.ExecuteAsync(null).Forget();
+    }
+
+    /// <summary>Reads the authors again after the loaded commits change; the list is kept when they are the same.</summary>
+    private void ReadAuthors()
+    {
+        var authors = ChoiceInputGit.Authors(History.Select(commit => commit.Author));
+        if (authors.SequenceEqual(Authors, StringComparer.Ordinal)) return;
+        Authors = authors;
+        OnPropertyChanged(nameof(Authors));
+    }
 
     private void ResetSearch()
     {

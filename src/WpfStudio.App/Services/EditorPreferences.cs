@@ -2,6 +2,7 @@ using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.Core;
+using WpfStudio.Core.ChoiceInputs;
 
 namespace WpfStudio.App.Services;
 
@@ -10,14 +11,32 @@ namespace WpfStudio.App.Services;
 /// instance, from the container, is shared by the settings page and all editors; <see cref="Load"/> and
 /// <see cref="ToSettings"/> map it to the saved settings file.
 /// </summary>
-public sealed partial class EditorPreferences(FontCatalog fonts) : ObservableObject
+public sealed partial class EditorPreferences : ObservableObject
 {
     public const double MinimumFontSize = 8, MaximumFontSize = 32;
 
+    public EditorPreferences(FontCatalog fonts)
+    {
+        Fonts = fonts;
+        // The installed families fill in from a background thread the first time the settings page reads them.
+        fonts.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName != nameof(FontCatalog.Families)) return;
+            OnPropertyChanged(nameof(FontFamilyChoices)); OnPropertyChanged(nameof(FontFamilyNote));
+        };
+    }
+
     /// <summary>The families the settings page offers.</summary>
-    public FontCatalog Fonts { get; } = fonts;
+    public FontCatalog Fonts { get; }
+
+    /// <summary>The family the settings file held when it was read, which the list keeps even if it is no longer installed.</summary>
+    private string _savedFontFamily = EditorSettings.DefaultFontFamily;
 
     [ObservableProperty] public partial string FontFamily { get; set; } = EditorSettings.DefaultFontFamily;
+    /// <summary>The installed families, fixed-width first, with the saved family (or list of families) first when it is not one of them.</summary>
+    public IReadOnlyList<string> FontFamilyChoices => ChoiceInputFonts.WithCurrent(Fonts.Families, _savedFontFamily);
+    /// <summary>What the editor draws with when the family chosen first is not installed; empty when it is, or before the list is read.</summary>
+    public string FontFamilyNote => ChoiceInputFonts.MissingNote(FontFamily, Fonts.Names, "Consolas") ?? "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(QuotedFontSize))] public partial double FontSize { get; set; } = 13;
     /// <summary>Editor text quoted in a popup, a step smaller than the editor itself.</summary>
     public double QuotedFontSize => Math.Max(MinimumFontSize, FontSize - 1);
@@ -62,7 +81,7 @@ public sealed partial class EditorPreferences(FontCatalog fonts) : ObservableObj
     partial void OnTabSizeChanged(int value) { if (value is < 1 or > 16) TabSize = Math.Clamp(value, 1, 16); }
     partial void OnColumnRulerPositionChanged(int value) { if (value is < 1 or > 400) ColumnRulerPosition = Math.Clamp(value, 1, 400); }
     partial void OnAutoSaveDelaySecondsChanged(int value) { if (value is < 1 or > 600) AutoSaveDelaySeconds = Math.Clamp(value, 1, 600); }
-    partial void OnFontFamilyChanged(string value) { if (string.IsNullOrWhiteSpace(value)) FontFamily = EditorSettings.DefaultFontFamily; OnPropertyChanged(nameof(EditorFont)); }
+    partial void OnFontFamilyChanged(string value) { if (string.IsNullOrWhiteSpace(value)) FontFamily = EditorSettings.DefaultFontFamily; OnPropertyChanged(nameof(EditorFont)); OnPropertyChanged(nameof(FontFamilyNote)); }
 
     /// <summary>The configured font; a family that is not installed falls back to the next one in the list, then to Consolas.</summary>
     public FontFamily EditorFont => new(FontFamily + ", Consolas");
@@ -90,6 +109,8 @@ public sealed partial class EditorPreferences(FontCatalog fonts) : ObservableObj
         AutoRefreshProject = settings.AutoRefreshProject;
         // A settings file can hold any number.
         MarkdownLayout = Enum.IsDefined(settings.MarkdownLayout) ? settings.MarkdownLayout : DocumentLayout.Split; TableLayout = Enum.IsDefined(settings.TableLayout) ? settings.TableLayout : DocumentLayout.Preview;
+        _savedFontFamily = FontFamily;
+        OnPropertyChanged(nameof(FontFamilyChoices));
     }
 
     public EditorSettings ToSettings() => new()

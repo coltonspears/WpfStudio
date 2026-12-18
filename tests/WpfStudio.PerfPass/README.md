@@ -19,7 +19,8 @@ and a 1,100-line view. Generate it outside the repository.
 `engine` runs a `WorkspaceEngine` in this process, as the worker does, so that allocations can be counted. Blocks: `csharp` (typing
 with completion and signature help, diagnostics, Quick Info, colours, CodeLens and outline of the large file), `symbols` (Go to symbol
 per keystroke), `refs` (verifying closed files against the disk, Find references, and rename previews of a common
-property, a private field and a local variable), `find` (Find in workspace over every file) and `xaml` (checking
+property, a private field and a local variable), `find` (Find in workspace over every file), `typing` (a line typed into a method of the large file, one update per
+character) and `xaml` (checking
 every project's XAML, again after one file changed, completion, hover, definitions and diagnostics). With none named, all run.
 `PERFPASS_PAUSE_SECONDS` makes it wait after the load, for `dotnet-trace collect -p` to attach: a profiler started with the process
 also holds up the SDK commands the load starts.

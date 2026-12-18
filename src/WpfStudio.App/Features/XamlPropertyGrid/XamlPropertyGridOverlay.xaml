@@ -66,10 +66,14 @@
       </DockPanel>
     </DataTemplate>
     <DataTemplate x:Key="XamlPropertyGridFont">
-      <ComboBox Width="260" HorizontalAlignment="Left" IsEditable="True" ItemsSource="{Binding Fonts.Families}" SelectedItem="{Binding SelectedFont}"
-                Text="{Binding EditText, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="{Binding Name}" ToolTip="An installed font family, or type one">
-        <ComboBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ComboBox.ItemsPanel>
-      </ComboBox>
+      <!-- The installed families, with the one the attribute names first when it is not installed, so it stays chosen. -->
+      <StackPanel>
+        <ComboBox Width="260" HorizontalAlignment="Left" IsEditable="True" ItemsSource="{Binding FontChoices}" SelectedItem="{Binding SelectedFont}"
+                  Text="{Binding EditText, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="{Binding Name}" ToolTip="An installed font family, or type one">
+          <ComboBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ComboBox.ItemsPanel>
+        </ComboBox>
+        <TextBlock Text="{Binding FontNote}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="2,2,0,0" Visibility="{Binding FontNote, Converter={StaticResource Presence}}" />
+      </StackPanel>
     </DataTemplate>
     <DataTemplate x:Key="XamlPropertyGridElement">
       <DockPanel LastChildFill="False">

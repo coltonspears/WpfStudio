@@ -121,7 +121,8 @@ public sealed partial class ApiClientViewModel
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         try
         {
-            await tab.Stream.ConnectAsync(request, sent, environment, linked.Token);
+            if (tab.Stream.IsHub) await tab.Stream.ConnectHubAsync(request, sent, environment, linked.Token);
+            else await tab.Stream.ConnectAsync(request, sent, environment, linked.Token);
             Status = tab.Stream.StateText;
         }
         catch (ApiRequestException exception) { tab.Stream.StateText = "Not connected: " + exception.Message; Status = "Could not connect: " + exception.Message; }

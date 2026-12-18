@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 using WpfStudio.App.Features.Agents;
 using WpfStudio.App.Services;
+using WpfStudio.Contracts;
 using WpfStudio.Core.Agents;
 using WpfStudio.Runtime.Terminal;
 
@@ -111,6 +112,57 @@ public sealed class CodingAgentsViewModelTests
         Assert.Contains("npm install -g @openai/codex", agents.Status);
         agents.CopyInstallCommandCommand.Execute(codex);
         Assert.Equal("npm install -g @openai/codex", context.Desktop.Copied.Last());
+    }
+
+    /// <summary>The file dialog of the Browse buttons: it answers with the program queued (none: cancelled) and notes the folder it was asked to open in.</summary>
+    private sealed class ProgramPicker : IFileDialogService
+    {
+        public Queue<string> Programs { get; } = new();
+        public List<string?> Starts { get; } = [];
+        public Task<string?> OpenFileAsync(string title, string filter, string? initialDirectory = null)
+        {
+            Starts.Add(initialDirectory);
+            return Task.FromResult(Programs.TryDequeue(out var path) ? path : null);
+        }
+        public Task<string?> SaveFileAsync(string title, string filter, string? suggestedFileName = null) => Task.FromResult<string?>(null);
+        public Task<string?> OpenFolderAsync(string title, string? initialDirectory = null) => Task.FromResult<string?>(null);
+    }
+
+    [Fact]
+    public async Task BrowseFillsInAnAgentsProgramAndOpensBesideTheProgramItHas()
+    {
+        var picker = new ProgramPicker();
+        await using var context = new ShellTestContext(configure: services =>
+        {
+            services.AddSingleton<IAgentProcessStarter>(new FakeAgentStarter());
+            services.AddSingleton<IFileDialogService>(picker);
+        });
+        var agents = context.Shell.CodingAgents;
+        await agents.InitializeAsync();
+        var program = await context.CreateFileAsync(Path.Combine("bin", "my-agent.exe"), "");
+
+        // A name looked up on PATH gives the dialog no folder; the picked file's full path replaces it.
+        agents.NewAgentCommand = "my-agent";
+        picker.Programs.Enqueue(program);
+        await agents.BrowseNewAgentProgramCommand.ExecuteAsync(null);
+        Assert.Null(picker.Starts[^1]);
+        Assert.Equal(program, agents.NewAgentCommand);
+        agents.NewAgentName = "Mine";
+        agents.AddAgentCommand.Execute(null);
+        var item = agents.Agents.Last();
+        Assert.Equal(program, item.Agent.Command);
+
+        // An agent with a full path opens the dialog in its folder; Cancel keeps the program, a pick replaces it.
+        await agents.BrowseAgentProgramCommand.ExecuteAsync(item);
+        Assert.Equal(Path.GetDirectoryName(program), picker.Starts[^1]);
+        Assert.Equal(program, item.Command);
+        var other = await context.CreateFileAsync(Path.Combine("tools", "other-agent.exe"), "");
+        picker.Programs.Enqueue(other);
+        await agents.BrowseAgentProgramCommand.ExecuteAsync(item);
+        Assert.Equal(other, item.Command);
+        Assert.Equal(other, item.Agent.Command);
+        // The picked file is looked for again and found.
+        await WaitAsync(() => item.IsDetected && item.IsInstalled);
     }
 
     [Fact]

@@ -501,10 +501,11 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     }
 
     /// <summary>The worker's own measurements as a table, or null when no worker is connected or it does not answer.</summary>
-    public async Task<string?> GetWorkerPerformanceReportAsync(bool reset = false, CancellationToken cancellationToken = default)
+    /// <param name="timeout">How long to wait for the answer before taking it as none: 5 seconds unless given.</param>
+    public async Task<string?> GetWorkerPerformanceReportAsync(bool reset = false, CancellationToken cancellationToken = default, TimeSpan? timeout = null)
     {
         if (_diagnostics is not { } diagnostics || !IsConnected) return null;
-        try { return await diagnostics.GetPerformanceReportAsync(reset, cancellationToken).WaitAsync(TimeSpan.FromSeconds(5), cancellationToken).ConfigureAwait(false); }
+        try { return await diagnostics.GetPerformanceReportAsync(reset, cancellationToken).WaitAsync(timeout ?? TimeSpan.FromSeconds(5), cancellationToken).ConfigureAwait(false); }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested) { return null; }
     }
 
