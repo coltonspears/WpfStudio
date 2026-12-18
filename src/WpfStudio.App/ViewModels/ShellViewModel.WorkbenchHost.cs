@@ -269,6 +269,8 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     void IDocumentSessionHost.NotifyWelcomeVisibleChanged() => OnPropertyChanged(nameof(IsWelcomeVisible));
     void IDocumentSessionHost.ActivateRecentTab() => ActivateRecentTab();
     Task IDocumentSessionHost.RefreshWpfAsync() => RefreshWpfAsync();
+    bool IDocumentSessionHost.IsInWorkspace(string path) => WorkspaceLifecycle.IsLoading
+        || Workspace?.Projects.Any(project => project.Files.Any(file => !file.IsGenerated && file.Path.Equals(path, StringComparison.OrdinalIgnoreCase))) == true;
     Task<string> IDocumentSessionHost.PrepareSaveAsync(EditorViewModel document) => PrepareSaveAsync(document);
 
     // ------------------------------------------------------------------ IBuildAndLaunchHost

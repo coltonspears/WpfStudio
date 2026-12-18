@@ -16,6 +16,12 @@ public static class ReleaseNoteCatalog
             "Source, Split and Preview above the file switch between the two, as does Ctrl+Shift+V. Your choice is kept for each of the two kinds.",
             "Solution files have colours and folding, and project files and the other MSBuild files are treated as the XML they are: colours, folding and Ctrl+/. Right-click the solution in Solution Explorer to edit its file.",
         ]),
+        new("Unreleased", "Code stays where it is when a file opens",
+        [
+            "The rows above C# types and members, with their reference counts and Git history, have their room from the first moment. Bars stand there until the text arrives, and the code no longer moves down.",
+            "Typing over a member's name or modifiers leaves its row in place. It used to go until the references were counted again, which moved the code up and back down.",
+            "A member whose references could not be counted in time keeps its row and shows a dash.",
+        ]),
         new("Unreleased", "Generate constructors, equality and overrides, and move members",
         [
             "Ctrl+. on a type or a member's declaration now offers Generate constructor, Generate Equals and GetHashCode, Generate overrides, Extract interface and Pull members up. So do the Code menu and the command palette.",
@@ -232,12 +238,26 @@ public static class ReleaseNoteCatalog
             "If a file cannot be replaced, the update is undone and the previous version starts again. A build from source, or a folder you cannot write to, is pointed at the release page instead.",
             "WpfStudio now has a version number, shown in Help > About: it rises with each merged pull request, and each release is published on GitHub with both packages.",
         ]),
+        new("Unreleased", "See debugger values whole",
+        [
+            "While paused, strings and collections in Locals, Watches and the Immediate tab have a View button.",
+            "A string opens unescaped and complete, as text, indented JSON or XML, or as the debugger printed it, with find, word wrap, Copy, Copy as C# literal and Save as.",
+            "A collection opens as a table read 100 items at a time, with its items' members as columns, a filter, sorting, Copy and Export CSV. Double-click a text cell to see all of it.",
+            "The viewer only reads what the debugger lists, never runs the program's code, and closes when the program continues.",
+        ]),
         new("Unreleased", "Run to cursor, restart, and changing values while paused",
         [
             "Ctrl+F10 or Run to cursor in the editor's menu runs to the caret line, starting debugging first when nothing is being debugged. Ctrl+Shift+F5 stops the launched program and starts it again.",
             "While paused, double-click a local or a watch, or press F2, to give it a new value. The Debugger pane's new Immediate tab evaluates expressions and assignments against the selected frame.",
             "The Exceptions tab chooses which thrown exceptions stop the program, by type, and saves the choice with the workspace; when one stops it, the tab shows its message, stack and inner exceptions.",
             "Debug > Break at function stops at a method by name, Delete all breakpoints (Ctrl+Shift+F9) asks first, the call stack shows each frame's file and line, and DataTips expand like watches with Add to watch and Copy value.",
+        ]),
+        new("Unreleased", "Regular expression workbench",
+        [
+            "Tools > Regular expression workbench tries a pattern on sample text with the .NET engine as you type: whether it is valid and where it is not, the matches painted in the sample, and each match's groups and captures.",
+            "Options are check boxes with a note each, disabled with the reason when they cannot apply. Replace, Split and Explain tabs show the replacement, the pieces, and the pattern in plain words.",
+            "The C# code tab writes a [GeneratedRegex] method, a Regex field or a Regex.IsMatch call, and inserts it at the caret as one undo step. The palette opens the C# string literal at the caret in the workbench, with its options.",
+            "Every evaluation has a match timeout and stops when you type again, so a runaway pattern cannot freeze the window. The last pattern and up to 20 saved expressions are kept per workspace.",
         ]),
         new("Unreleased", "DevOps workbench for Azure DevOps and GitHub",
         [
@@ -287,6 +307,13 @@ public static class ReleaseNoteCatalog
             "Target frameworks are picked from the SDKs and reference assemblies on this machine, the C# language versions from the newest SDK, and the startup object from the Main methods in the project.",
             "The Debug page edits the profiles in Properties/launchSettings.json: add, copy, rename, delete or make one the default, and set its program, arguments, working directory and environment variables. The run toolbar lists the changed profiles at once.",
             "Apply shows the change to each file as a diff first. Only the lines that change are rewritten, the file keeps its encoding and line endings, and it is read back afterwards: if it does not hold what was meant, the previous content is restored and you are told.",
+        ]),
+        new("Unreleased", "Publish from the IDE",
+        [
+            "Build > Publish… publishes a project to a folder with dotnet publish. Configuration, framework, deployment, runtime and debug symbols are dropdowns, and options the SDK would refuse cannot be chosen: the reason is shown beside them.",
+            "Profiles in Properties/PublishProfiles are read and saved the way Visual Studio writes them; everything else in the file is kept. Profiles for ClickOnce, Web Deploy or containers are listed but not run.",
+            "The exact command is shown and copyable. Output and errors appear as for a build, Cancel stops it, and the result shows the folder, the file count, size, the largest files and the size of the previous publish.",
+            "Delete existing files first only deletes files an earlier publish from WpfStudio wrote there, and lists them for you to confirm before anything is deleted.",
         ]),
         new("Unreleased", "Performance report",
         [

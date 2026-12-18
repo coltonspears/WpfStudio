@@ -105,6 +105,30 @@ public sealed class SessionRestoreShellTests
     });
 
     [Fact]
+    public Task AFileOpenedWhileTheTabsComeBackStaysInFront() => ShellTestContext.OnUiThreadAsync(async test =>
+    {
+        var shell = test.Shell;
+        var workspace = await OpenWorkspaceAsync(test);
+        await OpenAsync(test, "A.cs", "B.cs", "C.cs");
+        shell.ActiveDocument = shell.Documents[1];
+        var opened = Path.GetFullPath(await test.CreateFileAsync("D.cs", Text));
+        shell.Workspace = null;
+        await shell.Session.Saving;
+        await CloseAllAsync(test);
+        var state = await shell.DocumentSessions.PrefetchDocumentAsync(opened, CancellationToken.None);
+
+        // The restore has started and waits for the disk when the file opens.
+        shell.Workspace = Snapshot(workspace);
+        shell.DocumentSessions.AddDocument(state!);
+        Assert.False(shell.Session.Restoring.IsCompleted);
+        await shell.Session.Restoring;
+
+        Assert.Equal(opened, shell.ActiveDocument!.State.Path);
+        Assert.Equal(["A.cs", "B.cs", "C.cs", "D.cs"], Names(test).Order());
+        CloseWorkspace(test);
+    });
+
+    [Fact]
     public Task AFileThatNoLongerExistsIsSkippedAndCounted() => ShellTestContext.OnUiThreadAsync(async test =>
     {
         var workspace = await OpenWorkspaceAsync(test);

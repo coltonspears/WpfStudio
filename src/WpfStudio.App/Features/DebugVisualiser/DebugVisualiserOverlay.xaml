@@ -1,0 +1,95 @@
+<UserControl x:Class="WpfStudio.App.Features.DebugVisualiser.DebugVisualiserOverlay"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:WpfStudio.App.Features.DebugVisualiser"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:editor="http://icsharpcode.net/sharpdevelop/avalonedit"
+             IsVisibleChanged="OverlayVisibleChanged">
+  <!-- One debugger value shown whole: a string as text, JSON or XML, a collection as a table. The DataContext is a DebugVisualiserViewModel. -->
+  <UserControl.Resources>
+    <!-- A message under a toolbar; collapsed while it has no text. -->
+    <Style x:Key="VisualiserNote" TargetType="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+      <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers>
+    </Style>
+
+    <DataTemplate x:Key="VisualiserText" DataType="{x:Type local:DebugVisualiserTextViewModel}">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button Content="Find" c:Ui.Icon="Search" Style="{StaticResource QuietButton}" Command="ApplicationCommands.Find" CommandTarget="{Binding TextArea, ElementName=Editor}" ToolTip="Find in the text (Ctrl+F; F3 for the next match)" />
+            <Button Content="Copy" c:Ui.Icon="Copy" Style="{StaticResource QuietButton}" Command="{Binding CopyCommand}" ToolTip="Copy the text as shown" />
+            <Button Content="Copy as C# literal" Style="{StaticResource QuietButton}" Command="{Binding CopyAsLiteralCommand}" ToolTip="Copy the text as a C# string literal, with its escapes" />
+            <Button Content="Save as…" c:Ui.Icon="Save" Style="{StaticResource QuietButton}" Command="{Binding SaveAsCommand}" ToolTip="Save the text as shown to a file" />
+          </StackPanel>
+          <ComboBox ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat}" DisplayMemberPath="Label" Width="190" VerticalAlignment="Center"
+                    AutomationProperties.Name="Show as" ToolTip="Show the text as it is, as indented JSON or XML, or as the debugger printed it" />
+          <CheckBox Content="Wrap lines" IsChecked="{Binding WordWrap}" VerticalAlignment="Center" Margin="12,0,0,0" />
+          <TextBlock Text="{Binding Summary}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding CutNote}" Style="{StaticResource VisualiserNote}" Foreground="{DynamicResource WarningBrush}" />
+        <TextBlock DockPanel.Dock="Top" Text="{Binding FormatError}" Style="{StaticResource VisualiserNote}" Foreground="{DynamicResource DangerBrush}" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Notice}" Style="{StaticResource VisualiserNote}" Margin="0,8,0,0" Foreground="{DynamicResource MutedBrush}" AutomationProperties.LiveSetting="Polite" />
+        <Border BorderBrush="{DynamicResource StrongBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="1" Background="{DynamicResource EditorBrush}">
+          <editor:TextEditor x:Name="Editor" IsReadOnly="True" FontFamily="{StaticResource CodeFont}" FontSize="12.5" Padding="6,4"
+                             Background="{DynamicResource EditorBrush}" Foreground="{DynamicResource TextBrush}" LineNumbersForeground="{DynamicResource GutterTextBrush}"
+                             HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                             WordWrap="{Binding WordWrap, Mode=OneWay}" ShowLineNumbers="{Binding ShowLineNumbers, Mode=OneWay}"
+                             local:DebugVisualiserEditor.Text="{Binding Shown, Mode=OneWay}" local:DebugVisualiserEditor.Language="{Binding Language, Mode=OneWay}"
+                             AutomationProperties.Name="Value text" />
+        </Border>
+      </DockPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="VisualiserTable" DataType="{x:Type local:DebugVisualiserTableViewModel}">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button Content="{Binding LoadMoreText}" Command="{Binding LoadMoreCommand}" Style="{StaticResource QuietButton}" Visibility="{Binding HasMore, Converter={StaticResource BooleanToVisibility}}"
+                    ToolTip="Read the next items from the program; the rest are not read until you ask" />
+            <Button Content="Copy" c:Ui.Icon="Copy" Style="{StaticResource QuietButton}" Command="{Binding CopyCommand}" ToolTip="Copy the rows shown, tab-separated with the column names" />
+            <Button Content="Export CSV…" c:Ui.Icon="Save" Style="{StaticResource QuietButton}" Command="{Binding ExportCommand}" ToolTip="Save the rows shown as a CSV file" />
+          </StackPanel>
+          <TextBox Width="240" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=200}" c:Ui.Placeholder="Filter the rows read so far" VerticalAlignment="Center"
+                   AutomationProperties.Name="Filter rows" ToolTip="Shows the rows with a cell that contains this text, ignoring case" />
+          <TextBlock Text="{Binding Summary}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Unsupported}" Style="{StaticResource VisualiserNote}" Foreground="{DynamicResource WarningBrush}" />
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Notice}" Style="{StaticResource VisualiserNote}" Margin="0,8,0,0" Foreground="{DynamicResource MutedBrush}" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock DockPanel.Dock="Bottom" Text="Click a column to sort the items read so far. Double-click a text cell to see all of it." Style="{StaticResource Caption}" Margin="0,6,0,0" />
+        <DataGrid ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="True"
+                  SelectionUnit="CellOrRowHeader" HeadersVisibility="Column" EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                  local:DebugVisualiserGrid.Columns="{Binding Columns}" AutomationProperties.Name="Items" />
+      </DockPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Grid Background="{DynamicResource OverlayBrush}">
+    <Grid.InputBindings>
+      <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
+    </Grid.InputBindings>
+    <Border Style="{StaticResource OverlayCard}" Margin="48,32" Padding="20,16" AutomationProperties.Name="Value viewer">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+          <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" ToolTip="Close (Esc)" AutomationProperties.Name="Close the value viewer" />
+          <Button DockPanel.Dock="Left" Content="Back to the table" Style="{StaticResource QuietButton}" Command="{Binding BackCommand}" Margin="0,0,8,0"
+                  Visibility="{Binding CanGoBack, Converter={StaticResource BooleanToVisibility}}" />
+          <c:Glyph DockPanel.Dock="Left" Kind="Eye" Width="18" Height="18" Margin="0,0,10,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+          <TextBlock DockPanel.Dock="Left" Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" FontFamily="{StaticResource CodeFont}" VerticalAlignment="Center" MaxWidth="560" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
+          <TextBlock Text="{Binding TypeName}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,2,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding TypeName}" />
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Error}" Style="{StaticResource VisualiserNote}" Foreground="{DynamicResource DangerBrush}" />
+        <TextBlock DockPanel.Dock="Top" Text="Reading the value from the program…" Style="{StaticResource Caption}" Margin="0,0,0,8"
+                   Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibility}}" />
+        <Grid>
+          <!-- Each body is built when first shown, and the table's grid only while it is the one shown. -->
+          <ContentControl Content="{Binding Text}" ContentTemplate="{StaticResource VisualiserText}" Focusable="False" IsTabStop="False"
+                          Visibility="{Binding IsTextShown, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}" />
+          <ContentControl Content="{Binding Table}" ContentTemplate="{StaticResource VisualiserTable}" Focusable="False" IsTabStop="False"
+                          Visibility="{Binding IsTableShown, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}" />
+        </Grid>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

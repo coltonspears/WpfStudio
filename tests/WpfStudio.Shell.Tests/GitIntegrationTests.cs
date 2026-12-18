@@ -761,7 +761,7 @@ public sealed class GitIntegrationTests
     public void ProcessDiagnosticsRedactCredentialsAndKeepRepositoryLocations(string input, string expected)
         => Assert.Equal(expected, GitDiagnosticSanitizer.Redact(input));
 
-    private sealed class Fixture : IDisposable
+    internal sealed class Fixture : IDisposable
     {
         public string Container { get; } = Path.Combine(Path.GetTempPath(), "WpfStudio-GitTests-" + Guid.NewGuid().ToString("N"));
         public string Root => Path.Combine(Container, "repository with spaces");

@@ -126,8 +126,11 @@ public sealed partial class GitViewModel
             var files = last is null ? [] : await _service.GetAmendedFilesAsync(root, last, load.Token);
             if (load.IsCancellationRequested || !IsAmending) return;
             if (last is null) { Error = "There is no commit to amend yet."; _quietAmend = true; IsAmending = false; _quietAmend = false; NotifyCommitState(); return; }
-            LastCommit = last; AmendFiles = files;
+            // The last commit is set last: it is what says the read is done, so whoever sees it set also sees the files and
+            // the message that came with it.
+            AmendFiles = files;
             if (fillMessage) CommitMessage = last.Message;
+            LastCommit = last;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
