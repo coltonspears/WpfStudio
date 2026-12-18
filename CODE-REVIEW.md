@@ -79,7 +79,7 @@ Nothing from the first review. A second pass for performance and bugs on 2026-11
 
 - **Language worker:** overlapping publishes can leave `_solution` belonging to a disposed workspace, and a publish finishing after `Dispose` leaks its workspace. The client's `_lifecycle` normally serializes publishes, and the worker exits after `Dispose`.
 - **Debugger:** a `breakpoint` event sent just before a `setBreakpoints` answer also waits for it, so it is applied after the answer even though it is older; telling them apart needs wire order from the transport. A command that races a termination still shows its request error. A renderer crash after the terminal has started still ends the session.
-- **Portable installs:** debugger state, the WebView2 profile, the workspace cache and the symbol cache still use `%LocalAppData%`.
+- **Portable installs:** debugger state, the workspace cache and the symbol cache still use `%LocalAppData%`. The terminal's WebView2 profile follows the data folder since 2026-12-17.
 
 ---
 

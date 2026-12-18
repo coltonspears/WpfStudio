@@ -63,9 +63,29 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
 
     private async Task VerifyAsync()
     {
-        var root = FindRepository();
         var data = Path.Combine(Path.GetTempPath(), "WpfStudio-ui-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(data);
+        try { await VerifyAsync(data); }
+        finally { await RemoveBrowserProfileAsync(Path.Combine(data, "WebView2")); }
+    }
+
+    /// <summary>
+    /// The terminal's browser keeps its profile in the data folder: a few megabytes a run, where everything else a run leaves there is a
+    /// few kilobytes. The browser lets go of it a moment after its last view closes; a profile it still holds after ten seconds is left to
+    /// the temporary folder's own clean-up.
+    /// </summary>
+    private static async Task RemoveBrowserProfileAsync(string profile)
+    {
+        for (var attempt = 0; attempt < 40 && Directory.Exists(profile); attempt++)
+        {
+            try { Directory.Delete(profile, recursive: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { await Task.Delay(250); }
+        }
+    }
+
+    private async Task VerifyAsync(string data)
+    {
+        var root = FindRepository();
         var services = new ServiceCollection();
         services.AddWpfStudio(new UiDispatcher(Dispatcher.CurrentDispatcher));
         services.Configure<StudioPaths>(paths => paths.DataDirectory = data);
