@@ -292,8 +292,9 @@ public sealed partial class BenchmarksViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(IsRunning))]
     private void Cancel()
     {
-        _stop?.Cancel();
+        // The status first: cancelling can end the run at once, here or on another thread, and its outcome must come after this.
         Status = "Cancelling…";
+        _stop?.Cancel();
     }
 
     /// <summary>
