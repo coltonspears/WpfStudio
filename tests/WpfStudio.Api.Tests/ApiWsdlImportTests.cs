@@ -112,7 +112,7 @@ public sealed class ApiWsdlImportTests
         var order = XDocument.Parse(body).Root!.Element(Soap11 + "Body")!.Element(Ord + "PlaceOrder")!;
 
         // A sequence in order, with a comment before each optional or repeated element and a choice's first branch.
-        Assert.Equal(["customer", "repeats", "line", "optional", "note", "one of: email (shown), phone, fax", "email", "status", "category", "shipTo", "placed", "deliverOn", "express"],
+        Assert.Equal(["customer", "repeats", "line", "optional", "note", "one of: email (shown), phone, fax", "email", "status", "category", "shipTo", "placed", "deliverOn", "express", "total"],
             order.Nodes().Select(node => node is XComment comment ? comment.Value.Trim() : ((XElement)node).Name.LocalName));
         Assert.Equal(("string", "Draft", "2024-01-01T12:00:00Z", "2024-01-01", "false"),
             (order.Element(Ord + "customer")!.Value, order.Element(Ord + "status")!.Value, order.Element(Ord + "placed")!.Value, order.Element(Ord + "deliverOn")!.Value, order.Element(Ord + "express")!.Value));
@@ -122,6 +122,9 @@ public sealed class ApiWsdlImportTests
         Assert.Equal("string", (string?)line.Element(Ord + "price")!.Attribute("currency"));
         Assert.Equal("0", (string?)order.Attribute("version"));
         Assert.Null(order.Attribute("channel"));
+        // Simple content that extends simple content keeps the base's attributes.
+        var total = order.Element(Ord + "total")!;
+        Assert.Equal(("0", "string", "0"), (total.Value, (string?)total.Attribute("currency"), (string?)total.Attribute("rate")));
         // A type that contains itself stops at its second appearance, with a comment saying so.
         var parent = order.Element(Ord + "category")!.Element(Ord + "parent")!;
         Assert.False(parent.HasElements);

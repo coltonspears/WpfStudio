@@ -27,6 +27,8 @@ public sealed class ApiWsdlImportRulesTests
     [InlineData("openapi.json", "{ \"openapi\": \"3.1.0\" }")]
     [InlineData("openapi.yaml", "openapi: 3.1.0")]
     [InlineData("https://petstore.example.com/openapi.json?format=wsdl", "{}")]
+    [InlineData("https://petstore.example.com/openapi.json", "\n<!DOCTYPE html>\n<html><body>Sign in</body></html>")]
+    [InlineData("https://petstore.example.com/openapi.json", "<HTML><body>Sign in</body></HTML>")]
     public void OtherFormatsAreNotTakenForAWsdl(string location, string text) => Assert.False(ApiWsdlImporter.IsWsdl(text, location));
 
     [Fact]
@@ -54,7 +56,7 @@ public sealed class ApiWsdlImportRulesTests
     public void MalformedXmlSaysOnWhichLine()
     {
         var error = Assert.Throws<FormatException>(() => ApiImporter.Import("<definitions xmlns=\"http://schemas.xmlsoap.org/wsdl/\">\n  <types>\n</definitions>", "broken.wsdl"));
-        Assert.StartsWith("This WSDL is not well-formed XML:", error.Message, StringComparison.Ordinal);
+        Assert.StartsWith("This is not well-formed XML, so it cannot be read as a WSDL:", error.Message, StringComparison.Ordinal);
         Assert.Contains("Line 3", error.Message, StringComparison.Ordinal);
     }
 
@@ -92,7 +94,7 @@ public sealed class ApiWsdlImportRulesTests
         var result = await ApiWsdlImporter.ImportAsync(folder.Text, folder.WsdlPath, null, CancellationToken.None, new ApiWsdlLimits { MaxImportDepth = 1 });
 
         Assert.Contains(result.Warnings, warning => warning == "1 import was skipped: common.xsd (more than 1 imports deep).");
-        Assert.Contains(result.Warnings, warning => warning.StartsWith("1 type is in no schema that was read, so its sample is empty: Address (urn:example:orders:types)", StringComparison.Ordinal));
+        Assert.Contains(result.Warnings, warning => warning == "1 type or element the samples need is in no schema that was read, so the samples leave it empty: Address (urn:example:orders:types).");
         Assert.Contains("<!-- type Address is in no schema that was read -->", Assert.Single(result.Collection!.AllRequests()).Request.Body, StringComparison.Ordinal);
     }
 

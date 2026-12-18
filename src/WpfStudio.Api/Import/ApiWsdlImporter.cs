@@ -29,7 +29,10 @@ public static class ApiWsdlImporter
     private static readonly XNamespace Envelope12 = "http://www.w3.org/2003/05/soap-envelope";
     private static readonly XmlWriterSettings Indented = new() { OmitXmlDeclaration = true, Indent = true, IndentChars = "  ", NewLineChars = "\n" };
 
-    /// <summary>A <c>.wsdl</c> file, an address ending in <c>?wsdl</c> or <c>?singleWsdl</c>, or any XML: no other format the import reads is XML.</summary>
+    /// <summary>
+    /// A <c>.wsdl</c> file, an address ending in <c>?wsdl</c> or <c>?singleWsdl</c>, or any XML but a web page: no other
+    /// format the import reads is XML, and a web page (a sign-in page, say) keeps the import's general message.
+    /// </summary>
     public static bool IsWsdl(string text, string location)
     {
         if (location.EndsWith(".wsdl", StringComparison.OrdinalIgnoreCase)) return true;
@@ -37,7 +40,8 @@ public static class ApiWsdlImporter
             && (address.Query.Equals("?wsdl", StringComparison.OrdinalIgnoreCase) || address.Query.StartsWith("?wsdl=", StringComparison.OrdinalIgnoreCase)
                 || address.Query.Equals("?singleWsdl", StringComparison.OrdinalIgnoreCase)))
             return true;
-        return text.AsSpan().TrimStart('\uFEFF').TrimStart() is ['<', ..];
+        var start = text.AsSpan().TrimStart('\uFEFF').TrimStart();
+        return start is ['<', ..] && !start.StartsWith("<!DOCTYPE html", StringComparison.OrdinalIgnoreCase) && !start.StartsWith("<html", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -168,10 +172,10 @@ public static class ApiWsdlImporter
         if (encoded.Distinct(StringComparer.Ordinal).ToList() is { Count: > 0 } encodedNames)
             warnings.Add($"{Names(encodedNames)} {(encodedNames.Count == 1 ? "uses" : "use")} rpc/encoded SOAP. Such services usually expect xsi:type attributes and encoding the samples leave out, so these requests rarely work as they are.");
         if (loader.Skipped.Count > 0)
-            warnings.Add($"{Count(loader.Skipped.Count, "import was", "imports were")} skipped: {string.Join("; ", loader.Skipped)}."
+            warnings.Add($"{Count(loader.Skipped.Count, "import was", "imports were")} skipped: {string.Join("; ", loader.Skipped.Take(5))}{(loader.Skipped.Count > 5 ? $"; and {loader.Skipped.Count - 5} more" : "")}."
                 + (loader.FromWeb && loader.Skipped.Any(skipped => skipped.Contains("where the WSDL came from", StringComparison.Ordinal)) ? " For a WCF service, import the address ending in ?singleWsdl, which holds every schema." : ""));
         if (samples.Missing.Count > 0)
-            warnings.Add($"{Count(samples.Missing.Count, "type is", "types are")} in no schema that was read, so {(samples.Missing.Count == 1 ? "its sample is" : "their samples are")} empty: {Names(samples.Missing.ToList())}.");
+            warnings.Add($"{Count(samples.Missing.Count, "type or element the samples need is", "types or elements the samples need are")} in no schema that was read, so the samples leave {(samples.Missing.Count == 1 ? "it" : "them")} empty: {Names(samples.Missing.ToList())}.");
         return new ImportResult(collection, null, null, warnings, Format);
     }
 

@@ -163,6 +163,7 @@ internal static class ApiWsdlTestDocuments
                 <xs:element name="placed" type="xs:dateTime"/>
                 <xs:element name="deliverOn" type="xs:date"/>
                 <xs:element name="express" type="xs:boolean"/>
+                <xs:element name="total" type="ord:TaxedMoney"/>
               </xs:sequence>
               <xs:attribute name="version" type="xs:int" use="required"/>
               <xs:attribute name="channel" type="xs:string"/>
@@ -179,6 +180,13 @@ internal static class ApiWsdlTestDocuments
             <xs:simpleContent>
               <xs:extension base="xs:decimal">
                 <xs:attribute name="currency" type="xs:string" use="required"/>
+              </xs:extension>
+            </xs:simpleContent>
+          </xs:complexType>
+          <xs:complexType name="TaxedMoney">
+            <xs:simpleContent>
+              <xs:extension base="ord:Money">
+                <xs:attribute name="rate" type="xs:decimal" use="required"/>
               </xs:extension>
             </xs:simpleContent>
           </xs:complexType>

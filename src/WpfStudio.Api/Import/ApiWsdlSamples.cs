@@ -84,7 +84,7 @@ internal sealed class ApiWsdlSamples(ApiWsdlSchemas schemas, ApiWsdlLimits limit
             {
                 case "sequence" or "all" or "choice" or "group": Particle(element, child, scope, depth, false); break;
                 case "attribute" or "attributeGroup": Attribute(element, child, scope, 0); break;
-                case "simpleContent": SimpleContent(element, child, scope); break;
+                case "simpleContent": SimpleContent(element, child, scope, 0); break;
                 case "complexContent": ComplexContent(element, child, scope, depth); break;
             }
         }
@@ -100,9 +100,13 @@ internal sealed class ApiWsdlSamples(ApiWsdlSchemas schemas, ApiWsdlLimits limit
         Content(element, derivation, scope, depth);
     }
 
-    private void SimpleContent(XElement element, XElement simpleContent, ApiWsdlScope scope)
+    private void SimpleContent(XElement element, XElement simpleContent, ApiWsdlScope scope, int guard)
     {
         if (Derivation(simpleContent) is not { } derivation) return;
+        // A base with simple content of its own brings its attributes too.
+        if (guard < 8 && ApiWsdlSchemas.Resolve(derivation, (string?)derivation.Attribute("base"), scope) is { } baseType
+            && schemas.ComplexTypes.TryGetValue(baseType, out var declared) && declared.Node.Element(Xsd + "simpleContent") is { } inherited)
+            SimpleContent(element, inherited, declared.Scope, guard + 1);
         element.Value = DerivedText(derivation, scope, 0);
         foreach (var child in derivation.Elements()) if (child.Name.Namespace == Xsd) Attribute(element, child, scope, 0);
     }

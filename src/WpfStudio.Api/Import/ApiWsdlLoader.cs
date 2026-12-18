@@ -191,7 +191,7 @@ internal sealed class ApiWsdlLoader
             var line = 1 + text.AsSpan(0, doctype).Count('\n');
             throw new FormatException($"This file declares a DTD (<!DOCTYPE …> on line {line}), which is never read, for safety. Remove the DOCTYPE and import it again.", exception);
         }
-        catch (XmlException exception) { throw new FormatException("This WSDL is not well-formed XML: " + exception.Message, exception); }
+        catch (XmlException exception) { throw new FormatException("This is not well-formed XML, so it cannot be read as a WSDL: " + exception.Message, exception); }
         var root = document.Root!;
         if (root.Name.NamespaceName == Wsdl20Namespace)
             throw new FormatException("This is a WSDL 2.0 description, which the API client does not read: it reads WSDL 1.1. Most services publish WSDL 1.1 too; for WCF and ASMX services it is at the address ending in ?wsdl or ?singleWsdl.");
