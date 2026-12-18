@@ -3,6 +3,7 @@ using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.Contracts;
+using WpfStudio.Core.Net;
 
 namespace WpfStudio.Runtime.Terminal;
 
@@ -25,11 +26,17 @@ public sealed record TerminalTaskStart(string TaskLabel, string Title, string Ex
 public sealed partial class TerminalViewModel : ObservableObject, IAsyncDisposable
 {
     private readonly IUiDispatcher dispatcher;
+    private readonly Func<IReadOnlyDictionary<string, string>?>? sharedEnvironment;
     private int sequence;
     private int disposed;
-    public TerminalViewModel(IUiDispatcher dispatcher)
+    /// <param name="sharedEnvironment">
+    /// Variables every tab gets, such as the proxy in Settings › Network. Read off the UI thread as each program starts, so a
+    /// change applies to the next one; a task's own variables win over them.
+    /// </param>
+    public TerminalViewModel(IUiDispatcher dispatcher, Func<IReadOnlyDictionary<string, string>?>? sharedEnvironment = null)
     {
         this.dispatcher = dispatcher;
+        this.sharedEnvironment = sharedEnvironment;
         var pwsh = FindExecutable("pwsh.exe");
         if (pwsh is not null) Shells.Add(new TerminalShell("PowerShell 7", pwsh, "-NoLogo"));
         var powershell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe");
@@ -56,7 +63,7 @@ public sealed partial class TerminalViewModel : ObservableObject, IAsyncDisposab
         if (shell is null) return;
         try
         {
-            var session = await Task.Run(() => new ConPtySession(shell.Executable, shell.Arguments, directory));
+            var session = await Task.Run(() => new ConPtySession(shell.Executable, shell.Arguments, directory, new ConPtyOptions { Environment = SharedEnvironment() }));
             if (Volatile.Read(ref disposed) != 0) { await session.DisposeAsync(); return; }
             session.Error += value => dispatcher.Post(() => Error = value);
             bool accepted = false;
@@ -77,8 +84,11 @@ public sealed partial class TerminalViewModel : ObservableObject, IAsyncDisposab
     public async Task<TerminalSessionViewModel?> StartTaskAsync(TerminalTaskStart start)
     {
         if (Volatile.Read(ref disposed) != 0) return null;
-        var options = new ConPtyOptions { Environment = start.Environment, ObserveOutput = start.ObserveOutput, KeepOutputFlowing = true };
-        var session = await Task.Run(() => new ConPtySession(start.Executable, start.Arguments, start.WorkingDirectory, options));
+        var session = await Task.Run(() =>
+        {
+            var options = new ConPtyOptions { Environment = ProxyEnvironment.Merge(SharedEnvironment(), start.Environment), ObserveOutput = start.ObserveOutput, KeepOutputFlowing = true };
+            return new ConPtySession(start.Executable, start.Arguments, start.WorkingDirectory, options);
+        });
         session.Error += value => dispatcher.Post(() => Error = value);
         TerminalSessionViewModel? accepted = null;
         TerminalSessionViewModel? replaced = null;
@@ -136,6 +146,12 @@ public sealed partial class TerminalViewModel : ObservableObject, IAsyncDisposab
         // A creation already running observes disposed and tears down its new process before returning.
         await Task.WhenAll(pendingOperations).ConfigureAwait(false);
         foreach (var session in sessions) await session.Session.DisposeAsync().ConfigureAwait(false);
+    }
+    /// <summary>The shared variables for a program starting now. One that cannot be read leaves the program WpfStudio's own environment rather than keep it from starting.</summary>
+    private IReadOnlyDictionary<string, string>? SharedEnvironment()
+    {
+        try { return sharedEnvironment?.Invoke(); }
+        catch (Exception exception) when (exception is not OutOfMemoryException) { return null; }
     }
     private static string? FindExecutable(string name) => FindExecutableInPath(name, Environment.GetEnvironmentVariable("PATH"));
 

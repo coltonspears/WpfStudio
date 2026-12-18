@@ -119,7 +119,9 @@ public static class StudioServices
         return services;
     }
 
-    public static IServiceCollection AddTerminal(this IServiceCollection services) => services.AddSingleton<TerminalViewModel>();
+    /// <summary>Every terminal tab and task gets the proxy in Settings › Network, read as each one starts.</summary>
+    public static IServiceCollection AddTerminal(this IServiceCollection services) =>
+        services.AddSingleton(sp => new TerminalViewModel(sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<NetworkPreferences>().ProxyVariables));
 
     public static IServiceCollection AddGit(this IServiceCollection services) => services.AddSingleton<GitService>();
 

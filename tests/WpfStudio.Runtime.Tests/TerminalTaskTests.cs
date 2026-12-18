@@ -95,6 +95,37 @@ public sealed class TerminalTaskTests
         Assert.False(terminal.Sessions[0].IsTask);
     });
 
+    [Fact]
+    public Task SharedVariablesAreReadAsEachProgramStartsAndATasksOwnWin() => OnDispatcherAsync(async dispatcher =>
+    {
+        var reads = 0;
+        var value = "first";
+        IReadOnlyDictionary<string, string> Shared() { Interlocked.Increment(ref reads); return new Dictionary<string, string> { ["WPFSTUDIO_SHARED"] = value, ["WPFSTUDIO_OWN"] = "shared" }; }
+        await using var terminal = new TerminalViewModel(new DispatcherPost(dispatcher), Shared) { WorkingDirectory = Path.GetTempPath() };
+        terminal.SelectedShell = terminal.Shells.Single(shell => shell.Name == "Command Prompt");
+        await terminal.NewSessionCommand.ExecuteAsync(null);
+        Assert.Equal(1, Volatile.Read(ref reads));
+        Assert.Single(terminal.Sessions);
+
+        // A change made after the shell started reaches the next program; the task's own value wins over the shared one.
+        value = "second";
+        var check = "/d /s /c \"if \"%WPFSTUDIO_SHARED%\"==\"second\" (if \"%WPFSTUDIO_OWN%\"==\"task\" (exit /b 0) else (exit /b 8)) else (exit /b 9)\"";
+        var tab = await terminal.StartTaskAsync(new TerminalTaskStart("check", "Task: check", Cmd, check, Path.GetTempPath(), new Dictionary<string, string> { ["WPFSTUDIO_OWN"] = "task" }));
+        Assert.NotNull(tab);
+        Assert.Equal(2, Volatile.Read(ref reads));
+        Assert.Equal(0, await tab.Session.Exited.WaitAsync(TimeSpan.FromSeconds(60)));
+    });
+
+    [Fact]
+    public Task AShellStillStartsWhenTheSharedVariablesCannotBeRead() => OnDispatcherAsync(async dispatcher =>
+    {
+        await using var terminal = new TerminalViewModel(new DispatcherPost(dispatcher), () => throw new InvalidOperationException("No proxy today")) { WorkingDirectory = Path.GetTempPath() };
+        terminal.SelectedShell = terminal.Shells.Single(shell => shell.Name == "Command Prompt");
+        await terminal.NewSessionCommand.ExecuteAsync(null);
+        Assert.Single(terminal.Sessions);
+        Assert.Equal("", terminal.Error);
+    });
+
     private static bool Contains(StringBuilder text, object gate, string value) { lock (gate) return text.ToString().Contains(value, StringComparison.Ordinal); }
 
     private static Task OnDispatcherAsync(Func<Dispatcher, Task> test)
