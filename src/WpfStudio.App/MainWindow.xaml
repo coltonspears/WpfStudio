@@ -192,6 +192,9 @@
     </DockPanel>
 
     <shell:ShellStatusBar Grid.Row="3" />
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding XamlLocalise}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" xmlns:xl="clr-namespace:WpfStudio.App.Features.XamlLocalise">
+      <ContentControl.ContentTemplate><DataTemplate><xl:XamlLocaliseOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
 
     <!-- ============================================================ Overlays
          Each is built the first time it opens, not with the window: a collapsed ContentControl is never measured,

@@ -254,6 +254,7 @@
           <MenuItem Header="Extract interface…" Command="{Binding GenerateMembersCommand}" CommandParameter="ExtractInterface" />
           <MenuItem Header="Pull members up…" Command="{Binding GenerateMembersCommand}" CommandParameter="PullUp" />
           <MenuItem Header="Move string to resource…" Command="{Binding MoveToResourceCommand}" ToolTip="Move the string at the caret to a .resx and use the generated property" />
+          <MenuItem Header="Find XAML text to move to resources…" c:Ui.Icon="Globe" Command="{Binding FindXamlTextForResourcesCommand}" ToolTip="List the text a person reads in a XAML file or project and move the chosen texts to a .resx in one reviewed change" />
           <Separator />
           <MenuItem Header="Format document" c:Ui.Icon="Braces" Command="{Binding FormatCommand}" InputGestureText="Ctrl+Shift+F" />
           <MenuItem Header="Add .editorconfig…" Command="{Binding AddEditorConfigCommand}" ToolTip="Writes one in the solution's folder from the editor settings and how the files are laid out" />
