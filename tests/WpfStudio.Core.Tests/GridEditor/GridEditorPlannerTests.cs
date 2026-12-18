@@ -120,6 +120,20 @@ public sealed class GridEditorPlannerTests
             RowOrphans = new Dictionary<int, GridEditorOrphans> { [1] = GridEditorOrphans.MoveToNearest },
         });
         Assert.Equal(moved.Text, chosen.Text);
+        // A choice made for the child itself wins over both.
+        var stackPanel = grid.Children.Single(child => child.Name == "StackPanel");
+        var own = GridEditorPlanner.Plan(View, grid, new(rows, Lines(grid, GridEditorAxis.Columns))
+        {
+            RowOrphans = new Dictionary<int, GridEditorOrphans> { [1] = GridEditorOrphans.MoveToNearest },
+            ChildOrphans = new Dictionary<int, GridEditorOrphans> { [stackPanel.Start] = GridEditorOrphans.Delete },
+        });
+        Assert.Equal(deleted.Text, own.Text);
+        // Counted where they go: the StackPanel in row 0 when it moves, nowhere when it is deleted.
+        Assert.Equal([2, 2, 1], GridEditorPlanner.Counts(grid, new(rows, Lines(grid, GridEditorAxis.Columns))).Rows);
+        Assert.Equal([1, 2, 1], GridEditorPlanner.Counts(grid, new(rows, Lines(grid, GridEditorAxis.Columns))
+        {
+            ChildOrphans = new Dictionary<int, GridEditorOrphans> { [stackPanel.Start] = GridEditorOrphans.Delete },
+        }).Rows);
     }
 
     [Fact]

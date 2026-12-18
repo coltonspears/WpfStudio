@@ -143,13 +143,16 @@ public sealed record GridEditorLine(int? Original, GridEditorSize Size, string? 
 }
 
 /// <summary>
-/// The rows and columns the Grid should have, in order. A child whose rows are all deleted follows <paramref name="Orphans"/>, or the choice made
-/// for its first row in <see cref="RowOrphans"/> (by original index); columns likewise.
+/// The rows and columns the Grid should have, in order. A child whose rows are all deleted follows the choice made for it in
+/// <see cref="ChildOrphans"/> (by <see cref="GridEditorChild.Start"/>), else the one made for its first row in <see cref="RowOrphans"/> (by original
+/// index), else <paramref name="Orphans"/>; columns likewise.
 /// </summary>
 public sealed record GridEditorChange(IReadOnlyList<GridEditorLine> Rows, IReadOnlyList<GridEditorLine> Columns, GridEditorOrphans Orphans = GridEditorOrphans.MoveToNearest)
 {
     public IReadOnlyDictionary<int, GridEditorOrphans> RowOrphans { get; init; } = new Dictionary<int, GridEditorOrphans>();
     public IReadOnlyDictionary<int, GridEditorOrphans> ColumnOrphans { get; init; } = new Dictionary<int, GridEditorOrphans>();
+    /// <summary>The choice made for one child when the row (or column) deleted last took its final one; it wins over the others.</summary>
+    public IReadOnlyDictionary<int, GridEditorOrphans> ChildOrphans { get; init; } = new Dictionary<int, GridEditorOrphans>();
 
     public IReadOnlyList<GridEditorLine> Lines(GridEditorAxis axis) => axis == GridEditorAxis.Rows ? Rows : Columns;
     public IReadOnlyDictionary<int, GridEditorOrphans> Choices(GridEditorAxis axis) => axis == GridEditorAxis.Rows ? RowOrphans : ColumnOrphans;

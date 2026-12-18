@@ -51,7 +51,7 @@ public static class GridEditorPlanner
         foreach (var child in grid.Children)
         {
             var placed = Axes.ToDictionary(axis => axis, axis => child.Placement(axis).IsKnown
-                ? Place(child.Placement(axis), grid.Definitions(axis).Count, maps[axis], change.Choices(axis), change.Orphans) : (Placed?)null);
+                ? Place(child.Placement(axis), grid.Definitions(axis).Count, maps[axis], change.Choices(axis), OwnChoice(change, child), change.Orphans) : (Placed?)null);
             if (placed.Values.Any(place => place is { Orphaned: true, Choice: GridEditorOrphans.Delete })) continue;
             Add(placed[GridEditorAxis.Rows], rows);
             Add(placed[GridEditorAxis.Columns], columns);
@@ -71,7 +71,7 @@ public static class GridEditorPlanner
         var count = grid.Definitions(axis).Count;
         var map = Map(count, lines);
         return [.. grid.Children.Where(child => child.Placement(axis).IsKnown
-            && Place(child.Placement(axis), count, map, new Dictionary<int, GridEditorOrphans>(), GridEditorOrphans.MoveToNearest).Orphaned)];
+            && Place(child.Placement(axis), count, map, new Dictionary<int, GridEditorOrphans>(), null, GridEditorOrphans.MoveToNearest).Orphaned)];
     }
 
     /// <summary>Why the lines cannot be written, in words for the form; null when they can.</summary>
@@ -140,14 +140,19 @@ public static class GridEditorPlanner
     /// <summary>Where a child goes: its first and last kept rows, new rows between them included. <paramref name="Target"/> is the original row an orphan moves to.</summary>
     private readonly record struct Placed(int Index, int Span, bool Orphaned, GridEditorOrphans Choice = GridEditorOrphans.MoveToNearest, int Target = 0);
 
-    private static Placed Place(GridEditorPlacement placement, int count, int?[] map, IReadOnlyDictionary<int, GridEditorOrphans> choices, GridEditorOrphans fallback)
+    /// <summary>The choice made for this child, or null to go by its first row's.</summary>
+    private static GridEditorOrphans? OwnChoice(GridEditorChange change, GridEditorChild child)
+        => change.ChildOrphans.TryGetValue(child.Start, out var own) ? own : null;
+
+    private static Placed Place(GridEditorPlacement placement, int count, int?[] map, IReadOnlyDictionary<int, GridEditorOrphans> choices, GridEditorOrphans? own,
+        GridEditorOrphans fallback)
     {
         var (index, span) = placement.Effective(count);
         int? first = null, last = null;
         for (var k = index; k < index + span; k++)
             if (map[k] is { } at) { first = Math.Min(first ?? at, at); last = Math.Max(last ?? at, at); }
         if (first is { } start) return new(start, last!.Value - start + 1, false);
-        var choice = choices.TryGetValue(index, out var chosen) ? chosen : fallback;
+        var choice = own ?? (choices.TryGetValue(index, out var chosen) ? chosen : fallback);
         // Nearest kept row: above first, as the question offers, else below.
         for (var k = index - 1; k >= 0; k--)
             if (map[k] is { } above) return new(above, 1, true, choice, k);
@@ -175,7 +180,7 @@ public static class GridEditorPlanner
                 if (unchanged[axis]) continue;
                 var placement = child.Placement(axis);
                 if (!placement.IsKnown) { writing.Notes.Add($"{child.Label}: {placement.Problem}, so it was left where it is."); continue; }
-                var place = Place(placement, grid.Definitions(axis).Count, maps[axis], change.Choices(axis), change.Orphans);
+                var place = Place(placement, grid.Definitions(axis).Count, maps[axis], change.Choices(axis), OwnChoice(change, child), change.Orphans);
                 if (place is { Orphaned: true, Choice: GridEditorOrphans.Delete }) deletion ??= "is deleted with " + Rows(axis, placement.Effective(grid.Definitions(axis).Count));
                 placed[axis] = place;
             }
