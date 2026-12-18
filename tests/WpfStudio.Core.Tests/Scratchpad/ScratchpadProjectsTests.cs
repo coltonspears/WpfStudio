@@ -50,6 +50,22 @@ public sealed class ScratchpadProjectsTests
     }
 
     [Fact]
+    public void RemovingOneOfTwoWindowsProjectsKeepsTheFrameworkTheOtherNeeds()
+    {
+        var other = Path.Combine(Root, "repo", "Controls", "Controls.csproj");
+        var withBoth = ScratchpadProjects.Toggle("x();\n", File, Project, "My App", ["net8.0-windows"]).Text;
+        withBoth = ScratchpadProjects.Toggle(withBoth, File, other, "Controls", ["net8.0-windows"]).Text;
+
+        var withoutApp = ScratchpadProjects.Toggle(withBoth, File, Project, "My App", ["net8.0-windows"]).Text;
+        Assert.False(ScratchpadDirectives.HasProject(withoutApp, Relative));
+        Assert.Equal("net8.0-windows", ScratchpadDirectives.Property(withoutApp, "TargetFramework"));
+
+        var withoutEither = ScratchpadProjects.Toggle(withoutApp, File, other, "Controls", ["net8.0-windows"]).Text;
+        Assert.Null(ScratchpadDirectives.Property(withoutEither, "TargetFramework"));
+        Assert.Equal("x();\n", withoutEither);
+    }
+
+    [Fact]
     public void TheNewestWindowsFrameworkOfAMultiTargetedProjectIsUsed()
     {
         Assert.Equal("net10.0-windows10.0.19041.0", ScratchpadProjects.WindowsTarget(["net48", "net8.0-windows", "net10.0-windows10.0.19041.0", "net9.0"]));

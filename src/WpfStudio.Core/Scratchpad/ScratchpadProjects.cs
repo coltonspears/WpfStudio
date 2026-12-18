@@ -49,7 +49,7 @@ public static partial class ScratchpadProjects
     /// <summary>
     /// Adds the reference to <paramref name="projectPath"/>, or removes it when it is there. Adding to a project that targets
     /// Windows also sets the scratchpad's target framework; removing takes that line away again when it still names the
-    /// project's framework. Throws <see cref="InvalidOperationException"/> with a sentence for the user when the project cannot be referenced.
+    /// project's framework and no other <c>#:project</c> is left, since another Windows project may need it. Throws <see cref="InvalidOperationException"/> with a sentence for the user when the project cannot be referenced.
     /// </summary>
     public static ScratchpadProjectChange Toggle(string text, string scratchpadFile, string projectPath, string projectName, IReadOnlyList<string> frameworks, bool isSdkStyle = true)
     {
@@ -58,7 +58,9 @@ public static partial class ScratchpadProjects
         if (ScratchpadDirectives.HasProject(text, path))
         {
             var removed = ScratchpadDirectives.RemoveProject(text, path);
-            if (windows is not null && string.Equals(ScratchpadDirectives.Property(removed, TargetFrameworkProperty), windows, StringComparison.OrdinalIgnoreCase))
+            // Another reference may be a Windows project that needs the same framework; the line stays while any reference does.
+            var othersRemain = ScratchpadDirectives.Read(removed).Any(directive => directive.Kind == ScratchpadDirectiveKind.Project);
+            if (windows is not null && !othersRemain && string.Equals(ScratchpadDirectives.Property(removed, TargetFrameworkProperty), windows, StringComparison.OrdinalIgnoreCase))
                 removed = ScratchpadDirectives.RemoveProperty(removed, TargetFrameworkProperty);
             return new(removed, $"Removed the reference to {projectName}", false);
         }
