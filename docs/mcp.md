@@ -187,7 +187,7 @@ The debugger is the IDE's own, for .NET 5 and later. What the tools set and step
 
 ### WPF views
 
-These tools let an agent see the view it is changing. All five only read, and none starts, stops or changes your application.
+These tools let an agent see the view it is changing. All six only read, and none starts, stops or changes your application.
 
 | Tool | Level | What it does |
 | --- | --- | --- |
