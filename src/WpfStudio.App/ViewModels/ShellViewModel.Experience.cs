@@ -176,6 +176,7 @@ public sealed partial class ShellViewModel
         yield return Command("WPF", "Find XAML text to move to resources…", FindXamlTextForResourcesCommand, icon: "Globe", detail: "The text a person reads in a XAML file or project, moved to a .resx in one reviewed change");
         yield return Command("Code", "Code cleanup of the whole solution…", CleanupSolutionCommand, icon: "Braces", detail: "Every C# file of the solution, through the change review");
         yield return Command("Code", "Cancel code cleanup", CancelCleanupCommand, icon: "Stop");
+        yield return Command("Code", "Find unused code…", FindUnusedCodeCommand, icon: "Search", detail: "Types and members nothing in the solution's C# or XAML uses");
         yield return Command("Code", "Add .editorconfig…", AddEditorConfigCommand, detail: "From the editor settings and how the solution's files are laid out");
         yield return Command("Code", "Organize usings", RefactorCommand, "OrganizeUsings", detail: "Preview import changes");
         yield return Command("Code", "Generate constructor…", GenerateMembersCommand, "Constructor", icon: "Braces", detail: "From the fields and properties you choose");

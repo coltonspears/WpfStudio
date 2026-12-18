@@ -252,6 +252,9 @@
       <ContentControl.ContentTemplate><DataTemplate><shell:ChangeSignatureOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
 
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding UnusedCode}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}" xmlns:unused="clr-namespace:WpfStudio.App.Features.UnusedCode">
+      <ContentControl.ContentTemplate><DataTemplate><unused:UnusedCodeOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding ResxEditing.MoveToResource}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><resources:MoveToResourceOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
