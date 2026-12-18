@@ -216,6 +216,18 @@ public interface IWorkspaceRpc
     Task<XamlNameProjectionResult> ApplyXamlNameProjectionAsync(XamlNameProjectionRequest request, CancellationToken cancellationToken)
         => Task.FromResult(new XamlNameProjectionResult(false, "This language worker does not support live XAML name projection."));
     Task<XamlAnalysisResult> AnalyzeXamlAsync(XamlDocumentRequest request, CancellationToken cancellationToken);
+    /// <summary>Whether the type at the caret can move to its own file, and whether the file can be renamed after its type. Reads syntax only.</summary>
+    Task<TypeFileOffer> GetTypeFileOfferAsync(TypeFileRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new TypeFileOffer(request.Version, MoveProblem: TypeFileMessages.Unsupported, RenameProblem: TypeFileMessages.Unsupported));
+    /// <summary>Computes, but does not apply, moving the type at the caret to a file of its own beside this one.</summary>
+    Task<TypeFileEditResult> MoveTypeToFileAsync(TypeFileRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new TypeFileEditResult(null, TypeFileMessages.Unsupported));
+    /// <summary>Computes renaming the file after the one type it declares; the rename happens once the review is accepted.</summary>
+    Task<TypeFileEditResult> RenameFileToTypeAsync(TypeFileRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new TypeFileEditResult(null, TypeFileMessages.Unsupported));
+    /// <summary>Computes, but does not apply, making each file's namespace match its folder, with every C# and XAML use of the moved types.</summary>
+    Task<TypeFileEditResult> SyncNamespacesAsync(TypeFileSyncRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new TypeFileEditResult(null, TypeFileMessages.Unsupported));
     Task<XamlProjectAnalysisResult> AnalyzeXamlProjectAsync(XamlProjectAnalysisRequest request, CancellationToken cancellationToken);
     /// <summary>Finds unused resources, names and aliases, and StaticResource uses that fail at run time, across the solution.</summary>
     Task<XamlCleanupResult> AnalyzeXamlCleanupAsync(XamlCleanupRequest request, CancellationToken cancellationToken)

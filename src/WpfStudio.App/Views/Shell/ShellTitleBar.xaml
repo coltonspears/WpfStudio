@@ -254,6 +254,9 @@
           <MenuItem Header="Use block body" Command="{Binding BodyRefactoringCommand}" CommandParameter="BlockBody" />
           <MenuItem Header="Invert if" Command="{Binding BodyRefactoringCommand}" CommandParameter="InvertIf" />
           <MenuItem Header="Organize usings…" Command="{Binding RefactorCommand}" CommandParameter="OrganizeUsings" />
+          <MenuItem Header="Move type to its own file" Command="{Binding MoveTypeToFileCommand}" ToolTip="Move the type at the caret to a file named after it" />
+          <MenuItem Header="Rename file to match type" Command="{Binding RenameFileToTypeCommand}" ToolTip="Name the file after the one type it declares" />
+          <MenuItem Header="Sync namespaces with folders…" Command="{Binding SyncNamespacesCommand}" ToolTip="Make each namespace the project's root namespace plus the folder path, and follow every use" />
           <MenuItem Header="Use var…" Command="{Binding RefactorCommand}" CommandParameter="UseVar" />
           <MenuItem Header="Use explicit type…" Command="{Binding RefactorCommand}" CommandParameter="UseExplicitType" />
           <MenuItem Header="Generate constructor…" Command="{Binding GenerateMembersCommand}" CommandParameter="Constructor" />

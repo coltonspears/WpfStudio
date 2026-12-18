@@ -292,6 +292,9 @@
       <ContentControl.ContentTemplate><DataTemplate><snapshots:ViewSnapshotsOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
 
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding TypeFileSync}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" xmlns:typefiles="clr-namespace:WpfStudio.App.Features.TypeFiles">
+      <ContentControl.ContentTemplate><DataTemplate><typefiles:TypeFileSyncOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="55" Focusable="False" IsTabStop="False" Content="{Binding}" Visibility="{Binding IsAboutOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><shell:AboutOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
