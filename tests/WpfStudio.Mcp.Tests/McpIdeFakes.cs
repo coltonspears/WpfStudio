@@ -113,6 +113,18 @@ internal sealed class FakeIde : IStudioHost, IBuildHost, IProblemsHost, ITestsHo
             ? Task.FromResult(new StudioTestRun(true, "1 of 3 tests failed", TimeSpan.FromSeconds(2.5), [.. Tests.Tests.Where(t => t.Results.Count > 0)], []))
             : Run(choices, failedOnly, progress, cancellationToken);
     }
+    Task<StudioTestRun> ITestsHost.RunRepeatedAsync(IReadOnlyList<StudioTestChoice> choices, bool failedOnly, int repeat, bool stopOnFailure, bool saveDocuments, IProgress<StudioProgress> progress,
+        CancellationToken cancellationToken)
+    {
+        DocumentSaving.Require(saveDocuments, "tests_run", Unsaved);
+        Note($"tests repeat {repeat}" + (stopOnFailure ? " until failure" : "") + " " + string.Join(" | ", choices.Select(c => $"{(c.ProjectPath is null ? "*" : Path.GetFileNameWithoutExtension(c.ProjectPath))}:{c.ClassName ?? "*"}:{c.Method ?? "*"}")));
+        // Ten runs in which one test passed seven times and failed first in the third.
+        var ran = Tests.Tests.Where(t => t.Results.Count > 0).ToArray();
+        IReadOnlyList<StudioTestPassCount> counts = [.. ran.Select(t => t.Outcome == StudioTestOutcome.Failed
+            ? new StudioTestPassCount(t.ProjectPath, t.ClassName, t.Method, "", repeat, repeat - 3, 3, 0, t.Results[0].Message, 3)
+            : new StudioTestPassCount(t.ProjectPath, t.ClassName, t.Method, "", repeat, repeat, 0, 0, null, 0)).OrderBy(count => (double)count.Passed / count.Runs)];
+        return Task.FromResult(new StudioTestRun(true, $"Flaky check: 1 test did not pass every time in {repeat} runs", TimeSpan.FromSeconds(9), ran, [], new(repeat, repeat, 3, counts)));
+    }
     Task<bool> ITestsHost.CancelAsync(CancellationToken cancellationToken) { Note("tests cancel"); return Task.FromResult(Tests.Running); }
 
     // ------------------------------------------------------------------ Code

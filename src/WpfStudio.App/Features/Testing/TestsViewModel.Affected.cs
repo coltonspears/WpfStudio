@@ -47,7 +47,7 @@ public sealed partial class TestsViewModel
     [ObservableProperty] public partial string AffectedDetail { get; private set; } = "";
 
     /// <summary>Works out the tests the changes affect, says how many, and runs them. Nothing runs when none is affected, and the pane says so.</summary>
-    [RelayCommand(CanExecute = nameof(CanRun))] private Task RunAffectedAsync() => RunAffectedTestsAsync(quiet: false, default);
+    [RelayCommand(CanExecute = nameof(CanRun))] private Task RunAffectedAsync() => _playlistKeys is null ? RunAffectedTestsAsync(quiet: false, default) : RunAffectedInPlaylistAsync();
 
     /// <param name="quiet">Started by a build: when nothing is affected, only the pane says so and the build's status stays.</param>
     public Task RunAffectedTestsAsync(bool quiet, CancellationToken cancel) => RunAsync(token => ChooseAffectedAsync(quiet, token), debug: false, cancel, settles: true);

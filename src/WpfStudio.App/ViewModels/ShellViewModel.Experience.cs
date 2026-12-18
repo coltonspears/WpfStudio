@@ -237,6 +237,9 @@ public sealed partial class ShellViewModel
         yield return Command("Build", "Show last timing report", ShowTimingReportCommand, icon: "Gauge", detail: "The last timed build of this workspace, and the ones before it");
         yield return Command("Build", "Restore packages", RestoreCommand, icon: "Package");
         yield return Command("Tests", "Run affected tests", Tests.RunAffectedCommand, shortcut: "Ctrl+Alt+T", icon: "Diff", detail: "Only the tests your changes can affect, worked out from what they use");
+        yield return Command("Tests", "Run tests until they fail", RunTestsUntilFailureCommand, icon: "Continue", detail: "The selected tests, or the playlist shown, again and again until a run fails");
+        yield return Command("Tests", "Check for flaky tests", CheckForFlakyTestsCommand, icon: "Timeline", detail: "Run the selected tests, or the playlist shown, many times and list each test that did not pass every time");
+        yield return Command("Tests", "Choose a test playlist…", Tests.ChoosePlaylistCommand, icon: "List", detail: "Show only the tests of a Visual Studio .playlist file, or open one from anywhere");
         yield return Command("Build", "Cancel running operation", CancelOperationCommand, icon: "Stop");
         yield return Command("Build", "Project properties…", OpenSelectedProjectPropertiesCommand, shortcut: "Alt+Enter", icon: "Settings", detail: "Target framework, build options, versions, publish options and launch profiles");
         yield return Command("Build", "Publish…", OpenPublishCommand, icon: "Export", detail: "Publish a project to a folder: profiles, runtime, single file, ReadyToRun");

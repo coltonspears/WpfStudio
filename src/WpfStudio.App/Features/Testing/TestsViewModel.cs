@@ -116,7 +116,7 @@ public sealed partial class TestsViewModel : ObservableObject
         {
             _workspacePath = workspace?.Path;
             _all.Clear(); _byName.Clear(); _last = null; SelectedRow = null;
-            ForgetChanges(); _groups.Clear(); ForgetRunSetup();
+            ForgetChanges(); _groups.Clear(); ForgetRunSetup(); ForgetPlaylists();
             RunAgainCommand.NotifyCanExecuteChanged();
             Publish();
         }
@@ -225,12 +225,14 @@ public sealed partial class TestsViewModel : ObservableObject
             project.Recount();
             counts += project.Counts;
         }
+        if (_playlistKeys is not null) counts = PlaylistCounts();
         Outcome = counts.Outcome;
         HasFailures = counts.Failed > 0;
         Status = counts.Total > 0 ? counts.ToString()
             : _host.WorkspacePath is null ? "Open a solution to see its tests."
             : !_workspace.IsConnected ? "The language service is not running, so the tests are not known. Run all still runs them."
             : "No tests yet. xUnit, NUnit and MSTest tests show up here when a project has some.";
+        if (_playlist is not null) Status = PlaylistStatus(counts, Status);
         ApplyFilter();
         ShowDetails();
         _host.TestResultsChanged();
@@ -239,7 +241,7 @@ public sealed partial class TestsViewModel : ObservableObject
     private void ApplyFilter()
     {
         var terms = Filter.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        bool Shows(TestNode test) => ShowsByState(test) && ShowsByTrait(test)
+        bool Shows(TestNode test) => ShowsByState(test) && ShowsByTrait(test) && ShowsByPlaylist(test)
             && terms.All(term => test.Test.FullName.Contains(term, StringComparison.OrdinalIgnoreCase) || test.Parent!.Parent!.Name.Contains(term, StringComparison.OrdinalIgnoreCase)
                 || test.TraitText.Contains(term, StringComparison.OrdinalIgnoreCase));
         // Only the cases that failed, when that is all the list is narrowed to.
@@ -273,12 +275,12 @@ public sealed partial class TestsViewModel : ObservableObject
     private bool CanRunFailed() => !IsHostBusy && HasFailures;
     private bool CanRunAgain() => !IsHostBusy && _last is not null;
 
-    [RelayCommand(CanExecute = nameof(CanRun))] private Task RunAllAsync() => RunEverythingAsync();
+    [RelayCommand(CanExecute = nameof(CanRun))] private Task RunAllAsync() => _playlist is null ? RunEverythingAsync() : RunPlaylistAsync();
     [RelayCommand(CanExecute = nameof(CanRun))] private Task RunAsync(TestNode? row) => RunRowAsync(row ?? Selected, debug: false);
     [RelayCommand(CanExecute = nameof(CanRun))] private Task DebugAsync(TestNode? row) => RunRowAsync(row ?? Selected, debug: true);
     [RelayCommand(CanExecute = nameof(CanRunFailed))] private Task RunFailedAsync()
     {
-        var failed = _all.SelectMany(project => project.Methods()).Where(test => test.Counts.Failed > 0).Select(KeyOf).ToArray();
+        var failed = _all.SelectMany(project => project.Methods()).Where(test => test.Counts.Failed > 0 && InPlaylist(test)).Select(KeyOf).ToArray();
         return RunAsync(() => failed, debug: false, default);
     }
     [RelayCommand(CanExecute = nameof(CanRunAgain))] private Task RunAgainAsync() => _last is { } last ? RunAsync(() => last, debug: false, default) : Task.CompletedTask;
