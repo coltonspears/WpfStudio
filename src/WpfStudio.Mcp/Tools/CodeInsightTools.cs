@@ -205,7 +205,7 @@ internal sealed class CodeInsightTools(ICodeInsightHost host, CodeTools code, IP
         }
         else if (scope == StudioFixAllScope.Document) throw new McpException("A fix in one document needs path: the .cs file to fix.");
         string? projectPath = string.IsNullOrWhiteSpace(project) ? null : (await ToolInput.ProjectAsync(studio, project, cancellationToken).ConfigureAwait(false)).ProjectPath;
-        var place = await PlaceAsync(diagnostic, file, projectPath, cancellationToken).ConfigureAwait(false);
+        var (place, overlapping) = await PlaceAsync(diagnostic, file, projectPath, cancellationToken).ConfigureAwait(false);
         var offered = await actions.GetCodeActionsAsync(new(place.Path!, place.Line, place.Column, place.Line, place.Column), cancellationToken).ConfigureAwait(false);
         string ending = " › " + scope switch { StudioFixAllScope.Project => "Fix all in project", StudioFixAllScope.Solution => "Fix all in solution", _ => "Fix all in document" };
         var fixAll = offered.Actions.Where(action => action.Title.EndsWith(ending, StringComparison.Ordinal)).ToArray();
@@ -215,6 +215,11 @@ internal sealed class CodeInsightTools(ICodeInsightHost host, CodeTools code, IP
             throw new McpException(fixAll.Length > 0 ? $"No fix offered for {diagnostic} at {where} starts with '{title!.Trim()}'. These are: {string.Join("; ", fixAll.Select(action => action.Title[..^ending.Length]))}."
                 : $"{diagnostic} is reported at {where}, but its fix cannot be applied {scope.ToString().ToLowerInvariant()}-wide there: "
                   + (offered.Actions.Any(action => action.Kind.Equals("Fix", StringComparison.OrdinalIgnoreCase)) ? "the fixes offered cannot be repeated. code_actions lists them; code_apply_action applies one at a time." : offered.Status ?? "no fix is offered for it."));
+        // An entry does not say which diagnostic it fixes, and the light bulb offers the fixes of every diagnostic at the place. Where another
+        // diagnostic is reported there too, a fix-all may be that one's, so none is picked unless the agent names it.
+        if (overlapping.Count > 0 && string.IsNullOrWhiteSpace(title))
+            throw new McpException($"At {where} {diagnostic} is reported together with {string.Join(", ", overlapping.Select(d => d.Id).Distinct(StringComparer.OrdinalIgnoreCase))}, and the fixes offered there do not say which diagnostic they belong to, so none was applied. "
+                + $"Pass title with the start of the one that fixes {diagnostic}: {string.Join("; ", fixAll.Select(action => action.Title[..^ending.Length]))}.");
         if (chosen.Length > 1)
             throw new McpException($"{chosen.Length} fixes are offered for what is reported at {where}. Pass title with the start of the one you mean: {string.Join("; ", chosen.Select(action => action.Title[..^ending.Length]))}.");
         var outcome = await actions.ApplyCodeActionAsync(place.Path!, offered.Version, chosen[0].Id, options.AllowSaveDocuments, cancellationToken).ConfigureAwait(false);
@@ -231,23 +236,36 @@ internal sealed class CodeInsightTools(ICodeInsightHost host, CodeTools code, IP
             outcome.Warnings.Count == 0 ? null : [.. outcome.Warnings.Take(20).Select(w => ToolInput.Clip(w, 500)!)], note);
     }
 
-    /// <summary>A place the diagnostic is reported: in the file when one is given, else the first the Problems list has in the project or the solution.</summary>
-    private async Task<WorkspaceDiagnostic> PlaceAsync(string id, string? file, string? projectPath, CancellationToken cancellationToken)
+    /// <summary>
+    /// A place the diagnostic is reported: in the file when one is given, else the first the Problems list has in the project or the solution.
+    /// Within the file, a place where no other diagnostic is reported is preferred; <c>Overlapping</c> lists the others reported at the place chosen.
+    /// </summary>
+    private async Task<(WorkspaceDiagnostic Place, IReadOnlyList<WorkspaceDiagnostic> Overlapping)> PlaceAsync(string id, string? file, string? projectPath, CancellationToken cancellationToken)
     {
         if (file is not null)
         {
             var analysed = await problems.AnalyzeFileAsync(file, cancellationToken).ConfigureAwait(false);
-            return analysed.Diagnostics.Where(d => d.Id.Equals(id, StringComparison.OrdinalIgnoreCase) && d.Line > 0).OrderBy(d => d.Line).ThenBy(d => d.Column).FirstOrDefault() is { } found
-                ? found with { Path = file }
+            var places = analysed.Diagnostics.Where(d => d.Id.Equals(id, StringComparison.OrdinalIgnoreCase) && d.Line > 0)
+                .Select(d => (Place: d with { Path = file }, Overlapping: Overlapping(d, analysed.Diagnostics)))
+                .OrderBy(found => found.Overlapping.Count > 0).ThenBy(found => found.Place.Line).ThenBy(found => found.Place.Column).ToArray();
+            return places.Length > 0 ? places[0]
                 : throw new McpException($"{id} is not reported in {Path.GetFileName(file)}. code_diagnostics lists what is reported there.");
         }
         var listed = await problems.GetProblemsAsync(TimeSpan.FromSeconds(5), cancellationToken).ConfigureAwait(false);
-        return listed.Problems.Select(p => p.Diagnostic)
+        var place = listed.Problems.Select(p => p.Diagnostic)
             .Where(d => d.Id.Equals(id, StringComparison.OrdinalIgnoreCase) && d.Line > 0 && (d.Path?.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) ?? false) && File.Exists(d.Path)
                 && (projectPath is null || ToolInput.SamePath(d.ProjectPath, projectPath)))
             .OrderBy(d => d.Path, StringComparer.OrdinalIgnoreCase).ThenBy(d => d.Line).ThenBy(d => d.Column).FirstOrDefault()
             ?? throw new McpException($"The Problems list has no {id} in a C# file{(projectPath is null ? "" : " of that project")}. Suggestions and hidden diagnostics are not listed there: pass path, a file where it is reported (code_diagnostics shows them).");
+        // The Problems list holds errors and warnings only; the file's own analysis also has the suggestions that may share the place.
+        var all = (await problems.AnalyzeFileAsync(place.Path!, cancellationToken).ConfigureAwait(false)).Diagnostics;
+        var same = all.FirstOrDefault(d => d.Id.Equals(place.Id, StringComparison.OrdinalIgnoreCase) && d.Line == place.Line && d.Column == place.Column) ?? place;
+        return (place, Overlapping(same, [.. all, .. listed.Problems.Select(p => p.Diagnostic).Where(d => ToolInput.SamePath(d.Path, place.Path))]));
     }
+
+    /// <summary>The diagnostics with another id whose span holds the start of <paramref name="place"/>, where the light bulb looks for fixes.</summary>
+    private static IReadOnlyList<WorkspaceDiagnostic> Overlapping(WorkspaceDiagnostic place, IEnumerable<WorkspaceDiagnostic> all) =>
+        [.. all.Where(d => !d.Id.Equals(place.Id, StringComparison.OrdinalIgnoreCase) && d.Start <= place.Start && place.Start <= d.Start + d.Length)];
 
     private static CodeMetricLine Row(StudioCodeMetric metric) => new(Level(metric.Level), metric.Name, metric.Project, metric.Maintainability, metric.Complexity, metric.Coupling,
         metric.SourceLines, metric.ExecutableLines, Empty(metric.Kind)?.ToLowerInvariant(), Empty(metric.Container), metric.DepthOfInheritance, metric.Path, metric.Line > 0 ? metric.Line : null, metric.Attention);

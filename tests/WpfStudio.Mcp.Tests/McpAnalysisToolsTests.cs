@@ -375,6 +375,40 @@ public sealed class McpAnalysisToolsTests
         Assert.Equal(calls, workspace.Calls.Count);
     }
 
+    [Fact]
+    public async Task FixAllAppliesNoFixThatMayBelongToAnotherDiagnosticAtThePlace()
+    {
+        using var ide = new FakeIde();
+        // Only the unused parameter, reported over the same span, has a repeatable fix; CA1822 has none there.
+        var workspace = new FakeWorkspaceHosts(ide)
+        {
+            Actions = new(5, [new("p1", "Remove unused parameter", "Fix"), new("p2", "Remove unused parameter › Fix all in document", "Fix"), new("p3", "Remove unused parameter › Fix all in solution", "Fix")]),
+            Applied = new("Remove unused parameter › Fix all in document", true, [new(ide.Cart, 1, false, false)], []),
+        };
+        WorkspaceDiagnostic Reported(string id, int line, int column, int start, int length) => new(id, id + " is reported here.", "Info", ide.Cart, line, column, start, length);
+        ide.FileDiagnostics = new([Reported("CA1822", 4, 16, 40, 10), Reported("IDE0060", 4, 14, 38, 20)], false, false, null);
+        await using var test = await McpTestServer.StartAsync(Providers(ide, new FakeAnalysisHosts(ide), workspace));
+        var agent = await test.ConnectAsync();
+
+        var refused = await agent.FailAsync("code_fix_all", new { id = "CA1822", path = ide.Cart });
+        Assert.Contains("together with IDE0060", refused);
+        Assert.Contains("Remove unused parameter", refused);
+        Assert.DoesNotContain(workspace.Calls, call => call.StartsWith("apply", StringComparison.Ordinal));
+
+        // Named by the agent, the fix is applied.
+        await agent.CallAsync("code_fix_all", new { id = "CA1822", path = ide.Cart, title = "Remove unused" });
+        Assert.Equal($"apply {ide.Cart} 5 p2 save=False", workspace.Calls[^1]);
+
+        // From the Problems list as well: the file's suggestions are read for what shares the place.
+        ide.Problems = new([new(Reported("CA1822", 4, 16, 40, 10) with { ProjectPath = ide.ShopProject }, ProblemOrigin.Live)], true, null, null);
+        Assert.Contains("together with IDE0060", await agent.FailAsync("code_fix_all", new { id = "CA1822", scope = "solution" }));
+
+        // A place where nothing else is reported is taken first, and its fix applied without a title.
+        ide.FileDiagnostics = new([Reported("CA1822", 4, 16, 40, 10), Reported("IDE0060", 4, 14, 38, 20), Reported("CA1822", 9, 17, 120, 6)], false, false, null);
+        await agent.CallAsync("code_fix_all", new { id = "CA1822", path = ide.Cart });
+        Assert.Equal([$"actions {ide.Cart} 9:17-9:17", $"apply {ide.Cart} 5 p2 save=False"], workspace.Calls[^2..]);
+    }
+
     // ------------------------------------------------------------------ Build timing
 
     [Fact]
