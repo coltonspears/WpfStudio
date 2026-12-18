@@ -389,6 +389,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         finally { _lifecycle.Release(); }
     }
     public Task<XamlCompletionResult> GetXamlCompletionsAsync(XamlCompletionRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetXamlCompletionsAsync(request, cancellationToken), cancellationToken);
+    public Task<DiRegistrationReport> FindDiRegistrationsAsync(DiRegistrationRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => DiRegistrationWorker.AskAsync(proxy, request, cancellationToken), cancellationToken);
     public Task<IReadOnlyList<SourceLocation>> GetXamlDefinitionAsync(XamlCompletionRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetXamlDefinitionAsync(request, cancellationToken), cancellationToken);
     public Task<XamlHoverInfo?> GetXamlHoverAsync(XamlCompletionRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetXamlHoverAsync(request, cancellationToken), cancellationToken);
     public Task<IReadOnlyList<XamlCodeAction>> GetXamlCodeActionsAsync(XamlCompletionRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetXamlCodeActionsAsync(request, cancellationToken), cancellationToken);

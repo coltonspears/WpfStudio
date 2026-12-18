@@ -143,6 +143,7 @@ public sealed partial class ShellViewModel
         yield return Command("Code", "Code metrics…", ShowCodeMetricsCommand, icon: "Gauge", detail: "Maintainability, complexity, coupling and lines per type and member, and the complex code that changes most");
         yield return Command("Code", "Recent files…", ShowRecentFilesCommand, shortcut: "Ctrl+E", icon: "Clock", detail: "The files you were in, the latest first");
         yield return Command("Code", "Go to last edit", LastEditCommand, shortcut: "Ctrl+Shift+Backspace", icon: "ArrowLeft", detail: "Again for the edit before it");
+        yield return Command("Code", "Service registrations…", DiRegistrations.OpenCommand, icon: "Plug", detail: "Dependency-injection registrations, what asks for them, and missing or captive services");
         yield return Command("Code", "Next problem in file", NextIssueCommand, shortcut: "Alt+PgDn", icon: "Warning");
         yield return Command("Code", "Previous problem in file", PreviousIssueCommand, shortcut: "Alt+PgUp", icon: "Warning");
         yield return Command("Code", "Suppress the selected problem in source", SuppressInSourceCommand, icon: "Warning", detail: "#pragma warning lines around the problem selected in Problems");
