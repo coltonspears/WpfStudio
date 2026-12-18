@@ -73,6 +73,8 @@
     <KeyBinding Key="Home" Modifiers="Alt" Command="{Binding GoToBaseCommand}" />
     <KeyBinding Key="Oem5" Modifiers="Alt" Command="{Binding ShowFileStructureCommand}" />
     <KeyBinding Key="M" Modifiers="Alt" Command="{Binding OpenMemberListCommand}" />
+    <KeyBinding Key="E" Modifiers="Alt+Shift" Command="{Binding ExpandXamlAbbreviationCommand}" />
+    <KeyBinding Key="W" Modifiers="Alt+Shift" Command="{Binding WrapWithXamlAbbreviationCommand}" />
     <KeyBinding Key="Back" Modifiers="Control+Shift" Command="{Binding LastEditCommand}" />
     <KeyBinding Key="H" Modifiers="Alt+Shift" Command="{Binding LocalHistoryForFileCommand}" />
     <KeyBinding Key="OemComma" Modifiers="Control+Shift" Command="{Binding ShowRecentLocationsCommand}" />
@@ -202,6 +204,9 @@
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="30" Focusable="False" IsTabStop="False" Content="{Binding}" Visibility="{Binding IsScaffoldOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><shell:NewItemOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="35" Focusable="False" IsTabStop="False" DataContext="{Binding DebugVisualiser}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}" xmlns:visualiser="clr-namespace:WpfStudio.App.Features.DebugVisualiser">
+      <ContentControl.ContentTemplate><DataTemplate><visualiser:DebugVisualiserOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
 
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="30" Focusable="False" IsTabStop="False" DataContext="{Binding Explorer}" Content="{Binding}" Visibility="{Binding IsFormOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><shell:SolutionExplorerFormOverlay /></DataTemplate></ContentControl.ContentTemplate>
@@ -264,6 +269,9 @@
     <ContentControl Grid.RowSpan="4" Panel.ZIndex="55" Focusable="False" IsTabStop="False" Content="{Binding}" Visibility="{Binding IsAboutOpen, Converter={StaticResource BooleanToVisibility}}">
       <ContentControl.ContentTemplate><DataTemplate><shell:AboutOverlay /></DataTemplate></ContentControl.ContentTemplate>
     </ContentControl>
+    <ContentControl xmlns:publish="clr-namespace:WpfStudio.App.Features.Publish" Grid.RowSpan="4" Panel.ZIndex="45" Focusable="False" IsTabStop="False" DataContext="{Binding Publish}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}">
+      <ContentControl.ContentTemplate><DataTemplate><publish:PublishOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
 
     <!-- ============================================================ Settings -->
     <Grid Grid.RowSpan="4" Panel.ZIndex="60" Background="{DynamicResource OverlayBrush}" Visibility="{Binding IsSettingsOpen, Converter={StaticResource BooleanToVisibility}}">
@@ -276,6 +284,9 @@
         </ContentControl>
       </Border>
     </Grid>
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="38" Focusable="False" IsTabStop="False" xmlns:regex="clr-namespace:WpfStudio.App.Features.RegexWorkbench" DataContext="{Binding RegexWorkbench}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><regex:RegexWorkbenchOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
 
     <!-- ============================================================ Project properties (under the change review, which shows its edits) -->
     <Grid Grid.RowSpan="4" Panel.ZIndex="38" Background="{DynamicResource OverlayBrush}" DataContext="{Binding ProjectProperties}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">

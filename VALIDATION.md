@@ -2,6 +2,19 @@
 
 Validation was performed on this Windows 11 x64 workstation on 2026-09-26–28. The machine has a Ryzen 9 5900X, approximately 96 GiB of RAM, .NET SDKs 9 and 10, Desktop runtimes 8–10, WebView2, and SQL Server LocalDB. An isolated SDK 8.0.425 installation was also used for compatibility verification without changing the system toolchain. Full Visual Studio is installed on this workstation; this is not a clean-machine certification.
 
+## Room for the rows above members (2026-12-16)
+
+A C# file was drawn twice: first its code, then, once the reference counts had arrived, the code again with a row above every type and member, each pushing the rest down. `EditorSurface` now finds the declarations itself before its first layout, with `CSharpDeclarations`, and leaves each row its room with bars in it. The counts and the Git history only fill the rows. The change margin beside the line numbers always has its width too, because it used to push the code sideways when Git answered.
+
+An edit that replaced a member's name, or the first word of its declaration, used to take its row away until the next counts, so the code moved up and then down again. The row now stays while its line still starts where it did, or while only the start of that line is typed over. After a larger replacement, such as a rename throughout the file, the declarations are looked for again and get bars.
+
+- `LensDeclarationTests` compares `CSharpDeclarations` with the worker's own rule over every C# file of this repository: 1,083 files with 18,053 declarations, none missed and none too many. Reading all of them took 367 ms, the slowest 4.8 ms. Other repositories on this workstation, without their files that use `#if`, gave about 16,000 more declarations and no difference.
+- `EditorLensRowTests` measures the top of every line before and after the counts, after edits made before they arrive, in a tab shown again, and when the counts or the Git history cannot be had. It also types over a name, an attribute and a modifier character by character, and replaces several declarations in one edit.
+- `WPFSTUDIO_TEST_CODELENS_ONLY=1` with `WpfStudio.App.Tests` opens a file with a real worker and a real repository, compares where every line stands in the first drawing and in the last, and writes `codelens-reserved.png` and `codelens-counted.png` to `artifacts/screenshots`. It passed in the dark and in the light theme. With the room turned off it failed as expected: the first declaration moved down by 15 px and the second by 30. It then types over a method's name and modifier and compares every drawing until the new counts are in: the old code moved the lines below by 15 px at the first character, the new code never did.
+- The Core, Workspace, Shell and App suites passed. The other test projects were not run.
+
+The code can still move once in three cases. Which branch of an `#if` applies is guessed, since the project's symbols are known only to the worker. A new file the project model does not list yet gets no room. With the reference counts turned off, a file outside Git gives its room back when Git has answered.
+
 ## Refactorings that ask for choices, and a light bulb (2026-12-17)
 
 **Ctrl+.** in C# now offers **Generate constructor…**, **Generate Equals and GetHashCode…**, **Generate overrides…**, **Extract interface…** and **Pull members up…** on a type's header or a member's declaration. They are WpfStudio's own, on Roslyn's public API, because Roslyn's versions ask through internal option services. A form asks for the members, toggles, interface name or destination; the worker computes the edit and returns it as a quick action's edit, so the existing change review applies it. The **Code** menu and the command palette open the same form. A light bulb in the editor margin marks the caret line when **Ctrl+.** would offer something there.
@@ -384,6 +397,25 @@ Solution Explorer adds, renames, deletes, cuts, copies, pastes, duplicates and d
 - The XAML of the context menu, the key bindings and the form overlay was checked by reading: resource keys, binding paths, converters and icons.
 
 Not validated: moving to the Recycle Bin (including Windows stopping part way), drag and drop, the form overlay, a type rename through the language worker, `dotnet new` and `dotnet sln` against a real solution (newer SDKs may rewrite the layout of a `.sln` they change), the `x:Class` offer, and open tabs following a moved file.
+
+## Visualisers for debugger values (2026-12-17)
+
+Strings, arrays and collections in Locals, Watches and the Immediate tab get a **View** button that shows them whole: a string as text, JSON or XML, a collection as a table read 100 items at a time.
+
+**This entry was not produced on the Windows workstation the rest of this record describes.** The change was written and checked in a Linux container with no Windows machine and no Wine. It was compiled there with .NET SDK 10.0.405 and `EnableWindowsTargeting`. No WPF code ran: not the application, not the Debugger pane, not the overlay, and no debugging session with netcoredbg.
+
+| Check | Result |
+| --- | --- |
+| `WpfStudio.App`, which builds `WpfStudio.Runtime` and `WpfStudio.Core` | 0 warnings, 0 errors |
+| `WpfStudio.Core.Tests`, `WpfStudio.Shell.Tests`, `WpfStudio.Runtime.Tests` (Runtime now references Core) | Compile with 0 warnings, 0 errors |
+| `DebugVisualiserTextTests` and `DebugVisualiserTableTests` in the Core suite, natively on Linux | 117 of 117 passed: regular, verbatim and raw literals with every escape and a value cut short, C# literals written back, JSON and XML detection, layout and error positions, a document type not expanded, which rows get which visualiser, arrays, `List<T>`, a million-item list read 200 items deep, a wrapping `Queue<T>`, `Dictionary` and `HashSet` free slots skipped, a dictionary whose first hundred slots were all removed still read as keys and values, a `HashSet<T>` of objects with their members as columns, members named `Value` and `Index` shown as themselves, `ObservableCollection<T>` through the list it wraps, a LINQ iterator refused, column rules, sorting, tab-separated and CSV text with the formula guard. Breaking the queue wrap, the free-slot check, the `\n` escape or the formula guard made them fail, and without the fixes for those three cases all three failed |
+| `DebugVisualiserViewModelTests` in the Shell suite (11 cases) | Compiled, not run in the suite. Ten of them, all but the one that builds the whole shell, were also compiled into a scratch net10.0 test project outside the repository with the three view models, and passed there (10 of 10); with the table taking its columns from an empty first page, the set test failed; with the overlay's close on expiry, the formula guard or the `\n` escape broken, three failed |
+
+What netcoredbg does was read from its source (Samsung/netcoredbg, `src/debugger/variables.cpp`, `valueprint.cpp`, `evaluator.cpp`, `vscodeprotocol.cpp`), not observed: it prints the whole string in `variables` and `evaluate` answers, escaping only `\"`, `\\`, `\0`, `\a`, `\b`, `\f`, `\n`, `\r`, `\t` and `\v`; it ignores the `evaluate` context and does not advertise `supportsClipboardContext`; it sends `evaluateName`; and it lists an object's fields (private ones included, compiler-generated ones left out), then its properties, then "Static members", with no debugger type proxies and no Results View. So the table reads `_items` and `_size`, `_entries`, `_array` and `_head` rather than an enumerator, and the evaluate-again path for a cut string is there for other adapters.
+
+Checked by reading: the one added line in `DebuggerPane.xaml` uses `DebuggerShownWhenTrue` from the pane and `QuietButton` as a `DynamicResource`, so the pane still loads without the App's resources; the overlay's `OverlayCard`, `Caption`, `IconButton`, `QuietButton`, `BooleanToVisibility`, `CodeFont`, the brushes it names and the `Close`, `Search`, `Copy`, `Save` and `Eye` glyphs exist; every binding names a public member of its DataContext and read-only sources are bound one way; the overlay host in `MainWindow.xaml` is collapsed until opened, so the overlay, its editor and its grid are not built at startup.
+
+Not validated, and to be checked on Windows: the View button in all three trees, as drawn and clicked; the overlay as drawn in both themes, Esc, focus returning to the tree, Ctrl+F and the Find button, word wrap and line numbers in the editor, JSON and XML colouring; very long single-line strings in the editor; the grid's columns, sorting arrows and double-click; Save as and Export CSV through the real dialog; a real netcoredbg session with a `List<T>`, `Dictionary<TKey, TValue>`, `HashSet<T>`, `Queue<T>`, `ObservableCollection<T>`, an array of objects and a long string, and the overlay closing on F5, F10 and Stop; and the Shell suite.
 
 ## Symbol directories for the designer (2026-12-16)
 
@@ -896,6 +928,29 @@ Not validated:
 - Any of it on Windows: the overlay's layout, the framework checklist popup, editable combo boxes, Alt+Enter from the editor and Solution Explorer, the change review over the overlay, and the designer preview staying hidden while it is open.
 - Applying a change to a real project and building it afterwards, and the run toolbar picking up changed launch profiles.
 - Publish in the terminal, the SDK and reference-assembly discovery (`dotnet --list-sdks` and the Reference Assemblies folder) and the startup-object search.
+
+## Publish and publish profiles (2026-12-17)
+
+Written in a Linux container with .NET SDK 10.0.405, building with `-p:EnableWindowsTargeting=true`. No WPF code ran, no window was opened, and no real `dotnet publish` ran: every test that publishes uses a fake runner.
+
+| Check | Result |
+| --- | --- |
+| `WpfStudio.Core`, `WpfStudio.Workspace`, `WpfStudio.App`, `WpfStudio.Core.Tests` and `WpfStudio.Shell.Tests` build | 0 warnings, 0 errors |
+| Core: `PublishRulesTests`, `PublishCommandLineTests`, `PublishProfilesTests`, `PublishFolderSafetyTests`, `PublishSummaryTests` (every refused combination with its control, single file picking win-x64, WPF and Windows Forms trimming, .NET Framework limits, arguments with and without a profile, quoting of paths with spaces, a Visual Studio folder profile written back with a comment, an unknown element, the declaration, CRLF and the byte order mark kept, LF kept, new profiles read back, unsupported publish methods, each delete-first refusal: project folder, a folder holding it, a drive root, the user's profile, `.git`, links, files no publish wrote; deleting only confirmed files and stopping when the folder changed) | 58 passed |
+| Shell: `PublishViewModelTests` (12 cases against a fake host and runner: single file picks a runtime, a WPF project cannot be trimmed, the command shown is the one run, a profile used and saved back, Save as, an unsupported profile, a failed publish with its errors and Show in Problems, no publish while a build runs, delete-first listing and waiting, refusing, and keeping the files) | Builds. Also ran on Linux by compiling the same file against the built `WpfStudio.dll` in a scratch net10.0 test project: 12 passed. Not run in `WpfStudio.Shell.Tests` itself, which needs Windows |
+
+Checked by reading: every style, brush, converter and glyph the overlay uses exists in `StudioTheme.xaml` and `Glyph.cs`; every binding names a public member of `PublishViewModel`, with read-only values bound one way; the overlay host in `MainWindow.xaml` is built only when first opened, like its neighbours; the busy bar is created only while publishing.
+
+Not validated:
+- Any of it on Windows: the overlay's layout, its combo boxes and checks, Escape, the busy bar, and Open folder.
+- A real `dotnet publish` of a WPF project from the dialog: framework-dependent, self-contained, single file with compression, ReadyToRun, a Visual Studio-written profile, and Cancel part-way.
+- Visual Studio opening a profile saved here, and the SDK honouring a profile's runtime and self-contained settings with `-p:PublishProfile=`.
+- Delete-first against a real earlier publish, a junction inside the folder, and a folder on another drive.
+
+Review of the pull request found these, each fixed with a test that fails without the fix:
+- A successful publish recorded every file left in its folder as its own, so a file the user kept there (say `orders.db`) could be deleted by the next publish with **Delete existing files first**. The folder is now read inside the operation just before the publish, and a file counts as the publish's only when it is new or its size or last write time changed, or an earlier publish wrote it and it is still there (`PublishOwnership`, `PublishOwnershipTests`, 8 cases, 3 failing when every file is owned; and a Shell case, failing against the old dialog). If the folder cannot be read first, nothing new is recorded. The result card now counts the files the publish wrote and says how many others the folder holds.
+- Only links inside the output folder were refused; an output folder that was itself a junction or symbolic link, or lay below one, was read through it, so the checks on the typed path (the project folder, the guarded folders) could be passed while the files deleted were somewhere else. Now a folder that is a link, or has a link anywhere above it, is refused when the plan is made and again just before deleting. Refusing was chosen over resolving the real path: .NET resolves one link but not a chain of folders above it, and a refusal cannot be got wrong. Two cases with real symbolic links (the output folder a link; a folder above it a link to a guarded folder) fail against the old code. A folder synchronised by OneDrive may carry the same mark and is then refused too.
+- For a project that declares a `RuntimeIdentifier`, saving Portable into a profile removed the profile's runtime, so the project's runtime applied again and the dialog read the profile back as that runtime. Portable is now written as an empty `<RuntimeIdentifier></RuntimeIdentifier>`, which the profile sets over the project's value, and read back as Portable; with no runtime in the project the element is still removed. Before saving, the command clears the runtime with `-p:RuntimeIdentifier=`; after, the profile does and the command passes nothing, so the two agree. Two cases fail against the old code; with the three new cases, the Core publish tests are 71 and pass. The Shell file gained one case, 13 in all, which passed in the scratch project.
 
 ## Versions, releases and Check for updates (2026-11-23)
 
@@ -1498,6 +1553,27 @@ The XAML formatter only reflows content it knows. A view without the WPF namespa
 
 Not checked: typing with an `.editorconfig` in the real editor, the status bar indicator and its menu, the settings page layout, **Ctrl+K, Ctrl+E** in the running window, and project or solution cleanup on a real solution.
 
+## Regular expression workbench (2026-12-17)
+
+Written in a Linux container with .NET SDK 10.0.405, building with `-p:EnableWindowsTargeting=true`. WPF cannot run there, so no window was opened and no WPF code ran.
+
+| Check | Result |
+| --- | --- |
+| `src/WpfStudio.App`, `src/WpfStudio.Core`, `tests/WpfStudio.Core.Tests` and `tests/WpfStudio.Shell.Tests` build | 0 warnings, 0 errors |
+| Core: `RegexWorkbenchExplainerTests` (79 patterns across every construct: literals, anchors, class escapes and Unicode categories, character escapes, classes with ranges, negation and subtraction, greedy and lazy quantifiers, capturing, named, non-capturing, look-around, atomic and balancing groups, backreferences by number and name, inline options scoped and to the end of the group, comments, IgnorePatternWhitespace, ExplicitCapture, conditionals on a number, a name and a look-ahead; what is not understood is shown as it is; 5,000 nested groups stop before the stack runs out; backreference numbers too large for an int, and oversized or short numbers in quantifiers, group names, `\k<…>`, conditionals, `\x`, `\u` and class octals, explained without throwing) | passed |
+| Core: `RegexWorkbenchEvaluatorTests` (groups by number and name with every capture, the engine's message and offset for an invalid pattern, `^(a+)+$` on 40 `a`s times out at 0.2 s and says catastrophic backtracking is likely while NonBacktracking finishes, cancellation, sample over 1 MB refused, more than 1,000 matches, replace and split, right to left; `$_` on 2,000 `a`s stopped at 1,048,576 substituted characters with a message instead of building 4 million, replacements under the limit equal to `Regex.Replace` left to right and right to left, a cancelled replacement stops) | passed |
+| Core: `RegexWorkbenchCodeTests` (the literal at the caret: regular, verbatim, raw on one and several lines with CRLF, options on the next line, comments and interpolated strings skipped, refusals; the code writer's string form; what it writes read back by the literal reader, indented, for 11 patterns and all three forms, without compiling; the using directive; option rules, including every one of the 512 combinations the rules allow being accepted by the engine; saved expressions; the workspace state store round trip and the 64 KB cut; a pattern with a line feed written for a CRLF file reads back with its line feed in all three forms) | passed |
+| All three Core classes together | 148 passed |
+| Shell: `RegexWorkbenchShellTests` (11 tests: typing lists matches and groups and selecting selects the text; an invalid pattern shows the message and no matches; replace and split; the timeout message; disabled options and their reasons; the code forms and Copy; Insert at caret as one undo step with the using directive, on a real `EditorSurface`; insert needs a C# editor; saved expressions and the last pattern per workspace; the palette entries; opening the literal at the caret fills pattern and options, and outside a literal the status bar says so) | Builds; not run, because the shell tests need Windows |
+
+The explainer tests failed on their first run (an escaped control character inside a class, `\x41` shown as itself, a repeated quantifier) until the wording was fixed, so they do test the output. The tests added after review (the replacement limit, a line feed in a CRLF file, oversized backreference numbers) failed with the fixes turned off (5 failed, 143 passed) and pass with them.
+
+What the workbench remembers (the last pattern, options, replacement, timeout, up to 64 KB of sample and up to 20 saved expressions) is a JSON file per workspace under `%LOCALAPPDATA%\WpfStudio\regex-workbench`, named by a hash of the workspace path, through the same `WorkspaceStateStore` as bookmarks and search history. Patterns are not secrets and are stored as plain text; nothing goes in the repository.
+
+Checked by reading only: every binding path, resource key, style and icon in `RegexWorkbenchOverlay.xaml` and the menu item; the overlay host in `MainWindow.xaml` (built the first time it opens, like the overlays above it); the editors' text kept in step with the view model, the match and error renderers.
+
+Not validated, for a Windows machine: the overlay's layout and both themes, typing in the pattern and sample editors, the painted matches and the selected one, the error underline, selecting a match, group or explanation line, the focus when it opens, Esc, the Insert at caret button in the running window, and a catastrophic pattern while typing in the real window.
+
 ## Code Assist line model 3.0.0 (2026-11-05)
 
 Line model 3.0.0 read 8 of the owner's public repositories plus `dotnet/wpf`, AvalonEdit and MaterialDesignInXamlToolkit, about 9 times as much source as 2.0.0, and was then fine-tuned on the owner's code. It has the same network and file size as 2.0.0, with a new tokenizer. Leading tabs now read as spaces for every line model, because nearly all training code uses spaces. See [Code Assist](docs/code-assist.md).
@@ -1655,6 +1731,18 @@ A fifth view, **Snapshots** (Ctrl+5), keeps every capture of the session as a su
 | Loaded WPF app (full) | Passed, with zero binding errors |
 
 The WPF check adds the live chart before capture, a right-click menu, retention and value grouping (three pages on one static path; three identical payload arrays), the sunburst, and the Snapshots view across three captures with steady growth, in both themes. Process-memory sampling runs only while the profiler is visible.
+
+## XAML abbreviations (2026-12-17)
+
+**WPF > Expand XAML abbreviation** (Alt+Shift+E) replaces the abbreviation that ends at the caret, or the selected one, with the markup it describes, and **WPF > Wrap with XAML abbreviation…** (Alt+Shift+W) puts the selected elements, or the element at the caret, inside the innermost element of one. The language, the parser, the expander and the search for the abbreviation and the element are in `WpfStudio.Core/Wpf/XamlAbbreviation`.
+
+Checked in a Linux container (.NET SDK 10.0.405, `EnableWindowsTargeting=true`), not on Windows. No WPF code ran: no menu, prompt, key binding, snippet session or editor was seen.
+
+- `XamlAbbreviationTests` in `WpfStudio.Core.Tests`: 186 of 186 pass (counting each row of a theory). They cover every operator and their mixes, climbing past the top, repeats with every numbering form, attributes with quotes, spaces and markup extensions, bindings, escaping of text and values, each family of content property, grid rows and columns and the `@` forms, short names against real names, prefixes and property elements, 34 malformed abbreviations with the message and position of each, the abbreviation after markup on the same line, the element at a caret, wrapping one and several elements, the element that starts at the caret winning over one that ends there, and grid definitions counting towards the element limit (those two failed before their fixes after review). With three pieces of the code changed on purpose (climbing past the top, the refusal inside an attribute value, escaping `>` in text), five of them failed.
+- Compiled only, not run: `WpfStudio.App` and `WpfStudio.Shell.Tests` (0 warnings, 0 errors), with 10 new tests in `XamlAbbreviationShellTests`: expanding at the caret replaces only the abbreviation and is one undo step, an empty value is a tab stop typed into in place, indentation follows the line, without an editor the file's own indentation is used and the caret goes to the first empty value, a bad abbreviation changes nothing and reports the position, wrap keeps the selection inside the innermost element as one undo step, wrap without a selection takes the element at the caret, the commands change nothing outside XAML, and the palette lists both with their keys.
+- Checked by reading: the `Braces` icon and the command names bound in `ShellTitleBar.xaml` and `MainWindow.xaml`; that no other window key binding uses Alt+Shift+E or Alt+Shift+W; that the snippet body escapes `$` the way `SnippetCatalog.Parse` reads it.
+
+Not validated: any of it on Windows; the shell tests above; that the editor's snippet session replaces the selected abbreviation in one undo step and stops at each empty value as the shell tests expect; Alt+Shift+E and Alt+Shift+W reaching the window from inside the editor and not opening a menu; the prompt's text laid out in its dialog; very long expansions in the editor (the expander stops at 10000 elements).
 
 ## Memory profiler redesign (2026-10-03)
 

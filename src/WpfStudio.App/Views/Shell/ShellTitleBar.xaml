@@ -254,6 +254,8 @@
         </MenuItem>
         <MenuItem Header="_WPF">
           <MenuItem Header="New WPF item…" c:Ui.Icon="NewFile" Command="{Binding NewWpfItemCommand}" InputGestureText="Ctrl+Shift+N" />
+          <MenuItem Header="Expand XAML abbreviation" c:Ui.Icon="Braces" Command="{Binding ExpandXamlAbbreviationCommand}" InputGestureText="Alt+Shift+E" ToolTip="Replace the abbreviation before the caret, such as sp&gt;btn*2, with the markup it describes" />
+          <MenuItem Header="Wrap with XAML abbreviation…" Command="{Binding WrapWithXamlAbbreviationCommand}" InputGestureText="Alt+Shift+W" ToolTip="Put the selected elements, or the element at the caret, inside the markup of an abbreviation" />
           <MenuItem Header="Switch view ⇄ view model" c:Ui.Icon="Swap" Command="{Binding SwitchRelatedCommand}" InputGestureText="F7" />
           <MenuItem Header="Insert control…" c:Ui.Icon="Plus" Command="{Binding InsertControlCommand}" ToolTip="Search WPF controls and layout patterns and insert one at the caret of a XAML file" />
           <Separator />
@@ -306,6 +308,7 @@
           <MenuItem Header="Cancel running operation" c:Ui.Icon="Stop" Command="{Binding CancelOperationCommand}" />
           <Separator />
           <MenuItem Header="Project properties…" c:Ui.Icon="Settings" Command="{Binding OpenProjectPropertiesCommand}" ToolTip="Settings and launch profiles of the active document's project, or the startup project" />
+          <MenuItem Header="Publish…" c:Ui.Icon="Export" Command="{Binding OpenPublishCommand}" ToolTip="Publish a project to a folder with dotnet publish, with or without a publish profile" />
         </MenuItem>
         <MenuItem Header="_Debug">
           <MenuItem Header="Start / continue" c:Ui.Icon="Play" Command="{Binding DebugCommand}" InputGestureText="F5" />
@@ -357,6 +360,7 @@
           <MenuItem Header="Agents (MCP server)…" c:Ui.Icon="Plug" Command="{Binding OpenSettingsCommand}" CommandParameter="Agents" ToolTip="Let a coding agent use the profilers and the workspace of this IDE" />
           <MenuItem Header="API client…" c:Ui.Icon="Request" Command="{Binding OpenApiClientCommand}" ToolTip="Send HTTP requests, import OpenAPI or Postman collections and generate C# models" />
           <MenuItem Header="Generate C# models…" c:Ui.Icon="Braces" Command="{Binding OpenModelGeneratorCommand}" ToolTip="System.Text.Json or Newtonsoft.Json classes from a JSON sample, a JSON Schema or OpenAPI schemas" />
+          <MenuItem Header="Regular expression workbench…" c:Ui.Icon="Search" Command="{Binding OpenRegexWorkbenchCommand}" ToolTip="Try a pattern on sample text with the .NET engine: matches, groups, replace, split, an explanation and the C# code" />
           <Separator />
           <MenuItem Header="Run task…" c:Ui.Icon="Play" Command="{Binding RunTaskPaletteCommand}" />
           <MenuItem Header="New task…" Command="{Binding Tasks.NewTaskCommand}" />

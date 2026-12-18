@@ -43,7 +43,8 @@ public sealed partial class DebuggerViewModel
         return new(value.Name, value.Value, value.Type, value.VariablesReference, members => MembersReadAt(version, members))
         {
             Assign = capabilities.SetVariable ? text => AssignAsync(version, () => Requests.SetVariableAsync(container, value.Name, text)) : null,
-            ReadOnlyReason = capabilities.SetVariable ? "" : DebugRequests.NoSetVariable
+            ReadOnlyReason = capabilities.SetVariable ? "" : DebugRequests.NoSetVariable,
+            EvaluateName = value.EvaluateName, ReadAt = version
         };
     }
 
@@ -55,7 +56,8 @@ public sealed partial class DebuggerViewModel
         return new(expression, value, type, reference, members => MembersReadAt(version, members))
         {
             Assign = capabilities.SetExpression ? text => AssignAsync(version, () => Requests.SetExpressionAsync(expression, text, frameId)) : null,
-            ReadOnlyReason = capabilities.SetExpression ? "" : DebugRequests.NoSetExpression
+            ReadOnlyReason = capabilities.SetExpression ? "" : DebugRequests.NoSetExpression,
+            EvaluateName = expression, ReadAt = version, FrameId = frameId
         };
     }
 
