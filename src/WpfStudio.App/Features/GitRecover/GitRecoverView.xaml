@@ -96,7 +96,7 @@
             <TextBlock Text="Recover lost work" FontSize="20" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal" VerticalAlignment="Center" />
           </DockPanel>
           <TextBlock Style="{StaticResource Caption}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
-                     Text="Git's reflog remembers where HEAD and each branch pointed, usually for 90 days. A commit no branch or tag has is marked; create a branch at it to keep it for good." />
+                     Text="Git's reflog remembers where HEAD and each branch pointed. A commit no branch or tag has is marked: Git forgets it after 30 days by default, so create a branch at it to keep it." />
         </StackPanel>
 
         <!-- ============================================================ Footer: what runs, Cancel and Close -->
