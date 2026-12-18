@@ -85,7 +85,8 @@ public sealed partial class ApiContractViewModel : ObservableObject
 
     partial void OnSelectedCollectionChanged(ApiCollection? value)
     {
-        RefreshDescriptions();
+        // Another collection starts from its own description: the one it was imported from comes first.
+        RefreshDescriptions(null);
         if (value is null || _restoring) return;
         // The last choices made for this collection, when there are any.
         if (_choices.FirstOrDefault(choice => choice.CollectionId == value.Id) is { } remembered) Restore(remembered);
@@ -97,7 +98,7 @@ public sealed partial class ApiContractViewModel : ObservableObject
             SelectedDescription = Descriptions.FirstOrDefault(candidate => candidate.Kind == ApiContractDescriptionKind.ImportedCopy) ?? SelectedDescription;
         else if (choice.DescriptionPath is { } path)
         {
-            if (FindDescription(path) is null && File.Exists(path)) { _browsed.Add(path); RefreshDescriptions(); }
+            if (FindDescription(path) is null && File.Exists(path)) { _browsed.Add(path); RefreshDescriptions(SelectedDescription); }
             SelectedDescription = FindDescription(path) ?? SelectedDescription;
         }
         if (choice.EnvironmentId is { } environmentId && Environments.FirstOrDefault(environment => environment.Id == environmentId) is { } environment) SelectedEnvironment = environment;
@@ -107,9 +108,9 @@ public sealed partial class ApiContractViewModel : ObservableObject
     private ApiContractDescriptionChoice? FindDescription(string path) =>
         Descriptions.FirstOrDefault(candidate => candidate.Path is not null && string.Equals(candidate.Path, path, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal));
 
-    private void RefreshDescriptions()
+    /// <summary>Lists the collection's descriptions again and chooses <paramref name="previous"/> when it is still listed, else the first.</summary>
+    private void RefreshDescriptions(ApiContractDescriptionChoice? previous)
     {
-        var previous = SelectedDescription;
         Descriptions.Clear();
         if (SelectedCollection is { } collection && ApiContractService.Imported(collection) is { } imported) Descriptions.Add(imported);
         var folder = SolutionFolder;
@@ -173,17 +174,19 @@ public sealed partial class ApiContractViewModel : ObservableObject
     private void RefreshChoices()
     {
         var collectionId = SelectedCollection?.Id;
+        var description = SelectedDescription;
         var environmentId = SelectedEnvironment?.Id;
         Collections.Clear();
         foreach (var collection in _service.Client.Collections) Collections.Add(collection);
         OnPropertyChanged(nameof(HasCollections));
         SelectedEnvironment = Environments.FirstOrDefault(environment => environmentId is not null && environment.Id == environmentId) ?? _service.Client.ActiveEnvironment;
-        // Chosen again even when it stays the same: its description may have been imported or removed since.
+        // Chosen again even when it stays the same: its description may have been imported or removed since. The choices kept
+        // for it are put back only the first time, so a reopened overlay shows what was chosen in it last.
         _restoring = collectionId is not null;
         SelectedCollection = null;
         SelectedCollection = Collections.FirstOrDefault(collection => collection.Id == collectionId) ?? Collections.FirstOrDefault();
+        if (_restoring && SelectedCollection?.Id == collectionId) RefreshDescriptions(description);
         _restoring = false;
-        if (collectionId is null && SelectedCollection is { } first && _choices.FirstOrDefault(choice => choice.CollectionId == first.Id) is { } remembered) Restore(remembered);
     }
 
     [RelayCommand(CanExecute = nameof(CanEdit))]
@@ -193,7 +196,7 @@ public sealed partial class ApiContractViewModel : ObservableObject
         if (path is null) return;
         if (!ApiContractDiscovery.HasDescriptionExtension(path)) { Error = $"{Path.GetFileName(path)} is not a .json, .yaml or .yml file. An OpenAPI description is one of those."; return; }
         Error = null;
-        if (FindDescription(path) is null) { _browsed.Add(path); RefreshDescriptions(); }
+        if (FindDescription(path) is null) { _browsed.Add(path); RefreshDescriptions(SelectedDescription); }
         SelectedDescription = FindDescription(path);
     }
 
