@@ -25,8 +25,9 @@ public interface IBenchmarkProcessStarter
 /// <param name="SolutionDirectory">The folder of the open solution; the run's files go to <c>.wpfstudio/benchmarks/runs</c> in it.</param>
 /// <param name="Filters">BenchmarkDotNet's --filter patterns, at least one.</param>
 /// <param name="Baselines">The --filter names of the baseline methods ([Benchmark(Baseline = true)]), for the Ratio column.</param>
+/// <param name="RunId">The id the run should have, from <see cref="BenchmarkCommandLine.RunId"/>, so that it is known before the run starts; another is chosen when its folder is taken.</param>
 public sealed record BenchmarkRunRequest(string ProjectPath, string SolutionDirectory, IReadOnlyList<string> Filters, BenchmarkJob Job = BenchmarkJob.Short, bool Memory = true,
-    IReadOnlyList<string>? Baselines = null);
+    IReadOnlyList<string>? Baselines = null, string? RunId = null);
 
 /// <summary>How a run went: the record the history keeps, where its files are and what was wrong.</summary>
 /// <param name="CommandLine">The command as it was run, to show and to copy.</param>
@@ -87,7 +88,9 @@ public sealed partial class BenchmarkRunner(IBenchmarkProcessStarter? starter = 
     {
         var startedAt = _time.GetLocalNow();
         var runs = RunsDirectory(request.SolutionDirectory);
-        var id = BenchmarkCommandLine.RunId(startedAt, name => Directory.Exists(Path.Combine(runs, name)));
+        var id = request.RunId is { } wanted && RunFolder().IsMatch(wanted) && !Directory.Exists(Path.Combine(runs, wanted))
+            ? wanted
+            : BenchmarkCommandLine.RunId(startedAt, name => Directory.Exists(Path.Combine(runs, name)));
         var artifacts = Path.Combine(runs, id);
         var arguments = BenchmarkCommandLine.Arguments(request.ProjectPath, request.Filters, request.Job, request.Memory, artifacts);
         var commandLine = BenchmarkCommandLine.Display(arguments);

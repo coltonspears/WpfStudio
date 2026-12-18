@@ -75,6 +75,9 @@ With it on, these tools save as the IDE's own commands do: a file that already h
 | `trace_events` / `trace_event_groups` / `trace_event` | Read | Exact events by kind, in pages; grouped with count, total, average, 95th percentile and worst; one event with its stack and properties |
 | `trace_compare` | Read | What got slower or faster between two traces |
 | `trace_export` | Control | Write a trace into the trace folder as speedscope JSON, or as a copy of the recording (`.nettrace`, or `.etl` for .NET Framework) |
+| `benchmarks_list` | Read | The solution's BenchmarkDotNet benchmarks, found in the source without a build: for each method its class, the `--filter` that runs it alone, whether it is the baseline, its parameters and arguments, and why BenchmarkDotNet would refuse its class |
+| `benchmarks_run` | Build | Run one project's benchmarks, or the classes and methods named, with `dotnet run -c Release`, a job (dry, short, medium, default) and the memory diagnoser; waits up to `waitSeconds` (at most 600) and returns the results compared with the pinned baseline or the previous run, else the run's id |
+| `benchmarks_results` | Read | A run from the history (the latest, a project's latest, or one by id): `running` while it goes on, then each benchmark's mean, error, allocations and ratio, what got slower or faster beyond the threshold and both runs' error, and allocation increases; at most 50 regressions and 200 results a page |
 
 ### Memory profiler
 

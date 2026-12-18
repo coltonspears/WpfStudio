@@ -149,6 +149,19 @@ public sealed class BenchmarkRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task ARunTakesTheIdItWasGivenUnlessItsFolderIsTaken()
+    {
+        var runner = new BenchmarkRunner(new FakeStarter(process => process.Exit(0, Report)));
+        var given = await runner.RunAsync(Request() with { RunId = "20261218-090000" }, null, CancellationToken.None);
+        Assert.Equal("20261218-090000", given.Run.Id);
+        var taken = await runner.RunAsync(Request() with { RunId = "20261218-090000" }, null, CancellationToken.None);
+        Assert.NotEqual("20261218-090000", taken.Run.Id);
+        var odd = await runner.RunAsync(Request() with { RunId = "../elsewhere" }, null, CancellationToken.None);
+        Assert.Equal(BenchmarkRunner.RunsDirectory(Solution), Path.GetDirectoryName(odd.ArtifactsDirectory));
+        Assert.NotEqual("../elsewhere", odd.Run.Id);
+    }
+
+    [Fact]
     public void OnlyTheNewestRunFoldersAreKept()
     {
         var runs = BenchmarkRunner.RunsDirectory(Solution);
