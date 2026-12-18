@@ -71,13 +71,16 @@ public interface IProjectInsightHost
 /// <param name="Percent">Share of the build's wall time; more than 100 for work that ran side by side.</param>
 public sealed record BuildTimingStep(string Name, double Seconds, double Percent, int Calls);
 
+/// <summary>A task of the build, as <see cref="BuildTimingStep"/> is a target: a type of its own, so that each list has its own schema.</summary>
+public sealed record BuildTimingTask(string Name, double Seconds, double Percent, int Calls);
+
 public sealed record BuildTimingProject(string Name, double Seconds, double Percent, string State, string Path, int? Warnings = null, int? Errors = null);
 
 /// <param name="Outcome">succeeded, failed, cancelled or unfinished.</param>
 /// <param name="HasTimings">False when MSBuild wrote no performance summary (a cancelled or broken-off build): projects are listed without times.</param>
 /// <param name="EarlierRuns">Older timed builds kept for this workspace; the timing report's History lists them.</param>
 public sealed record BuildTimingReport(string Started, string Scope, string Configuration, string Operation, string Outcome, double Seconds, bool HasTimings,
-    IReadOnlyList<BuildTimingProject> Projects, IReadOnlyList<BuildTimingStep> Targets, IReadOnlyList<BuildTimingStep> Tasks, int Warnings, int Errors,
+    IReadOnlyList<BuildTimingProject> Projects, IReadOnlyList<BuildTimingStep> Targets, IReadOnlyList<BuildTimingTask> Tasks, int Warnings, int Errors,
     double? RestoreSeconds = null, IReadOnlyList<string>? Findings = null, string? Comparison = null, int? EarlierRuns = null, bool Truncated = false, string? Note = null);
 
 public sealed record ProjectGraphRow(string Name, string Path, IReadOnlyList<string> References, IReadOnlyList<string> ReferencedBy);
@@ -127,7 +130,7 @@ internal sealed class ProjectInsightTools(IProjectInsightHost host, IStudioHost 
         bool truncated = projects.Length > most || targets.Length > most || tasks.Length > most;
         return new(ToolInput.Time(timing.StartedAt), timing.Scope, timing.Configuration, timing.Operation, timing.Outcome, Seconds(timing.Total), timing.HasTimings,
             [.. projects.Take(most).Select(p => new BuildTimingProject(p.Name, Seconds(p.Time), Percent(p.Share), p.State, p.Path, p.Warnings > 0 ? p.Warnings : null, p.Errors > 0 ? p.Errors : null))],
-            [.. targets.Take(most).Select(Step)], [.. tasks.Take(most).Select(Step)], timing.Warnings, timing.Errors,
+            [.. targets.Take(most).Select(Step)], [.. tasks.Take(most).Select(task => new BuildTimingTask(task.Name, Seconds(task.Time), Percent(task.Share), task.Calls))], timing.Warnings, timing.Errors,
             timing.Restore is { } restore ? Seconds(restore) : null, timing.Findings.Count == 0 ? null : [.. timing.Findings.Take(20).Select(f => ToolInput.Clip(f, 600)!)],
             ToolInput.Clip(timing.Comparison, 1000), timing.EarlierRuns > 0 ? timing.EarlierRuns : null, truncated,
             !timing.HasTimings ? "MSBuild wrote no performance summary for this build (it was cancelled or did not finish), so only the projects are listed. Ask the user for a new timed build."
