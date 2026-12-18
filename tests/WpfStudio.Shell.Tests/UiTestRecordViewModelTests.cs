@@ -340,11 +340,15 @@ public sealed class UiTestRecordViewModelTests : IDisposable
         Assert.False(test.Shell.UiTestRecord.IsOpen);
     });
 
-    /// <summary>What the store has written for the solution so far; empty before the first save.</summary>
+    /// <summary>
+    /// What the store has written for the solution so far; empty before the first save, and while a save replaces the file. The store
+    /// writes a temporary file and renames it over this one, and while the rename holds the file, no one can open it to read.
+    /// </summary>
     private string SavedText()
     {
         string folder = Path.Combine(_root, "data", "uitest-record");
-        return Directory.Exists(folder) ? string.Concat(Directory.GetFiles(folder, "*.json").Select(File.ReadAllText)) : "";
+        try { return Directory.Exists(folder) ? string.Concat(Directory.GetFiles(folder, "*.json").Select(File.ReadAllText)) : ""; }
+        catch (IOException) { return ""; }
     }
 
     private static async Task UntilAsync(Func<bool> condition)
