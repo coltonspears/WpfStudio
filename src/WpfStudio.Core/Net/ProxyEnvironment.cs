@@ -14,8 +14,8 @@ public sealed record ProxyEnvironment(IReadOnlyDictionary<string, string> Variab
     /// <summary>The address Windows is asked about in System mode: a public HTTPS server of the kind agents call.</summary>
     public static Uri SystemProbe { get; } = new("https://api.anthropic.com/");
 
-    /// <summary>Nothing to pass and nothing to say.</summary>
-    public static ProxyEnvironment Empty { get; } = new(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase), []);
+    /// <summary>Nothing to pass and nothing to say. Shared, so it cannot be changed.</summary>
+    public static ProxyEnvironment Empty { get; } = new(System.Collections.ObjectModel.ReadOnlyDictionary<string, string>.Empty, []);
 
     private static readonly string[] Loopback = ["localhost", "127.0.0.1", "::1"];
     // On Windows the lower-case names are the same variables; elsewhere a tool may have set either.
