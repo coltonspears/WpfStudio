@@ -403,6 +403,12 @@ public static class ReleaseNoteCatalog
             "Wrap elements in a container or remove one, and convert between attributes and property elements, StackPanel and Grid, and self-closing and open tags.",
             "On a binding to a member the view model lacks, create the property or command in that class's own style and go to it; a view can also declare the view model named for it as its d:DataContext.",
         ]),
+        new("Unreleased", "Look at pictures and binary files, and preview Markdown",
+        [
+            "Opening a picture shows it in quick look: fitted, zoomable and pannable on a checkerboard, dark or light backdrop, with its size, DPI and pixel format, every size of an icon, and the colour under the pointer. Copy its pack URI, an Image element or the picture itself, and move to the next or previous picture of the folder with the arrow keys.",
+            "Other binary files show the hex of their start and what kind of file they are, with the name and target framework of a .NET assembly.",
+            "A Markdown file's Preview chip shows the rendered text beside the source or on its own. It follows typing and scrolling, and its links open in the browser or in WpfStudio.",
+        ]),
         new("Unreleased", "A more useful completion list",
         [
             "The C# completion list shows a glyph for each entry's kind and its namespace or containing type, never cuts a name off, and describes the selected entry beside the list with its signature and documentation.",
