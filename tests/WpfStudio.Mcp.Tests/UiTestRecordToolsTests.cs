@@ -25,9 +25,10 @@ public sealed class UiTestRecordToolsTests : IDisposable
         public List<string> Calls { get; } = [];
         public bool HasFlaUI { get; set; }
 
-        public Task<string> StartAsync(CancellationToken cancellationToken)
+        public Task<string> StartAsync(bool clear, CancellationToken cancellationToken)
         {
-            Calls.Add("start");
+            Calls.Add(clear ? "start, clearing" : "start");
+            if (clear) Steps.Clear();
             if (!AppRunning) throw new InvalidOperationException("No application runs with inspection. Start one with Debug › Run with inspection, then record.");
             Recording = true;
             return Task.FromResult("Recording.");
@@ -129,6 +130,10 @@ public sealed class UiTestRecordToolsTests : IDisposable
         Assert.Contains("between 1 and 500", await agent.FailAsync("uitest_steps", new { limit = 501 }), StringComparison.Ordinal);
         Assert.Contains("negative", await agent.FailAsync("uitest_steps", new { offset = -1 }), StringComparison.Ordinal);
         Assert.Equal(["start", "stop"], host.Calls);
+
+        Assert.Equal("Recording.", (await agent.CallAsync("uitest_record_start", new { clear = true })).Str("message"));
+        Assert.Equal(0, (await agent.CallAsync("uitest_steps")).GetProperty("total").GetInt32());
+        Assert.Equal(["start", "stop", "start, clearing"], host.Calls);
     }
 
     [Fact]

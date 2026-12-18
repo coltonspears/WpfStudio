@@ -19,9 +19,12 @@ public sealed record UiTestRecordGenerateContext(string AppPath, string? AppName
 /// <summary>What the UI test tools need from the IDE. Every member may be called from any thread.</summary>
 public interface IUiTestRecordToolHost
 {
-    /// <summary>Starts recording in the application WpfStudio inspects, as Record UI test… does.</summary>
+    /// <summary>
+    /// Starts recording in the application WpfStudio inspects, as Record UI test… does. New steps are added after the ones recorded before,
+    /// unless <paramref name="clear"/> deletes those first.
+    /// </summary>
     /// <exception cref="InvalidOperationException">No application runs with inspection, or it cannot record; the message says which.</exception>
-    Task<string> StartAsync(CancellationToken cancellationToken);
+    Task<string> StartAsync(bool clear, CancellationToken cancellationToken);
 
     /// <summary>Stops the recording and returns every step.</summary>
     /// <exception cref="InvalidOperationException">Nothing is being recorded and nothing was.</exception>
@@ -78,10 +81,12 @@ internal sealed class UiTestRecordTools(IUiTestRecordToolHost host)
 
     [McpServerTool(Name = "uitest_record_start", Title = "Start recording a UI test", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [McpToolAccess(McpAccess.Control)]
-    [Description("Starts recording a UI test in the WPF app WpfStudio runs with inspection. From now on, clicks, typing, list and combo box selections, check boxes, shortcuts (Ctrl, Alt, function keys, Enter, Escape) and windows opening or closing become steps. Password boxes are recorded as a step that reads an environment variable, never their text. Starting again discards the steps not yet stopped. Fails when no app runs with inspection: start it with Debug › Run with inspection first.")]
-    public async Task<Done> Start(CancellationToken cancellationToken)
+    [Description("Starts recording a UI test in the WPF app WpfStudio runs with inspection. From now on, clicks, typing, list and combo box selections, check boxes, shortcuts (Ctrl, Alt, function keys, Enter, Escape) and windows opening or closing become steps, added after the steps recorded before. Password boxes are recorded as a step that reads an environment variable, never their text. When it is recording already, nothing changes. Fails when no app runs with inspection: start it with Debug › Run with XAML inspection first.")]
+    public async Task<Done> Start(
+        [Description("true to delete the steps recorded before and start from none; false, the default, keeps them.")] bool clear = false,
+        CancellationToken cancellationToken = default)
     {
-        try { return new(await host.StartAsync(cancellationToken).ConfigureAwait(false)); }
+        try { return new(await host.StartAsync(clear, cancellationToken).ConfigureAwait(false)); }
         catch (InvalidOperationException ex) { throw new McpException(ToolInput.Clip(ex.Message, 2000)!); }
     }
 
