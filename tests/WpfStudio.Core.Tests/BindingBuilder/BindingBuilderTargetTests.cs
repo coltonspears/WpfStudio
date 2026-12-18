@@ -163,4 +163,19 @@ public sealed class BindingBuilderTargetTests
         Assert.Null(target.PathQuery(View, new BindingBuilderMarkup(), "Matrix[0,1]"));
         Assert.Null(target.PathQuery(View.Insert(0, " "), new BindingBuilderMarkup(), ""));
     }
+
+    [Fact]
+    public void AFileThatPrefixesWpfsNamespaceGetsBindingsWithThatPrefix()
+    {
+        const string prefixed = "<p:Window xmlns:p=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\">"
+            + "<p:TextBlock Text=\"Hello\"/></p:Window>";
+        var target = At("Hello", prefixed);
+        Assert.Equal("p:", target.PresentationPrefix);
+        var query = target.PathQuery(prefixed, new BindingBuilderMarkup(), "")!.Value;
+        Assert.Contains("Text=\"{p:Binding Path=a}\"", query.Text);
+
+        // The default namespace wins when both spell it.
+        Assert.Equal("", At("Path=Name").PresentationPrefix);
+        Assert.Equal("", At("Hello", prefixed.Replace("xmlns:x=", "xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=", StringComparison.Ordinal)).PresentationPrefix);
+    }
 }

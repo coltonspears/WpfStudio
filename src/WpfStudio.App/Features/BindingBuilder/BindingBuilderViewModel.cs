@@ -253,7 +253,7 @@ public sealed partial class BindingBuilderViewModel(IBindingBuilderHost host) : 
         {
             _target = target;
             var binding = target.Binding;
-            _original = binding ?? new BindingBuilderMarkup();
+            _original = binding ?? new BindingBuilderMarkup { Name = target.PresentationPrefix + "Binding" };
             _defaultMode = defaults.Mode;
             _replaces = binding is null && target.Value.Trim().Length > 0 ? target.Value.Trim() : null;
             Error = "";
@@ -317,7 +317,7 @@ public sealed partial class BindingBuilderViewModel(IBindingBuilderHost host) : 
 
             var converters = new List<BindingBuilderChoice<string?>> { new(null, "(none)") };
             converters.AddRange(resources.Where(resource => resource.Resource.IsConverter(converterTypes))
-                .Select(resource => new BindingBuilderChoice<string?>(BindingBuilderMarkup.StaticResource(resource.Resource.Key), resource.Resource.Key, resource.Detail)));
+                .Select(resource => new BindingBuilderChoice<string?>(BindingBuilderMarkup.StaticResource(resource.Resource.Key, target.PresentationPrefix), resource.Resource.Key, resource.Detail)));
             var converter = converters.FirstOrDefault(choice => _original.Converter is { } written
                 && (choice.Value == written || choice.Value is not null && BindingBuilderMarkup.StaticResourceKey(choice.Value) is { } key && key == BindingBuilderMarkup.StaticResourceKey(written)));
             if (_original.Converter is { } original && converter is null)
@@ -404,8 +404,8 @@ public sealed partial class BindingBuilderViewModel(IBindingBuilderHost host) : 
     private BindingBuilderMarkup Sources(BindingBuilderMarkup markup) => SourceKind?.Value switch
     {
         BindingBuilderSourceKind.ElementName => markup with { ElementName = ElementName?.Trim() is { Length: > 0 } name ? name : null, RelativeSource = null, Source = null },
-        BindingBuilderSourceKind.Relative => markup with { ElementName = null, RelativeSource = Relative()?.Write(), Source = null },
-        BindingBuilderSourceKind.Resource => markup with { ElementName = null, RelativeSource = null, Source = SourceResource is { } resource ? BindingBuilderMarkup.StaticResource(resource.Value) : null },
+        BindingBuilderSourceKind.Relative => markup with { ElementName = null, RelativeSource = Relative()?.Write(_target?.PresentationPrefix ?? ""), Source = null },
+        BindingBuilderSourceKind.Resource => markup with { ElementName = null, RelativeSource = null, Source = SourceResource is { } resource ? BindingBuilderMarkup.StaticResource(resource.Value, _target?.PresentationPrefix ?? "") : null },
         BindingBuilderSourceKind.AsWritten => markup with { ElementName = _original.ElementName, RelativeSource = _original.RelativeSource, Source = _original.Source },
         _ => markup with { ElementName = null, RelativeSource = null, Source = null },
     };

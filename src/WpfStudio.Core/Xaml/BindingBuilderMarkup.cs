@@ -131,15 +131,15 @@ public sealed record BindingBuilderMarkup
     /// <summary>The key of a <c>{StaticResource Key}</c> (or <c>ResourceKey=Key</c>) value; null for anything else.</summary>
     public static string? StaticResourceKey(string? value)
     {
-        if (value is null || BindingBuilderExtension.Parse(value) is not { } extension || extension.Name != "StaticResource" || extension.Arguments.Count != 1) return null;
+        if (value is null || BindingBuilderExtension.Parse(value) is not { } extension || !IsPresentationName(extension.Name, "StaticResource") || extension.Arguments.Count != 1) return null;
         var argument = extension.Arguments[0];
         if (argument.Name is not (null or "ResourceKey")) return null;
         var key = Logical(argument.Value);
         return key.Length == 0 || IsMarkup(key) ? null : key;
     }
 
-    /// <summary>The value that refers to the resource <paramref name="key"/>.</summary>
-    public static string StaticResource(string key) => "{StaticResource " + Value(key) + "}";
+    /// <summary>The value that refers to the resource <paramref name="key"/>, with WPF's namespace spelt <paramref name="prefix"/> (<c>p:</c>, or empty).</summary>
+    public static string StaticResource(string key, string prefix = "") => "{" + prefix + "StaticResource " + Value(key) + "}";
 
     /// <summary>The .NET format string that <see cref="StringFormat"/> holds: <c>{0:N2}</c> for <c>{}{0:N2}</c>; null when it is unset or nested markup.</summary>
     public static string? FormatOf(string? value) => value is null || IsMarkup(value) ? null : value.StartsWith("{}", StringComparison.Ordinal) ? value[2..] : value;
@@ -185,7 +185,10 @@ public sealed record BindingBuilderMarkup
         return depth == 0;
     }
 
-    private static bool IsBindingName(string name) => name == "Binding" || name.EndsWith(":Binding", StringComparison.Ordinal) && name.IndexOf(':') == name.Length - 8;
+    private static bool IsBindingName(string name) => IsPresentationName(name, "Binding");
+    /// <summary>Whether <paramref name="name"/> is <paramref name="local"/>, bare or with one prefix (<c>p:Binding</c>).</summary>
+    internal static bool IsPresentationName(string name, string local) =>
+        name == local || name.Length > local.Length + 1 && name.EndsWith(local, StringComparison.Ordinal) && name.IndexOf(':') == name.Length - local.Length - 1;
     private static bool IsDefault(string? value, string defaultValue) => value is null || value.Length == 0 || value.Equals(defaultValue, StringComparison.OrdinalIgnoreCase);
     private static string Known(string value, IReadOnlyList<string> names, string defaultName) =>
         value.Equals(defaultName, StringComparison.OrdinalIgnoreCase) ? defaultName : names.FirstOrDefault(name => name.Equals(value, StringComparison.OrdinalIgnoreCase)) ?? value;
@@ -204,7 +207,7 @@ public sealed record BindingBuilderRelativeSource(BindingBuilderRelativeMode Mod
     /// <summary>The relative source in <paramref name="value"/>; null for one the builder cannot edit, such as PreviousData, which is then kept as written.</summary>
     public static BindingBuilderRelativeSource? Parse(string? value)
     {
-        if (value is null || BindingBuilderExtension.Parse(value) is not { Name: "RelativeSource" } extension) return null;
+        if (value is null || BindingBuilderExtension.Parse(value) is not { } extension || !BindingBuilderMarkup.IsPresentationName(extension.Name, "RelativeSource")) return null;
         string? mode = null, type = null; int level = 1;
         foreach (var argument in extension.Arguments)
         {
@@ -238,12 +241,15 @@ public sealed record BindingBuilderRelativeSource(BindingBuilderRelativeMode Mod
         }
     }
 
-    /// <summary>The shortest markup: <c>{RelativeSource Self}</c>, or <c>{RelativeSource AncestorType=Grid, AncestorLevel=2}</c>, whose type implies FindAncestor.</summary>
-    public string Write() => Mode switch
+    /// <summary>
+    /// The shortest markup: <c>{RelativeSource Self}</c>, or <c>{RelativeSource AncestorType=Grid, AncestorLevel=2}</c>, whose type implies
+    /// FindAncestor; with WPF's namespace spelt <paramref name="prefix"/> (<c>p:</c>, or empty).
+    /// </summary>
+    public string Write(string prefix = "") => Mode switch
     {
-        BindingBuilderRelativeMode.Self => "{RelativeSource Self}",
-        BindingBuilderRelativeMode.TemplatedParent => "{RelativeSource TemplatedParent}",
-        _ => "{RelativeSource AncestorType=" + BindingBuilderMarkup.Value(AncestorType ?? "") + (AncestorLevel > 1 ? ", AncestorLevel=" + AncestorLevel.ToString(System.Globalization.CultureInfo.InvariantCulture) : "") + "}",
+        BindingBuilderRelativeMode.Self => "{" + prefix + "RelativeSource Self}",
+        BindingBuilderRelativeMode.TemplatedParent => "{" + prefix + "RelativeSource TemplatedParent}",
+        _ => "{" + prefix + "RelativeSource AncestorType=" + BindingBuilderMarkup.Value(AncestorType ?? "") + (AncestorLevel > 1 ? ", AncestorLevel=" + AncestorLevel.ToString(System.Globalization.CultureInfo.InvariantCulture) : "") + "}",
     };
 }
 

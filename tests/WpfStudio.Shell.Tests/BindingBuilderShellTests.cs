@@ -1,6 +1,7 @@
 using WpfStudio.App.Features.BindingBuilder;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Core.Text;
+using WpfStudio.Core.Xaml;
 
 namespace WpfStudio.Shell.Tests;
 
@@ -22,9 +23,10 @@ public sealed class BindingBuilderShellTests
         + "</Window>\n";
 
     /// <summary>Opens the view with the caret just after <paramref name="marker"/>'s first character and counts the edits applied as one undo step each.</summary>
-    private static async Task<(EditorViewModel Editor, Func<int> Steps)> OpenAsync(ShellTestContext test, string marker)
+    private static async Task<(EditorViewModel Editor, Func<int> Steps)> OpenAsync(ShellTestContext test, string marker, string? view = null)
     {
-        var path = await test.CreateFileAsync("Views/MainWindow.xaml", View);
+        view ??= View;
+        var path = await test.CreateFileAsync("Views/MainWindow.xaml", view);
         await test.Shell.OpenDocumentAsync(path);
         var editor = test.Shell.ActiveDocument!;
         var steps = 0;
@@ -37,7 +39,7 @@ public sealed class BindingBuilderShellTests
             editor.State.Content = content;
             return true;
         };
-        editor.State.CaretOffset = View.IndexOf(marker, StringComparison.Ordinal) + 1;
+        editor.State.CaretOffset = view.IndexOf(marker, StringComparison.Ordinal) + 1;
         await test.Shell.EditBindingCommand.ExecuteAsync(null);
         return (editor, () => steps);
     }
@@ -148,5 +150,30 @@ public sealed class BindingBuilderShellTests
 
         Assert.False(test.Shell.BindingBuilder.IsOpen);
         Assert.Equal("Edit binding: x:Name is a XAML directive and cannot hold a binding.", test.Shell.Status);
+    }
+
+    [Fact]
+    public async Task AFileThatPrefixesWpfsNamespaceGetsEveryExtensionWithThatPrefix()
+    {
+        await using var test = new ShellTestContext();
+        var view = View.Replace("<Window " + Ns + ">", "<p:Window xmlns:p=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\">", StringComparison.Ordinal)
+            .Replace("</Window>", "</p:Window>", StringComparison.Ordinal).Replace("<Window.", "<p:Window.", StringComparison.Ordinal).Replace("</Window.", "</p:Window.", StringComparison.Ordinal)
+            .Replace("<StackPanel>", "<p:StackPanel>", StringComparison.Ordinal).Replace("</StackPanel>", "</p:StackPanel>", StringComparison.Ordinal)
+            .Replace("<BooleanToVisibilityConverter", "<p:BooleanToVisibilityConverter", StringComparison.Ordinal).Replace("<SolidColorBrush", "<p:SolidColorBrush", StringComparison.Ordinal)
+            .Replace("<TextBox ", "<p:TextBox ", StringComparison.Ordinal).Replace("<TextBlock ", "<p:TextBlock ", StringComparison.Ordinal).Replace("<Border ", "<p:Border ", StringComparison.Ordinal);
+        var (editor, _) = await OpenAsync(test, "Visible\"", view);
+        var form = test.Shell.BindingBuilder;
+
+        Assert.True(form.IsOpen);
+        form.Path = "IsBusy";
+        form.Converter = form.Converters.Single(choice => choice.Label == "BoolToVis");
+        Assert.Equal("Visibility=\"{p:Binding IsBusy, Converter={p:StaticResource BoolToVis}}\"", form.Preview);
+
+        form.Converter = form.Converters[0];
+        form.SourceKind = form.SourceKinds.Single(choice => choice.Value == BindingBuilderSourceKind.Relative);
+        form.RelativeMode = form.RelativeModes.Single(choice => choice.Value == BindingBuilderRelativeMode.Self);
+        Assert.Equal("Visibility=\"{p:Binding IsBusy, RelativeSource={p:RelativeSource Self}}\"", form.Preview);
+        form.ApplyCommand.Execute(null);
+        Assert.Contains("<p:Border Visibility=\"{p:Binding IsBusy, RelativeSource={p:RelativeSource Self}}\"/>", editor.State.Content, StringComparison.Ordinal);
     }
 }

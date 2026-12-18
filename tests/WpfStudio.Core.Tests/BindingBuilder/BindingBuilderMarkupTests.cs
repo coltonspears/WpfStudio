@@ -139,4 +139,18 @@ public sealed class BindingBuilderMarkupTests
         Assert.Equal("{StaticResource 'My, Key'}", BindingBuilderMarkup.StaticResource("My, Key"));
         Assert.Equal("My, Key", BindingBuilderMarkup.StaticResourceKey("{StaticResource 'My, Key'}"));
     }
+
+    [Fact]
+    public void PrefixedResourceAndRelativeSourceAreReadAndWrittenWithTheirPrefix()
+    {
+        Assert.Equal("Accent", BindingBuilderMarkup.StaticResourceKey("{p:StaticResource Accent}"));
+        Assert.Null(BindingBuilderMarkup.StaticResourceKey("{a:b:StaticResource Accent}"));
+        Assert.Null(BindingBuilderMarkup.StaticResourceKey("{:StaticResource Accent}"));
+        Assert.Equal("{p:StaticResource Accent}", BindingBuilderMarkup.StaticResource("Accent", "p:"));
+
+        Assert.Equal(BindingBuilderRelativeMode.Self, BindingBuilderRelativeSource.Parse("{p:RelativeSource Self}")!.Mode);
+        Assert.Equal("{p:RelativeSource Self}", new BindingBuilderRelativeSource(BindingBuilderRelativeMode.Self).Write("p:"));
+        Assert.Equal("{p:RelativeSource AncestorType=p:Grid}", new BindingBuilderRelativeSource(BindingBuilderRelativeMode.FindAncestor, "p:Grid").Write("p:"));
+        Assert.Equal("{p:Binding Name}", new BindingBuilderMarkup { Name = "p:Binding", Path = "Name" }.Write());
+    }
 }

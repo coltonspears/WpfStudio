@@ -42,6 +42,11 @@ public sealed record BindingBuilderTarget(
     public string PropertyOwner => Attribute.Contains('.') ? Attribute[(Attribute.IndexOf(':') + 1)..Attribute.LastIndexOf('.')] : ElementLocalName;
     /// <summary>Whether the owner is a WPF type, so its defaults can be looked up: no prefix on an attached owner, a WPF element otherwise.</summary>
     public bool PropertyOwnerIsPresentation => Attribute.Contains('.') ? !Attribute.Contains(':') && ElementNamespace == Presentation : ElementNamespace == Presentation;
+    /// <summary>
+    /// How the element spells WPF's namespace: empty where it is the default namespace, <c>p:</c> where only <c>xmlns:p</c> declares it. A binding,
+    /// RelativeSource or StaticResource the builder writes takes this prefix, or WPF cannot resolve the extension.
+    /// </summary>
+    public string PresentationPrefix { get; init; } = "";
     /// <summary>"TextBox.Text", or "Grid.Row on Button" for an attached property.</summary>
     public string Title => Attribute.Contains('.') ? $"{Attribute} on {Element}" : $"{Element}.{Attribute}";
 
@@ -82,7 +87,7 @@ public sealed record BindingBuilderTarget(
     {
         if (prefix.Length > 0 && BindingBuilderMarkup.Value(prefix) != prefix) return null;
         if (ValueEnd > text.Length || !text.AsSpan(ElementStart).StartsWith(StartTag, StringComparison.Ordinal)) return null;
-        var head = (sources with { Path = null, Name = Binding?.Name ?? "Binding" }).Write()[..^1];
+        var head = (sources with { Path = null, Name = Binding?.Name ?? PresentationPrefix + "Binding" }).Write()[..^1];
         // A placeholder member after the caret: completion then lists every member, as at "Customer.|".
         var before = Encode(head + (head.Contains(' ') ? ", " : " ") + "Path=" + (prefix.Length > 0 ? prefix + "." : ""));
         var value = before + Encode("a}");
@@ -125,8 +130,13 @@ public sealed record BindingBuilderTarget(
         }
         return new(element.Name, element.Xml.Name.LocalName, element.Xml.Name.NamespaceName, element.Start, text[element.Start..element.StartTagEnd],
             attribute.Name, attribute.ValueStart, attribute.ValueEnd, attribute.Quote, value, BindingBuilderMarkup.Parse(value),
-            NamesInScope(element), ancestors, inTemplate, ResourcesInScope(element), hasDataContext);
+            NamesInScope(element), ancestors, inTemplate, ResourcesInScope(element), hasDataContext)
+        { PresentationPrefix = PrefixOf(element.Xml) };
     }
+
+    /// <summary>The prefix WPF's namespace has on <paramref name="element"/>: none as the default namespace (or when nothing declares it), else <c>p:</c>.</summary>
+    private static string PrefixOf(XElement element) =>
+        element.GetDefaultNamespace().NamespaceName != Presentation && element.GetPrefixOfNamespace(Presentation) is { Length: > 0 } prefix ? prefix + ":" : "";
 
     private static bool IsTemplate(SourceElement element) => element.Xml.Name.NamespaceName == Presentation && Templates.Contains(element.Xml.Name.LocalName);
 
