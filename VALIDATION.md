@@ -2304,6 +2304,24 @@ The local win-x64 package was refreshed (`binding-path-publish.log`). **18 overl
 
 The [binding explanation guide](docs/xaml-binding-diagnostics.md) records supported observations and limitations. Continuous between-poll diagnosis, complete current null/conversion attribution, broader runtime compatibility and the [remaining full designer acceptance work](docs/xaml-devtools-design.md#full-goal-acceptance-ledger) are still outstanding. No new physical input or performance comparison was collected. The resource performance report below remains tied to its recorded earlier worker payload hashes.
 
+## WPF refactorings under Ctrl+. (2026-12-17)
+
+Five Roslyn refactorings for C# join the Ctrl+. list: convert an auto-property to a dependency property (read-only through a key when its setter is not public, optionally with a change callback), add the wrapper of a registered dependency property or Get/Set of an attached one, convert an auto-property to a notifying property (one, or every one of the class), convert one to a CommunityToolkit `[ObservableProperty]` field, and implement `INotifyPropertyChanged`.
+
+Everything here was done in a Linux container with .NET SDK 10.0.405 and `EnableWindowsTargeting=true`. No WPF code ran, and nothing was seen in the editor.
+
+- Ran: `WpfRefactoringDependencyPropertyTests`, `WpfRefactoringNotifyingPropertyTests` and `WpfRefactoringCatalogTests` in Workspace.Tests, 148 of 148 passed. They run over small in-memory projects and compare the exact resulting text, then compile it and require no errors. WPF and CommunityToolkit.Mvvm do not exist there: `DependencyObject`, `DependencyProperty`, `DependencyPropertyKey`, `PropertyMetadata`, `DependencyPropertyChangedEventArgs`, `ObservableObject` and the toolkit's attributes are stand-ins declared as source text in the test project, with the same names, namespaces and overloads as the real ones.
+- They cover each refactoring and each case where it is not offered, next to one where it is; nullable annotations on and off; file-scoped and block namespaces, usings inside a namespace and a file with none; nested, generic and partial classes across two files; tabs, two and four spaces; CRLF and LF kept; comments, documentation and attributes kept; each of the three ways a class raises `PropertyChanged`, including a helper in a base class in another file; field names following the class.
+- Through `CodeActionCatalog.GetAsync`: the dependency property actions and Implement INotifyPropertyChanged arrive with the built-in ones, and none of these is offered in a class that has nothing to do with WPF. With the registration line removed from `CodeActionCatalog.Load`, the two arrival tests failed.
+- A caret in a method body, an expression-bodied member, a full property's accessor, a plain field or a constructor asks for no semantic model (counted through an internal hook), through the catalog and per provider; a caret on an auto-property does ask, so the count is real.
+- Compiled only, with 0 warnings and 0 errors: `WpfStudio.App`, to show nothing else broke. No App code changed.
+
+Not validated:
+
+- Anything against the real WPF and CommunityToolkit.Mvvm assemblies, and the generated `[ObservableProperty]` property, which needs the toolkit's source generator.
+- The actions in the editor on Windows: their order among Roslyn's, the preview and undo.
+- Projects with an `.editorconfig` that asks for another indentation than the file has: added code follows the file, not the configuration.
+
 ## XAML DevTools: resource scalability and compiler metadata reuse (2026-09-28)
 
 Ordinary XAML language requests now capture the current document/application dictionary dependency closure instead of reading every evaluated view. A separate bounded catalog retains all evaluated URI candidates, including unloaded duplicates. Physical reads are shared, while each logical import origin keeps its own relative base. Missing or ambiguous consulted inputs remain unknown. Batch analysis and rename keep their complete-scan requirements. Immutable per-snapshot resource fingerprints and weak compilation-keyed schema metadata eliminate repeated catalog hashing and assembly-attribute discovery without caching request overlays or cancellation.
