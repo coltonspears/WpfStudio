@@ -437,11 +437,6 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
         var workspace = _host?.AgentWorkspaceFolder;
         var folder = workspace is not null && Directory.Exists(workspace) ? workspace : _userHome;
         var connection = ConnectToTools && _server.IsRunning ? new AgentConnection(_server.Endpoint.ToString(), _server.Token, AgentConnectionFile.PathIn(_dataDirectory)) : null;
-        // The proxy in Settings › Network as it is now, so a change there applies to the next session. Off the UI thread: in
-        // System mode Windows is asked, which can take a moment while an automatic configuration script loads.
-        var proxy = await Task.Run(() => _network.ProxyVariables(), _lifetime.Token);
-        var launch = AgentCommandLine.Create(agent, program, folder, connection, CommandProcessor, _userHome, proxy);
-        if (launch.NeedsConfigFile && connection is not null) await AgentConnectionFile.WriteAsync(connection.ConfigFile, _server.Endpoint, _server.Token, _lifetime.Token);
 
         var session = replacing;
         if (session is null || !Sessions.Contains(session))
@@ -453,9 +448,16 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
         else if (session.Detach() is { } previous) await previous.DisposeAsync();
         var generation = session.Begin(agent, folder, workspace);
         SelectedSession = session;
+        AgentLaunch launch;
         IAgentProcess process;
         try
         {
+            // The proxy in Settings › Network as it is now, so a change there applies to the next session. Asked once the tab
+            // shows the session starting, and off the UI thread: in System mode Windows is asked, which can take a moment while
+            // an automatic configuration script loads.
+            var proxy = await Task.Run(() => _network.ProxyVariables(), _lifetime.Token);
+            launch = AgentCommandLine.Create(agent, program, folder, connection, CommandProcessor, _userHome, proxy);
+            if (launch.NeedsConfigFile && connection is not null) await AgentConnectionFile.WriteAsync(connection.ConfigFile, _server.Endpoint, _server.Token, _lifetime.Token);
             var paste = session.Paste;
             process = await _starter.StartAsync(launch, bytes => paste.Observe(bytes), _lifetime.Token);
         }
