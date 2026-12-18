@@ -1,0 +1,18 @@
+syntax = "proto2";
+
+package legacy;
+
+option csharp_namespace = "WpfStudio.Api.Tests.Grpc.Legacy";
+
+message Item {
+  required string name = 1;
+  optional int32 count = 2 [default = 5];
+  optional string colour = 3 [default = "blue"];
+  repeated int32 packed_values = 4 [packed = true];
+  repeated int32 values = 5;
+  enum Kind {
+    KIND_A = 1;
+    KIND_B = 2;
+  }
+  optional Kind kind = 6 [default = KIND_B];
+}
