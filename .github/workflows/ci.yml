@@ -34,7 +34,7 @@ env:
 
 jobs:
   # The suites took 31 minutes one after another on one runner, after 6 minutes of setup and build. They run here in two
-  # groups on two runners at once, each about 15 minutes, so a pull request's result comes in about 21 minutes. Each group
+  # groups on two runners at once, so a pull request's result comes in about 15 to 17 minutes. Each group
   # still runs its suites one at a time: on one four-core runner, the suites together start preview hosts, language
   # workers, LocalDB and inspected applications all at once, which it cannot serve within the suites' time budgets.
   tests:
@@ -113,9 +113,25 @@ jobs:
         shell: pwsh
         run: ./tools/Set-DesktopSize.ps1 -Width 1920 -Height 1080
 
+      # Each group restores and builds its own test projects and what they reference, not the whole solution: the first group
+      # needs neither the application nor the preview and inspection hosts, which took most of its build. A run started by
+      # hand that names one test project builds that one.
+      - name: Choose what to build
+        if: ${{ env.RUNS == 'true' }}
+        shell: pwsh
+        run: |
+          if ($env:TEST_PROJECT) { $projects = @($env:TEST_PROJECT) }
+          else { $projects = $env:PROJECTS -split '\s+' | Where-Object { $_ } }
+          $paths = @($projects | ForEach-Object {
+            $project = if ($_ -like '*.csproj') { $_ } else { "$_/$(Split-Path $_ -Leaf).csproj" }
+            $project -replace '/', '\'
+          })
+          @{ solution = @{ path = 'WpfStudio.sln'; projects = $paths } } | ConvertTo-Json -Depth 4 | Set-Content ci-group.slnf -Encoding utf8
+          Get-Content ci-group.slnf
+
       - name: Restore
         if: ${{ env.RUNS == 'true' }}
-        run: dotnet restore WpfStudio.sln
+        run: dotnet restore ci-group.slnf
 
       # The Runtime project copies the pinned debugger into its output, as it does from source (see README).
       - name: Download the pinned debugger
@@ -125,7 +141,7 @@ jobs:
 
       - name: Build
         if: ${{ env.RUNS == 'true' }}
-        run: dotnet build WpfStudio.sln --configuration Release --no-restore
+        run: dotnet build ci-group.slnf --configuration Release --no-restore
 
       # The group's suites one at a time, each to the end even when one fails, so one run reports every failure.
       # A run started by hand can name one test project, to try a change to it without the time the others take.
