@@ -27,6 +27,9 @@ public sealed partial class ShellViewModel
     private DebugFrame? _debugInlineFrame;
     private EditorViewModel? _debugInlineDocument;
     private (DebugFrame Frame, DebugInlineFrameValues Values)? _debugInlineRead;
+    // The frame that was selected when the program last ran on. It stays selected until the next stop's frames are listed, and
+    // its id means nothing at that stop, so it is not read again.
+    private DebugFrame? _debugInlineRanFrom;
 
     /// <summary>Reads a frame's values; the debugger's own reads unless a test supplies its program's state.</summary>
     internal Func<DebugFrame, CancellationToken, Task<DebugInlineFrameValues?>>? DebugInlineReader { get; set; }
@@ -65,6 +68,7 @@ public sealed partial class ShellViewModel
 
     private void DebuggerChangedForInline(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(DebuggerViewModel.IsStopped) && !Debugger.IsStopped) _debugInlineRanFrom = Debugger.SelectedFrame;
         if (e.PropertyName is nameof(DebuggerViewModel.IsStopped) or nameof(DebuggerViewModel.SelectedFrame)) RefreshDebugInline();
         else if (e.PropertyName == nameof(DebuggerViewModel.IsActive) && !Debugger.IsActive) _debugInlineHistory.Clear();
     }
@@ -84,6 +88,7 @@ public sealed partial class ShellViewModel
     {
         if (_disposed || _debugInline is not { } toggles) return;
         var frame = Debugger.SelectedFrame;
+        if (ReferenceEquals(frame, _debugInlineRanFrom)) frame = null;
         var document = toggles.ShowValues && Debugger.IsStopped && frame is { Path.Length: > 0, Line: > 0 } ? DebugInlineDocumentFor(frame.Path) : null;
         if (frame is null || document is null) { ClearDebugInline(); return; }
         // Each stop makes new frames, so the same frame object is the same stop.

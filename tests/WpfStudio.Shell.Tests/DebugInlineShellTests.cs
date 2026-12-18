@@ -60,6 +60,11 @@ public sealed class DebugInlineShellTests
 
         shell.Debugger.IsStopped = false;
         Assert.Null(document.DebugInlineNotes);
+
+        // The next stop, before its frames are listed: the frame from the last one is still selected, and is not read again.
+        shell.Debugger.IsStopped = true;
+        Assert.Equal(1, reads);
+        Assert.Null(document.DebugInlineNotes);
     });
 
     [Fact]
