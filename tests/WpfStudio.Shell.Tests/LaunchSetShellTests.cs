@@ -17,6 +17,13 @@ public sealed class LaunchSetShellTests
         while (!condition()) await Task.Delay(20, patience.Token);
     }
 
+    /// <summary>The saved file's text, or empty while the store is writing it: a read that meets the writer fails, and the wait asks again.</summary>
+    private static string SavedText(string path)
+    {
+        try { return File.ReadAllText(path); }
+        catch (IOException) { return ""; }
+    }
+
     /// <summary>
     /// A solution with three programs and a library. The project files need not exist: nothing here builds or evaluates them.
     /// No startup project is chosen, since choosing one evaluates it in the background and writes the status bar.
@@ -91,7 +98,7 @@ public sealed class LaunchSetShellTests
 
         // Choosing one project leaves the set, which stays saved for later.
         test.Shell.StartupChoice = api;
-        await UntilAsync(() => File.ReadAllText(Path.Combine(test.Root, "state", LaunchSetStore.FileName)).Contains("\"Chosen\": null", StringComparison.Ordinal));
+        await UntilAsync(() => SavedText(Path.Combine(test.Root, "state", LaunchSetStore.FileName)).Contains("\"Chosen\": null", StringComparison.Ordinal));
         Assert.Null(test.Shell.LaunchSets.Chosen);
         Assert.Same(api, test.Shell.StartupProject);
         Assert.Same(api, test.Shell.StartupChoice);

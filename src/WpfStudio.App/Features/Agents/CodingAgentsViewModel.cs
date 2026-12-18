@@ -47,10 +47,12 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
     private readonly AgentSettingsStore _store;
     private readonly McpServerController _server;
     private readonly IUserDialogService _dialogs;
+    private readonly IFileDialogService _files;
     private readonly IClipboardService _clipboard;
     private readonly IDesktopService _desktop;
     private readonly IUiDispatcher _dispatcher;
     private readonly IMessenger _messenger;
+    private readonly NetworkPreferences _network;
     private readonly string _dataDirectory;
     private readonly string _userHome;
     private readonly CancellationTokenSource _lifetime = new();
@@ -65,10 +67,12 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
     private volatile bool _unsaved;
     private int _detection;
 
-    public CodingAgentsViewModel(IAgentProcessStarter starter, AgentSettingsStore store, McpServerController server, IUserDialogService dialogs, IClipboardService clipboard,
-        IDesktopService desktop, IUiDispatcher dispatcher, IMessenger messenger, Microsoft.Extensions.Options.IOptions<WpfStudio.Core.StudioPaths> paths)
+    public CodingAgentsViewModel(IAgentProcessStarter starter, AgentSettingsStore store, McpServerController server, IUserDialogService dialogs, IFileDialogService files,
+        IClipboardService clipboard, IDesktopService desktop, IUiDispatcher dispatcher, IMessenger messenger, Microsoft.Extensions.Options.IOptions<WpfStudio.Core.StudioPaths> paths,
+        NetworkPreferences network)
     {
-        _starter = starter; _store = store; _server = server; _dialogs = dialogs; _clipboard = clipboard; _desktop = desktop; _dispatcher = dispatcher; _messenger = messenger;
+        _starter = starter; _store = store; _server = server; _dialogs = dialogs; _files = files; _clipboard = clipboard; _desktop = desktop; _dispatcher = dispatcher; _messenger = messenger;
+        _network = network;
         _dataDirectory = paths.Value.DataDirectory;
         _userHome = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         _save = new(_lifetime.Token);
@@ -211,6 +215,29 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
         Status = name + " was added.";
         DetectAsync(refresh: false).Forget(ReportFault);
         ScheduleSave();
+    }
+
+    private const string ProgramFilter = "Programs (*.exe;*.cmd;*.bat)|*.exe;*.cmd;*.bat|All files (*.*)|*.*";
+
+    /// <summary>Picks an agent's program file; the full path replaces the name looked up on PATH.</summary>
+    [RelayCommand]
+    private async Task BrowseAgentProgramAsync(AgentItemViewModel? item)
+    {
+        if (item is null) return;
+        if (await _files.OpenFileAsync($"Choose the program that starts {item.Name}", ProgramFilter, ProgramFolder(item.Command)) is { } path) item.Command = path;
+    }
+
+    [RelayCommand]
+    private async Task BrowseNewAgentProgramAsync()
+    {
+        if (await _files.OpenFileAsync("Choose the program that starts the agent", ProgramFilter, ProgramFolder(NewAgentCommand)) is { } path) NewAgentCommand = path;
+    }
+
+    /// <summary>The folder of a program given by its full path, where the file dialog opens; null for a name looked up on PATH.</summary>
+    private static string? ProgramFolder(string command)
+    {
+        var text = command.Trim().Trim('"');
+        return Path.IsPathFullyQualified(text) && Path.GetDirectoryName(text) is { Length: > 0 } folder && Directory.Exists(folder) ? folder : null;
     }
 
     [RelayCommand]
@@ -410,8 +437,6 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
         var workspace = _host?.AgentWorkspaceFolder;
         var folder = workspace is not null && Directory.Exists(workspace) ? workspace : _userHome;
         var connection = ConnectToTools && _server.IsRunning ? new AgentConnection(_server.Endpoint.ToString(), _server.Token, AgentConnectionFile.PathIn(_dataDirectory)) : null;
-        var launch = AgentCommandLine.Create(agent, program, folder, connection, CommandProcessor, _userHome);
-        if (launch.NeedsConfigFile && connection is not null) await AgentConnectionFile.WriteAsync(connection.ConfigFile, _server.Endpoint, _server.Token, _lifetime.Token);
 
         var session = replacing;
         if (session is null || !Sessions.Contains(session))
@@ -423,9 +448,16 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
         else if (session.Detach() is { } previous) await previous.DisposeAsync();
         var generation = session.Begin(agent, folder, workspace);
         SelectedSession = session;
+        AgentLaunch launch;
         IAgentProcess process;
         try
         {
+            // The proxy in Settings › Network as it is now, so a change there applies to the next session. Asked once the tab
+            // shows the session starting, and off the UI thread: in System mode Windows is asked, which can take a moment while
+            // an automatic configuration script loads.
+            var proxy = await Task.Run(() => _network.ProxyVariables(), _lifetime.Token);
+            launch = AgentCommandLine.Create(agent, program, folder, connection, CommandProcessor, _userHome, proxy);
+            if (launch.NeedsConfigFile && connection is not null) await AgentConnectionFile.WriteAsync(connection.ConfigFile, _server.Endpoint, _server.Token, _lifetime.Token);
             var paste = session.Paste;
             process = await _starter.StartAsync(launch, bytes => paste.Observe(bytes), _lifetime.Token);
         }
@@ -597,8 +629,10 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
         _disposed = true;
         _server.Changed -= ServerChanged;
         _messenger.UnregisterAll(this);
-        // Settings changed in the last moment before exit are written now rather than lost with the pending save.
-        var settings = Snapshot();
+        // Settings changed in the last moment before exit are written now rather than lost with the pending save. Only then is
+        // the list read: there is a change only once loading has ended, and none can start now, while a load still running
+        // (on a pool thread where there is no UI thread, as in tests) may be filling the list.
+        var settings = _unsaved ? Snapshot() : null;
         _save.Dispose();
         await _lifetime.CancelAsync();
         IAgentProcess[] processes = [];
@@ -608,7 +642,7 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
             try { await process.DisposeAsync(); }
             catch (Exception exception) when (exception is IOException or InvalidOperationException or Win32Exception) { }
         }
-        if (_unsaved)
+        if (_unsaved && settings is not null)
         {
             try { await _store.SaveAsync(settings); }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }

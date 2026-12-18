@@ -33,7 +33,11 @@ internal sealed class RuntimeEditingApplication : IAsyncDisposable
 
     public async Task<InspectionElement> InspectAsync(string name, CancellationToken token)
     {
-        var node = Assert.Single(Tree.Nodes, node => node.Name == name);
+        // A cut-short tree says why in Truncated and Status; Assert.Single alone reports only "no matching items".
+        var matches = Tree.Nodes.Where(node => node.Name == name).ToArray();
+        Assert.True(matches.Length == 1, $"{matches.Length} elements named {name} in a tree of {Tree.Nodes.Count} " +
+            $"(truncated: {Tree.Truncated}; status: {Tree.Status ?? "none"}).");
+        var node = matches[0];
         var result = await Session.InspectAsync(new(Tree.Revision, node.Id), token);
         Assert.True(result.Available, result.Status);
         return result;

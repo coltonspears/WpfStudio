@@ -119,7 +119,9 @@ public static class StudioServices
         return services;
     }
 
-    public static IServiceCollection AddTerminal(this IServiceCollection services) => services.AddSingleton<TerminalViewModel>();
+    /// <summary>Every terminal tab and task gets the proxy in Settings › Network, read as each one starts.</summary>
+    public static IServiceCollection AddTerminal(this IServiceCollection services) =>
+        services.AddSingleton(sp => new TerminalViewModel(sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<NetworkPreferences>().ProxyVariables));
 
     public static IServiceCollection AddGit(this IServiceCollection services) => services.AddSingleton<GitService>();
 
@@ -197,21 +199,32 @@ public static class StudioServices
         services.AddSingleton<WorkspaceToolsMcpHost>();
         services.AddSingleton<IMcpToolProvider>(sp => new CodeActionToolProvider(sp.GetRequiredService<WorkspaceToolsMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new CoverageToolProvider(sp.GetRequiredService<WorkspaceToolsMcpHost>(), sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
+        services.AddSingleton<IMcpToolProvider>(sp => new BenchmarkToolProvider(new Features.Benchmarks.BenchmarkMcpHost(sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<StudioMcpHost>())));
         services.AddSingleton<IMcpToolProvider>(sp => new SearchToolProvider(sp.GetRequiredService<WorkspaceToolsMcpHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new TaskRunnerToolProvider(sp.GetRequiredService<WorkspaceToolsMcpHost>()));
+        services.AddSingleton<IMcpToolProvider>(sp => new AppLogToolProvider(new AppLogMcpHost(sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<StudioMcpHost>())));
         services.AddSingleton<IMcpToolProvider>(sp => new PackageToolProvider(sp.GetRequiredService<WorkspaceToolsMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new GitToolProvider(sp.GetRequiredService<WorkspaceToolsMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new ApiClientToolProvider(sp.GetRequiredService<WorkspaceToolsMcpHost>()));
+        services.AddSingleton<IMcpToolProvider>(sp => new ApiContractToolProvider(new Features.ApiContract.ApiContractMcpHost(sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<ApiClientViewModel>(), sp.GetRequiredService<ApiStore>().LoadSpecificationAsync), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider, TracingToolProvider>();
         services.AddSingleton<IMcpToolProvider, MemoryToolProvider>();
         // Seeing WPF views: the preview, XAML problems and Live XAML. XAML problems come through the same host as Problems.
         services.AddSingleton<IdeWpfMcpHost>();
         services.AddSingleton<IMcpToolProvider>(sp => new WpfToolProvider(sp.GetRequiredService<IdeWpfMcpHost>(), sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
+        services.AddSingleton<IMcpToolProvider>(sp => new AppKeysToolProvider(new WpfStudio.App.Features.AppKeys.AppKeysMcpHost(sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<StudioMcpHost>())));
         // Building, testing, code, the editor and the debugger: one host carries their calls to the shell.
         services.AddSingleton<IdeMcpHost>();
         services.AddSingleton<IMcpToolProvider>(sp => new BuildToolProvider(sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new ProblemsToolProvider(sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new TestsToolProvider(sp.GetRequiredService<IdeMcpHost>()));
+        services.AddSingleton<IMcpToolProvider>(sp => new UiTestRecordToolProvider(new WpfStudio.App.Features.UiTestRecord.UiTestRecordMcpHost(sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<StudioMcpHost>())));
+        // Affected tests, code structure and metrics, build timing and project structure: one more host carries their calls to the shell.
+        services.AddSingleton<AnalysisMcpHost>();
+        services.AddSingleton<IMcpToolProvider>(sp => new TestImpactToolProvider(sp.GetRequiredService<AnalysisMcpHost>(), sp.GetRequiredService<IdeMcpHost>()));
+        services.AddSingleton<IMcpToolProvider>(sp => new CodeInsightToolProvider(sp.GetRequiredService<AnalysisMcpHost>(), sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IdeMcpHost>(),
+            sp.GetRequiredService<WorkspaceToolsMcpHost>(), sp.GetRequiredService<IStudioHost>()));
+        services.AddSingleton<IMcpToolProvider>(sp => new ProjectInsightToolProvider(sp.GetRequiredService<AnalysisMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new CodeToolProvider(sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new EditorToolProvider(sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new DebugToolProvider(sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));

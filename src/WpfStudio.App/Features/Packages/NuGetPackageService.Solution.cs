@@ -62,7 +62,7 @@ public sealed partial class NuGetPackageService
         limit.CancelAfter(LocalListTimeout);
         try
         {
-            var result = await _process.RunAsync(directory, ["nuget", "list", "source", "--format", "Short"], null, limit.Token).ConfigureAwait(false);
+            var result = await _process.RunAsync(directory, PackageFeedCommand.List(), null, limit.Token).ConfigureAwait(false);
             return result.ExitCode == 0 ? ParseSources(result.Output) : [];
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return []; }

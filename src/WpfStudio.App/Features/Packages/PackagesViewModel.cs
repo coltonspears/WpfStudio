@@ -22,6 +22,7 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
     private bool _refreshAfterOperation;
     private bool _disposed;
     private int _outputEpoch;
+    private readonly Lock _outputGate = new();
     private string? _workspacePath;
 
     /// <param name="reviewChanges">Shows a solution edit in the change review; true when the user applies it.</param>
@@ -33,6 +34,7 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
         _service = service; _dialogs = dialogs; _saveBeforeChange = saveBeforeChange; _workspaceChanged = workspaceChanged;
         _reviewChanges = reviewChanges; _desktop = desktop;
         InitializeSolutionTools();
+        InitializeFeeds();
         Versions.CollectionChanged += VersionsChanged;
     }
 
@@ -102,8 +104,10 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
             foreach (var project in projects) Projects.Add(project);
             SelectedProject = Projects.FirstOrDefault(x => x.ProjectPath.Equals(selected, StringComparison.OrdinalIgnoreCase)) ?? Projects.FirstOrDefault(x => x.Id != SolutionScopeId);
             if (changed) { Installed.Clear(); SearchResults.Clear(); Versions.Clear(); Sources.Clear(); SelectedSource = null; PackageId = ""; SelectedVersion = ""; ResetSolutionTools(); }
+            if (changed) { ResetSearch(); _mapping = PackageFeedMapping.None; MappingNote = null; }
         }
         finally { _settingWorkspace = false; }
+        if (changed || !string.Equals(selected, SelectedProject?.ProjectPath, StringComparison.OrdinalIgnoreCase)) Feeds.Invalidate();
         var targetChanged = !string.Equals(selected, SelectedProject?.ProjectPath, StringComparison.OrdinalIgnoreCase);
         if (IsBusy && (changed || targetChanged))
         {
@@ -136,6 +140,7 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
         if (IsBusy) _refreshAfterOperation = _active;
         Installed.Clear(); SearchResults.Clear(); Versions.Clear(); PackageId = ""; SelectedVersion = "";
         SelectedInstalled = null; SelectedSearchResult = null; Warning = "";
+        ResetSearch(); Feeds.Invalidate();
         ForgetChecksExcept(value?.ProjectPath);
         if (value?.Id == SolutionScopeId) Status = SolutionScopeStatus;
         else if (value is not null && _active && !IsBusy) RefreshCommand.Execute(null);
@@ -144,6 +149,7 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
     {
         if (!_applyingInventory) _operation?.Cancel();
         SearchResults.Clear(); Versions.Clear();
+        ResetSearch(); RememberSource(value);
     }
     partial void OnSelectedInstalledChanged(InstalledPackage? value) => ShowInstalled(value);
     private void ShowInstalled(InstalledPackage? value)
@@ -198,19 +204,14 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
             + (Installed.Count(x => x.Deprecation is not null) is var deprecated and > 0 ? $" {deprecated} deprecated." : "");
     });
 
-    [RelayCommand(CanExecute = nameof(CanSearch))]
-    private async Task SearchAsync() => await RunAsync("Searching packages…", async token =>
-    {
-        var items = await _service.SearchAsync(SelectedSource!, Query, IncludePrerelease, token);
-        token.ThrowIfCancellationRequested();
-        SearchResults.Clear(); foreach (var item in items) SearchResults.Add(item);
-        Status = items.Count == 0 ? "No packages found. Try another search or source." : $"{items.Count} packages shown{(items.Count == 40 ? "; narrow the search for more specific results" : "")}.";
-    });
+    /// <summary>Searches the chosen source, or every source; see PackagesViewModel.Feeds.cs. A new search replaces a running one.</summary>
+    [RelayCommand(CanExecute = nameof(CanSearch), AllowConcurrentExecutions = true)]
+    private Task SearchAsync() => SearchFeedsAsync();
 
     [RelayCommand(CanExecute = nameof(CanLoadVersions))]
     private async Task LoadVersionsAsync() => await RunAsync("Loading available versions…", async token =>
     {
-        var versions = await _service.GetVersionsAsync(SelectedSource!, PackageId.Trim(), IncludePrerelease, token);
+        var versions = await LoadFeedVersionsAsync(SelectedSource!, PackageId.Trim(), IncludePrerelease, token);
         token.ThrowIfCancellationRequested();
         Versions.Clear(); foreach (var version in versions) Versions.Add(version);
         if (versions.Count > 0) SelectedVersion = versions[0];
@@ -278,13 +279,8 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
         var source = SelectedSource?.Address;
         Installed.Clear(); foreach (var item in inventory.Packages) Installed.Add(item);
         var project = SelectedProject;
-        _applyingInventory = true;
-        try
-        {
-            Sources.Clear(); foreach (var item in inventory.Sources) Sources.Add(item);
-            SelectedSource = Sources.FirstOrDefault(x => x.Address.Equals(source, StringComparison.OrdinalIgnoreCase)) ?? Sources.FirstOrDefault();
-        }
-        finally { _applyingInventory = false; }
+        FillSources(inventory.Sources, source);
+        await LoadMappingAsync(projectPath, token);
         Warning = inventory.Warning ?? (Sources.Count == 0 ? "No enabled package sources. Configure NuGet.Config, then refresh. CLI changes use the project's configured sources." : "");
         ConfigurationSummary = inventory.ConfigurationFiles.Count == 0 ? "NuGet sources resolved by the selected SDK." : "Configuration: " + string.Join(" • ", inventory.ConfigurationFiles);
         CentralVersionNotice = inventory.CentralVersionsFile is null ? "" : "Central versions: " + inventory.CentralVersionsFile + ". Updating a shared version can affect other projects.";
@@ -314,8 +310,13 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
     private void AppendOutput(string line)
     {
         const int limit = 128 * 1024;
-        Output += line + Environment.NewLine;
-        if (Output.Length > limit) Output = "[Earlier output trimmed]\n" + Output[^limit..];
+        // A Progress posts each line to the context it was made on. Made where there is no single-threaded one (a test, a
+        // worker thread), two lines can arrive at once, and a plain "+=" would keep only one of them.
+        lock (_outputGate)
+        {
+            var output = Output + line + Environment.NewLine;
+            Output = output.Length > limit ? "[Earlier output trimmed]\n" + output[^limit..] : output;
+        }
     }
-    public void Dispose() { _disposed = true; _operation?.Cancel(); _versionLoads.Cancel(); }
+    public void Dispose() { _disposed = true; _operation?.Cancel(); _versionLoads.Cancel(); _search?.Cancel(); }
 }

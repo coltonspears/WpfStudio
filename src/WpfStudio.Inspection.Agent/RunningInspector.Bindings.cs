@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Windows;
@@ -13,6 +12,7 @@ internal sealed partial class RunningInspector
 {
     private const int MaximumBindingObservations = 1000;
     private const int MaximumPropertiesPerNode = 512;
+    private static readonly TimeSpan BindingWork = TimeSpan.FromMilliseconds(120);
     private sealed record BindingScan(List<InspectionBindingObservation> Observations, List<string> ScannedNodes, bool Truncated);
     private sealed record PropertyCandidates(DependencyProperty[] Properties, bool Complete);
     private sealed class ScanCursor { public int Offset; }
@@ -22,12 +22,13 @@ internal sealed partial class RunningInspector
     private readonly ConditionalWeakTable<PresentationSource, ScanCursor> _bindingNodeCursors = new();
     private readonly ConditionalWeakTable<DependencyObject, ScanCursor> _bindingPropertyCursors = new();
 
-    private BindingScan ScanBindings(PresentationSource source, Dictionary<string, Entry> entries, int maximumBindings, CancellationToken token)
+    private BindingScan ScanBindings(PresentationSource source, Dictionary<string, Entry> entries, int maximumBindings, long deadline,
+        CancellationToken token)
     {
         var observations = new List<InspectionBindingObservation>();
         var detailBudget = new BindingDetailBudget(maximumBindings * 256);
         var scanned = new List<string>();
-        var budget = Stopwatch.StartNew();
+        var budget = new DispatcherWorkBudget(BindingWork, deadline);
         bool truncated = false;
         var candidatesByNode = entries.ToArray();
         var nodeCursor = _bindingNodeCursors.GetOrCreateValue(source);
@@ -36,7 +37,7 @@ internal sealed partial class RunningInspector
         for (; visited < candidatesByNode.Length; visited++)
         {
             token.ThrowIfCancellationRequested();
-            if (budget.ElapsedMilliseconds >= 120 || observations.Count >= maximumBindings)
+            if (budget.IsSpent || observations.Count >= maximumBindings)
             {
                 truncated = true;
                 break;
@@ -55,7 +56,7 @@ internal sealed partial class RunningInspector
                 for (; checkedProperties < candidates.Properties.Length; checkedProperties++)
                 {
                     token.ThrowIfCancellationRequested();
-                    if (budget.ElapsedMilliseconds >= 120 || observations.Count >= maximumBindings) { complete = false; break; }
+                    if (budget.IsSpent || observations.Count >= maximumBindings) { complete = false; break; }
                     var property = candidates.Properties[(propertyStart + checkedProperties) % candidates.Properties.Length];
                     try
                     {
@@ -88,14 +89,14 @@ internal sealed partial class RunningInspector
         return new(observations, scanned, truncated);
     }
 
-    private PropertyCandidates BindingProperties(DependencyObject target, Stopwatch budget, CancellationToken token)
+    private PropertyCandidates BindingProperties(DependencyObject target, DispatcherWorkBudget budget, CancellationToken token)
     {
         var properties = new HashSet<DependencyProperty>();
         bool complete = true;
         bool Add(DependencyProperty? property)
         {
             token.ThrowIfCancellationRequested();
-            if (budget.ElapsedMilliseconds >= 120 || properties.Count >= MaximumPropertiesPerNode && property is not null && !properties.Contains(property))
+            if (budget.IsSpent || properties.Count >= MaximumPropertiesPerNode && property is not null && !properties.Contains(property))
             { complete = false; return false; }
             if (property is not null) properties.Add(property);
             return true;
@@ -117,7 +118,7 @@ internal sealed partial class RunningInspector
             int count = 0;
             foreach (var setter in setters)
             {
-                if (++count > 2048 || budget.ElapsedMilliseconds >= 120) { complete = false; return false; }
+                if (++count > 2048 || budget.IsSpent) { complete = false; return false; }
                 if (setter is Setter propertySetter && !Add(propertySetter.Property)) return false;
             }
             return true;
@@ -127,7 +128,7 @@ internal sealed partial class RunningInspector
             int count = 0;
             foreach (var trigger in triggers)
             {
-                if (++count > 512 || budget.ElapsedMilliseconds >= 120) { complete = false; return false; }
+                if (++count > 512 || budget.IsSpent) { complete = false; return false; }
                 var setters = trigger switch
                 {
                     Trigger value => value.Setters,

@@ -12,7 +12,7 @@ using WpfStudio.Contracts;
 
 namespace WpfStudio.App.Features.Api;
 
-public enum StreamMode { None, Events, WebSocket }
+public enum StreamMode { None, Events, WebSocket, SignalR }
 
 /// <summary>A server-sent event or a WebSocket message as the stream list shows it; expanded, JSON is indented.</summary>
 public sealed partial class StreamEntryViewModel : ObservableObject
@@ -99,7 +99,7 @@ public sealed partial class ApiStreamViewModel : ObservableObject
 
     public bool IsEvents => Mode == StreamMode.Events;
     public bool IsWebSocket => Mode == StreamMode.WebSocket;
-    public bool IsActive => Mode != StreamMode.None;
+    public bool IsActive => Mode != StreamMode.None || IsHub || HubOffered;
     public bool CanSend => IsLive && IsWebSocket;
     public bool HasSavedMessages => SavedMessages.Count > 0;
 
@@ -220,6 +220,7 @@ public sealed partial class ApiStreamViewModel : ObservableObject
 
     internal async Task EndConnectionAsync(bool quiet)
     {
+        if (await EndHubAsync(quiet)) return;
         if (_session is not { } session) return;
         _session = null;
         IsLive = false;
@@ -299,18 +300,26 @@ public sealed partial class ApiStreamViewModel : ObservableObject
     internal void LoadMessages(IEnumerable<SavedMessage>? messages)
     {
         SavedMessages.Clear();
-        foreach (var message in messages ?? []) SavedMessages.Add(ApiJson.Clone(message));
+        var (plain, hub) = SignalRRequestSettings.Split(messages);
+        foreach (var message in plain) SavedMessages.Add(ApiJson.Clone(message));
         OnPropertyChanged(nameof(HasSavedMessages));
+        LoadHub(hub);
     }
 
-    internal List<SavedMessage>? MessagesModel() => SavedMessages.Count == 0 ? null : SavedMessages.Select(ApiJson.Clone).ToList();
+    /// <summary>The saved WebSocket messages, and the hub's settings as one more when the request has any.</summary>
+    internal List<SavedMessage>? MessagesModel()
+    {
+        var messages = SavedMessages.Select(ApiJson.Clone).ToList();
+        if (HubModel() is { } hub) messages.Add(hub);
+        return messages.Count == 0 ? null : messages;
+    }
 
     // ------------------------------------------------------------------ the list
 
     [RelayCommand]
     private void Stop()
     {
-        if (IsWebSocket) DisconnectCommand.Execute(null);
+        if (IsWebSocket || IsSignalR) DisconnectCommand.Execute(null);
         else _tab.SendCancelCommand.Execute(null);
     }
 
@@ -374,6 +383,7 @@ public sealed partial class ApiStreamViewModel : ObservableObject
         var rebuild = batch.Count > 200;
         foreach (var entry in batch)
         {
+            NoteTarget(entry);
             if (_log.Add(entry, out var removed) && !rebuild && removed is not null && Entries.Count > 0 && ReferenceEquals(Entries[0], removed)) Entries.RemoveAt(0);
             if (!rebuild && Matches(entry, filter)) Entries.Add(entry);
         }
@@ -389,11 +399,11 @@ public sealed partial class ApiStreamViewModel : ObservableObject
         UpdateCount();
     }
 
-    private static bool Matches(StreamEntryViewModel entry, string filter) => StreamFilter.Matches(filter, entry.Kind, entry.Id, entry.Data);
+    private bool Matches(StreamEntryViewModel entry, string filter) => StreamFilter.Matches(filter, entry.Kind, entry.Id, entry.Data) && MatchesHub(entry);
 
     private void UpdateCount()
     {
-        var noun = IsWebSocket ? "message" : "event";
+        var noun = IsWebSocket || IsSignalR ? "message" : "event";
         var total = _log.Total;
         var text = total == 1 ? "1 " + noun : total.ToString("N0", CultureInfo.CurrentCulture) + " " + noun + "s";
         if (Filter.Trim().Length > 0) text = Entries.Count.ToString("N0", CultureInfo.CurrentCulture) + " shown of " + text;

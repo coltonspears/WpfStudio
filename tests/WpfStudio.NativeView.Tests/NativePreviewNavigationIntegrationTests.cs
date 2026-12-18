@@ -69,6 +69,7 @@ public sealed partial class NativePreviewIntegrationTests
         public Button After { get; } = new() { Content = "After preview" };
         public IPreviewInteractionSession Session { get; private set; } = null!;
         private PreviewSnapshot _snapshot = null!;
+        private string? _stopped;
 
         private NavigationFixture()
         {
@@ -101,6 +102,7 @@ public sealed partial class NativePreviewIntegrationTests
                     ApplicationResourcePath: null));
                 Assert.True(fixture._snapshot.Success, fixture._snapshot.Status);
                 fixture.Session = Assert.IsAssignableFrom<IPreviewInteractionSession>(fixture.Client.CreateInteractionSession(fixture._snapshot.Surface!));
+                fixture.Session.Changed += (_, args) => { if (!args.Available) Volatile.Write(ref fixture._stopped, args.Status); };
                 fixture.Pane.Session = fixture.Session;
                 fixture.Pane.IsActive = true;
                 await Until(fixture.Pane, () => fixture.Pane.IsAttached, () => fixture.Pane.Status);
@@ -109,8 +111,18 @@ public sealed partial class NativePreviewIntegrationTests
             catch { await fixture.DisposeAsync(); throw; }
         }
 
-        public Task<PreviewEditResult> CommandAsync(string command) => Client.SetPropertyAsync(new(
-            _snapshot.Version, _snapshot.Nodes[0].Id, "Tag", command));
+        public async Task<PreviewEditResult> CommandAsync(string command)
+        {
+            try { return await Client.SetPropertyAsync(new(_snapshot.Version, _snapshot.Nodes[0].Id, "Tag", command)); }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                // A lost connection alone does not say which check stopped the preview: wait briefly for the session's own
+                // reason, so a failure on a build server names it.
+                var deadline = Environment.TickCount64 + 2000;
+                while (Volatile.Read(ref _stopped) is null && Environment.TickCount64 < deadline) await Task.Delay(50);
+                throw new InvalidOperationException($"The preview failed during \"{command}\". Session: {Volatile.Read(ref _stopped) ?? "no stop reported"} Pane: {Pane.Status}", exception);
+            }
+        }
 
         public async ValueTask DisposeAsync()
         {

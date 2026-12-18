@@ -392,10 +392,20 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     public Task<DiRegistrationReport> FindDiRegistrationsAsync(DiRegistrationRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => DiRegistrationWorker.AskAsync(proxy, request, cancellationToken), cancellationToken);
     public Task<IReadOnlyList<SourceLocation>> GetXamlDefinitionAsync(XamlCompletionRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetXamlDefinitionAsync(request, cancellationToken), cancellationToken);
     public Task<XamlHoverInfo?> GetXamlHoverAsync(XamlCompletionRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetXamlHoverAsync(request, cancellationToken), cancellationToken);
+    public Task<UnusedCodeReport> FindUnusedCodeAsync(UnusedCodeRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.FindUnusedCodeAsync(request, cancellationToken), cancellationToken);
+    public Task<WorkspaceEditResult> RemoveUnusedCodeAsync(UnusedCodeRemovalRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.RemoveUnusedCodeAsync(request, cancellationToken), cancellationToken);
     public Task<IReadOnlyList<XamlCodeAction>> GetXamlCodeActionsAsync(XamlCompletionRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetXamlCodeActionsAsync(request, cancellationToken), cancellationToken);
+    public Task<XamlExtractPlan> PlanXamlExtractAsync(XamlExtractRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.PlanXamlExtractAsync(request, cancellationToken), cancellationToken);
+    public Task<XamlRefactoringResult> ExtractXamlAsync(XamlExtractRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.ExtractXamlAsync(request, cancellationToken), cancellationToken);
     public Task<IReadOnlyList<XamlRefactoringOffer>> GetXamlRefactoringsAsync(XamlRefactoringRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetXamlRefactoringsAsync(request, cancellationToken), cancellationToken);
+    public Task<TypeFileOffer> GetTypeFileOfferAsync(TypeFileRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetTypeFileOfferAsync(request, cancellationToken), cancellationToken);
+    public Task<TypeFileEditResult> MoveTypeToFileAsync(TypeFileRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.MoveTypeToFileAsync(request, cancellationToken), cancellationToken);
+    public Task<TypeFileEditResult> RenameFileToTypeAsync(TypeFileRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.RenameFileToTypeAsync(request, cancellationToken), cancellationToken);
+    public Task<TypeFileEditResult> SyncNamespacesAsync(TypeFileSyncRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.SyncNamespacesAsync(request, cancellationToken), cancellationToken);
     public Task<XamlRefactoringResult> ApplyXamlRefactoringAsync(XamlRefactoringRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.ApplyXamlRefactoringAsync(request, cancellationToken), cancellationToken);
     public Task<TextEdit?> GetCompletionEditAsync(CompletionEditRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetCompletionEditAsync(request, cancellationToken), cancellationToken);
+    public Task<StructuralSearchResult> FindStructuralAsync(StructuralSearchRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.FindStructuralAsync(request, cancellationToken), cancellationToken);
+    public Task<StructuralSearchReplaceResult> ReplaceStructuralAsync(StructuralSearchReplaceRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.ReplaceStructuralAsync(request, cancellationToken), cancellationToken);
     public Task<QuickInfoResult?> GetCompletionDetailsAsync(CompletionEditRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetCompletionDetailsAsync(request, cancellationToken), cancellationToken);
     public Task<SignatureHelpResult> GetSignatureHelpAsync(DocumentPositionRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetSignatureHelpAsync(request, cancellationToken), cancellationToken);
     public Task<QuickInfoResult?> GetQuickInfoAsync(DocumentPositionRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetQuickInfoAsync(request, cancellationToken), cancellationToken);
@@ -432,6 +442,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     public Task<ProjectErrorsResult> GetProjectErrorsAsync(CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetProjectErrorsAsync(cancellationToken), cancellationToken);
     public Task<IReadOnlyList<TestMethodEntry>> GetTestsAsync(CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetTestsAsync(cancellationToken), cancellationToken);
     public Task<AffectedTestsResult> GetAffectedTestsAsync(AffectedTestsRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetAffectedTestsAsync(request, cancellationToken), cancellationToken);
+    public Task<BenchmarkCatalog> GetBenchmarksAsync(CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetBenchmarksAsync(cancellationToken), cancellationToken);
     public Task<CodeActionsResult> GetCodeActionsAsync(CodeActionsRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetCodeActionsAsync(request, cancellationToken), cancellationToken);
     public Task<WorkspaceEditResult> ApplyCodeActionAsync(ApplyCodeActionRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.ApplyCodeActionAsync(request, cancellationToken), cancellationToken);
     public Task<WorkspaceEditResult> SuppressDiagnosticAsync(SuppressDiagnosticRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.SuppressDiagnosticAsync(request, cancellationToken), cancellationToken);
@@ -491,10 +502,11 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     }
 
     /// <summary>The worker's own measurements as a table, or null when no worker is connected or it does not answer.</summary>
-    public async Task<string?> GetWorkerPerformanceReportAsync(bool reset = false, CancellationToken cancellationToken = default)
+    /// <param name="timeout">How long to wait for the answer before taking it as none: 5 seconds unless given.</param>
+    public async Task<string?> GetWorkerPerformanceReportAsync(bool reset = false, CancellationToken cancellationToken = default, TimeSpan? timeout = null)
     {
         if (_diagnostics is not { } diagnostics || !IsConnected) return null;
-        try { return await diagnostics.GetPerformanceReportAsync(reset, cancellationToken).WaitAsync(TimeSpan.FromSeconds(5), cancellationToken).ConfigureAwait(false); }
+        try { return await diagnostics.GetPerformanceReportAsync(reset, cancellationToken).WaitAsync(timeout ?? TimeSpan.FromSeconds(5), cancellationToken).ConfigureAwait(false); }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested) { return null; }
     }
 

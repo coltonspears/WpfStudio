@@ -29,6 +29,7 @@ public static class ApiImporter
             var collection = new ApiCollection { Name = request.Name, Requests = [request], Source = new ApiSource { Format = "curl command", Location = location } };
             return new ImportResult(collection, null, null, warnings, "curl command");
         }
+        if (ApiWsdlImporter.IsWsdl(text, location)) return ApiWsdlImporter.Import(text, location);
         var document = StructuredText.Parse(text);
         if (document.Text("format") == ExportFormat)
         {
@@ -52,8 +53,27 @@ public static class ApiImporter
             return new ImportResult(collection, null, null, warnings, collection.Source!.Format);
         }
         if (PostmanImporter.IsEnvironment(document)) return new ImportResult(null, PostmanImporter.ImportEnvironment(document), null, [], "Postman environment");
-        throw new FormatException("This is not an OpenAPI or Swagger document, a Postman collection or environment, an exported WpfStudio collection, a .http file or a curl command.");
+        if (HarImporter.IsHar(document))
+        {
+            var (capture, warnings) = HarImporter.Import(document, location);
+            return new ImportResult(capture, null, null, warnings, capture.Source!.Format);
+        }
+        if (InsomniaImporter.IsExport(document))
+        {
+            var (workspace, environment, warnings) = InsomniaImporter.Import(document, location);
+            return new ImportResult(workspace, environment, null, warnings, environment is null ? "Insomnia v4" : "Insomnia environment");
+        }
+        throw new FormatException("This is not an OpenAPI or Swagger document, a Postman collection or environment, an Insomnia export, a HAR file, an exported WpfStudio collection, a .http file or a curl command.");
     }
+
+    /// <summary>
+    /// As <see cref="Import"/>, except that a WSDL is read off the calling thread, and the schemas it imports from the
+    /// address it came from are fetched through <paramref name="fetch"/>.
+    /// </summary>
+    public static async Task<ImportResult> ImportAsync(string text, string location, ApiWsdlFetch? fetch, CancellationToken cancellationToken) =>
+        ApiWsdlImporter.IsWsdl(text, location)
+            ? await Task.Run(() => ApiWsdlImporter.ImportAsync(text, location, fetch, cancellationToken), cancellationToken).ConfigureAwait(false)
+            : Import(text, location);
 
     private static void Reidentify(List<ApiFolder> folders)
     {

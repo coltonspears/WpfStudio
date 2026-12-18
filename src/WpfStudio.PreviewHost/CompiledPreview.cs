@@ -13,7 +13,8 @@ namespace WpfStudio.PreviewHost;
 
 internal static class CompiledPreview
 {
-    public static (FrameworkElement View, PreviewBuildProvenance Build) Create(PreviewRequest request, Assembly assembly, PreviewScenarioActivation? scenario = null)
+    public static (FrameworkElement View, PreviewBuildProvenance Build) Create(PreviewRequest request, Assembly assembly, PreviewScenarioActivation? scenario = null,
+        PreviewVariantScope? variant = null)
     {
         bool useFactory = scenario?.HasViewFactory == true;
         if (request.ViewTypeName is { Length: > 1024 }) throw new InvalidOperationException("The expected view type name is limited to 1024 characters.");
@@ -26,6 +27,7 @@ internal static class CompiledPreview
             throw new InvalidOperationException("The compiled view needs a public parameterless constructor. A custom preview factory is not configured.");
 
         PrepareApplication(request, assembly);
+        variant?.ApplyResources(assembly);
         // Activating the built class invokes its own constructor/InitializeComponent
         // and connection handlers. The editor buffer is deliberately not parsed.
         var view = useFactory ? scenario!.CreateView(type) : (FrameworkElement)Activator.CreateInstance(type!)!;

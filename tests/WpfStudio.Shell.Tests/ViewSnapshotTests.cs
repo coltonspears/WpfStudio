@@ -8,13 +8,24 @@ namespace WpfStudio.Shell.Tests;
 /// Approve snapshot, Compare with snapshot and Compare all against a renderer that draws a fixed picture, so the
 /// snapshot files, the index and the statuses can be checked without a preview process.
 /// </summary>
-public sealed class ViewSnapshotTests : IDisposable
+public sealed class ViewSnapshotTests : IAsyncLifetime
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "WpfStudio-ViewSnapshotTests-" + Guid.NewGuid().ToString("N"));
+    private readonly List<ViewSnapshotsViewModel> _models = [];
     private string Project => Path.Combine(_root, "App");
 
     public ViewSnapshotTests() => Directory.CreateDirectory(Path.Combine(Project, "Views"));
-    public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, true); }
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        // A comparison that ends selects its first result, which reads the approved picture in the background. The folder is
+        // deleted once every model has read its pictures: a read still under way holds the file open, and Windows refuses the delete.
+        var deadline = DateTime.UtcNow + TimeSpan.FromMinutes(1);
+        foreach (var model in _models)
+            while (model.IsLoadingPictures && DateTime.UtcNow < deadline) await Task.Delay(10);
+        if (Directory.Exists(_root)) Directory.Delete(_root, true);
+    }
 
     [Fact]
     public async Task ApprovingFromTheDesignerWritesThePictureAndTheIndex()
@@ -297,6 +308,7 @@ public sealed class ViewSnapshotTests : IDisposable
         // One render at a time: InlineDispatcher runs each report on the worker that posts it.
         var model = new ViewSnapshotsViewModel(host, new InlineDispatcher(), () => renderer);
         model.Service.MaxConcurrentRenders = 1;
+        _models.Add(model);
         return (model, host, renderer);
     }
 

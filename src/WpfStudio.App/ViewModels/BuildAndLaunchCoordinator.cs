@@ -40,6 +40,8 @@ internal interface IBuildAndLaunchHost
     Task GuardAsync(Func<Task> action);
     void RequestTool(string name);
     void AppendOutput(string line);
+    /// <summary>A project's app is about to start (Run, Debug, Hot Reload, live inspection): App logs… filters This run from here.</summary>
+    void AppRunStarting(string projectPath);
     void RefreshEditorDiagnostics();
     Task RefreshProjectModelAfterBuildAsync();
     /// <summary>A build or rebuild succeeded and has let go of the workspace.</summary>
@@ -135,6 +137,7 @@ internal sealed partial class BuildAndLaunchCoordinator(
             if (scope.Length > 0) host.AppendOutput(label + scope);
             using var progress = CreateBuildProgress();
             BuildResult result;
+            if (operation == BuildOperation.Run) host.AppRunStarting(path);
             try { result = await host.Build.RunAsync(request, progress, lease.Token); }
             catch (FileNotFoundException exception) when (request.NoBuild)
             {
@@ -160,7 +163,9 @@ internal sealed partial class BuildAndLaunchCoordinator(
     });
 
     /// <summary>Saves, builds what <paramref name="targets"/> names and then runs its tests, all under one lease, so Stop ends whichever part is going on.</summary>
-    public Task RunTestsAsync(Func<CancellationToken, Task<IReadOnlyList<string>>> targets, Func<string, CancellationToken, Task<string>> run, CancellationToken cancel) => host.GuardAsync(async () =>
+    /// <param name="configurationOverride">The configuration to build and test in place of the build toolbar's, as a test run setup chooses.</param>
+    public Task RunTestsAsync(Func<CancellationToken, Task<IReadOnlyList<string>>> targets, Func<string, CancellationToken, Task<string>> run, CancellationToken cancel,
+        string? configurationOverride = null) => host.GuardAsync(async () =>
     {
         if (host.Workspace == null || lifecycle.TryEnter(cancel) is not { } lease) return;
         try
@@ -168,7 +173,7 @@ internal sealed partial class BuildAndLaunchCoordinator(
             if (!await documents.SaveAllDocumentsAsync()) return;
             var paths = await targets(lease.Token);
             if (paths.Count == 0) return;
-            var configuration = host.Configuration;
+            var configuration = configurationOverride ?? host.Configuration;
             host.Output = "";
             using (var progress = CreateBuildProgress())
                 foreach (var path in paths)
@@ -234,6 +239,7 @@ internal sealed partial class BuildAndLaunchCoordinator(
                 host.Status = ProjectBuilds.NoBuildToRun(project.ProjectPath, configuration, program);
                 return;
             }
+            host.AppRunStarting(project.ProjectPath);
             await host.Debugger.LaunchAsync(new DebugLaunchConfiguration(launch.Program, launch.WorkingDirectory, launch.Arguments, launch.Environment), lease.Token);
             host.Status = "Debugging " + project.Name + host.BuildBeforeRun switch
             {
@@ -304,6 +310,7 @@ internal sealed partial class BuildAndLaunchCoordinator(
             session = new InspectionSession();
             var environment = InspectionLaunch.CreateEnvironment(launch.Environment, session, hook);
             host.RequestTool(Workbenches.LiveInspection);
+            host.AppRunStarting(project.ProjectPath);
             var connection = host.LiveInspection.AttachAsync(attached = session, debug, operation.Token);
             // AttachAsync owns disposal from here: it disposes a session it does not adopt, and
             // Disconnect one it did. The launch environment applies to the target only, never the build or adapter.

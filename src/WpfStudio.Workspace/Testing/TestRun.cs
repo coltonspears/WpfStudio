@@ -2,9 +2,12 @@ namespace WpfStudio.Workspace.Testing;
 
 /// <summary>
 /// A run of the tests in one project, or in every test project of a solution, that are already built. No filter runs them all. With
-/// <paramref name="Coverage"/>, the run also measures which lines the tests reach.
+/// <paramref name="Coverage"/>, the run also measures which lines the tests reach. <paramref name="Setup"/> is the workspace's run setup;
+/// <paramref name="Configuration"/> already is the one it chose, since that is the one that was built. <paramref name="Project"/> says how
+/// the project runs when the caller knows; the run finds out otherwise.
 /// </summary>
-public sealed record TestRunRequest(string Path, string Configuration = "Debug", string? Filter = null, bool Debug = false, CoverageOptions? Coverage = null);
+public sealed record TestRunRequest(string Path, string Configuration = "Debug", string? Filter = null, bool Debug = false, CoverageOptions? Coverage = null, TestRunSetup? Setup = null,
+    TestRunSetupProject? Project = null);
 
 /// <summary>
 /// Something a test run printed: every line, and what it means when it says that a test <paramref name="Finished"/> or that a test host

@@ -392,6 +392,74 @@ public sealed partial class GitDailyWorkTests
         await model.WhenLoadedAsync();
     }
 
+    [Fact]
+    public async Task NewBranchBoxesOfferTheFoldersTheBranchesAreNamedUnderAndKeepWhatIsTyped()
+    {
+        using var f = await Fixture.CreateAsync();
+        await f.InitialCommitAsync();
+        foreach (var branch in new[] { "feature/search", "feature/export", "users/ana/spike" }) await f.RunAsync("branch", branch);
+        using var model = new GitViewModel(f.Service, new NoDesktop());
+        await model.SetWorkspaceAsync(f.Root);
+        string[] offered = ["feature/", "users/ana/", "bugfix/", "hotfix/", "release/"];
+        Assert.Equal(offered, model.NewBranchChoices.Items);
+        Assert.Equal(offered, model.BranchManager.NameChoices.Items);
+
+        // A folder is picked, the rest typed: the name and Git's check follow the box.
+        model.NewBranchChoices.Text = "feature/";
+        Assert.Equal("feature/", model.NewBranchName);
+        Assert.NotNull(model.NewBranchProblem);
+        model.NewBranchChoices.Text = "feature/picker";
+        Assert.Equal("feature/picker", model.NewBranchName);
+        Assert.Null(model.NewBranchProblem);
+        // A name in no folder is taken as typed, and a name set elsewhere shows in the box.
+        model.NewBranchName = "spike";
+        Assert.Equal("spike", model.NewBranchChoices.Text);
+        model.BranchManager.NameChoices.Text = "users/ana/rename";
+        Assert.Equal("users/ana/rename", model.BranchManager.NewName);
+        Assert.Null(model.BranchManager.NameProblem);
+
+        // The refresh after creating a branch in no folder finds the same folders, so the box's list is not replaced.
+        var items = model.NewBranchChoices.Items;
+        await model.CreateBranchCommand.ExecuteAsync(null);
+        Assert.Equal("spike", (await f.RunAsync("branch", "--show-current")).Trim());
+        Assert.Same(items, model.NewBranchChoices.Items);
+        Assert.Equal("", model.NewBranchChoices.Text);
+        await model.WhenLoadedAsync();
+    }
+
+    [Fact]
+    public async Task AnAuthorSearchOffersTheLoadedCommitsAuthorsAndPickingOneSearchesAllHistory()
+    {
+        using var f = await Fixture.CreateAsync();
+        await f.InitialCommitAsync();
+        await f.RunAsync("commit", "-q", "--allow-empty", "-m", "Second by the test");
+        await f.RunAsync("-c", "user.name=Other Person", "commit", "-q", "--allow-empty", "-m", "By someone else");
+        using var model = new GitViewModel(f.Service, new NoDesktop());
+        await model.SetWorkspaceAsync(f.Root);
+        var history = model.CommitHistory;
+        Assert.Equal(["WpfStudio test", "Other Person"], history.Authors);
+        Assert.False(history.IsAuthorSearch);
+
+        history.SearchKind = GitHistorySearchKind.Author;
+        Assert.True(history.IsAuthorSearch);
+        history.ChosenAuthor = "Other Person";
+        Assert.Equal("Other Person", history.HistoryFilter);
+        // Picking an author starts the search; wait for it to end, not for its first sign: the flag is set before the
+        // list is filled, and with no UI thread here the rest of the search runs on while the test reads the list.
+        await (history.SearchHistoryCommand.ExecutionTask ?? Task.CompletedTask);
+        Assert.True(history.IsSearchResult);
+        Assert.Equal(["By someone else"], history.VisibleHistory.Select(c => c.Subject));
+        Assert.Contains("by authors matching \"Other Person\"", history.HistoryHeading, StringComparison.Ordinal);
+
+        // Typing another name puts the list back to its prompt; any name can still be searched for.
+        history.HistoryFilter = "WpfStudio";
+        Assert.Null(history.ChosenAuthor);
+        Assert.False(history.IsSearchResult);
+        history.SearchKind = GitHistorySearchKind.Loaded;
+        Assert.False(history.IsAuthorSearch);
+        await model.WhenLoadedAsync();
+    }
+
     private static async Task WaitForAsync(Func<bool> condition)
     {
         for (var attempt = 0; attempt < 400 && !condition(); attempt++) await Task.Delay(25);

@@ -12,7 +12,7 @@ namespace WpfStudio.App.Features.Api;
 /// <summary>Collections in the sidebar: creating, renaming, importing, exporting and saving requests into them.</summary>
 public sealed partial class ApiClientViewModel
 {
-    private const string ImportFilter = "API descriptions, collections and request files (*.json;*.yaml;*.yml;*.http;*.rest)|*.json;*.yaml;*.yml;*.http;*.rest|All files (*.*)|*.*";
+    private const string ImportFilter = "API descriptions, collections and request files (*.json;*.yaml;*.yml;*.http;*.rest;*.har;*.wsdl;*.xml)|*.json;*.yaml;*.yml;*.http;*.rest;*.har;*.wsdl;*.xml|All files (*.*)|*.*";
 
     internal ApiCollection? FindCollection(string? id) => id is null ? null : _collections.FirstOrDefault(collection => collection.Id == id);
 
@@ -241,7 +241,7 @@ public sealed partial class ApiClientViewModel
     [RelayCommand]
     private async Task ImportFileAsync()
     {
-        var path = await _files.OpenFileAsync("Import an OpenAPI document, a Postman collection or environment, or an .http file", ImportFilter);
+        var path = await _files.OpenFileAsync("Import an OpenAPI document, a Postman or Insomnia export, a HAR file, or an .http file", ImportFilter);
         if (path is null) return;
         string text;
         try { text = await File.ReadAllTextAsync(path, _lifetime.Token); }
@@ -252,7 +252,7 @@ public sealed partial class ApiClientViewModel
     [RelayCommand]
     private async Task ImportUrlAsync()
     {
-        var address = await _dialogs.PromptAsync("Import from a URL", "The address of an OpenAPI or Swagger document (JSON or YAML), such as https://petstore3.swagger.io/api/v3/openapi.json. It is fetched through the proxy in Settings › Network.", "https://");
+        var address = await _dialogs.PromptAsync("Import from a URL", "The address of an OpenAPI or Swagger document (JSON or YAML), such as https://petstore3.swagger.io/api/v3/openapi.json, or of a WSDL, such as one ending in ?wsdl. It is fetched through the proxy in Settings › Network.", "https://");
         if (string.IsNullOrWhiteSpace(address) || address.Trim() == "https://") return;
         Status = "Fetching " + address.Trim() + "…";
         try
@@ -267,8 +267,9 @@ public sealed partial class ApiClientViewModel
     private async Task ImportAsync(string text, string location)
     {
         ImportResult result;
-        try { result = ApiImporter.Import(text, location); }
+        try { result = await ApiImporter.ImportAsync(text, location, ApiWsdlImporter.FetchThrough(Sender), _lifetime.Token); }
         catch (FormatException exception) { await _dialogs.ShowErrorAsync("Import", exception.Message); return; }
+        catch (OperationCanceledException) { return; }
         if (result.Environment is { } environment)
         {
             Environments.Add(environment);

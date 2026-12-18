@@ -25,6 +25,7 @@ internal static class XamlInspections
         SourceText? source = null;
         var diagnostics = new List<WorkspaceDiagnostic>();
         foreach (var finding in XamlGrid.Inspect(elements, token).Concat(XamlNamespaceAliases.Inspect(elements, text, token))
+            .Concat(AppKeys.AppKeysInspection.Inspect(elements, text, token))
             .Concat(accessibility is null ? [] : XamlAccessibility.Inspect(elements, text, accessibility, token)).Take(maximumDiagnostics))
         {
             source ??= SourceText.From(text);

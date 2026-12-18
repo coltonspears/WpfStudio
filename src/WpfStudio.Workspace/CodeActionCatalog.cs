@@ -57,6 +57,7 @@ public static class CodeActionCatalog
                 { if (Create<DiagnosticAnalyzer>(type) is { } instance) analyzers.Add(instance); }
             }
         }
+        refactorings.AddRange(WpfRefactorings.WpfRefactoringCatalog.Create());
         var byId = new Dictionary<string, List<CodeFixProvider>>(StringComparer.Ordinal);
         foreach (var provider in fixes)
         {
@@ -83,8 +84,7 @@ public static class CodeActionCatalog
     {
         var providers = Loaded.Value;
         var limit = timeLimit ?? DefaultBudget;
-        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        budget.CancelAfter(limit);
+        using var budget = Budget(cancellationToken, limit);
         var token = budget.Token;
         var results = new ConcurrentBag<CodeActionCandidate>();
         // Each fix with the provider and diagnostic it came from, for its "Fix all in …" entries.
@@ -111,8 +111,7 @@ public static class CodeActionCatalog
         cancellationToken.ThrowIfCancellationRequested();
 
         // Refactorings get their own budget, so slow diagnostics do not hide them.
-        using var refactoringBudget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        refactoringBudget.CancelAfter(limit);
+        using var refactoringBudget = Budget(cancellationToken, limit);
         token = refactoringBudget.Token;
         await IgnoreBudget(Parallel.ForEachAsync(providers.Refactorings, new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = Environment.ProcessorCount }, async (provider, ct) =>
         {
@@ -130,6 +129,18 @@ public static class CodeActionCatalog
         return Flatten(results).Concat(fixAll).Where(candidate => candidate.Action is not CodeActionWithOptions)
             .GroupBy(candidate => candidate.Title, StringComparer.Ordinal).Select(group => group.OrderBy(c => c.Rank).First())
             .OrderBy(candidate => candidate.Rank).ThenBy(candidate => candidate.Title, StringComparer.CurrentCultureIgnoreCase).Take(MaximumActions).ToArray();
+    }
+
+    /// <summary>
+    /// A token that is cancelled when <paramref name="limit"/> has passed. A spent budget (zero or less) is cancelled at once: CancelAfter would
+    /// only arm a timer, and a provider that is quick to run could still be asked before a busy machine ran that timer.
+    /// </summary>
+    private static CancellationTokenSource Budget(CancellationToken cancellationToken, TimeSpan limit)
+    {
+        var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        if (limit <= TimeSpan.Zero) budget.Cancel();
+        else budget.CancelAfter(limit);
+        return budget;
     }
 
     private static async Task IgnoreBudget(Task work)

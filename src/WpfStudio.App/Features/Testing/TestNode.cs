@@ -40,6 +40,8 @@ public sealed partial class TestNode : ObservableObject, ITreeRow
     }
     /// <summary>The traits of a test, as "Category: Slow · Owner: Ann".</summary>
     public string TraitText => Entry?.Traits is { Count: > 0 } traits ? string.Join(" · ", traits.Select(trait => trait.ToString()).Distinct()) : "";
+    /// <summary>For a project: "Microsoft.Testing.Platform" when it runs on that platform, or why it cannot run here; empty otherwise.</summary>
+    [ObservableProperty] public partial string PlatformNote { get; internal set; } = "";
     /// <summary>The class of a test, shown beside it when the list is grouped so that the test is not under its class.</summary>
     [ObservableProperty] public partial string Context { get; internal set; } = "";
 

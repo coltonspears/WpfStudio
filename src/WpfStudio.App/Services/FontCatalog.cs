@@ -28,28 +28,39 @@ public sealed class FontCatalog : ObservableObject
         private set;
     }
 
+    /// <summary>
+    /// Every name an installed family goes by, its own and the localized one the list shows, to tell whether a family a setting
+    /// or a XAML file names is installed. Empty until <see cref="Families"/> has filled in.
+    /// </summary>
+    public IReadOnlyCollection<string> Names { get; private set; } = [];
+
     private async Task LoadFamiliesAsync()
     {
         IReadOnlyList<string> families;
-        try { families = await Task.Run(ListFamilies).ConfigureAwait(false); }
+        IReadOnlyCollection<string> names = [];
+        try { (families, names) = await Task.Run(ListFamilies).ConfigureAwait(false); }
         catch (Exception) { families = [EditorSettings.DefaultFontFamily]; } // The settings page only needs something to offer.
+        Names = names;
         Families = families;
         // Not through the first reader's dispatcher: that reader may be on a thread that never runs one.
         if (Application.Current?.Dispatcher is { } ui) _ = ui.BeginInvoke(() => OnPropertyChanged(nameof(Families)));
         else OnPropertyChanged(nameof(Families));
     }
 
-    private static IReadOnlyList<string> ListFamilies()
+    private static (IReadOnlyList<string> Families, IReadOnlyCollection<string> Names) ListFamilies()
     {
         var language = System.Windows.Markup.XmlLanguage.GetLanguage(CultureInfo.CurrentUICulture.IetfLanguageTag);
         var families = new List<(string Name, bool Monospace)>();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var family in Fonts.SystemFontFamilies)
         {
             var name = family.FamilyNames.TryGetValue(language, out var localized) ? localized : family.Source;
             families.Add((name, IsMonospace(family)));
+            names.Add(name); names.Add(family.Source);
+            foreach (var other in family.FamilyNames.Values) names.Add(other);
         }
-        return families.DistinctBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
-            .OrderBy(item => item.Monospace ? 0 : 1).ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).Select(item => item.Name).ToArray();
+        return (families.DistinctBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(item => item.Monospace ? 0 : 1).ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).Select(item => item.Name).ToArray(), names);
     }
 
     private static bool IsMonospace(FontFamily family)

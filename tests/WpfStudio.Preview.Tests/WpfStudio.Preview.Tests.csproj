@@ -22,6 +22,7 @@
     <Compile Remove="Fixtures/**/*.cs" />
     <Page Remove="Fixtures/**/*.xaml" />
     <ApplicationDefinition Remove="Fixtures/**/*.xaml" />
+    <EmbeddedResource Remove="Fixtures/**/*.resx" />
   </ItemGroup>
   <Target Name="CopyFrameworkPreviewFixtures" AfterTargets="Build">
     <ItemGroup>
