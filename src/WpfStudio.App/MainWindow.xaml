@@ -284,6 +284,9 @@
         </ContentControl>
       </Border>
     </Grid>
+    <ContentControl Grid.RowSpan="4" Panel.ZIndex="38" Focusable="False" IsTabStop="False" xmlns:regex="clr-namespace:WpfStudio.App.Features.RegexWorkbench" DataContext="{Binding RegexWorkbench}" Content="{Binding}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">
+      <ContentControl.ContentTemplate><DataTemplate><regex:RegexWorkbenchOverlay /></DataTemplate></ContentControl.ContentTemplate>
+    </ContentControl>
 
     <!-- ============================================================ Project properties (under the change review, which shows its edits) -->
     <Grid Grid.RowSpan="4" Panel.ZIndex="38" Background="{DynamicResource OverlayBrush}" DataContext="{Binding ProjectProperties}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibility}}">

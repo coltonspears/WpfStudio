@@ -1529,6 +1529,27 @@ The XAML formatter only reflows content it knows. A view without the WPF namespa
 
 Not checked: typing with an `.editorconfig` in the real editor, the status bar indicator and its menu, the settings page layout, **Ctrl+K, Ctrl+E** in the running window, and project or solution cleanup on a real solution.
 
+## Regular expression workbench (2026-12-17)
+
+Written in a Linux container with .NET SDK 10.0.405, building with `-p:EnableWindowsTargeting=true`. WPF cannot run there, so no window was opened and no WPF code ran.
+
+| Check | Result |
+| --- | --- |
+| `src/WpfStudio.App`, `src/WpfStudio.Core`, `tests/WpfStudio.Core.Tests` and `tests/WpfStudio.Shell.Tests` build | 0 warnings, 0 errors |
+| Core: `RegexWorkbenchExplainerTests` (79 patterns across every construct: literals, anchors, class escapes and Unicode categories, character escapes, classes with ranges, negation and subtraction, greedy and lazy quantifiers, capturing, named, non-capturing, look-around, atomic and balancing groups, backreferences by number and name, inline options scoped and to the end of the group, comments, IgnorePatternWhitespace, ExplicitCapture, conditionals on a number, a name and a look-ahead; what is not understood is shown as it is; 5,000 nested groups stop before the stack runs out; backreference numbers too large for an int, and oversized or short numbers in quantifiers, group names, `\k<…>`, conditionals, `\x`, `\u` and class octals, explained without throwing) | passed |
+| Core: `RegexWorkbenchEvaluatorTests` (groups by number and name with every capture, the engine's message and offset for an invalid pattern, `^(a+)+$` on 40 `a`s times out at 0.2 s and says catastrophic backtracking is likely while NonBacktracking finishes, cancellation, sample over 1 MB refused, more than 1,000 matches, replace and split, right to left; `$_` on 2,000 `a`s stopped at 1,048,576 substituted characters with a message instead of building 4 million, replacements under the limit equal to `Regex.Replace` left to right and right to left, a cancelled replacement stops) | passed |
+| Core: `RegexWorkbenchCodeTests` (the literal at the caret: regular, verbatim, raw on one and several lines with CRLF, options on the next line, comments and interpolated strings skipped, refusals; the code writer's string form; what it writes read back by the literal reader, indented, for 11 patterns and all three forms, without compiling; the using directive; option rules, including every one of the 512 combinations the rules allow being accepted by the engine; saved expressions; the workspace state store round trip and the 64 KB cut; a pattern with a line feed written for a CRLF file reads back with its line feed in all three forms) | passed |
+| All three Core classes together | 148 passed |
+| Shell: `RegexWorkbenchShellTests` (11 tests: typing lists matches and groups and selecting selects the text; an invalid pattern shows the message and no matches; replace and split; the timeout message; disabled options and their reasons; the code forms and Copy; Insert at caret as one undo step with the using directive, on a real `EditorSurface`; insert needs a C# editor; saved expressions and the last pattern per workspace; the palette entries; opening the literal at the caret fills pattern and options, and outside a literal the status bar says so) | Builds; not run, because the shell tests need Windows |
+
+The explainer tests failed on their first run (an escaped control character inside a class, `\x41` shown as itself, a repeated quantifier) until the wording was fixed, so they do test the output. The tests added after review (the replacement limit, a line feed in a CRLF file, oversized backreference numbers) failed with the fixes turned off (5 failed, 143 passed) and pass with them.
+
+What the workbench remembers (the last pattern, options, replacement, timeout, up to 64 KB of sample and up to 20 saved expressions) is a JSON file per workspace under `%LOCALAPPDATA%\WpfStudio\regex-workbench`, named by a hash of the workspace path, through the same `WorkspaceStateStore` as bookmarks and search history. Patterns are not secrets and are stored as plain text; nothing goes in the repository.
+
+Checked by reading only: every binding path, resource key, style and icon in `RegexWorkbenchOverlay.xaml` and the menu item; the overlay host in `MainWindow.xaml` (built the first time it opens, like the overlays above it); the editors' text kept in step with the view model, the match and error renderers.
+
+Not validated, for a Windows machine: the overlay's layout and both themes, typing in the pattern and sample editors, the painted matches and the selected one, the error underline, selecting a match, group or explanation line, the focus when it opens, Esc, the Insert at caret button in the running window, and a catastrophic pattern while typing in the real window.
+
 ## Code Assist line model 3.0.0 (2026-11-05)
 
 Line model 3.0.0 read 8 of the owner's public repositories plus `dotnet/wpf`, AvalonEdit and MaterialDesignInXamlToolkit, about 9 times as much source as 2.0.0, and was then fine-tuned on the owner's code. It has the same network and file size as 2.0.0, with a new tokenizer. Leading tabs now read as spaces for every line model, because nearly all training code uses spaces. See [Code Assist](docs/code-assist.md).

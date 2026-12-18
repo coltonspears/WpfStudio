@@ -360,6 +360,7 @@
           <MenuItem Header="Agents (MCP server)…" c:Ui.Icon="Plug" Command="{Binding OpenSettingsCommand}" CommandParameter="Agents" ToolTip="Let a coding agent use the profilers and the workspace of this IDE" />
           <MenuItem Header="API client…" c:Ui.Icon="Request" Command="{Binding OpenApiClientCommand}" ToolTip="Send HTTP requests, import OpenAPI or Postman collections and generate C# models" />
           <MenuItem Header="Generate C# models…" c:Ui.Icon="Braces" Command="{Binding OpenModelGeneratorCommand}" ToolTip="System.Text.Json or Newtonsoft.Json classes from a JSON sample, a JSON Schema or OpenAPI schemas" />
+          <MenuItem Header="Regular expression workbench…" c:Ui.Icon="Search" Command="{Binding OpenRegexWorkbenchCommand}" ToolTip="Try a pattern on sample text with the .NET engine: matches, groups, replace, split, an explanation and the C# code" />
           <Separator />
           <MenuItem Header="Run task…" c:Ui.Icon="Play" Command="{Binding RunTaskPaletteCommand}" />
           <MenuItem Header="New task…" Command="{Binding Tasks.NewTaskCommand}" />
