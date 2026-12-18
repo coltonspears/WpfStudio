@@ -41,7 +41,7 @@ public sealed class ApiResponse
 /// Sends requests. One handler per distinct proxy and connection setting is kept, so connections are reused between
 /// sends, and all share one cookie jar.
 /// </summary>
-public sealed class ApiSender : IDisposable
+public sealed partial class ApiSender : IDisposable
 {
     public const int MaxBodyBytes = 64 * 1024 * 1024;
     private const int MaxPrettyBytes = 8 * 1024 * 1024;
@@ -85,6 +85,7 @@ public sealed class ApiSender : IDisposable
     public async Task<ApiResponse> SendAsync(ApiRequest request, ApiCollection? collection, ApiEnvironment? environment, Func<ApiResponse, Stream, CancellationToken, Task>? onEventStream, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        if (request.BodyMode == BodyMode.Grpc) return await SendGrpcAsResponseAsync(request, collection, environment, cancellationToken).ConfigureAwait(false);
         var variables = new VariableResolver(collection?.Variables, environment?.Variables);
         var proxy = ProxyFor(request, collection);
         if (proxy.Configuration.Validate() is { } proxyError) throw new ApiRequestException(proxyError + " (" + proxy.Source + ")");
