@@ -40,7 +40,7 @@ public static class GridEditorPlanner
         var check = GridEditorReader.ReadSource(after, expected.Start, out _);
         if (check is null) return GridEditorPlan.Failed(text, NotWellFormedMessage);
         if (!Matches(check.Grid, change, grid.Children.Count - deleted)) return GridEditorPlan.Failed(text, NotAsPlannedMessage);
-        return new(edits, after, moves, writing.Notes, writing.Diff);
+        return new(edits, after, moves, writing.Notes, writing.Diff, Deleted: deleted);
     }
 
     /// <summary>How many children sit in each new row and column once the change is made (deleted ones left out; a span counts in every row it covers).</summary>

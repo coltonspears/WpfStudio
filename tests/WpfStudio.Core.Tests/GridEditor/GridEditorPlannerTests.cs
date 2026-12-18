@@ -112,6 +112,7 @@ public sealed class GridEditorPlannerTests
 
             """.ReplaceLineEndings("\n"), "")), deleted.Text);
         Assert.Contains("StackPanel on line 15 is deleted with row 1", deleted.Moves);
+        Assert.Equal((0, 1), (moved.Deleted, deleted.Deleted));
         Assert.DoesNotContain("TextBox", deleted.Text);
 
         // The choice can differ for each deleted row; the one made for the child's row wins over the default.

@@ -170,11 +170,12 @@ public sealed record GridEditorDiffLine(GridEditorAxis Axis, bool IsAdded, strin
 
 /// <summary>
 /// The text edits of one change, to apply as one undo step, relative to the text the plan was made from and in order, none overlapping; the text
-/// they make; what moves, in words; notes (children left alone, a form that had to change); and the definitions' diff. With
-/// <see cref="Error"/> nothing may be written; <see cref="IsStale"/> says the document changed since the Grid was read.
+/// they make; what moves, in words (<see cref="Deleted"/> of them are children deleted with their row); notes (children left alone, a form that
+/// had to change); and the definitions' diff. With <see cref="Error"/> nothing may be written; <see cref="IsStale"/> says the document changed
+/// since the Grid was read.
 /// </summary>
 public sealed record GridEditorPlan(IReadOnlyList<TextReplacement> Edits, string Text, IReadOnlyList<string> Moves, IReadOnlyList<string> Notes,
-    IReadOnlyList<GridEditorDiffLine> Diff, string? Error = null, bool IsStale = false)
+    IReadOnlyList<GridEditorDiffLine> Diff, string? Error = null, bool IsStale = false, int Deleted = 0)
 {
     public bool HasChanges => Edits.Count > 0;
     internal static GridEditorPlan Failed(string text, string error, bool stale = false) => new([], text, [], [], [], error, stale);
