@@ -8,6 +8,8 @@ public sealed record PackageSettings
 {
     /// <summary>Check the solution for vulnerable packages once after it opens. Off by default: the check contacts the package sources.</summary>
     public bool CheckVulnerabilitiesOnOpen { get; init; }
+    /// <summary>The Browse source chosen last in each workspace (by its path): a source's name, or All sources. Never an address or a credential.</summary>
+    public IReadOnlyDictionary<string, string>? SourceByWorkspace { get; init; }
 }
 
 public sealed class PackageSettingsStore(string directory)

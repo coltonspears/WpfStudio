@@ -17,8 +17,10 @@ public sealed record InstalledPackage(string Id, string RequestedVersion, string
     public string Detail => BroughtInBy is null ? Frameworks : BroughtInBy.Length == 0 ? $"Transitive · {Frameworks}" : $"Transitive, brought in by {BroughtInBy} · {Frameworks}";
 }
 public sealed record PackageSearchItem(string Id, string Version, string Description, string Authors, long Downloads,
-    string? ProjectUrl, IReadOnlyList<string> Versions)
+    string? ProjectUrl, IReadOnlyList<string> Versions, string? SourcesText = null)
 {
+    /// <summary>Under All sources: the sources that have the package, such as "From nuget.org, company". Empty for a single source.</summary>
+    public string SourcesLabel => SourcesText ?? "";
     public string DownloadLabel => Downloads == 0 ? "" : $"{Downloads:N0} downloads";
 }
 public sealed record PackageInventory(IReadOnlyList<InstalledPackage> Packages, IReadOnlyList<PackageSource> Sources,
@@ -54,6 +56,28 @@ public interface INuGetPackageService
     Task<PackageProcessResult> RestoreAsync(string targetPath, IProgress<string>? output, CancellationToken cancellationToken) => Task.FromResult(new PackageProcessResult(0, ""));
     Task<PackageSettings> LoadSettingsAsync() => Task.FromResult(new PackageSettings());
     Task SaveSettingsAsync(PackageSettings settings) => Task.CompletedTask;
+
+    // Any source, and the sources themselves. The defaults keep test doubles compiling; NuGetPackageService implements them (NuGetPackageService.Feeds.cs).
+
+    /// <summary>
+    /// Searches one source: NuGet's V3 search over HTTP where that works, else <c>dotnet package search</c> run in <paramref name="directory"/>
+    /// so its nuget.config chain and credentials apply. A source's own failure comes back as the answer's problem; only cancellation throws.
+    /// </summary>
+    async Task<PackageFeedAnswer> SearchFeedAsync(PackageSource source, string directory, string query, bool prerelease, CancellationToken cancellationToken) =>
+        new(await SearchAsync(source, query, prerelease, cancellationToken).ConfigureAwait(false), null);
+    /// <summary>Every version of a package on one source, the way <see cref="SearchFeedAsync"/> reaches it.</summary>
+    Task<IReadOnlyList<string>> GetFeedVersionsAsync(PackageSource source, string directory, string packageId, bool prerelease, CancellationToken cancellationToken) =>
+        GetVersionsAsync(source, packageId, prerelease, cancellationToken);
+    /// <summary>Every configured source, enabled or not, with the file it comes from, the source mapping and the files a new source can be saved to.</summary>
+    Task<PackageFeedSourceList> ListFeedSourcesAsync(string directory, string? solutionDirectory, CancellationToken cancellationToken) => Task.FromResult(PackageFeedSourceList.Empty);
+    /// <summary>The nuget.config chain of a folder (source mapping included), read without running anything.</summary>
+    Task<PackageFeedConfigChain> ReadFeedConfigAsync(string directory, CancellationToken cancellationToken) => Task.FromResult(PackageFeedConfigChain.Empty);
+    /// <summary>
+    /// Adds, enables, disables or removes a source with <c>dotnet nuget … source</c>. <paramref name="password"/> goes to that command and
+    /// nowhere else: the command line reported to <paramref name="output"/> shows ***, and output that repeats it is scrubbed.
+    /// </summary>
+    Task<PackageProcessResult> ChangeFeedSourceAsync(string directory, PackageFeedChange change, string? password, IProgress<string>? output, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("Package sources cannot be changed here.");
 }
 
 /// <summary>Which listing of <c>dotnet list package</c> to run.</summary>
