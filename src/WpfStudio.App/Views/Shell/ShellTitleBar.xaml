@@ -331,6 +331,7 @@
           <MenuItem Header="Run failed tests" Command="{Binding Tests.RunFailedCommand}" />
           <MenuItem Header="Run selected tests until they fail…" c:Ui.Icon="Continue" Command="{Binding RunTestsUntilFailureCommand}" ToolTip="The tests selected in the Tests pane, or its playlist, again and again until a run fails; the Tests pane sets how many times at most" />
           <MenuItem Header="Run affected tests" c:Ui.Icon="Diff" Command="{Binding Tests.RunAffectedCommand}" InputGestureText="Ctrl+Alt+T" ToolTip="Only the tests your changes since the last test run can affect" />
+          <MenuItem Header="Record UI test…" c:Ui.Icon="Record" Command="{Binding OpenUiTestRecordCommand}" ToolTip="Records clicks, typing and choices in the app running with inspection, then writes them as a test in a test project" xmlns:ut="clr-namespace:WpfStudio.App.Features.UiTestRecord" ut:UiTestRecordOverlayHost.Model="{Binding UiTestRecord}" />
           <MenuItem Header="Run all tests with coverage" c:Ui.Icon="Gauge" Command="{Binding Coverage.RunAllCommand}" />
           <MenuItem Header="Run test at caret with coverage" Command="{Binding RunTestAtCaretWithCoverageCommand}" />
           <MenuItem Header="Show coverage" Command="{Binding ShowCoverageCommand}" />

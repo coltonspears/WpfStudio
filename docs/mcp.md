@@ -114,6 +114,10 @@ With it on, these tools save as the IDE's own commands do: a file that already h
 | `coverage_file` | Read | One file's coverage: the lines no test ran and the lines with branches not taken, as ranges such as `12-30`, and whether the file changed since the run |
 | `tests_results` | Read | What each test did when it last ran, whoever ran it, failures first, paged; with `test` set to `Class.Method`, the whole message, stack trace and output of one |
 | `tests_cancel` | Control | Stop the test run, including the build before it |
+| `uitest_record_start` | Control | Start recording a UI test in the app running with inspection: clicks, typing, list and combo box choices, check boxes, shortcuts and windows become steps, after the steps recorded before unless `clear` is set. A password box is recorded as a step that reads an environment variable, never its text |
+| `uitest_record_stop` | Control | Stop recording and list the steps, as `uitest_steps` does |
+| `uitest_steps` | Read | The recorded steps, paged: what each did, how a test finds its element (AutomationId, x:Name, a name or text with the control type, or a position), whether that is strong or weak, and where the element is written in XAML |
+| `uitest_generate` | Read | The steps as a C# test class for a test project of the solution, with FlaUI or plain UI Automation and the project's xUnit, NUnit or MSTest; writes no file |
 
 ### Quick actions, search, tasks, packages, Git and the API client
 

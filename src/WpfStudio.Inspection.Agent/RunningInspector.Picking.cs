@@ -150,6 +150,7 @@ internal sealed partial class RunningInspector
 
     public async ValueTask DisposeAsync()
     {
+        EndUiTestRecording();
         DispatcherPicker[] pickers;
         lock (_pickingGate)
         {

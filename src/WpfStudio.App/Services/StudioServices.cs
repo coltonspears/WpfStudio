@@ -218,6 +218,7 @@ public static class StudioServices
         services.AddSingleton<IMcpToolProvider>(sp => new BuildToolProvider(sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new ProblemsToolProvider(sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new TestsToolProvider(sp.GetRequiredService<IdeMcpHost>()));
+        services.AddSingleton<IMcpToolProvider>(sp => new UiTestRecordToolProvider(new WpfStudio.App.Features.UiTestRecord.UiTestRecordMcpHost(sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<StudioMcpHost>())));
         // Affected tests, code structure and metrics, build timing and project structure: one more host carries their calls to the shell.
         services.AddSingleton<AnalysisMcpHost>();
         services.AddSingleton<IMcpToolProvider>(sp => new TestImpactToolProvider(sp.GetRequiredService<AnalysisMcpHost>(), sp.GetRequiredService<IdeMcpHost>()));
