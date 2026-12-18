@@ -49,6 +49,9 @@ public sealed partial class ShellSmokeTests
         await shell.Terminal.NewSessionCommand.ExecuteAsync(null);
         // A machine without the WebView2 runtime shows a message instead, and there is no browser to move.
         var browser = await TerminalBrowserAsync(views["Terminal"]);
+        // The profile is this shell's own. One shared with a running WpfStudio is refused to a test host, and then every showing of the pane builds another browser that fails.
+        if (browser is not null) Assert.True(Directory.Exists(Path.Combine(shell.DataFolder, "WebView2")), "The terminal's browser keeps its profile outside the shell's data folder.");
+        else output.WriteLine("The terminal has no browser: " + string.Join(" ", Descendants<WpfStudio.Runtime.Terminal.TerminalSurface>(views["Terminal"]).SelectMany(surface => Descendants<TextBlock>(surface)).Select(text => text.Text)));
         var hosts = new Dictionary<string, System.Windows.Interop.HwndHost[]>();
         foreach (var id in ids)
         {

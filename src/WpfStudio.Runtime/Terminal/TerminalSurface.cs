@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using WpfStudio.Contracts;
+using WpfStudio.Core;
 
 namespace WpfStudio.Runtime.Terminal;
 
@@ -20,11 +21,11 @@ public sealed partial class TerminalSurface : ContentControl
     // One renderer per session across every surface that shows it. A session can end on any thread, and each surface belongs to the dispatcher that created it.
     private static readonly Lock RenderersGate = new();
     private static readonly Dictionary<ConPtySession, Renderer> Renderers = [];
-    private static Renderer RendererFor(ConPtySession session, System.Windows.Threading.Dispatcher dispatcher)
+    private static Renderer RendererFor(ConPtySession session, System.Windows.Threading.Dispatcher dispatcher, string profile)
     {
         lock (RenderersGate)
         {
-            if (!Renderers.TryGetValue(session, out var renderer)) Renderers.Add(session, renderer = new Renderer(session, dispatcher));
+            if (!Renderers.TryGetValue(session, out var renderer)) Renderers.Add(session, renderer = new Renderer(session, dispatcher, profile));
             return renderer;
         }
     }
@@ -44,6 +45,16 @@ public sealed partial class TerminalSurface : ContentControl
     /// not always honoured: on GitHub's runners the installed runtime was used with it set to an empty folder.
     /// </summary>
     internal static string? BrowserExecutableFolder { get; set; }
+    /// <summary>
+    /// WpfStudio's data folder for the terminals under an element; their browser keeps its profile in the folder's WebView2 subfolder.
+    /// It is inherited, so a window sets it once, and without it the profile is under <see cref="AppPaths.DataDirectory"/>. A profile
+    /// has one browser process for every program that uses it, and that process refuses a program set up differently from the one
+    /// that started it: with one fixed folder, no test host could show a terminal (0x8007139F) while a WpfStudio had one open.
+    /// </summary>
+    public static readonly DependencyProperty DataFolderProperty = DependencyProperty.RegisterAttached("DataFolder", typeof(string), typeof(TerminalSurface), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.Inherits));
+    public static string? GetDataFolder(DependencyObject element) => (string?)element.GetValue(DataFolderProperty);
+    public static void SetDataFolder(DependencyObject element, string? value) => element.SetValue(DataFolderProperty, value);
+    internal string ProfileFolder => Path.Combine(GetDataFolder(this) is { Length: > 0 } folder ? folder : AppPaths.DataDirectory, "WebView2");
     public static readonly DependencyProperty SessionProperty = DependencyProperty.Register(nameof(Session), typeof(ConPtySession), typeof(TerminalSurface), new PropertyMetadata(null, Changed));
     public ConPtySession? Session { get => (ConPtySession?)GetValue(SessionProperty); set => SetValue(SessionProperty, value); }
     public TerminalSurface() { Loaded += (_, _) => Attach(); Unloaded += (_, _) => Content = null; }
@@ -56,7 +67,7 @@ public sealed partial class TerminalSurface : ContentControl
         Renderer? renderer = null;
         try
         {
-            renderer = RendererFor(session, Dispatcher);
+            renderer = RendererFor(session, Dispatcher, ProfileFolder);
             if (session.IsClosed)
             {
                 ForgetRenderer(session, renderer)?.Dispose();
@@ -94,6 +105,7 @@ public sealed partial class TerminalSurface : ContentControl
     {
         private readonly ConPtySession session;
         private readonly System.Windows.Threading.Dispatcher dispatcher;
+        private readonly string profile;
         private readonly CancellationTokenSource lifetime = new();
         private readonly TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private TaskCompletionSource? acknowledgement;
@@ -102,10 +114,11 @@ public sealed partial class TerminalSurface : ContentControl
         private int disposed;
         public TerminalSurface? Owner { get; set; }
         public WebView2 Browser { get; } = new();
-        public Renderer(ConPtySession session, System.Windows.Threading.Dispatcher dispatcher)
+        public Renderer(ConPtySession session, System.Windows.Threading.Dispatcher dispatcher, string profile)
         {
             this.session = session;
             this.dispatcher = dispatcher;
+            this.profile = profile;
             session.Closed += OnSessionClosed;
             if (session.IsClosed) OnSessionClosed();
         }
@@ -117,7 +130,6 @@ public sealed partial class TerminalSurface : ContentControl
         public Task InitializeAsync() => initialization ??= InitializeCoreAsync();
         private async Task InitializeCoreAsync()
         {
-            var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WpfStudio", "WebView2");
             var environment = await CoreWebView2Environment.CreateAsync(browserExecutableFolder: BrowserExecutableFolder, userDataFolder: profile);
             await Browser.EnsureCoreWebView2Async(environment);
             var core = Browser.CoreWebView2;

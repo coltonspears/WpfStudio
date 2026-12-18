@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Web.WebView2.Wpf;
 using WpfStudio.Contracts;
+using WpfStudio.Core;
 using WpfStudio.Runtime.Terminal;
 
 namespace WpfStudio.Runtime.Tests;
@@ -13,15 +14,32 @@ public sealed class TerminalRenderingTests
 {
     private static readonly JsonSerializerOptions IndentedJson = new() { WriteIndented = true };
 
+    /// <summary>
+    /// A data folder of the test's own, which each test sets on its window as WpfStudio's main window does. The profile under WpfStudio's
+    /// own data folder belongs to a running WpfStudio's browser, which refuses a test host: both tests failed while one had a terminal open.
+    /// </summary>
+    private static DirectoryInfo OwnDataFolder() => Directory.CreateTempSubdirectory("WpfStudio.Terminal.");
+    /// <summary>The browser lets go of its profile a moment after its last view closes. A folder it still holds after ten seconds is left to the temporary folder's own clean-up.</summary>
+    private static async Task RemoveAsync(DirectoryInfo data)
+    {
+        for (var attempt = 0; attempt < 40; attempt++)
+        {
+            try { data.Delete(recursive: true); return; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { await Task.Delay(250); }
+        }
+    }
+
     [Fact]
     public async Task BundledXtermRendersRealConPtyOutputAndSurvivesReparenting()
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var data = OwnDataFolder();
         var thread = new Thread(() =>
         {
             var dispatcher = Dispatcher.CurrentDispatcher;
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
             var window = new Window { Width = 700, Height = 300, Opacity = 0, ShowInTaskbar = false, WindowStyle = WindowStyle.None };
+            TerminalSurface.SetDataFolder(window, data.FullName);
             window.Loaded += async (_, _) =>
             {
                 ConPtySession? session = null;
@@ -41,6 +59,7 @@ public sealed class TerminalRenderingTests
                         if (browser?.CoreWebView2 is not null && await browser.ExecuteScriptAsync("typeof terminal") == "\"object\"") break;
                     }
                     Assert.NotNull(browser?.CoreWebView2);
+                    Assert.True(Directory.Exists(Path.Combine(data.FullName, "WebView2")), "The browser's profile is not in the data folder its window names.");
                     var processes = browser!.CoreWebView2.Environment.GetProcessInfos();
                     long browserWorkingSet = 0;
                     foreach (var information in processes)
@@ -97,7 +116,38 @@ public sealed class TerminalRenderingTests
             window.Show(); Dispatcher.Run();
         }) { IsBackground = true, Name = "Terminal renderer integration test" };
         thread.SetApartmentState(ApartmentState.STA); thread.Start();
-        await completion.Task.WaitAsync(TimeSpan.FromSeconds(150));
+        try { await completion.Task.WaitAsync(TimeSpan.FromSeconds(150)); }
+        finally { await RemoveAsync(data); }
+    }
+
+    [Fact]
+    public async Task TheProfileIsInTheDataFolderAnAncestorNamesAndOtherwiseInWpfStudiosOwn()
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var step = "starting";
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                Volatile.Write(ref step, "creating its first WPF elements");
+                var surface = new TerminalSurface();
+                var pane = new Border { Child = new Grid { Children = { surface } } };
+                // Where an installed WpfStudio has always kept it, unless WPFSTUDIO_DATA_DIRECTORY moves all of its data.
+                Volatile.Write(ref step, "reading the profile folder with no data folder set");
+                Assert.Equal(Path.Combine(AppPaths.DataDirectory, "WebView2"), surface.ProfileFolder);
+                Volatile.Write(ref step, "reading the profile folder under a pane that names one");
+                var elsewhere = Path.Combine(Path.GetTempPath(), "WpfStudio.Elsewhere");
+                TerminalSurface.SetDataFolder(pane, elsewhere);
+                Assert.Equal(Path.Combine(elsewhere, "WebView2"), surface.ProfileFolder);
+                completion.TrySetResult();
+            }
+            catch (Exception ex) { completion.TrySetException(ex); }
+        }) { IsBackground = true, Name = "Terminal profile folder test" };
+        thread.SetApartmentState(ApartmentState.STA); thread.Start();
+        // A guard against a hang, not a time budget: this thread sets up WPF from nothing while the run's other classes start
+        // shells, browsers and builds, and on a loaded runner it was not done after 20 seconds. Should it hang, the failure names the step.
+        try { await completion.Task.WaitAsync(TimeSpan.FromSeconds(120)); }
+        catch (TimeoutException) { Assert.Fail($"The test's thread was still {Volatile.Read(ref step)} after two minutes."); }
     }
 
     // Shares this class with the other WebView2 test because the override is process-wide: xunit runs a class's tests one at a time.
@@ -105,12 +155,14 @@ public sealed class TerminalRenderingTests
     public async Task RendererInitializationFailureKeepsTheShellAndRetryAttachesANewRenderer()
     {
         var noBrowser = Directory.CreateTempSubdirectory("WpfStudio.NoWebView2.");
+        var data = OwnDataFolder();
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
         {
             var dispatcher = Dispatcher.CurrentDispatcher;
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
             var window = new Window { Width = 700, Height = 300, Opacity = 0, ShowInTaskbar = false, WindowStyle = WindowStyle.None };
+            TerminalSurface.SetDataFolder(window, data.FullName);
             window.Loaded += async (_, _) =>
             {
                 ConPtySession? session = null;
@@ -152,6 +204,6 @@ public sealed class TerminalRenderingTests
         }) { IsBackground = true, Name = "Terminal renderer retry test" };
         thread.SetApartmentState(ApartmentState.STA); thread.Start();
         try { await completion.Task.WaitAsync(TimeSpan.FromSeconds(50)); }
-        finally { noBrowser.Delete(recursive: true); }
+        finally { noBrowser.Delete(recursive: true); await RemoveAsync(data); }
     }
 }

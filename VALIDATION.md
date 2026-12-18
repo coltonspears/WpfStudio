@@ -2,6 +2,36 @@
 
 Validation was performed on this Windows 11 x64 workstation on 2026-09-26–28. The machine has a Ryzen 9 5900X, approximately 96 GiB of RAM, .NET SDKs 9 and 10, Desktop runtimes 8–10, WebView2, and SQL Server LocalDB. An isolated SDK 8.0.425 installation was also used for compatibility verification without changing the system toolchain. Full Visual Studio is installed on this workstation; this is not a clean-machine certification.
 
+## The terminal's browser profile follows the data folder (2026-12-17)
+
+The window test's retained-panes step (`ShellSmokeTests.VerifyRetainedPanesAsync`, `ShellSmokeTests.Panes.cs:65`) and both browser cases of `TerminalRenderingTests` failed whenever a WpfStudio with a terminal session was open on the same machine. A trace of the renderer, taken out again, showed why. Every `CreateCoreWebView2ControllerAsync` in the test host returned 0x8007139F, so the terminal showed "Terminal renderer could not start", and each showing of the pane built another `WebView2` that failed the same way. That is the browser the test reported as a different instance, missing or new; nothing was late. Every terminal used one profile folder, `%LOCALAPPDATA%\WpfStudio\WebView2`, whatever its data folder was. A profile has one browser process, and that process serves only programs set up like the one that started it. WpfStudio and its browser were per-monitor DPI aware and the test host was system aware; a second WpfStudio from the same build shared the profile without trouble.
+
+`TerminalSurface.DataFolder`, an inherited attached property, now says where the profile goes. The main window binds it to the shell's data folder, and without it the profile is under `AppPaths.DataDirectory`. An installed WpfStudio keeps its profile where it was. With `WPFSTUDIO_DATA_DIRECTORY`, and in the window test, the profile is in that data folder's `WebView2`. The tests remove their profile once the browser has let go of it.
+
+Measured on this workstation with `WPFSTUDIO_TEST_DESIGNER_ONLY=1` (about 18 s a run), WebView2 Runtime 159.0.4402.55:
+
+| Condition | Before | After |
+| --- | --- | --- |
+| No WpfStudio open | 3 of 3 passed | not run, see below |
+| A WpfStudio of the old build with a terminal session, holding the shared profile | 0 of 3 | 5 of 5, and 5 of 5 once more on the final code |
+| That WpfStudio closed, another one without a terminal still open | not run | 5 of 5 |
+| `TerminalRenderingTests` with the old build's terminal open | 0 of 2 | 3 of 3, one of them new |
+
+- The whole of `WpfStudio.App.Tests` passed once, 3 of 3 in 291 s, with the old build's terminal open throughout and `WPFSTUDIO_TEST_STARTUP_BUDGET_SECONDS=15`.
+- The built application, started with `WPFSTUDIO_DATA_DIRECTORY` set to an empty folder: its browser ran on `WebView2\EBWebView` in that folder, where the old build used `%LOCALAPPDATA%` in the same situation. A PowerShell session opened from **New terminal** and showed its prompt. `echo WPFSTUDIO_INPUT_OK-$(6*7)` and Enter, sent as key events over the browser's debugging port, came back as `WPFSTUDIO_INPUT_OK-42`.
+- The new `TerminalRenderingTests` case checks both places without a browser: `AppPaths.DataDirectory` when no ancestor names a folder, and an ancestor's folder when one does.
+- Five window-test runs left no profile behind in their data folders, and the Runtime tests none in the temporary folder. A new profile was 3.6 MB.
+- The 16 terminal cases of `WpfStudio.Runtime.Tests` passed on the final code. The other test projects were not run.
+
+Not validated:
+
+- Which difference between the two programs the browser refuses. The DPI awareness differed and a like-for-like second WpfStudio was accepted, but no run changed that one setting alone, and Microsoft's pages name only the environment options.
+- A run after the change with no WpfStudio open at all: one that was not this work's to close stayed open. It had no browser on any WpfStudio profile.
+- An installed WpfStudio on its usual data folder, which would have written to this workstation's real settings. The location there is checked by the new test and by reading.
+- A terminal in a floating pane. It takes the folder the way it takes its data context, through the docking manager, but none was floated.
+- Two WpfStudio windows of which one runs elevated. They still share one profile, and the browser may refuse the second as it refused the test host.
+- The built application's check passed an extra browser argument for the debugging port; a session without it was opened and showed no failure message, and nothing was typed into that one.
+
 ## Room for the rows above members (2026-12-16)
 
 A C# file was drawn twice: first its code, then, once the reference counts had arrived, the code again with a row above every type and member, each pushing the rest down. `EditorSurface` now finds the declarations itself before its first layout, with `CSharpDeclarations`, and leaves each row its room with bars in it. The counts and the Git history only fill the rows. The change margin beside the line numbers always has its width too, because it used to push the code sideways when Git answered.
