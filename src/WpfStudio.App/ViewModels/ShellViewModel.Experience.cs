@@ -208,6 +208,7 @@ public sealed partial class ShellViewModel
                     () => { if (Documents.Contains(editor)) { ActiveDocument = editor; editor.InsertSnippet(snippet); } return Task.CompletedTask; }, "Snippets", Icon: "Braces");
         yield return Command("WPF", "Rename resource key…", RenameResourceCommand, icon: "Tag");
         yield return Command("WPF", "Find repeated XAML values…", FindRepeatedXamlValuesCommand, icon: "Search");
+        yield return Command("WPF", "Keyboard map of this app…", OpenAppKeysCommand, icon: "Keyboard");
         yield return Command("WPF", "Refresh WPF index", RefreshWpfCommand, icon: "Refresh");
         yield return Command("WPF", "Insert control…", InsertControlCommand, icon: "Plus", detail: "A WPF control, a control of this project or a layout pattern, at the caret of a XAML file");
         yield return Command("WPF", "Import asset…", ImportAssetCommand, icon: "Image");

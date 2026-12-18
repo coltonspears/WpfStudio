@@ -292,6 +292,7 @@
           <Separator />
           <MenuItem Header="Rename resource key…" c:Ui.Icon="Tag" Command="{Binding RenameResourceCommand}" />
           <MenuItem Header="Find repeated XAML values…" c:Ui.Icon="Search" Command="{Binding FindRepeatedXamlValuesCommand}" ToolTip="List values the solution's XAML writes again and again, and turn them into resources" />
+          <MenuItem Header="Keyboard map of this app…" c:Ui.Icon="Keyboard" Command="{Binding OpenAppKeysCommand}" ToolTip="See every shortcut, mouse gesture and access key of the app you are building, their conflicts, and which shortcuts are still free" xmlns:ak="clr-namespace:WpfStudio.App.Features.AppKeys" ak:AppKeysOverlayHost.Model="{Binding AppKeys}" />
           <MenuItem Header="Assets" c:Ui.Icon="Image">
             <MenuItem Header="Import asset…" Command="{Binding ImportAssetCommand}" />
             <MenuItem Header="Import SVG as XAML…" Command="{Binding ImportSvgCommand}" ToolTip="Convert an SVG to a DrawingImage, a Viewbox of paths or path data" />
