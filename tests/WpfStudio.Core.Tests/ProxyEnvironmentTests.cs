@@ -53,13 +53,23 @@ public sealed class ProxyEnvironmentTests
     }
 
     [Fact]
-    public void WithoutLocalAddressesAndWithoutABypassListThereIsNoNoProxy()
+    public void WithoutLocalAddressesAndWithoutABypassListNoProxyIsSetEmpty()
     {
         var result = ProxyEnvironment.For(Manual("proxy:3128", local: false), NoVariables, NeverAsked);
 
-        Assert.Equal(2, result.Variables.Count);
-        Assert.False(result.Variables.ContainsKey(ProxyEnvironment.NoProxy));
+        Assert.Equal(3, result.Variables.Count);
+        Assert.Equal("", result.Variables[ProxyEnvironment.NoProxy]);
         Assert.Empty(result.Notes);
+    }
+
+    [Fact]
+    public void AManualProxyReplacesTheNoProxyWpfStudioWasStartedWith()
+    {
+        // Left out, an inherited NO_PROXY=* would send everything direct although Settings names a proxy and skips nothing.
+        Func<string, string?> startedWith = name => name == ProxyEnvironment.NoProxy ? "*" : null;
+
+        Assert.Equal("", ProxyEnvironment.For(Manual("proxy:3128", local: false), startedWith, NeverAsked).Variables[ProxyEnvironment.NoProxy]);
+        Assert.Equal("intranet", ProxyEnvironment.For(Manual("proxy:3128", "intranet", local: false), startedWith, NeverAsked).Variables[ProxyEnvironment.NoProxy]);
     }
 
     [Fact]

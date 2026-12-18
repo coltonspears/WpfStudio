@@ -87,8 +87,8 @@ public sealed class ProxyEnvironmentShellTests
         await agents.NewSessionCommand.ExecuteAsync(null);
         var first = Assert.Single(starter.Started).Launch.Environment;
         Assert.Equal((Proxy, Proxy), (first[ProxyEnvironment.HttpProxy], first[ProxyEnvironment.HttpsProxy]));
-        // Nothing skips the proxy, and the tools are not running, so there is no NO_PROXY.
-        Assert.False(first.ContainsKey(ProxyEnvironment.NoProxy));
+        // Nothing skips the proxy, and the tools are not running, so NO_PROXY is set empty over any WpfStudio was started with.
+        Assert.Equal("", first[ProxyEnvironment.NoProxy]);
 
         // A change in Settings applies to the next session, without a restart.
         network.Address = "other-proxy:8080";

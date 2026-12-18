@@ -181,12 +181,10 @@ public sealed record ProxyEnvironment(IReadOnlyDictionary<string, string> Variab
         return proxy.Scheme + "://" + (userInfo.Length > 0 ? userInfo + "@" : "") + proxy.GetComponents(UriComponents.HostAndPort, UriFormat.UriEscaped);
     }
 
-    private static Dictionary<string, string> ProxyVariables(string url, string noProxy)
-    {
-        var variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [HttpProxy] = url, [HttpsProxy] = url };
-        if (noProxy.Length > 0) variables[NoProxy] = noProxy;
-        return variables;
-    }
+    // NO_PROXY is set even when empty, so one WpfStudio was started with (NO_PROXY=* sends everything direct) does not
+    // outlast a proxy chosen in Settings.
+    private static Dictionary<string, string> ProxyVariables(string url, string noProxy) =>
+        new(StringComparer.OrdinalIgnoreCase) { [HttpProxy] = url, [HttpsProxy] = url, [NoProxy] = noProxy };
 
     private static bool IsProxyScheme(string scheme) => scheme is "http" or "https" or "socks4" or "socks4a" or "socks5";
 
