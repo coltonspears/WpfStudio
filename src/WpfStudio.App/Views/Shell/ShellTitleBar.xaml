@@ -293,6 +293,7 @@
           </MenuItem>
           <MenuItem Header="Element properties…" c:Ui.Icon="SymbolProperty" Command="{Binding OpenXamlPropertyGridCommand}" InputGestureText="F4" ToolTip="Edit the properties of the XAML element at the caret, with an editor for each type" />
           <MenuItem Header="Refresh WPF index" c:Ui.Icon="Refresh" Command="{Binding RefreshWpfCommand}" />
+          <MenuItem Header="Extract to UserControl…" c:Ui.Icon="Layers" Command="{Binding ExtractUserControlCommand}" ToolTip="Move the element at the caret into a new UserControl" />
           <MenuItem Header="Find unused XAML…" c:Ui.Icon="Search" Command="{Binding FindUnusedXamlCommand}" />
           <MenuItem Header="Compare all view snapshots…" c:Ui.Icon="Diff" Command="{Binding CompareAllViewSnapshotsCommand}" />
         </MenuItem>
