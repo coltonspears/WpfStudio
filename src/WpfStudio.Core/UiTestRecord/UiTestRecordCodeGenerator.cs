@@ -67,6 +67,10 @@ public static class UiTestRecordCodeGenerator
         return keys;
     }
 
+    /// <summary>
+    /// The test for <paramref name="steps"/>. With a <see cref="UiTestRecordCodeOptions.MaximumCharacters"/> budget, steps are left out from
+    /// the end until it fits; a budget too small for the class without any step is refused with an <see cref="ArgumentException"/>.
+    /// </summary>
     public static UiTestRecordGeneratedCode Generate(IReadOnlyList<UiTestRecordStep> steps, UiTestRecordCodeOptions options)
     {
         ArgumentNullException.ThrowIfNull(steps);
@@ -77,6 +81,11 @@ public static class UiTestRecordCodeGenerator
         // The most steps that fit: the text only grows with the steps it holds.
         int low = 0, high = steps.Count - 1;
         var best = Write(steps, 0, options);
+        if (best.Text.Length > options.MaximumCharacters)
+        {
+            string needed = best.Text.Length.ToString("N0", CultureInfo.InvariantCulture);
+            throw new ArgumentException($"{options.MaximumCharacters.ToString("N0", CultureInfo.InvariantCulture)} characters cannot hold the test: its class alone, without any step, takes {needed}. Ask for at least {needed}.");
+        }
         while (low <= high)
         {
             int middle = (low + high) / 2;

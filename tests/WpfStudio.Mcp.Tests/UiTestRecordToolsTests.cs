@@ -180,6 +180,7 @@ public sealed class UiTestRecordToolsTests : IDisposable
         Assert.Contains("not a driver", await agent.FailAsync("uitest_generate", new { driver = "selenium" }), StringComparison.Ordinal);
         Assert.Contains("not a test framework", await agent.FailAsync("uitest_generate", new { framework = "mocha" }), StringComparison.Ordinal);
         Assert.Contains("between 1,000", await agent.FailAsync("uitest_generate", new { maxCharacters = 10 }), StringComparison.Ordinal);
+        Assert.Contains("at least", await agent.FailAsync("uitest_generate", new { maxCharacters = 1000 }), StringComparison.Ordinal);
         Assert.Contains("No test project is named Missing", await agent.FailAsync("uitest_generate", new { testProject = "Missing" }), StringComparison.Ordinal);
     }
 }

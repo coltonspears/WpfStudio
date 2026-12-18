@@ -121,7 +121,7 @@ internal sealed class UiTestRecordTools(IUiTestRecordToolHost host)
         [Description("What drives the app: flaui (package FlaUI.UIA3) or uiautomation (System.Windows.Automation, no package).")] string driver = "flaui",
         [Description("The test project whose namespace and test framework to use, by name; empty for the solution's first test project.")] string? testProject = null,
         [Description("xunit, nunit or mstest; empty for the test project's own.")] string? framework = null,
-        [Description("The most characters of code to return, 1,000 to 200,000; 60,000 when left out. Steps are left out from the end to fit, and notes says so.")] int maxCharacters = DefaultCode,
+        [Description("The most characters of code to return, 1,000 to 200,000; 60,000 when left out. Steps are left out from the end to fit, and notes says so; a budget too small for the class without any step is refused with the size it needs.")] int maxCharacters = DefaultCode,
         CancellationToken cancellationToken = default)
     {
         if (UiTestRecordNames.NamesProblem(Clip(className), Clip(methodName)) is { } problem) throw new McpException(problem);
@@ -147,7 +147,9 @@ internal sealed class UiTestRecordTools(IUiTestRecordToolHost host)
         catch (InvalidOperationException ex) { throw new McpException(ToolInput.Clip(ex.Message, 2000)!); }
         var options = new UiTestRecordCodeOptions(context.Namespace, className, methodName, context.AppPath, chosenDriver, chosenFramework ?? context.Framework,
             context.AppName, maxCharacters);
-        var code = UiTestRecordCodeGenerator.Generate(snapshot.Steps, options);
+        UiTestRecordGeneratedCode code;
+        try { code = UiTestRecordCodeGenerator.Generate(snapshot.Steps, options); }
+        catch (ArgumentException ex) { throw new McpException(ToolInput.Clip(ex.Message, 2000)!); }
         var notes = new List<string>(code.Notes.Take(50));
         if (code.Notes.Count > 50) notes.Add($"{code.Notes.Count - 50} more notes are not shown.");
         if (snapshot.IsRecording) notes.Add("The recording is still running: steps recorded after this call are not in the code. Stop it with uitest_record_stop first.");

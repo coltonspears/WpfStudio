@@ -213,6 +213,25 @@ public sealed class UiTestRecordCodeTests
     }
 
     [Fact]
+    public void RefusesABudgetTooSmallForTheTestClassItself()
+    {
+        UiTestRecordStep[] steps = [Step(UiTestRecordKinds.Click, Id("Save", "Button"))];
+        var empty = UiTestRecordCodeGenerator.Generate([], Options());
+        Assert.True(empty.Text.Length > 1000, $"The test class alone is {empty.Text.Length} characters; this test needs it to be over 1,000.");
+
+        var refused = Assert.Throws<ArgumentException>(() => UiTestRecordCodeGenerator.Generate(steps, Options(maximum: 1000)));
+        var match = System.Text.RegularExpressions.Regex.Match(refused.Message, @"Ask for at least ([\d,]+)\.$");
+        Assert.True(match.Success, refused.Message);
+        int needed = int.Parse(match.Groups[1].Value, System.Globalization.NumberStyles.AllowThousands, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.True(needed >= empty.Text.Length);
+        // The budget it names is enough: the class, with the step left out and a note saying so.
+        var bare = UiTestRecordCodeGenerator.Generate(steps, Options(maximum: needed));
+        Assert.Equal(0, bare.StepsIncluded);
+        Assert.True(bare.Text.Length <= needed);
+        Assert.Throws<ArgumentException>(() => UiTestRecordCodeGenerator.Generate(steps, Options(maximum: needed - 1)));
+    }
+
+    [Fact]
     public void SkipsAKeyItCannotPressAndRefusesBadNames()
     {
         var result = UiTestRecordCodeGenerator.Generate([Step(UiTestRecordKinds.Key, Id("NameBox", "Edit"), "Ctrl+OemTilde")], Options());
