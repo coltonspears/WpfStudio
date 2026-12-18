@@ -1,0 +1,95 @@
+<UserControl x:Class="WpfStudio.App.Features.GridEditor.GridEditorTableView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ge="clr-namespace:WpfStudio.App.Features.GridEditor"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls">
+  <!-- The Rows or the Columns table of the grid editor. The DataContext is a GridEditorTableViewModel; each line is a GridEditorLineViewModel. -->
+  <UserControl.Resources>
+    <!-- Focus anywhere in a line selects it, so the buttons and keys act on the line being edited. -->
+    <Style x:Key="GridEditorLineItem" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+      <EventSetter Event="PreviewGotKeyboardFocus" Handler="SelectLine" />
+      <Setter Property="AutomationProperties.Name" Value="{Binding Description}" />
+      <Setter Property="ToolTip" Value="{Binding LockReason}" />
+    </Style>
+
+    <DataTemplate DataType="{x:Type ge:GridEditorLineViewModel}">
+      <Grid Margin="0,2">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="40" />
+          <ColumnDefinition Width="104" />
+          <ColumnDefinition Width="76" />
+          <ColumnDefinition Width="70" />
+          <ColumnDefinition Width="70" />
+          <ColumnDefinition Width="118" />
+          <ColumnDefinition Width="Auto" MinWidth="64" />
+        </Grid.ColumnDefinitions>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Position}" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding Origin}" FontSize="10" Foreground="{DynamicResource AccentBrush}" Visibility="{Binding Origin, Converter={StaticResource Presence}}" />
+        </StackPanel>
+        <ComboBox Grid.Column="1" ItemsSource="{Binding SizeOptions}" SelectedItem="{Binding SizeOption}" DisplayMemberPath="Label" IsEnabled="{Binding CanChange}"
+                  VerticalAlignment="Center" AutomationProperties.Name="Size" ToolTip="Auto: as large as the content. Star: a share of the space left. Pixels: a fixed size." />
+        <c:NumberBox Grid.Column="2" Margin="4,0,0,0" Value="{Binding SizeValue}" Maximum="100000" Decimals="2" VerticalAlignment="Center"
+                     IsEnabled="{Binding IsSizeValueEnabled}" Visibility="{Binding IsWrittenSize, Converter={StaticResource Presence}, ConverterParameter=Invert}"
+                     AutomationProperties.Name="Star weight or pixels" ToolTip="The star weight (2 is twice the share of 1) or the size in pixels. Auto has none." />
+        <TextBlock Grid.Column="2" Margin="6,0,0,0" Text="{Binding WrittenSize}" FontFamily="{StaticResource CodeFont}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                   ToolTip="{Binding WrittenSize}" Visibility="{Binding IsWrittenSize, Converter={StaticResource BooleanToVisibility}}" />
+        <c:NumberBox Grid.Column="3" Margin="4,0,0,0" Value="{Binding MinValue}" Maximum="100000" Decimals="2" VerticalAlignment="Center" IsEnabled="{Binding CanChange}"
+                     Visibility="{Binding HasMinWritten, Converter={StaticResource Presence}, ConverterParameter=Invert}"
+                     AutomationProperties.Name="{Binding DataContext.MinHeader, RelativeSource={RelativeSource AncestorType=ListBox}}" ToolTip="The smallest it may be, in pixels. 0 sets none." />
+        <TextBlock Grid.Column="3" Margin="6,0,0,0" Text="{Binding MinWritten}" FontFamily="{StaticResource CodeFont}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                   ToolTip="{Binding MinWritten}" Visibility="{Binding HasMinWritten, Converter={StaticResource BooleanToVisibility}}" />
+        <c:NumberBox Grid.Column="4" Margin="4,0,0,0" Value="{Binding MaxValue}" Maximum="100000" Decimals="2" VerticalAlignment="Center" IsEnabled="{Binding CanChange}"
+                     Visibility="{Binding HasMaxWritten, Converter={StaticResource Presence}, ConverterParameter=Invert}"
+                     AutomationProperties.Name="{Binding DataContext.MaxHeader, RelativeSource={RelativeSource AncestorType=ListBox}}" ToolTip="The largest it may be, in pixels. 0 sets none." />
+        <TextBlock Grid.Column="4" Margin="6,0,0,0" Text="{Binding MaxWritten}" FontFamily="{StaticResource CodeFont}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                   ToolTip="{Binding MaxWritten}" Visibility="{Binding HasMaxWritten, Converter={StaticResource BooleanToVisibility}}" />
+        <ComboBox Grid.Column="5" Margin="4,0,0,0" IsEditable="True" ItemsSource="{Binding Groups}" Text="{Binding Shared, UpdateSourceTrigger=PropertyChanged, Delay=300}"
+                  IsEnabled="{Binding CanChange}" VerticalAlignment="Center" AutomationProperties.Name="Shared size group"
+                  ToolTip="Rows or columns with the same group are the same size, in every Grid below a Grid.IsSharedSizeScope. Choose one the file uses, or type a name." />
+        <TextBlock Grid.Column="6" Margin="8,0,0,0" Text="{Binding ChildCountText}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+      <TextBlock DockPanel.Dock="Left" Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
+      <WrapPanel HorizontalAlignment="Right" VerticalAlignment="Center">
+        <Button Style="{StaticResource QuietButton}" c:Ui.Icon="Plus" Content="{Binding InsertBeforeLabel}" Command="{Binding InsertBeforeCommand}" ToolTip="{Binding InsertBeforeTip}" />
+        <Button Style="{StaticResource QuietButton}" c:Ui.Icon="Plus" Content="{Binding InsertAfterLabel}" Command="{Binding InsertAfterCommand}" ToolTip="{Binding InsertAfterTip}" />
+        <Button Style="{StaticResource IconButton}" c:Ui.Icon="{Binding MoveBackIcon}" Command="{Binding MoveBackCommand}" ToolTip="{Binding MoveBackTip}" AutomationProperties.Name="{Binding MoveBackLabel}" />
+        <Button Style="{StaticResource IconButton}" c:Ui.Icon="{Binding MoveForwardIcon}" Command="{Binding MoveForwardCommand}" ToolTip="{Binding MoveForwardTip}" AutomationProperties.Name="{Binding MoveForwardLabel}" />
+        <Button Style="{StaticResource IconButton}" c:Ui.Icon="Trash" Command="{Binding DeleteCommand}" ToolTip="{Binding DeleteTip}" AutomationProperties.Name="Delete" />
+      </WrapPanel>
+    </DockPanel>
+    <TextBlock DockPanel.Dock="Top" Text="{Binding Problem}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,0,0,6"
+               Visibility="{Binding Problem, Converter={StaticResource Presence}}" />
+    <Grid DockPanel.Dock="Top" Margin="6,0,6,2" TextElement.Foreground="{DynamicResource MutedBrush}" TextElement.FontSize="11">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="40" />
+        <ColumnDefinition Width="180" />
+        <ColumnDefinition Width="70" />
+        <ColumnDefinition Width="70" />
+        <ColumnDefinition Width="118" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <TextBlock Text="#" />
+      <TextBlock Grid.Column="1" Text="Size" />
+      <TextBlock Grid.Column="2" Text="{Binding MinHeader}" Margin="4,0,0,0" />
+      <TextBlock Grid.Column="3" Text="{Binding MaxHeader}" Margin="4,0,0,0" />
+      <TextBlock Grid.Column="4" Text="Shared size group" Margin="4,0,0,0" TextTrimming="CharacterEllipsis" />
+      <TextBlock Grid.Column="5" Text="Children" Margin="8,0,0,0" />
+    </Grid>
+    <ListBox x:Name="List" ItemsSource="{Binding Lines}" SelectedItem="{Binding Selected}" IsEnabled="{Binding CanEdit}" ItemContainerStyle="{StaticResource GridEditorLineItem}"
+             ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="{Binding Title}" KeyboardNavigation.TabNavigation="Continue">
+      <ListBox.InputBindings>
+        <KeyBinding Key="Insert" Command="{Binding InsertAfterCommand}" />
+        <KeyBinding Key="Insert" Modifiers="Shift" Command="{Binding InsertBeforeCommand}" />
+        <KeyBinding Key="Up" Modifiers="Alt" Command="{Binding MoveBackCommand}" />
+        <KeyBinding Key="Down" Modifiers="Alt" Command="{Binding MoveForwardCommand}" />
+        <KeyBinding Key="Delete" Command="{Binding DeleteCommand}" />
+      </ListBox.InputBindings>
+    </ListBox>
+  </DockPanel>
+</UserControl>

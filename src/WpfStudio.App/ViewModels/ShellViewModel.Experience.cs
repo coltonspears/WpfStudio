@@ -195,6 +195,7 @@ public sealed partial class ShellViewModel
                 yield return new PaletteEntry("Snippet: " + snippet.Title, SnippetDetail(snippet),
                     () => { if (Documents.Contains(editor)) { ActiveDocument = editor; editor.InsertSnippet(snippet); } return Task.CompletedTask; }, "Snippets", Icon: "Braces");
         yield return Command("WPF", "Rename resource key…", RenameResourceCommand, icon: "Tag");
+        yield return Command("WPF", "Edit grid rows and columns…", OpenGridEditorCommand, icon: "Grid", detail: "Insert, move, resize and delete the rows and columns of the Grid at the caret; its children keep their cells");
         yield return Command("WPF", "Find repeated XAML values…", FindRepeatedXamlValuesCommand, icon: "Search");
         yield return Command("WPF", "Refresh WPF index", RefreshWpfCommand, icon: "Refresh");
         yield return Command("WPF", "Insert control…", InsertControlCommand, icon: "Plus", detail: "A WPF control, a control of this project or a layout pattern, at the caret of a XAML file");
