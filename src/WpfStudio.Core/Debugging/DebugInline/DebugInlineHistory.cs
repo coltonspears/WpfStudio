@@ -10,7 +10,9 @@ public sealed class DebugInlineHistory
 {
     /// <summary>Frames remembered at most; past this the history starts again, which only drops some marks.</summary>
     public const int MaxFrames = 64;
-    private readonly Dictionary<string, (long Stop, IReadOnlyDictionary<string, string>? Previous, IReadOnlyDictionary<string, string> Current)> _frames = new(StringComparer.Ordinal);
+    // Per frame: its last stop, the values of the stop before (null for none), the values first read at its last stop, and the
+    // latest values read at it (which differ from the first after the user changed one).
+    private readonly Dictionary<string, (long Stop, IReadOnlyDictionary<string, string>? Previous, IReadOnlyDictionary<string, string> First, IReadOnlyDictionary<string, string> Current)> _frames = new(StringComparer.Ordinal);
 
     public int Count => _frames.Count;
 
@@ -22,14 +24,30 @@ public sealed class DebugInlineHistory
     {
         if (_frames.TryGetValue(frameKey, out var known))
         {
-            if (known.Stop == stop) return known.Previous;
+            if (known.Stop == stop) return AtSameStop(frameKey, known.Previous, known.First, values);
             if (stop < known.Stop) return null; // An answer from an older stop that arrived late: nothing to compare.
-            _frames[frameKey] = (stop, known.Current, values);
+            _frames[frameKey] = (stop, known.Current, values, values);
             return known.Current;
         }
         if (_frames.Count >= MaxFrames) _frames.Clear();
-        _frames[frameKey] = (stop, null, values);
+        _frames[frameKey] = (stop, null, values, values);
         return null;
+    }
+
+    /// <summary>
+    /// The same stop read again: a value that differs from the one first read at this stop was changed by the user (in the Locals
+    /// list, a data tip, a watch or the Immediate window), so it is compared with that and marked; every other value keeps its
+    /// comparison with the previous stop. The next stop compares with the values as they are now.
+    /// </summary>
+    private IReadOnlyDictionary<string, string>? AtSameStop(string frameKey, IReadOnlyDictionary<string, string>? previous, IReadOnlyDictionary<string, string> first, IReadOnlyDictionary<string, string> values)
+    {
+        var stop = _frames[frameKey].Stop;
+        _frames[frameKey] = (stop, previous, first, values);
+        Dictionary<string, string>? baseline = null;
+        foreach (var (key, value) in values)
+            if (first.TryGetValue(key, out var before) && before != value)
+                (baseline ??= previous is null ? new(StringComparer.Ordinal) : new(previous, StringComparer.Ordinal))[key] = before;
+        return baseline ?? previous;
     }
 
     /// <summary>Forgets every frame, as when the debugging session ends.</summary>

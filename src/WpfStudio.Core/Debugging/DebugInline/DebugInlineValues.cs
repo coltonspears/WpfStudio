@@ -124,14 +124,12 @@ public static class DebugInlineValues
         var notes = new Dictionary<int, DebugInlineNote>();
         // Brackets open at each token: '(' '[' '{' with whether a brace is an object initializer's, and 'H' for a hole.
         var open = new Stack<(char Kind, bool Initializer)>();
-        int line = 0;
-        var values = new List<DebugInlineValue>(MaxValuesPerLine);
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        bool more = false;
+        // Each line's values so far, kept by line rather than flushed when the line changes, so a token that arrived out of line
+        // order could not drop a line's values.
+        var building = new Dictionary<int, (List<DebugInlineValue> Values, HashSet<string> Seen, bool More)>();
         for (int index = 0; index < tokens.Count; index++)
         {
             var token = tokens[index];
-            if (token.Line != line) { Flush(); line = token.Line; }
             switch (token.Kind)
             {
                 case DebugInlineTokenKind.HoleOpen: open.Push(('H', false)); continue;
@@ -146,21 +144,18 @@ public static class DebugInlineValues
                 case DebugInlineTokenKind.Identifier:
                     if (token.Line > last || (!token.Verbatim && Keywords.Contains(token.Text))) continue;
                     if (Resolve(index, open.Count > 0 && open.Peek().Initializer) is not { } found) continue;
-                    if (!seen.Add(found.Key)) continue;
-                    if (values.Count == MaxValuesPerLine) { more = true; continue; }
+                    if (token.Line < first) continue;
+                    if (!building.TryGetValue(token.Line, out var line)) building[token.Line] = line = ([], new(StringComparer.Ordinal), false);
+                    if (!line.Seen.Add(found.Key)) continue;
+                    if (line.Values.Count == MaxValuesPerLine) { building[token.Line] = line with { More = true }; continue; }
                     bool changed = previous is not null && previous.TryGetValue(found.Key, out var before) && before != found.Variable.Value;
-                    values.Add(new(found.Label, Shorten(found.Variable.Value), changed));
+                    line.Values.Add(new(found.Label, Shorten(found.Variable.Value), changed));
                     continue;
             }
         }
-        Flush();
+        foreach (var (number, line) in building)
+            if (line.Values.Count > 0) notes[number] = new DebugInlineNote(number, line.Values, line.More);
         return new DebugInlineNotes(first, last, notes, scanner.Steps);
-
-        void Flush()
-        {
-            if (values.Count > 0 && line >= first && line <= last) notes[line] = new DebugInlineNote(line, [.. values], more);
-            values.Clear(); seen.Clear(); more = false;
-        }
 
         (string Key, string Label, DebugInlineVariable Variable)? Resolve(int index, bool inInitializer)
         {

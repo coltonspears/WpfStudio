@@ -193,14 +193,15 @@ public sealed class DebugInlineScanner
         if (At(index) != '"') return false;
         int quotes = 0;
         while (At(index + quotes) == '"') quotes++;
-        int line = _line;
         Steps += index - _position;
+        // The literal's token goes first, on the line the string starts on, so the tokens of its holes, which may be on later
+        // lines, come after it: tokens are always in line order.
+        _tokens.Add(new(DebugInlineTokenKind.Literal, "\"", _line));
         if (verbatim) { _position = index + 1; ReadVerbatim(dollars > 0 ? 1 : 0); }
         else if (quotes >= 3) { _position = index + quotes; ReadRaw(quotes, dollars); }
         else if (quotes == 2) _position = index + 2; // An empty string.
         else { _position = index + 1; ReadRegular(dollars > 0 ? 1 : 0); }
         if (At(_position) is 'u' or 'U' && At(_position + 1) == '8') _position += 2; // A UTF-8 string: "u8" is not a name.
-        _tokens.Add(new(DebugInlineTokenKind.Literal, "\"", line));
         return true;
     }
 
