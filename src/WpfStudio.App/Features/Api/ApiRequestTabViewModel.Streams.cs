@@ -17,10 +17,10 @@ public sealed partial class ApiRequestTabViewModel
     public CodeLink? Code { get; private set; }
     public bool HasCode => Code is not null;
     public string CodeToolTip => Code is null ? "" : $"Go to the {Code.Kind.ToLowerInvariant()} this request was made from: {Path.GetFileName(Code.FilePath)}, line {Code.Line}";
-    /// <summary>A ws:// or wss:// address, as typed or with its variables filled in: Send connects instead.</summary>
-    public bool IsWebSocket => WebSocketSession.IsWebSocketAddress(UrlText) || WebSocketSession.IsWebSocketAddress(UrlPreview);
+    /// <summary>A ws:// or wss:// address, as typed or with its variables filled in, or a SignalR hub: Send connects instead.</summary>
+    public bool IsWebSocket => Stream.IsHub || WebSocketSession.IsWebSocketAddress(UrlText) || WebSocketSession.IsWebSocketAddress(UrlPreview);
     public string SendLabel => IsWebSocket ? "Connect" : "Send";
-    public string SendToolTip => IsWebSocket ? "Connect to the WebSocket (Ctrl+Enter)" : "Send (Ctrl+Enter)";
+    public string SendToolTip => Stream.IsHub ? "Connect to the SignalR hub (Ctrl+Enter)" : IsWebSocket ? "Connect to the WebSocket (Ctrl+Enter)" : "Send (Ctrl+Enter)";
     /// <summary>The response area shows a response, or the History or Stream section chosen before any response arrived.</summary>
     public bool ShowResponsePanel => HasResponse || ResponseSection is HistorySection or StreamSection;
 
@@ -33,10 +33,22 @@ public sealed partial class ApiRequestTabViewModel
 
     private void AddressKindChanged() { OnPropertyChanged(nameof(IsWebSocket)); OnPropertyChanged(nameof(SendLabel)); OnPropertyChanged(nameof(SendToolTip)); }
 
-    /// <summary>A saved WebSocket message was added or removed: the request has unsaved changes.</summary>
+    /// <summary>A saved WebSocket message was added or removed, or the hub's settings changed: the request has unsaved changes.</summary>
     internal void MessagesEdited() => Edited();
 
-    partial void OnResponseChanged(ApiResponseViewModel? value) => OnPropertyChanged(nameof(ShowResponsePanel));
+    /// <summary>The request became a SignalR hub or stopped being one: Send connects or sends.</summary>
+    internal void StreamKindChanged() => AddressKindChanged();
+
+    partial void OnResponseChanged(ApiResponseViewModel? value)
+    {
+        OnPropertyChanged(nameof(ShowResponsePanel));
+        // A plain send answered as a hub answers: the Stream section offers to connect to it as one.
+        if (value?.Response is { } response && !Stream.IsHub && SignalRNegotiation.LooksLikeHub(response.StatusCode, response.Text))
+        {
+            Stream.OfferHub();
+            ResponseSection = StreamSection;
+        }
+    }
 
     partial void OnResponseSectionChanged(string value)
     {
