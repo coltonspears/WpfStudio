@@ -12,12 +12,16 @@ public sealed record ScaffoldProjectContext(string RootNamespace, bool HasToolki
     public string LanguageVersion { get; init; } = "";
     /// <summary>The evaluated target framework, or the first of several. With <see cref="LanguageVersion"/> it decides what a new C# file may use.</summary>
     public string TargetFramework { get; init; } = "";
+    /// <summary>Whether the project references Microsoft.Xaml.Behaviors.Wpf, which a new behavior derives from.</summary>
+    public bool HasBehaviors { get; init; }
+    /// <summary>Whether the evaluated Nullable property enables annotations, so a new C# file may write <c>string?</c>.</summary>
+    public bool NullableEnabled { get; init; }
 
     public static async Task<ScaffoldProjectContext?> TryEvaluateAsync(string projectPath, CancellationToken token, TimeSpan? timeout = null)
     {
         var start = new ProcessStartInfo("dotnet") { WorkingDirectory = Path.GetDirectoryName(projectPath)!, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var name in new[] { "MSBuildSDKsPath", "MSBUILD_EXE_PATH", "MSBuildExtensionsPath", "MSBuildExtensionsPath32", "MSBuildExtensionsPath64", "MSBuildToolsPath", "MSBuildBinPath", "DOTNET_MSBUILD_SDK_RESOLVER_SDKS_DIR", "DOTNET_MSBUILD_SDK_RESOLVER_SDKS_VER", "DOTNET_MSBUILD_SDK_RESOLVER_CLI_DIR" }) start.Environment.Remove(name);
-        foreach (var arg in new[] { "msbuild", projectPath, "-nologo", "-getProperty:RootNamespace,LangVersion,TargetFramework,TargetFrameworks,ManagePackageVersionsCentrally,EnableDefaultCompileItems,EnableDefaultPageItems,EnableDefaultItems", "-getItem:PackageReference,PackageVersion" }) start.ArgumentList.Add(arg);
+        foreach (var arg in new[] { "msbuild", projectPath, "-nologo", "-getProperty:RootNamespace,LangVersion,TargetFramework,TargetFrameworks,ManagePackageVersionsCentrally,EnableDefaultCompileItems,EnableDefaultPageItems,EnableDefaultItems,Nullable", "-getItem:PackageReference,PackageVersion" }) start.ArgumentList.Add(arg);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(timeout ?? EvaluationTimeout);
         try
@@ -47,6 +51,8 @@ public sealed record ScaffoldProjectContext(string RootNamespace, bool HasToolki
                 defaults && !Property("EnableDefaultPageItems").Equals("false", StringComparison.OrdinalIgnoreCase), true)
             {
                 LanguageVersion = language,
+                HasBehaviors = items.GetProperty("PackageReference").EnumerateArray().Any(e => e.GetProperty("Identity").GetString()?.Equals(ScaffoldingService.BehaviorsPackage, StringComparison.OrdinalIgnoreCase) == true),
+                NullableEnabled = Property("Nullable") is var nullable && (nullable.Equals("enable", StringComparison.OrdinalIgnoreCase) || nullable.Equals("annotations", StringComparison.OrdinalIgnoreCase)),
                 TargetFramework = Property("TargetFramework") is { Length: > 0 } single ? single : Property("TargetFrameworks").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? ""
             };
         }

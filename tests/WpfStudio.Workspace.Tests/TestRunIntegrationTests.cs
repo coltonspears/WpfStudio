@@ -106,7 +106,7 @@ public sealed class TestRunIntegrationTests
                 namespace Shop;
                 public abstract class Base { [Fact] public void Inherited() { } }
                 public partial class Cart : Base { }
-                public partial class Cart { [Fact] public void Adds() { } }
+                public partial class Cart { [Fact, Trait("Category", "Fast")] public void Adds() { } }
                 public class Desktop
                 {
                 #if WINDOWS
@@ -120,8 +120,14 @@ public sealed class TestRunIntegrationTests
             Assert.True(restored.ExitCode == 0, string.Join('\n', restored.Diagnostics.Select(diagnostic => diagnostic.Message)));
             await using var client = new WorkspaceClient();
             await client.LoadAsync(new(project));
+            var tests = await client.GetTestsAsync();
             Assert.Equal(["Cart.Adds", "Cart.Inherited", "Desktop.Elsewhere", "Desktop.OnlyOnWindows"],
-                (await client.GetTestsAsync()).Select(test => test.ClassName["Shop.".Length..] + "." + test.Method).Order(StringComparer.Ordinal));
+                tests.Select(test => test.ClassName["Shop.".Length..] + "." + test.Method).Order(StringComparer.Ordinal));
+            // Traits and the tests a change affects come through the worker as well; a part of a class affects each of its tests.
+            Assert.Equal([new TestTrait("Category", "Fast", TestFramework.XUnit)], tests.Single(test => test.Method == "Adds").Traits);
+            var affected = await client.GetAffectedTestsAsync(new([Path.Combine(directory, "A.cs")]));
+            Assert.Equal(["Adds", "Inherited"], affected.Tests.Select(test => test.Method).Order(StringComparer.Ordinal));
+            Assert.Equal((1, true), (affected.ChangedFiles, affected.IsNarrowed));
         }
         finally { Directory.Delete(directory, recursive: true); }
     }

@@ -26,6 +26,8 @@ public interface IInspectionSession : IAsyncDisposable
         Task.FromResult(new BindingSourceResponse(request, false, Status: "This inspection session does not provide binding source navigation."));
     Task<AppearanceResponse> GetAppearanceAsync(AppearanceRequest request, CancellationToken cancellationToken = default) =>
         Task.FromResult(new AppearanceResponse(request, AppearanceSnapshot.Unavailable("This inspection session does not provide appearance details.")));
+    Task<LiveDataCaptureResult> CaptureDataAsync(LiveDataCaptureRequest request, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new LiveDataCaptureResult(request, false, Status: "This inspection session does not capture data."));
     Task<InspectionModuleCatalog> GetModulesAsync(CancellationToken cancellationToken = default);
     Task<InspectionPickState> SetPickingAsync(InspectionPickRequest request, CancellationToken cancellationToken = default);
     Task<InspectionHighlightResult> HighlightAsync(InspectionHighlightRequest request, CancellationToken cancellationToken = default);
@@ -150,6 +152,17 @@ public sealed class InspectionSession : IInspectionSession
             return new(request, false, Status: "This inspection agent does not provide binding source navigation.");
         var result = await RequestAsync<BindingSourceResponse>("binding-source", request, cancellationToken).ConfigureAwait(false);
         ValidateBindingSourceResponse(request, result);
+        return result;
+    }
+
+    public async Task<LiveDataCaptureResult> CaptureDataAsync(LiveDataCaptureRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (Hello is { } hello && !hello.Capabilities.Contains("data-capture"))
+            return new(request, false, Status: "This application's inspection agent cannot capture data. Launch it again with inspection from this version.");
+        var result = await RequestAsync<LiveDataCaptureResult>("data-capture", request, cancellationToken).ConfigureAwait(false);
+        if (result.Request != request) throw new InvalidDataException("The data capture response does not match the selected element.");
         return result;
     }
 

@@ -1,0 +1,100 @@
+<UserControl x:Class="WpfStudio.App.Features.LaunchSets.LaunchSetsOverlay"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ls="clr-namespace:WpfStudio.App.Features.LaunchSets"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls">
+  <!-- Chooses the projects Run and Debug start together, in order. The DataContext is a LaunchSetsViewModel. -->
+  <Grid Background="{DynamicResource OverlayBrush}">
+    <Grid.InputBindings>
+      <KeyBinding Key="Escape" Command="{Binding CancelCommand}" />
+    </Grid.InputBindings>
+    <Border Style="{StaticResource OverlayCard}" Width="860" VerticalAlignment="Center" Padding="28,24" AutomationProperties.Name="Start several projects">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+          <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CancelCommand}" ToolTip="Cancel (Esc)" />
+          <c:Glyph DockPanel.Dock="Left" Kind="Play" Width="18" Height="18" Margin="0,0,10,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="Start several projects" FontSize="20" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal" VerticalAlignment="Center" />
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Caption}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,14"
+                   Text="Run without debugging (Ctrl+F5) builds once, then starts every project that is not None, in this order, each as its own program. Start debugging (F5) puts the debugger on the project set to Start and runs the others without it. Stop ends them all. Sets are kept for this solution on this computer." />
+
+        <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="16" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <StackPanel>
+            <TextBlock Text="SAVED SETS" Style="{StaticResource SectionLabel}" />
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Trash" Command="{Binding DeleteCommand}" Margin="4,0,0,0"
+                      ToolTip="Delete this saved set" AutomationProperties.Name="Delete the saved set" />
+              <ComboBox ItemsSource="{Binding SavedSets}" SelectedItem="{Binding SelectedSavedSet}" c:Ui.Placeholder="No saved sets yet"
+                        ToolTip="Show a saved set to change or use it" AutomationProperties.Name="Saved sets" />
+            </DockPanel>
+          </StackPanel>
+          <StackPanel Grid.Column="2">
+            <TextBlock Text="NAME" Style="{StaticResource SectionLabel}" />
+            <TextBox x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="{Binding SuggestedName}"
+                     ToolTip="Saved under this name. A new name keeps the set it started from as well." AutomationProperties.Name="Name of the set" />
+          </StackPanel>
+        </Grid>
+
+        <TextBlock DockPanel.Dock="Top" Text="PROJECTS, IN THE ORDER THEY START" Style="{StaticResource SectionLabel}" />
+
+        <StackPanel DockPanel.Dock="Bottom">
+          <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="{Binding Problem, Converter={StaticResource Presence}}" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+            <Button Content="Cancel" Command="{Binding CancelCommand}" />
+            <Button Content="{Binding ApplyLabel}" c:Ui.Icon="Play" Command="{Binding ApplyCommand}" Style="{StaticResource AccentButton}" Margin="8,2,0,2" MaxWidth="420"
+                    ToolTip="Save the set and start it with Run and Debug" />
+          </StackPanel>
+        </StackPanel>
+
+        <ScrollViewer MaxHeight="380" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+          <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" AutomationProperties.Name="Projects to start">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type ls:LaunchSetRowViewModel}">
+                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="0,6" AutomationProperties.Name="{Binding Name}">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="190" />
+                      <ColumnDefinition Width="150" />
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                      <Button Style="{StaticResource IconButton}" c:Ui.Icon="ArrowUp" ToolTip="Start earlier" AutomationProperties.Name="Move up"
+                              Command="{Binding DataContext.MoveUpCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                      <Button Style="{StaticResource IconButton}" c:Ui.Icon="ArrowDown" ToolTip="Start later" AutomationProperties.Name="Move down"
+                              Command="{Binding DataContext.MoveDownCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" ToolTip="{Binding ProjectPath}">
+                      <c:StudioIcon Kind="Project" Width="14" Height="14" Margin="0,0,7,0" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Folder}" Style="{StaticResource Caption}" Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="160" />
+                      <TextBlock Text="Not in the solution" Foreground="{DynamicResource WarningBrush}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                 Visibility="{Binding IsMissing, Converter={StaticResource BooleanToVisibility}}" />
+                    </StackPanel>
+                    <ComboBox Grid.Column="2" Margin="8,0,0,0" ItemsSource="{Binding Actions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Action}"
+                              ToolTip="What Run and Debug do with this project" AutomationProperties.Name="{Binding Name, StringFormat='What to do with {0}'}" />
+                    <ComboBox Grid.Column="3" Margin="8,0,0,0" ItemsSource="{Binding Profiles}" SelectedItem="{Binding LaunchProfile}" IsEnabled="{Binding HasProfiles}"
+                              c:Ui.Placeholder="No launch profiles" ToolTip="Launch profile, from Properties\launchSettings.json" AutomationProperties.Name="{Binding Name, StringFormat='Launch profile of {0}'}" />
+                    <ComboBox Grid.Column="4" Width="120" Margin="8,0,0,0" ItemsSource="{Binding Frameworks}" SelectedItem="{Binding TargetFramework}"
+                              Visibility="{Binding HasFrameworkChoice, Converter={StaticResource BooleanToVisibility}}"
+                              ToolTip="Target framework to run" AutomationProperties.Name="{Binding Name, StringFormat='Target framework of {0}'}" />
+                    <Button Grid.Column="5" Style="{StaticResource IconButton}" c:Ui.Icon="Trash" Margin="4,0,0,0" ToolTip="Remove this project from the set"
+                            AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}" Visibility="{Binding IsMissing, Converter={StaticResource BooleanToVisibility}}"
+                            Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

@@ -1,0 +1,357 @@
+﻿Build started 12/17/2026 21:08:57.
+Logging verbosity is set to: Normal.     1>Project "/home/dev/src/two/Two.slnx" on node 1 (Restore target(s)).
+     1>ValidateSolutionConfiguration:
+         Building solution configuration "Debug|Any CPU".
+       _GetAllRestoreProjectPathItems:
+         Determining projects to restore...
+     1>Project "/home/dev/src/two/Two.slnx" (1) is building "/home/dev/src/two/App/App.csproj" (3:5) on node 1 (_GenerateProjectRestoreGraph target(s)).
+     3>AddPrunePackageReferences:
+         Loading prune package data from PrunePackageData folder
+         Failed to load prune package data from PrunePackageData folder, loading from targeting packs instead
+     1>Project "/home/dev/src/two/Two.slnx" (1) is building "/home/dev/src/two/Lib/Lib.csproj" (2:6) on node 2 (_GenerateProjectRestoreGraph target(s)).
+     2>AddPrunePackageReferences:
+         Loading prune package data from PrunePackageData folder
+         Failed to load prune package data from PrunePackageData folder, loading from targeting packs instead
+         Looking for targeting packs in /opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref
+         Pack directories found: /opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16
+         Found package overrides file /opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/data/PackageOverrides.txt
+     3>AddPrunePackageReferences:
+         Looking for targeting packs in /opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref
+         Pack directories found: /opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16
+         Found package overrides file /opt/dotnet-root/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/data/PackageOverrides.txt
+     2>Done Building Project "/home/dev/src/two/Lib/Lib.csproj" (_GenerateProjectRestoreGraph target(s)).
+     3>Done Building Project "/home/dev/src/two/App/App.csproj" (_GenerateProjectRestoreGraph target(s)).
+     1>Restore:
+         X.509 certificate chain validation will use the fallback certificate bundle at '/opt/dotnet-root/usr/share/dotnet/sdk/10.0.405/trustedroots/codesignctl.pem'.
+         X.509 certificate chain validation will use the fallback certificate bundle at '/opt/dotnet-root/usr/share/dotnet/sdk/10.0.405/trustedroots/timestampctl.pem'.
+         Assets file has not changed. Skipping assets file writing. Path: /home/dev/src/two/Lib/obj/project.assets.json
+         Assets file has not changed. Skipping assets file writing. Path: /home/dev/src/two/App/obj/project.assets.json
+         Restored /home/dev/src/two/App/App.csproj (in 44 ms).
+         Restored /home/dev/src/two/Lib/Lib.csproj (in 44 ms).
+         
+         NuGet Config files used:
+             /root/.nuget/NuGet/NuGet.Config
+         
+         Feeds used:
+             https://api.nuget.org/v3/index.json
+         All projects are up-to-date for restore.
+     1>Done Building Project "/home/dev/src/two/Two.slnx" (Restore target(s)).
+   1:2>Project "/home/dev/src/two/Two.slnx" on node 1 (default targets).
+     1>ValidateSolutionConfiguration:
+         Building solution configuration "Debug|Any CPU".
+   1:2>Project "/home/dev/src/two/Two.slnx" (1:2) is building "/home/dev/src/two/Lib/Lib.csproj" (2:7) on node 2 (default targets).
+     2>GenerateTargetFrameworkMonikerAttribute:
+       Skipping target "GenerateTargetFrameworkMonikerAttribute" because all output files are up-to-date with respect to the input files.
+       CoreGenerateAssemblyInfo:
+       Skipping target "CoreGenerateAssemblyInfo" because all output files are up-to-date with respect to the input files.
+       _GenerateSourceLinkFile:
+         Source Link is empty, file 'obj/Debug/net10.0/Lib.sourcelink.json' does not exist.
+       CoreCompile:
+       Skipping target "CoreCompile" because all output files are up-to-date with respect to the input files.
+       GenerateBuildDependencyFile:
+       Skipping target "GenerateBuildDependencyFile" because all output files are up-to-date with respect to the input files.
+       CopyFilesToOutputDirectory:
+         Lib -> /home/dev/src/two/Lib/bin/Debug/net10.0/Lib.dll
+     2>Done Building Project "/home/dev/src/two/Lib/Lib.csproj" (default targets).
+   1:2>Project "/home/dev/src/two/Two.slnx" (1:2) is building "/home/dev/src/two/App/App.csproj" (3:6) on node 1 (default targets).
+     3>GenerateTargetFrameworkMonikerAttribute:
+       Skipping target "GenerateTargetFrameworkMonikerAttribute" because all output files are up-to-date with respect to the input files.
+       CoreGenerateAssemblyInfo:
+       Skipping target "CoreGenerateAssemblyInfo" because all output files are up-to-date with respect to the input files.
+       _GenerateSourceLinkFile:
+         Source Link is empty, file 'obj/Debug/net10.0/App.sourcelink.json' does not exist.
+       CoreCompile:
+       Skipping target "CoreCompile" because all output files are up-to-date with respect to the input files.
+       _CreateAppHost:
+       Skipping target "_CreateAppHost" because all output files are up-to-date with respect to the input files.
+       _CopyOutOfDateSourceItemsToOutputDirectory:
+       Skipping target "_CopyOutOfDateSourceItemsToOutputDirectory" because all output files are up-to-date with respect to the input files.
+       GenerateBuildDependencyFile:
+       Skipping target "GenerateBuildDependencyFile" because all output files are up-to-date with respect to the input files.
+       GenerateBuildRuntimeConfigurationFiles:
+       Skipping target "GenerateBuildRuntimeConfigurationFiles" because all output files are up-to-date with respect to the input files.
+       CopyFilesToOutputDirectory:
+         App -> /home/dev/src/two/App/bin/Debug/net10.0/App.dll
+     3>Done Building Project "/home/dev/src/two/App/App.csproj" (default targets).
+     1>Done Building Project "/home/dev/src/two/Two.slnx" (default targets).
+
+Project Evaluation Performance Summary:
+       29 ms  /home/dev/src/two/Lib/Lib.csproj   2 calls
+      104 ms  /home/dev/src/two/Two.slnx.metaproj   2 calls
+      267 ms  /home/dev/src/two/App/App.csproj   2 calls
+
+Project Performance Summary:
+       56 ms  /home/dev/src/two/Lib/Lib.csproj  11 calls
+                  0 ms  _IsProjectRestoreSupported                 2 calls
+                  2 ms  _GenerateRestoreProjectPathWalk            2 calls
+                  4 ms  _GenerateRestoreGraphProjectEntry          1 calls
+                 13 ms  _GenerateProjectRestoreGraph               1 calls
+                  1 ms  GetTargetFrameworks                        1 calls
+                  0 ms  GetNativeManifest                          1 calls
+                  0 ms  GetCopyToOutputDirectoryItems              1 calls
+      266 ms  /home/dev/src/two/App/App.csproj   6 calls
+                  3 ms  _IsProjectRestoreSupported                 2 calls
+                 10 ms  _GenerateRestoreProjectPathWalk            1 calls
+                 66 ms  _GenerateRestoreGraphProjectEntry          1 calls
+                 17 ms  _GenerateProjectRestoreGraph               1 calls
+      922 ms  /home/dev/src/two/Two.slnx   2 calls
+                647 ms  Restore                                    1 calls
+
+Target Performance Summary:
+        0 ms  _CopySourceItemsToOutputDirectory          2 calls
+        0 ms  PrepareForRun                              2 calls
+        0 ms  BeforeResGen                               2 calls
+        0 ms  _CollectRestoreInputs                      2 calls
+        0 ms  PrepareResourceNames                       2 calls
+        0 ms  _SetEmbeddedFilesFromSourceControlManagerUntrackedFiles   2 calls
+        0 ms  InitializeSourceControlInformation         2 calls
+        0 ms  ValidateProjects                           2 calls
+        0 ms  BeforeCompile                              2 calls
+        0 ms  GetReferenceAssemblyPaths                  2 calls
+        0 ms  _InitializeSourceRootMappedPathsFromSourceControl   2 calls
+        0 ms  AfterBuild                                 2 calls
+        0 ms  ValidateCommandLineProperties              2 calls
+        0 ms  CreateSatelliteAssemblies                  2 calls
+        0 ms  PrepareProjectReferences                   2 calls
+        0 ms  CreateCustomManifestResourceNames          2 calls
+        0 ms  GetTargetPath                              2 calls
+        0 ms  ResolvePackageDependenciesForBuild         2 calls
+        0 ms  Compile                                    2 calls
+        0 ms  AfterCompile                               2 calls
+        0 ms  _InitializeSourceRootMappedPathsOpt        2 calls
+        0 ms  _InitializeSourceControlInformationFromSourceControlManager   2 calls
+        0 ms  _CheckForUnsupportedHostingUsage           2 calls
+        0 ms  BeforeBuild                                2 calls
+        0 ms  GetFrameworkPaths                          2 calls
+        0 ms  _GenerateRestoreProjectPathItemsCurrentProject   2 calls
+        0 ms  IncludeTransitiveProjectReferences         2 calls
+        0 ms  AfterResolveReferences                     2 calls
+        0 ms  GenerateSourceLinkFile                     2 calls
+        0 ms  GenerateAssemblyInfo                       2 calls
+        0 ms  ExpandSDKReferences                        2 calls
+        0 ms  ResolveLockFileAnalyzers                   2 calls
+        0 ms  AddSourceRevisionToInformationalVersion    2 calls
+        0 ms  PrepareResources                           2 calls
+        0 ms  SetEmbeddedFilesFromSourceControlManagerUntrackedFiles   2 calls
+        0 ms  _GenerateRestoreGraphProjectEntry          2 calls
+        0 ms  ResGen                                     2 calls
+        0 ms  AfterResGen                                2 calls
+        0 ms  BuildOnlySettings                          2 calls
+        0 ms  _AddOutputPathToGlobalPropertiesToRemove   2 calls
+        0 ms  EnableIntermediateOutputPathMismatchWarning   2 calls
+        0 ms  ResolveSDKReferences                       2 calls
+        0 ms  BeforeResolveReferences                    2 calls
+        0 ms  _CheckAndUnsetUnsupportedPrefer32Bit       2 calls
+        0 ms  _CheckRIDAsserts                           1 calls
+        0 ms  _CalculateIsVSTestTestProject              2 calls
+        0 ms  _PopulateCommonStateForGetCopyToOutputDirectoryItems   2 calls
+        0 ms  GenerateMSBuildEditorConfigFile            2 calls
+        0 ms  _GetRestoreSettingsCurrentProject          2 calls
+        0 ms  _ComputePackageReferencePublish            2 calls
+        0 ms  CoreBuild                                  2 calls
+        0 ms  CopyAdditionalFiles                        2 calls
+        0 ms  _CheckForUnsupportedArtifactsPath          2 calls
+        0 ms  _BeforeVBCSCoreCompile                     2 calls
+        0 ms  _SetSourceLinkFilePath                     2 calls
+        0 ms  _IncludeContentItemsWithOnlyPublishMetadata   2 calls
+        0 ms  _CheckForUnsupportedAppHostUsage           1 calls
+        0 ms  IgnoreJavaScriptOutputAssembly             2 calls
+        0 ms  ValidateToolsVersions                      2 calls
+        0 ms  _GetRestoreSettingsOverrides               2 calls
+        0 ms  _SetTargetFrameworkMonikerAttribute        2 calls
+        0 ms  _GetRestoreTargetFrameworkOverride         2 calls
+        0 ms  _GetAppHostCreationConfiguration           1 calls
+        0 ms  _DefaultMicrosoftNETPlatformLibrary        2 calls
+        0 ms  ResolveLockFileCopyLocalFiles              2 calls
+        0 ms  SetWin32ManifestProperties                 2 calls
+        0 ms  ResolveReferences                          2 calls
+        0 ms  _GenerateProjectRestoreGraph               2 calls
+        0 ms  AddImplicitDefineConstants                 2 calls
+        0 ms  _GenerateProjectRestoreGraphCurrentProject   2 calls
+        0 ms  _CheckForUnsupportedCppNETCoreVersion      4 calls
+        0 ms  _CreateAppHost                             1 calls
+        0 ms  _ComputeNETCoreBuildOutputFiles            2 calls
+        0 ms  _GetRestoreSettingsPerFramework            2 calls
+        0 ms  SourceControlManagerPublishTranslatedUrls   2 calls
+        0 ms  _ComputeSkipAnalyzers                      2 calls
+        0 ms  _GetAppHostPaths                           1 calls
+        0 ms  _CheckForLanguageAndFeatureCombinationSupport   4 calls
+        0 ms  _CheckForObsoleteDotNetCliToolReferences   4 calls
+        0 ms  GetTargetPathWithTargetPlatformMoniker     2 calls
+        0 ms  CollectFrameworkReferences                 2 calls
+        0 ms  _CheckForUnsupportedNETCoreVersion         4 calls
+        0 ms  AddDepsJsonAndRuntimeConfigToCopyItemsForReferencingProjects   1 calls
+        0 ms  _CheckForCompileOutputs                    2 calls
+        0 ms  GenerateMSBuildEditorConfigFileShouldRun   2 calls
+        0 ms  _GenerateSatelliteAssemblyInputs           2 calls
+        0 ms  GetTargetFrameworks                        1 calls
+        0 ms  GenerateTargetFrameworkDefineConstants     2 calls
+        0 ms  _GenerateCompileInputs                     2 calls
+        0 ms  _CheckContainersPackage                    2 calls
+        0 ms  GetNativeManifest                          1 calls
+        0 ms  _IsProjectRestoreSupported                 2 calls
+        0 ms  GenerateBuildRuntimeConfigurationFiles     1 calls
+        0 ms  _SplitProjectReferencesByFileExistence     2 calls
+        0 ms  CollectNuGetAuditSuppressions              2 calls
+        0 ms  _CopyOutOfDateSourceItemsToOutputDirectory   1 calls
+        0 ms  GetAssemblyAttributes                      2 calls
+        0 ms  CoreResGen                                 2 calls
+        0 ms  GetAssemblyVersion                         2 calls
+        0 ms  _ComputeUserRuntimeAssemblies              2 calls
+        1 ms  AddGlobalAnalyzerConfigForPackage_MicrosoftCodeAnalysisCSharpCodeStyle   2 calls
+        1 ms  GetTargetFrameworksWithPlatformForSingleTargetFramework   1 calls
+        1 ms  _BlockWinMDsOnUnsupportedTFMs              2 calls
+        1 ms  _GetCopyToOutputDirectoryItemsFromThisProject   2 calls
+        1 ms  _CheckForInvalidConfigurationAndPlatform   2 calls
+        1 ms  _GenerateRuntimeConfigurationFilesInputCache   1 calls
+        1 ms  CollectCentralPackageVersions              2 calls
+        1 ms  _GenerateRestoreSpecs                      2 calls
+        1 ms  _GenerateRestoreProjectPathItems           2 calls
+        1 ms  CollectPrunePackageReferences              2 calls
+        1 ms  InitializeSourceRootMappedPaths            2 calls
+        1 ms  GenerateBuildDependencyFile                2 calls
+        1 ms  ResolveLockFileReferences                  2 calls
+        1 ms  SplitResourcesByCulture                    2 calls
+        1 ms  _GenerateRestoreProjectSpec                2 calls
+        1 ms  ValidateExecutableReferences               2 calls
+        1 ms  _SourceLinkHasSingleProvider               2 calls
+        1 ms  _CollectTargetFrameworkForTelemetry        2 calls
+        1 ms  _InitializeGitLabSourceLinkUrl             2 calls
+        1 ms  GenerateNETCompatibleDefineConstants       2 calls
+        1 ms  CollectPackageDownloads                    2 calls
+        1 ms  _GenerateDotnetCliToolReferenceSpecs       2 calls
+        1 ms  CoreGenerateAssemblyInfo                   2 calls
+        1 ms  _ComputeReferenceAssemblies                2 calls
+        1 ms  _InitializeGitHubSourceLinkUrl             2 calls
+        1 ms  _InitializeBitbucketGitSourceLinkUrl       2 calls
+        1 ms  _InitializeAzureReposGitSourceLinkUrl      2 calls
+        2 ms  PrepareForBuild                            2 calls
+        2 ms  AssignTargetPaths                          2 calls
+        2 ms  IncrementalClean                           2 calls
+        2 ms  CollectPackageReferences                   4 calls
+        2 ms  ResolvePackageAssets                       2 calls
+        2 ms  _GetRestoreTargetFrameworksOutput          2 calls
+        2 ms  CreateGeneratedAssemblyInfoInputsCacheFile   2 calls
+        2 ms  _GenerateCompileDependencyCache            2 calls
+        2 ms  CheckForDuplicateItems                     2 calls
+        2 ms  GenerateTargetFrameworkMonikerAttribute    2 calls
+        2 ms  _GenerateSourceLinkFile                    2 calls
+        2 ms  InitializeSourceControlInformationFromSourceControlManager   2 calls
+        3 ms  _GetRestoreProjectStyle                    4 calls
+        3 ms  _SetEmbeddedWin32ManifestProperties        2 calls
+        3 ms  TranslateGitLabUrlsInSourceControlInformation   2 calls
+        3 ms  TranslateAzureReposGitUrlsInSourceControlInformation   2 calls
+        3 ms  _CopyFilesMarkedCopyLocal                  1 calls
+        3 ms  TranslateBitbucketGitUrlsInSourceControlInformation   2 calls
+        3 ms  ResolveOffByDefaultAnalyzers               2 calls
+        3 ms  _GenerateRestoreDependencies               2 calls
+        3 ms  CoreCompile                                2 calls
+        4 ms  CopyFilesToOutputDirectory                 2 calls
+        4 ms  _GenerateRestoreProjectPathItemsPerFramework   2 calls
+        4 ms  TranslateGitHubUrlsInSourceControlInformation   2 calls
+        4 ms  CheckForImplicitPackageReferenceOverrides   4 calls
+        4 ms  GenerateMSBuildEditorConfigFileCore        2 calls
+        5 ms  ResolveProjectReferences                   2 calls
+        5 ms  _GenerateRestoreProjectPathWalk            2 calls
+        5 ms  _CleanGetCurrentAndPriorFileWrites         2 calls
+        5 ms  _ComputeToolPackInputsToProcessFrameworkReferences   4 calls
+        6 ms  AddGlobalAnalyzerConfigForPackage_MicrosoftCodeAnalysisNetAnalyzers   2 calls
+        6 ms  AssignProjectConfiguration                 2 calls
+        6 ms  _HandlePackageFileConflicts                2 calls
+        6 ms  ResolveTargetingPackAssets                 2 calls
+        6 ms  ResolveFrameworkReferences                 2 calls
+        6 ms  _LoadRestoreGraphEntryPoints               1 calls
+        7 ms  GenerateGlobalUsings                       2 calls
+        8 ms  _GenerateProjectRestoreGraphPerFramework   2 calls
+        9 ms  _GetProjectReferenceTargetFrameworkProperties   2 calls
+       10 ms  AddPrunePackageReferences                  2 calls
+       11 ms  FindReferenceAssembliesForReferences       2 calls
+       12 ms  _GetCopyToOutputDirectoryItemsFromTransitiveProjectReferences   2 calls
+       13 ms  ValidateSolutionConfiguration              2 calls
+       15 ms  GetCopyToOutputDirectoryItems              2 calls
+       20 ms  _GetAllRestoreProjectPathItems             1 calls
+       22 ms  ResolveAssemblyReferences                  2 calls
+       28 ms  _GetRestoreSettings                        2 calls
+       37 ms  ProcessFrameworkReferences                 4 calls
+       97 ms  _GenerateRestoreGraph                      1 calls
+      212 ms  _FilterRestoreGraphProjectInputItems       1 calls
+      273 ms  Build                                      3 calls
+      296 ms  Restore                                    1 calls
+
+Task Performance Summary:
+        0 ms  CombineXmlElements                         1 calls
+        0 ms  CombineTargetFrameworkInfoProperties       1 calls
+        0 ms  GetAssemblyVersion                         2 calls
+        0 ms  AssignCulture                              2 calls
+        0 ms  CheckForUnsupportedWinMDReferences         2 calls
+        0 ms  MakeDir                                    2 calls
+        0 ms  ResolveFrameworkReferences                 2 calls
+        0 ms  GetRestoreFrameworkReferencesTask          2 calls
+        0 ms  FindAppConfigFile                          2 calls
+        0 ms  GetRestoreNuGetAuditSuppressionsTask       2 calls
+        0 ms  GetRestorePackageDownloadsTask             2 calls
+        0 ms  ReadLinesFromFile                          2 calls
+        0 ms  Delete                                     2 calls
+        0 ms  SetRidAgnosticValueForProjects             2 calls
+        0 ms  JoinItems                                  2 calls
+        0 ms  Microsoft.SourceLink.Common.SourceLinkHasSingleProvider   2 calls
+        0 ms  GetRestorePackageReferencesTask            2 calls
+        0 ms  Microsoft.CodeAnalysis.BuildTasks.MapSourceRoots   2 calls
+        1 ms  CopyRefAssembly                            2 calls
+        1 ms  AllowEmptyTelemetry                        2 calls
+        1 ms  GenerateMSBuildEditorConfig                2 calls
+        1 ms  GetRestoreDotnetCliToolsTask               2 calls
+        1 ms  ValidateExecutableReferences               2 calls
+        1 ms  Microsoft.SourceLink.GitLab.GetSourceLinkUrl   2 calls
+        1 ms  GetReferenceNearestTargetFrameworkTask     1 calls
+        1 ms  Microsoft.SourceLink.AzureRepos.Git.GetSourceLinkUrl   2 calls
+        1 ms  Microsoft.SourceLink.Bitbucket.Git.GetSourceLinkUrl   2 calls
+        1 ms  Microsoft.SourceLink.GitHub.GetSourceLinkUrl   2 calls
+        1 ms  NuGetMessageTask                           1 calls
+        1 ms  ResolvePackageAssets                       2 calls
+        1 ms  AssignTargetPath                          12 calls
+        1 ms  GetProjectTargetFrameworksTask             2 calls
+        1 ms  CheckForDuplicateFrameworkReferences       4 calls
+        1 ms  CheckForImplicitPackageReferenceOverrides   4 calls
+        1 ms  CheckForDuplicateItems                     6 calls
+        1 ms  ConvertToAbsolutePath                      6 calls
+        1 ms  Microsoft.Build.Tasks.Git.LocateRepository   2 calls
+        2 ms  GetRestoreProjectStyleTask                 4 calls
+        2 ms  Hash                                       5 calls
+        2 ms  Microsoft.SourceLink.GitLab.TranslateRepositoryUrls   2 calls
+        2 ms  Microsoft.SourceLink.Common.GenerateSourceLinkFile   2 calls
+        2 ms  GetFrameworkPath                           2 calls
+        2 ms  FindUnderPath                             10 calls
+        2 ms  Microsoft.SourceLink.AzureRepos.Git.TranslateRepositoryUrls   2 calls
+        2 ms  Microsoft.SourceLink.Bitbucket.Git.TranslateRepositoryUrls   2 calls
+        2 ms  GetRestoreSolutionProjectsTask             1 calls
+        2 ms  RemoveDuplicates                          11 calls
+        2 ms  GetRestorePrunePackageReferencesTask       2 calls
+        2 ms  WriteLinesToFile                           7 calls
+        3 ms  GetRestoreProjectReferencesTask            2 calls
+        3 ms  Microsoft.SourceLink.GitHub.TranslateRepositoryUrls   2 calls
+        3 ms  CheckForDuplicateNuGetItemsTask           12 calls
+        3 ms  Message                                   13 calls
+        4 ms  Copy                                       5 calls
+        5 ms  GetPackageDirectory                       20 calls
+        5 ms  ResolvePackageFileConflicts                2 calls
+        5 ms  AssignProjectConfiguration                 2 calls
+        5 ms  ResolveTargetingPackAssets                 2 calls
+        6 ms  WarnForInvalidProjectsTask                 1 calls
+        6 ms  GenerateGlobalUsings                       2 calls
+       10 ms  GetPackagesToPrune                         2 calls
+       10 ms  ResolveAppHosts                            4 calls
+       14 ms  CallTarget                                 4 calls
+       18 ms  ProcessFrameworkReferences                 4 calls
+       21 ms  ResolveAssemblyReference                   2 calls
+       28 ms  GetRestoreSettingsTask                     2 calls
+      295 ms  RestoreTask                                1 calls
+      608 ms  MSBuild                                   13 calls
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+FileLogger wrote to: /home/dev/src/two-second.log
+
+Time Elapsed 00:00:01.13

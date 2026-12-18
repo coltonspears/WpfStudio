@@ -73,7 +73,16 @@ public sealed class ApiSender : IDisposable
 
     public EffectiveProxy ProxyFor(ApiRequest request, ApiCollection? collection) => ProxyResolution.Resolve(_applicationProxy(), collection?.Proxy, request.Proxy);
 
-    public async Task<ApiResponse> SendAsync(ApiRequest request, ApiCollection? collection, ApiEnvironment? environment, CancellationToken cancellationToken)
+    public Task<ApiResponse> SendAsync(ApiRequest request, ApiCollection? collection, ApiEnvironment? environment, CancellationToken cancellationToken) =>
+        SendAsync(request, collection, environment, null, cancellationToken);
+
+    /// <summary>
+    /// As <see cref="SendAsync(ApiRequest, ApiCollection?, ApiEnvironment?, CancellationToken)"/>, except that a
+    /// <c>text/event-stream</c> response is handed to <paramref name="onEventStream"/> as soon as its headers arrive, to be
+    /// read as it comes, instead of being read to its end. The request's timeout then covers only the wait for the headers.
+    /// The response returned has the headers and an empty body.
+    /// </summary>
+    public async Task<ApiResponse> SendAsync(ApiRequest request, ApiCollection? collection, ApiEnvironment? environment, Func<ApiResponse, Stream, CancellationToken, Task>? onEventStream, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         var variables = new VariableResolver(collection?.Variables, environment?.Variables);
@@ -96,15 +105,26 @@ public sealed class ApiSender : IDisposable
             using (response)
             {
                 var headersAt = clock.ElapsedMilliseconds;
+                var mediaType = response.Content.Headers.ContentType?.MediaType;
+                var finalAddress = response.RequestMessage?.RequestUri ?? prepared.Address;
+                if (onEventStream is not null && Streams.SseReader.IsEventStream(mediaType))
+                {
+                    // A stream lasts as long as the server keeps it open: the timeout was for the headers, and Stop ends it.
+                    timeout.CancelAfter(Timeout.InfiniteTimeSpan);
+                    await using (var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
+                        await onEventStream(Describe([], false, "", "", false, prepared.Warnings.ToList()), stream, cancellationToken).ConfigureAwait(false);
+                    clock.Stop();
+                    return Describe([], false, "", "", false, prepared.Warnings.ToList());
+                }
                 var (body, truncated) = await ReadBodyAsync(response.Content, timeout.Token).ConfigureAwait(false);
                 clock.Stop();
-                var mediaType = response.Content.Headers.ContentType?.MediaType;
                 var text = Decode(body, response.Content.Headers.ContentType);
                 var (pretty, isJson) = Prettify(text, mediaType, body.Length);
                 var warnings = prepared.Warnings.ToList();
                 if (truncated) warnings.Add($"Only the first {MaxBodyBytes / (1024 * 1024)} MB of the body were kept.");
-                var finalAddress = response.RequestMessage?.RequestUri ?? prepared.Address;
-                return new ApiResponse
+                return Describe(body, truncated, text, pretty, isJson, warnings);
+
+                ApiResponse Describe(byte[] body, bool truncated, string text, string pretty, bool isJson, List<string> warnings) => new()
                 {
                     StatusCode = (int)response.StatusCode,
                     ReasonPhrase = response.ReasonPhrase ?? response.StatusCode.ToString(),
@@ -129,6 +149,20 @@ public sealed class ApiSender : IDisposable
         {
             ReleaseClient(lease);
         }
+    }
+
+    /// <summary>
+    /// Opens a WebSocket connection for a request whose address starts with ws:// or wss://: its headers, sign-in
+    /// (an OAuth 2.0 token is fetched first, as for a send), proxy, certificate setting and this sender's cookies apply.
+    /// </summary>
+    public async Task<Streams.WebSocketSession> ConnectWebSocketAsync(ApiRequest request, ApiCollection? collection, ApiEnvironment? environment, Action<Streams.WebSocketMessage> report, CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var proxy = ProxyFor(request, collection);
+        if (proxy.Configuration.Validate() is { } proxyError) throw new ApiRequestException(proxyError + " (" + proxy.Source + ")");
+        await OAuthClient.EnsureTokenAsync(this, request, collection, environment, _time, cancellationToken).ConfigureAwait(false);
+        var target = Streams.WebSocketSession.Prepare(request, collection, new VariableResolver(collection?.Variables, environment?.Variables));
+        return await Streams.WebSocketSession.ConnectAsync(target, request.Settings, proxy.Configuration, Cookies, report, cancellationToken, _time).ConfigureAwait(false);
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA5359", Justification = "Only for a request whose sender turned certificate verification off, which is on by default, to reach a development server with a self-signed certificate.")]

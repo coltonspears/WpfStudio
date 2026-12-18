@@ -22,7 +22,7 @@ public static class LineAnchors
         if (lines.Count == 0 || ReferenceEquals(before, after) || before == after) return result;
         int prefix = before.AsSpan().CommonPrefixLength(after);
         int most = Math.Min(before.Length, after.Length) - prefix;
-        int suffix = Math.Min(most, CommonSuffixLength(before.AsSpan(prefix), after.AsSpan(prefix)));
+        int suffix = Math.Min(most, TextComparison.CommonSuffixLength(before.AsSpan(prefix), after.AsSpan(prefix)));
         int removedEnd = before.Length - suffix;
         int shift = after.AsSpan(prefix, after.Length - suffix - prefix).Count('\n') - before.AsSpan(prefix, removedEnd - prefix).Count('\n');
         if (shift == 0 && !before.AsSpan(prefix, removedEnd - prefix).Contains('\n')) return result;
@@ -84,13 +84,6 @@ public static class LineAnchors
         return placed;
     }
 
-    private static int CommonSuffixLength(ReadOnlySpan<char> first, ReadOnlySpan<char> second)
-    {
-        int length = 0, max = Math.Min(first.Length, second.Length);
-        while (length < max && first[first.Length - 1 - length] == second[second.Length - 1 - length]) length++;
-        return length;
-    }
-
     /// <summary>The offsets of the first <paramref name="count"/> lines' starts, fewer when the text is shorter.</summary>
     public static List<int> LineStarts(string text, int count)
     {
@@ -103,9 +96,22 @@ public static class LineAnchors
     /// <summary>The text of a one-based line without its line break, trimmed; empty past the end.</summary>
     public static string LineText(string text, int line)
     {
-        var starts = LineStarts(text, line);
-        if (line < 1 || line > starts.Count) return "";
-        int start = starts[line - 1], end = text.IndexOf('\n', start);
-        return text.AsSpan(start, (end < 0 ? text.Length : end) - start).Trim().ToString();
+        // Bookmarks ask for their line's text after every keystroke in their file, so the lines before it are counted, not
+        // listed, and a block of text with fewer line breaks than are still to pass is counted at once and skipped.
+        if (line < 1) return "";
+        int start = 0, remaining = line - 1;
+        while (remaining > 0)
+        {
+            var block = text.AsSpan(start, Math.Min(4096, text.Length - start));
+            if (block.IsEmpty) return "";
+            int breaks = block.Count('\n');
+            if (breaks < remaining) { remaining -= breaks; start += block.Length; continue; }
+            // The line starts in this block: step to it one break at a time.
+            int within = 0;
+            for (; remaining > 0; remaining--) within += block[within..].IndexOf('\n') + 1;
+            start += within;
+        }
+        int lineEnd = text.IndexOf('\n', start);
+        return text.AsSpan(start, (lineEnd < 0 ? text.Length : lineEnd) - start).Trim().ToString();
     }
 }

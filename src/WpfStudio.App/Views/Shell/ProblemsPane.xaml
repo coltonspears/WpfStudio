@@ -25,6 +25,22 @@
         <ContextMenu>
           <MenuItem Header="Ask the agent to fix this" c:Ui.Icon="Chat" Command="{Binding AskAgentAboutProblemsCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                     ToolTip="Type the selected problems into the coding agent's prompt; you press Enter" />
+          <Separator />
+          <!-- Suppress and severity reach C# rules only; the commands act on Problems.Selected, which a right click selects. -->
+          <MenuItem Header="Suppress" IsEnabled="{Binding Problems.CanConfigureSelected, Mode=OneWay}" ToolTip="Stop reporting this problem: around its lines, or for its member or type">
+            <MenuItem Header="In source" Command="{Binding SuppressInSourceCommand}" ToolTip="Put #pragma warning disable and restore lines around the problem" />
+            <MenuItem Header="In suppression file" Command="{Binding SuppressInSuppressionFileCommand}" ToolTip="Add a SuppressMessage attribute for the problem's member or type to the project's GlobalSuppressions.cs" />
+          </MenuItem>
+          <MenuItem Header="Set severity" c:Ui.Icon="Settings" IsEnabled="{Binding Problems.CanConfigureSelected, Mode=OneWay}" ToolTip="Set this rule's severity in the nearest .editorconfig, for every file it covers">
+            <MenuItem Header="None" Command="{Binding SetRuleSeverityCommand}" CommandParameter="none" ToolTip="Turn the rule off" />
+            <MenuItem Header="Silent" Command="{Binding SetRuleSeverityCommand}" CommandParameter="silent" ToolTip="Run the rule for its fix, but show nothing" />
+            <MenuItem Header="Suggestion" Command="{Binding SetRuleSeverityCommand}" CommandParameter="suggestion" ToolTip="Show the rule as a message" />
+            <MenuItem Header="Warning" Command="{Binding SetRuleSeverityCommand}" CommandParameter="warning" ToolTip="Show the rule as a warning" />
+            <MenuItem Header="Error" Command="{Binding SetRuleSeverityCommand}" CommandParameter="error" ToolTip="Show the rule as an error, which fails the build" />
+          </MenuItem>
+          <Separator />
+          <MenuItem Header="Copy message" c:Ui.Icon="Copy" Command="{Binding CopyProblemMessageCommand}" />
+          <MenuItem Header="Open documentation" c:Ui.Icon="Globe" IsEnabled="{Binding Problems.HasSelectedHelpLink, Mode=OneWay}" Command="{Binding OpenProblemDocumentationCommand}" ToolTip="Open the rule's page in the browser" />
         </ContextMenu>
       </DataGrid.ContextMenu>
       <DataGrid.Columns>

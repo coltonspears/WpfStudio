@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using WpfStudio.Contracts;
+using WpfStudio.Core.Run;
 
 namespace WpfStudio.Workspace;
 
@@ -140,6 +141,7 @@ public sealed partial class BuildService
 
     private static async Task<BuildResult> RunProcessAsync(ProcessStartInfo start, BuildOutput output, CancellationToken cancellationToken)
     {
+        if (PrepareProcess(start, cancellationToken) is { } substitute) return await RunSubstituteAsync(substitute, start, output, cancellationToken).ConfigureAwait(false);
         using var process = new Process { StartInfo = start, EnableRaisingEvents = true };
         cancellationToken.ThrowIfCancellationRequested();
         if (!process.Start()) throw new InvalidOperationException($"Could not start {Path.GetFileName(start.FileName)}.");
@@ -167,7 +169,8 @@ public sealed partial class BuildService
     }
 
     /// <summary>Forwards tool output and collects its distinct diagnostics, across every process of one operation.</summary>
-    private sealed class BuildOutput(IProgress<BuildOutputEvent>? progress, string baseDirectory)
+    /// <param name="watch">The output of <c>dotnet watch</c>: diagnostics are read without its prefix and reported every time, since the same error comes back after each save that keeps it.</param>
+    private sealed class BuildOutput(IProgress<BuildOutputEvent>? progress, string baseDirectory, bool watch = false)
     {
         private readonly List<WorkspaceDiagnostic> _diagnostics = [];
         private readonly HashSet<WorkspaceDiagnostic> _known = [];
@@ -177,7 +180,8 @@ public sealed partial class BuildService
         public void Info(string text) => progress?.Report(new BuildOutputEvent(text));
         public void Report(string line, bool error)
         {
-            var diagnostic = ParseDiagnostic(line, baseDirectory);
+            var diagnostic = ParseDiagnostic(watch ? DotnetWatchOutput.Body(line) : line, baseDirectory);
+            if (watch) { progress?.Report(new BuildOutputEvent(line, error, diagnostic)); return; }
             var reportLimit = false;
             if (diagnostic is not null) lock (_gate)
             {

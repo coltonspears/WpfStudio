@@ -232,12 +232,50 @@ public sealed class ApiClientTests : IAsyncLifetime
         Assert.Equal(ApiRequestTabViewModel.TestsSection, tab.ResponseSection);
         var stored = Assert.Single(environment.Variables);
         Assert.Equal(("accessToken", "abc123", true), (stored.Key, stored.Value, stored.Secret));
+        // The JSON target and the capture's expression now suggest the paths the response held.
+        Assert.Equal(["$.token", "$.items", "$.items[0]"], tab.Checks.Tests[1].TargetSuggestions);
+        Assert.Equal(["$.token", "$.items", "$.items[0]"], tab.Checks.Captures[0].ExpressionSuggestions);
 
         // Editing a test clears its result, and the tests are kept with the request.
         tab.Checks.Tests[1].Expected = "2";
         Assert.Equal(CheckState.None, tab.Checks.Tests[1].State);
         Assert.Equal(2, tab.ToModel().Tests.Count);
         Assert.Equal("$.token", Assert.Single(tab.ToModel().Captures).Expression);
+    }
+
+    [Fact]
+    public void TargetsSuggestTheLastResponseHeadersOrPathsForTheSubjectWithoutEditingTheRequest()
+    {
+        var checks = new ChecksEditorViewModel();
+        var edits = 0;
+        checks.Changed += () => edits++;
+        checks.Add(new ResponseTest { Subject = TestSubject.Header, Target = "", Operator = TestOperator.Exists });
+        var row = checks.Tests[0];
+        edits = 0;
+        // Before any response, common headers are offered.
+        Assert.Contains("Content-Type", row.TargetSuggestions);
+
+        checks.ShowTargets(new WpfStudio.Api.Testing.ResponseTargets(["ETag", "X-Trace"], ["$.id"]));
+        // A response arriving does not edit the request.
+        Assert.Equal(0, edits);
+        Assert.Equal(["ETag", "X-Trace"], row.TargetSuggestions);
+        row.Subject = TestSubject.JsonValue;
+        Assert.Equal(["$.id"], row.TargetSuggestions);
+        // A target that a newer response lacks stays in the list, so the dropdown does not clear it.
+        row.Target = "$.id";
+        checks.ShowTargets(new WpfStudio.Api.Testing.ResponseTargets([], ["$.name"]));
+        Assert.Equal(["$.id", "$.name"], row.TargetSuggestions);
+        Assert.Equal("$.id", row.Target);
+        // So does a target when the response has nothing to suggest at all, as a body that is not JSON has not.
+        checks.ShowTargets(new WpfStudio.Api.Testing.ResponseTargets([], []));
+        Assert.Equal(["$.id"], row.TargetSuggestions);
+        Assert.Equal("$.id", row.Target);
+        row.Subject = TestSubject.Status;
+        Assert.Empty(row.TargetSuggestions);
+        // Rows added later suggest the same.
+        checks.ShowTargets(new WpfStudio.Api.Testing.ResponseTargets(["ETag", "X-Trace"], ["$.id"]));
+        checks.Add(new ResponseCapture { Source = CaptureSource.Header });
+        Assert.Equal(["ETag", "X-Trace"], checks.Captures[0].ExpressionSuggestions);
     }
 
     [Fact]
