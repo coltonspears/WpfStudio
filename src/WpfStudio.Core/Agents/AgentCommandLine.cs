@@ -1,4 +1,5 @@
 using System.Text;
+using WpfStudio.Core.Net;
 using WpfStudio.Core.Tasks;
 
 namespace WpfStudio.Core.Agents;
@@ -90,7 +91,9 @@ public static class AgentCommandLine
     /// <param name="program">The agent's program as <see cref="AgentLocator"/> found it.</param>
     /// <param name="connection">WpfStudio's MCP server, or null for a session that is not connected to it.</param>
     /// <param name="commandProcessor">cmd.exe, which runs the batch files that npm installs in place of programs.</param>
-    public static AgentLaunch Create(CodingAgent agent, string program, string workingDirectory, AgentConnection? connection, string commandProcessor, string userHome)
+    /// <param name="proxy">HTTP_PROXY, HTTPS_PROXY and NO_PROXY from Settings › Network, or null to leave the session WpfStudio's own.</param>
+    public static AgentLaunch Create(CodingAgent agent, string program, string workingDirectory, AgentConnection? connection, string commandProcessor, string userHome,
+        IReadOnlyDictionary<string, string>? proxy = null)
     {
         var batch = IsBatchFile(program);
         var template = connection is null || agent.ToolArguments.Trim().Length == 0 ? agent.Arguments.Trim() : (agent.Arguments.Trim() + " " + agent.ToolArguments.Trim()).Trim();
@@ -103,6 +106,13 @@ public static class AgentCommandLine
         };
         var arguments = Expand(template, values, batch).Trim();
         var environment = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (proxy is { Count: > 0 })
+        {
+            // The server is on this computer: through a proxy elsewhere it cannot be reached, and the proxy would see its token.
+            if (connection is not null && Uri.TryCreate(connection.Url, UriKind.Absolute, out var server)) proxy = ProxyEnvironment.WithDirectHost(proxy, server.IdnHost);
+            foreach (var (name, value) in proxy) environment[name] = value;
+        }
+        // Set after the proxy, so the server's own variables win a clash.
         if (connection is not null && ReadsVariables(agent))
         {
             environment[AgentCatalog.UrlVariable] = connection.Url;
