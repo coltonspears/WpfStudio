@@ -366,6 +366,7 @@ Closing a modified SQL script prompts to save, discard, or cancel. Saving an ope
 | Start debugging | F5 |
 | Run without debugging | Ctrl+F5 |
 | Run with Hot Reload | Alt+F10 |
+| Run the C# scratchpad | Ctrl+Alt+F5 |
 | Stop debugging | Shift+F5 |
 | Restart debugging | Ctrl+Shift+F5 |
 | Run to cursor | Ctrl+F10 |
@@ -375,6 +376,7 @@ Closing a modified SQL script prompts to save, discard, or cancel. Saving an ope
 | Cut / copy / paste files in Solution Explorer | Ctrl+X / Ctrl+C / Ctrl+V |
 | Switch view ⇄ code-behind ⇄ view model | F7 |
 | Split XAML and preview in one tab | Shift+F7 |
+| Expand / wrap with a XAML abbreviation | Alt+Shift+E / Alt+Shift+W |
 | Completion in an editor | Ctrl+Space |
 | Signature of the call at the caret | Ctrl+Shift+Space |
 | Find / replace in the file | Ctrl+F / Ctrl+H |
@@ -388,7 +390,10 @@ Closing a modified SQL script prompts to save, discard, or cancel. Saving an ope
 | Go to base | Alt+Home |
 | Peek definition | Alt+F12 |
 | Extend / shrink the selection | Shift+Alt+= / Shift+Alt+- |
+| Add the next occurrence / every occurrence to the carets | Shift+Alt+. / Shift+Alt+; |
+| Add a caret on the line above / below | Ctrl+Alt+Up / Ctrl+Alt+Down |
 | Duplicate the line or selection | Ctrl+D |
+| Paste from the clipboard history | Ctrl+Shift+V |
 | Move lines up / down | Alt+Up / Alt+Down |
 | Comment or uncomment lines | Ctrl+/ |
 | Surround with if, try, a loop, #region or a XAML container | Alt+Shift+S |
