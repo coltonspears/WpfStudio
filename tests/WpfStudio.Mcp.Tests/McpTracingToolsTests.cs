@@ -81,7 +81,10 @@ public sealed class McpTracingToolsTests
         Assert.All(below.Items("nodes"), n => Assert.Equal(0, n.GetProperty("depth").GetInt32()));
         Assert.Contains(below.Items("nodes"), n => n.Str("method") == "WpfStudio.TraceWorkload.Orders.RenderReceipt(int)");
         // Other questions of the same tree: what waited, what allocated, what threw.
-        var waiting = await agent.CallAsync("trace_call_tree", new { sessionId, time = "blocked", depth = 8, minPercent = 5 });
+        // A share of all blocked time would depend on how long the workload sat idle reading its next command, which grows on a busy
+        // machine (1.9 s of 2.6 s on one runner, leaving Nap's 100 ms under 5%): nodes of at least 50 ms are asked for instead.
+        double blockedMs = (await agent.CallAsync("trace_call_tree", new { sessionId, time = "blocked", depth = 1, minPercent = 100 })).Num("total");
+        var waiting = await agent.CallAsync("trace_call_tree", new { sessionId, time = "blocked", depth = 8, minPercent = Math.Min(100, 100 * 50 / blockedMs) });
         Assert.Contains(waiting.Items("nodes"), n => n.Str("method") == "WpfStudio.TraceWorkload.Inventory.Nap(int)");
         Assert.DoesNotContain(waiting.Items("nodes"), n => n.Str("method") == "WpfStudio.TraceWorkload.Orders.Hash(int)");
         var allocated = await agent.CallAsync("trace_hot_spots", new { sessionId, metric = "allocations", limit = 3 });
