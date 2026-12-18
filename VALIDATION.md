@@ -1426,6 +1426,37 @@ Not validated, and to be checked on Windows: the overlay drawn and used in the r
 
 Not validated, and to be checked on Windows: the pane drawn and used in the real window (the new tabs, the badge on Vulnerabilities, the version dropdowns that load when opened, advisory links); the change review showing a package edit and the shell's reload after it; the check after a solution opens in the real application, and that it does not slow the load; SDKs older than 7.0.200 (the message is tested with their reported error text, not run); authenticated or offline feeds; a solution with a `.slnf` filter; very large solutions, whose lists stop at 500 rows.
 
+## Language worker performance on a large solution (2026-12-17)
+
+Four changes to the language worker, each measured on its own and then together. Measured in a Linux container (.NET SDK 10.0.405, `EnableWindowsTargeting=true`) with 4 processors shared with other builds, not on the Windows workstation above. Timings are from the worker in process, without the window or the named pipe.
+
+**Method.** `tests/WpfStudio.PerfPass` (not in `WpfStudio.sln`, so CI neither builds nor runs it) generates a synthetic solution of 40 projects: a shared library with an 8,000-line file, 14 chained class libraries of 100 services each, 24 WPF libraries of 25 views each with a 1,145-line view, and a WPF app: 3,946 C# files and 627 XAML files. It drives a `WorkspaceEngine` the way the editor does and records, for each request, the time and the bytes allocated (`GC.GetTotalAllocatedBytes`), with server GC as the worker uses. The first sample of each request is reported apart; the figures below are medians of the later 3 to 6. The unchanged code and the changed code ran in turn, A B B A, in separate processes on the same generated solution, and both medians are given. Every answer was compared by a digest of its locations, warnings or edits: all 27 requests answered the same in both builds. No test asserts a duration.
+
+| Request | Before (A runs) | After (B runs) |
+| --- | --- | --- |
+| Find References, `EntityBase.Name` (8,802 locations) | 805 / 838 ms, 683 MB | 369 / 329 ms, 142 MB |
+| Rename preview, `EntityBase.Name` (refused: more than 512 XAML files) | 763 / 796 ms, 635 MB | 104 / 119 ms, 93 MB |
+| Rename preview, a local variable | 5,341 / 5,998 ms, 1,204 MB | 355 / 560 ms, 131 MB |
+| Rename preview, a private field whose name ten other projects use | 5,454 / 5,820 ms, 1,204 MB | 2,813 / 2,140 ms, 494 MB |
+| Verify every closed C# file against the disk (part of each of the above) | 140 / 145 ms, 336 MB | 104 / 70 ms, 83 MB |
+| Check every project's XAML, again after a change | 3,570 / 4,557 ms, 1,426 MB | 146 / 153 ms, 88 MB |
+| Check every project's XAML after one file changed | 212 / 309 ms, 111 MB | 151 / 153 ms, 88 MB |
+
+What each change does:
+
+- **XAML analyses kept for a scan** (`WorkspaceEngine.State.cs`). The per-file cache of the whole-solution XAML check held 512 entries and dropped the oldest first. With 512 files or more, every scan dropped the entries it was about to use, and one changed project made the next scan analyze every file again. It now drops the least recently used entry; `PerfPassXamlBatchCacheTests` shows a scan after one project changed analyzing that project's 26 files, not 512.
+- **Model sources read whole** (`WorkspaceEngine.XamlProject.cs`). Every Find References, rename and CodeLens count first compares each closed C# file with the disk. A file that fits the budget is now read in one call and decoded at once, as `StreamReader` would have decoded it. `PerfPassDiskTextTests` compares the result with the old reader on 61 files: byte order marks, invalid and cut UTF-8, odd-length UTF-16, Latin-1, budget edges and 40 random files.
+- **Binding references kept per compilation** (`WorkspaceEngine.XamlSymbolOccurrences.cs`). The same requests walk the binding paths of every XAML file, about 280 ms of each. What a file's bindings refer to depends on its text, its compilation and the resources its project reaches, so the answer is kept until one of them differs. `PerfPassXamlOccurrenceCacheTests` changes each of them in turn and checks the references after each.
+- **Rename compiles what it can change** (`WorkspaceEngine.RenameChecks.cs`). A rename was compiled with every project that depends on the one it edits, twice. Projects are now left out when the rename edits nothing another project can see, by the rule the closed-file error check uses, and none of their files has the old or new name, which a use of an inaccessible member would have, or a Unicode escape (`\u005fcount` spells `_count`). `PerfPassRenameCheckTests` covers private, internal, public, partial, attributed and struct members, local variables, and a rename that is still refused because another project names the private field, plainly, through an escape or with `@`.
+
+Unchanged and already fast on the same solution: a keystroke 0.5 ms, completion after a dot 23–32 ms, signature help 5–8 ms, Quick Info 11 ms, diagnostics after an edit 41–51 ms, XAML completion, hover and definitions 1 ms. In Core on the 8,000-line file: text search about 1 ms, a diff 2–5 ms, folding 2.4 ms, line anchors 0.4 ms, completion matching 0.2 ms, a local history entry 8.5 ms.
+
+Found and not changed, because the files are part of other open work: a keystroke in the 8,000-line file takes 86–100 ms and 24 MB, half of it comparing the whole text and counting every identifier twice in `WorkspaceEngine.UpdateDocumentAsync`; the first CodeLens count of that file takes 8–10 s. Semantic colours of that file take about 0.9 s, inside Roslyn. Loading the solution takes 30–37 s, of which MSBuild takes 23 s. Diagnostics of the 1,145-line view take 74–79 ms and 74 MB, spread over five analyzers that each read the file again.
+
+- Workspace tests of this change: `PerfPassXamlBatchCacheTests`, `PerfPassDiskTextTests`, `PerfPassXamlOccurrenceCacheTests` and `PerfPassRenameCheckTests` pass, and each failed with its change taken out or altered. `XamlSymbolIntegrationTests`, `XamlResourceBindingIntegrationTests`, `XamlNameRefactoringIntegrationTests`, `XamlNameProjectionIntegrationTests`, `XamlLiveFieldIntegrationTests`, `XamlResourceScaleIntegrationTests`, `CodeLensIntegrationTests`, `CodeLensBudgetTests`, `DeclarationVisibilityTests` and `WorkspaceIntegrationTests` pass, except `CancellingBuildTerminatesItsRunningProcessTree`, which starts `powershell`.
+
+Not validated: any of it on Windows, through the named pipe or in the window; solutions other than the synthetic one; the first request of each kind, which is dominated by compiling and varies by seconds between runs here.
+
 ## .NET Framework preview host (2026-11-05)
 
 Previewing a net48 project using DevExpress failed with `Method not found: 'System.String System.AppDomainSetup.get_AppDomainManagerType()'`. The .NET 10 host loaded the Framework build of `DevExpress.Xpf.Core`, whose `ApplicationThemeHelper.GetIsWebApp` reads that .NET Framework-only property during theme setup. A real net48 `SimpleButton` reproduced the exact message through the real client and host before any change.

@@ -540,6 +540,12 @@ public static class ReleaseNoteCatalog
             "Git change margin, blame and merge resolver, with Azure DevOps remotes.",
             "Debugger installer for netcoredbg.",
         ]),
+        new("Unreleased", "Faster references, rename and XAML checks in large solutions",
+        [
+            "Find References went from 0.8 s to 0.35 s on a 40-project solution, and allocates a fifth as much.",
+            "A rename compiles only the projects that can see what it renames: renaming a local variable went from 5.5 s to 0.5 s.",
+            "Checking every project's XAML again after one project changed no longer analyzes every file again.",
+        ]),
         new("2026-10-07", "Memory profiler performance",
         [
             "Live snapshot loading went from 63 s to 6 s, with faster queries.",

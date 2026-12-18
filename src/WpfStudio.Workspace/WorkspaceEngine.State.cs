@@ -63,7 +63,7 @@ public sealed partial class WorkspaceEngine
     private sealed record OpenCompletionList(Document Document, Dictionary<string, CompletionItem> Items);
     private readonly record struct CountedReferences(int References, int XamlReferences, string? XamlName);
 
-    private abstract class GatedState(object gate)
+    internal abstract class GatedState(object gate)
     {
         protected void Held() => Debug.Assert(Monitor.IsEntered(gate));
     }
@@ -203,33 +203,42 @@ public sealed partial class WorkspaceEngine
     }
 
     /// <summary>Bounded results of batch XAML analysis, which only ever adds them for the current revision.</summary>
-    private sealed class XamlBatchCache(object gate) : GatedState(gate)
+    internal sealed class XamlBatchCache(object gate) : GatedState(gate)
     {
         // One scan analyzes up to 512 files, so a smaller cache could never answer a whole repeated scan.
-        private const int Capacity = 512;
-        private readonly Dictionary<BatchCacheKey, BatchAnalysis> _entries = [];
-        // Oldest first. A dictionary gives a new entry the slot the removed one left and enumerates that slot first, so evicting
-        // "the first key" of a full dictionary removed the entry added just before.
-        private readonly Queue<BatchCacheKey> _order = new();
+        internal const int Capacity = 512;
+        // Least recently used first. Evicting the oldest entry instead made a full scan of 512 files after one change miss every
+        // file: each file analyzed again evicted the next one the scan was about to ask for. A scan that finds an entry moves it
+        // to the end, so the entries a change replaced are the ones that go.
+        private readonly Dictionary<BatchCacheKey, LinkedListNode<(BatchCacheKey Key, BatchAnalysis Analysis)>> _entries = [];
+        private readonly LinkedList<(BatchCacheKey Key, BatchAnalysis Analysis)> _order = new();
         private int _diagnostics;
 
-        public BatchAnalysis? Find(BatchCacheKey key) { Held(); return _entries.GetValueOrDefault(key); }
+        public int Count { get { Held(); return _entries.Count; } }
+
+        public BatchAnalysis? Find(BatchCacheKey key)
+        {
+            Held();
+            if (!_entries.TryGetValue(key, out var node)) return null;
+            _order.Remove(node);
+            _order.AddLast(node);
+            return node.Value.Analysis;
+        }
+
         public void Clear() { Held(); _entries.Clear(); _order.Clear(); _diagnostics = 0; }
 
         public void Add(BatchCacheKey key, BatchAnalysis analysis)
         {
             Held();
-            // A replaced entry keeps its place in the order.
-            var known = _entries.Remove(key, out var replaced);
-            if (known) _diagnostics -= replaced!.Diagnostics.Length;
-            while (_order.Count > 0 && (_entries.Count >= Capacity || _diagnostics + analysis.Diagnostics.Length > 8192))
+            if (_entries.Remove(key, out var replaced)) { _order.Remove(replaced); _diagnostics -= replaced.Value.Analysis.Diagnostics.Length; }
+            while (_order.First is { } oldest && (_entries.Count >= Capacity || _diagnostics + analysis.Diagnostics.Length > 8192))
             {
-                var oldest = _order.Dequeue();
-                if (_entries.Remove(oldest, out var evicted)) _diagnostics -= evicted.Diagnostics.Length;
-                else if (oldest == key) known = false;
+                _order.RemoveFirst();
+                _entries.Remove(oldest.Value.Key);
+                _diagnostics -= oldest.Value.Analysis.Diagnostics.Length;
             }
-            _entries[key] = analysis; _diagnostics += analysis.Diagnostics.Length;
-            if (!known) _order.Enqueue(key);
+            _entries[key] = _order.AddLast((key, analysis));
+            _diagnostics += analysis.Diagnostics.Length;
         }
     }
 
