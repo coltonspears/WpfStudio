@@ -89,7 +89,8 @@ public sealed partial class PackageFeedsViewModel : ObservableObject
     public string? NameProblem => NewName.Length == 0 ? null : PackageFeedList.NameProblem(NewName, Sources.Select(row => row.Name));
     public string? AddressProblem => NewAddress.Length == 0 ? null : AddressCheck.Problem;
     public string? AddressWarning => NewAddress.Length == 0 ? null : AddressCheck.Warning;
-    public string? CredentialProblem => PackageFeedList.CredentialProblem(NewAddress, NewUserName, HasPassword);
+    /// <summary>A folder source ignores the credential boxes (they are disabled for it), so they are only checked for an http(s) address.</summary>
+    public string? CredentialProblem => AcceptsCredentials ? PackageFeedList.CredentialProblem(NewAddress, NewUserName, HasPassword) : null;
     /// <summary>Only an http(s) source takes a user name and password.</summary>
     public bool AcceptsCredentials => PackageFeedSearch.IsHttp(NewAddress.Trim());
     public bool CanBrowse => _files is not null;
@@ -215,9 +216,17 @@ public sealed partial class PackageFeedsViewModel : ObservableObject
         var changed = false;
         await _run(busy, async token =>
         {
-            if (!await _saveBeforeChange()) { Status = "Nothing was changed because modified documents could not be saved."; return; }
-            token.ThrowIfCancellationRequested();
-            var result = await _service.ChangeFeedSourceAsync(directory, change, password, _output(), token);
+            Status = busy; Problem = "";
+            PackageProcessResult result;
+            try
+            {
+                if (!await _saveBeforeChange()) { Status = "Nothing was changed because modified documents could not be saved."; return; }
+                token.ThrowIfCancellationRequested();
+                result = await _service.ChangeFeedSourceAsync(directory, change, password, _output(), token);
+            }
+            catch (OperationCanceledException) { Status = "The change was cancelled."; throw; }
+            // The pane's status says it too; the messages here never hold the password (it is not part of any command's error).
+            catch (Exception ex) { Status = ""; Problem = ex.Message; throw; }
             changed = true;
             if (result.ExitCode == 0) { Status = done; Problem = ""; succeeded?.Invoke(); }
             else { Status = ""; Problem = Describe(result); }

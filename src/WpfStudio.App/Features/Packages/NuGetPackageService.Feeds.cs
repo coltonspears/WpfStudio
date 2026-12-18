@@ -40,7 +40,8 @@ public sealed partial class NuGetPackageService
     {
         ValidatePackageId(packageId);
         var probe = await ProbeAsync(source, cancellationToken).ConfigureAwait(false);
-        if (PackageFeedSearch.Choose(source.Address, probe) == PackageFeedRoute.Direct)
+        // Versions come from the package base address, which a V3 feed without a search service can still have.
+        if (PackageFeedSearch.Choose(source.Address, probe) == PackageFeedRoute.Direct || PackageFeedSearch.IsHttp(source.Address) && probe == PackageFeedProbe.NoSearchService)
         {
             try { return await GetVersionsAsync(source, packageId, prerelease, cancellationToken).ConfigureAwait(false); }
             catch (Exception ex) when (IsSourceFailure(ex, cancellationToken)) { }
