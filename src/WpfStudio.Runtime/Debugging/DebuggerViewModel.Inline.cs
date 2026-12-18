@@ -10,6 +10,14 @@ public sealed record DebugInlineFrameValues(int Stop, IReadOnlyList<DapVariable>
 public sealed partial class DebuggerViewModel
 {
     /// <summary>
+    /// Raised on the UI thread after the selected frame's values were read again in place while stopped, as after a value is
+    /// changed in the Locals list, a data tip, a watch or the Immediate window. Values shown elsewhere should be read again.
+    /// </summary>
+    public event EventHandler? ValuesRefreshed;
+
+    private void RaiseValuesRefreshed() => ValuesRefreshed?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>
     /// The variables of <paramref name="frame"/> (at most <paramref name="maxLocals"/>) and, when one of them is <c>this</c> and
     /// has members, its first <paramref name="maxMembers"/> members, read the way the Locals list reads them. Null when the program
     /// is not stopped or runs on before the answers come: those values would no longer be the program's.

@@ -46,6 +46,7 @@ public sealed partial class ShellViewModel
             _debugInline = new DebugInlineToggles(Path.Combine(_paths.DataDirectory, DebugInlineSettings.FileName), _lifetime.Token);
             _debugInline.PropertyChanged += (_, _) => RefreshDebugInline();
             Debugger.PropertyChanged += DebuggerChangedForInline;
+            Debugger.ValuesRefreshed += (_, _) => DebugInlineValuesRefreshed();
             Documents.CollectionChanged += DocumentsChangedForInline;
             _debugInline.LoadAsync().Forget(ReportBackgroundFault);
             RefreshDebugInline();
@@ -125,6 +126,17 @@ public sealed partial class ShellViewModel
         if (_debugInlineDocument is not { } document || _debugInlineFrame is not { } frame) return;
         document.DebugInlineNotes = null;
         ShowDebugInlineAsync(document, frame, DebugInlineEditDelay, RestartDebugInlineWork()).Forget(ReportBackgroundFault);
+    }
+
+    /// <summary>
+    /// The debugger read the selected frame's values again after the user changed one: the values read for the notes are
+    /// dropped and read again, so the editor agrees with the Locals list. The notes shown stay until the new ones are ready.
+    /// </summary>
+    internal void DebugInlineValuesRefreshed()
+    {
+        if (_disposed || _debugInlineDocument is not { } document || _debugInlineFrame is not { } frame) return;
+        _debugInlineRead = null;
+        ShowDebugInlineAsync(document, frame, TimeSpan.Zero, RestartDebugInlineWork()).Forget(ReportBackgroundFault);
     }
 
     private void ClearDebugInline()

@@ -147,6 +147,33 @@ public sealed class DebugInlineShellTests
     });
 
     [Fact]
+    public Task AValueChangedWhileStoppedIsReadAgainAndMarked() => ShellTestContext.OnUiThreadAsync(async test =>
+    {
+        var shell = test.Shell;
+        var (document, path) = await OpenAsync(test, "Inline/Sample.cs", Sample);
+        string total = "6";
+        int reads = 0;
+        shell.DebugInlineReader = (_, _) => { reads++; return Task.FromResult<DebugInlineFrameValues?>(new(1, [Var("count", "3"), Var("total", total)], [])); };
+        _ = shell.InlineDebugValues;
+        shell.Debugger.IsStopped = true;
+        shell.Debugger.SelectedFrame = new DebugFrame(1, "Sample.Run", path, 7);
+        var before = await NotesAsync(document);
+        Assert.Equal("total = 6", before.At(7)!.Text);
+        Assert.False(before.At(7)!.Values.Single().Changed);
+
+        // The user sets total to 99 in the Locals list; the debugger reads the frame again and says so, as its ValuesRefreshed
+        // event does after RefreshValuesAsync (raised by the Runtime, which this test cannot do, so the handler is called).
+        total = "99";
+        shell.DebugInlineValuesRefreshed();
+        var after = await NotesAsync(document, before);
+        Assert.Equal("total = 99", after.At(7)!.Text);
+        Assert.True(after.At(7)!.Values.Single().Changed);
+        Assert.Equal("total = 99, count = 3", after.At(5)!.Text);
+        Assert.DoesNotContain(after.Lines.Values, note => note.Text.Contains("total = 6", StringComparison.Ordinal));
+        Assert.Equal(2, reads);
+    });
+
+    [Fact]
     public Task EditingTheStoppedFileMovesTheValuesWithoutReadingAgain() => ShellTestContext.OnUiThreadAsync(async test =>
     {
         var shell = test.Shell;
