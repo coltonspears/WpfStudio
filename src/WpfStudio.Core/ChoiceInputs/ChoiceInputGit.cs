@@ -12,7 +12,7 @@ public static class ChoiceInputGit
     /// <summary>
     /// The folders the repository's branches are named under (<c>feature/</c> for <c>feature/login</c>, <c>users/ana/</c> for
     /// <c>users/ana/spike</c>), the most used first, then the common ones it does not use yet. A new branch name can start with
-    /// one and still be typed freely; the dropdown completes the folder as it is typed.
+    /// one picked from the dropdown and the rest typed, or be typed freely.
     /// </summary>
     public static IReadOnlyList<string> BranchFolders(IEnumerable<string> branches, int limit = 12)
     {
