@@ -43,7 +43,8 @@ public sealed class BenchmarkHistoryChart : FrameworkElement
 
         double low = points.Min(point => point.MeanNs - point.ErrorNs), high = points.Max(point => point.MeanNs + point.ErrorNs);
         if (!double.IsFinite(low) || !double.IsFinite(high)) return;
-        if (high - low < high * 0.02) { low -= high * 0.01 + 0.5; high += high * 0.01 + 0.5; }
+        // A flat history, even one of zeros (an empty method can measure 0 ns), still gets a scale to draw on.
+        if (high - low <= Math.Abs(high) * 0.02) { low -= Math.Abs(high) * 0.01 + 0.5; high += Math.Abs(high) * 0.01 + 0.5; }
         low = Math.Max(0, low);
         double X(int index) => points.Count == 1 ? (left + right) / 2 : left + (right - left) * index / (points.Count - 1);
         double Y(double value) => bottom - (bottom - top) * (value - low) / (high - low);

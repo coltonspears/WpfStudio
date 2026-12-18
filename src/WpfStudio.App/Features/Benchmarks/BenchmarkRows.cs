@@ -97,10 +97,11 @@ public sealed class BenchmarkResultLine(BenchmarkResult result, BenchmarkChange?
         {
             if (!Measured) return "The run it is compared with measured this benchmark, and this run, which chose it, did not.";
             var lines = new List<string> { $"{Result.FilterName}{(Result.Parameters.Length == 0 ? "" : " (" + Parameters + ")")}", $"{Result.Job}{(Result.Runtime is { } runtime ? ", " + runtime : "")}" };
-            if (Result.HasTime) lines.Add($"Mean {BenchmarkFormat.Time(Result.MeanNs)} ± {BenchmarkFormat.Time(Result.ErrorNs)}, median {BenchmarkFormat.Time(Result.MedianNs)}, standard deviation {BenchmarkFormat.Time(Result.StdDevNs)}");
+            // A Dry run measures once, so BenchmarkDotNet gives no error for it.
+            if (Result.HasTime) lines.Add($"Mean {BenchmarkFormat.Time(Result.MeanNs)}{(Result.ErrorNs is null ? "" : " ± " + BenchmarkFormat.Time(Result.ErrorNs))}, median {BenchmarkFormat.Time(Result.MedianNs)}, standard deviation {BenchmarkFormat.Time(Result.StdDevNs)}");
             else lines.Add("No time: the benchmark failed in this run.");
             if (Result.Gen0 is not null) lines.Add($"Gen0 {BenchmarkFormat.Collections(Result.Gen0)}, Gen1 {BenchmarkFormat.Collections(Result.Gen1)}, Gen2 {BenchmarkFormat.Collections(Result.Gen2)} per 1,000 operations");
-            if (Change?.Before is { } before && before.HasTime) lines.Add($"Before: {BenchmarkFormat.Time(before.MeanNs)} ± {BenchmarkFormat.Time(before.ErrorNs)}, {BenchmarkFormat.Size(before.AllocatedBytes)} allocated");
+            if (Change?.Before is { } before && before.HasTime) lines.Add($"Before: {BenchmarkFormat.Time(before.MeanNs)}{(before.ErrorNs is null ? "" : " ± " + BenchmarkFormat.Time(before.ErrorNs))}, {BenchmarkFormat.Size(before.AllocatedBytes)} allocated");
             lines.Add("Double-click to open the benchmark.");
             return string.Join(Environment.NewLine, lines);
         }
