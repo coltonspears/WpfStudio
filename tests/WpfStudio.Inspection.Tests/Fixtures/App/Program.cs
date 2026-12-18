@@ -56,6 +56,7 @@ internal static class Program
         var sourceValidation = new SourceValidationFixture(directory, primary);
         var appearance = new AppearanceFixture(directory, primary, childPickButton!);
         var bindingSources = new BindingSourceProbeFixture(directory, primary);
+        var treeWalk = new TreeWalkFixture(primary);
 
         File.WriteAllText(Path.Combine(directory, "ready.json"), JsonSerializer.Serialize(new
         {
@@ -88,6 +89,7 @@ internal static class Program
             sourceValidation.Apply(request.Action);
             appearance.Apply(request.Action);
             bindingSources.Apply(request.Action);
+            treeWalk.Apply(request.Action);
             if (request.Action == "change") ((RuntimeViewModel)primary.DataContext).DisplayName = "Updated while running";
             if (request.Action == "close-popup") popup.IsOpen = false;
             if (request.Action == "break") BreakpointTarget();
