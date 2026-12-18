@@ -120,6 +120,8 @@ public sealed class ApiContractRunner
         var method = ApiContractMatcher.MethodOf(request);
         var redactor = new AgentRedactor();
         redactor.Learn(request, collection, collection.Variables, environment?.Variables);
+        // The application's proxy password, as an agent's send takes it out: an error message can carry it.
+        if (_sender is not null) redactor.LearnCredential(_sender.ProxyFor(request, collection).Configuration.Password);
         ApiContractRequestResult Result(IReadOnlyList<ApiContractFinding> findings, int omitted = 0, string? notChecked = null, ApiContractResponse? response = null) => new()
         {
             RequestId = request.Id, Name = request.Name, Folder = folder, Method = method, Url = redactor.Clean(request.Url), Operation = operation?.Info,

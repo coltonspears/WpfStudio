@@ -390,6 +390,7 @@
           <MenuItem Header="Performance profiler…" c:Ui.Icon="Gauge" Command="{Binding ShowToolCommand}" CommandParameter="Performance" ToolTip="Record a .NET process and see where the time goes: flame graph, call tree, hot spots and thread timeline" />
           <MenuItem Header="Agents (MCP server)…" c:Ui.Icon="Plug" Command="{Binding OpenSettingsCommand}" CommandParameter="Agents" ToolTip="Let a coding agent use the profilers and the workspace of this IDE" />
           <MenuItem Header="API load run…" c:Ui.Icon="Gauge" Command="{Binding OpenApiLoadRunCommand}" ToolTip="Send a request or a collection from many users at once and see how the server holds up" />
+          <MenuItem xmlns:ac="clr-namespace:WpfStudio.App.Features.ApiContract" Header="Check API against OpenAPI…" c:Ui.Icon="Target" Command="{Binding OpenApiContractCommand}" ac:ApiContractOverlayHost.Model="{Binding ApiContract}" ToolTip="Check the responses of a collection's requests against its OpenAPI description, and list the operations no request calls" />
           <MenuItem Header="API client…" c:Ui.Icon="Request" Command="{Binding OpenApiClientCommand}" ToolTip="Send HTTP requests, import OpenAPI or Postman collections and generate C# models" />
           <MenuItem Header="C# _scratchpad" c:Ui.Icon="Braces" ToolTip="Single C# files run with dotnet run: real NuGet packages and the projects of this solution">
             <MenuItem Header="New scratchpad" c:Ui.Icon="NewFile" Command="{Binding Scratchpad.NewCommand}" />

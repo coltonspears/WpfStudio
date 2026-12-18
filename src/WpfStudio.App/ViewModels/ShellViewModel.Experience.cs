@@ -282,6 +282,7 @@ public sealed partial class ShellViewModel
         foreach (var entry in ScratchpadCommands()) yield return entry;
         yield return Command("Tools", "API client", OpenApiClientCommand, icon: "Request", detail: "Send HTTP requests, import OpenAPI or Postman collections, generate C# models");
         yield return Command("Tools", "API load run", OpenApiLoadRunCommand, icon: "Gauge", detail: "Send a request or a collection from many users at once: response times, errors and a pass or fail verdict");
+        yield return Command("Tools", "Check API against OpenAPI", OpenApiContractCommand, icon: "Target", detail: "Hold a collection's responses against its OpenAPI description: status, headers, content type and body, and the operations no request calls");
         yield return Command("Tools", "Generate C# models from JSON or OpenAPI", OpenModelGeneratorCommand, icon: "Braces", detail: "System.Text.Json or Newtonsoft.Json classes, with quicktype's options");
         yield return Command("Tools", "Regular expression workbench", OpenRegexWorkbenchCommand, icon: "Search", detail: "Matches and groups as you type, replace, split, the pattern explained, and the C# code");
         yield return Command("Tools", "Open the regular expression at the caret in the workbench", OpenRegexAtCaretCommand, icon: "Search", detail: "The C# string literal at the caret, with the RegexOptions written beside it");

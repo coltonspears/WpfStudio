@@ -202,6 +202,7 @@ public static class StudioServices
         services.AddSingleton<IMcpToolProvider>(sp => new PackageToolProvider(sp.GetRequiredService<WorkspaceToolsMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new GitToolProvider(sp.GetRequiredService<WorkspaceToolsMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new ApiClientToolProvider(sp.GetRequiredService<WorkspaceToolsMcpHost>()));
+        services.AddSingleton<IMcpToolProvider>(sp => new ApiContractToolProvider(new Features.ApiContract.ApiContractMcpHost(sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<ApiClientViewModel>(), sp.GetRequiredService<ApiStore>().LoadSpecificationAsync), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider, TracingToolProvider>();
         services.AddSingleton<IMcpToolProvider, MemoryToolProvider>();
         // Seeing WPF views: the preview, XAML problems and Live XAML. XAML problems come through the same host as Problems.
