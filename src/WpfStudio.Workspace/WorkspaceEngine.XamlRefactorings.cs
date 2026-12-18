@@ -23,6 +23,7 @@ public sealed partial class WorkspaceEngine
                 : new(Kinds.CreateProperty, $"Create property '{missing.Name}' on {owner}"));
         }
         offers.AddRange(XamlRefactorings.Offers(scope.Input, cancellationToken));
+        offers.AddRange(RepeatedValueOffers(scope.Input, cancellationToken));
         if (scope.Compilation is not null && DesignDataContextOffer(request.Document, scope.Compilation, cancellationToken) is { } designData) offers.Add(designData);
         if (scope.Project is null) return offers;
         lock (_gate) return IsCurrentXamlProject(scope.Project) ? offers : [];
@@ -53,7 +54,9 @@ public sealed partial class WorkspaceEngine
                     proposal.Warning is null ? [] : [proposal.Warning]), null, new SourceLocation(proposal.Path, proposal.NameOffset, missing.Name.Length, line, column, proposal.Description));
             }
         }
-        result = XamlRefactorings.Apply(scope.Input, request.Kind, request.Choices, cancellationToken);
+        result = request.Kind.StartsWith(XamlRepeatedValueKinds.UseResourcePrefix, StringComparison.Ordinal)
+            ? XamlRefactorings.ApplyUseResource(scope.Input, request.Kind, cancellationToken)
+            : XamlRefactorings.Apply(scope.Input, request.Kind, request.Choices, cancellationToken);
         if (scope.Project is null) return result;
         lock (_gate) return IsCurrentXamlProject(scope.Project) ? result : new(null, "Project types changed while the refactoring was prepared. Try again.");
     }
@@ -92,7 +95,7 @@ public sealed partial class WorkspaceEngine
                 if (context.Index.ResolveSource(origin, source.Value.Text, context.SourceAssembly, token).Document is not { } resolved) continue;
                 if (context.Captured(resolved) is not { Text: { } captured } document || !File.Exists(document.Path) || !seen.Add(Path.GetFullPath(document.Path))) continue;
                 files.Add(new(Path.GetFullPath(document.Path), captured, document.Version ?? 0,
-                    $"{document.ResourcePath.Replace('\\', '/')} (merged into {(here ? "this file" : "the application")})", false, here ? element.Start : null));
+                    $"{document.ResourcePath.Replace('\\', '/')} (merged into {(here ? "this file" : "the application")})", false, here ? element.Start : null, element.Start));
             }
         }
         if (context.Index.FindDocument(request.Path, context.SourceAssembly).Document is { } self) Merged(self, request.Text, true);

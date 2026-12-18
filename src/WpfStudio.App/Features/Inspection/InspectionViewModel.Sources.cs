@@ -37,6 +37,7 @@ public sealed partial class InspectionViewModel
             || current.Source != previous.Source || current.Type != previous.Type || current.Name != previous.Name)) SourceStatus = null;
         OnPropertyChanged(nameof(SourceDescription));
         ShowSourceCommand.NotifyCanExecuteChanged();
+        RefreshCaptureState();
         RefreshBindingSourceState();
     }
 

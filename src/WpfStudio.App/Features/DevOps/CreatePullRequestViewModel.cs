@@ -3,7 +3,10 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.Features.Git;
+using WpfStudio.Contracts;
+using WpfStudio.Core.ChoiceInputs;
 using WpfStudio.Core.DevOps;
+using WpfStudio.Core.Inputs;
 
 namespace WpfStudio.App.Features.DevOps;
 
@@ -15,17 +18,24 @@ namespace WpfStudio.App.Features.DevOps;
 public sealed partial class CreatePullRequestViewModel(IDevOpsHost host) : ObservableObject, IDisposable
 {
     private readonly LatestLoad _prefill = new();
+    private readonly ChoiceInputLatest _typedTarget = new() { Pause = TimeSpan.FromMilliseconds(400) };
 
     public ObservableCollection<string> TargetBranches { get; } = [];
+    /// <summary>The target dropdown: the remote's branches, and the text typed or chosen, which is <see cref="TargetBranch"/>.</summary>
+    public EditableChoices TargetChoices => field ??= new(() => TargetBranch ?? "", value => TargetBranch = value);
+    /// <summary>Why the target cannot take the request (the source itself, or a branch the remote does not have); shown while typed.</summary>
+    public string? TargetBranchProblem => ChoiceInputDevOps.TargetBranchProblem(TargetBranch, TargetBranches, SourceBranch);
+    /// <summary>The part of the work item list that is not a number, said while it is typed; null when every part is one.</summary>
+    public string? WorkItemsProblem => ChoiceInputDevOps.WorkItems(WorkItems).Problem;
 
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CreateCommand))] public partial bool IsOpen { get; private set; }
-    [ObservableProperty] public partial string SourceBranch { get; private set; } = "";
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CreateCommand))] public partial string? TargetBranch { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(TargetBranchProblem)), NotifyCanExecuteChangedFor(nameof(CreateCommand))] public partial string SourceBranch { get; private set; } = "";
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CreateCommand)), NotifyPropertyChangedFor(nameof(TargetBranchProblem))] public partial string? TargetBranch { get; set; }
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CreateCommand))] public partial string Title { get; set; } = "";
     [ObservableProperty] public partial string Description { get; set; } = "";
     [ObservableProperty] public partial bool IsDraft { get; set; }
     [ObservableProperty] public partial bool AutoComplete { get; set; }
-    [ObservableProperty] public partial string WorkItems { get; set; } = "";
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CreateCommand)), NotifyPropertyChangedFor(nameof(WorkItemsProblem))] public partial string WorkItems { get; set; } = "";
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CreateCommand))] public partial bool IsLoading { get; private set; }
     /// <summary>An active request from this branch already exists; creating another would fail.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasExisting)), NotifyCanExecuteChangedFor(nameof(CreateCommand))] public partial DevOpsPullRequest? Existing { get; private set; }
@@ -66,9 +76,15 @@ public sealed partial class CreatePullRequestViewModel(IDevOpsHost host) : Obser
             await Task.WhenAll(branchesTask, defaultTask, existingTask);
             token.ThrowIfCancellationRequested();
             var branches = (await branchesTask).Where(name => name != branch).ToList();
+            // The repository's default branch is real even when a long list was cut short before it.
+            if (await defaultTask is { } known && known != branch && !branches.Contains(known, StringComparer.Ordinal)) branches.Insert(0, known);
             GitViewModel.Replace(TargetBranches, branches);
+            TargetChoices.Replace(branches);
             var target = await defaultTask is { } preferred && preferred != branch ? preferred : branches.FirstOrDefault(name => name is "main" or "master" or "develop") ?? branches.FirstOrDefault();
             TargetBranch = target;
+            // The list the target is checked against changed, even when the target did not.
+            OnPropertyChanged(nameof(TargetBranchProblem));
+            CreateCommand.NotifyCanExecuteChanged();
             Existing = await existingTask;
             await PrefillFromCommitsAsync(token);
         }, host.ReportError, loading => IsLoading = loading);
@@ -76,9 +92,15 @@ public sealed partial class CreatePullRequestViewModel(IDevOpsHost host) : Obser
 
     partial void OnTargetBranchChanged(string? value)
     {
-        // The commits a request carries depend on its target.
-        if (IsOpen && !IsLoading) _prefill.Start(PrefillFromCommitsAsync, host.ReportError, loading => IsLoading = loading);
+        TargetChoices.NotifyTextChanged();
+        // The commits a request carries depend on its target: read them for a branch the remote has, not for each letter typed.
+        // When the remote's branches are not known, a typed name is read once typing pauses.
+        if (!IsOpen || IsLoading || string.IsNullOrWhiteSpace(value) || TargetBranchProblem is not null) { _typedTarget.Cancel(); return; }
+        if (TargetBranches.Contains(value, StringComparer.Ordinal)) { _typedTarget.Cancel(); StartPrefill(); }
+        else _typedTarget.RunAsync(_ => Task.FromResult(value), typed => { if (IsOpen && !IsLoading && TargetBranch == typed) StartPrefill(); }).Forget(host.ReportError);
     }
+
+    private void StartPrefill() => _prefill.Start(PrefillFromCommitsAsync, host.ReportError, loading => IsLoading = loading);
 
     /// <summary>Fills the title and description from the commits the target lacks, unless the person already wrote their own.</summary>
     private async Task PrefillFromCommitsAsync(CancellationToken token)
@@ -115,6 +137,7 @@ public sealed partial class CreatePullRequestViewModel(IDevOpsHost host) : Obser
     internal void Close()
     {
         _prefill.Cancel();
+        _typedTarget.Cancel();
         IsOpen = false;
         Existing = null;
     }
@@ -124,19 +147,12 @@ public sealed partial class CreatePullRequestViewModel(IDevOpsHost host) : Obser
     /// <summary>The work item numbers typed in the form; anything that is not a number is reported, not dropped silently.</summary>
     internal IReadOnlyList<int> ParseWorkItems()
     {
-        var numbers = new List<int>();
-        foreach (var part in WorkItems.Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries))
-        {
-            var text = part.Trim().TrimStart('#');
-            if (text.StartsWith("AB#", StringComparison.OrdinalIgnoreCase)) text = text[3..];
-            if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number <= 0)
-                throw new InvalidOperationException($"“{part}” is not a work item number. List numbers separated by commas, such as 12, 34.");
-            if (!numbers.Contains(number)) numbers.Add(number);
-        }
-        return numbers;
+        var (numbers, problem) = ChoiceInputDevOps.WorkItems(WorkItems);
+        return problem is null ? numbers : throw new InvalidOperationException(problem);
     }
 
-    private bool CanCreate() => IsOpen && host.CanAct && !IsLoading && Existing is null && !string.IsNullOrWhiteSpace(Title) && !string.IsNullOrWhiteSpace(TargetBranch);
+    private bool CanCreate() => IsOpen && host.CanAct && !IsLoading && Existing is null && !string.IsNullOrWhiteSpace(Title) && !string.IsNullOrWhiteSpace(TargetBranch)
+        && TargetBranchProblem is null && WorkItemsProblem is null;
 
     [RelayCommand(CanExecute = nameof(CanCreate))]
     private async Task CreateAsync()
@@ -188,5 +204,5 @@ public sealed partial class CreatePullRequestViewModel(IDevOpsHost host) : Obser
         PublishCommand.NotifyCanExecuteChanged();
     }
 
-    public void Dispose() => _prefill.Cancel();
+    public void Dispose() { _prefill.Cancel(); _typedTarget.Cancel(); }
 }

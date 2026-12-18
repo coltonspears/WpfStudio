@@ -6,7 +6,7 @@ using WpfStudio.Core.Projects;
 namespace WpfStudio.Shell.Tests;
 
 /// <summary>The project properties overlay against a fake host and a project on disk, without a shell.</summary>
-public sealed class ProjectPropertiesViewModelTests : IDisposable
+public sealed partial class ProjectPropertiesViewModelTests : IDisposable
 {
     private const string ProjectText = "<Project Sdk=\"Microsoft.NET.Sdk\">\r\n  <PropertyGroup>\r\n    <OutputType>WinExe</OutputType>\r\n    <TargetFramework>net8.0-windows</TargetFramework>\r\n    <Nullable>enable</Nullable>\r\n    <UseWPF>true</UseWPF>\r\n  </PropertyGroup>\r\n  <PropertyGroup Condition=\"'$(Configuration)' == 'Release'\">\r\n    <DebugType>none</DebugType>\r\n  </PropertyGroup>\r\n</Project>\r\n";
 

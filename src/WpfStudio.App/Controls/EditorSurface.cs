@@ -65,13 +65,16 @@ public sealed partial class EditorSurface : TextEditor
         EditorReplace.Attach(_search, TextArea, () => !IsReadOnly, status => { if (status.Length > 0 && ViewModel is { } vm) vm.LanguageStatus = status; });
         _margin = new DebugMargin(this); TextArea.LeftMargins.Insert(0, _margin);
         CoverageMargin.Install(this);
+        LightBulbMargin.Install(this);
         _bookmarkMargin = new BookmarkMargin(this); TextArea.LeftMargins.Insert(0, _bookmarkMargin);
         _diagnostics = new DiagnosticRenderer(this); TextArea.TextView.BackgroundRenderers.Add(_diagnostics);
         TextArea.TextView.LineTransformers.Add(_semantic);
         _hints = new InlayHintGenerator(this); TextArea.TextView.ElementGenerators.Add(_hints);
+        WpfStudio.App.Features.XamlColours.XamlColourAdorner.Install(this);
         _annotations = new EditorAnnotations(this);
         InitializePreferenceChrome();
         _folding = new EditorFolding(this);
+        GitBlameLineView.Install(this);
         _hover = new EditorHover(this);
         _typing = new EditorTyping(this);
         _signature = new EditorSignatureHelp(this);
@@ -104,6 +107,7 @@ public sealed partial class EditorSurface : TextEditor
         MouseHoverStopped += _hover.OnMouseHoverStopped;
         PreviewMouseWheel += (_, _) => _hover.Cancel();
         ContextMenuOpening += (_, _) => { if (ViewModel is { } vm) vm.RefreshQuickFixesAsync(CaretOffset).Forget(vm.ReportFault); };
+        InitializeStickyScroll();
     }
     public EditorViewModel? ViewModel { get => (EditorViewModel?)GetValue(ViewModelProperty); set => SetValue(ViewModelProperty, value); }
     /// <summary>The model this control is attached to. It differs from <see cref="ViewModel"/> while a change of tab is under way.</summary>
@@ -149,7 +153,7 @@ public sealed partial class EditorSurface : TextEditor
         _hints.Enabled = ViewModel.ShowInlayHints;
         ApplyDecorations();
         _folding.Install();
-        _annotations.UpdateChangeMargin(); _annotations.ApplyCodeLens();
+        _annotations.UpdateChangeMargin(); _annotations.ReserveCodeLens();
         _guides.Refresh();
         _syncing = false; Navigate();
         _bookmarkMargin.Refresh();
@@ -195,7 +199,7 @@ public sealed partial class EditorSurface : TextEditor
         if (args.PropertyName == nameof(EditorViewModel.ExecutionLine)) { _margin.InvalidateVisual(); TextArea.TextView.InvalidateLayer(KnownLayer.Background); }
         if (args.PropertyName == nameof(EditorViewModel.BookmarkLines)) { _bookmarkMargin.Refresh(); RaiseMarkersChanged(); }
         if (args.PropertyName == nameof(EditorViewModel.ShowInlayHints) && ViewModel is { } model) { _hints.Enabled = model.ShowInlayHints; TextArea.TextView.Redraw(); }
-        if (args.PropertyName is nameof(EditorViewModel.ShowInlineBlame) or nameof(EditorViewModel.ShowCodeLens)) _annotations.ApplyCodeLens();
+        if (args.PropertyName is nameof(EditorViewModel.ShowInlineBlame) or nameof(EditorViewModel.ShowCodeLens)) _annotations.ReserveCodeLens();
         if (args.PropertyName == nameof(EditorViewModel.XamlContextRevision))
         {
             _completion.CancelRequest(); _completion.CloseWindow(); _hover.Cancel();

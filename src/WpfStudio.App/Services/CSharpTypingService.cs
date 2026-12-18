@@ -194,8 +194,9 @@ internal static class CSharpTypingService
     }
 
     /// <summary><c>case 1:</c> or <c>default:</c> with nothing after it: the next line is the section's first statement.</summary>
-    private static bool IsCaseLabel(string line) =>
-        line.EndsWith(':') && !line.EndsWith("::", StringComparison.Ordinal) && (line.StartsWith("case ", StringComparison.Ordinal) || line == "default:");
+    // A span, because the scan asks this at every colon between statements, such as a conditional's, from the start of the file.
+    private static bool IsCaseLabel(ReadOnlySpan<char> line) =>
+        line.EndsWith(':') && !line.EndsWith("::", StringComparison.Ordinal) && (line.StartsWith("case ", StringComparison.Ordinal) || line.SequenceEqual("default:"));
 
     private enum Context { Code, String, Character, Comment }
 
@@ -265,7 +266,7 @@ internal static class CSharpTypingService
                     completed = statement;
                     statement = -1;
                     break;
-                case ':' when brackets == 0 && statement >= 0 && next != ':' && IsCaseLabel(text[statement..(i + 1)]):
+                case ':' when brackets == 0 && statement >= 0 && next != ':' && IsCaseLabel(text.AsSpan(statement, i + 1 - statement)):
                     statement = -1;
                     break;
                 default:

@@ -47,6 +47,24 @@ public sealed class InspectionSourceVerifier(IInspectionSourceHost host, Documen
         _buildSources = buildSources; _workspace = workspace;
     }
 
+    /// <summary>The XAML files the running application was built from, as captured at launch; empty when source verification was off.</summary>
+    public IReadOnlyList<XamlBuildSource> BuildSources => _buildSources;
+
+    /// <summary>
+    /// The captured build file a running element's source hint was compiled from, or null: the module's compiled resource must map to one
+    /// document whose checksum equals the build input captured at launch. XAML Hot Reload maps edits through this, so a change only reaches
+    /// elements built from exactly that file.
+    /// </summary>
+    public async Task<XamlBuildSource?> ResolveBuildSourceAsync(InspectionSourceHint hint, InspectionModuleCatalog modules, CancellationToken token)
+    {
+        var sources = _buildSources;
+        var resolved = await InspectionSourceResolver.ResolveAsync(hint, modules, token);
+        if (resolved.Document is not { } document || !ReferenceEquals(sources, _buildSources)) return null;
+        var source = sources.SingleOrDefault(s => s.Path.Equals(document.Path, StringComparison.OrdinalIgnoreCase));
+        var expected = source is null ? null : document.ChecksumAlgorithm == Sha256Algorithm ? source.Sha256 : document.ChecksumAlgorithm == Sha1Algorithm ? source.Sha1 : null;
+        return expected is not null && expected.Equals(document.ChecksumHex, StringComparison.OrdinalIgnoreCase) ? source : null;
+    }
+
     public Task<(VerifiedInspectionSource? Source, string Status)> VerifyAsync(InspectionNode node, InspectionModuleCatalog modules, Func<bool> isCurrent, CancellationToken token)
         => node.Source is { } hint
             ? VerifyAsync(hint, modules, isCurrent, (path, text) => XamlRuntimeSourceLocator.Locate(path, text, hint.Line, hint.Column, node.Type, node.Name), token)

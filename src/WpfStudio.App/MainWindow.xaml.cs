@@ -22,6 +22,8 @@ public partial class MainWindow : Window
             if (args.NewValue is not ShellViewModel shell) return;
             shell.Theme.Track(this);
             shell.ShutdownRequested += CloseWithoutAsking;
+            // The user's shortcuts and Visual Studio's two-key ones, put on the key bindings below once the window has loaded.
+            Features.Keymap.WindowKeymap.Attach(this, shell.Keymap);
         };
     }
 

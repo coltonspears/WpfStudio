@@ -110,6 +110,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             Application.Current.MainWindow = window;
             if (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_CODELENS_ONLY") == "1")
             {
+                await VerifyLensRowsKeepTheirPlaceAsync(root, window, shell);
                 await VerifyCodeLensThreadingAsync(root, shell, provider.GetRequiredService<WorkspaceClient>());
                 Assert.Empty(messages.OffThread);
                 Assert.Contains(nameof(WorkspaceChangedMessage), messages.Seen);
@@ -275,6 +276,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             Assert.DoesNotContain(manager.Layout.Descendents().OfType<LayoutDocument>(), d => d.ContentId == "removed-file.cs");
             Assert.Equal(2, manager.Layout.Descendents().OfType<LayoutDocument>().Count());
             Assert.Same(terminalContent, manager.Layout.Descendents().OfType<LayoutAnchorable>().Single(t => t.ContentId == "Terminal").Content);
+            await VerifyWindowLayoutsAsync(data, manager, shell);
             shell.ResetLayoutCommand.Execute(null); await Idle();
             Assert.Equal(2, manager.Layout.Descendents().OfType<LayoutDocument>().Count());
             foreach (var id in new[] { "Output", "Problems", "Search", "Debugger", "Database", "Terminal" })
@@ -344,6 +346,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             await VerifyEditorPopupsAsync(root);
             await VerifyLargeDiffsAsync();
             await VerifyDiffModeAsync();
+            await VerifyChangeSignatureOverlayAsync(root, window, shell);
             var performanceFixture = Path.Combine(root, "artifacts/performance/fixture/Performance.slnx");
             if (File.Exists(performanceFixture))
             {
@@ -534,6 +537,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             Screenshot((FrameworkElement)window.Content, Path.Combine(root, $"artifacts/screenshots/settings-{page.ToLowerInvariant()}.png"));
         }
         Assert.NotEmpty(shell.Shortcuts);
+        Assert.Contains(shell.KeyboardShortcuts.Rows, row => row.Name == "Comment selection" && row.Shortcuts.Any(chip => chip.Text == "Ctrl+K, Ctrl+C"));
         shell.ShowSettingsPageCommand.Execute(ShellViewModel.AppearancePage);
         shell.CloseSettingsCommand.Execute(null);
         await VerifyProjectPropertiesAsync(root, window, shell);
@@ -1299,6 +1303,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             await shell.LoadWorkspaceAsync(projectPath);
             shell.LaunchProfile = "Inspection";
             shell.LiveInspection.AutoRefresh = false;
+            // This scenario edits and saves the inspected XAML on purpose and checks the binding it leaves alone; XAML Hot Reload would apply those edits.
+            shell.LiveInspection.XamlHotReload = false;
             await shell.RunWithInspectionCommand.ExecuteAsync(null);
             using var readyDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             using var ready = await ReadWhenWrittenAsync(Path.Combine(folder, "ready.json"), readyDeadline.Token);

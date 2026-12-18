@@ -28,6 +28,8 @@ public interface IWorkspaceMutationHost
 public interface IStudioToolsHost : IWorkspaceMutationHost, ICodingAgentHost
 {
     void OpenFile(string path);
+    /// <summary>Opens a file at a one-based line and column, as going to a definition does.</summary>
+    void OpenFileAt(string path, int line, int column) => OpenFile(path);
     /// <summary>A commit, checkout or merge changed the repository.</summary>
     void GitRepositoryChanged();
     /// <summary>A Git operation rewrote working files.</summary>
@@ -58,7 +60,7 @@ public sealed class StudioFeatures : IDisposable
         Git.WorkspaceFilesChanged += () => _host?.GitWorkspaceFilesChanged();
         DevOps = new(Git, git, devOpsCredentials, devOpsProviders, desktop, dialogs, clipboard);
         DevOps.ShowRequested += () => _host?.ShowDevOps();
-        apiClient.Attach(path => _host?.OpenFile(path));
+        apiClient.Attach(path => _host?.OpenFile(path), (path, line, column) => _host?.OpenFileAt(path, line, column));
         messenger.Register<StudioFeatures, WorkspaceChangedMessage>(this, static (features, message) =>
         {
             features.Packages.SetWorkspace(message.Workspace);

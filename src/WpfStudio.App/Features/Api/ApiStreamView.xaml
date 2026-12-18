@@ -1,0 +1,94 @@
+<UserControl x:Class="WpfStudio.App.Features.Api.ApiStreamView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:api="clr-namespace:WpfStudio.App.Features.Api">
+  <!-- A request's live stream: server-sent events as they arrive, or a WebSocket's messages and a composer. DataContext is ApiStreamViewModel. -->
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="ApiStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </UserControl.Resources>
+
+  <DockPanel Background="{DynamicResource EditorBrush}">
+    <!-- State, count, filter, and Stop or Disconnect. -->
+    <Border DockPanel.Dock="Top" Padding="10,6" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <TextBox Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=200}" Width="180" c:Ui.Placeholder="Filter" ToolTip="Show only entries whose type, id or data contains this text" AutomationProperties.Name="Filter entries" />
+          <Button Style="{StaticResource ToolbarButton}" Content="Stop" c:Ui.Icon="Stop" Command="{Binding StopCommand}" Margin="6,0,0,0" ToolTip="Stop reading the event stream, or close the WebSocket connection"
+                  Visibility="{Binding IsLive, Converter={StaticResource BooleanToVisibility}}" />
+          <Button Style="{StaticResource IconButton}" c:Ui.Icon="Trash" Command="{Binding ClearCommand}" ToolTip="Clear the list" Margin="4,0,0,0" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <c:Glyph Kind="Plug" Width="14" Height="14" Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="{Binding IsLive, Converter={StaticResource BooleanToVisibility}}" />
+          <TextBlock Text="{Binding StateText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="460" ToolTip="{Binding StateText}" />
+          <TextBlock Text="{Binding CountText}" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{DynamicResource MutedBrush}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- WebSocket composer. -->
+    <Border DockPanel.Dock="Bottom" Padding="10,8" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+            Visibility="{Binding IsWebSocket, Converter={StaticResource BooleanToVisibility}}">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button Style="{StaticResource ToolbarButton}" Content="Disconnect" c:Ui.Icon="Close" Command="{Binding DisconnectCommand}" ToolTip="Close the connection"
+                    Visibility="{Binding IsLive, Converter={StaticResource BooleanToVisibility}}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal">
+            <ComboBox ItemsSource="{Binding SavedMessages}" SelectedItem="{Binding SelectedSaved}" DisplayMemberPath="Name" MinWidth="200" ToolTip="Put a saved message in the composer"
+                      IsEnabled="{Binding HasSavedMessages}" AutomationProperties.Name="Saved messages" />
+            <Button Style="{StaticResource IconButton}" c:Ui.Icon="Save" Command="{Binding SaveMessageCommand}" Margin="4,0,0,0" ToolTip="Save the message with the request" />
+            <Button Style="{StaticResource IconButton}" c:Ui.Icon="Trash" Command="{Binding DeleteSavedMessageCommand}" ToolTip="Delete the chosen saved message"
+                    Visibility="{Binding HasSavedMessages, Converter={StaticResource BooleanToVisibility}}" />
+            <Border Width="1" Margin="8,4" Background="{DynamicResource BorderBrush}" />
+            <ToggleButton Style="{StaticResource ToolbarToggle}" Content="JSON" IsChecked="{Binding MessageIsJson}" ToolTip="The message is JSON: it is checked before it is sent" />
+            <Button Style="{StaticResource ToolbarButton}" Content="Format" c:Ui.Icon="Braces" Command="{Binding FormatMessageCommand}" ToolTip="Indent the JSON message"
+                    Visibility="{Binding MessageIsJson, Converter={StaticResource BooleanToVisibility}}" />
+          </StackPanel>
+        </DockPanel>
+        <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="Send" c:Ui.Icon="ArrowUp" MinWidth="88" Margin="8,0,0,0" VerticalAlignment="Bottom"
+                Command="{Binding SendMessageCommand}" IsEnabled="{Binding CanSend}" ToolTip="Send the message (Ctrl+Enter). {{variables}} are filled in." />
+        <TextBox Text="{Binding Message, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" MinHeight="54" MaxHeight="160"
+                 VerticalScrollBarVisibility="Auto" FontFamily="{StaticResource CodeFont}" c:Ui.Placeholder="Message to send" AutomationProperties.Name="Message to send">
+          <TextBox.InputBindings><KeyBinding Key="Return" Modifiers="Control" Command="{Binding SendMessageCommand}" /></TextBox.InputBindings>
+        </TextBox>
+      </DockPanel>
+    </Border>
+
+    <!-- The entries, oldest first; the newest are kept. -->
+    <Grid>
+      <ListBox ItemsSource="{Binding Entries}" BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+               VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Stream entries">
+        <ListBox.ItemTemplate>
+          <DataTemplate DataType="{x:Type api:StreamEntryViewModel}">
+            <DockPanel Margin="2,2">
+              <DockPanel DockPanel.Dock="Top">
+                <ToggleButton DockPanel.Dock="Left" Style="{StaticResource ToolbarToggle}" IsChecked="{Binding IsExpanded}" c:Ui.Icon="ChevronRight" Height="22" Margin="0,0,6,0" VerticalAlignment="Top"
+                              ToolTip="Show the whole entry, JSON indented" AutomationProperties.Name="Expand" />
+                <TextBlock DockPanel.Dock="Left" Text="{Binding Time}" FontFamily="{StaticResource CodeFont}" Foreground="{DynamicResource MutedBrush}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                <TextBlock DockPanel.Dock="Left" Text="{Binding Kind}" FontWeight="SemiBold" Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                <TextBlock DockPanel.Dock="Left" Text="{Binding Id, StringFormat='#{0}'}" Foreground="{DynamicResource MutedBrush}" Margin="0,0,8,0" VerticalAlignment="Center"
+                           Visibility="{Binding Id, Converter={StaticResource Presence}}" />
+                <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" Foreground="{DynamicResource MutedBrush}" Margin="8,0,4,0" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Preview}" FontFamily="{StaticResource CodeFont}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                           Visibility="{Binding IsExpanded, Converter={StaticResource Hidden}}" />
+              </DockPanel>
+              <TextBox Text="{Binding Pretty, Mode=OneWay}" Style="{StaticResource SelectableText}" FontFamily="{StaticResource CodeFont}" Margin="26,4,4,6"
+                       Visibility="{Binding IsExpanded, Converter={StaticResource BooleanToVisibility}}" />
+            </DockPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24" Visibility="{Binding Entries.Count, Converter={StaticResource EqualsVisibility}, ConverterParameter=0}">
+        <c:Glyph Kind="Plug" Width="28" Height="28" Foreground="{DynamicResource SubtleBrush}" HorizontalAlignment="Center" />
+        <TextBlock Text="Nothing yet. Events and messages show here as they arrive." Foreground="{DynamicResource MutedBrush}" Margin="0,10,0,0" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
+        <TextBlock Text="The newest 2,000 are kept; older ones are let go and counted." Style="{StaticResource Caption}" Margin="0,4,0,0" HorizontalAlignment="Center" />
+      </StackPanel>
+    </Grid>
+  </DockPanel>
+</UserControl>

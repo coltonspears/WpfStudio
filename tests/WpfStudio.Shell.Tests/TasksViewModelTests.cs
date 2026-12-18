@@ -94,6 +94,44 @@ public sealed class TasksViewModelTests
     });
 
     [Fact]
+    public Task AnAgentsRunKeepsTheEndOfItsOutputAndRefusesWhatCannotRun() => WithTasksAsync(async (tasks, host, _) =>
+    {
+        var run = await tasks.RunForAgentAsync("compile", wait: true, tail: 10, CancellationToken.None);
+        Assert.Equal((WpfStudio.Mcp.Tools.StudioTaskState.Failed, 1), (run.Task.State, run.Task.ExitCode));
+        // The output can arrive just after the program ended, as the problem matcher's rows do.
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!(await tasks.RunStateForAgentAsync("compile", 10)).Output.Any(line => line.Contains("error CS1002", StringComparison.Ordinal)))
+        {
+            Assert.True(DateTime.UtcNow < deadline, "The task's output did not reach its tail.");
+            await Task.Delay(20);
+        }
+        await Until(() => host.Status == "Task 'compile' failed with exit code 1");
+
+        Assert.Contains("in a loop", (await Assert.ThrowsAsync<InvalidOperationException>(() => tasks.RunForAgentAsync("loop-a", wait: true, tail: 10, CancellationToken.None))).Message);
+        Assert.Contains("No task is labeled", (await Assert.ThrowsAsync<InvalidOperationException>(() => tasks.RunForAgentAsync("nothing", wait: true, tail: 10, CancellationToken.None))).Message);
+        Assert.False(tasks.StopForAgent("ok"));
+        var catalog = await tasks.CatalogForAgentAsync();
+        Assert.Contains(catalog.Tasks, task => task.Label == "hidden" && task.Hidden);
+        Assert.Equal(("build", "shared", true), catalog.Tasks.Where(task => task.Label == "ok").Select(task => (task.Group, task.Source, task.IsDefault)).Single());
+    });
+
+    [Fact]
+    public Task AnAgentReadsTheLastLineOfARunThatEndedWithoutALineBreak() => WithTasksAsync(async (tasks, host, _) =>
+    {
+        // The personal file has its own options: without them its tasks run in PowerShell, the default shell, which cannot read this cmd.exe line.
+        // "set /p" leaves the error level at 1 when it reads nothing, so the command ends with its own exit code.
+        host.Buffers[host.PersonalFile] = """{ "options": { "shell": { "executable": "cmd.exe" } }, "tasks": [ { "label": "unfinished", "command": "<nul set /p =Done without a line break& exit /b 0" } ] }""";
+        var run = await tasks.RunForAgentAsync("unfinished", wait: true, tail: 10, CancellationToken.None);
+        Assert.Equal(WpfStudio.Mcp.Tools.StudioTaskState.Succeeded, run.Task.State);
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!(await tasks.RunStateForAgentAsync("unfinished", 10)).Output.Any(line => line.Contains("Done without a line break", StringComparison.Ordinal)))
+        {
+            Assert.True(DateTime.UtcNow < deadline, "The run's last line did not reach its tail.");
+            await Task.Delay(20);
+        }
+    });
+
+    [Fact]
     public Task ABackgroundDependencyCountsOnceStartedAndStopsWhenAsked() => WithTasksAsync(async (tasks, host, _) =>
     {
         await tasks.RunCommand.ExecuteAsync(tasks.Find("after-server"));
@@ -126,6 +164,8 @@ public sealed class TasksViewModelTests
         var shown = new List<string>();
         messenger.Register<List<string>, ShowToolMessage>(shown, static (list, message) => list.Add(message.ToolId));
         await tasks.RunBuildTaskCommand.ExecuteAsync(null);
+        // The status says why when it did not: the exit code, or what kept the program from starting.
+        Assert.Equal("Task 'ok' succeeded", host.Status);
         Assert.Equal(TaskRunState.Succeeded, tasks.Find("ok")!.State);
 
         await tasks.RunTestTaskCommand.ExecuteAsync(null);
@@ -191,6 +231,19 @@ public sealed class TasksViewModelTests
     }
 
     // ------------------------------------------------------------------ Harness
+
+    [Fact]
+    public Task TheNewTaskFormSuggestsCommonCommandsAndTheOnesTheTasksUse() => WithTasksAsync((tasks, _, _) =>
+    {
+        tasks.NewTaskCommand.Execute(null);
+
+        Assert.Equal(TaskFieldChoices.WellKnownCommands, tasks.Editor.Commands.Take(TaskFieldChoices.WellKnownCommands.Count));
+        Assert.Contains("echo fine", tasks.Editor.Commands);
+        Assert.Contains("ping -n 60 127.0.0.1", tasks.Editor.Commands);
+        Assert.Equal(TaskFieldChoices.WellKnownVariables, tasks.Editor.VariableNames.Take(TaskFieldChoices.WellKnownVariables.Count));
+        Assert.Contains("TASK_MODE", tasks.Editor.VariableNames);
+        return Task.CompletedTask;
+    });
 
     private static async Task Until(Func<bool> condition)
     {
