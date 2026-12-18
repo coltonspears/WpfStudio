@@ -119,6 +119,8 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable
     private async Task NewAsync()
     {
         var path = await Task.Run(() => Store.Create());
+        // From the open list, the new tab must not stay under the overlay.
+        Close();
         await _host.OpenDocumentAsync(path);
         _host.ShowStatus($"New scratchpad {Path.GetFileNameWithoutExtension(path)}. Run it with Ctrl+Alt+F5.");
     }

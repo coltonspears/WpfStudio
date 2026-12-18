@@ -103,6 +103,23 @@ public sealed class ScratchpadShellTests
     }
 
     [Fact]
+    public async Task NewFromTheOpenListClosesItAndOpensTheNewTab()
+    {
+        await using var test = new ShellTestContext();
+        var scratchpad = test.Shell.Scratchpad;
+        await NewAsync(test);
+        await scratchpad.OpenListCommand.ExecuteAsync(null);
+        Assert.True(scratchpad.IsListOpen);
+
+        var created = await NewAsync(test);
+
+        Assert.False(scratchpad.IsOverlayOpen);
+        Assert.Equal(Path.GetFullPath(Path.Combine(Folder(test), "Scratch 2.cs")), Path.GetFullPath(created));
+        await scratchpad.OpenListCommand.ExecuteAsync(null);
+        Assert.Equal(2, scratchpad.Items.Count);
+    }
+
+    [Fact]
     public async Task RunIsOnlyForAScratchpadAndSavesItFirst()
     {
         await using var test = new ShellTestContext();
