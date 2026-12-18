@@ -1,0 +1,263 @@
+<UserControl x:Class="WpfStudio.App.Features.AppKeys.AppKeysOverlay"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:WpfStudio.App.Features.AppKeys"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:b="clr-namespace:WpfStudio.App.Behaviors">
+  <!-- The keyboard map of the app the solution builds: choosers, a table of its keys, their problems and a grid of free shortcuts.
+       The DataContext is an AppKeysViewModel. Nothing here changes a file: a free key is copied as a KeyBinding to paste. -->
+  <UserControl.Resources>
+    <!-- A key of the free-shortcut grid, coloured by what it is with the chosen modifiers; its tooltip says why. -->
+    <Style x:Key="AppKeysKeyCell" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="2" />
+      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="FontFamily" Value="{StaticResource CodeFont}" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource SubtleBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+      <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Use}" Value="Free">
+          <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+          <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
+          <Setter Property="FontWeight" Value="SemiBold" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Use}" Value="Taken">
+          <Setter Property="Background" Value="{DynamicResource DangerSoftBrush}" />
+          <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Use}" Value="AccessKey">
+          <Setter Property="Background" Value="{DynamicResource WarningSoftBrush}" />
+          <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Use}" Value="MenuTextOnly">
+          <Setter Property="Background" Value="{DynamicResource WarningSoftBrush}" />
+          <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Use}" Value="HandledByControl">
+          <Setter Property="Background" Value="{DynamicResource WarningSoftBrush}" />
+          <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+  </UserControl.Resources>
+  <Grid Background="{DynamicResource OverlayBrush}">
+    <Grid.InputBindings>
+      <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
+    </Grid.InputBindings>
+    <Border Style="{StaticResource OverlayCard}" Width="1180" Height="740" Margin="24" Padding="24,20" VerticalAlignment="Center"
+            MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}" MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Grid}}"
+            AutomationProperties.Name="Keyboard map of this app">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+          <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" ToolTip="Close (Esc)" AutomationProperties.Name="Close" />
+          <c:Glyph DockPanel.Dock="Left" Kind="Keyboard" Width="18" Height="18" Margin="0,0,10,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="Keyboard map of this app" FontSize="20" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal" VerticalAlignment="Center" />
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Caption}" FontSize="12" Margin="0,0,0,14" TextWrapping="Wrap"
+                   Text="The shortcuts, mouse gestures and access keys of the WPF app this solution builds, read from its XAML and C# (open files as the editor has them). Keys with a problem are marked; Problems shows the ones a single file proves while you type." />
+
+        <!-- Project and window -->
+        <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="16" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <StackPanel Grid.Column="0">
+            <TextBlock Text="PROJECT" Style="{StaticResource SectionLabel}" />
+            <ComboBox ItemsSource="{Binding Projects}" SelectedItem="{Binding Project}" DisplayMemberPath="Display" AutomationProperties.Name="Project"
+                      b:Interaction.FocusWhenVisible="True" ToolTip="A WPF project of the solution, or all of them" />
+          </StackPanel>
+          <StackPanel Grid.Column="2">
+            <TextBlock Text="WINDOW OR VIEW" Style="{StaticResource SectionLabel}" />
+            <ComboBox ItemsSource="{Binding Roots}" SelectedItem="{Binding Root}" DisplayMemberPath="Display" AutomationProperties.Name="Window or view"
+                      ToolTip="A window or view with keys of its own, or all of them" />
+          </StackPanel>
+          <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="12,0,0,0">
+            <Button Style="{StaticResource QuietButton}" c:Ui.Icon="Stop" Content="Stop" Command="{Binding StopCommand}"
+                    Visibility="{Binding IsScanning, Converter={StaticResource BooleanToVisibility}}" ToolTip="Stop reading; the map from before stays" />
+            <Button Style="{StaticResource QuietButton}" c:Ui.Icon="Refresh" Content="Read again" Command="{Binding RefreshCommand}"
+                    Visibility="{Binding IsScanning, Converter={StaticResource Presence}, ConverterParameter=Invert}" ToolTip="Read the solution's XAML and C# again" />
+          </StackPanel>
+        </Grid>
+
+        <!-- Summary, notes and close -->
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+          <TextBlock Text="{Binding Notes}" Style="{StaticResource Caption}" TextWrapping="Wrap" MaxHeight="48" Margin="0,0,0,6" ToolTip="{Binding Notes}"
+                     Visibility="{Binding Notes, Converter={StaticResource Presence}}" />
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Close" Command="{Binding CloseCommand}" />
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="{Binding Summary}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Summary}" />
+              <TextBlock Text="{Binding Progress}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"
+                         Visibility="{Binding Progress, Converter={StaticResource Presence}}" />
+            </StackPanel>
+          </DockPanel>
+        </StackPanel>
+
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="20" />
+            <ColumnDefinition Width="330" />
+          </Grid.ColumnDefinitions>
+
+          <Grid Grid.Column="0">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="2*" />
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Filter chips: none ticked shows every key -->
+            <WrapPanel Grid.Row="0" Margin="0,0,0,6">
+              <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Warning" Content="Conflicts only" IsChecked="{Binding ConflictsOnly}"
+                            ToolTip="Keys in a conflict: bound twice, named by a menu for another command, taken by a control first, or two equal access keys" />
+              <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Text" Content="Shows text only" IsChecked="{Binding ShowsTextOnly}"
+                            ToolTip="Menu gestures nothing binds: the menu shows the keys, and pressing them does nothing" />
+              <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Keyboard" Content="Access keys" IsChecked="{Binding AccessKeys}"
+                            ToolTip="Alt and the underlined letter of a menu, button or label" />
+              <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Command" Content="Built-in" IsChecked="{Binding BuiltIn}"
+                            ToolTip="Gestures of WPF's own commands (Ctrl+C, Ctrl+S…) that a CommandBinding of the app takes up" />
+            </WrapPanel>
+
+            <!-- The keys -->
+            <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4">
+              <DockPanel>
+                <Grid DockPanel.Dock="Top" Margin="8,6,24,6">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="150" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="170" />
+                    <ColumnDefinition Width="190" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Grid.Column="0" Text="GESTURE" Style="{StaticResource SectionLabel}" Margin="0" />
+                  <TextBlock Grid.Column="1" Text="WHAT IT DOES" Style="{StaticResource SectionLabel}" Margin="0" />
+                  <TextBlock Grid.Column="2" Text="WHERE" Style="{StaticResource SectionLabel}" Margin="0" />
+                  <TextBlock Grid.Column="3" Text="WORKS IN" Style="{StaticResource SectionLabel}" Margin="0" />
+                </Grid>
+                <Grid>
+                  <ListBox x:Name="Table" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" BorderThickness="0" HorizontalContentAlignment="Stretch"
+                           ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                           AutomationProperties.Name="Keys of the app" MouseDoubleClick="OnTableDoubleClick" KeyDown="OnTableKeyDown">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate DataType="{x:Type local:AppKeysTableRow}">
+                        <Grid Margin="0,3" ToolTip="{Binding Problem}" ToolTipService.IsEnabled="{Binding HasProblem}">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="170" />
+                            <ColumnDefinition Width="190" />
+                          </Grid.ColumnDefinitions>
+                          <DockPanel Grid.Column="0" Margin="0,0,10,0">
+                            <c:Glyph x:Name="Mark" DockPanel.Dock="Left" Kind="Warning" Width="14" Height="14" Margin="0,2,6,0" VerticalAlignment="Top"
+                                     Foreground="{DynamicResource WarningBrush}" Visibility="{Binding HasProblem, Converter={StaticResource BooleanToVisibility}}" />
+                            <StackPanel>
+                              <TextBlock Text="{Binding Gesture}" FontFamily="{StaticResource CodeFont}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Gesture}" />
+                              <TextBlock Text="{Binding Kind}" Style="{StaticResource Caption}" />
+                            </StackPanel>
+                          </DockPanel>
+                          <TextBlock Grid.Column="1" Text="{Binding Does}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Does}" Margin="0,0,10,0" />
+                          <TextBlock Grid.Column="2" TextTrimming="CharacterEllipsis" Margin="0,0,10,0">
+                            <Hyperlink Command="{Binding DataContext.GoToCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"
+                                       ToolTip="{Binding Binding.Path}"><Run Text="{Binding Location, Mode=OneWay}" /></Hyperlink>
+                          </TextBlock>
+                          <TextBlock Grid.Column="3" Text="{Binding Scope}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Scope}" Foreground="{DynamicResource MutedBrush}" />
+                        </Grid>
+                        <DataTemplate.Triggers>
+                          <DataTrigger Binding="{Binding Severity}" Value="Error">
+                            <Setter TargetName="Mark" Property="Kind" Value="Error" />
+                            <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                          </DataTrigger>
+                          <DataTrigger Binding="{Binding Severity}" Value="Info">
+                            <Setter TargetName="Mark" Property="Kind" Value="Info" />
+                            <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                          </DataTrigger>
+                        </DataTemplate.Triggers>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                  <TextBlock Text="No key to show here, or none that matches the chips ticked." Style="{StaticResource Caption}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12"
+                             Visibility="{Binding Rows, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+                </Grid>
+              </DockPanel>
+            </Border>
+
+            <!-- The problems -->
+            <TextBlock Grid.Row="2" Text="PROBLEMS" Style="{StaticResource SectionLabel}" Margin="0,12,0,6" />
+            <Border Grid.Row="3" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4">
+              <Grid>
+                <ListBox x:Name="Problems" ItemsSource="{Binding Findings}" BorderThickness="0" HorizontalContentAlignment="Stretch"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                         AutomationProperties.Name="Problems with the keys" MouseDoubleClick="OnProblemsDoubleClick" KeyDown="OnProblemsKeyDown">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type local:AppKeysFindingRow}">
+                      <DockPanel Margin="0,3">
+                        <c:Glyph x:Name="Severity" DockPanel.Dock="Left" Kind="Info" Width="16" Height="16" Margin="0,1,8,0" VerticalAlignment="Top" Foreground="{DynamicResource MutedBrush}" />
+                        <TextBlock DockPanel.Dock="Right" Margin="10,0,0,0" VerticalAlignment="Top">
+                          <Hyperlink Command="{Binding DataContext.GoToFindingCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"
+                                     ToolTip="{Binding Finding.Path}"><Run Text="{Binding Location, Mode=OneWay}" /></Hyperlink>
+                        </TextBlock>
+                        <StackPanel>
+                          <TextBlock TextWrapping="Wrap"><Run Text="{Binding Id, Mode=OneWay}" Foreground="{DynamicResource SubtleBrush}" FontFamily="{StaticResource CodeFont}" /><Run Text="  " /><Run Text="{Binding Message, Mode=OneWay}" /></TextBlock>
+                          <TextBlock Text="{Binding Hint}" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                      </DockPanel>
+                      <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Severity}" Value="Error">
+                          <Setter TargetName="Severity" Property="Kind" Value="Error" />
+                          <Setter TargetName="Severity" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Severity}" Value="Warning">
+                          <Setter TargetName="Severity" Property="Kind" Value="Warning" />
+                          <Setter TargetName="Severity" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                        </DataTrigger>
+                      </DataTemplate.Triggers>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Text="No problem with these keys." Style="{StaticResource Caption}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12"
+                           Visibility="{Binding Findings, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+              </Grid>
+            </Border>
+          </Grid>
+
+          <!-- Find a free shortcut -->
+          <DockPanel Grid.Column="2">
+            <TextBlock DockPanel.Dock="Top" Text="FIND A FREE SHORTCUT" Style="{StaticResource SectionLabel}" />
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+              <CheckBox Content="Ctrl" IsChecked="{Binding UseControl}" Margin="0,0,14,0" AutomationProperties.Name="With Ctrl" />
+              <CheckBox Content="Alt" IsChecked="{Binding UseAlt}" Margin="0,0,14,0" AutomationProperties.Name="With Alt" />
+              <CheckBox Content="Shift" IsChecked="{Binding UseShift}" AutomationProperties.Name="With Shift" />
+            </StackPanel>
+            <TextBlock DockPanel.Dock="Top" Text="FREE IN" Style="{StaticResource SectionLabel}" />
+            <ComboBox DockPanel.Dock="Top" ItemsSource="{Binding FreeScopes}" SelectedItem="{Binding FreeScope}" DisplayMemberPath="Display" Margin="0,0,0,10"
+                      AutomationProperties.Name="Free in" ToolTip="A window or view, with the views it shows and the windows that show it; or the whole project" />
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding CopyStatus}" Style="{StaticResource Caption}" FontFamily="{StaticResource CodeFont}" Margin="0,8,0,0"
+                       AutomationProperties.LiveSetting="Polite" Visibility="{Binding CopyStatus, Converter={StaticResource Presence}}" />
+            <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Caption}" Margin="0,6,0,0"
+                       Text="Click a free key to copy a KeyBinding for it. Point at any key to see what uses it: a binding, an access key, a menu's text, a control's own key, Windows or WPF." />
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding FreeSummary}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding FreeSummary, Converter={StaticResource Presence}}" />
+            <ItemsControl ItemsSource="{Binding Keys}" Focusable="False" AutomationProperties.Name="Keys with the chosen modifiers" VerticalAlignment="Top">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Columns="6" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Style="{StaticResource AppKeysKeyCell}" Content="{Binding Label}" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Tip}"
+                          CommandParameter="{Binding}" Command="{Binding DataContext.CopyKeyBindingCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </DockPanel>
+        </Grid>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>
