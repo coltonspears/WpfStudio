@@ -1,0 +1,6 @@
+2026-12-18 10:20:01 [INF] Started Order desk
+2026-12-18 10:20:02 [INF] Selected warehouse North
+2026-12-18 10:20:03 [WRN] Customer lookup timed out
+2026-12-18 10:20:04 [INF] Opening order 104
+2026-12-18 10:20:05 [WRN] Customer lookup timed out
+2026-12-18 10:20:06 [ERR] Invoice export unavailable

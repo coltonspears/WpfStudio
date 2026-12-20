@@ -5,3 +5,7 @@
 src/WpfStudio.CodeAssist/Models/** -text
 src/WpfStudio.CodeAssist/Models/**/*.onnx binary
 src/WpfStudio.CodeAssist/Models/**/manifest.json text
+
+# The user guide's videos and the captures and narration they are rendered from (tools/guide-film).
+docs/guide/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
+tools/guide-film/sources/** filter=lfs diff=lfs merge=lfs -text
