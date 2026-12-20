@@ -30,15 +30,51 @@ public sealed class MemoryGraphSurface : FrameworkElement
     public static readonly RoutedUICommand ResetLayoutCommand = new("Reset layout", nameof(ResetLayoutCommand), typeof(MemoryGraphSurface));
     public static readonly RoutedUICommand CenterFocusCommand = new("Center on object", nameof(CenterFocusCommand), typeof(MemoryGraphSurface));
 
-    public MemoryGraph? Graph { get => (MemoryGraph?)GetValue(GraphProperty); set => SetValue(GraphProperty, value); }
-    public ICommand? InspectObjectCommand { get => (ICommand?)GetValue(InspectObjectCommandProperty); set => SetValue(InspectObjectCommandProperty, value); }
-    public ICommand? ExpandCommand { get => (ICommand?)GetValue(ExpandCommandProperty); set => SetValue(ExpandCommandProperty, value); }
-    public MemoryReferenceInfo? SelectedReference { get => (MemoryReferenceInfo?)GetValue(SelectedReferenceProperty); set => SetValue(SelectedReferenceProperty, value); }
-    public int? SelectedObjectId { get => (int?)GetValue(SelectedObjectIdProperty); set => SetValue(SelectedObjectIdProperty, value); }
-    public IReadOnlyList<int>? ReleasedObjects { get => (IReadOnlyList<int>?)GetValue(ReleasedObjectsProperty); set => SetValue(ReleasedObjectsProperty, value); }
-    public double Zoom { get => (double)GetValue(ZoomProperty); set => SetValue(ZoomProperty, value); }
-    public bool FocusMode { get => (bool)GetValue(FocusModeProperty); set => SetValue(FocusModeProperty, value); }
-    public bool ShowMinimap { get => (bool)GetValue(ShowMinimapProperty); set => SetValue(ShowMinimapProperty, value); }
+    public MemoryGraph? Graph
+    {
+        get => (MemoryGraph?)GetValue(GraphProperty);
+        set => SetValue(GraphProperty, value);
+    }
+    public ICommand? InspectObjectCommand
+    {
+        get => (ICommand?)GetValue(InspectObjectCommandProperty);
+        set => SetValue(InspectObjectCommandProperty, value);
+    }
+    public ICommand? ExpandCommand
+    {
+        get => (ICommand?)GetValue(ExpandCommandProperty);
+        set => SetValue(ExpandCommandProperty, value);
+    }
+    public MemoryReferenceInfo? SelectedReference
+    {
+        get => (MemoryReferenceInfo?)GetValue(SelectedReferenceProperty);
+        set => SetValue(SelectedReferenceProperty, value);
+    }
+    public int? SelectedObjectId
+    {
+        get => (int?)GetValue(SelectedObjectIdProperty);
+        set => SetValue(SelectedObjectIdProperty, value);
+    }
+    public IReadOnlyList<int>? ReleasedObjects
+    {
+        get => (IReadOnlyList<int>?)GetValue(ReleasedObjectsProperty);
+        set => SetValue(ReleasedObjectsProperty, value);
+    }
+    public double Zoom
+    {
+        get => (double)GetValue(ZoomProperty);
+        set => SetValue(ZoomProperty, value);
+    }
+    public bool FocusMode
+    {
+        get => (bool)GetValue(FocusModeProperty);
+        set => SetValue(FocusModeProperty, value);
+    }
+    public bool ShowMinimap
+    {
+        get => (bool)GetValue(ShowMinimapProperty);
+        set => SetValue(ShowMinimapProperty, value);
+    }
 
     private GraphLayout? _layout;
     private readonly HashSet<string> _expandedGroups = new(StringComparer.Ordinal);
@@ -57,17 +93,28 @@ public sealed class MemoryGraphSurface : FrameworkElement
 
     public MemoryGraphSurface()
     {
-        Focusable = true; ClipToBounds = true;
+        Focusable = true;
+        ClipToBounds = true;
         ToolTipService.SetInitialShowDelay(this, 350);
         CommandBindings.Add(new(FitGraphCommand, (_, _) => FitGraph()));
         CommandBindings.Add(new(ZoomInCommand, (_, _) => ZoomAt(new(ActualWidth / 2, ActualHeight / 2), 1.2)));
         CommandBindings.Add(new(ZoomOutCommand, (_, _) => ZoomAt(new(ActualWidth / 2, ActualHeight / 2), 1 / 1.2)));
-        CommandBindings.Add(new(ResetLayoutCommand, (_, _) => { _expandedGroups.Clear(); Rebuild(); _needsViewport = true; InitializeViewport(); }));
+        CommandBindings.Add(new(ResetLayoutCommand, (_, _) =>
+        {
+            _expandedGroups.Clear();
+            Rebuild();
+            _needsViewport = true;
+            InitializeViewport();
+        }));
         CommandBindings.Add(new(CenterFocusCommand, (_, _) => CenterOn(_layout?.Focus)));
         SizeChanged += (_, e) =>
         {
             if (_needsViewport) InitializeViewport();
-            else { _pan += new Vector((e.NewSize.Width - e.PreviousSize.Width) / 2, (e.NewSize.Height - e.PreviousSize.Height) / 2); InvalidateVisual(); }
+            else
+            {
+                _pan += new Vector((e.NewSize.Width - e.PreviousSize.Width) / 2, (e.NewSize.Height - e.PreviousSize.Height) / 2);
+                InvalidateVisual();
+            }
         };
     }
 
@@ -76,7 +123,8 @@ public sealed class MemoryGraphSurface : FrameworkElement
 
     private static void FocusModeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        var surface = (MemoryGraphSurface)d; surface._needsViewport = true;
+        var surface = (MemoryGraphSurface)d;
+        surface._needsViewport = true;
         // Column widths change in the same binding update. Center only after layout settles.
         _ = surface.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(surface.InitializeViewport));
     }
@@ -94,7 +142,13 @@ public sealed class MemoryGraphSurface : FrameworkElement
             surface._anchorScreen = node is null ? null : surface.Screen(node.Center);
             surface._anchorId = anchor;
         }
-        else { surface._expandedGroups.Clear(); surface._anchorId = null; surface._anchorScreen = null; surface._keyboardNode = null; }
+        else
+        {
+            surface._expandedGroups.Clear();
+            surface._anchorId = null;
+            surface._anchorScreen = null;
+            surface._keyboardNode = null;
+        }
         surface._previousFocusId = focus;
         surface.Rebuild();
         if (sameFocus && surface._anchorScreen is Point screen && surface._layout?.Nodes.FirstOrDefault(n => n.ObjectId == surface._anchorId) is { } anchored)
@@ -102,17 +156,27 @@ public sealed class MemoryGraphSurface : FrameworkElement
             surface._pan += screen - surface.Screen(anchored.Center);
             surface._needsViewport = false;
         }
-        else { surface._needsViewport = true; surface.InitializeViewport(); }
+        else
+        {
+            surface._needsViewport = true;
+            surface.InitializeViewport();
+        }
         surface._anchorId = null;
         surface.InvalidateVisual();
     }
 
     private static void ReleasedChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
-    { var surface = (MemoryGraphSurface)d; surface._released = surface.ReleasedObjects?.ToHashSet() ?? []; surface.InvalidateVisual(); }
+    {
+        var surface = (MemoryGraphSurface)d;
+        surface._released = surface.ReleasedObjects?.ToHashSet() ?? [];
+        surface.InvalidateVisual();
+    }
 
     private void Rebuild()
     {
-        _hoverNode = null; _hoverHandle = null; _dragNode = null;
+        _hoverNode = null;
+        _hoverHandle = null;
+        _dragNode = null;
         var keyboardKey = _keyboardNode?.Key;
         try { _layout = Graph is { Nodes.Count: > 0 } graph ? GraphLayout.Build(graph, _expandedGroups, MeasureText) : null; }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or KeyNotFoundException or IndexOutOfRangeException)
@@ -131,7 +195,11 @@ public sealed class MemoryGraphSurface : FrameworkElement
     {
         if (ActualWidth <= 0 || ActualHeight <= 0) return;
         _needsViewport = false;
-        if (_layout is null) { InvalidateVisual(); return; }
+        if (_layout is null)
+        {
+            InvalidateVisual();
+            return;
+        }
         var extent = _layout.Extent;
         var fit = Math.Min((ActualWidth - 60) / Math.Max(1, extent.Width), (ActualHeight - 60) / Math.Max(1, extent.Height));
         // Show the whole graph when it stays legible; otherwise keep cards readable and center on the object.
@@ -153,7 +221,8 @@ public sealed class MemoryGraphSurface : FrameworkElement
     public void FitGraph()
     {
         if (_layout is null || ActualWidth <= 0 || ActualHeight <= 0) return;
-        var extent = _layout.Extent; extent.Inflate(24, 24);
+        var extent = _layout.Extent;
+        extent.Inflate(24, 24);
         Zoom = Math.Clamp(Math.Min(Math.Max(1, ActualWidth - 24) / extent.Width, Math.Max(1, ActualHeight - 24) / extent.Height), 0.08, 1);
         _pan = new((ActualWidth - extent.Width * Zoom) / 2 - extent.X * Zoom, (ActualHeight - extent.Height * Zoom) / 2 - extent.Y * Zoom);
         InvalidateVisual();
@@ -167,7 +236,8 @@ public sealed class MemoryGraphSurface : FrameworkElement
     {
         var canvas = C("CanvasBrush", Color.FromRgb(0x11, 0x12, 0x15));
         dc.DrawRectangle(ChartPalette.Frozen(canvas), null, new Rect(0, 0, ActualWidth, ActualHeight));
-        _edgeLabels.Clear(); _handles.Clear();
+        _edgeLabels.Clear();
+        _handles.Clear();
         if (_layout is null)
         {
             var muted = C("MutedBrush", Colors.Gray);
@@ -176,7 +246,8 @@ public sealed class MemoryGraphSurface : FrameworkElement
             return;
         }
         DrawDots(dc, C("CanvasDotBrush", Color.FromRgb(0x24, 0x26, 0x2D)));
-        dc.PushTransform(new TranslateTransform(_pan.X, _pan.Y)); dc.PushTransform(new ScaleTransform(Zoom, Zoom));
+        dc.PushTransform(new TranslateTransform(_pan.X, _pan.Y));
+        dc.PushTransform(new ScaleTransform(Zoom, Zoom));
         DrawEdges(dc);
         // Only the cards in view, with room for the handles and outlines drawn just outside a card. Every pan, drag and hover frame
         // draws again, and each card costs several texts and brushes; a graph grown by a few expansions is mostly off screen.
@@ -184,7 +255,8 @@ public sealed class MemoryGraphSurface : FrameworkElement
         inView.Inflate(32, 32);
         foreach (var node in _layout.Nodes)
             if (inView.IntersectsWith(node.Bounds)) DrawNode(dc, node);
-        dc.Pop(); dc.Pop();
+        dc.Pop();
+        dc.Pop();
         if (ShowMinimap) DrawMinimap(dc);
         if (IsKeyboardFocusWithin) dc.DrawRectangle(null, ChartPalette.Pen(C("AccentBrush", Colors.SlateBlue), 1), new Rect(0.5, 0.5, Math.Max(0, ActualWidth - 1), Math.Max(0, ActualHeight - 1)));
     }
@@ -192,8 +264,10 @@ public sealed class MemoryGraphSurface : FrameworkElement
     private void DrawDots(DrawingContext dc, Color dot)
     {
         if (Zoom < 0.45) return;
-        var spacing = 24 * Zoom; var brush = ChartPalette.Frozen(dot);
-        var startX = _pan.X % spacing; var startY = _pan.Y % spacing;
+        var spacing = 24 * Zoom;
+        var brush = ChartPalette.Frozen(dot);
+        var startX = _pan.X % spacing;
+        var startY = _pan.Y % spacing;
         var radius = Math.Max(0.6, 1.1 * Zoom);
         // One tiled rectangle, with a dot at (startX, startY) and every spacing from there. Drawn dot by dot, with a limit on their
         // number, the grid stopped partway across a large surface, and thousands of ellipses were issued on every pan and hover frame.
@@ -226,7 +300,8 @@ public sealed class MemoryGraphSurface : FrameworkElement
             var thickness = (selected ? 2.6 : hovered ? 2 : 1.4) * Math.Max(1, 0.9 / Math.Max(Zoom, 0.3));
             var geometry = Smooth(edge.Route);
             dc.DrawGeometry(null, ChartPalette.Pen(color, thickness), geometry);
-            var tip = edge.Route[^1]; var before = edge.Route.Count > 1 ? edge.Route[^2] : new Point(tip.X, tip.Y - 10);
+            var tip = edge.Route[^1];
+            var before = edge.Route.Count > 1 ? edge.Route[^2] : new Point(tip.X, tip.Y - 10);
             DrawArrow(dc, tip, before, color, 4 + thickness);
             if (Zoom < 0.6 || edge.IsRoot || edge.From.Kind == GraphNodeKind.Static) continue;
             var label = edge.Label;
@@ -249,7 +324,9 @@ public sealed class MemoryGraphSurface : FrameworkElement
             context.BeginFigure(points[0], false, false);
             for (var i = 1; i < points.Count; i++)
             {
-                var a = points[i - 1]; var b = points[i]; var dy = (b.Y - a.Y) * 0.5;
+                var a = points[i - 1];
+                var b = points[i];
+                var dy = (b.Y - a.Y) * 0.5;
                 context.BezierTo(new Point(a.X, a.Y + dy), new Point(b.X, b.Y - dy), b, true, false);
             }
         }
@@ -259,9 +336,11 @@ public sealed class MemoryGraphSurface : FrameworkElement
 
     private static void DrawArrow(DrawingContext dc, Point tip, Point from, Color color, double size)
     {
-        var direction = tip - from; if (direction.Length < 0.01) direction = new Vector(0, 1);
+        var direction = tip - from;
+        if (direction.Length < 0.01) direction = new Vector(0, 1);
         // The curve arrives vertically, so aim the head mostly downward.
-        direction = new Vector(direction.X * 0.15, Math.Abs(direction.Y) < 0.01 ? 1 : direction.Y); direction.Normalize();
+        direction = new Vector(direction.X * 0.15, Math.Abs(direction.Y) < 0.01 ? 1 : direction.Y);
+        direction.Normalize();
         var normal = new Vector(-direction.Y, direction.X);
         var back = tip - direction * size * 1.4;
         var figure = new StreamGeometry();
@@ -277,11 +356,17 @@ public sealed class MemoryGraphSurface : FrameworkElement
 
     private void DrawNode(DrawingContext dc, GraphDisplayNode node)
     {
-        var text = C("TextBrush", Colors.White); var muted = C("MutedBrush", Colors.Gray); var subtle = C("SubtleBrush", Colors.Gray);
-        var accent = C("AccentBrush", Colors.SlateBlue); var warning = C("WarningBrush", Colors.Goldenrod); var success = C("SuccessBrush", Colors.SeaGreen);
-        var raised = C("RaisedBrush", Colors.DimGray); var border = C("StrongBorderBrush", Colors.Gray);
+        var text = C("TextBrush", Colors.White);
+        var muted = C("MutedBrush", Colors.Gray);
+        var subtle = C("SubtleBrush", Colors.Gray);
+        var accent = C("AccentBrush", Colors.SlateBlue);
+        var warning = C("WarningBrush", Colors.Goldenrod);
+        var success = C("SuccessBrush", Colors.SeaGreen);
+        var raised = C("RaisedBrush", Colors.DimGray);
+        var border = C("StrongBorderBrush", Colors.Gray);
         var r = node.Bounds;
-        var hovered = node == _hoverNode; var keyboard = node == _keyboardNode || node.ObjectId is int id && id == SelectedObjectId;
+        var hovered = node == _hoverNode;
+        var keyboard = node == _keyboardNode || node.ObjectId is int id && id == SelectedObjectId;
         if (node.Kind is GraphNodeKind.Root or GraphNodeKind.Static)
         {
             var fill = C("WarningSoftBrush", Color.FromRgb(0x3A, 0x32, 0x23));
@@ -310,8 +395,16 @@ public sealed class MemoryGraphSurface : FrameworkElement
         dc.DrawText(ChartPalette.Text(this, node.Title, 12, text, r.Width - 36 - tagText.Width, bold: true), new Point(r.X + 24, r.Y + 7));
         dc.DrawText(ChartPalette.Text(this, node.Subtitle, 10, subtle, r.Width - 34), new Point(r.X + 24, r.Y + 24));
         long own, retained;
-        if (node.Kind == GraphNodeKind.Group) { own = node.Members.Sum(m => m.Object.ShallowBytes); retained = node.Members.Sum(m => m.Object.RetainedBytes); }
-        else { own = info!.ShallowBytes; retained = info.RetainedBytes; }
+        if (node.Kind == GraphNodeKind.Group)
+        {
+            own = node.Members.Sum(m => m.Object.ShallowBytes);
+            retained = node.Members.Sum(m => m.Object.RetainedBytes);
+        }
+        else
+        {
+            own = info!.ShallowBytes;
+            retained = info.RetainedBytes;
+        }
         var metrics = ChartPalette.Text(this, $"Own {MemorySize.Format(own)}  ·  Retains {MemorySize.Format(retained)}", 10.5,
             isFocus ? accent : released ? success : muted, r.Width - 24);
         dc.DrawText(metrics, new Point(r.X + 12, r.Y + 40));
@@ -347,14 +440,25 @@ public sealed class MemoryGraphSurface : FrameworkElement
 
     private void DrawMinimap(DrawingContext dc)
     {
-        if (_layout is null || ActualWidth < 360 || ActualHeight < 220) { _minimapBox = Rect.Empty; return; }
-        var extent = _layout.Extent; extent.Inflate(30, 30);
+        if (_layout is null || ActualWidth < 360 || ActualHeight < 220)
+        {
+            _minimapBox = Rect.Empty;
+            return;
+        }
+        var extent = _layout.Extent;
+        extent.Inflate(30, 30);
         // When the whole graph is already on screen the minimap adds nothing and would cover nodes.
         var visible = new Rect(World(new Point(0, 0)), World(new Point(ActualWidth, ActualHeight)));
-        if (visible.Contains(_layout.Extent)) { _minimapBox = Rect.Empty; return; }
-        var maxW = Math.Min(220, ActualWidth * 0.3); var maxH = Math.Min(160, ActualHeight * 0.35);
+        if (visible.Contains(_layout.Extent))
+        {
+            _minimapBox = Rect.Empty;
+            return;
+        }
+        var maxW = Math.Min(220, ActualWidth * 0.3);
+        var maxH = Math.Min(160, ActualHeight * 0.35);
         _minimapScale = Math.Min(maxW / extent.Width, maxH / extent.Height);
-        var w = extent.Width * _minimapScale; var h = extent.Height * _minimapScale;
+        var w = extent.Width * _minimapScale;
+        var h = extent.Height * _minimapScale;
         _minimapBox = new Rect(ActualWidth - w - 14, ActualHeight - h - 14, w, h);
         _minimapOrigin = extent.TopLeft;
         var surface = C("SurfaceBrush", Colors.Black);
@@ -370,7 +474,8 @@ public sealed class MemoryGraphSurface : FrameworkElement
                 : node.Kind is GraphNodeKind.Root or GraphNodeKind.Static ? C("WarningBrush", Colors.Goldenrod)
                 : node.ObjectId is int id && _released.Contains(id) ? C("SuccessBrush", Colors.SeaGreen)
                 : ChartPalette.WithAlpha(C("MutedBrush", Colors.Gray), 0.75);
-            var a = Mini(node.Position); var b = Mini(new Point(node.Position.X + node.Size.Width, node.Position.Y + node.Size.Height));
+            var a = Mini(node.Position);
+            var b = Mini(new Point(node.Position.X + node.Size.Width, node.Position.Y + node.Size.Height));
             dc.DrawRoundedRectangle(ChartPalette.Frozen(color), null, new Rect(a, b), 1.5, 1.5);
         }
         var view = new Rect(Mini(World(new Point(0, 0))), Mini(World(new Point(ActualWidth, ActualHeight))));
@@ -392,35 +497,59 @@ public sealed class MemoryGraphSurface : FrameworkElement
 
     protected override void OnMouseDown(MouseButtonEventArgs e)
     {
-        base.OnMouseDown(e); Focus();
-        var point = e.GetPosition(this); var world = World(point); _lastPointer = point;
+        base.OnMouseDown(e);
+        Focus();
+        var point = e.GetPosition(this);
+        var world = World(point);
+        _lastPointer = point;
         if (e.ChangedButton == MouseButton.Left)
         {
-            if (ShowMinimap && _minimapBox.Contains(point)) { _minimapDragging = true; NavigateMinimap(point); CaptureMouse(); e.Handled = true; return; }
+            if (ShowMinimap && _minimapBox.Contains(point))
+            {
+                _minimapDragging = true;
+                NavigateMinimap(point);
+                CaptureMouse();
+                e.Handled = true;
+                return;
+            }
             if (_handles.LastOrDefault(h => h.Bounds.Contains(world)) is { Bounds.Width: > 0 } handle)
             {
                 _anchorId = handle.ObjectId;
                 var request = new GraphExpandRequest(handle.ObjectId, handle.Incoming);
                 if (ExpandCommand?.CanExecute(request) == true) ExpandCommand.Execute(request);
-                e.Handled = true; return;
+                e.Handled = true;
+                return;
             }
             if (HitNode(world) is { } node)
             {
                 _keyboardNode = node;
                 if (node.ObjectId is int id) SetCurrentValue(SelectedObjectIdProperty, id);
-                if (e.ClickCount == 2) { Activate(node); e.Handled = true; return; }
+                if (e.ClickCount == 2)
+                {
+                    Activate(node);
+                    e.Handled = true;
+                    return;
+                }
                 _dragNode = node;
             }
             else if (_edgeLabels.LastOrDefault(x => x.Bounds.Contains(world)).Edge is { } edge)
             {
                 SetCurrentValue(SelectedReferenceProperty, edge.References[0]);
-                InvalidateVisual(); e.Handled = true; return;
+                InvalidateVisual();
+                e.Handled = true;
+                return;
             }
             else _panning = true;
         }
-        else if (e.ChangedButton is MouseButton.Middle or MouseButton.Right) { _panning = true; _rightDown = point; }
+        else if (e.ChangedButton is MouseButton.Middle or MouseButton.Right)
+        {
+            _panning = true;
+            _rightDown = point;
+        }
         else return;
-        CaptureMouse(); e.Handled = true; InvalidateVisual();
+        CaptureMouse();
+        e.Handled = true;
+        InvalidateVisual();
     }
 
     private void Activate(GraphDisplayNode node)
@@ -429,9 +558,11 @@ public sealed class MemoryGraphSurface : FrameworkElement
         {
             _anchorId = node.Members[0].Object.Id;
             var screen = Screen(node.Center);
-            _expandedGroups.Add(node.Key); Rebuild();
+            _expandedGroups.Add(node.Key);
+            Rebuild();
             if (_layout?.Nodes.FirstOrDefault(n => n.ObjectId == _anchorId) is { } member) _pan += screen - Screen(member.Center);
-            _anchorId = null; InvalidateVisual();
+            _anchorId = null;
+            InvalidateVisual();
             return;
         }
         if (node.ObjectId is int id && InspectObjectCommand?.CanExecute(id) == true) InspectObjectCommand.Execute(id);
@@ -440,10 +571,21 @@ public sealed class MemoryGraphSurface : FrameworkElement
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        var point = e.GetPosition(this); var delta = point - _lastPointer; _lastPointer = point;
-        if (_minimapDragging) { NavigateMinimap(point); return; }
+        var point = e.GetPosition(this);
+        var delta = point - _lastPointer;
+        _lastPointer = point;
+        if (_minimapDragging)
+        {
+            NavigateMinimap(point);
+            return;
+        }
         if (_dragNode is { } dragged) { MoveNode(dragged, delta / Zoom); InvalidateVisual(); return; }
-        if (_panning) { _pan += delta; InvalidateVisual(); return; }
+        if (_panning)
+        {
+            _pan += delta;
+            InvalidateVisual();
+            return;
+        }
         UpdateHover(point);
     }
 
@@ -456,7 +598,12 @@ public sealed class MemoryGraphSurface : FrameworkElement
         var world = World(point);
         var hover = HitNode(world);
         (int ObjectId, bool Incoming)? handle = _handles.LastOrDefault(h => h.Bounds.Contains(world)) is { Bounds.Width: > 0 } over ? (over.ObjectId, over.Incoming) : null;
-        if (hover != _hoverNode || handle != _hoverHandle) { _hoverNode = hover; _hoverHandle = handle; InvalidateVisual(); }
+        if (hover != _hoverNode || handle != _hoverHandle)
+        {
+            _hoverNode = hover;
+            _hoverHandle = handle;
+            InvalidateVisual();
+        }
         Cursor = handle is not null || hover is not null || _edgeLabels.Any(x => x.Bounds.Contains(world)) ? Cursors.Hand : null;
         ToolTip = hover is null ? (handle is not null ? "Show more neighbours of this object" : null) : Describe(hover);
     }
@@ -495,17 +642,40 @@ public sealed class MemoryGraphSurface : FrameworkElement
             var point = e.GetPosition(this);
             var node = (point - _rightDown).Length > 4 ? null : HitNode(World(point));
             if (node?.Node is { } target) MemoryMenus.SetTarget(this, target.Object);
-            else { MemoryMenus.SetTarget(this, null); e.Handled = true; }
+            else
+            {
+                MemoryMenus.SetTarget(this, null);
+                e.Handled = true;
+            }
         }
-        _dragNode = null; _panning = false; _minimapDragging = false; ReleaseMouseCapture();
+        _dragNode = null;
+        _panning = false;
+        _minimapDragging = false;
+        ReleaseMouseCapture();
     }
     private Point _rightDown;
-    protected override void OnLostMouseCapture(MouseEventArgs e) { base.OnLostMouseCapture(e); _dragNode = null; _panning = false; _minimapDragging = false; }
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        base.OnLostMouseCapture(e);
+        _dragNode = null;
+        _panning = false;
+        _minimapDragging = false;
+    }
     protected override void OnMouseLeave(MouseEventArgs e) { base.OnMouseLeave(e); if (_hoverNode is not null || _hoverHandle is not null) { _hoverNode = null; _hoverHandle = null; InvalidateVisual(); } }
-    protected override void OnMouseWheel(MouseWheelEventArgs e) { base.OnMouseWheel(e); ZoomAt(e.GetPosition(this), e.Delta > 0 ? 1.15 : 1 / 1.15); e.Handled = true; }
+    protected override void OnMouseWheel(MouseWheelEventArgs e)
+    {
+        base.OnMouseWheel(e);
+        ZoomAt(e.GetPosition(this), e.Delta > 0 ? 1.15 : 1 / 1.15);
+        e.Handled = true;
+    }
 
     private void ZoomAt(Point point, double factor)
-    { var world = World(point); Zoom = Math.Clamp(Zoom * factor, 0.08, 2.5); _pan = new(point.X - world.X * Zoom, point.Y - world.Y * Zoom); InvalidateVisual(); }
+    {
+        var world = World(point);
+        Zoom = Math.Clamp(Zoom * factor, 0.08, 2.5);
+        _pan = new(point.X - world.X * Zoom, point.Y - world.Y * Zoom);
+        InvalidateVisual();
+    }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -515,15 +685,35 @@ public sealed class MemoryGraphSurface : FrameworkElement
 
     internal bool HandleKey(Key key, ModifierKeys modifiers)
     {
-        if (key == Key.D0 && modifiers.HasFlag(ModifierKeys.Control)) { FitGraph(); return true; }
+        if (key == Key.D0 && modifiers.HasFlag(ModifierKeys.Control))
+        {
+            FitGraph();
+            return true;
+        }
         // Other Ctrl and Alt chords belong to the shell: Ctrl+- is Navigate Back.
         if ((modifiers & (ModifierKeys.Control | ModifierKeys.Alt)) != 0) return false;
-        if (key is Key.Add or Key.OemPlus) { ZoomAt(new(ActualWidth / 2, ActualHeight / 2), 1.2); return true; }
-        if (key is Key.Subtract or Key.OemMinus) { ZoomAt(new(ActualWidth / 2, ActualHeight / 2), 1 / 1.2); return true; }
-        if (key == Key.M) { SetCurrentValue(ShowMinimapProperty, !ShowMinimap); return true; }
+        if (key is Key.Add or Key.OemPlus)
+        {
+            ZoomAt(new(ActualWidth / 2, ActualHeight / 2), 1.2);
+            return true;
+        }
+        if (key is Key.Subtract or Key.OemMinus)
+        {
+            ZoomAt(new(ActualWidth / 2, ActualHeight / 2), 1 / 1.2);
+            return true;
+        }
+        if (key == Key.M)
+        {
+            SetCurrentValue(ShowMinimapProperty, !ShowMinimap);
+            return true;
+        }
         if (_layout is not { Nodes.Count: > 0 } layout) return false;
         var current = _keyboardNode ?? layout.Focus ?? layout.Nodes[0];
-        if (key is Key.Enter or Key.Space) { Activate(current); return true; }
+        if (key is Key.Enter or Key.Space)
+        {
+            Activate(current);
+            return true;
+        }
         if (key is not (Key.Left or Key.Right or Key.Up or Key.Down)) return false;
         var direction = key switch { Key.Left => new Vector(-1, 0), Key.Right => new Vector(1, 0), Key.Up => new Vector(0, -1), _ => new Vector(0, 1) };
         // Nearest node in the pressed direction, favouring straight lines.

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
 using System.Net;
@@ -53,24 +52,37 @@ public static class GrpcTransport
     /// OK is a normal result, not an exception; a connection that cannot be made throws <see cref="HttpRequestException"/>,
     /// and cancellation throws <see cref="OperationCanceledException"/>.
     /// </summary>
-    public static async Task<GrpcTransportResult> CallAsync(HttpClient client, GrpcTransportRequest request, Func<byte[], Task>? onMessage, CancellationToken cancellationToken)
+    public static async Task<GrpcTransportResult> CallAsync(
+        HttpClient client,
+        GrpcTransportRequest request,
+        Func<byte[], Task>? onMessage,
+        CancellationToken cancellationToken,
+        TimeProvider? time = null)
     {
-        var clock = Stopwatch.StartNew();
+        time ??= TimeProvider.System;
+        var startedAt = time.GetTimestamp();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (request.Deadline is { } limit) deadline.CancelAfter(limit);
         using var message = Build(request);
         HttpResponseMessage response;
         try { response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false); }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && request.Deadline is { } passed) { return DeadlineExceeded(passed, clock, 0, 0); }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && request.Deadline is { } passed) { return DeadlineExceeded(passed, time, startedAt, 0, 0); }
         using (response)
         {
-            var headersAt = clock.ElapsedMilliseconds;
+            var headersAt = ElapsedMillisecondsSince(time, startedAt);
             var headers = Pairs(response.Headers.Concat(response.Content.Headers));
             var version = "HTTP/" + response.Version;
             GrpcTransportResult Result(GrpcStatus status, IReadOnlyList<KeyValue> trailers, int count, long bytes) => new()
             {
-                Status = status, Headers = headers, Trailers = trailers, HttpStatus = (int)response.StatusCode, HttpVersion = version,
-                HeadersMilliseconds = headersAt, ElapsedMilliseconds = clock.ElapsedMilliseconds, MessageCount = count, ReceivedBytes = bytes,
+                Status = status,
+                Headers = headers,
+                Trailers = trailers,
+                HttpStatus = (int)response.StatusCode,
+                HttpVersion = version,
+                HeadersMilliseconds = headersAt,
+                ElapsedMilliseconds = ElapsedMillisecondsSince(time, startedAt),
+                MessageCount = count,
+                ReceivedBytes = bytes,
             };
             // A trailers-only response carries the status in its headers and has no body.
             if (StatusIn(response.Headers) is { } early) return Result(early, [], 0, 0);
@@ -113,10 +125,10 @@ public static class GrpcTransport
                     if (onMessage is not null) await onMessage(payload).ConfigureAwait(false);
                 }
             }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && request.Deadline is { } passed) { return DeadlineExceeded(passed, clock, count, received); }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && request.Deadline is { } passed) { return DeadlineExceeded(passed, time, startedAt, count, received); }
             catch (Exception exception) when (exception is HttpRequestException or IOException && !cancellationToken.IsCancellationRequested)
             {
-                if (deadline.IsCancellationRequested && request.Deadline is { } passed) return DeadlineExceeded(passed, clock, count, received);
+                if (deadline.IsCancellationRequested && request.Deadline is { } passed) return DeadlineExceeded(passed, time, startedAt, count, received);
                 return Result(new GrpcStatus(GrpcStatusCode.Unavailable, "The connection broke during the reply: " + exception.Message), [], count, received);
             }
             var trailers = Pairs(response.TrailingHeaders);
@@ -125,10 +137,13 @@ public static class GrpcTransport
         }
     }
 
-    private static GrpcTransportResult DeadlineExceeded(TimeSpan deadline, Stopwatch clock, int count, long received) => new()
+    private static long ElapsedMillisecondsSince(TimeProvider time, long startedAt) =>
+        (long)time.GetElapsedTime(startedAt).TotalMilliseconds;
+
+    private static GrpcTransportResult DeadlineExceeded(TimeSpan deadline, TimeProvider time, long startedAt, int count, long received) => new()
     {
         Status = new GrpcStatus(GrpcStatusCode.DeadlineExceeded, $"No reply within the deadline of {Seconds(deadline)}."),
-        ElapsedMilliseconds = clock.ElapsedMilliseconds,
+        ElapsedMilliseconds = ElapsedMillisecondsSince(time, startedAt),
         MessageCount = count,
         ReceivedBytes = received,
     };

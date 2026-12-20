@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -23,8 +24,12 @@ public sealed partial class SchemaChoice(SchemaEntry entry) : ObservableObject
     public string Reference => entry.Reference;
     public string Kind => entry.Kind;
     public string Description => entry.Description ?? "";
-    [ObservableProperty] public partial bool IsSelected { get; set; }
-    [ObservableProperty] public partial bool IsVisible { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsVisible { get; set; } = true;
 }
 
 /// <summary>
@@ -32,7 +37,7 @@ public sealed partial class SchemaChoice(SchemaEntry entry) : ObservableObject
 /// a JSON sample such as a response, or a JSON Schema. The preview follows every option as it changes, and the result
 /// is saved as one file or one file per type to a folder of the open solution or anywhere else.
 /// </summary>
-public sealed partial class ApiCodeGeneratorViewModel : ObservableObject
+public sealed partial class ApiCodeGeneratorViewModel : ObservableObject, IDisposable
 {
     private const string OptionsFile = "codegen.json";
     private static readonly HashSet<string> Inputs = new(StringComparer.Ordinal) { nameof(Source), nameof(SampleText), nameof(JsonSchemaText) };
@@ -51,7 +56,10 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject
 
     internal ApiCodeGeneratorViewModel(ApiClientViewModel owner, ApiStore store, IFileDialogService files, IClipboardService clipboard)
     {
-        _owner = owner; _store = store; _files = files; _clipboard = clipboard;
+        _owner = owner;
+        _store = store;
+        _files = files;
+        _clipboard = clipboard;
         Apply(new CSharpGeneratorOptions());
     }
 
@@ -85,59 +93,162 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject
 
     // ------------------------------------------------------------------ state
 
-    [ObservableProperty] public partial bool IsOpen { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsSchemaSource), nameof(IsSampleSource), nameof(IsJsonSchemaSource), nameof(UsesTopLevelName))] public partial CodeSource Source { get; set; }
-    [ObservableProperty] public partial string SpecificationName { get; set; } = "";
-    [ObservableProperty] public partial bool HasSpecification { get; set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSchemaSource))]
+    [NotifyPropertyChangedFor(nameof(IsSampleSource))]
+    [NotifyPropertyChangedFor(nameof(IsJsonSchemaSource))]
+    [NotifyPropertyChangedFor(nameof(UsesTopLevelName))]
+    public partial CodeSource Source { get; set; }
+
+    [ObservableProperty]
+    public partial string SpecificationName { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool HasSpecification { get; set; }
+
     public ObservableCollection<SchemaChoice> Schemas { get; } = [];
-    [ObservableProperty] public partial string SchemaFilter { get; set; } = "";
-    [ObservableProperty] public partial string SampleText { get; set; } = "";
-    [ObservableProperty] public partial string JsonSchemaText { get; set; } = "";
-    [ObservableProperty] public partial string Preview { get; set; } = "";
-    [ObservableProperty] public partial string Problems { get; set; } = "";
-    [ObservableProperty] public partial bool IsGenerating { get; set; }
+
+    [ObservableProperty]
+    public partial string SchemaFilter { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string SampleText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string JsonSchemaText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Preview { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Problems { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsGenerating { get; set; }
 
     // Language
-    [ObservableProperty] public partial string Namespace { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Namespace { get; set; } = "";
+
     /// <summary>A Models namespace for each project of the open solution, the program's first, which the namespace box offers; any namespace can be typed.</summary>
     public EditableChoices NamespaceChoices => field ??= new(() => Namespace, value => Namespace = value);
+
     partial void OnNamespaceChanged(string value) => NamespaceChoices.NotifyTextChanged();
-    [ObservableProperty] public partial JsonFramework Framework { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanUseRecords), nameof(CanUseRequired))] public partial CSharpVersion Version { get; set; }
+
+    [ObservableProperty]
+    public partial JsonFramework Framework { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanUseRecords))]
+    [NotifyPropertyChangedFor(nameof(CanUseRequired))]
+    public partial CSharpVersion Version { get; set; }
+
     // Types
-    [ObservableProperty] public partial ArrayStyle Arrays { get; set; }
-    [ObservableProperty] public partial NumberStyle Numbers { get; set; }
-    [ObservableProperty] public partial AnyStyle Any { get; set; }
-    [ObservableProperty] public partial DateStyle Dates { get; set; }
-    [ObservableProperty] public partial bool UseDateOnlyTimeOnly { get; set; }
-    [ObservableProperty] public partial bool GenerateEnums { get; set; }
+
+    [ObservableProperty]
+    public partial ArrayStyle Arrays { get; set; }
+
+    [ObservableProperty]
+    public partial NumberStyle Numbers { get; set; }
+
+    [ObservableProperty]
+    public partial AnyStyle Any { get; set; }
+
+    [ObservableProperty]
+    public partial DateStyle Dates { get; set; }
+
+    [ObservableProperty]
+    public partial bool UseDateOnlyTimeOnly { get; set; }
+
+    [ObservableProperty]
+    public partial bool GenerateEnums { get; set; }
+
     // Output
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(FeaturesExplanation))] public partial OutputFeatures Features { get; set; }
-    [ObservableProperty] public partial PropertyDensity Density { get; set; }
-    [ObservableProperty] public partial bool UseRecords { get; set; }
-    [ObservableProperty] public partial bool InitOnlyProperties { get; set; }
-    [ObservableProperty] public partial bool VirtualProperties { get; set; }
-    [ObservableProperty] public partial bool RequiredMembers { get; set; }
-    [ObservableProperty] public partial bool CheckRequired { get; set; }
-    [ObservableProperty] public partial bool KeepPropertyNames { get; set; }
-    [ObservableProperty] public partial bool DocumentationComments { get; set; }
-    [ObservableProperty] public partial bool InitializeCollections { get; set; }
-    [ObservableProperty] public partial string BaseClass { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FeaturesExplanation))]
+    public partial OutputFeatures Features { get; set; }
+
+    [ObservableProperty]
+    public partial PropertyDensity Density { get; set; }
+
+    [ObservableProperty]
+    public partial bool UseRecords { get; set; }
+
+    [ObservableProperty]
+    public partial bool InitOnlyProperties { get; set; }
+
+    [ObservableProperty]
+    public partial bool VirtualProperties { get; set; }
+
+    [ObservableProperty]
+    public partial bool RequiredMembers { get; set; }
+
+    [ObservableProperty]
+    public partial bool CheckRequired { get; set; }
+
+    [ObservableProperty]
+    public partial bool KeepPropertyNames { get; set; }
+
+    [ObservableProperty]
+    public partial bool DocumentationComments { get; set; }
+
+    [ObservableProperty]
+    public partial bool InitializeCollections { get; set; }
+
+    [ObservableProperty]
+    public partial string BaseClass { get; set; } = "";
+
     // Inference
-    [ObservableProperty] public partial string TopLevelName { get; set; } = "";
-    [ObservableProperty] public partial bool MergeSimilarClasses { get; set; }
-    [ObservableProperty] public partial bool DetectMaps { get; set; }
-    [ObservableProperty] public partial bool DetectEnums { get; set; }
-    [ObservableProperty] public partial bool DetectUuids { get; set; }
-    [ObservableProperty] public partial bool DetectDateTimes { get; set; }
-    [ObservableProperty] public partial bool DetectIntegerStrings { get; set; }
-    [ObservableProperty] public partial bool DetectBooleanStrings { get; set; }
-    [ObservableProperty] public partial bool AllPropertiesOptional { get; set; }
+
+    [ObservableProperty]
+    public partial string TopLevelName { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool MergeSimilarClasses { get; set; }
+
+    [ObservableProperty]
+    public partial bool DetectMaps { get; set; }
+
+    [ObservableProperty]
+    public partial bool DetectEnums { get; set; }
+
+    [ObservableProperty]
+    public partial bool DetectUuids { get; set; }
+
+    [ObservableProperty]
+    public partial bool DetectDateTimes { get; set; }
+
+    [ObservableProperty]
+    public partial bool DetectIntegerStrings { get; set; }
+
+    [ObservableProperty]
+    public partial bool DetectBooleanStrings { get; set; }
+
+    [ObservableProperty]
+    public partial bool AllPropertiesOptional { get; set; }
+
     // Saving
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(SaveSummary), nameof(FileNameLabel))] public partial FileLayout Layout { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(SaveSummary))] public partial string OutputDirectory { get; set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(SaveSummary))] public partial string FileName { get; set; } = "";
-    [ObservableProperty] public partial bool OpenAfterSaving { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SaveSummary))]
+    [NotifyPropertyChangedFor(nameof(FileNameLabel))]
+    public partial FileLayout Layout { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SaveSummary))]
+    public partial string OutputDirectory { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SaveSummary))]
+    public partial string FileName { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool OpenAfterSaving { get; set; }
 
     public bool IsSchemaSource => Source == CodeSource.Schemas;
     public bool IsSampleSource => Source == CodeSource.Sample;
@@ -173,7 +284,7 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject
             _parsedSpecification = null;
             HasSpecification = specification is not null;
             SpecificationName = collection?.Name ?? "";
-            Schemas.Clear();
+            ClearSchemas();
             if (specification is not null)
             {
                 try
@@ -181,7 +292,11 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject
                     _parsedSpecification = await Task.Run(() => StructuredText.Parse(specification));
                     foreach (var entry in SchemaTypeBuilder.List(_parsedSpecification)) Schemas.Add(Track(new SchemaChoice(entry)));
                 }
-                catch (FormatException exception) { Problems = "The saved OpenAPI document could not be read: " + exception.Message; HasSpecification = false; }
+                catch (FormatException exception)
+                {
+                    Problems = "The saved OpenAPI document could not be read: " + exception.Message;
+                    HasSpecification = false;
+                }
             }
             var wanted = new[] { tab?.ResponseSchema, tab?.RequestSchema }.Where(name => name is not null).Select(name => name!.TrimEnd('[', ']')).ToHashSet(StringComparer.Ordinal);
             if (tab?.Response?.Response is { IsJson: true } response)
@@ -195,10 +310,10 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject
                 Source = CodeSource.Schemas;
                 foreach (var schema in Schemas) schema.IsSelected = wanted.Contains(schema.Name);
             }
-            else if (tab is { BodyMode: BodyMode.Json } && tab.Body.Trim().Length > 0)
+            else if (tab?.BodyEditor is { BodyMode: BodyMode.Json } bodyEditor && bodyEditor.Body.Trim().Length > 0)
             {
                 Source = CodeSource.Sample;
-                SampleText = tab.Body;
+                SampleText = bodyEditor.Body;
                 TopLevelName = CSharpNames.Pascal(tab.Name, "Root") + "Request";
             }
             else if (HasSpecification)
@@ -229,13 +344,32 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject
 
     private SchemaChoice Track(SchemaChoice choice)
     {
-        choice.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName != nameof(SchemaChoice.IsSelected)) return;
-            OnPropertyChanged(nameof(SchemaSummary));
-            if (!_loading) Regenerate();
-        };
+        choice.PropertyChanged += SchemaChoiceChanged;
         return choice;
+    }
+
+    private void SchemaChoiceChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName != nameof(SchemaChoice.IsSelected))
+            return;
+        OnPropertyChanged(nameof(SchemaSummary));
+        if (!_loading)
+            Regenerate();
+    }
+
+    private void ClearSchemas()
+    {
+        foreach (var schema in Schemas)
+            schema.PropertyChanged -= SchemaChoiceChanged;
+        Schemas.Clear();
+    }
+
+    public void Dispose()
+    {
+        ClearSchemas();
+        _pending?.Cancel();
+        _pending?.Dispose();
+        _pending = null;
     }
 
     partial void OnSchemaFilterChanged(string value)
@@ -243,7 +377,7 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject
         foreach (var schema in Schemas) schema.IsVisible = value.Trim().Length == 0 || schema.Name.Contains(value.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
-    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
         if (_loading || e.PropertyName is null) return;
@@ -260,9 +394,50 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject
         await SaveOptionsAsync();
     }
 
-    [RelayCommand] private void ShowSource(string? source) { if (Enum.TryParse<CodeSource>(source, out var parsed)) Source = parsed; }
-    [RelayCommand] private void SelectAllSchemas() { _loading = true; try { foreach (var schema in Schemas.Where(schema => schema.IsVisible)) schema.IsSelected = true; } finally { _loading = false; } Regenerate(); }
-    [RelayCommand] private void SelectNoSchemas() { _loading = true; try { foreach (var schema in Schemas) schema.IsSelected = false; } finally { _loading = false; } Regenerate(); }
+    [RelayCommand]
+    private void ShowSource(string? source)
+    {
+        if (Enum.TryParse<CodeSource>(source, out var parsed))
+        {
+            Source = parsed;
+        }
+    }
+
+    [RelayCommand]
+    private void SelectAllSchemas()
+    {
+        _loading = true;
+        try
+        {
+            foreach (var schema in Schemas.Where(schema => schema.IsVisible))
+            {
+                schema.IsSelected = true;
+            }
+        }
+        finally
+        {
+            _loading = false;
+        }
+        Regenerate();
+    }
+
+    [RelayCommand]
+    private void SelectNoSchemas()
+    {
+        _loading = true;
+        try
+        {
+            foreach (var schema in Schemas)
+            {
+                schema.IsSelected = false;
+            }
+        }
+        finally
+        {
+            _loading = false;
+        }
+        Regenerate();
+    }
 
     [RelayCommand]
     private void ResetOptions()
@@ -290,7 +465,11 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject
     private async Task SaveAsync()
     {
         await RegenerateNowAsync();
-        if (_generated.Count == 0) { _owner.Report("There is nothing to save: " + (Problems.Length > 0 ? Problems : "no types were generated.")); return; }
+        if (_generated.Count == 0)
+        {
+            _owner.Report("There is nothing to save: " + (Problems.Length > 0 ? Problems : "no types were generated."));
+            return;
+        }
         if (OutputDirectory.Trim().Length == 0) await BrowseFolderAsync();
         var folder = OutputDirectory.Trim();
         if (folder.Length == 0) return;
@@ -396,12 +575,39 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject
 
     public CSharpGeneratorOptions ToOptions() => new()
     {
-        Namespace = Namespace.Trim(), Framework = Framework, Version = Version, Arrays = Arrays, Numbers = Numbers, Any = Any, Dates = Dates, UseDateOnlyTimeOnly = UseDateOnlyTimeOnly,
-        GenerateEnums = GenerateEnums, Features = Features, Density = Density, UseRecords = UseRecords, InitOnlyProperties = InitOnlyProperties, VirtualProperties = VirtualProperties,
-        RequiredMembers = RequiredMembers, CheckRequired = CheckRequired, KeepPropertyNames = KeepPropertyNames, DocumentationComments = DocumentationComments,
-        InitializeCollections = InitializeCollections, BaseClass = BaseClass.Trim(), TopLevelName = TopLevelName.Trim(), MergeSimilarClasses = MergeSimilarClasses, DetectMaps = DetectMaps,
-        DetectEnums = DetectEnums, DetectUuids = DetectUuids, DetectDateTimes = DetectDateTimes, DetectIntegerStrings = DetectIntegerStrings, DetectBooleanStrings = DetectBooleanStrings,
-        AllPropertiesOptional = AllPropertiesOptional, Layout = Layout, OutputDirectory = OutputDirectory.Trim(), FileName = FileName.Trim(), OpenAfterSaving = OpenAfterSaving,
+        Namespace = Namespace.Trim(),
+        Framework = Framework,
+        Version = Version,
+        Arrays = Arrays,
+        Numbers = Numbers,
+        Any = Any,
+        Dates = Dates,
+        UseDateOnlyTimeOnly = UseDateOnlyTimeOnly,
+        GenerateEnums = GenerateEnums,
+        Features = Features,
+        Density = Density,
+        UseRecords = UseRecords,
+        InitOnlyProperties = InitOnlyProperties,
+        VirtualProperties = VirtualProperties,
+        RequiredMembers = RequiredMembers,
+        CheckRequired = CheckRequired,
+        KeepPropertyNames = KeepPropertyNames,
+        DocumentationComments = DocumentationComments,
+        InitializeCollections = InitializeCollections,
+        BaseClass = BaseClass.Trim(),
+        TopLevelName = TopLevelName.Trim(),
+        MergeSimilarClasses = MergeSimilarClasses,
+        DetectMaps = DetectMaps,
+        DetectEnums = DetectEnums,
+        DetectUuids = DetectUuids,
+        DetectDateTimes = DetectDateTimes,
+        DetectIntegerStrings = DetectIntegerStrings,
+        DetectBooleanStrings = DetectBooleanStrings,
+        AllPropertiesOptional = AllPropertiesOptional,
+        Layout = Layout,
+        OutputDirectory = OutputDirectory.Trim(),
+        FileName = FileName.Trim(),
+        OpenAfterSaving = OpenAfterSaving,
     };
 
     private void Apply(CSharpGeneratorOptions options)
@@ -410,15 +616,44 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject
         _loading = true;
         try
         {
-            Namespace = options.Namespace; Framework = options.Framework; Version = options.Version; Arrays = options.Arrays; Numbers = options.Numbers; Any = options.Any; Dates = options.Dates;
-            UseDateOnlyTimeOnly = options.UseDateOnlyTimeOnly; GenerateEnums = options.GenerateEnums; Features = options.Features; Density = options.Density; UseRecords = options.UseRecords;
-            InitOnlyProperties = options.InitOnlyProperties; VirtualProperties = options.VirtualProperties; RequiredMembers = options.RequiredMembers; CheckRequired = options.CheckRequired;
-            KeepPropertyNames = options.KeepPropertyNames; DocumentationComments = options.DocumentationComments; InitializeCollections = options.InitializeCollections; BaseClass = options.BaseClass;
-            TopLevelName = options.TopLevelName; MergeSimilarClasses = options.MergeSimilarClasses; DetectMaps = options.DetectMaps; DetectEnums = options.DetectEnums; DetectUuids = options.DetectUuids;
-            DetectDateTimes = options.DetectDateTimes; DetectIntegerStrings = options.DetectIntegerStrings; DetectBooleanStrings = options.DetectBooleanStrings; AllPropertiesOptional = options.AllPropertiesOptional;
-            Layout = options.Layout; OutputDirectory = options.OutputDirectory; FileName = options.FileName; OpenAfterSaving = options.OpenAfterSaving;
+            Namespace = options.Namespace;
+            Framework = options.Framework;
+            Version = options.Version;
+            Arrays = options.Arrays;
+            Numbers = options.Numbers;
+            Any = options.Any;
+            Dates = options.Dates;
+            UseDateOnlyTimeOnly = options.UseDateOnlyTimeOnly;
+            GenerateEnums = options.GenerateEnums;
+            Features = options.Features;
+            Density = options.Density;
+            UseRecords = options.UseRecords;
+            InitOnlyProperties = options.InitOnlyProperties;
+            VirtualProperties = options.VirtualProperties;
+            RequiredMembers = options.RequiredMembers;
+            CheckRequired = options.CheckRequired;
+            KeepPropertyNames = options.KeepPropertyNames;
+            DocumentationComments = options.DocumentationComments;
+            InitializeCollections = options.InitializeCollections;
+            BaseClass = options.BaseClass;
+            TopLevelName = options.TopLevelName;
+            MergeSimilarClasses = options.MergeSimilarClasses;
+            DetectMaps = options.DetectMaps;
+            DetectEnums = options.DetectEnums;
+            DetectUuids = options.DetectUuids;
+            DetectDateTimes = options.DetectDateTimes;
+            DetectIntegerStrings = options.DetectIntegerStrings;
+            DetectBooleanStrings = options.DetectBooleanStrings;
+            AllPropertiesOptional = options.AllPropertiesOptional;
+            Layout = options.Layout;
+            OutputDirectory = options.OutputDirectory;
+            FileName = options.FileName;
+            OpenAfterSaving = options.OpenAfterSaving;
         }
-        finally { _loading = loading; }
+        finally
+        {
+            _loading = loading;
+        }
     }
 
     private async Task LoadOptionsAsync()

@@ -18,24 +18,72 @@ public sealed partial class ObjectBrowserViewModel(IObjectBrowserHost host, ICli
     public ObservableCollection<RootPathRow> RootPaths { get; } = [];
     public ObservableCollection<ObjectNodeViewModel> FieldNodes { get; } = [];
     public ObservableCollection<TrailItem> Trail { get; } = [];
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(EstimateReferenceCommand))] public partial MemoryReferenceInfo? SelectedReference { get; set; }
-    [ObservableProperty] public partial MemoryReferenceInfo? SelectedIncomingReference { get; set; }
-    [ObservableProperty] public partial MemoryReferenceInfo? SelectedOutgoingReference { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(OwnSize), nameof(RetainedSize), nameof(ObjectState), nameof(ReferenceCoverage), nameof(ObjectTitle), nameof(ObjectNamespace),
-        nameof(ReachabilityBadge), nameof(ReachabilityTone), nameof(GenerationBadge), nameof(IsPinnedObject), nameof(RetainedShare), nameof(RetainedShareText), nameof(WhyAliveSummary)),
-        NotifyCanExecuteChangedFor(nameof(EstimateObjectCommand), nameof(EstimateReferenceCommand))]
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(EstimateReferenceCommand))]
+    public partial MemoryReferenceInfo? SelectedReference { get; set; }
+
+    [ObservableProperty]
+    public partial MemoryReferenceInfo? SelectedIncomingReference { get; set; }
+
+    [ObservableProperty]
+    public partial MemoryReferenceInfo? SelectedOutgoingReference { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OwnSize))]
+    [NotifyPropertyChangedFor(nameof(RetainedSize))]
+    [NotifyPropertyChangedFor(nameof(ObjectState))]
+    [NotifyPropertyChangedFor(nameof(ReferenceCoverage))]
+    [NotifyPropertyChangedFor(nameof(ObjectTitle))]
+    [NotifyPropertyChangedFor(nameof(ObjectNamespace))]
+    [NotifyPropertyChangedFor(nameof(ReachabilityBadge))]
+    [NotifyPropertyChangedFor(nameof(ReachabilityTone))]
+    [NotifyPropertyChangedFor(nameof(GenerationBadge))]
+    [NotifyPropertyChangedFor(nameof(IsPinnedObject))]
+    [NotifyPropertyChangedFor(nameof(RetainedShare))]
+    [NotifyPropertyChangedFor(nameof(RetainedShareText))]
+    [NotifyPropertyChangedFor(nameof(WhyAliveSummary))]
+    [NotifyCanExecuteChangedFor(nameof(EstimateObjectCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EstimateReferenceCommand))]
     public partial MemoryObjectDetails? Details { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(EstimateSize), nameof(EstimateHeading))] public partial MemoryReleaseEstimate? ReleaseEstimate { get; set; }
-    [ObservableProperty] public partial IReadOnlyList<int> ReleasedObjects { get; set; } = [];
-    [ObservableProperty] public partial string ReleaseDescription { get; set; } = "Choose an incoming or outgoing reference to model removing that slot, or estimate releasing all owners of this object.";
-    [ObservableProperty] public partial int InspectorTab { get; set; }
-    [ObservableProperty] public partial bool IsInspecting { get; set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(EstimateObjectCommand), nameof(EstimateReferenceCommand))] public partial bool IsEstimating { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(RetainedHeading))] public partial MemoryRetainedComposition? RetainedComposition { get; set; }
-    [ObservableProperty] public partial IReadOnlyList<RetainedTypeRow> RetainedTypes { get; set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<RetainedTypeRow> ReleasedTypes { get; set; } = [];
-    [ObservableProperty] public partial string ObjectPreview { get; set; } = "";
-    [ObservableProperty] public partial string ObjectShape { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EstimateSize))]
+    [NotifyPropertyChangedFor(nameof(EstimateHeading))]
+    public partial MemoryReleaseEstimate? ReleaseEstimate { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<int> ReleasedObjects { get; set; } = [];
+
+    [ObservableProperty]
+    public partial string ReleaseDescription { get; set; } = "Choose an incoming or outgoing reference to model removing that slot, or estimate releasing all owners of this object.";
+
+    [ObservableProperty]
+    public partial int InspectorTab { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsInspecting { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(EstimateObjectCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EstimateReferenceCommand))]
+    public partial bool IsEstimating { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RetainedHeading))]
+    public partial MemoryRetainedComposition? RetainedComposition { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<RetainedTypeRow> RetainedTypes { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<RetainedTypeRow> ReleasedTypes { get; set; } = [];
+
+    [ObservableProperty]
+    public partial string ObjectPreview { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string ObjectShape { get; set; } = "";
     public string OwnSize => Details is { } d ? MemorySize.Format(d.Object.ShallowBytes) : "—";
     public string RetainedSize => Details is { } d ? MemorySize.Format(d.Object.RetainedBytes) : "—";
     public string ObjectTitle => Details is { } d ? MemoryLabels.ShortType(d.Object.Type) : "";
@@ -65,7 +113,8 @@ public sealed partial class ObjectBrowserViewModel(IObjectBrowserHost host, ICli
 
     partial void OnDetailsChanged(MemoryObjectDetails? value)
     {
-        RootPaths.Clear(); if (value is not null) foreach (var path in value.RootPaths) RootPaths.Add(RootPathRow.Create(path));
+        RootPaths.Clear();
+        if (value is not null) foreach (var path in value.RootPaths) RootPaths.Add(RootPathRow.Create(path));
         if (value is not null)
         {
             _labels[value.Object.Id] = MemoryLabels.ShortType(value.Object.Type);
@@ -89,17 +138,42 @@ public sealed partial class ObjectBrowserViewModel(IObjectBrowserHost host, ICli
     private bool CanEstimate() => host.CanUseCapture && Details is not null && !IsInspecting && !IsEstimating;
     private bool CanEstimateReference() => CanEstimate() && SelectedReference is { IsPermanent: false };
 
-    [RelayCommand] internal Task InspectObjectAsync(int objectId, CancellationToken token) => NavigateAsync(objectId, Navigation.New, token);
-    [RelayCommand] private async Task BackAsync() { if (_back.Count > 0) await NavigateAsync(_back[^1], Navigation.Back, host.Lifetime); }
-    [RelayCommand] private async Task ForwardAsync() { if (_forward.Count > 0) await NavigateAsync(_forward[^1], Navigation.Forward, host.Lifetime); }
-    [RelayCommand] private Task NavigateTrailAsync(TrailItem? item) => item is null || item.IsCurrent ? Task.CompletedTask : NavigateAsync(item.Id, Navigation.New, host.Lifetime);
-    [RelayCommand] private Task OpenReferenceOwnerAsync(MemoryReferenceInfo? reference) => reference?.FromId is int id ? InspectObjectAsync(id, host.Lifetime) : Task.CompletedTask;
-    [RelayCommand] private Task OpenReferenceTargetAsync(MemoryReferenceInfo? reference) => reference is null ? Task.CompletedTask : InspectObjectAsync(reference.ToId, host.Lifetime);
-    [RelayCommand] private Task OpenFieldObjectAsync(MemoryFieldInfo? field) => field?.ObjectId is int id ? InspectObjectAsync(id, host.Lifetime) : Task.CompletedTask;
-    [RelayCommand] private Task OpenNodeAsync(ObjectNodeViewModel? node) => node?.ObjectId is int id ? InspectObjectAsync(id, host.Lifetime) : Task.CompletedTask;
-    [RelayCommand] private Task OpenPathStepAsync(PathStep? step) => step is null ? Task.CompletedTask : InspectObjectAsync(step.TargetId, host.Lifetime);
-    [RelayCommand] private Task OpenRetainedTypeAsync(RetainedTypeRow? row) { if (row?.Type.TypeKey is string key) host.OpenType(key); return Task.CompletedTask; }
-    [RelayCommand] private void SelectPathStep(PathStep? step) { if (step is not null && step.Reference.ToId == Details?.Object.Id) SelectedReference = step.Reference; }
+    [RelayCommand]
+    internal Task InspectObjectAsync(int objectId, CancellationToken token) => NavigateAsync(objectId, Navigation.New, token);
+
+    [RelayCommand]
+    private async Task BackAsync() { if (_back.Count > 0) await NavigateAsync(_back[^1], Navigation.Back, host.Lifetime); }
+
+    [RelayCommand]
+    private async Task ForwardAsync() { if (_forward.Count > 0) await NavigateAsync(_forward[^1], Navigation.Forward, host.Lifetime); }
+
+    [RelayCommand]
+    private Task NavigateTrailAsync(TrailItem? item) => item is null || item.IsCurrent ? Task.CompletedTask : NavigateAsync(item.Id, Navigation.New, host.Lifetime);
+
+    [RelayCommand]
+    private Task OpenReferenceOwnerAsync(MemoryReferenceInfo? reference) => reference?.FromId is int id ? InspectObjectAsync(id, host.Lifetime) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task OpenReferenceTargetAsync(MemoryReferenceInfo? reference) => reference is null ? Task.CompletedTask : InspectObjectAsync(reference.ToId, host.Lifetime);
+
+    [RelayCommand]
+    private Task OpenFieldObjectAsync(MemoryFieldInfo? field) => field?.ObjectId is int id ? InspectObjectAsync(id, host.Lifetime) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task OpenNodeAsync(ObjectNodeViewModel? node) => node?.ObjectId is int id ? InspectObjectAsync(id, host.Lifetime) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task OpenPathStepAsync(PathStep? step) => step is null ? Task.CompletedTask : InspectObjectAsync(step.TargetId, host.Lifetime);
+
+    [RelayCommand]
+    private Task OpenRetainedTypeAsync(RetainedTypeRow? row)
+    {
+        if (row?.Type.TypeKey is string key) host.OpenType(key);
+        return Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private void SelectPathStep(PathStep? step) { if (step is not null && step.Reference.ToId == Details?.Object.Id) SelectedReference = step.Reference; }
 
     private enum Navigation { New, Back, Forward, Replace }
 
@@ -114,20 +188,35 @@ public sealed partial class ObjectBrowserViewModel(IObjectBrowserHost host, ICli
         {
             switch (navigation)
             {
-                case Navigation.New: _back.Add(previous); _forward.Clear(); break;
-                case Navigation.Back: _back.RemoveAt(_back.Count - 1); _forward.Add(previous); break;
-                case Navigation.Forward: _forward.RemoveAt(_forward.Count - 1); _back.Add(previous); break;
+                case Navigation.New: _back.Add(previous);
+                _forward.Clear();
+                break;
+                case Navigation.Back: _back.RemoveAt(_back.Count - 1);
+                _forward.Add(previous);
+                break;
+                case Navigation.Forward: _forward.RemoveAt(_forward.Count - 1);
+                _back.Add(previous);
+                break;
             }
             if (_back.Count > 50) _back.RemoveAt(0);
         }
         else if (navigation == Navigation.Back && _back.Count > 0) _back.RemoveAt(_back.Count - 1);
         else if (navigation == Navigation.Forward && _forward.Count > 0) _forward.RemoveAt(_forward.Count - 1);
         UpdateTrail(objectId);
-        CancelInspection(); host.ClearGraph();
+        CancelInspection();
+        host.ClearGraph();
         _inspection = CancellationTokenSource.CreateLinkedTokenSource(token, host.Lifetime);
-        var operationToken = _inspection.Token; var revision = host.Revision; var selection = ++_inspectionRevision;
+        var operationToken = _inspection.Token;
+        var revision = host.Revision;
+        var selection = ++_inspectionRevision;
         _pendingObject = objectId;
-        IsInspecting = true; Details = null; SelectedReference = null; SelectedIncomingReference = null; SelectedOutgoingReference = null; ResetEstimate(); ResetContent();
+        IsInspecting = true;
+        Details = null;
+        SelectedReference = null;
+        SelectedIncomingReference = null;
+        SelectedOutgoingReference = null;
+        ResetEstimate();
+        ResetContent();
         try
         {
             bool Current() => !host.IsDisposed && revision == host.Revision && selection == _inspectionRevision;
@@ -149,8 +238,14 @@ public sealed partial class ObjectBrowserViewModel(IObjectBrowserHost host, ICli
         catch (Exception ex) { if (!host.IsDisposed && revision == host.Revision && selection == _inspectionRevision) host.ReportStatus("Object inspection failed: " + ex.Message); }
         finally
         {
-            if (selection == _inspectionRevision) { IsInspecting = false; _pendingObject = null; NotifyEstimates(); }
-            OnPropertyChanged(nameof(CanGoBack)); OnPropertyChanged(nameof(CanGoForward));
+            if (selection == _inspectionRevision)
+            {
+                IsInspecting = false;
+                _pendingObject = null;
+                NotifyEstimates();
+            }
+            OnPropertyChanged(nameof(CanGoBack));
+            OnPropertyChanged(nameof(CanGoForward));
         }
     }
     private int? _pendingObject;
@@ -175,23 +270,45 @@ public sealed partial class ObjectBrowserViewModel(IObjectBrowserHost host, ICli
         var ids = _back.TakeLast(4).Append(current).Concat(_forward.AsEnumerable().Reverse().Take(2)).ToArray();
         Trail.Clear();
         foreach (var id in ids) Trail.Add(new(id, _labels.GetValueOrDefault(id, "Object"), id == current));
-        OnPropertyChanged(nameof(CanGoBack)); OnPropertyChanged(nameof(CanGoForward));
+        OnPropertyChanged(nameof(CanGoBack));
+        OnPropertyChanged(nameof(CanGoForward));
     }
 
-    internal void ResetHistory() { _back.Clear(); _forward.Clear(); _labels.Clear(); Trail.Clear(); _pendingObject = null; OnPropertyChanged(nameof(CanGoBack)); OnPropertyChanged(nameof(CanGoForward)); }
-    private void ResetContent() { FieldNodes.Clear(); RetainedComposition = null; ObjectPreview = ""; ObjectShape = ""; }
+    internal void ResetHistory()
+    {
+        _back.Clear();
+        _forward.Clear();
+        _labels.Clear();
+        Trail.Clear();
+        _pendingObject = null;
+        OnPropertyChanged(nameof(CanGoBack));
+        OnPropertyChanged(nameof(CanGoForward));
+    }
+    private void ResetContent()
+    {
+        FieldNodes.Clear();
+        RetainedComposition = null;
+        ObjectPreview = "";
+        ObjectShape = "";
+    }
 
     /// <summary>Drops the current object without choosing another.</summary>
     internal void ClearObject()
     {
         CancelInspection();
-        Details = null; SelectedReference = null; SelectedIncomingReference = null; SelectedOutgoingReference = null;
-        ResetEstimate(); ResetContent(); NotifyEstimates();
+        Details = null;
+        SelectedReference = null;
+        SelectedIncomingReference = null;
+        SelectedOutgoingReference = null;
+        ResetEstimate();
+        ResetContent();
+        NotifyEstimates();
     }
 
     private void ApplyRootChildren(MemoryObjectChildren children)
     {
-        ObjectPreview = children.Preview; ObjectShape = children.Shape;
+        ObjectPreview = children.Preview;
+        ObjectShape = children.Shape;
         FieldNodes.Clear();
         foreach (var node in NodesFor(children, 0, null)) FieldNodes.Add(node);
     }
@@ -239,19 +356,25 @@ public sealed partial class ObjectBrowserViewModel(IObjectBrowserHost host, ICli
         catch (Exception ex) when (ex is not OutOfMemoryException) { if (selection == _inspectionRevision) host.ReportStatus("Could not load more members: " + ex.Message); }
     }
 
-    [RelayCommand(CanExecute = nameof(CanEstimate), IncludeCancelCommand = true)] private Task EstimateObjectAsync(CancellationToken token) => EstimateAsync(null, token);
-    [RelayCommand(CanExecute = nameof(CanEstimateReference), IncludeCancelCommand = true)] private Task EstimateReferenceAsync(CancellationToken token) => EstimateAsync(SelectedReference?.Id, token);
+    [RelayCommand(CanExecute = nameof(CanEstimate), IncludeCancelCommand = true)]
+    private Task EstimateObjectAsync(CancellationToken token) => EstimateAsync(null, token);
+
+    [RelayCommand(CanExecute = nameof(CanEstimateReference), IncludeCancelCommand = true)]
+    private Task EstimateReferenceAsync(CancellationToken token) => EstimateAsync(SelectedReference?.Id, token);
     private async Task EstimateAsync(int? referenceId, CancellationToken token)
     {
         if (host.Session is not { } session || Details is not { } detail) return;
-        var revision = host.Revision; var selection = _inspectionRevision;
+        var revision = host.Revision;
+        var selection = _inspectionRevision;
         using var operation = CancellationTokenSource.CreateLinkedTokenSource(token, host.Lifetime, _inspection?.Token ?? host.Lifetime);
-        IsEstimating = true; InspectorTab = MemoryProfilerViewModel.KeepsAliveTab;
+        IsEstimating = true;
+        InspectorTab = MemoryProfilerViewModel.KeepsAliveTab;
         try
         {
             var estimate = await session.EstimateReleaseAsync(new(detail.Object.Id, referenceId), operation.Token);
             if (host.IsDisposed || revision != host.Revision || selection != _inspectionRevision) return;
-            ReleaseEstimate = estimate; ReleasedObjects = estimate.ObjectSample;
+            ReleaseEstimate = estimate;
+            ReleasedObjects = estimate.ObjectSample;
             ReleaseDescription = (referenceId is null ? "All owners removed: " : $"Reference slot {referenceId} removed: ") + estimate.Explanation;
             host.ReportStatus(estimate.SelectedObjectRemainsReachable ? "The object remains rooted. A surviving root path is shown in the estimate." : $"{estimate.ReclaimableObjects:N0} objects become eligible in the modeled graph.");
         }
@@ -259,9 +382,25 @@ public sealed partial class ObjectBrowserViewModel(IObjectBrowserHost host, ICli
         catch (Exception ex) { if (!host.IsDisposed && revision == host.Revision && selection == _inspectionRevision) host.ReportStatus("Reference-removal estimate failed: " + ex.Message); }
         finally { IsEstimating = false; }
     }
-    private void ResetEstimate() { ReleaseEstimate = null; ReleasedObjects = []; ReleaseDescription = "Choose a reference slot, or estimate removing all owners of the selected object. This does not change the running app."; }
-    internal void NotifyEstimates() { EstimateObjectCommand.NotifyCanExecuteChanged(); EstimateReferenceCommand.NotifyCanExecuteChanged(); }
-    internal void CancelInspection() { _inspectionRevision++; _inspection?.Cancel(); _inspection?.Dispose(); _inspection = null; IsInspecting = false; }
+    private void ResetEstimate()
+    {
+        ReleaseEstimate = null;
+        ReleasedObjects = [];
+        ReleaseDescription = "Choose a reference slot, or estimate removing all owners of the selected object. This does not change the running app.";
+    }
+    internal void NotifyEstimates()
+    {
+        EstimateObjectCommand.NotifyCanExecuteChanged();
+        EstimateReferenceCommand.NotifyCanExecuteChanged();
+    }
+    internal void CancelInspection()
+    {
+        _inspectionRevision++;
+        _inspection?.Cancel();
+        _inspection?.Dispose();
+        _inspection = null;
+        IsInspecting = false;
+    }
 
     [RelayCommand]
     private void CopyAddress()

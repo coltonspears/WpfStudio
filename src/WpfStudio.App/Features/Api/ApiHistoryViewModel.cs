@@ -15,7 +15,10 @@ public sealed partial class ApiHistoryEntryViewModel(ResponseRecord record) : Ob
 {
     public ResponseRecord Record { get; } = record;
     public string Id => Record.Id;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Label))] public partial bool IsExample { get; set; } = record.IsExample;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Label))]
+    public partial bool IsExample { get; set; } = record.IsExample;
     public string StatusText => $"{Record.StatusCode} {Record.ReasonPhrase}".Trim();
     public string Tone => Record.StatusCode switch { >= 200 and < 300 => "Success", >= 300 and < 400 => "Redirect", >= 400 and < 500 => "ClientError", >= 500 => "ServerError", _ => "Error" };
     public string When => Record.ReceivedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
@@ -40,22 +43,47 @@ public sealed partial class ApiHistoryViewModel : ObservableObject
     private string? _loadedFor;
     private ResponseHistoryStore? _loadedFrom;
 
-    internal ApiHistoryViewModel(ApiClientViewModel owner, ApiRequestTabViewModel tab) { _owner = owner; _tab = tab; }
+    internal ApiHistoryViewModel(ApiClientViewModel owner, ApiRequestTabViewModel tab)
+    {
+        _owner = owner;
+        _tab = tab;
+    }
 
     public ObservableCollection<ApiHistoryEntryViewModel> Entries { get; } = [];
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CompareChoices), nameof(HasSelection), nameof(ViewText), nameof(ViewLanguage))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CompareChoices))]
+    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    [NotifyPropertyChangedFor(nameof(ViewText))]
+    [NotifyPropertyChangedFor(nameof(ViewLanguage))]
+    [NotifyPropertyChangedFor(nameof(DiffFileName))]
     public partial ApiHistoryEntryViewModel? Selected { get; set; }
+
     /// <summary>The entry the selected one is compared with; null shows the selected one alone.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsComparing))] public partial ApiHistoryEntryViewModel? CompareWith { get; set; }
-    [ObservableProperty] public partial string? DiffBefore { get; set; }
-    [ObservableProperty] public partial string? DiffAfter { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsComparing))]
+    public partial ApiHistoryEntryViewModel? CompareWith { get; set; }
+
+    [ObservableProperty]
+    public partial string? DiffBefore { get; set; }
+
+    [ObservableProperty]
+    public partial string? DiffAfter { get; set; }
+
     /// <summary>Shown instead of a diff when the two are the same.</summary>
-    [ObservableProperty] public partial string? DiffMessage { get; set; }
-    [ObservableProperty] public partial string DiffSummary { get; set; } = "";
+    [ObservableProperty]
+    public partial string? DiffMessage { get; set; }
+
+    [ObservableProperty]
+    public partial string DiffSummary { get; set; } = "";
+
     /// <summary>"Same as the example" or what differs, after a send; empty when the request has no example.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasVerdict))] public partial string ExampleVerdict { get; set; } = "";
-    [ObservableProperty] public partial string ExampleTone { get; set; } = "Success";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasVerdict))]
+    public partial string ExampleVerdict { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string ExampleTone { get; set; } = "Success";
 
     public bool HasEntries => Entries.Count > 0;
     public bool HasSelection => Selected is not null;
@@ -87,7 +115,8 @@ public sealed partial class ApiHistoryViewModel : ObservableObject
         // A load that failed is tried again rather than failing every later send.
         if (_loading is { IsFaulted: false } && key == _loadedFor && ReferenceEquals(store, _loadedFrom)) return _loading;
         var previous = _file;
-        _loadedFor = key; _loadedFrom = store;
+        _loadedFor = key;
+        _loadedFrom = store;
         return _loading = LoadAsync(store, key, previous);
     }
 
@@ -156,7 +185,10 @@ public sealed partial class ApiHistoryViewModel : ObservableObject
         foreach (var record in _file.Entries) Entries.Add(new ApiHistoryEntryViewModel(record));
         Selected = Entries.FirstOrDefault(entry => entry.Id == selected) ?? Entries.FirstOrDefault();
         CompareWith = Entries.FirstOrDefault(entry => entry.Id == compared && !ReferenceEquals(entry, Selected));
-        OnPropertyChanged(nameof(HasEntries)); OnPropertyChanged(nameof(CountLabel)); OnPropertyChanged(nameof(Summary)); OnPropertyChanged(nameof(CompareChoices));
+        OnPropertyChanged(nameof(HasEntries));
+        OnPropertyChanged(nameof(CountLabel));
+        OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(CompareChoices));
         UpdateDiff();
     }
 
@@ -170,12 +202,17 @@ public sealed partial class ApiHistoryViewModel : ObservableObject
 
     private void UpdateDiff()
     {
-        if (Selected is not { } after || CompareWith is not { } before) { DiffBefore = DiffAfter = DiffMessage = null; DiffSummary = ""; return; }
+        if (Selected is not { } after || CompareWith is not { } before)
+        {
+            DiffBefore = DiffAfter = DiffMessage = null;
+            DiffSummary = "";
+            return;
+        }
         var diff = ResponseComparison.Compare(before.Record, after.Record);
-        DiffBefore = diff.Before; DiffAfter = diff.After;
+        DiffBefore = diff.Before;
+        DiffAfter = diff.After;
         DiffMessage = diff.Same ? "The two responses are the same. Headers that change on every response, such as Date, are not compared." : null;
         DiffSummary = diff.Same ? "Same" : "Differs: " + string.Join(", ", diff.Differences);
-        OnPropertyChanged(nameof(DiffFileName));
     }
 
     // ------------------------------------------------------------------ commands
@@ -187,9 +224,18 @@ public sealed partial class ApiHistoryViewModel : ObservableObject
         await EnsureLoadedAsync();
         _tab.ResponseSection = ApiRequestTabViewModel.HistorySection;
         var example = Entries.FirstOrDefault(entry => entry.IsExample);
-        if (example is null) { _owner.Report("This request has no example yet. Choose a response under History and save it as an example."); return; }
+        if (example is null)
+        {
+            _owner.Report("This request has no example yet. Choose a response under History and save it as an example.");
+            return;
+        }
         var latest = Entries.FirstOrDefault(entry => !entry.IsExample) ?? Entries.FirstOrDefault(entry => !ReferenceEquals(entry, example));
-        if (latest is null) { Selected = example; _owner.Report("Send the request to compare its response with the example."); return; }
+        if (latest is null)
+        {
+            Selected = example;
+            _owner.Report("Send the request to compare its response with the example.");
+            return;
+        }
         Selected = latest;
         CompareWith = example;
     }
@@ -199,10 +245,15 @@ public sealed partial class ApiHistoryViewModel : ObservableObject
     {
         entry ??= Selected;
         if (entry is null) return;
-        if (!ResponseHistory.Pin(_file, entry.Id)) { _owner.Report($"A request keeps up to {ResponseHistory.MaxExamples} examples. Remove one first."); return; }
+        if (!ResponseHistory.Pin(_file, entry.Id))
+        {
+            _owner.Report($"A request keeps up to {ResponseHistory.MaxExamples} examples. Remove one first.");
+            return;
+        }
         entry.IsExample = true;
         await SaveAsync(_file, _owner.ResponseHistory);
-        OnPropertyChanged(nameof(Summary)); OnPropertyChanged(nameof(CompareChoices));
+        OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(CompareChoices));
         _owner.Report(IsDraft ? "Saved as an example. Save the request to a collection to keep it." : "Saved as an example: it is kept, and each new response is compared with it.");
     }
 

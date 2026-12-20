@@ -5,9 +5,6 @@
                     xmlns:req="clr-namespace:WpfStudio.Api.Requests;assembly=WpfStudio.Api"
                     xmlns:testing="clr-namespace:WpfStudio.Api.Testing;assembly=WpfStudio.Api">
   <!-- The request's Headers and Tests sections and the response's Tests and Tree views, kept out of ApiClientPane.xaml. -->
-  <ResourceDictionary.MergedDictionaries>
-    <ResourceDictionary Source="ApiStyles.xaml" />
-  </ResourceDictionary.MergedDictionaries>
 
   <api:ImageBytesConverter x:Key="ImageBytes" />
 

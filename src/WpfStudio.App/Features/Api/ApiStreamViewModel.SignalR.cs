@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.Api.Models;
 using WpfStudio.Api.Requests;
 using WpfStudio.Api.Streams;
@@ -50,23 +51,58 @@ public sealed partial class ApiStreamViewModel
     private const int MaxTargets = 200;
     private readonly List<SignalRRememberedMethod> _remembered = [];
     private readonly List<SignalRInvocation> _streams = [];
+    private readonly HashSet<string> _seenTargets = new(StringComparer.Ordinal) { AllTargets };
     private SignalRSession? _hub;
     private bool _loadingHub;
 
     /// <summary>The request is a SignalR hub: Send connects to it.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsActive), nameof(CanChooseKind), nameof(ShowHubOffer), nameof(EmptyText))] public partial bool IsHub { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsActive))]
+    [NotifyPropertyChangedFor(nameof(CanChooseKind))]
+    [NotifyPropertyChangedFor(nameof(ShowHubOffer))]
+    [NotifyPropertyChangedFor(nameof(EmptyText))]
+    public partial bool IsHub { get; set; }
+
     /// <summary>A plain send to the address was answered as a hub answers: the kind is offered.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsActive), nameof(CanChooseKind), nameof(ShowHubOffer))] public partial bool HubOffered { get; set; }
-    [ObservableProperty] public partial bool SkipNegotiation { get; set; }
-    [ObservableProperty] public partial bool ShowPings { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanInvoke))] public partial string HubMethod { get; set; } = "";
-    [ObservableProperty] public partial string HubArguments { get; set; } = "[]";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanInvoke), nameof(HasArgumentsError))] public partial string ArgumentsError { get; set; } = "";
-    [ObservableProperty] public partial SignalRInvokeMode InvokeMode { get; set; }
-    [ObservableProperty] public partial string TargetFilter { get; set; } = AllTargets;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsActive))]
+    [NotifyPropertyChangedFor(nameof(CanChooseKind))]
+    [NotifyPropertyChangedFor(nameof(ShowHubOffer))]
+    public partial bool HubOffered { get; set; }
+
+    [ObservableProperty]
+    public partial bool SkipNegotiation { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowPings { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanInvoke))]
+    [NotifyCanExecuteChangedFor(nameof(InvokeCommand))]
+    public partial string HubMethod { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string HubArguments { get; set; } = "[]";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanInvoke))]
+    [NotifyPropertyChangedFor(nameof(HasArgumentsError))]
+    [NotifyCanExecuteChangedFor(nameof(InvokeCommand))]
+    public partial string ArgumentsError { get; set; } = "";
+
+    [ObservableProperty]
+    public partial SignalRInvokeMode InvokeMode { get; set; }
+
+    [ObservableProperty]
+    public partial string TargetFilter { get; set; } = AllTargets;
+
     /// <summary>Said under the hub's settings when the access token went in the address.</summary>
-    [ObservableProperty] public partial string AccessTokenNote { get; set; } = "";
-    [ObservableProperty] public partial bool HasRunningStream { get; set; }
+    [ObservableProperty]
+    public partial string AccessTokenNote { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CancelStreamCommand))]
+    public partial bool HasRunningStream { get; set; }
 
     public ObservableCollection<string> HubMethods { get; } = [];
     /// <summary>"All targets", then every method the hub called or answered for, in the order first seen.</summary>
@@ -104,7 +140,11 @@ public sealed partial class ApiStreamViewModel
         {
             var options = new SignalRConnectOptions { SkipNegotiation = SkipNegotiation, KeepAliveInterval = HubKeepAlive, ServerTimeout = HubServerTimeout };
             var session = await SignalRSession.ConnectAsync(_owner.Sender, request, collection, environment, options, item => _inbox.Post(generation, StreamEntryViewModel.From(item)), cancellationToken);
-            if (generation != _inbox.Generation) { await session.DisposeAsync(); return; }
+            if (generation != _inbox.Generation)
+            {
+                await session.DisposeAsync();
+                return;
+            }
             _hub = session;
             IsLive = true;
             StateText = "Connected to the hub at " + session.Address;
@@ -153,11 +193,21 @@ public sealed partial class ApiStreamViewModel
         return true;
     }
 
-    private void HubStateChanged() { OnPropertyChanged(nameof(CanInvoke)); OnPropertyChanged(nameof(CanReconnect)); }
+    private void HubStateChanged()
+    {
+        OnPropertyChanged(nameof(CanInvoke));
+        OnPropertyChanged(nameof(CanReconnect));
+        InvokeCommand.NotifyCanExecuteChanged();
+    }
 
     partial void OnIsLiveChanged(bool value) => HubStateChanged();
 
-    partial void OnModeChanged(StreamMode value) { OnPropertyChanged(nameof(IsSignalR)); OnPropertyChanged(nameof(CanChooseKind)); OnPropertyChanged(nameof(EmptyText)); }
+    partial void OnModeChanged(StreamMode value)
+    {
+        OnPropertyChanged(nameof(IsSignalR));
+        OnPropertyChanged(nameof(CanChooseKind));
+        OnPropertyChanged(nameof(EmptyText));
+    }
 
     [RelayCommand]
     private void Reconnect() => _tab.SendCommand.Execute(null);
@@ -178,9 +228,12 @@ public sealed partial class ApiStreamViewModel
 
     partial void OnIsHubChanged(bool value)
     {
-        if (!value && _hub is not null) EndConnectionAsync(quiet: true).Forget(fault => _owner.Report("The hub connection could not be closed: " + fault.Message));
+        if (!value && _hub is not null)
+        {
+            EndConnectionAsync(quiet: true).Forget(fault => _owner.Report("The hub connection could not be closed: " + fault.Message));
+        }
         HubStateChanged();
-        _tab.StreamKindChanged();
+        _owner.Messenger.Send(new RequestStreamKindChangedMessage(this));
         HubEdited();
     }
 
@@ -196,7 +249,10 @@ public sealed partial class ApiStreamViewModel
 
     private void HubEdited()
     {
-        if (!_loadingHub) _tab.MessagesEdited();
+        if (!_loadingHub)
+        {
+            _owner.Messenger.Send(new RequestMessagesEditedMessage(this));
+        }
     }
 
     // ------------------------------------------------------------------ invoking
@@ -214,12 +270,20 @@ public sealed partial class ApiStreamViewModel
     private void CheckArguments() =>
         ArgumentsError = SignalRProtocol.TryReadArguments(_owner.ResolveVariables(_tab, HubArguments), out _, out var error) ? "" : error;
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanInvoke))]
     private async Task InvokeAsync()
     {
-        if (_hub is not { } hub) { _owner.Report("Connect first: Connect negotiates with the hub and opens the connection."); return; }
+        if (_hub is not { } hub)
+        {
+            _owner.Report("Connect first: Connect negotiates with the hub and opens the connection.");
+            return;
+        }
         var method = _owner.ResolveVariables(_tab, HubMethod).Trim();
-        if (!SignalRProtocol.TryReadArguments(_owner.ResolveVariables(_tab, HubArguments), out var arguments, out var error)) { ArgumentsError = error; return; }
+        if (!SignalRProtocol.TryReadArguments(_owner.ResolveVariables(_tab, HubArguments), out var arguments, out var error))
+        {
+            ArgumentsError = error;
+            return;
+        }
         try
         {
             var invocation = await hub.InvokeAsync(method, arguments, InvokeMode, _owner.Lifetime);
@@ -242,7 +306,7 @@ public sealed partial class ApiStreamViewModel
     }
 
     /// <summary>Cancels the newest stream still running.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasRunningStream))]
     private async Task CancelStreamAsync()
     {
         if (_hub is not { } hub || _streams.LastOrDefault(stream => stream.IsRunning) is not { Id: { } id }) return;
@@ -279,7 +343,8 @@ public sealed partial class ApiStreamViewModel
 
     private void NoteTarget(StreamEntryViewModel entry)
     {
-        if (entry.Target.Length == 0 || HubTargets.Count > MaxTargets || HubTargets.Contains(entry.Target)) return;
+        if (entry.Target.Length == 0 || HubTargets.Count > MaxTargets || !_seenTargets.Add(entry.Target))
+            return;
         HubTargets.Add(entry.Target);
     }
 
@@ -295,7 +360,10 @@ public sealed partial class ApiStreamViewModel
     private void ResetTargets()
     {
         TargetFilter = AllTargets;
-        while (HubTargets.Count > 1) HubTargets.RemoveAt(HubTargets.Count - 1);
+        _seenTargets.Clear();
+        _seenTargets.Add(AllTargets);
+        while (HubTargets.Count > 1)
+            HubTargets.RemoveAt(HubTargets.Count - 1);
     }
 
     private bool MatchesHub(StreamEntryViewModel entry) =>

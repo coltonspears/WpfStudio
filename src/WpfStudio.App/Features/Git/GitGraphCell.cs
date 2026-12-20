@@ -42,12 +42,28 @@ public sealed class GitGraphCell : FrameworkElement
         }
     }
 
-    public GitCommit? Commit { get => (GitCommit?)GetValue(CommitProperty); set => SetValue(CommitProperty, value); }
-    public GitGraphLayout? Graph { get => (GitGraphLayout?)GetValue(GraphProperty); set => SetValue(GraphProperty, value); }
+    public GitCommit? Commit
+    {
+        get => (GitCommit?)GetValue(CommitProperty);
+        set => SetValue(CommitProperty, value);
+    }
+    public GitGraphLayout? Graph
+    {
+        get => (GitGraphLayout?)GetValue(GraphProperty);
+        set => SetValue(GraphProperty, value);
+    }
     /// <summary>How far above and below the element the lines reach, to meet the neighbouring rows' lines.</summary>
-    public double Overhang { get => (double)GetValue(OverhangProperty); set => SetValue(OverhangProperty, value); }
+    public double Overhang
+    {
+        get => (double)GetValue(OverhangProperty);
+        set => SetValue(OverhangProperty, value);
+    }
     /// <summary>The dot's distance from the element's top, level with the row's first line.</summary>
-    public double DotCenter { get => (double)GetValue(DotCenterProperty); set => SetValue(DotCenterProperty, value); }
+    public double DotCenter
+    {
+        get => (double)GetValue(DotCenterProperty);
+        set => SetValue(DotCenterProperty, value);
+    }
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -82,7 +98,11 @@ public sealed class GitGraphCell : FrameworkElement
         if (edge.From >= GitGraphLanes.MaximumLanes && edge.To >= GitGraphLanes.MaximumLanes) return; // Collapsed into the marker.
         var pen = Pens[edge.Color % Pens.Length];
         double x1 = X(edge.From), x2 = X(edge.To);
-        if (Math.Abs(x1 - x2) < 0.5) { context.DrawLine(pen, new Point(x1, from), new Point(x2, to)); return; }
+        if (Math.Abs(x1 - x2) < 0.5)
+        {
+            context.DrawLine(pen, new Point(x1, from), new Point(x2, to));
+            return;
+        }
         var middle = (from + to) / 2;
         var curve = new StreamGeometry();
         using (var figure = curve.Open())

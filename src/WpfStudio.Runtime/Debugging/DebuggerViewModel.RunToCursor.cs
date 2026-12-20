@@ -35,7 +35,11 @@ public sealed partial class DebuggerViewModel
             var version = stopVersion;
             await session.ContinueAsync(threadId);
             // The stop at the line can be handled before this answer is: then the program is paused there already.
-            if (version == stopVersion) { IsStopped = false; Status = $"Running to line {line} of {Path.GetFileName(path)}"; }
+            if (version == stopVersion)
+            {
+                IsStopped = false;
+                Status = $"Running to line {line} of {Path.GetFileName(path)}";
+            }
         });
         return true;
     }

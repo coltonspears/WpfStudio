@@ -27,7 +27,7 @@
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="160" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" MinWidth="160" /></Grid.ColumnDefinitions>
               <ListBox ItemsSource="{Binding Lines}" SelectedItem="{Binding SelectedLine}" BorderThickness="0" b:Interaction.ActivateCommand="{Binding GoToTestCommand}"
-                       AutomationProperties.Name="Tests that did not pass every time">
+                       AutomationProperties.Name="Tests that did not pass every time" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
                 <ListBox.ItemTemplate>
                   <DataTemplate DataType="{x:Type run:TestRepeatLine}">
                     <StackPanel Margin="0,2" ToolTip="{Binding ClassName}">

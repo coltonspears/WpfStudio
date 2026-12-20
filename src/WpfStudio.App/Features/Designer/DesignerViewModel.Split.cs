@@ -10,9 +10,13 @@ namespace WpfStudio.App.Features.Designer;
 public sealed partial class DesignerViewModel
 {
     /// <summary>The running interaction was started from a split tab's preview, which hosts its native child.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsInteractingInDesigner), nameof(IsInteractingInSplit))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInteractingInDesigner))]
+    [NotifyPropertyChangedFor(nameof(IsInteractingInSplit))]
     public partial bool InteractsInSplit { get; private set; }
+
     public bool IsInteractingInDesigner => IsInteracting && !InteractsInSplit;
+
     public bool IsInteractingInSplit => IsInteracting && InteractsInSplit;
 
     [RelayCommand(CanExecute = nameof(CanEnterInteraction))]
@@ -20,7 +24,10 @@ public sealed partial class DesignerViewModel
     {
         InteractsInSplit = true;
         EnterInteraction();
-        if (!IsInteracting) InteractsInSplit = false;
+        if (!IsInteracting)
+        {
+            InteractsInSplit = false;
+        }
     }
 
     /// <summary>
@@ -29,19 +36,19 @@ public sealed partial class DesignerViewModel
     /// </summary>
     internal void ReleaseSplitSource()
     {
-        if (_document is null) return;
+        if (_document is null)
+        {
+            return;
+        }
+
         _document.ContentChanged -= ContentChanged;
-        _document = null; OnPropertyChanged(nameof(SourcePath));
+        _document = null;
+        OnPropertyChanged(nameof(SourcePath));
         Scenarios.Reset();
         DocumentName = "Open a XAML document and choose Preview";
-        Invalidate(); IsBusy = false;
+        Invalidate();
+        IsBusy = false;
         ClearCanvas();
         Status = "The split's preview is hidden. Show it again to resume.";
-    }
-
-    private void NotifyInteractionHosts()
-    {
-        if (!IsInteracting) InteractsInSplit = false;
-        OnPropertyChanged(nameof(IsInteractingInDesigner)); OnPropertyChanged(nameof(IsInteractingInSplit));
     }
 }

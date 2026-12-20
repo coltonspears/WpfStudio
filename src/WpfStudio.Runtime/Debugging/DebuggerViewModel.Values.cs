@@ -26,14 +26,24 @@ public sealed partial class DebuggerViewModel
     /// <summary>The optional requests, each sent only when <see cref="AdapterCapabilities"/> has it.</summary>
     private DebugRequests Requests => requests ??= new((command, arguments, cancellationToken) => session.RequestAsync(command, arguments, cancellationToken), () => AdapterCapabilities);
 
-    private void StartCapabilities() { capabilityChanges.Clear(); CapabilitiesChanged(); }
-    private void ApplyCapabilities(JsonElement change) { capabilityChanges.Add(change); CapabilitiesChanged(); }
+    private void StartCapabilities()
+    {
+        capabilityChanges.Clear();
+        CapabilitiesChanged();
+    }
+    private void ApplyCapabilities(JsonElement change)
+    {
+        capabilityChanges.Add(change);
+        CapabilitiesChanged();
+    }
     /// <summary>Everything shown from the capabilities is read again: a new session's adapter may differ from the last.</summary>
     private void CapabilitiesChanged()
     {
         OnPropertyChanged(nameof(AdapterCapabilities));
-        OnPropertyChanged(nameof(CanFilterExceptionTypes)); OnPropertyChanged(nameof(ExceptionTypesToolTip));
-        OnPropertyChanged(nameof(CanUseFunctionBreakpoints)); OnPropertyChanged(nameof(FunctionBreakpointToolTip));
+        OnPropertyChanged(nameof(CanFilterExceptionTypes));
+        OnPropertyChanged(nameof(ExceptionTypesToolTip));
+        OnPropertyChanged(nameof(CanUseFunctionBreakpoints));
+        OnPropertyChanged(nameof(FunctionBreakpointToolTip));
     }
 
     /// <summary>A variable inside a scope, object or collection, read at the stop <paramref name="version"/> and changed through <c>setVariable</c>.</summary>

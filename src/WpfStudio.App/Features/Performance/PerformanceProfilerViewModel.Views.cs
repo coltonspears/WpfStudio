@@ -48,25 +48,87 @@ public sealed partial class PerformanceProfilerViewModel
     public IReadOnlyList<TraceChoice<TraceEventKind?>> EventKinds => EventKindChoices;
     public IReadOnlyList<TraceChoice<string>> EventSorts => EventSortChoices;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(SourceDescription), nameof(IsIncomplete), nameof(LimitsText))] public partial TraceSummary? Summary { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SourceDescription))]
+    [NotifyPropertyChangedFor(nameof(IsIncomplete))]
+    [NotifyPropertyChangedFor(nameof(LimitsText))]
+    public partial TraceSummary? Summary { get; set; }
+
     /// <summary>Overview, flame graph, call tree, hot spots, events or compare.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsInspectorVisible), nameof(IsStackView), nameof(ShowFilterBar), nameof(SelectionNote))] public partial int SelectedView { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsTimeMetric), nameof(FilterDescription))] public partial TraceChoice<TraceMetric> Metric { get; set; } = MetricChoices[0];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(FilterDescription))] public partial TraceChoice<TraceStates> Scope { get; set; } = ScopeChoices[1];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInspectorVisible))]
+    [NotifyPropertyChangedFor(nameof(IsStackView))]
+    [NotifyPropertyChangedFor(nameof(ShowFilterBar))]
+    [NotifyPropertyChangedFor(nameof(SelectionNote))]
+    public partial int SelectedView { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTimeMetric))]
+    [NotifyPropertyChangedFor(nameof(FilterDescription))]
+    public partial TraceChoice<TraceMetric> Metric { get; set; } = MetricChoices[0];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FilterDescription))]
+    public partial TraceChoice<TraceStates> Scope { get; set; } = ScopeChoices[1];
+
     /// <summary>On to begin with, as it is for the trace tools an agent uses: the first answer is about the application's own methods.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(FilterDescription))] public partial bool UserCodeOnly { get; set; } = true;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FilterDescription))]
+    public partial bool UserCodeOnly { get; set; } = true;
+
     /// <summary>The selected part of the trace, in ms from its start. Both zero is the whole trace.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRange), nameof(RangeText), nameof(FilterDescription), nameof(ShowFilterBar), nameof(SelectionNote)), NotifyCanExecuteChangedFor(nameof(ZoomToRangeCommand), nameof(ClearRangeCommand))] public partial double RangeStartMs { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRange), nameof(RangeText), nameof(FilterDescription), nameof(ShowFilterBar), nameof(SelectionNote)), NotifyCanExecuteChangedFor(nameof(ZoomToRangeCommand), nameof(ClearRangeCommand))] public partial double RangeEndMs { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRange))]
+    [NotifyPropertyChangedFor(nameof(RangeText))]
+    [NotifyPropertyChangedFor(nameof(FilterDescription))]
+    [NotifyPropertyChangedFor(nameof(ShowFilterBar))]
+    [NotifyPropertyChangedFor(nameof(SelectionNote))]
+    [NotifyCanExecuteChangedFor(nameof(ZoomToRangeCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ClearRangeCommand))]
+    public partial double RangeStartMs { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRange))]
+    [NotifyPropertyChangedFor(nameof(RangeText))]
+    [NotifyPropertyChangedFor(nameof(FilterDescription))]
+    [NotifyPropertyChangedFor(nameof(ShowFilterBar))]
+    [NotifyPropertyChangedFor(nameof(SelectionNote))]
+    [NotifyCanExecuteChangedFor(nameof(ZoomToRangeCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ClearRangeCommand))]
+    public partial double RangeEndMs { get; set; }
+
     /// <summary>The one thread the stack views are limited to, or -1 for every thread.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasThread), nameof(ThreadText), nameof(FilterDescription), nameof(ShowFilterBar), nameof(SelectionNote)), NotifyCanExecuteChangedFor(nameof(ClearThreadCommand))] public partial int SelectedThreadId { get; set; } = AllThreads;
-    [ObservableProperty] public partial TraceTimeline? Timeline { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasThread))]
+    [NotifyPropertyChangedFor(nameof(ThreadText))]
+    [NotifyPropertyChangedFor(nameof(FilterDescription))]
+    [NotifyPropertyChangedFor(nameof(ShowFilterBar))]
+    [NotifyPropertyChangedFor(nameof(SelectionNote))]
+    [NotifyCanExecuteChangedFor(nameof(ClearThreadCommand))]
+    public partial int SelectedThreadId { get; set; } = AllThreads;
+
+    [ObservableProperty]
+    public partial TraceTimeline? Timeline { get; set; }
+
     /// <summary>The part of the trace the timeline draws. Both zero is all of it.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsZoomed)), NotifyCanExecuteChangedFor(nameof(ResetZoomCommand))] public partial double ViewStartMs { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsZoomed)), NotifyCanExecuteChangedFor(nameof(ResetZoomCommand))] public partial double ViewEndMs { get; set; }
-    [ObservableProperty] public partial bool ShowTimeline { get; set; } = true;
-    [ObservableProperty] public partial string TotalText { get; set; } = "";
-    [ObservableProperty] public partial bool IsLoadingView { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsZoomed))]
+    [NotifyCanExecuteChangedFor(nameof(ResetZoomCommand))]
+    public partial double ViewStartMs { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsZoomed))]
+    [NotifyCanExecuteChangedFor(nameof(ResetZoomCommand))]
+    public partial double ViewEndMs { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowTimeline { get; set; } = true;
+
+    [ObservableProperty]
+    public partial string TotalText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsLoadingView { get; set; }
 
     public bool IsTimeMetric => Metric.Value == TraceMetric.Time;
     /// <summary>The views the stack filter applies to: every one but the overview, which describes the whole trace.</summary>
@@ -94,9 +156,17 @@ public sealed partial class PerformanceProfilerViewModel
 
     private TraceQueryFilter Filter => new(HasRange ? RangeStartMs : 0, HasRange ? RangeEndMs : 0, HasThread ? [SelectedThreadId] : null, Metric.Value, Scope.Value, UserCodeOnly);
 
-    partial void OnMetricChanged(TraceChoice<TraceMetric> value) { FlameRoot = 0; ScheduleReload(); }
+    partial void OnMetricChanged(TraceChoice<TraceMetric> value)
+    {
+        FlameRoot = 0;
+        ScheduleReload();
+    }
     partial void OnScopeChanged(TraceChoice<TraceStates> value) => ScheduleReload();
-    partial void OnUserCodeOnlyChanged(bool value) { FlameRoot = 0; ScheduleReload(); }
+    partial void OnUserCodeOnlyChanged(bool value)
+    {
+        FlameRoot = 0;
+        ScheduleReload();
+    }
     partial void OnRangeStartMsChanged(double value) => ScheduleReload();
     partial void OnRangeEndMsChanged(double value) => ScheduleReload();
     partial void OnSelectedThreadIdChanged(int value) => ScheduleReload();
@@ -104,14 +174,39 @@ public sealed partial class PerformanceProfilerViewModel
     partial void OnViewEndMsChanged(double value) => ScheduleTimeline();
     partial void OnSelectedViewChanged(int value) => LoadSelectedView();
 
-    [RelayCommand] private void ShowView(string? view) { if (int.TryParse(view, out int index) && index is >= 0 and < ViewCount) SelectedView = index; }
-    [RelayCommand(CanExecute = nameof(HasRange))] private void ZoomToRange() { ViewStartMs = RangeStartMs; ViewEndMs = RangeEndMs; }
-    [RelayCommand(CanExecute = nameof(IsZoomed))] private void ResetZoom() { ViewStartMs = 0; ViewEndMs = 0; }
-    [RelayCommand(CanExecute = nameof(HasRange))] private void ClearRange() { RangeStartMs = 0; RangeEndMs = 0; }
-    [RelayCommand(CanExecute = nameof(HasThread))] private void ClearThread() => SelectedThreadId = AllThreads;
-    [RelayCommand] private void ToggleTimeline() => ShowTimeline = !ShowTimeline;
+    [RelayCommand]
+    private void ShowView(string? view) { if (int.TryParse(view, out int index) && index is >= 0 and < ViewCount) SelectedView = index; }
+
+    [RelayCommand(CanExecute = nameof(HasRange))]
+    private void ZoomToRange()
+    {
+        ViewStartMs = RangeStartMs;
+        ViewEndMs = RangeEndMs;
+    }
+
+    [RelayCommand(CanExecute = nameof(IsZoomed))]
+    private void ResetZoom()
+    {
+        ViewStartMs = 0;
+        ViewEndMs = 0;
+    }
+
+    [RelayCommand(CanExecute = nameof(HasRange))]
+    private void ClearRange()
+    {
+        RangeStartMs = 0;
+        RangeEndMs = 0;
+    }
+
+    [RelayCommand(CanExecute = nameof(HasThread))]
+    private void ClearThread() => SelectedThreadId = AllThreads;
+
+    [RelayCommand]
+    private void ToggleTimeline() => ShowTimeline = !ShowTimeline;
+
     /// <summary>Limits the stack views to one thread; choosing the selected thread again shows every thread.</summary>
-    [RelayCommand] private void SelectThread(ThreadRow? thread) { if (thread is not null) SelectedThreadId = SelectedThreadId == thread.ThreadId ? AllThreads : thread.ThreadId; }
+    [RelayCommand]
+    private void SelectThread(ThreadRow? thread) { if (thread is not null) SelectedThreadId = SelectedThreadId == thread.ThreadId ? AllThreads : thread.ThreadId; }
 
     // ------------------------------------------------------------------ Showing a trace
     private void ShowTrace(TraceTab? trace)
@@ -121,14 +216,45 @@ public sealed partial class PerformanceProfilerViewModel
         _resetting = true;
         try
         {
-            RangeStartMs = 0; RangeEndMs = 0; SelectedThreadId = AllThreads; ViewStartMs = 0; ViewEndMs = 0; FlameRoot = 0;
-            Summary = null; Timeline = null; Flame = null; Method = null; SelectedFrameId = -1; EventDetails = null; Comparison = null;
-            CallTree.Clear(); HotSpots = []; Events = []; EventGroups = []; Deltas = []; Kpis = []; Findings = []; Threads = []; Modules = []; HotPath = []; StateSegments = [];
-            Callers = []; Callees = []; MethodThreads = ""; TotalText = ""; FlameNote = ""; EventStack = []; EventProperties = []; HotSpotSummary = ""; EventSummary = ""; CompareSummary = "";
+            RangeStartMs = 0;
+            RangeEndMs = 0;
+            SelectedThreadId = AllThreads;
+            ViewStartMs = 0;
+            ViewEndMs = 0;
+            FlameRoot = 0;
+            Summary = null;
+            Timeline = null;
+            Flame = null;
+            Method = null;
+            SelectedFrameId = -1;
+            EventDetails = null;
+            Comparison = null;
+            CallTree.Clear();
+            HotSpots = [];
+            Events = [];
+            EventGroups = [];
+            Deltas = [];
+            Kpis = [];
+            Findings = [];
+            Threads = [];
+            Modules = [];
+            HotPath = [];
+            StateSegments = [];
+            Callers = [];
+            Callees = [];
+            MethodThreads = "";
+            TotalText = "";
+            FlameNote = "";
+            EventStack = [];
+            EventProperties = [];
+            HotSpotSummary = "";
+            EventSummary = "";
+            CompareSummary = "";
             if (Baseline is { } baseline && baseline.SessionId == _session) Baseline = null;
         }
         finally { _resetting = false; }
-        OnPropertyChanged(nameof(BaselineChoices)); OnPropertyChanged(nameof(HasMethod));
+        OnPropertyChanged(nameof(BaselineChoices));
+        OnPropertyChanged(nameof(HasMethod));
         if (trace is null) return;
         LoadTraceAsync(trace.SessionId).Forget(Report);
     }
@@ -143,7 +269,8 @@ public sealed partial class PerformanceProfilerViewModel
             _threadNames = summary.Threads.ToDictionary(thread => thread.ThreadId, thread => thread.Name);
             Summary = summary;
             BuildOverview(summary);
-            Array.Clear(_loaded); _loaded[OverviewView] = true;
+            Array.Clear(_loaded);
+            _loaded[OverviewView] = true;
             await LoadTimelineAsync(session, token);
             LoadSelectedView();
         }
@@ -168,7 +295,8 @@ public sealed partial class PerformanceProfilerViewModel
             _reloadPending = false;
             if (_disposed || _session is null || Summary is null) return;
             NewLoad();
-            Array.Clear(_loaded); _loaded[OverviewView] = true;
+            Array.Clear(_loaded);
+            _loaded[OverviewView] = true;
             LoadSelectedView();
             if (SelectedFrameId >= 0) LoadMethodAsync(SelectedFrameId).Forget(Report);
         });
@@ -210,11 +338,16 @@ public sealed partial class PerformanceProfilerViewModel
         {
             switch (view)
             {
-                case FlameView: await LoadFlameAsync(session, token); break;
-                case CallTreeView: await LoadCallTreeAsync(session, token); break;
-                case HotSpotsView: await LoadHotSpotsAsync(session, token); break;
-                case EventsView: await LoadEventsAsync(session, token); break;
-                case CompareView: await LoadComparisonAsync(session, token); break;
+                case FlameView: await LoadFlameAsync(session, token);
+                break;
+                case CallTreeView: await LoadCallTreeAsync(session, token);
+                break;
+                case HotSpotsView: await LoadHotSpotsAsync(session, token);
+                break;
+                case EventsView: await LoadEventsAsync(session, token);
+                break;
+                case CompareView: await LoadComparisonAsync(session, token);
+                break;
             }
         }
         catch (OperationCanceledException) { _loaded[view] = false; }
@@ -229,12 +362,25 @@ public sealed partial class PerformanceProfilerViewModel
     }
 
     // ------------------------------------------------------------------ Overview
-    [ObservableProperty] public partial IReadOnlyList<TraceKpi> Kpis { get; set; } = [];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasFindings))] public partial IReadOnlyList<TraceFindingRow> Findings { get; set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<BarSegment> StateSegments { get; set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<ThreadRow> Threads { get; set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<ModuleRow> Modules { get; set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<HotPathRow> HotPath { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<TraceKpi> Kpis { get; set; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFindings))]
+    public partial IReadOnlyList<TraceFindingRow> Findings { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<BarSegment> StateSegments { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<ThreadRow> Threads { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<ModuleRow> Modules { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<HotPathRow> HotPath { get; set; } = [];
     public bool HasFindings => Findings.Count > 0;
 
     private void BuildOverview(TraceSummary summary)
@@ -282,23 +428,45 @@ public sealed partial class PerformanceProfilerViewModel
     {
         if (row is null) return;
         var item = row.Item;
-        if (item.EndMs > item.StartMs) { RangeStartMs = item.StartMs; RangeEndMs = item.EndMs; }
+        if (item.EndMs > item.StartMs)
+        {
+            RangeStartMs = item.StartMs;
+            RangeEndMs = item.EndMs;
+        }
         if (item.ThreadId is int thread && _threadNames.ContainsKey(thread)) SelectedThreadId = thread;
-        if (item.EventId is int id) { SelectedView = EventsView; LoadEventDetailsAsync(id).Forget(Report); }
-        else if (item.FrameId is int frame) { SelectedView = HotSpotsView; SelectFrame(frame); }
+        if (item.EventId is int id)
+        {
+            SelectedView = EventsView;
+            LoadEventDetailsAsync(id).Forget(Report);
+        }
+        else if (item.FrameId is int frame)
+        {
+            SelectedView = HotSpotsView;
+            SelectFrame(frame);
+        }
         else if (item.EndMs > item.StartMs) SelectedView = CallTreeView;
     }
 
-    [RelayCommand] private void ShowHotPathStep(HotPathRow? step) { if (step is not null) SelectFrame(step.FrameId); }
+    [RelayCommand]
+    private void ShowHotPathStep(HotPathRow? step) { if (step is not null) SelectFrame(step.FrameId); }
 
     // ------------------------------------------------------------------ Flame graph
-    [ObservableProperty] public partial TraceFlameGraph? Flame { get; set; }
+
+    [ObservableProperty]
+    public partial TraceFlameGraph? Flame { get; set; }
+
     /// <summary>The call tree node the flame graph starts from; zero is the whole trace.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsFlameZoomed)), NotifyCanExecuteChangedFor(nameof(ResetFlameCommand))] public partial int FlameRoot { get; set; }
-    [ObservableProperty] public partial string FlameSearch { get; set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFlameZoomed))]
+    [NotifyCanExecuteChangedFor(nameof(ResetFlameCommand))]
+    public partial int FlameRoot { get; set; }
+
+    [ObservableProperty]
+    public partial string FlameSearch { get; set; } = "";
     public bool IsFlameZoomed => FlameRoot != 0;
 
-    [ObservableProperty] public partial string FlameNote { get; set; } = "";
+    [ObservableProperty]
+    public partial string FlameNote { get; set; } = "";
     private string _flameRootName = "";
 
     partial void OnFlameRootChanged(int value) => ReloadView(FlameView);
@@ -321,12 +489,18 @@ public sealed partial class PerformanceProfilerViewModel
         _flameRootName = TraceFormat.Name(method).Short;
         FlameRoot = node.NodeId;
     }
-    [RelayCommand(CanExecute = nameof(IsFlameZoomed))] private void ResetFlame() => FlameRoot = 0;
-    [RelayCommand] private void SelectFlameFrame(TraceFlameNode? node) { if (node is not null) SelectFrame(node.FrameId); }
+
+    [RelayCommand(CanExecute = nameof(IsFlameZoomed))]
+    private void ResetFlame() => FlameRoot = 0;
+
+    [RelayCommand]
+    private void SelectFlameFrame(TraceFlameNode? node) { if (node is not null) SelectFrame(node.FrameId); }
 
     // ------------------------------------------------------------------ Call tree
     public ObservableCollection<CallTreeRow> CallTree { get; } = [];
-    [ObservableProperty] public partial CallTreeRow? SelectedCallTreeRow { get; set; }
+
+    [ObservableProperty]
+    public partial CallTreeRow? SelectedCallTreeRow { get; set; }
     partial void OnSelectedCallTreeRowChanged(CallTreeRow? value) { if (value is { FrameId: >= 0 }) SelectFrame(value.FrameId); }
 
     private async Task LoadCallTreeAsync(string session, CancellationToken token)
@@ -359,8 +533,11 @@ public sealed partial class PerformanceProfilerViewModel
         return Task.CompletedTask;
     }
 
-    [RelayCommand] private Task ExpandCallTreeRowAsync(CallTreeRow? row) => row is { IsExpanded: false } ? ToggleCallTreeRowAsync(row) : Task.CompletedTask;
-    [RelayCommand] private Task CollapseCallTreeRowAsync(CallTreeRow? row) => row is { IsExpanded: true } ? ToggleCallTreeRowAsync(row) : Task.CompletedTask;
+    [RelayCommand]
+    private Task ExpandCallTreeRowAsync(CallTreeRow? row) => row is { IsExpanded: false } ? ToggleCallTreeRowAsync(row) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task CollapseCallTreeRowAsync(CallTreeRow? row) => row is { IsExpanded: true } ? ToggleCallTreeRowAsync(row) : Task.CompletedTask;
 
     private async Task ExpandGuardedAsync(CallTreeRow row, string session)
     {
@@ -385,12 +562,22 @@ public sealed partial class PerformanceProfilerViewModel
     }
 
     // ------------------------------------------------------------------ Hot spots
-    [ObservableProperty] public partial IReadOnlyList<MethodRow> HotSpots { get; set; } = [];
-    [ObservableProperty] public partial MethodRow? SelectedHotSpot { get; set; }
-    [ObservableProperty] public partial string HotSpotSearch { get; set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<MethodRow> HotSpots { get; set; } = [];
+
+    [ObservableProperty]
+    public partial MethodRow? SelectedHotSpot { get; set; }
+
+    [ObservableProperty]
+    public partial string HotSpotSearch { get; set; } = "";
+
     /// <summary>Order by total time (the method and everything it calls) instead of the method's own time.</summary>
-    [ObservableProperty] public partial bool SortByTotal { get; set; }
-    [ObservableProperty] public partial string HotSpotSummary { get; set; } = "";
+    [ObservableProperty]
+    public partial bool SortByTotal { get; set; }
+
+    [ObservableProperty]
+    public partial string HotSpotSummary { get; set; } = "";
     partial void OnSelectedHotSpotChanged(MethodRow? value) { if (value is not null) SelectFrame(value.FrameId); }
     partial void OnHotSpotSearchChanged(string value) => ReloadView(HotSpotsView);
     partial void OnSortByTotalChanged(bool value) => ReloadView(HotSpotsView);
@@ -398,7 +585,11 @@ public sealed partial class PerformanceProfilerViewModel
     private void ReloadView(int view)
     {
         if (_resetting || _session is not { } session || Summary is null) return;
-        if (SelectedView != view) { _loaded[view] = false; return; }
+        if (SelectedView != view)
+        {
+            _loaded[view] = false;
+            return;
+        }
         _loaded[view] = true;
         LoadViewAsync(view, session, _viewLoad?.Token ?? _lifetime.Token).Forget(Report);
     }
@@ -414,15 +605,34 @@ public sealed partial class PerformanceProfilerViewModel
     }
 
     // ------------------------------------------------------------------ Method inspector
+
     /// <summary>The method the inspector shows, whichever view it was chosen in; -1 for none.</summary>
-    [ObservableProperty] public partial int SelectedFrameId { get; set; } = -1;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasMethod), nameof(MethodName), nameof(MethodDetail), nameof(MethodSelf), nameof(MethodTotal), nameof(MethodShare)),
-        NotifyCanExecuteChangedFor(nameof(GoToSourceCommand), nameof(CopyMethodCommand))]
+    [ObservableProperty]
+    public partial int SelectedFrameId { get; set; } = -1;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMethod))]
+    [NotifyPropertyChangedFor(nameof(MethodName))]
+    [NotifyPropertyChangedFor(nameof(MethodDetail))]
+    [NotifyPropertyChangedFor(nameof(MethodSelf))]
+    [NotifyPropertyChangedFor(nameof(MethodTotal))]
+    [NotifyPropertyChangedFor(nameof(MethodShare))]
+    [NotifyCanExecuteChangedFor(nameof(GoToSourceCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CopyMethodCommand))]
     public partial TraceMethodDetails? Method { get; set; }
-    [ObservableProperty] public partial IReadOnlyList<MethodRow> Callers { get; set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<MethodRow> Callees { get; set; } = [];
-    [ObservableProperty] public partial string MethodThreads { get; set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsInspectorVisible))] public partial bool ShowInspector { get; set; } = true;
+
+    [ObservableProperty]
+    public partial IReadOnlyList<MethodRow> Callers { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<MethodRow> Callees { get; set; } = [];
+
+    [ObservableProperty]
+    public partial string MethodThreads { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInspectorVisible))]
+    public partial bool ShowInspector { get; set; } = true;
     public bool HasMethod => Method is not null;
     public string MethodName => Method is { } m ? TraceFormat.Name(m.Frame.Method).Short : "";
     public string MethodDetail => Method is { } m ? m.Frame.Method + Environment.NewLine + m.Frame.Module : "";
@@ -458,25 +668,60 @@ public sealed partial class PerformanceProfilerViewModel
     private static MethodRow Edge(TraceMethodEdge edge, TraceMethodDetails details) =>
         new(edge.FrameId, edge.Method, edge.Module, 0, edge.Value, 0, edge.Share, edge.IsUserCode, details.Unit);
 
-    [RelayCommand] private void InspectMethod(MethodRow? row) { if (row is { FrameId: >= 0 }) SelectFrame(row.FrameId); }
-    [RelayCommand] private void ToggleInspector() => ShowInspector = !ShowInspector;
-    [RelayCommand(CanExecute = nameof(HasMethod))] private Task GoToSourceAsync() => Method is { } method && _host is { } host ? host.GoToMethodAsync(method.Frame.Method) : Task.CompletedTask;
-    [RelayCommand(CanExecute = nameof(HasMethod))] private void CopyMethod() { if (Method is { } method) Status = _clipboard.TrySetText(method.Frame.Method) ? "Method name copied" : "Another application is using the clipboard. Try again."; }
+    [RelayCommand]
+    private void InspectMethod(MethodRow? row) { if (row is { FrameId: >= 0 }) SelectFrame(row.FrameId); }
+
+    [RelayCommand]
+    private void ToggleInspector() => ShowInspector = !ShowInspector;
+
+    [RelayCommand(CanExecute = nameof(HasMethod))]
+    private Task GoToSourceAsync() => Method is { } method && _host is { } host ? host.GoToMethodAsync(method.Frame.Method) : Task.CompletedTask;
+
+    [RelayCommand(CanExecute = nameof(HasMethod))]
+    private void CopyMethod() { if (Method is { } method) Status = _clipboard.TrySetText(method.Frame.Method) ? "Method name copied" : "Another application is using the clipboard. Try again."; }
 
     // ------------------------------------------------------------------ Events
-    [ObservableProperty] public partial IReadOnlyList<TraceEventItem> Events { get; set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<TraceEventGroupItem> EventGroups { get; set; } = [];
-    [ObservableProperty] public partial TraceChoice<TraceEventKind?> EventKind { get; set; } = EventKindChoices[0];
-    [ObservableProperty] public partial TraceChoice<string> EventSort { get; set; } = EventSortChoices[1];
-    [ObservableProperty] public partial string EventSearch { get; set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<TraceEventItem> Events { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<TraceEventGroupItem> EventGroups { get; set; } = [];
+
+    [ObservableProperty]
+    public partial TraceChoice<TraceEventKind?> EventKind { get; set; } = EventKindChoices[0];
+
+    [ObservableProperty]
+    public partial TraceChoice<string> EventSort { get; set; } = EventSortChoices[1];
+
+    [ObservableProperty]
+    public partial string EventSearch { get; set; } = "";
+
     /// <summary>One row per title (every span of one name, every exception of one type) instead of one per event.</summary>
-    [ObservableProperty] public partial bool GroupEvents { get; set; }
-    [ObservableProperty] public partial string EventSummary { get; set; } = "";
-    [ObservableProperty] public partial TraceEventItem? SelectedEvent { get; set; }
-    [ObservableProperty] public partial TraceEventGroupItem? SelectedEventGroup { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasEventDetails), nameof(EventTitle), nameof(EventSubtitle)), NotifyCanExecuteChangedFor(nameof(SelectEventRangeCommand))] public partial TraceEventDetails? EventDetails { get; set; }
-    [ObservableProperty] public partial IReadOnlyList<MethodRow> EventStack { get; set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<TracePropertyRow> EventProperties { get; set; } = [];
+    [ObservableProperty]
+    public partial bool GroupEvents { get; set; }
+
+    [ObservableProperty]
+    public partial string EventSummary { get; set; } = "";
+
+    [ObservableProperty]
+    public partial TraceEventItem? SelectedEvent { get; set; }
+
+    [ObservableProperty]
+    public partial TraceEventGroupItem? SelectedEventGroup { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasEventDetails))]
+    [NotifyPropertyChangedFor(nameof(EventTitle))]
+    [NotifyPropertyChangedFor(nameof(EventSubtitle))]
+    [NotifyCanExecuteChangedFor(nameof(SelectEventRangeCommand))]
+    public partial TraceEventDetails? EventDetails { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<MethodRow> EventStack { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<TracePropertyRow> EventProperties { get; set; } = [];
     public bool HasEventDetails => EventDetails is not null;
     public string EventTitle => EventDetails?.Event.Title ?? "";
     public string EventSubtitle => EventDetails is { } d ? $"{TraceFormat.Kind(d.Event.Kind)} at {TraceFormat.Time(d.Event.TimeMs)}" + (d.Event.DurationMs > 0 ? " for " + TraceFormat.Ms(d.Event.DurationMs) : "") + " on " + _threadNames.GetValueOrDefault(d.Event.ThreadId, "thread " + d.Event.ThreadId) : "";
@@ -538,16 +783,26 @@ public sealed partial class PerformanceProfilerViewModel
     {
         if (EventDetails is not { } details) return;
         double start = details.Event.TimeMs, end = start + Math.Max(details.Event.DurationMs, 1);
-        RangeStartMs = start; RangeEndMs = end;
+        RangeStartMs = start;
+        RangeEndMs = end;
         if (_threadNames.ContainsKey(details.Event.ThreadId) && details.Event.Kind is TraceEventKind.Span or TraceEventKind.UiFreeze or TraceEventKind.Contention) SelectedThreadId = details.Event.ThreadId;
     }
 
     // ------------------------------------------------------------------ Compare
+
     /// <summary>The other open trace the selected one is measured against.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasBaseline))] public partial TraceTab? Baseline { get; set; }
-    [ObservableProperty] public partial TraceComparison? Comparison { get; set; }
-    [ObservableProperty] public partial IReadOnlyList<TraceDeltaRow> Deltas { get; set; } = [];
-    [ObservableProperty] public partial string CompareSummary { get; set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBaseline))]
+    public partial TraceTab? Baseline { get; set; }
+
+    [ObservableProperty]
+    public partial TraceComparison? Comparison { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<TraceDeltaRow> Deltas { get; set; } = [];
+
+    [ObservableProperty]
+    public partial string CompareSummary { get; set; } = "";
     public bool HasBaseline => Baseline is not null;
     public IReadOnlyList<TraceTab> BaselineChoices => [.. Traces.Where(trace => trace.SessionId != _session)];
     partial void OnBaselineChanged(TraceTab? value) => ReloadView(CompareView);
@@ -563,7 +818,8 @@ public sealed partial class PerformanceProfilerViewModel
         CompareSummary = $"{TraceFormat.Value(comparison.BaselineTotal, comparison.Unit)} in {baseline.Title} ({baseline.Detail}) became {TraceFormat.Value(comparison.Total, comparison.Unit)}: {TraceFormat.Signed(comparison.Total - comparison.BaselineTotal, comparison.Unit)}. Time ranges and thread choices do not apply to a comparison.";
     }
 
-    [RelayCommand] private void InspectDelta(TraceDeltaRow? row) { if (row?.Delta.FrameId is int frame) SelectFrame(frame); }
+    [RelayCommand]
+    private void InspectDelta(TraceDeltaRow? row) { if (row?.Delta.FrameId is int frame) SelectFrame(frame); }
 
     // ------------------------------------------------------------------ Asked for from outside
     /// <summary>
@@ -582,7 +838,11 @@ public sealed partial class PerformanceProfilerViewModel
             tab = Traces.First(trace => trace.SessionId == sessionId);
         }
         SelectedTrace = tab;
-        if (startMs is double start && endMs is double end && end > start) { RangeStartMs = start; RangeEndMs = end; }
+        if (startMs is double start && endMs is double end && end > start)
+        {
+            RangeStartMs = start;
+            RangeEndMs = end;
+        }
         SelectedView = Math.Clamp(view, 0, ViewCount - 1);
         if (string.IsNullOrWhiteSpace(method)) return;
         var spots = await _profiler.GetHotSpotsAsync(new(sessionId, new(Metric: Metric.Value, States: TraceStates.All), Take: 1, Sort: "inclusive", Search: method), token);

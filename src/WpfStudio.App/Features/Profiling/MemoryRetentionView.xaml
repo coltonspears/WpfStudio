@@ -17,7 +17,7 @@
     <TextBlock Style="{StaticResource Note}" Margin="0,3,0,0" Text="Each object owns everything nested under it: if it became unreachable, all of that would be freed. Sibling instances of one type are grouped."/>
    </StackPanel>
    <TreeView x:Name="Tree" Grid.Row="1" ItemsSource="{Binding DominatorRoots}" SelectedItemChanged="TreeSelectionChanged" AutomationProperties.Name="Dominator tree"
-    VirtualizingPanel.ScrollUnit="Pixel">
+    VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
     <TreeView.ItemContainerStyle>
      <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
       <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>

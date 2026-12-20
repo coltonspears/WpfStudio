@@ -24,12 +24,25 @@ public sealed partial class GitCompareViewModel(GitService service, IGitOperatio
 
     public ObservableCollection<GitCompareTarget> Targets { get; } = [];
     public ObservableCollection<GitCommitFile> Files { get; } = [];
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CompareCommand))] public partial GitCompareTarget? Target { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CompareCommand))]
+    public partial GitCompareTarget? Target { get; set; }
+
     /// <summary>Only this file (relative to the repository), as "Compare with…" on a file sets it; null for the whole repository.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPath), nameof(PathText))] public partial string? Path { get; set; }
-    [ObservableProperty] public partial GitCommitFile? SelectedFile { get; set; }
-    [ObservableProperty] public partial GitDiff? Diff { get; set; }
-    [ObservableProperty] public partial string Heading { get; set; } = "Choose a branch, tag or commit to compare the working tree with.";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPath))]
+    [NotifyPropertyChangedFor(nameof(PathText))]
+    public partial string? Path { get; set; }
+
+    [ObservableProperty]
+    public partial GitCommitFile? SelectedFile { get; set; }
+
+    [ObservableProperty]
+    public partial GitDiff? Diff { get; set; }
+
+    [ObservableProperty]
+    public partial string Heading { get; set; } = "Choose a branch, tag or commit to compare the working tree with.";
 
     public bool HasPath => Path is not null;
     public string PathText => Path is null ? "" : "Only " + Path;
@@ -44,11 +57,23 @@ public sealed partial class GitCompareViewModel(GitService service, IGitOperatio
         if (!string.IsNullOrEmpty(reference))
         {
             var target = Targets.FirstOrDefault(t => t.Reference == reference || t.Label == reference);
-            if (target is null) { target = new(reference.Length == 40 || reference.Length == 64 ? reference[..10] : reference, reference, "Commit"); Targets.Insert(0, target); }
+            if (target is null)
+            {
+                target = new(reference.Length == 40 || reference.Length == 64 ? reference[..10] : reference, reference, "Commit");
+                Targets.Insert(0, target);
+            }
             Target = target;
-            if (CompareCommand.CanExecute(null)) CompareCommand.ExecuteAsync(null).Forget();
+            if (CompareCommand.CanExecute(null))
+            {
+                CompareCommand.ExecuteAsync(null).Forget();
+            }
         }
-        else { Files.Clear(); Diff = null; Heading = "Choose a branch, tag or commit to compare " + (Path ?? "the working tree") + " with."; }
+        else
+        {
+            Files.Clear();
+            Diff = null;
+            Heading = "Choose a branch, tag or commit to compare " + (Path ?? "the working tree") + " with.";
+        }
     }
 
     internal void Apply(IReadOnlyList<GitRefInfo> refs)
@@ -61,7 +86,15 @@ public sealed partial class GitCompareViewModel(GitService service, IGitOperatio
 
     internal void NotifyCommands() => CompareCommand.NotifyCanExecuteChanged();
 
-    [RelayCommand] private void ClearPath() { Path = null; if (CompareCommand.CanExecute(null)) CompareCommand.ExecuteAsync(null).Forget(); }
+    [RelayCommand]
+    private void ClearPath()
+    {
+        Path = null;
+        if (CompareCommand.CanExecute(null))
+        {
+            CompareCommand.ExecuteAsync(null).Forget();
+        }
+    }
 
     private bool CanCompare() => host.CanOperate && Target is not null;
 
@@ -86,7 +119,11 @@ public sealed partial class GitCompareViewModel(GitService service, IGitOperatio
     private async Task LoadFileAsync(GitCommitFile? file)
     {
         _fileLoad?.Cancel();
-        if (file is null || _commit is not { } commit || host.RepositoryRoot is not { } root || Target is not { } target) { Diff = null; return; }
+        if (file is null || _commit is not { } commit || host.RepositoryRoot is not { } root || Target is not { } target)
+        {
+            Diff = null;
+            return;
+        }
         var load = _fileLoad = new CancellationTokenSource();
         try
         {

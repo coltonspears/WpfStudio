@@ -12,10 +12,25 @@ public sealed partial class GitViewModel
 
     /// <summary>Raised after any successful Git action, so editors can refresh their change margins and blame.</summary>
     public event Action? RepositoryChanged;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRemote), nameof(RemoteText), nameof(PullRequestText))] public partial GitRemote? Remote { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasOperation), nameof(OperationText))] public partial GitOperation Operation { get; set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SignInAndRetryCommand))] public partial bool CanSignIn { get; set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(MergeBranchCommand))] public partial string? MergeSource { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRemote))]
+    [NotifyPropertyChangedFor(nameof(RemoteText))]
+    [NotifyPropertyChangedFor(nameof(PullRequestText))]
+    public partial GitRemote? Remote { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOperation))]
+    [NotifyPropertyChangedFor(nameof(OperationText))]
+    public partial GitOperation Operation { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SignInAndRetryCommand))]
+    public partial bool CanSignIn { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(MergeBranchCommand))]
+    public partial string? MergeSource { get; set; }
 
     public bool HasRemote => Remote is not null;
     public string RemoteText => Remote is null ? "No web remote" : $"Open on {Remote.HostName}";
@@ -35,7 +50,8 @@ public sealed partial class GitViewModel
     {
         Remote = snapshot.Remote;
         Operation = snapshot.Operation;
-        OnPropertyChanged(nameof(ConflictCount)); OnPropertyChanged(nameof(OperationText));
+        OnPropertyChanged(nameof(ConflictCount));
+        OnPropertyChanged(nameof(OperationText));
         Resolver.CloseIfResolved(Staged.Concat(Unstaged));
         ApplyDaily(snapshot);
     }
@@ -53,6 +69,7 @@ public sealed partial class GitViewModel
     [RelayCommand(CanExecute = nameof(HasRemote))]
     private void OpenRemote() => Open(Remote!.BranchUrl(Branch));
     private bool CanCreatePullRequest() => HasRemote && HasRepository && Branch is not ("Detached HEAD" or "No repository" or "Loading repository…");
+
     [RelayCommand(CanExecute = nameof(CanCreatePullRequest))]
     private void CreatePullRequest()
     {
@@ -65,11 +82,17 @@ public sealed partial class GitViewModel
     public Func<bool>? CreatePullRequestInWorkbench { get; set; }
 
     // ------------------------------------------------------------------ The current branch's pull request
+
     /// <summary>The active pull request from the current branch as the DevOps workbench last found it, such as <c>!42 · 1 approval</c>.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasBranchPullRequest))] public partial string? BranchPullRequestText { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBranchPullRequest))]
+    public partial string? BranchPullRequestText { get; set; }
+
     public bool HasBranchPullRequest => BranchPullRequestText is not null;
+
     /// <summary>Raised to show the current branch's pull request in the DevOps workbench.</summary>
     public event Action? BranchPullRequestRequested;
+
     [RelayCommand]
     private void OpenBranchPullRequest() => BranchPullRequestRequested?.Invoke();
 
@@ -97,8 +120,15 @@ public sealed partial class GitViewModel
     }
     private void Open(string url)
     {
-        try { _desktop.OpenUrl(url); AppendOutput("Opened " + url); }
-        catch (Exception ex) { Error = ex.Message; }
+        try
+        {
+            _desktop.OpenUrl(url);
+            AppendOutput("Opened " + url);
+        }
+        catch (Exception ex)
+        {
+            Error = ex.Message;
+        }
     }
 
     /// <summary>
@@ -127,16 +157,19 @@ public sealed partial class GitViewModel
         }, cancel, save, changesWorkspaceFiles);
     }
     private bool CanRetryWithSignIn() => CanOperate() && CanSignIn && _signInRetry is not null;
+
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRetryWithSignIn))]
     private Task SignInAndRetryAsync(CancellationToken cancel)
     {
         var retry = _signInRetry!;
-        _signInRetry = null; CanSignIn = false;
+        _signInRetry = null;
+        CanSignIn = false;
         return MutateAsync(retry.Label + " (signed in)", retry.Action, cancel, retry.Save, retry.ChangesWorkspaceFiles);
     }
 
     // ------------------------------------------------------------------ Merge
     private bool CanMerge() => CanOperate() && !HasOperation && !string.IsNullOrWhiteSpace(MergeSource) && MergeSource != Branch;
+
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanMerge))]
     private Task MergeBranchAsync(CancellationToken cancel)
     {
@@ -144,8 +177,10 @@ public sealed partial class GitViewModel
         return MutateAsync($"Merge {MergeSource} into {Branch}", token => _service.MergeAsync(RepositoryRoot!, MergeSource!, token), cancel, save: true, changesWorkspaceFiles: true);
     }
     private bool CanEndOperation() => CanOperate() && HasOperation;
+
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanEndOperation))]
     private Task AbortOperationAsync(CancellationToken cancel) => MutateAsync("Abort " + Operation.ToString().ToLowerInvariant(), token => _service.AbortOperationAsync(RepositoryRoot!, token), cancel, save: true, changesWorkspaceFiles: true);
+
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanEndOperation))]
     private Task ContinueOperationAsync(CancellationToken cancel) => MutateAsync("Continue " + Operation.ToString().ToLowerInvariant(), token => _service.ContinueOperationAsync(RepositoryRoot!, token), cancel, save: true, changesWorkspaceFiles: true);
 }

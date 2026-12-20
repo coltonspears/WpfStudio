@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.App.Features.Packages;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Documents;
@@ -272,7 +273,18 @@ public sealed class PackageSolutionTests : IDisposable
         var reported = new List<string>();
         // The status line is raised last, once the whole check has finished, so it is what to wait for.
         var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        vm.StatusReported += message => { lock (reported) reported.Add(message); finished.TrySetResult(); };
+        vm.Messenger.Register<object, PackageStatusReportedMessage>(this, (_, message) =>
+        {
+            if (!ReferenceEquals(message.Source, vm))
+            {
+                return;
+            }
+            lock (reported)
+            {
+                reported.Add(message.Status);
+            }
+            finished.TrySetResult();
+        });
         WorkspaceProject[] projects = [new("app", "App", _app, "net10.0", null, true, [])];
         vm.SetWorkspace(new(_solution, "10.0.405", projects, [], Cached: true));
         await Task.Delay(500);

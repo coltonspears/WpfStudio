@@ -50,7 +50,9 @@ public sealed partial class InspectionViewModel : IBindingDeclarationOwner
     {
         if (!CanShowBindingSource(item) || item is null || _session is not { } session || _host is not { } host) return;
         BindingDeclarations.Selected = item;
-        var generation = _generation; var epoch = BindingDeclarations.Epoch; var sourceEpoch = _sourceEpoch;
+        var generation = _generation;
+        var epoch = BindingDeclarations.Epoch;
+        var sourceEpoch = _sourceEpoch;
         string nodeId = SelectedNode!.Node.Id;
         bool CurrentBinding() => !_disposed && BindingDeclarations.IsOpening && generation == _generation && epoch == BindingDeclarations.Epoch
             && sourceEpoch == _sourceEpoch && ReferenceEquals(session, _session) && IsConnected && !IsPaused
@@ -78,6 +80,7 @@ public sealed partial class InspectionViewModel : IBindingDeclarationOwner
     private bool CanShowBindingIssueSource(InspectionBindingIssue? issue) => !BindingDeclarations.IsOpening && CanSelectBindingIssue(issue)
         && !IsPropertyOperationRunning && !IsSourceEditRunning && _host is not null
         && _session?.Hello?.Capabilities.Contains("binding-source") == true;
+
     [RelayCommand(CanExecute = nameof(CanShowBindingIssueSource))]
     private async Task ShowBindingIssueSourceAsync(InspectionBindingIssue? issue)
     {
@@ -91,7 +94,10 @@ public sealed partial class InspectionViewModel : IBindingDeclarationOwner
             || SelectedNode?.Node.Id != issue.NodeId || !IsConnected || IsPaused) return;
         var roots = BindingDeclarations.Items.Where(item => item.BindingId == issue.Id && item.Declaration.ParentExpressionId is null).ToArray();
         if (roots.Length != 1)
-        { BindingDeclarations.Status = "That issue's binding expression is no longer present in the selected element. Its replacement is not the same declaration."; return; }
+        {
+            BindingDeclarations.Status = "That issue's binding expression is no longer present in the selected element. Its replacement is not the same declaration.";
+            return;
+        }
         BindingDeclarations.Selected = roots[0];
         await ShowBindingSourceAsync(roots[0]);
     }

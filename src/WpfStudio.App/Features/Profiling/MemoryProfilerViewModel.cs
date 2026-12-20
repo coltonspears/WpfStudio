@@ -19,7 +19,6 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
     private static readonly JsonSerializerOptions IndentedReport = new() { WriteIndented = true };
     private readonly CancellationTokenSource _lifetime = new();
     private IMemorySession? _session;
-    private HeapSummary? _baseline;
     private long _revision;
     private bool _disposed, _updating;
     public ObservableCollection<ProfileProcess> Processes { get; } = [];
@@ -27,17 +26,45 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
     public RetentionViewModel Retention => field ??= new(this);
     public ProcessMemoryTimeline Timeline => field ??= new(sampler, this, RefreshTimelineMarkers);
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsLiveSource)), NotifyCanExecuteChangedFor(nameof(CaptureCommand))] public partial ProfileProcess? SelectedProcess { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasCapture), nameof(SourceDescription), nameof(SourceName), nameof(CoverageDescription), nameof(IsIncomplete),
-        nameof(ManagedSize), nameof(ReachableSize), nameof(UnreachableSize), nameof(IsBrowserVisible)),
-        NotifyCanExecuteChangedFor(nameof(SetBaselineCommand), nameof(CloseCaptureCommand), nameof(ExportReportCommand))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLiveSource))]
+    [NotifyCanExecuteChangedFor(nameof(CaptureCommand))]
+    public partial ProfileProcess? SelectedProcess { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCapture))]
+    [NotifyPropertyChangedFor(nameof(SourceDescription))]
+    [NotifyPropertyChangedFor(nameof(SourceName))]
+    [NotifyPropertyChangedFor(nameof(CoverageDescription))]
+    [NotifyPropertyChangedFor(nameof(IsIncomplete))]
+    [NotifyPropertyChangedFor(nameof(ManagedSize))]
+    [NotifyPropertyChangedFor(nameof(ReachableSize))]
+    [NotifyPropertyChangedFor(nameof(UnreachableSize))]
+    [NotifyPropertyChangedFor(nameof(IsBrowserVisible))]
+    [NotifyCanExecuteChangedFor(nameof(SetBaselineCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CloseCaptureCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ExportReportCommand))]
     public partial HeapSummary? Summary { get; set; }
-    [ObservableProperty] public partial string Status { get; set; } = "Open a full dump or capture a running .NET application to investigate memory.";
-    [ObservableProperty] public partial string BusyMessage { get; set; } = "";
-    [ObservableProperty] public partial string ComparisonDescription { get; set; } = "Set a baseline, repeat a workload, then open or capture another snapshot to compare type growth.";
-    [ObservableProperty] public partial string DacPath { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = "Open a full dump or capture a running .NET application to investigate memory.";
+
+    [ObservableProperty]
+    public partial string BusyMessage { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string ComparisonDescription { get; set; } = "Set a baseline, repeat a workload, then open or capture another snapshot to compare type growth.";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DacNote))]
+    public partial string DacPath { get; set; } = "";
+
     /// <summary>Why the typed DAC cannot be read (no file there, a folder, not a full path); opening and capturing wait until it is fixed or emptied.</summary>
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(OpenDumpCommand), nameof(CaptureCommand))] public partial string? DacProblem { get; private set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DacNote))]
+    [NotifyCanExecuteChangedFor(nameof(OpenDumpCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CaptureCommand))]
+    public partial string? DacProblem { get; private set; }
     /// <summary>A warning for a file not named like a DAC; it does not stop a capture.</summary>
     public string? DacNote => DacProblem is null ? ChoiceInputRuntime.DacNameNote(DacPath) : null;
     private readonly ChoiceInputLatest _dacCheck = new();
@@ -45,37 +72,76 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
     /// <summary>The path is checked off the UI thread once typing pauses; until then the last answer stands.</summary>
     partial void OnDacPathChanged(string value)
     {
-        OnPropertyChanged(nameof(DacNote));
         _dacCheck.RunAsync(token => ChoiceInputRuntime.DacProblemAsync(value, token), problem =>
         {
             // The options can be closed while a capture waits for the DAC, so the status line says why.
-            if (problem is not null && DacProblem is null) Status = "Opening and capturing wait for the DAC named in the options: " + problem;
-            DacProblem = problem; OnPropertyChanged(nameof(DacNote));
+            if (problem is not null && DacProblem is null)
+            {
+                Status = "Opening and capturing wait for the DAC named in the options: " + problem;
+            }
+            DacProblem = problem;
         }).Forget();
     }
-    [ObservableProperty] public partial int RuntimeIndex { get; set; }
+
+    [ObservableProperty]
+    public partial int RuntimeIndex { get; set; }
+
     /// <summary>Off by default: a capture reads the whole heap. On, the object and reference budgets below apply.</summary>
-    [ObservableProperty] public partial bool LimitAnalysis { get; set; }
-    [ObservableProperty] public partial int MaxObjects { get; set; } = 1_000_000;
-    [ObservableProperty] public partial int MaxReferences { get; set; } = 6_000_000;
-    [ObservableProperty] public partial bool ShowOptions { get; set; }
+    [ObservableProperty]
+    public partial bool LimitAnalysis { get; set; }
+
+    [ObservableProperty]
+    public partial int MaxObjects { get; set; } = 1_000_000;
+
+    [ObservableProperty]
+    public partial int MaxReferences { get; set; } = 6_000_000;
+
+    [ObservableProperty]
+    public partial bool ShowOptions { get; set; }
+
     /// <summary>Overview, Types, Retention, Graph or Snapshots.</summary>
-    [ObservableProperty] public partial int SelectedView { get; set; }
+    [ObservableProperty]
+    public partial int SelectedView { get; set; }
+
     /// <summary>Gives the graph the whole workbench by hiding the object browser.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(GraphFocusLabel), nameof(IsBrowserVisible))] public partial bool FocusGraph { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsBrowserVisible))] public partial bool ShowBrowser { get; set; } = true;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsIdle)), NotifyCanExecuteChangedFor(nameof(OpenDumpCommand), nameof(CaptureCommand),
-        nameof(RefreshProcessesCommand), nameof(SetBaselineCommand), nameof(ClearBaselineCommand), nameof(CloseCaptureCommand),
-        nameof(ExportReportCommand), nameof(OpenTypeCommand))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GraphFocusLabel))]
+    [NotifyPropertyChangedFor(nameof(IsBrowserVisible))]
+    public partial bool FocusGraph { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBrowserVisible))]
+    public partial bool ShowBrowser { get; set; } = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    [NotifyCanExecuteChangedFor(nameof(OpenDumpCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CaptureCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RefreshProcessesCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SetBaselineCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ClearBaselineCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CloseCaptureCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ExportReportCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenTypeCommand))]
     public partial bool IsBusy { get; set; }
+
     /// <summary>A new capture is open and filling its first views. Another load has to wait for them.</summary>
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(OpenDumpCommand), nameof(CaptureCommand))] public partial bool IsLoadingFirstViews { get; set; }
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OpenDumpCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CaptureCommand))]
+    public partial bool IsLoadingFirstViews { get; set; }
     public bool IsIdle => !IsBusy;
     public bool IsBrowserVisible => ShowBrowser && !FocusGraph && HasCapture;
     public string GraphFocusLabel => FocusGraph ? "Show inspector" : "Focus graph";
     public bool HasCapture => Summary is not null;
-    public bool HasBaseline => _baseline is not null;
-    public HeapSummary? Baseline => _baseline;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBaseline))]
+    [NotifyPropertyChangedFor(nameof(BaselineDescription))]
+    [NotifyCanExecuteChangedFor(nameof(ClearBaselineCommand))]
+    public partial HeapSummary? Baseline { get; private set; }
+
+    public bool HasBaseline => Baseline is not null;
     public string SourceDescription => Summary is { } s ? $"{s.Runtime} · {s.Architecture} · loaded {s.CapturedAt.LocalDateTime:t}" + (s.IsComplete ? "" : " · incomplete data") : "Managed memory investigations";
     public string SourceName => Summary is { } s ? (s.Source.Contains(Path.DirectorySeparatorChar) ? Path.GetFileName(s.Source) : s.Source) : "";
     public string CoverageDescription => Summary is { } s
@@ -87,7 +153,7 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
     public string UnreachableSize => Summary is { } s ? MemorySize.Format(s.UnreachableBytes) : "—";
     public string BaselineDescription => BaselineSnapshot is { } b
         ? ReferenceEquals(b, CurrentSnapshot) ? $"Baseline {b.Title} (this snapshot)" : $"vs {b.Title}: {MemorySize.Signed((Summary?.ManagedBytes ?? 0) - b.Summary.ManagedBytes)}"
-        : _baseline is null ? "No baseline" : $"Baseline {MemorySize.Format(_baseline.ManagedBytes)} · {_baseline.CapturedAt.LocalDateTime:t}";
+        : Baseline is null ? "No baseline" : $"Baseline {MemorySize.Format(Baseline.ManagedBytes)} · {Baseline.CapturedAt.LocalDateTime:t}";
 
     partial void OnSummaryChanged(HeapSummary? value) => RefreshOverview();
     partial void OnIsBusyChanged(bool value) => Browser.NotifyEstimates();
@@ -105,6 +171,7 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
         var path = await files.OpenFileAsync("Open managed memory dump", "Memory dumps|*.dmp;*.dump;*.core|All files|*.*");
         if (path is not null) await LoadAsync(new(path, RuntimeIndex: RuntimeIndex, MaxObjects: ObjectBudget, MaxReferences: ReferenceBudget, DacPath: NullDac()), token);
     }
+
     [RelayCommand(CanExecute = nameof(CanCapture), IncludeCancelCommand = true)]
     private Task CaptureAsync(CancellationToken token)
     {
@@ -122,20 +189,34 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
         using var operation = CancellationTokenSource.CreateLinkedTokenSource(token, _lifetime.Token);
         IMemorySession? pending = null;
         var opened = false;
-        IsBusy = true; BusyMessage = request.DumpPath is null ? "Capturing an immutable heap snapshot…" : "Reading objects, references, and GC roots…";
+        IsBusy = true;
+        BusyMessage = request.DumpPath is null ? "Capturing an immutable heap snapshot…" : "Reading objects, references, and GC roots…";
         PrepareSnapshotSource(request);
         Status = "Analyzing memory in an isolated worker. Cancel stops this analysis.";
         try
         {
             pending = await profiler.OpenAsync(request, operation.Token);
             if (_disposed) return;
-            var old = _session; _session = pending; pending = null; opened = true;
-            _revision++; CancelSelection(); Browser.ResetHistory(); _skip = 0;
+            var old = _session;
+            _session = pending;
+            pending = null;
+            opened = true;
+            _revision++;
+            CancelSelection();
+            Browser.ResetHistory();
+            _skip = 0;
             _updating = true;
             try
             {
-                Objects.Clear(); SelectedObject = null; SelectedType = null; Browser.ClearObject(); Graph = null; Flow = null;
-                Retention.Reset(); ResetGroups(); Summary = _session.Summary;
+                Objects.Clear();
+                SelectedObject = null;
+                SelectedType = null;
+                Browser.ClearObject();
+                Graph = null;
+                Flow = null;
+                Retention.Reset();
+                ResetGroups();
+                Summary = _session.Summary;
             }
             finally { _updating = false; }
             // The old capture's worker can take seconds to exit. The new snapshot is ready now, so it does not wait for that.
@@ -150,7 +231,8 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
         finally
         {
             if (pending is not null) await pending.DisposeAsync();
-            IsBusy = false; BusyMessage = "";
+            IsBusy = false;
+            BusyMessage = "";
         }
         if (opened && !_disposed) await LoadFirstViewsAsync(operation.Token);
     }
@@ -197,18 +279,33 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
             var processes = await profiler.GetProcessesAsync(operation.Token);
             if (_disposed) return;
             var selected = SelectedProcess;
-            Processes.Clear(); foreach (var process in processes) Processes.Add(process);
+            Processes.Clear();
+            foreach (var process in processes) Processes.Add(process);
             SelectedProcess = processes.FirstOrDefault(p => p.Id == selected?.Id && p.StartTimeUtcTicks == selected.StartTimeUtcTicks) ?? processes.FirstOrDefault();
             Status = processes.Count == 0 ? "No accessible managed processes found. Start the application or open a full dump." : $"{processes.Count} accessible .NET process(es). Capturing briefly snapshots process memory without forcing a GC.";
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { if (!_disposed) Status = "Process discovery failed: " + ex.Message; }
     }
-    [RelayCommand] private void ToggleOptions() => ShowOptions = !ShowOptions;
-    [RelayCommand] private void ToggleGraphFocus() => FocusGraph = !FocusGraph;
-    [RelayCommand] private void ToggleBrowser() { if (FocusGraph) FocusGraph = false; else ShowBrowser = !ShowBrowser; }
-    [RelayCommand] private void ShowView(string? view) { if (int.TryParse(view, out var index)) SelectedView = Math.Clamp(index, 0, SnapshotsView); }
-    [ObservableProperty] public partial string GoToText { get; set; } = "";
+
+    [RelayCommand]
+    private void ToggleOptions() => ShowOptions = !ShowOptions;
+
+    [RelayCommand]
+    private void ToggleGraphFocus() => FocusGraph = !FocusGraph;
+
+    [RelayCommand]
+    private void ToggleBrowser()
+    {
+        if (FocusGraph) FocusGraph = false;
+        else ShowBrowser = !ShowBrowser;
+    }
+
+    [RelayCommand]
+    private void ShowView(string? view) { if (int.TryParse(view, out var index)) SelectedView = Math.Clamp(index, 0, SnapshotsView); }
+
+    [ObservableProperty]
+    public partial string GoToText { get; set; } = "";
 
     /// <summary>Jumps to an object by hexadecimal address, or filters the type list by name.</summary>
     [RelayCommand]
@@ -229,19 +326,30 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
                 // The capture was replaced while the search ran: its object ids mean nothing in the new one.
                 if (revision != _revision) return;
                 var match = page.Objects.FirstOrDefault(o => o.Address.Equals(address, StringComparison.OrdinalIgnoreCase)) ?? page.Objects.FirstOrDefault();
-                if (match is null) { Status = $"No object at {address} in this capture."; return; }
-                ShowObject(match.Id); SelectedView = GraphView;
+                if (match is null)
+        {
+            Status = $"No object at {address} in this capture.";
+            return;
+        }
+                ShowObject(match.Id);
+                SelectedView = GraphView;
                 Status = $"Opened {MemoryLabels.ShortType(match.Type)} at {match.Address}.";
             }
             catch (OperationCanceledException) { }
             catch (Exception ex) { if (revision == _revision) Status = "Search failed: " + ex.Message; }
             return;
         }
-        TypeFilter = text; SelectedView = TypesView;
+        TypeFilter = text;
+        SelectedView = TypesView;
         if (Types.FirstOrDefault() is { } first) SelectedType = first;
     }
 
-    [RelayCommand] private async Task ChooseDacAsync() { var path = await files.OpenFileAsync("Choose matching runtime DAC", "Runtime DAC|mscordacwks*.dll;mscordaccore*.dll|DLL files|*.dll"); if (path is not null) DacPath = path; }
+    [RelayCommand]
+    private async Task ChooseDacAsync()
+    {
+        var path = await files.OpenFileAsync("Choose matching runtime DAC", "Runtime DAC|mscordacwks*.dll;mscordaccore*.dll|DLL files|*.dll");
+        if (path is not null) DacPath = path;
+    }
 
     [RelayCommand(CanExecute = nameof(CanUseCapture))]
     private void SetBaseline()
@@ -249,14 +357,15 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
         ApplyComparison(CurrentSnapshot, pinned: true);
         Status = "Baseline set. Repeat the workload, then capture again or open a second dump. Comparison uses type counts and bytes, not object addresses.";
     }
+
     [RelayCommand(CanExecute = nameof(CanClearBaseline))]
     private void ClearBaseline() => ApplyComparison(null, pinned: false);
     private void UpdateComparison()
     {
-        ComparisonDescription = _baseline is null ? "Set a baseline, repeat a workload, then capture again to compare type growth."
-            : $"Baseline: {_baseline.Source} ({_baseline.CapturedAt.LocalDateTime:t}). " +
-                (Summary?.Source != _baseline.Source ? "Different sources are being compared. " : "") +
-                (!_baseline.IsComplete || Summary?.IsComplete == false ? "Coverage is incomplete. " : "") +
+        ComparisonDescription = Baseline is null ? "Set a baseline, repeat a workload, then capture again to compare type growth."
+            : $"Baseline: {Baseline.Source} ({Baseline.CapturedAt.LocalDateTime:t}). " +
+                (Summary?.Source != Baseline.Source ? "Different sources are being compared. " : "") +
+                (!Baseline.IsComplete || Summary?.IsComplete == false ? "Coverage is incomplete. " : "") +
                 "Growth highlights candidates; it does not establish a leak or track individual objects across collections.";
     }
 
@@ -271,7 +380,7 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
             string content;
             if (path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
             {
-                var report = new { Version = 3, Summary, Baseline = _baseline, Snapshots = Snapshots.Select(s => new { s.Number, s.SourceName, s.Summary.CapturedAt, s.Summary.ManagedBytes, s.Summary.ReachableBytes, s.Summary.ObjectCount }),
+                var report = new { Version = 3, Summary, Baseline, Snapshots = Snapshots.Select(s => new { s.Number, s.SourceName, s.Summary.CapturedAt, s.Summary.ManagedBytes, s.Summary.ReachableBytes, s.Summary.ObjectCount }),
                     Comparison = ComparisonRows, Object = Browser.Details, Graph, Estimate = Browser.ReleaseEstimate, Retained = Browser.RetainedComposition, Flow, Groups = InstanceGroups };
                 content = JsonSerializer.Serialize(report, IndentedReport);
             }
@@ -291,21 +400,39 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
     [RelayCommand(CanExecute = nameof(CanUseCapture))]
     private async Task CloseCaptureAsync()
     {
-        _revision++; CancelSelection(); Browser.ResetHistory();
-        var session = _session; _session = null;
+        _revision++;
+        CancelSelection();
+        Browser.ResetHistory();
+        var session = _session;
+        _session = null;
         _updating = true;
         try
         {
-            Summary = null; Types.Clear(); _grownTypes = []; Objects.Clear(); SelectedType = null; SelectedObject = null;
-            Browser.ClearObject(); Graph = null; Flow = null; TotalObjects = 0;
-            Retention.Reset(); ResetGroups();
+            Summary = null;
+            Types.Clear();
+            _grownTypes = [];
+            Objects.Clear();
+            SelectedType = null;
+            SelectedObject = null;
+            Browser.ClearObject();
+            Graph = null;
+            Flow = null;
+            TotalObjects = 0;
+            Retention.Reset();
+            ResetGroups();
         }
         finally { _updating = false; }
-        CurrentSnapshot = null; RefreshSnapshotCards(); RefreshComparison();
+        CurrentSnapshot = null;
+        RefreshSnapshotCards();
+        RefreshComparison();
         if (session is not null)
         {
             try { await session.DisposeAsync(); }
-            catch (Exception ex) when (ex is not OutOfMemoryException) { Status = "Memory capture closed, but the profiling host did not shut down cleanly: " + ex.Message; return; }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                Status = "Memory capture closed, but the profiling host did not shut down cleanly: " + ex.Message;
+                return;
+            }
         }
         Status = "Memory capture closed. The target application keeps running.";
     }
@@ -313,14 +440,27 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
     /// <summary>For a load nobody awaits. Only a scalar changes, so a fault may arrive on any thread.</summary>
     private void ReportFault(Exception fault) { if (!_disposed) Status = fault.Message; }
 
-    private void CancelSelection() { CancelQuery(); Browser.CancelInspection(); CancelFlow(); CancelGraph(); }
+    private void CancelSelection()
+    {
+        CancelQuery();
+        Browser.CancelInspection();
+        CancelFlow();
+        CancelGraph();
+    }
 
     public async ValueTask DisposeAsync()
     {
         if (_disposed) return;
-        _disposed = true; _revision++; Timeline.Stop(); _lifetime.Cancel(); _dacCheck.Cancel(); CancelSelection(); ResetGroups();
+        _disposed = true;
+        _revision++;
+        Timeline.Stop();
+        _lifetime.Cancel();
+        _dacCheck.Cancel();
+        CancelSelection();
+        ResetGroups();
         if (_session is not null) await _session.DisposeAsync();
-        _session = null; _lifetime.Dispose();
+        _session = null;
+        _lifetime.Dispose();
     }
 
     IMemorySession? IMemorySessionHost.Session => _session;
@@ -332,7 +472,15 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
     void IMemorySessionHost.ShowObject(int objectId) => ShowObject(objectId);
     bool IObjectBrowserHost.CanUseCapture => CanUseCapture();
     string? IObjectBrowserHost.KnownTypeOf(int objectId) => Objects.FirstOrDefault(o => o.Id == objectId)?.Type ?? Graph?.Nodes.FirstOrDefault(n => n.Object.Id == objectId)?.Object.Type;
-    void IObjectBrowserHost.ClearGraph() { CancelGraph(); Graph = null; }
-    void IObjectBrowserHost.ShowGraph(int objectId, MemoryGraph graph) { Graph = graph; _graphObject = objectId; }
+    void IObjectBrowserHost.ClearGraph()
+    {
+        CancelGraph();
+        Graph = null;
+    }
+    void IObjectBrowserHost.ShowGraph(int objectId, MemoryGraph graph)
+    {
+        Graph = graph;
+        _graphObject = objectId;
+    }
     void IObjectBrowserHost.OpenType(string typeKey) => OpenType(typeKey);
 }

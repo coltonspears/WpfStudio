@@ -22,9 +22,14 @@ public sealed partial class CommitHistoryViewModel
         [.. new[] { GitHistorySearchKind.Loaded, GitHistorySearchKind.Message, GitHistorySearchKind.Author, GitHistorySearchKind.Path, GitHistorySearchKind.Text }
             .Select(kind => new GitChoice<GitHistorySearchKind>(kind, GitWorkflow.HistorySearchText(kind)))];
     /// <summary>What the filter box searches: the loaded commits as you type, or all history when Enter is pressed.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(SearchPlaceholder)), NotifyCanExecuteChangedFor(nameof(SearchHistoryCommand))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SearchPlaceholder))]
+    [NotifyPropertyChangedFor(nameof(IsAuthorSearch))]
+    [NotifyCanExecuteChangedFor(nameof(SearchHistoryCommand))]
     public partial GitHistorySearchKind SearchKind { get; set; }
-    [ObservableProperty] public partial bool IsSearchResult { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsSearchResult { get; set; }
 
     public string SearchPlaceholder => SearchKind == GitHistorySearchKind.Loaded
         ? "Filter loaded commits"
@@ -36,15 +41,18 @@ public sealed partial class CommitHistoryViewModel
         : SearchKind != GitHistorySearchKind.Loaded ? "Press Enter to search all history" : null;
 
     /// <summary>The authors of the loaded commits, most commits first, which an author search offers instead of typing a name.</summary>
-    public IReadOnlyList<string> Authors { get; private set; } = [];
+    [ObservableProperty]
+    public partial IReadOnlyList<string> Authors { get; private set; } = [];
+
     public bool IsAuthorSearch => SearchKind == GitHistorySearchKind.Author;
+
     /// <summary>The author picked from <see cref="Authors"/>: it fills the search box and searches all history for that author.</summary>
-    [ObservableProperty] public partial string? ChosenAuthor { get; set; }
+    [ObservableProperty]
+    public partial string? ChosenAuthor { get; set; }
 
     partial void OnSearchKindChanged(GitHistorySearchKind value)
     {
         ChosenAuthor = null;
-        OnPropertyChanged(nameof(IsAuthorSearch));
         ResetSearch();
     }
 
@@ -59,14 +67,20 @@ public sealed partial class CommitHistoryViewModel
     private void ReadAuthors()
     {
         var authors = ChoiceInputGit.Authors(History.Select(commit => commit.Author));
-        if (authors.SequenceEqual(Authors, StringComparer.Ordinal)) return;
+        if (authors.SequenceEqual(Authors, StringComparer.Ordinal))
+        {
+            return;
+        }
         Authors = authors;
-        OnPropertyChanged(nameof(Authors));
     }
 
     private void ResetSearch()
     {
-        if (_searchResults is null && !IsSearchResult) { ApplyHistoryFilter(); return; }
+        if (_searchResults is null && !IsSearchResult)
+        {
+            ApplyHistoryFilter();
+            return;
+        }
         _searchResults = null;
         IsSearchResult = false;
         LoadMoreHistoryCommand.NotifyCanExecuteChanged();
@@ -149,8 +163,10 @@ public sealed partial class CommitHistoryViewModel
 
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanAct))]
     private Task ResetSoftAsync(GitCommit? commit, CancellationToken cancel) => ResetAsync(GitResetMode.Soft, Target(commit), cancel);
+
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanAct))]
     private Task ResetMixedAsync(GitCommit? commit, CancellationToken cancel) => ResetAsync(GitResetMode.Mixed, Target(commit), cancel);
+
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanAct))]
     private Task ResetHardAsync(GitCommit? commit, CancellationToken cancel) => ResetAsync(GitResetMode.Hard, Target(commit), cancel);
 
@@ -210,14 +226,30 @@ public sealed partial class CommitHistoryViewModel
     // ------------------------------------------------------------------ Branch or tag here
 
     /// <summary>"branch" or "tag" while the inline form for a new one at <see cref="RefCommit"/> is open; null when closed.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsRefFormOpen), nameof(IsTagForm), nameof(RefFormTitle), nameof(RefProblem)), NotifyCanExecuteChangedFor(nameof(CreateRefCommand))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRefFormOpen))]
+    [NotifyPropertyChangedFor(nameof(IsTagForm))]
+    [NotifyPropertyChangedFor(nameof(RefFormTitle))]
+    [NotifyPropertyChangedFor(nameof(RefProblem))]
+    [NotifyCanExecuteChangedFor(nameof(CreateRefCommand))]
     public partial string? RefKind { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(RefFormTitle))] public partial GitCommit? RefCommit { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(RefProblem)), NotifyCanExecuteChangedFor(nameof(CreateRefCommand))] public partial string RefName { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RefFormTitle))]
+    public partial GitCommit? RefCommit { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RefProblem))]
+    [NotifyCanExecuteChangedFor(nameof(CreateRefCommand))]
+    public partial string RefName { get; set; } = "";
+
     /// <summary>For a tag: its message; an annotated tag when set, a lightweight one when empty.</summary>
-    [ObservableProperty] public partial string RefMessage { get; set; } = "";
+    [ObservableProperty]
+    public partial string RefMessage { get; set; } = "";
+
     /// <summary>For a branch: switch to it once created.</summary>
-    [ObservableProperty] public partial bool SwitchToNewRef { get; set; } = true;
+    [ObservableProperty]
+    public partial bool SwitchToNewRef { get; set; } = true;
 
     public bool IsRefFormOpen => RefKind is not null;
     public bool IsTagForm => RefKind == "tag";
@@ -228,6 +260,7 @@ public sealed partial class CommitHistoryViewModel
 
     [RelayCommand(CanExecute = nameof(CanAct))]
     private void BranchHere(GitCommit? commit) => OpenRefForm("branch", Target(commit));
+
     [RelayCommand(CanExecute = nameof(CanAct))]
     private void TagHere(GitCommit? commit) => OpenRefForm("tag", Target(commit));
 
@@ -239,7 +272,12 @@ public sealed partial class CommitHistoryViewModel
         RefKind = kind;
     }
 
-    [RelayCommand] private void CancelRef() { RefKind = null; RefCommit = null; }
+    [RelayCommand]
+    private void CancelRef()
+    {
+        RefKind = null;
+        RefCommit = null;
+    }
 
     private bool CanCreateRef() => host.CanOperate && RefKind is not null && RefCommit is not null && RefName.Trim().Length > 0 && RefProblem is null;
 

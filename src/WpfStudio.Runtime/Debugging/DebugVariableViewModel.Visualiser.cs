@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using WpfStudio.Core.Debugging.DebugVisualiser;
 
 namespace WpfStudio.Runtime.Debugging;
@@ -18,11 +17,4 @@ public sealed partial class DebugVariableViewModel
     /// <summary>Shows the row's View button.</summary>
     public bool CanVisualise => VisualiserKind != DebugVisualiserKind.None;
     public string VisualiserToolTip => VisualiserKind == DebugVisualiserKind.Table ? "View the items as a table" : "View the whole text, as text, JSON or XML";
-
-    // A value changed while paused, by an assignment or a refresh, may become a string worth viewing or stop being one.
-    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
-    {
-        base.OnPropertyChanged(e);
-        if (e.PropertyName == nameof(Value)) { base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(CanVisualise))); base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(VisualiserToolTip))); }
-    }
 }

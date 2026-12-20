@@ -18,7 +18,7 @@
     </DockPanel>
     <ListBox x:Name="Rows" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" b:Interaction.ActivateCommand="{Binding OpenCommand}"
              HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Type hierarchy">
+             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Type hierarchy" VirtualizingPanel.VirtualizationMode="Recycling">
       <ListBox.ContextMenu>
         <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
           <MenuItem Header="Go to declaration" c:Ui.Icon="Target" Command="{Binding OpenCommand}" CommandParameter="{Binding SelectedRow}" InputGestureText="Enter" />

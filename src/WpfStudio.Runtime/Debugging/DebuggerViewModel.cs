@@ -26,7 +26,11 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     public DebuggerViewModel(DebugSession session, IUiDispatcher dispatcher, IDebugAdapterProvider adapters, IMessenger messenger) : this(session, dispatcher, adapters, messenger, new BreakpointStore()) { }
     internal DebuggerViewModel(DebugSession session, IUiDispatcher dispatcher, IDebugAdapterProvider adapters, IMessenger messenger, BreakpointStore store)
     {
-        this.session = session; this.dispatcher = dispatcher; this.adapters = adapters; this.messenger = messenger; this.store = store;
+        this.session = session;
+        this.dispatcher = dispatcher;
+        this.adapters = adapters;
+        this.messenger = messenger;
+        this.store = store;
         client = new DapClient(session);
         output = new OutputBuffer(dispatcher, text => Output = text);
         if (adapters.Locate() is { } adapter) session.AdapterPath = adapter;
@@ -38,20 +42,36 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     }
     public string AdapterDescription => adapters.Description;
     public bool IsAdapterMissing => !File.Exists(session.AdapterPath);
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(InstallAdapterCommand))] public partial bool IsInstallingAdapter { get; set; }
-    [ObservableProperty] public partial string AdapterStatus { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(InstallAdapterCommand))]
+    public partial bool IsInstallingAdapter { get; set; }
+
+    [ObservableProperty]
+    public partial string AdapterStatus { get; set; } = "";
     private bool CanInstallAdapter() => !IsInstallingAdapter;
-    [RelayCommand(CanExecute = nameof(CanInstallAdapter))] private async Task InstallAdapterAsync()
+
+    [RelayCommand(CanExecute = nameof(CanInstallAdapter))]
+    private async Task InstallAdapterAsync()
     {
-        IsInstallingAdapter = true; Error = "";
+        IsInstallingAdapter = true;
+        Error = "";
         try
         {
             session.AdapterPath = await adapters.InstallAsync(new Progress<string>(message => AdapterStatus = message), CancellationToken.None);
             AdapterStatus = "Installed " + AdapterDescription;
             Status = "Ready · .NET 8–10 managed debugging";
         }
-        catch (Exception ex) { AdapterStatus = ""; Error = "Debugger installation failed: " + ex.Message; }
-        finally { IsInstallingAdapter = false; OnPropertyChanged(nameof(IsAdapterMissing)); }
+        catch (Exception ex)
+        {
+            AdapterStatus = "";
+            Error = "Debugger installation failed: " + ex.Message;
+        }
+        finally
+        {
+            IsInstallingAdapter = false;
+            OnPropertyChanged(nameof(IsAdapterMissing));
+        }
     }
     /// <summary>True when the adapter is present, installing it first if the user agrees.</summary>
     public async Task<bool> EnsureAdapterAsync(Func<Task<bool>> confirm)
@@ -66,36 +86,84 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     public ObservableCollection<DebugFrame> Frames { get; } = [];
     public ObservableCollection<DebugVariableViewModel> Locals { get; } = [];
     public ObservableCollection<DebugVariableViewModel> Watches { get; } = [];
-    [ObservableProperty] public partial string Status { get; set; } = "Ready · .NET 8–10 managed debugging";
-    [ObservableProperty] public partial string Error { get; set; } = "";
-    [ObservableProperty] public partial string Output { get; set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ExceptionText))] public partial string ExceptionDetails { get; set; } = "";
-    [ObservableProperty] public partial int AttachProcessId { get; set; }
-    [ObservableProperty] public partial string WatchExpression { get; set; } = "";
-    [ObservableProperty] public partial bool BreakOnThrown { get; set; }
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = "Ready · .NET 8–10 managed debugging";
+
+    [ObservableProperty]
+    public partial string Error { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Output { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ExceptionText))]
+    public partial string ExceptionDetails { get; set; } = "";
+
+    [ObservableProperty]
+    public partial int AttachProcessId { get; set; }
+
+    [ObservableProperty]
+    public partial string WatchExpression { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool BreakOnThrown { get; set; }
+
     /// <summary>Stop and step in the solution's own code only. Like the two below, it applies to programs this launches; an attach keeps the adapter's defaults.</summary>
-    [ObservableProperty] public partial bool JustMyCode { get; set; } = true;
+    [ObservableProperty]
+    public partial bool JustMyCode { get; set; } = true;
+
     /// <summary>Step over properties and operators instead of into them.</summary>
-    [ObservableProperty] public partial bool StepFiltering { get; set; } = true;
-    [ObservableProperty] public partial bool StopAtEntry { get; set; }
+    [ObservableProperty]
+    public partial bool StepFiltering { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool StopAtEntry { get; set; }
     public DebugLaunchOptions LaunchOptions => new(JustMyCode, StepFiltering, StopAtEntry);
     /// <summary>The assemblies the debuggee has loaded, matching <see cref="ModuleFilter"/>. They stay listed after the session ends, until the next one starts.</summary>
     public ObservableCollection<DebugModule> Modules { get; } = [];
     private readonly List<DebugModule> allModules = [];
-    [ObservableProperty] public partial string ModuleFilter { get; set; } = "";
-    partial void OnModuleFilterChanged(string value) { Modules.Clear(); foreach (var module in allModules.Where(MatchesModuleFilter)) Modules.Add(module); OnPropertyChanged(nameof(ModuleSummary)); }
+
+    [ObservableProperty]
+    public partial string ModuleFilter { get; set; } = "";
+    partial void OnModuleFilterChanged(string value)
+    {
+        Modules.Clear();
+        foreach (var module in allModules.Where(MatchesModuleFilter)) Modules.Add(module);
+        OnPropertyChanged(nameof(ModuleSummary));
+    }
     public string ModuleSummary => allModules.Count == 0 ? "Modules are listed while a program is being debugged."
         : $"{allModules.Count} module{(allModules.Count == 1 ? "" : "s")} · {allModules.Count(module => module.HasSymbols)} with symbols" + (Modules.Count < allModules.Count ? $" · {Modules.Count} shown" : "");
-    [ObservableProperty] public partial DebugThread? SelectedThread { get; set; }
-    [ObservableProperty] public partial DebugFrame? SelectedFrame { get; set; }
-    [ObservableProperty] public partial BreakpointViewModel? SelectedBreakpoint { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanDetach)), NotifyCanExecuteChangedFor(nameof(DetachCommand))]
+
+    [ObservableProperty]
+    public partial DebugThread? SelectedThread { get; set; }
+
+    [ObservableProperty]
+    public partial DebugFrame? SelectedFrame { get; set; }
+
+    [ObservableProperty]
+    public partial BreakpointViewModel? SelectedBreakpoint { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanDetach))]
+    [NotifyCanExecuteChangedFor(nameof(DetachCommand))]
     public partial bool IsActive { get; set; }
     public bool CanDetach => IsActive && session.CanDetach;
-    [ObservableProperty] public partial bool IsStopped { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsStopped { get; set; }
     partial void OnIsStoppedChanged(bool value) => messenger.Send(new DebuggerStateMessage(value));
-    [ObservableProperty] public partial int SelectedTab { get; set; }
-    partial void OnSelectedThreadChanged(DebugThread? value) { if (value is not null && IsStopped) { threadId = value.Id; _ = GuardAsync(RefreshFramesAsync); } }
+
+    [ObservableProperty]
+    public partial int SelectedTab { get; set; }
+    partial void OnSelectedThreadChanged(DebugThread? value)
+    {
+        if (value is not null && IsStopped)
+        {
+            threadId = value.Id;
+            _ = GuardAsync(RefreshFramesAsync);
+        }
+    }
     partial void OnSelectedFrameChanged(DebugFrame? value) { if (value is not null && IsStopped) _ = GuardAsync(() => RefreshFrameAsync(value)); }
     partial void OnBreakOnThrownChanged(bool value) => ExceptionSettingsChanged();
 
@@ -113,15 +181,25 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
 
     public async Task LaunchAsync(DebugLaunchConfiguration configuration, CancellationToken cancellationToken = default)
     {
-        Error = ""; ExceptionDetails = ""; Status = "Starting debugger…";
-        store.ResetForSession(); ClearModules(); PrepareSessionStart();
+        Error = "";
+        ExceptionDetails = "";
+        Status = "Starting debugger…";
+        store.ResetForSession();
+        ClearModules();
+        PrepareSessionStart();
         var ends = sessionEnds;
         try
         {
             await session.LaunchAsync(configuration, StartingBreakpoints(), BreakOnThrown, LaunchOptions, cancellationToken);
             await EnterRunningAsync(ends);
         }
-        catch (Exception ex) { Error = ex.Message; Status = "Debug launch failed"; IsActive = false; throw; }
+        catch (Exception ex)
+        {
+            Error = ex.Message;
+            Status = "Debug launch failed";
+            IsActive = false;
+            throw;
+        }
     }
 
     public async Task ToggleBreakpointAsync(string path, int line)
@@ -129,71 +207,142 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         if (line < 1) return;
         path = Path.GetFullPath(path);
         store.Toggle(path, line);
-        await GuardAsync(async () => { await store.SaveAsync(); if (IsActive) await ApplyFileBreakpointsAsync(path); });
+        await GuardAsync(async () =>
+        {
+            await store.SaveAsync();
+            if (IsActive)
+            {
+                await ApplyFileBreakpointsAsync(path);
+            }
+        });
     }
 
     /// <summary>Running processes to attach to, by name; read when the attach options open and on Refresh.</summary>
-    [ObservableProperty] public partial IReadOnlyList<AttachableProcess> Processes { get; private set; } = [];
-    [ObservableProperty] public partial AttachableProcess? SelectedProcess { get; set; }
+    [ObservableProperty]
+    public partial IReadOnlyList<AttachableProcess> Processes { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial AttachableProcess? SelectedProcess { get; set; }
+
     /// <summary>True while the attach options are shown.</summary>
-    [ObservableProperty] public partial bool IsAttachExpanded { get; set; }
+    [ObservableProperty]
+    public partial bool IsAttachExpanded { get; set; }
     partial void OnIsAttachExpandedChanged(bool value) { if (value) _ = RefreshProcessesCommand.ExecuteAsync(null); }
     // The list and the ID box show the same process; an ID typed by hand that is not listed leaves nothing chosen.
     partial void OnSelectedProcessChanged(AttachableProcess? value) { if (value is not null) AttachProcessId = value.Id; }
     partial void OnAttachProcessIdChanged(int value) { if (SelectedProcess?.Id != value) SelectedProcess = Processes.FirstOrDefault(process => process.Id == value); }
 
-    [RelayCommand] private Task RefreshProcessesAsync() => GuardAsync(async () =>
+    [RelayCommand]
+    private Task RefreshProcessesAsync() => GuardAsync(async () =>
     {
         var processes = await Task.Run(AttachableProcess.List);
         Processes = processes;
         SelectedProcess = processes.FirstOrDefault(process => process.Id == AttachProcessId);
     });
 
-    [RelayCommand] private Task AttachAsync() => GuardAsync(async () =>
+    [RelayCommand]
+    private Task AttachAsync() => GuardAsync(async () =>
     {
-        if (IsAdapterMissing) { Error = "Install the debugger first: choose Install debugger above."; return; }
+        if (IsAdapterMissing)
+        {
+            Error = "Install the debugger first: choose Install debugger above.";
+            return;
+        }
         await AttachToAsync(AttachProcessId);
     });
     /// <summary>Attaches to a running .NET process with the breakpoints set here. A failure is the caller's to report.</summary>
     public async Task AttachToAsync(int processId, CancellationToken cancellationToken = default)
     {
         Status = "Attaching…";
-        store.ResetForSession(); ClearModules(); PrepareSessionStart();
+        store.ResetForSession();
+        ClearModules();
+        PrepareSessionStart();
         var ends = sessionEnds;
         try { await session.AttachAsync(processId, StartingBreakpoints(), BreakOnThrown, cancellationToken); }
-        catch { Status = "Not attached"; IsActive = false; throw; }
+        catch
+        {
+            Status = "Not attached";
+            IsActive = false;
+            throw;
+        }
         await EnterRunningAsync(ends);
     }
     /// <summary>The adapter accepted the start, but a program that exits at once may already have ended the session, and nothing here may reopen it.</summary>
     private async Task EnterRunningAsync(int ends)
     {
         if (ends != sessionEnds) return;
-        IsActive = true; if (!IsStopped) Status = "Running";
-        try { foreach (var path in BreakpointFiles()) await ApplyFileBreakpointsAsync(path); await ApplyFunctionBreakpointsAsync(); }
+        IsActive = true;
+        if (!IsStopped) Status = "Running";
+        try
+        {
+            foreach (var path in BreakpointFiles()) await ApplyFileBreakpointsAsync(path);
+            await ApplyFunctionBreakpointsAsync();
+        }
         catch (Exception) when (ends != sessionEnds) { } // The session ending is why this failed, and the pane already says it ended.
     }
-    [RelayCommand] private Task ContinueAsync() => GuardAsync(async () => { await session.ContinueAsync(threadId); IsStopped = false; Status = "Running"; });
-    [RelayCommand] private Task PauseAsync() => GuardAsync(() => session.PauseAsync(threadId));
-    [RelayCommand] private Task StepOverAsync() => GuardAsync(() => session.StepAsync("next", threadId));
-    [RelayCommand] private Task StepIntoAsync() => GuardAsync(() => session.StepAsync("stepIn", threadId));
-    [RelayCommand] private Task StepOutAsync() => GuardAsync(() => session.StepAsync("stepOut", threadId));
-    [RelayCommand] private Task StopAsync() => GuardAsync(async () => { await session.StopAsync(); EndSession(); });
-    [RelayCommand(CanExecute = nameof(CanDetach))] private Task DetachAsync() => GuardAsync(async () => { await session.StopAsync(false); EndSession(); });
-    [RelayCommand] private Task ApplyBreakpointsAsync() => GuardAsync(async () =>
+
+    [RelayCommand]
+    private Task ContinueAsync() => GuardAsync(async () =>
+    {
+        await session.ContinueAsync(threadId);
+        IsStopped = false;
+        Status = "Running";
+    });
+
+    [RelayCommand]
+    private Task PauseAsync() => GuardAsync(() => session.PauseAsync(threadId));
+
+    [RelayCommand]
+    private Task StepOverAsync() => GuardAsync(() => session.StepAsync("next", threadId));
+
+    [RelayCommand]
+    private Task StepIntoAsync() => GuardAsync(() => session.StepAsync("stepIn", threadId));
+
+    [RelayCommand]
+    private Task StepOutAsync() => GuardAsync(() => session.StepAsync("stepOut", threadId));
+
+    [RelayCommand]
+    private Task StopAsync() => GuardAsync(async () =>
+    {
+        await session.StopAsync();
+        EndSession();
+    });
+
+    [RelayCommand(CanExecute = nameof(CanDetach))]
+    private Task DetachAsync() => GuardAsync(async () =>
+    {
+        await session.StopAsync(false);
+        EndSession();
+    });
+
+    [RelayCommand]
+    private Task ApplyBreakpointsAsync() => GuardAsync(async () =>
     {
         await store.SaveAsync();
         if (IsActive) foreach (var path in store.Files) await ApplyFileBreakpointsAsync(path);
     });
-    [RelayCommand] private Task RemoveBreakpointAsync() => GuardAsync(async () =>
+
+    [RelayCommand]
+    private Task RemoveBreakpointAsync() => GuardAsync(async () =>
     {
         if (SelectedBreakpoint is not { } selected) return;
-        Breakpoints.Remove(selected); await store.SaveAsync(); if (IsActive) await ApplyFileBreakpointsAsync(selected.Path);
+        Breakpoints.Remove(selected);
+        await store.SaveAsync();
+        if (IsActive) await ApplyFileBreakpointsAsync(selected.Path);
     });
-    [RelayCommand] private void NavigateBreakpoint() { if (SelectedBreakpoint is { } selected) messenger.Send(new DebuggerSourceMessage(selected.Path, selected.Line)); }
+
+    [RelayCommand]
+    private void NavigateBreakpoint() { if (SelectedBreakpoint is { } selected) messenger.Send(new DebuggerSourceMessage(selected.Path, selected.Line)); }
+
     /// <summary>Asks the shell to open the settings of the selected breakpoint.</summary>
-    [RelayCommand] private void EditBreakpoint() { if (SelectedBreakpoint is { } selected) messenger.Send(new EditBreakpointMessage(selected)); }
-    [RelayCommand] private Task EnableAllBreakpointsAsync() => SetAllBreakpointsAsync(true);
-    [RelayCommand] private Task DisableAllBreakpointsAsync() => SetAllBreakpointsAsync(false);
+    [RelayCommand]
+    private void EditBreakpoint() { if (SelectedBreakpoint is { } selected) messenger.Send(new EditBreakpointMessage(selected)); }
+
+    [RelayCommand]
+    private Task EnableAllBreakpointsAsync() => SetAllBreakpointsAsync(true);
+
+    [RelayCommand]
+    private Task DisableAllBreakpointsAsync() => SetAllBreakpointsAsync(false);
     private Task SetAllBreakpointsAsync(bool enabled) => GuardAsync(async () =>
     {
         foreach (var breakpoint in Breakpoints) breakpoint.Enabled = enabled;
@@ -201,16 +350,33 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         await store.SaveAsync();
         if (IsActive) foreach (var path in store.Files) await ApplyFileBreakpointsAsync(path);
     });
-    [RelayCommand] private Task AddWatchAsync() => GuardAsync(async () =>
+
+    [RelayCommand]
+    private Task AddWatchAsync() => GuardAsync(async () =>
     {
         if (string.IsNullOrWhiteSpace(WatchExpression)) return;
-        var expression = WatchExpression.Trim(); if (!store.WatchExpressions.Contains(expression)) store.WatchExpressions.Add(expression);
-        WatchExpression = ""; await store.SaveAsync();
+        var expression = WatchExpression.Trim();
+        if (!store.WatchExpressions.Contains(expression)) store.WatchExpressions.Add(expression);
+        WatchExpression = "";
+        await store.SaveAsync();
         if (SelectedFrame is not null && IsStopped) await RefreshWatchesAsync(SelectedFrame.Id);
-        else { ResetWatchRows(); foreach (var value in store.WatchExpressions) Watches.Add(new DebugVariableViewModel(value, "Run to evaluate", null, 0)); }
+        else
+        {
+            ResetWatchRows();
+            foreach (var value in store.WatchExpressions) Watches.Add(new DebugVariableViewModel(value, "Run to evaluate", null, 0));
+        }
     });
-    [RelayCommand] private Task ClearWatchesAsync() => GuardAsync(async () => { store.WatchExpressions.Clear(); ResetWatchRows(); await store.SaveAsync(); });
-    [RelayCommand] private void ClearOutput() => output.Clear();
+
+    [RelayCommand]
+    private Task ClearWatchesAsync() => GuardAsync(async () =>
+    {
+        store.WatchExpressions.Clear();
+        ResetWatchRows();
+        await store.SaveAsync();
+    });
+
+    [RelayCommand]
+    private void ClearOutput() => output.Clear();
 
     /// <summary>
     /// A <c>breakpoint</c> event sent right after the answer can reach this thread first, because the answer goes through the thread pool on its way here.
@@ -260,11 +426,22 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
             }
             EnterStopped(stopped);
         }
-        else if (message.Name == "continued") { IsStopped = false; Status = "Running"; stopVersion++; Locals.Clear(); }
-        else if (message.Name is "terminated" or "exited") { EndSession(); _ = GuardAsync(async () => await session.DisposeAsync()); }
+        else if (message.Name == "continued")
+        {
+            IsStopped = false;
+            Status = "Running";
+            stopVersion++;
+            Locals.Clear();
+        }
+        else if (message.Name is "terminated" or "exited")
+        {
+            EndSession();
+            _ = GuardAsync(async () => await session.DisposeAsync());
+        }
         else if (message.Name == "breakpoint" && DapMessages.ChangedBreakpoint(message.Body) is { SourcePath: not null } changed)
         {
-            if (applyingBreakpoints > 0) changesWhileApplying.Add(changed); else ApplyChange(changed);
+            if (applyingBreakpoints > 0) changesWhileApplying.Add(changed);
+            else ApplyChange(changed);
         }
         else if (message.Name == "module" && DapMessages.Module(message.Body) is { } module) ApplyModule(module);
         else if (message.Name == "capabilities") ApplyCapabilities(message.Body);
@@ -287,7 +464,8 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
             // A change event may leave out what did not change.
             if (known >= 0 && allModules[known] is { } previous)
                 module = module with { Name = module.Name.Length == 0 ? previous.Name : module.Name, Path = module.Path.Length == 0 ? previous.Path : module.Path, SymbolStatus = module.SymbolStatus.Length == 0 ? previous.SymbolStatus : module.SymbolStatus };
-            if (known >= 0) allModules[known] = module; else allModules.Add(module);
+            if (known >= 0) allModules[known] = module;
+            else allModules.Add(module);
             if (!MatchesModuleFilter(module)) { if (shown >= 0) Modules.RemoveAt(shown); }
             else if (shown >= 0) Modules[shown] = module;
             else Modules.Add(module);
@@ -300,11 +478,19 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         return filter.Length == 0 || module.Name.Contains(filter, StringComparison.OrdinalIgnoreCase) || module.Path.Contains(filter, StringComparison.OrdinalIgnoreCase)
             || module.SymbolStatus.Contains(filter, StringComparison.OrdinalIgnoreCase);
     }
-    private void ClearModules() { allModules.Clear(); Modules.Clear(); OnPropertyChanged(nameof(ModuleSummary)); }
+    private void ClearModules()
+    {
+        allModules.Clear();
+        Modules.Clear();
+        OnPropertyChanged(nameof(ModuleSummary));
+    }
 
     private void EnterStopped(DapStopped stopped)
     {
-        IsActive = true; IsStopped = true; threadId = stopped.ThreadId; stopVersion++;
+        IsActive = true;
+        IsStopped = true;
+        threadId = stopped.ThreadId;
+        stopVersion++;
         Status = "Paused · " + (stopped.Reason ?? "breakpoint");
         EndRunToCursor(stopped);
         if (stopped.Reason != "exception") ExceptionReport = null;
@@ -312,7 +498,8 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         {
             var threads = await client.GetThreadsAsync();
             SelectedThread = null;
-            Threads.Clear(); foreach (var thread in threads) Threads.Add(thread);
+            Threads.Clear();
+            foreach (var thread in threads) Threads.Add(thread);
             SelectedThread = Threads.FirstOrDefault(x => x.Id == threadId) ?? Threads.FirstOrDefault();
             if (stopped.Reason == "exception") await ShowExceptionAsync(threadId);
         });
@@ -330,7 +517,11 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         var path = top?.Path ?? "";
         var line = top?.Line ?? 0;
         var breakpoint = store.FindHit(stopped.HitBreakpointIds, path, line);
-        if (breakpoint is null || !breakpoint.HasClientBehavior || runToCursor.IsReached(path, line, stopped.HitBreakpointIds)) { EnterStopped(stopped); return; }
+        if (breakpoint is null || !breakpoint.HasClientBehavior || runToCursor.IsReached(path, line, stopped.HitBreakpointIds))
+        {
+            EnterStopped(stopped);
+            return;
+        }
         breakpoint.HitCount++;
         if (!WpfStudio.Contracts.HitCondition.TryParse(breakpoint.HitCondition, out var condition, out _)) condition = WpfStudio.Contracts.HitCondition.Always;
         if (condition.ShouldBreak(breakpoint.HitCount) && breakpoint.IsTracepoint && top is { } logged)
@@ -344,7 +535,11 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
             var text = await WpfStudio.Contracts.TracepointMessage.FormatAsync(breakpoint.LogMessage, expression => EvaluateValueAsync(expression, frameId), keywords);
             output.Append(text + Environment.NewLine);
         }
-        else if (condition.ShouldBreak(breakpoint.HitCount)) { EnterStopped(stopped); return; }
+        else if (condition.ShouldBreak(breakpoint.HitCount))
+        {
+            EnterStopped(stopped);
+            return;
+        }
         if (version != stopVersion) return;
         await session.ContinueAsync(stoppedThread);
     }
@@ -377,7 +572,8 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         var version = stopVersion;
         var frames = await client.GetStackTraceAsync(threadId, levels: 100);
         if (version != stopVersion || !IsStopped) return;
-        SelectedFrame = null; Frames.Clear();
+        SelectedFrame = null;
+        Frames.Clear();
         foreach (var frame in frames) Frames.Add(frame);
         SelectedFrame = Frames.FirstOrDefault();
     }
@@ -425,15 +621,63 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
                 if (!Current()) return;
                 Watches.Add(Expression(expression, value.Result, value.Type, value.VariablesReference, frameId));
             }
-            catch (Exception ex) { if (!Current()) return; Watches.Add(new DebugVariableViewModel(expression, ex.Message, null, 0)); }
+            catch (Exception ex)
+            {
+                if (!Current()) return;
+                Watches.Add(new DebugVariableViewModel(expression, ex.Message, null, 0));
+            }
         }
     }
     /// <summary>Empties the rows and supersedes any refresh still awaiting the adapter, whose answers would land on top of the newer rows.</summary>
-    private int ResetWatchRows() { Watches.Clear(); return ++watchRefresh; }
-    private void EndSession() { sessionEnds++; runToCursor.Finish(); changesWhileApplying.Clear(); IsActive = false; IsStopped = false; Status = "Session ended"; store.MarkPending(); stopVersion++; SelectedThread = null; SelectedFrame = null; Threads.Clear(); Frames.Clear(); Locals.Clear(); }
+    private int ResetWatchRows()
+    {
+        Watches.Clear();
+        return ++watchRefresh;
+    }
+    private void EndSession()
+    {
+        sessionEnds++;
+        runToCursor.Finish();
+        changesWhileApplying.Clear();
+        IsActive = false;
+        IsStopped = false;
+        Status = "Session ended";
+        store.MarkPending();
+        stopVersion++;
+        SelectedThread = null;
+        SelectedFrame = null;
+        Threads.Clear();
+        Frames.Clear();
+        Locals.Clear();
+    }
     // The session is torn down as well: left active after its adapter crashed or sent an unreadable frame, it would refuse
     // every later launch with "Stop the active debugging session first", and could leave the program frozen at a breakpoint.
-    private void OnError(string value) => dispatcher.Post(() => { Error = value; EndSession(); session.DisposeAsync().AsTask().Forget(); });
-    private async Task GuardAsync(Func<Task> action) { try { Error = ""; await action(); } catch (Exception ex) { Error = ex.Message; } }
-    public async ValueTask DisposeAsync() { output.Close(); session.EventReceived -= OnDebugEvent; session.Configuring = null; session.Output -= output.Append; session.Error -= OnError; await session.DisposeAsync(); }
+    private void OnError(string value) => dispatcher.Post(() =>
+    {
+        Error = value;
+        EndSession();
+        session.DisposeAsync().AsTask().Forget();
+    });
+    private async Task GuardAsync(Func<Task> action)
+    {
+        try
+        {
+            Error = "";
+            await action();
+        }
+        catch (Exception ex)
+        {
+            Error = ex.Message;
+        }
+    }
+    public async ValueTask DisposeAsync()
+    {
+        output.Close();
+        DetachFunctionBreakpoints();
+        session.EventReceived -= OnDebugEvent;
+        session.Configuring = null;
+        session.Output -= output.Append;
+        session.Error -= OnError;
+        await session.DisposeAsync();
+    }
 }

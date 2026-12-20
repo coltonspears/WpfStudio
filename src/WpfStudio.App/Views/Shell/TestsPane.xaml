@@ -94,7 +94,7 @@
       <!-- The tests -->
       <TreeView ItemsSource="{Binding Tests.Projects}" b:Interaction.SelectOnRightClick="True" b:Interaction.ActivateCommand="{Binding Tests.OpenCommand}"
                 b:Interaction.TrackSelection="True" b:Interaction.SelectionSource="{Binding Tests.SelectedRow, Mode=TwoWay}"
-                VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Tests">
+                VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Tests" VirtualizingPanel.ScrollUnit="Pixel">
         <TreeView.ContextMenu>
           <ContextMenu>
             <MenuItem Header="Run" c:Ui.Icon="Play" Command="{Binding Tests.RunCommand}" CommandParameter="{Binding Tests.Selected}" />

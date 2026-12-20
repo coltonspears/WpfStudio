@@ -83,7 +83,7 @@
 
         <!-- The parameters, in their new order. -->
         <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" MinHeight="120" MaxHeight="320" HorizontalContentAlignment="Stretch"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" b:Interaction.FocusWhenTrue="{Binding FocusFirst}" AutomationProperties.Name="Parameters">
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" b:Interaction.FocusWhenTrue="{Binding FocusFirst}" AutomationProperties.Name="Parameters" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
           <ListBox.ItemTemplate>
             <DataTemplate DataType="{x:Type rf:SignatureParameterRow}">
               <DockPanel Margin="0,2">

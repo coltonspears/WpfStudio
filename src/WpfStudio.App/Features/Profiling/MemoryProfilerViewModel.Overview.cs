@@ -14,16 +14,36 @@ public sealed partial class MemoryProfilerViewModel
     public IReadOnlyList<string> CompositionMetrics { get; } = ["Own bytes", "Retained bytes", "Objects"];
     public IReadOnlyList<string> CompositionGroupings { get; } = ["Namespace", "Assembly"];
     public ObservableCollection<FindingRow> Findings { get; } = [];
-    [ObservableProperty] public partial IReadOnlyList<KpiTile> Kpis { get; set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<BarSegment> GenerationSegments { get; set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<TreemapItem> CompositionItems { get; set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<RetainerRow> TopRetainers { get; set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<GrowthRow> GrowthRows { get; set; } = [];
-    [ObservableProperty] public partial string CompositionMetric { get; set; } = "Own bytes";
-    [ObservableProperty] public partial string CompositionGrouping { get; set; } = "Namespace";
-    [ObservableProperty] public partial string? SelectedCompositionKey { get; set; }
-    [ObservableProperty] public partial string CompositionSelection { get; set; } = "Click a rectangle to see its type; double-click to open it.";
-    [ObservableProperty] public partial MemoryTypeRow? CompositionSelectedType { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<KpiTile> Kpis { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<BarSegment> GenerationSegments { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<TreemapItem> CompositionItems { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<RetainerRow> TopRetainers { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<GrowthRow> GrowthRows { get; set; } = [];
+
+    [ObservableProperty]
+    public partial string CompositionMetric { get; set; } = "Own bytes";
+
+    [ObservableProperty]
+    public partial string CompositionGrouping { get; set; } = "Namespace";
+
+    [ObservableProperty]
+    public partial string? SelectedCompositionKey { get; set; }
+
+    [ObservableProperty]
+    public partial string CompositionSelection { get; set; } = "Click a rectangle to see its type; double-click to open it.";
+
+    [ObservableProperty]
+    public partial MemoryTypeRow? CompositionSelectedType { get; set; }
     public bool HasFindings => Findings.Count > 0;
     public bool HasGrowth => GrowthRows.Count > 0;
     public string FindingsHeading => Findings.Count == 0 ? "No findings" : Findings.Count == 1 ? "1 finding" : $"{Findings.Count} findings";
@@ -39,8 +59,13 @@ public sealed partial class MemoryProfilerViewModel
         Findings.Clear();
         if (summary is null)
         {
-            Kpis = []; GenerationSegments = []; CompositionItems = []; TopRetainers = []; GrowthRows = [];
-            NotifyOverview(); return;
+            Kpis = [];
+            GenerationSegments = [];
+            CompositionItems = [];
+            TopRetainers = [];
+            GrowthRows = [];
+            NotifyOverview();
+            return;
         }
         Kpis = BuildKpis(summary);
         var order = new[] { "Generation0", "Generation1", "Generation2", "Large", "Pinned", "Frozen" };
@@ -63,8 +88,10 @@ public sealed partial class MemoryProfilerViewModel
 
     private void NotifyOverview()
     {
-        OnPropertyChanged(nameof(HasFindings)); OnPropertyChanged(nameof(HasGrowth));
-        OnPropertyChanged(nameof(FindingsHeading)); OnPropertyChanged(nameof(FindingsEmptyText));
+        OnPropertyChanged(nameof(HasFindings));
+        OnPropertyChanged(nameof(HasGrowth));
+        OnPropertyChanged(nameof(FindingsHeading));
+        OnPropertyChanged(nameof(FindingsEmptyText));
     }
 
     private IReadOnlyList<KpiTile> BuildKpis(HeapSummary s)
@@ -79,9 +106,9 @@ public sealed partial class MemoryProfilerViewModel
             : $"{s.ReferenceCount:N0} references";
         return
         [
-            new("Managed heap", MemorySize.Format(s.ManagedBytes), $"{s.ObjectCount:N0} objects · {s.Types.Count:N0} types", Delta(s.ManagedBytes, _baseline?.ManagedBytes), "Neutral",
+            new("Managed heap", MemorySize.Format(s.ManagedBytes), $"{s.ObjectCount:N0} objects · {s.Types.Count:N0} types", Delta(s.ManagedBytes, Baseline?.ManagedBytes), "Neutral",
                 "Bytes of every managed object in the snapshot. Native memory, mapped files and GC free space are not included."),
-            new("Kept alive", MemorySize.Format(s.ReachableBytes), $"{reachableShare:P0} of the heap", Delta(s.ReachableBytes, _baseline?.ReachableBytes), "Accent",
+            new("Kept alive", MemorySize.Format(s.ReachableBytes), $"{reachableShare:P0} of the heap", Delta(s.ReachableBytes, Baseline?.ReachableBytes), "Accent",
                 "Objects reachable from a GC root. Leaks live here: anything still reachable after its owner is finished."),
             new("Collectible now", MemorySize.Format(s.UnreachableBytes), "Garbage the next GC frees", "", "Success",
                 "Objects with no path from any GC root. They are garbage the collector has not reclaimed yet; they are not leaks."),
@@ -95,7 +122,7 @@ public sealed partial class MemoryProfilerViewModel
     /// <summary>Client-side finding: types that grew since the baseline, ranked by bytes.</summary>
     private MemoryInsight? BaselineGrowthInsight()
     {
-        if (_baseline is null || Summary is null) return null;
+        if (Baseline is null || Summary is null) return null;
         var grown = _grownTypes.Where(t => t.CountDelta > 0).OrderByDescending(t => t.BytesDelta).ToArray();
         if (grown.Length == 0) return null;
         var bytes = grown.Sum(t => t.BytesDelta ?? 0);
@@ -108,7 +135,11 @@ public sealed partial class MemoryProfilerViewModel
 
     private void RefreshComposition()
     {
-        if (Summary is null) { CompositionItems = []; return; }
+        if (Summary is null)
+        {
+            CompositionItems = [];
+            return;
+        }
         double Metric(MemoryTypeSummary t) => CompositionMetric switch { "Retained bytes" => t.RetainedBytes, "Objects" => t.Count, _ => t.Bytes };
         string Text(double value) => CompositionMetric == "Objects" ? $"{value:N0} objects" : MemorySize.Format((long)value);
         var byAssembly = CompositionGrouping == "Assembly";
@@ -144,23 +175,36 @@ public sealed partial class MemoryProfilerViewModel
     [RelayCommand]
     private void SelectComposition(TreemapItem? item)
     {
-        if (item?.Tag is not string key) { CompositionSelectedType = null; CompositionSelection = item is null ? "" : $"{item.Label} · {item.ValueText}"; return; }
+        if (item?.Tag is not string key)
+        {
+            CompositionSelectedType = null;
+            CompositionSelection = item is null ? "" : $"{item.Label} · {item.ValueText}";
+            return;
+        }
         CompositionSelectedType = Types.FirstOrDefault(t => t.Key == key);
         CompositionSelection = CompositionSelectedType is { } type ? $"{type.Name} · {type.Count:N0} objects · own {type.BytesText} · retains {type.RetainedText}" : item.Label;
     }
 
-    [RelayCommand] private void OpenComposition(TreemapItem? item) { if (item?.Tag is string key) OpenType(key); }
+    [RelayCommand]
+    private void OpenComposition(TreemapItem? item) { if (item?.Tag is string key) OpenType(key); }
 
     [RelayCommand]
     private void OpenFindingItem(FindingItemRow? row)
     {
         if (row is null) return;
-        if (row.Item.ObjectId is int id) { ShowObject(id); return; }
+        if (row.Item.ObjectId is int id)
+        {
+            ShowObject(id);
+            return;
+        }
         if (row.Item.TypeKey is string key) OpenType(key);
     }
 
-    [RelayCommand] private void OpenRetainer(RetainerRow? row) { if (row is not null) ShowObject(row.Object.Id); }
-    [RelayCommand] private void OpenGrowth(GrowthRow? row) { if (row is not null) OpenType(row.Type.Key); }
+    [RelayCommand]
+    private void OpenRetainer(RetainerRow? row) { if (row is not null) ShowObject(row.Object.Id); }
+
+    [RelayCommand]
+    private void OpenGrowth(GrowthRow? row) { if (row is not null) OpenType(row.Type.Key); }
 
     /// <summary>Opens an object in the browser without leaving the current view.</summary>
     // How many objects have been opened on request. A list that loads meanwhile must not put its first row over one of them.
@@ -168,12 +212,15 @@ public sealed partial class MemoryProfilerViewModel
     private void ShowObject(int id)
     {
         _objectsShown++;
-        ShowBrowser = true; if (FocusGraph) FocusGraph = false;
+        ShowBrowser = true;
+        if (FocusGraph) FocusGraph = false;
         Browser.InspectObjectAsync(id, _lifetime.Token).Forget(ReportFault);
     }
 
     private bool CanOpenComparisonRow(ComparisonRow? row) => row is { IsGone: false } && OpenTypeCommand.CanExecute(row.Key);
-    [RelayCommand(CanExecute = nameof(CanOpenComparisonRow))] private void OpenComparisonRow(ComparisonRow? row) => OpenType(row?.Key);
+
+    [RelayCommand(CanExecute = nameof(CanOpenComparisonRow))]
+    private void OpenComparisonRow(ComparisonRow? row) => OpenType(row?.Key);
 
     [RelayCommand(CanExecute = nameof(CanLoad))]
     private void OpenType(string? typeKey) => TryOpenType(typeKey);
@@ -186,7 +233,8 @@ public sealed partial class MemoryProfilerViewModel
         {
             // The list is hiding it, by the filter text or by "My code": a framework type opened from a chart or a finding is the usual case.
             // Rebuilt here and now, because a change to the filter text alone is applied only when its throttle next allows.
-            TypeFilter = ""; OnlyApplicationTypes = false;
+            TypeFilter = "";
+            OnlyApplicationTypes = false;
             RefreshTypes();
         }
         var row = Types.FirstOrDefault(t => t.Key == typeKey);

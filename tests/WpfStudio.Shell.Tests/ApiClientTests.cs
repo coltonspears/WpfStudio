@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.Api.CodeGeneration;
 using WpfStudio.Api.Export;
 using WpfStudio.Api.Models;
@@ -88,14 +89,14 @@ public sealed class ApiClientTests : IAsyncLifetime
         var first = await ClientAsync();
         first.NewRequestCommand.Execute(null);
         first.SelectedTab!.UrlText = "https://api.example.com/draft?x=1";
-        first.SelectedTab.BodyMode = BodyMode.Json;
-        first.SelectedTab.Body = """{"a":1}""";
+        first.SelectedTab.BodyEditor.BodyMode = BodyMode.Json;
+        first.SelectedTab.BodyEditor.Body = """{"a":1}""";
         await first.DisposeAsync();
 
         var second = await ClientAsync();
         var tab = Assert.Single(second.Tabs);
         Assert.Equal("https://api.example.com/draft?x=1", tab.UrlText);
-        Assert.Equal((BodyMode.Json, """{"a":1}"""), (tab.BodyMode, tab.Body));
+        Assert.Equal((BodyMode.Json, """{"a":1}"""), (tab.BodyEditor.BodyMode, tab.BodyEditor.Body));
         Assert.True(tab.IsDirty);
         Assert.Same(tab, second.SelectedTab);
     }
@@ -143,8 +144,8 @@ public sealed class ApiClientTests : IAsyncLifetime
         client.NewRequestCommand.Execute(null);
         var tab = client.SelectedTab!;
         tab.Name = "Create pet";
-        tab.BodyMode = BodyMode.Json;
-        tab.Body = """{ "id": 1, "name": "Rex", "tags": [ { "label": "good" } ] }""";
+        tab.BodyEditor.BodyMode = BodyMode.Json;
+        tab.BodyEditor.Body = """{ "id": 1, "name": "Rex", "tags": [ { "label": "good" } ] }""";
         tab.GenerateModelsCommand.Execute(null);
 
         var generator = client.CodeGenerator;
@@ -174,8 +175,8 @@ public sealed class ApiClientTests : IAsyncLifetime
         client.SetWorkspace(new(Path.Combine(_root, "Shop.slnx"), "10.0.100", [Project("Shop.Core", false), Project("Shop.App", true)], []));
         client.NewRequestCommand.Execute(null);
         var tab = client.SelectedTab!;
-        tab.BodyMode = BodyMode.Json;
-        tab.Body = """{ "id": 1 }""";
+        tab.BodyEditor.BodyMode = BodyMode.Json;
+        tab.BodyEditor.Body = """{ "id": 1 }""";
         tab.GenerateModelsCommand.Execute(null);
         var generator = client.CodeGenerator;
         await WaitForAsync(() => generator.IsOpen);
@@ -275,9 +276,17 @@ public sealed class ApiClientTests : IAsyncLifetime
     [Fact]
     public void TargetsSuggestTheLastResponseHeadersOrPathsForTheSubjectWithoutEditingTheRequest()
     {
-        var checks = new ChecksEditorViewModel();
+        var messenger = new WeakReferenceMessenger();
+        using var checks = new ChecksEditorViewModel(messenger);
         var edits = 0;
-        checks.Changed += () => edits++;
+        var listener = new object();
+        messenger.Register<object, ChecksChangedMessage>(listener, (_, message) =>
+        {
+            if (ReferenceEquals(message.Source, checks))
+            {
+                edits++;
+            }
+        });
         checks.Add(new ResponseTest { Subject = TestSubject.Header, Target = "", Operator = TestOperator.Exists });
         var row = checks.Tests[0];
         edits = 0;
@@ -319,13 +328,13 @@ public sealed class ApiClientTests : IAsyncLifetime
 
         foreach (var target in Enum.GetValues<SnippetTarget>())
         {
-            tab.CopyTarget = target;
+            tab.Settings.CopyTarget = target;
             tab.CopyAsCommand.Execute(null);
             Assert.Contains("api.example.com/items", _desktop.Copied[^1], StringComparison.Ordinal);
             Assert.DoesNotContain("s3cret-token", _desktop.Copied[^1], StringComparison.Ordinal);
         }
 
-        tab.CopyWithCredentials = true;
+        tab.Settings.CopyWithCredentials = true;
         tab.CopyAsCommand.Execute(null);
         Assert.Contains("s3cret-token", _desktop.Copied[^1], StringComparison.Ordinal);
     }
@@ -340,7 +349,7 @@ public sealed class ApiClientTests : IAsyncLifetime
 
         var tab = Assert.Single(client.Tabs);
         Assert.Equal(("POST", "https://api.example.com/items?draft=1"), (tab.Method, tab.UrlText));
-        Assert.Equal((BodyMode.Json, """{"name":"pen"}"""), (tab.BodyMode, tab.Body));
+        Assert.Equal((BodyMode.Json, """{"name":"pen"}"""), (tab.BodyEditor.BodyMode, tab.BodyEditor.Body));
         Assert.True(tab.IsDirty);
     }
 
@@ -402,9 +411,9 @@ public sealed class ApiClientTests : IAsyncLifetime
         tab.Headers.Rows[0].Key = "Accept";
         Assert.Contains("application/json", tab.Headers.Rows[0].ValueSuggestions);
 
-        tab.BodyMode = BodyMode.GraphQL;
-        tab.Body = "query { items { id } }";
-        tab.GraphQLVariables = """{"first":10}""";
+        tab.BodyEditor.BodyMode = BodyMode.GraphQL;
+        tab.BodyEditor.Body = "query { items { id } }";
+        tab.BodyEditor.GraphQLVariables = """{"first":10}""";
         tab.Auth.Kind = AuthKind.OAuth2;
         tab.Auth.Grant = OAuthGrant.ClientCredentials;
         tab.Auth.TokenUrl = "https://login.example.com/token";
@@ -413,7 +422,7 @@ public sealed class ApiClientTests : IAsyncLifetime
         await client.DisposeAsync();
 
         var reopened = Assert.Single((await ClientAsync()).Tabs);
-        Assert.Equal((BodyMode.GraphQL, """{"first":10}"""), (reopened.BodyMode, reopened.GraphQLVariables));
+        Assert.Equal((BodyMode.GraphQL, """{"first":10}"""), (reopened.BodyEditor.BodyMode, reopened.BodyEditor.GraphQLVariables));
         Assert.Equal((AuthKind.OAuth2, OAuthGrant.ClientCredentials, "app", "shh"), (reopened.Auth.Kind, reopened.Auth.Grant, reopened.Auth.ClientId, reopened.Auth.ClientSecret));
         Assert.Equal("https://login.example.com/token", reopened.Auth.TokenUrl);
     }

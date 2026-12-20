@@ -67,7 +67,7 @@ public sealed partial class NativePreviewSurface
 
     private void ReceiveFocusObservation(PreviewSurfaceFocus? observation)
     {
-        if (observation is null || !WantsAttachment || observation.BridgeToken != _bridgeToken
+        if (observation is null || !WantsAttachment || observation.BridgeToken != BridgeToken
             || observation.Sequence <= 0 || observation.AttachmentSequence <= 0) return;
         if (_lease.IsAttaching)
         {
@@ -101,9 +101,16 @@ public sealed partial class NativePreviewSurface
 
     private static class NavigationNative
     {
-        [DllImport("user32", CharSet = CharSet.Unicode)] public static extern uint RegisterWindowMessage(string name);
-        [DllImport("user32")] public static extern nint GetParent(nint hwnd);
-        [DllImport("user32")] public static extern bool IsChild(nint parent, nint child);
-        [DllImport("user32")] public static extern uint GetWindowThreadProcessId(nint hwnd, out uint processId);
+        [DllImport("user32", CharSet = CharSet.Unicode)]
+        public static extern uint RegisterWindowMessage(string name);
+
+        [DllImport("user32")]
+        public static extern nint GetParent(nint hwnd);
+
+        [DllImport("user32")]
+        public static extern bool IsChild(nint parent, nint child);
+
+        [DllImport("user32")]
+        public static extern uint GetWindowThreadProcessId(nint hwnd, out uint processId);
     }
 }

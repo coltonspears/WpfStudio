@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Packages;
 
@@ -31,16 +32,24 @@ public partial class PackagesViewModel
     /// <summary>Runs a dotnet command in a new Terminal tab (title, folder, arguments); the shell sets it. Null shows the command to copy instead.</summary>
     public Func<string, string, IReadOnlyList<string>, Task>? RunInTerminal { get; set; }
 
-    [ObservableProperty] public partial bool IsSearching { get; private set; }
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsSignIn), nameof(SignInCommandText))]
-    [NotifyCanExecuteChangedFor(nameof(SignInCommand), nameof(TryAgainCommand))]
+    public partial bool IsSearching { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NeedsSignIn))]
+    [NotifyPropertyChangedFor(nameof(SignInCommandText))]
+    [NotifyCanExecuteChangedFor(nameof(SignInCommand))]
+    [NotifyCanExecuteChangedFor(nameof(TryAgainCommand))]
     public partial string SignInText { get; private set; } = "";
+
     public bool NeedsSignIn => SignInText.Length > 0;
+
     /// <summary>The command Sign in… runs, to copy when the terminal cannot run it.</summary>
     public string SignInCommandText => SignInProject is { } project ? PackageFeedCommand.Display(PackageFeedCommand.SignIn(project)) : "";
+
     /// <summary>What packageSourceMapping says about the package in the details; null when the solution has no mapping.</summary>
-    [ObservableProperty] public partial string? MappingNote { get; private set; }
+    [ObservableProperty]
+    public partial string? MappingNote { get; private set; }
 
     private string? SignInProject => SelectedProject is { } project && project.Id != SolutionScopeId ? project.ProjectPath : null;
 
@@ -50,7 +59,17 @@ public partial class PackagesViewModel
     private string? SolutionDirectory => _workspacePath is { } path ? File.Exists(path) ? Path.GetDirectoryName(path) : path : null;
 
     private void InitializeFeeds() =>
-        Feeds = new(_service, _dialogs, () => FeedDirectory, () => SolutionDirectory, RunAsync, _saveBeforeChange, NewOutput, AfterSourcesChangedAsync, SearchAgainAfterSourcesChangedAsync);
+        Feeds = new(
+            _service,
+            _dialogs,
+            () => FeedDirectory,
+            () => SolutionDirectory,
+            RunAsync,
+            _saveBeforeChange,
+            NewOutput,
+            AfterSourcesChangedAsync,
+            SearchAgainAfterSourcesChangedAsync,
+            _messenger);
 
     // ------------------------------------------------------------------ the source dropdown, remembered per workspace
 
@@ -92,7 +111,11 @@ public partial class PackagesViewModel
             _settings = _settings with { SourceByWorkspace = remembered };
             await _service.SaveSettingsAsync(_settings);
         }
-        catch (Exception ex) { Warning = "The chosen source could not be remembered: " + ex.Message; }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to save remembered package source");
+            Warning = "The chosen source could not be remembered: " + ex.Message;
+        }
     }
 
     /// <summary>Loads the pane's settings once; a damaged file reads as the defaults.</summary>
@@ -102,7 +125,12 @@ public partial class PackagesViewModel
     {
         PackageSettings settings;
         try { settings = await _service.LoadSettingsAsync(); }
-        catch (Exception ex) { settings = new(); Warning = "The package settings could not be read: " + ex.Message; }
+        catch (Exception ex)
+        {
+            settings = new();
+            _logger.LogWarning(ex, "Failed to load package settings");
+            Warning = "The package settings could not be read: " + ex.Message;
+        }
         _settings = settings;
         _applyingSettings = true;
         try { CheckVulnerabilitiesOnOpen = settings.CheckVulnerabilitiesOnOpen; }
@@ -120,38 +148,71 @@ public partial class PackagesViewModel
     {
         _search?.Cancel();
         _search = null;
-        if (IsSearching) { IsSearching = false; Status = "Search cancelled."; }
+        if (IsSearching)
+        {
+            IsSearching = false;
+            Status = "Search cancelled.";
+        }
     }
 
     /// <summary>Forgets the search state of the previous project or workspace.</summary>
     private void ResetSearch()
     {
         CancelSearch();
-        SourceProblems.Clear(); SignInText = "";
+        SourceProblems.Clear();
+        SignInText = "";
     }
 
     private async Task SearchFeedsAsync()
     {
         CancelSearch();
-        if (SelectedSource is not { } source || FeedDirectory is not { } directory) return;
+        if (SelectedSource is not { } source || FeedDirectory is not { } directory)
+        {
+            return;
+        }
         var generation = ++_searchGeneration;
         using var search = new CancellationTokenSource();
         _search = search;
         var token = search.Token;
-        var query = Query; var prerelease = IncludePrerelease;
-        SearchResults.Clear(); SourceProblems.Clear(); SignInText = "";
+        var query = Query;
+        var prerelease = IncludePrerelease;
+        SearchResults.Clear();
+        SourceProblems.Clear();
+        SignInText = "";
         IsSearching = true;
         Status = ReferenceEquals(source, AllSources) ? "Searching every source…" : $"Searching {source.Name}…";
         try
         {
-            if (ReferenceEquals(source, AllSources)) await SearchAllAsync(directory, query, prerelease, token);
-            else await SearchOneAsync(source, directory, query, prerelease, token);
+            if (ReferenceEquals(source, AllSources))
+            {
+                await SearchAllAsync(directory, query, prerelease, token);
+            }
+            else
+            {
+                await SearchOneAsync(source, directory, query, prerelease, token);
+            }
         }
-        catch (OperationCanceledException) { if (generation == _searchGeneration && !_disposed) Status = "Search cancelled."; }
-        catch (Exception ex) { if (generation == _searchGeneration && !_disposed) Status = ex.Message; }
+        catch (OperationCanceledException)
+        {
+            if (generation == _searchGeneration && !_disposed)
+            {
+                Status = "Search cancelled.";
+            }
+        }
+        catch (Exception ex)
+        {
+            if (generation == _searchGeneration && !_disposed)
+            {
+                Status = ex.Message;
+            }
+        }
         finally
         {
-            if (generation == _searchGeneration) { _search = null; IsSearching = false; }
+            if (generation == _searchGeneration)
+            {
+                _search = null;
+                IsSearching = false;
+            }
         }
     }
 

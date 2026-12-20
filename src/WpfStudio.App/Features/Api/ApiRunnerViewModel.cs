@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.Api.Models;
 using WpfStudio.Api.Testing;
 
@@ -30,9 +31,10 @@ public sealed class RunResultViewModel(RequestRunResult result, bool showIterati
 /// number of times or once per row of a data file, and lists how each went. The results can be saved as JSON or
 /// JUnit XML for a build server, or as CSV.
 /// </summary>
-public sealed partial class ApiRunnerViewModel : ObservableObject
+public sealed partial class ApiRunnerViewModel : ObservableObject, IRecipient<ApiDataRunChangedMessage>, IDisposable
 {
     private readonly ApiClientViewModel _owner;
+    private readonly IMessenger _messenger;
     private bool _finished;
     // The data file of the run being listed, for its rows' headers, and the header results are being added under.
     private ApiDataRunFile? _listedData;
@@ -41,6 +43,7 @@ public sealed partial class ApiRunnerViewModel : ObservableObject
     internal ApiRunnerViewModel(ApiClientViewModel owner, ApiCollection collection, ApiFolder? folder, string environment)
     {
         _owner = owner;
+        _messenger = owner.Messenger;
         Collection = collection;
         Folder = folder;
         RequestCount = CollectionRunner.Plan(collection, folder).Count;
@@ -48,12 +51,30 @@ public sealed partial class ApiRunnerViewModel : ObservableObject
         Scope = (RequestCount == 1 ? "1 request" : RequestCount + " requests") + " in the order the sidebar shows them, "
             + (environment.Length > 0 ? $"with the {environment} environment." : "with no environment.")
             + " Values a request captures are there for the requests after it.";
-        Data = new ApiDataRunViewModel(this, owner);
-        Data.PropertyChanged += (_, e) =>
+        Data = new ApiDataRunViewModel(this, owner, _messenger);
+        _messenger.RegisterAll(this);
+    }
+
+    public void Dispose() => _messenger.UnregisterAll(this);
+
+    public void Receive(ApiDataRunChangedMessage message)
+    {
+        if (!ReferenceEquals(message.Source, Data))
         {
-            if (e.PropertyName == nameof(ApiDataRunViewModel.SelectedRows)) RunCommand.NotifyCanExecuteChanged();
-            if (e.PropertyName == nameof(ApiDataRunViewModel.DataFile)) OnPropertyChanged(nameof(IterationsEnabled));
-        };
+            return;
+        }
+        switch (message.PropertyName)
+        {
+            case nameof(ApiDataRunViewModel.SelectedRows):
+                RunCommand.NotifyCanExecuteChanged();
+                break;
+            case nameof(ApiDataRunViewModel.DataFile):
+                OnPropertyChanged(nameof(IterationsEnabled));
+                break;
+            case nameof(ApiDataRunViewModel.ShowSecrets):
+                RefreshGroups();
+                break;
+        }
     }
 
     public ApiCollection Collection { get; }
@@ -67,13 +88,31 @@ public sealed partial class ApiRunnerViewModel : ObservableObject
     /// <summary>What the results list shows: each result, under a header per row in a run with a data file.</summary>
     public ObservableCollection<object> ListedResults { get; } = [];
 
-    [ObservableProperty] public partial int Iterations { get; set; } = 1;
-    [ObservableProperty] public partial int DelayMilliseconds { get; set; }
-    [ObservableProperty] public partial bool StopOnFailure { get; set; }
-    [ObservableProperty] public partial string Progress { get; set; } = "";
-    [ObservableProperty] public partial double ProgressValue { get; set; }
-    [ObservableProperty] public partial double ProgressMaximum { get; set; } = 1;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasReport), nameof(Summary), nameof(SummaryTone)), NotifyCanExecuteChangedFor(nameof(ExportJsonCommand), nameof(ExportJUnitCommand), nameof(ExportCsvCommand))]
+    [ObservableProperty]
+    public partial int Iterations { get; set; } = 1;
+
+    [ObservableProperty]
+    public partial int DelayMilliseconds { get; set; }
+
+    [ObservableProperty]
+    public partial bool StopOnFailure { get; set; }
+
+    [ObservableProperty]
+    public partial string Progress { get; set; } = "";
+
+    [ObservableProperty]
+    public partial double ProgressValue { get; set; }
+
+    [ObservableProperty]
+    public partial double ProgressMaximum { get; set; } = 1;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasReport))]
+    [NotifyPropertyChangedFor(nameof(Summary))]
+    [NotifyPropertyChangedFor(nameof(SummaryTone))]
+    [NotifyCanExecuteChangedFor(nameof(ExportJsonCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ExportJUnitCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ExportCsvCommand))]
     public partial RunReport? Report { get; set; }
 
     public bool HasReport => Report is not null;
@@ -103,7 +142,11 @@ public sealed partial class ApiRunnerViewModel : ObservableObject
         var report = await _owner.RunAsync(this, options, new Progress<RunProgress>(Show), cancellationToken);
         // Progress reports may still be queued: the finished report is the list from here on.
         _finished = true;
-        if (report is null) { Progress = ""; return; }
+        if (report is null)
+        {
+            Progress = "";
+            return;
+        }
         ClearResults();
         _listedData = report.Data;
         foreach (var result in report.Results) Add(new RunResultViewModel(result, report.Data is null && report.Iterations > 1));
@@ -147,8 +190,15 @@ public sealed partial class ApiRunnerViewModel : ObservableObject
         foreach (var group in ListedResults.OfType<ApiDataRunGroupViewModel>()) group.Title = Data.RowTitle(data, group.Index);
     }
 
-    [RelayCommand(CanExecute = nameof(HasReport))] private Task ExportJsonAsync() => _owner.ExportRunAsync(Report!, junit: false);
-    [RelayCommand(CanExecute = nameof(HasReport))] private Task ExportJUnitAsync() => _owner.ExportRunAsync(Report!, junit: true);
-    [RelayCommand(CanExecute = nameof(HasReport))] private Task ExportCsvAsync() => _owner.ExportRunCsvAsync(Report!);
-    [RelayCommand] private void Close() => _owner.CloseRunner(this);
+    [RelayCommand(CanExecute = nameof(HasReport))]
+    private Task ExportJsonAsync() => _owner.ExportRunAsync(Report!, junit: false);
+
+    [RelayCommand(CanExecute = nameof(HasReport))]
+    private Task ExportJUnitAsync() => _owner.ExportRunAsync(Report!, junit: true);
+
+    [RelayCommand(CanExecute = nameof(HasReport))]
+    private Task ExportCsvAsync() => _owner.ExportRunCsvAsync(Report!);
+
+    [RelayCommand]
+    private void Close() => _owner.CloseRunner(this);
 }

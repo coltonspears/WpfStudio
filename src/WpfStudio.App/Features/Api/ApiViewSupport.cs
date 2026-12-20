@@ -144,10 +144,11 @@ public sealed class ImageBytesConverter : IValueConverter
         {
             using var stream = new System.IO.MemoryStream(bytes, writable: false);
             var frame = System.Windows.Media.Imaging.BitmapFrame.Create(stream, System.Windows.Media.Imaging.BitmapCreateOptions.DelayCreation, System.Windows.Media.Imaging.BitmapCacheOption.None);
+            using var imageStream = new System.IO.MemoryStream(bytes, writable: false);
             var image = new System.Windows.Media.Imaging.BitmapImage();
             image.BeginInit();
             image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-            image.StreamSource = new System.IO.MemoryStream(bytes, writable: false);
+            image.StreamSource = imageStream;
             if (frame.PixelWidth > 4096) image.DecodePixelWidth = 4096;
             image.EndInit();
             image.Freeze();

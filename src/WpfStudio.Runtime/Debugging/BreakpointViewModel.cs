@@ -6,15 +6,30 @@ public sealed partial class BreakpointViewModel : ObservableObject
 {
     public required string Path { get; init; }
     public required int Line { get; init; }
-    [ObservableProperty] public partial string Condition { get; set; } = "";
-    [ObservableProperty] public partial bool Enabled { get; set; } = true;
-    [ObservableProperty] public partial string Status { get; set; } = "Pending";
+
+    [ObservableProperty]
+    public partial string Condition { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool Enabled { get; set; } = true;
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = "Pending";
+
     /// <summary>Breaks by hit count, for example 5, &gt;=5 or %5. Empty breaks on every hit.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary))] public partial string HitCondition { get; set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Summary))]
+    public partial string HitCondition { get; set; } = "";
+
     /// <summary>A tracepoint message. When set, a hit writes the message to Output and execution continues.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary), nameof(IsTracepoint))] public partial string LogMessage { get; set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Summary))]
+    [NotifyPropertyChangedFor(nameof(IsTracepoint))]
+    public partial string LogMessage { get; set; } = "";
+
     /// <summary>Hits counted in the current session, after any condition was true.</summary>
-    [ObservableProperty] public partial int HitCount { get; set; }
+    [ObservableProperty]
+    public partial int HitCount { get; set; }
     /// <summary>The adapter's identifier and resolved line; a breakpoint can bind to the next statement.</summary>
     public int? AdapterId { get; set; }
     public int? BoundLine { get; set; }

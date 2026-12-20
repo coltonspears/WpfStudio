@@ -58,9 +58,9 @@
    <Grid>
     <ListBox ItemsSource="{Binding Runs}" SelectedItem="{Binding SelectedRun}" ItemTemplate="{StaticResource RunTemplate}" ItemContainerStyle="{StaticResource RunItem}"
              ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Runs" b:Interaction.ActivateCommand="{Binding OpenInBrowserCommand}"
-             Visibility="{Binding ShowsRuns, Converter={StaticResource BooleanToVisibility}}"/>
+             Visibility="{Binding ShowsRuns, Converter={StaticResource BooleanToVisibility}}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"/>
     <ListBox ItemsSource="{Binding Definitions}" SelectedItem="{Binding SelectedDefinition}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Pipelines"
-             b:Interaction.ActivateCommand="{Binding ShowRunsCommand}" Visibility="{Binding ShowsDefinitions, Converter={StaticResource BooleanToVisibility}}">
+             b:Interaction.ActivateCommand="{Binding ShowRunsCommand}" Visibility="{Binding ShowsDefinitions, Converter={StaticResource BooleanToVisibility}}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
      <ListBox.ItemTemplate>
       <DataTemplate DataType="{x:Type core:DevOpsPipeline}">
        <Grid Margin="0,4">
@@ -140,7 +140,7 @@
     </Border>
     <Grid>
      <Grid.ColumnDefinitions><ColumnDefinition Width="300" MinWidth="200"/><ColumnDefinition Width="5"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-     <TreeView ItemsSource="{Binding Timeline}" Margin="8" BorderThickness="0" Background="Transparent" AutomationProperties.Name="Stages, jobs and tasks">
+     <TreeView ItemsSource="{Binding Timeline}" Margin="8" BorderThickness="0" Background="Transparent" AutomationProperties.Name="Stages, jobs and tasks" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
       <TreeView.ItemContainerStyle>
        <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
         <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>

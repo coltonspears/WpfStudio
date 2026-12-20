@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.Api.Models;
 using WpfStudio.Api.Requests;
 using WpfStudio.Api.Streams;
@@ -18,12 +19,14 @@ public enum StreamMode { None, Events, WebSocket, SignalR }
 public sealed partial class StreamEntryViewModel : ObservableObject
 {
     private const int MaxPreview = 300;
-    private string? _pretty;
 
     private StreamEntryViewModel(DateTimeOffset at, string kind, string id, string data, long size, string tone)
     {
         Time = at.ToLocalTime().ToString("HH:mm:ss.fff", CultureInfo.CurrentCulture);
-        Kind = kind; Id = id; Data = data; Tone = tone;
+        Kind = kind;
+        Id = id;
+        Data = data;
+        Tone = tone;
         SizeText = ApiResponseViewModel.FormatSize(size);
         var line = data.ReplaceLineEndings(" ");
         Preview = line.Length > MaxPreview ? line[..MaxPreview] + "…" : line;
@@ -44,10 +47,13 @@ public sealed partial class StreamEntryViewModel : ObservableObject
     public string Preview { get; }
     public string SizeText { get; }
     public string Tone { get; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Pretty))] public partial bool IsExpanded { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Pretty))]
+    public partial bool IsExpanded { get; set; }
 
     /// <summary>The data indented when it is JSON, worked out the first time the entry is expanded.</summary>
-    public string Pretty => _pretty ??= Indent(Data);
+    public string Pretty => field ??= Indent(Data);
 
     internal static string Indent(string text)
     {
@@ -72,6 +78,7 @@ public sealed partial class ApiStreamViewModel : ObservableObject
     private static readonly TimeSpan FlushInterval = TimeSpan.FromMilliseconds(120);
     private readonly ApiClientViewModel _owner;
     private readonly ApiRequestTabViewModel _tab;
+    private readonly TimeProvider _time;
     private readonly StreamLog<StreamEntryViewModel> _log = new();
     private readonly StreamInbox<StreamEntryViewModel> _inbox = new();
     private CancellationTokenSource? _flushing;
@@ -82,20 +89,48 @@ public sealed partial class ApiStreamViewModel : ObservableObject
     private int _shownGeneration;
     private volatile string? _eventsEnding;
 
-    internal ApiStreamViewModel(ApiClientViewModel owner, ApiRequestTabViewModel tab) { _owner = owner; _tab = tab; }
+    internal ApiStreamViewModel(ApiClientViewModel owner, ApiRequestTabViewModel tab, TimeProvider? time = null)
+    {
+        _owner = owner;
+        _tab = tab;
+        _time = time ?? TimeProvider.System;
+    }
 
     public ObservableCollection<StreamEntryViewModel> Entries { get; } = [];
     public ObservableCollection<SavedMessage> SavedMessages { get; } = [];
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsEvents), nameof(IsWebSocket), nameof(IsActive))] public partial StreamMode Mode { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEvents))]
+    [NotifyPropertyChangedFor(nameof(IsWebSocket))]
+    [NotifyPropertyChangedFor(nameof(IsActive))]
+    [NotifyCanExecuteChangedFor(nameof(DisconnectCommand))]
+    public partial StreamMode Mode { get; set; }
+
     /// <summary>Events are arriving, or the WebSocket is connected.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSend))] public partial bool IsLive { get; set; }
-    [ObservableProperty] public partial string Filter { get; set; } = "";
-    [ObservableProperty] public partial string StateText { get; set; } = "";
-    [ObservableProperty] public partial string CountText { get; set; } = "";
-    [ObservableProperty] public partial string Message { get; set; } = "";
-    [ObservableProperty] public partial bool MessageIsJson { get; set; }
-    [ObservableProperty] public partial SavedMessage? SelectedSaved { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSend))]
+    [NotifyCanExecuteChangedFor(nameof(DisconnectCommand))]
+    public partial bool IsLive { get; set; }
+
+    [ObservableProperty]
+    public partial string Filter { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string StateText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string CountText { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveMessageCommand))]
+    public partial string Message { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool MessageIsJson { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(DeleteSavedMessageCommand))]
+    public partial SavedMessage? SelectedSaved { get; set; }
 
     public bool IsEvents => Mode == StreamMode.Events;
     public bool IsWebSocket => Mode == StreamMode.WebSocket;
@@ -124,8 +159,14 @@ public sealed partial class ApiStreamViewModel : ObservableObject
             await foreach (var item in SseReader.ReadAsync(stream, parser, cancellationToken).ConfigureAwait(false)) _inbox.Post(generation, StreamEntryViewModel.From(item));
             ending = "The server ended the stream.";
         }
-        catch (Exception exception) when (cancellationToken.IsCancellationRequested && exception is OperationCanceledException or IOException or ObjectDisposedException) { ending = "Stopped."; }
-        catch (Exception exception) when (exception is IOException or HttpRequestException or ObjectDisposedException) { ending = "The connection was lost: " + exception.Message; }
+        catch (Exception exception) when (cancellationToken.IsCancellationRequested && exception is OperationCanceledException or IOException or ObjectDisposedException)
+        {
+            ending = "Stopped.";
+        }
+        catch (Exception exception) when (exception is IOException or HttpRequestException or ObjectDisposedException)
+        {
+            ending = "The connection was lost: " + exception.Message;
+        }
         _eventsEnding = ending;
     }
 
@@ -161,7 +202,11 @@ public sealed partial class ApiStreamViewModel : ObservableObject
     internal bool EventsFailed(string ending)
     {
         var generation = Volatile.Read(ref _eventsGeneration);
-        if (generation != _shownGeneration) { _shownGeneration = generation; return false; }
+        if (generation != _shownGeneration)
+        {
+            _shownGeneration = generation;
+            return false;
+        }
         if (generation != _inbox.Generation || Mode != StreamMode.Events || !IsLive) return false;
         EndEvents(ending);
         return true;
@@ -188,7 +233,11 @@ public sealed partial class ApiStreamViewModel : ObservableObject
         try
         {
             var session = await _owner.Sender.ConnectWebSocketAsync(request, collection, environment, message => _inbox.Post(generation, StreamEntryViewModel.From(message)), cancellationToken);
-            if (generation != _inbox.Generation) { await session.DisposeAsync(); return; }
+            if (generation != _inbox.Generation)
+            {
+                await session.DisposeAsync();
+                return;
+            }
             _session = session;
             IsLive = true;
             StateText = "Connected to " + session.Address + (session.SubProtocol is { Length: > 0 } protocol ? " · " + protocol : "");
@@ -215,7 +264,9 @@ public sealed partial class ApiStreamViewModel : ObservableObject
         await session.DisposeAsync();
     }
 
-    [RelayCommand]
+    private bool CanDisconnect() => IsLive && (IsWebSocket || IsSignalR);
+
+    [RelayCommand(CanExecute = nameof(CanDisconnect))]
     private Task DisconnectAsync() => EndConnectionAsync(quiet: false);
 
     internal async Task EndConnectionAsync(bool quiet)
@@ -244,29 +295,54 @@ public sealed partial class ApiStreamViewModel : ObservableObject
     [RelayCommand]
     private async Task SendMessageAsync()
     {
-        if (_session is not { } session) { _owner.Report("Connect first: the Send button connects a ws:// or wss:// address."); return; }
+        if (_session is not { } session)
+        {
+            _owner.Report("Connect first: the Send button connects a ws:// or wss:// address.");
+            return;
+        }
         var text = _owner.ResolveVariables(_tab, Message);
         if (MessageIsJson)
         {
-            try { using var _ = JsonDocument.Parse(text); }
-            catch (JsonException exception) { _owner.Report("The message is not valid JSON: " + exception.Message); return; }
+            try
+            {
+                using var _ = JsonDocument.Parse(text);
+            }
+            catch (JsonException exception)
+            {
+                _owner.Report("The message is not valid JSON: " + exception.Message);
+                return;
+            }
         }
-        try { await session.SendTextAsync(text, _owner.Lifetime); }
-        catch (ApiRequestException exception) { _owner.Report(exception.Message); }
-        catch (OperationCanceledException) { }
+        try
+        {
+            await session.SendTextAsync(text, _owner.Lifetime);
+        }
+        catch (ApiRequestException exception)
+        {
+            _owner.Report(exception.Message);
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     [RelayCommand]
     private void FormatMessage()
     {
         var indented = StreamEntryViewModel.Indent(Message);
-        if (ReferenceEquals(indented, Message)) { _owner.Report("The message is not a JSON object or array."); return; }
+        if (ReferenceEquals(indented, Message))
+        {
+            _owner.Report("The message is not a JSON object or array.");
+            return;
+        }
         Message = indented;
         MessageIsJson = true;
     }
 
+    private bool CanSaveMessage() => Message.Trim().Length > 0;
+
     /// <summary>Keeps the message with the request, to send again; it is saved with the request.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanSaveMessage))]
     private async Task SaveMessageAsync()
     {
         if (Message.Trim().Length == 0) return;
@@ -277,17 +353,19 @@ public sealed partial class ApiStreamViewModel : ObservableObject
         SavedMessages.Add(saved);
         SelectedSaved = saved;
         OnPropertyChanged(nameof(HasSavedMessages));
-        _tab.MessagesEdited();
+        _owner.Messenger.Send(new RequestMessagesEditedMessage(this));
     }
 
-    [RelayCommand]
+    private bool CanDeleteSavedMessage() => SelectedSaved is not null;
+
+    [RelayCommand(CanExecute = nameof(CanDeleteSavedMessage))]
     private void DeleteSavedMessage()
     {
         if (SelectedSaved is not { } saved) return;
         SavedMessages.Remove(saved);
         SelectedSaved = null;
         OnPropertyChanged(nameof(HasSavedMessages));
-        _tab.MessagesEdited();
+        _owner.Messenger.Send(new RequestMessagesEditedMessage(this));
     }
 
     partial void OnSelectedSavedChanged(SavedMessage? value)
@@ -362,14 +440,18 @@ public sealed partial class ApiStreamViewModel : ObservableObject
         Flush();
     }
 
-    // Runs on the UI thread: it is started there, and Task.Delay resumes where it was awaited.
+    // Runs on the UI thread: it is started there, and WaitForNextTickAsync resumes where it was awaited.
     private async Task FlushLoopAsync(CancellationToken cancellationToken)
     {
-        while (!cancellationToken.IsCancellationRequested)
+        using var timer = new PeriodicTimer(FlushInterval, _time);
+        try
         {
-            try { await Task.Delay(FlushInterval, cancellationToken); }
-            catch (OperationCanceledException) { return; }
-            Flush();
+            // No ConfigureAwait(false): Flush() must run on the UI thread (CA2007 intentionally off).
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+                Flush();
+        }
+        catch (OperationCanceledException)
+        {
         }
     }
 
@@ -379,34 +461,63 @@ public sealed partial class ApiStreamViewModel : ObservableObject
         var batch = _inbox.Take();
         if (batch.Count == 0) return;
         var filter = Filter.Trim();
+        var terms = SplitFilterTerms(filter);
         // A burst larger than the list holds is laid out once, from the log, instead of entry by entry.
         var rebuild = batch.Count > 200;
         foreach (var entry in batch)
         {
             NoteTarget(entry);
-            if (_log.Add(entry, out var removed) && !rebuild && removed is not null && Entries.Count > 0 && ReferenceEquals(Entries[0], removed)) Entries.RemoveAt(0);
-            if (!rebuild && Matches(entry, filter)) Entries.Add(entry);
+            if (_log.Add(entry, out var removed) && !rebuild && removed is not null && Entries.Count > 0 && ReferenceEquals(Entries[0], removed))
+                Entries.RemoveAt(0);
+            if (!rebuild && MatchesTerms(entry, terms))
+                Entries.Add(entry);
         }
-        if (rebuild) Refilter();
-        UpdateCount();
+        if (rebuild)
+            Refilter();
+        else
+            UpdateCount(filter);
     }
 
     private void Refilter()
     {
         var filter = Filter.Trim();
+        var terms = SplitFilterTerms(filter);
         Entries.Clear();
-        foreach (var entry in _log.Items()) if (Matches(entry, filter)) Entries.Add(entry);
-        UpdateCount();
+        foreach (var entry in _log.Items())
+        {
+            if (MatchesTerms(entry, terms))
+                Entries.Add(entry);
+        }
+        UpdateCount(filter);
     }
 
-    private bool Matches(StreamEntryViewModel entry, string filter) => StreamFilter.Matches(filter, entry.Kind, entry.Id, entry.Data) && MatchesHub(entry);
+    private static string[] SplitFilterTerms(string filter) =>
+        filter.Length == 0 ? [] : filter.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    private void UpdateCount()
+    private bool MatchesTerms(StreamEntryViewModel entry, string[] terms)
     {
+        if (!MatchesHub(entry))
+            return false;
+
+        foreach (var word in terms)
+        {
+            if (!entry.Kind.Contains(word, StringComparison.OrdinalIgnoreCase)
+                && !entry.Id.Contains(word, StringComparison.OrdinalIgnoreCase)
+                && !entry.Data.Contains(word, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void UpdateCount(string? trimmedFilter = null)
+    {
+        var filter = trimmedFilter ?? Filter.Trim();
         var noun = IsWebSocket || IsSignalR ? "message" : "event";
         var total = _log.Total;
         var text = total == 1 ? "1 " + noun : total.ToString("N0", CultureInfo.CurrentCulture) + " " + noun + "s";
-        if (Filter.Trim().Length > 0) text = Entries.Count.ToString("N0", CultureInfo.CurrentCulture) + " shown of " + text;
+        if (filter.Length > 0) text = Entries.Count.ToString("N0", CultureInfo.CurrentCulture) + " shown of " + text;
         if (_log.Dropped > 0) text += $" · the oldest {_log.Dropped.ToString("N0", CultureInfo.CurrentCulture)} let go";
         CountText = total == 0 ? "" : text;
     }

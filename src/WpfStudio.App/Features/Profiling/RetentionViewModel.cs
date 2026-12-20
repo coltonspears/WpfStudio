@@ -13,16 +13,36 @@ public sealed partial class RetentionViewModel(IMemorySessionHost host) : Observ
 {
     public ObservableCollection<DominatorNodeViewModel> DominatorRoots { get; } = [];
     public ObservableCollection<DominatorNodeViewModel> RetentionTrail { get; } = [];
-    [ObservableProperty] public partial IReadOnlyList<TreemapItem> RetentionMapItems { get; set; } = [];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(RetentionMapTitle), nameof(RetentionMapDetail))] public partial DominatorNodeViewModel? RetentionFocus { get; set; }
-    [ObservableProperty] public partial DominatorNodeViewModel? SelectedDominator { get; set; }
-    [ObservableProperty] public partial string? SelectedRetentionKey { get; set; }
-    [ObservableProperty] public partial bool IsLoadingDominators { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<TreemapItem> RetentionMapItems { get; set; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RetentionMapTitle))]
+    [NotifyPropertyChangedFor(nameof(RetentionMapDetail))]
+    public partial DominatorNodeViewModel? RetentionFocus { get; set; }
+
+    [ObservableProperty]
+    public partial DominatorNodeViewModel? SelectedDominator { get; set; }
+
+    [ObservableProperty]
+    public partial string? SelectedRetentionKey { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsLoadingDominators { get; set; }
     public IReadOnlyList<string> RetentionCharts { get; } = ["Treemap", "Sunburst"];
+
     /// <summary>Treemap shows one level of owners; the sunburst shows several levels around the focused owner.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsSunburst), nameof(RetentionMapDetail))] public partial string RetentionChart { get; set; } = "Treemap";
-    [ObservableProperty] public partial MemorySunburst? Sunburst { get; set; }
-    [ObservableProperty] public partial bool IsLoadingSunburst { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSunburst))]
+    [NotifyPropertyChangedFor(nameof(RetentionMapDetail))]
+    public partial string RetentionChart { get; set; } = "Treemap";
+
+    [ObservableProperty]
+    public partial MemorySunburst? Sunburst { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsLoadingSunburst { get; set; }
     public bool IsSunburst => RetentionChart == "Sunburst";
     private long _sunburstRevision;
     public string RetentionMapTitle => RetentionFocus is { } focus ? $"What {focus.Title} keeps alive" : "What the GC roots keep alive";
@@ -35,7 +55,8 @@ public sealed partial class RetentionViewModel(IMemorySessionHost host) : Observ
     private async Task LoadSunburstAsync(CancellationToken token)
     {
         if (host.Session is not { } session || host.IsDisposed || !IsSunburst) return;
-        var revision = host.Revision; var sunburstRevision = ++_sunburstRevision;
+        var revision = host.Revision;
+        var sunburstRevision = ++_sunburstRevision;
         var focus = RetentionFocus;
         var request = focus is null ? new MemoryDominatorTreeRequest()
             : focus.IsGroup ? new MemoryDominatorTreeRequest(focus.ParentId, focus.Node.TypeKey) : new MemoryDominatorTreeRequest(focus.Object?.Id);
@@ -51,7 +72,8 @@ public sealed partial class RetentionViewModel(IMemorySessionHost host) : Observ
         finally { if (sunburstRevision == _sunburstRevision) IsLoadingSunburst = false; }
     }
 
-    [RelayCommand] private void SetRetentionChart(string? chart) { if (chart is not null && RetentionCharts.Contains(chart)) RetentionChart = chart; }
+    [RelayCommand]
+    private void SetRetentionChart(string? chart) { if (chart is not null && RetentionCharts.Contains(chart)) RetentionChart = chart; }
 
     [RelayCommand]
     private void SelectSunburstNode(MemorySunburstNode? node)
@@ -73,7 +95,11 @@ public sealed partial class RetentionViewModel(IMemorySessionHost host) : Observ
             if (at is not null) await at.EnsureLoadedAsync();
             var children = at?.Children ?? DominatorRoots;
             var next = children.FirstOrDefault(c => c.Key == step.Key);
-            if (next is null) { host.ReportStatus($"{step.Label} is not among the largest owners listed in the tree."); break; }
+            if (next is null)
+            {
+                host.ReportStatus($"{step.Label} is not among the largest owners listed in the tree.");
+                break;
+            }
             at = next;
         }
         if (at is not null && !ReferenceEquals(at, RetentionFocus)) await FocusDominatorAsync(at);
@@ -94,7 +120,9 @@ public sealed partial class RetentionViewModel(IMemorySessionHost host) : Observ
             if (host.IsDisposed || revision != host.Revision) return;
             DominatorRoots.Clear();
             foreach (var node in Wrap(page, null)) DominatorRoots.Add(node);
-            RetentionFocus = null; RetentionTrail.Clear(); RefreshRetentionMap();
+            RetentionFocus = null;
+            RetentionTrail.Clear();
+            RefreshRetentionMap();
             if (IsSunburst) LoadSunburstAsync(host.Lifetime).Forget(host.ReportFault);
         }
         catch (OperationCanceledException) { }
@@ -105,9 +133,14 @@ public sealed partial class RetentionViewModel(IMemorySessionHost host) : Observ
     /// <summary>Forgets the capture's tree and charts.</summary>
     internal void Reset()
     {
-        DominatorRoots.Clear(); RetentionMapItems = []; RetentionTrail.Clear(); Sunburst = null;
+        DominatorRoots.Clear();
+        RetentionMapItems = [];
+        RetentionTrail.Clear();
+        Sunburst = null;
         // These name nodes of the capture that is gone: left set, the title still read "What X keeps alive" and Up acted on a dead node.
-        RetentionFocus = null; SelectedDominator = null; SelectedRetentionKey = null;
+        RetentionFocus = null;
+        SelectedDominator = null;
+        SelectedRetentionKey = null;
     }
 
     private IEnumerable<DominatorNodeViewModel> Wrap(MemoryDominatorPage page, DominatorNodeViewModel? parent)
@@ -141,13 +174,18 @@ public sealed partial class RetentionViewModel(IMemorySessionHost host) : Observ
         RetentionFocus = node;
         RetentionTrail.Clear();
         for (var at = node; at is not null; at = at.Parent) RetentionTrail.Insert(0, at);
-        if (node is not null) { await node.EnsureLoadedAsync(); node.IsExpanded = true; }
+        if (node is not null)
+        {
+            await node.EnsureLoadedAsync();
+            node.IsExpanded = true;
+        }
         RefreshRetentionMap();
         OnPropertyChanged(nameof(RetentionMapDetail));
         if (IsSunburst) await LoadSunburstAsync(host.Lifetime);
     }
 
-    [RelayCommand] private Task RetentionHomeAsync() => FocusDominatorAsync(null);
+    [RelayCommand]
+    private Task RetentionHomeAsync() => FocusDominatorAsync(null);
 
     private void RefreshRetentionMap()
     {

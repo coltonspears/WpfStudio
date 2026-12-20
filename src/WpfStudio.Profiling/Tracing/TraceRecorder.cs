@@ -30,12 +30,13 @@ internal sealed class TraceRecorder : ITraceRecording
     private readonly Process? _process;
     private readonly CountingStream _file;
     private readonly Task _copy;
-    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private readonly TimeProvider _time;
+    private readonly long _startedAt;
     private readonly LiveCounters? _live;
     private string? _error;
     private int _stopped;
 
-    private TraceRecorder(string path, int processId, string processName, EventPipeSession session, DiagnosticsClientConnector? connector, Process? process, LiveCounters? live)
+    private TraceRecorder(string path, int processId, string processName, EventPipeSession session, DiagnosticsClientConnector? connector, Process? process, LiveCounters? live, TimeProvider time)
     {
         Path = path;
         ProcessId = processId;
@@ -44,6 +45,9 @@ internal sealed class TraceRecorder : ITraceRecording
         _connector = connector;
         _process = process;
         _live = live;
+        _time = time;
+        _startedAt = time.GetTimestamp();
+        StartedAt = time.GetUtcNow();
         _file = new(new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read, 1 << 16, FileOptions.Asynchronous));
         _copy = Task.Run(CopyAsync);
     }
@@ -52,20 +56,21 @@ internal sealed class TraceRecorder : ITraceRecording
     public string Path { get; }
     public int ProcessId { get; }
     public string ProcessName { get; }
-    public DateTimeOffset StartedAt { get; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset StartedAt { get; }
     public IReadOnlyList<string> Files => [Path];
     public bool TargetExited => _copy.IsCompleted && Volatile.Read(ref _stopped) == 0;
 
-    public TraceRecordingStatus Status() => new(Id, ProcessId, ProcessName, StartedAt, _clock.Elapsed.TotalSeconds, _file.Written, TargetExited, Path,
+    public TraceRecordingStatus Status() => new(Id, ProcessId, ProcessName, StartedAt, _time.GetElapsedTime(_startedAt).TotalSeconds, _file.Written, TargetExited, Path,
         _live?.Snapshot() ?? [], _error);
 
-    public static async Task<TraceRecorder> StartAsync(TraceRecordingRequest request, CancellationToken token)
+    public static async Task<TraceRecorder> StartAsync(TraceRecordingRequest request, CancellationToken token, TimeProvider? time = null)
     {
+        time ??= TimeProvider.System;
         var options = request.Options ?? new();
         var configuration = new EventPipeSessionConfiguration(Providers(options), Math.Clamp(options.BufferMegabytes, 16, 2048), requestRundown: true, requestStackwalk: true);
         if (string.IsNullOrWhiteSpace(request.OutputDirectory)) throw new ArgumentException("Choose a folder for the recording.");
         Directory.CreateDirectory(request.OutputDirectory);
-        if (request.Launch is { } launch) return await LaunchAsync(request.OutputDirectory, launch, configuration, token).ConfigureAwait(false);
+        if (request.Launch is { } launch) return await LaunchAsync(request.OutputDirectory, launch, configuration, time, token).ConfigureAwait(false);
         int processId = request.ProcessId ?? throw new ArgumentException("Choose a process to record, or a program to start.");
         if (processId == Environment.ProcessId) throw new InvalidOperationException("The profiler cannot record itself.");
         string name;
@@ -79,7 +84,7 @@ internal sealed class TraceRecorder : ITraceRecording
             throw new InvalidOperationException($"{name} ({processId}) does not accept a diagnostics connection, and has no .NET Framework runtime in it either. Recording needs a .NET process of the same user: .NET 5 or later (DOTNET_EnableDiagnostics=0 turns its connection off), or .NET Framework 4 or later.");
         var client = new DiagnosticsClient(processId);
         var session = await StartSessionAsync(client, configuration, name, token).ConfigureAwait(false);
-        return new(FilePath(request.OutputDirectory, name), processId, name, session, null, null, await LiveCounters.TryStartAsync(client, token).ConfigureAwait(false));
+        return new(FilePath(request.OutputDirectory, name, time), processId, name, session, null, null, await LiveCounters.TryStartAsync(client, token).ConfigureAwait(false), time);
     }
 
     public async Task<string> StopAsync(CancellationToken token)
@@ -146,7 +151,7 @@ internal sealed class TraceRecorder : ITraceRecording
         catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }
     }
 
-    private static async Task<TraceRecorder> LaunchAsync(string directory, TraceLaunchRequest launch, EventPipeSessionConfiguration configuration, CancellationToken token)
+    private static async Task<TraceRecorder> LaunchAsync(string directory, TraceLaunchRequest launch, EventPipeSessionConfiguration configuration, TimeProvider time, CancellationToken token)
     {
         if (string.IsNullOrWhiteSpace(launch.FileName)) throw new ArgumentException("Choose a program to start.");
         // The runtime connects to this port before it runs any managed code and waits there, so the recording covers startup.
@@ -191,7 +196,7 @@ internal sealed class TraceRecorder : ITraceRecording
             if (name.Equals("dotnet", StringComparison.OrdinalIgnoreCase) && launch.Arguments is [{ } assembly, ..] && assembly.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
                 name = System.IO.Path.GetFileNameWithoutExtension(assembly);
             var session = await StartSessionAsync(connector.Instance, configuration, name, token).ConfigureAwait(false);
-            var recorder = new TraceRecorder(FilePath(directory, name), process.Id, name, session, connector, process, await LiveCounters.TryStartAsync(connector.Instance, token).ConfigureAwait(false));
+            var recorder = new TraceRecorder(FilePath(directory, name, time), process.Id, name, session, connector, process, await LiveCounters.TryStartAsync(connector.Instance, token).ConfigureAwait(false), time);
             connector.Instance.ResumeRuntime();
             return recorder;
         }
@@ -224,10 +229,10 @@ internal sealed class TraceRecorder : ITraceRecording
         process.Dispose();
     }
 
-    private static string FilePath(string directory, string processName)
+    private static string FilePath(string directory, string processName, TimeProvider time)
     {
         string safe = string.Concat(processName.Select(c => char.IsLetterOrDigit(c) || c is '.' or '-' or '_' ? c : '_'));
-        return System.IO.Path.Combine(System.IO.Path.GetFullPath(directory), $"{safe}-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6]}.nettrace");
+        return System.IO.Path.Combine(System.IO.Path.GetFullPath(directory), $"{safe}-{time.GetLocalNow():yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6]}.nettrace");
     }
 
     internal static List<EventPipeProvider> Providers(TraceRecordingOptions options)

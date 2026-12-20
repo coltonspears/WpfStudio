@@ -163,7 +163,7 @@
        <TextBlock Text="{Binding GroupDescription}" FontSize="12" TextWrapping="Wrap"/>
        <TextBlock Text="{Binding GroupingHint}" Style="{StaticResource Note}" Margin="0,2,0,0"/>
       </StackPanel>
-      <ListBox Grid.Row="2" ItemsSource="{Binding Objects}" SelectedItem="{Binding SelectedObject}" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Heap objects"
+      <ListBox Grid.Row="2" ItemsSource="{Binding Objects}" SelectedItem="{Binding SelectedObject}" HorizontalContentAlignment="Stretch" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Heap objects"
        Visibility="{Binding IsGrouped, Converter={StaticResource Presence}, ConverterParameter=Invert}">
        <ListBox.ItemTemplate>
         <DataTemplate>

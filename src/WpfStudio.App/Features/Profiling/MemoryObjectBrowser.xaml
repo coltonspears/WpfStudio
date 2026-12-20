@@ -98,7 +98,7 @@
   <TabControl Grid.Row="2" SelectedIndex="{Binding InspectorTab}" Visibility="{Binding Details, Converter={StaticResource Presence}}">
    <!-- Fields: an expandable object browser; collections show their elements -->
    <TabItem Header="Fields">
-    <TreeView ItemsSource="{Binding FieldNodes}" AutomationProperties.Name="Object fields" Margin="0,4,0,0" VirtualizingPanel.ScrollUnit="Pixel">
+    <TreeView ItemsSource="{Binding FieldNodes}" AutomationProperties.Name="Object fields" Margin="0,4,0,0" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
      <TreeView.ItemContainerStyle>
       <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
@@ -281,7 +281,7 @@
      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
      <TextBlock Text="{Binding ReferenceCoverage}" Style="{StaticResource Note}"/>
      <TextBlock Grid.Row="1" Text="Incoming owners and roots" Style="{StaticResource SectionTitle}" FontSize="12" Margin="0,8,0,4"/>
-     <DataGrid Grid.Row="2" ItemsSource="{Binding Details.Incoming}" SelectedItem="{Binding SelectedIncomingReference}" IsReadOnly="True" AutoGenerateColumns="False" MinColumnWidth="60" ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Incoming memory references">
+     <DataGrid Grid.Row="2" ItemsSource="{Binding Details.Incoming}" SelectedItem="{Binding SelectedIncomingReference}" IsReadOnly="True" AutoGenerateColumns="False" MinColumnWidth="60" ScrollViewer.HorizontalScrollBarVisibility="Auto" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Incoming memory references">
       <DataGrid.Columns>
        <DataGridTextColumn Header="Slot" Binding="{Binding Label}" Width="*"/>
        <DataGridTextColumn Header="Owner" Binding="{Binding Owner}" Width="150"/>
@@ -290,7 +290,7 @@
       </DataGrid.Columns>
      </DataGrid>
      <TextBlock Grid.Row="3" Text="Outgoing references" Style="{StaticResource SectionTitle}" FontSize="12" Margin="0,8,0,4"/>
-     <DataGrid Grid.Row="4" ItemsSource="{Binding Details.Outgoing}" SelectedItem="{Binding SelectedOutgoingReference}" IsReadOnly="True" AutoGenerateColumns="False" MinColumnWidth="60" ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Outgoing memory references">
+     <DataGrid Grid.Row="4" ItemsSource="{Binding Details.Outgoing}" SelectedItem="{Binding SelectedOutgoingReference}" IsReadOnly="True" AutoGenerateColumns="False" MinColumnWidth="60" ScrollViewer.HorizontalScrollBarVisibility="Auto" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Outgoing memory references">
       <DataGrid.Columns>
        <DataGridTextColumn Header="Slot" Binding="{Binding Label}" Width="*"/>
        <DataGridTextColumn Header="Target" Binding="{Binding Target}" Width="150"/>

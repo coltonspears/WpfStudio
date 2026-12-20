@@ -23,6 +23,10 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     private JsonRpc? _rpc;
     private IWorkspaceRpc? _proxy;
     private IWorkerDiagnosticsRpc? _diagnostics;
+    private Action? _workerExitedHandler;
+    private EventHandler? _semanticStateChangedHandler;
+    private EventHandler? _projectDiagnosticsChangedHandler;
+    private EventHandler? _projectErrorsChangedHandler;
     private string _lifecycleHolder = "";
     private LoadWorkspaceRequest? _lastLoad;
     private volatile bool _disposed;
@@ -496,10 +500,12 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         try
         {
             _diagnostics = rpc.Attach<IWorkerDiagnosticsRpc>();
-            _diagnostics.SlowOperationReported += (_, operation) => _perf.Publish(operation);
+            _diagnostics.SlowOperationReported += OnSlowOperationReported;
         }
         catch (Exception) { _diagnostics = null; }
     }
+
+    private void OnSlowOperationReported(object? sender, SlowOperation operation) => _perf.Publish(operation);
 
     /// <summary>The worker's own measurements as a table, or null when no worker is connected or it does not answer.</summary>
     /// <param name="timeout">How long to wait for the answer before taking it as none: 5 seconds unless given.</param>
@@ -523,7 +529,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
             // Launched through whatever dotnet is on PATH, which may be a shim that starts the real host as a child.
             VerifyServerProcess = false
         });
-        worker.Exited += () =>
+        _workerExitedHandler = () =>
         {
             if (ReferenceEquals(_worker, worker) && !_disposed)
             {
@@ -533,6 +539,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
                 WorkerExited?.Invoke(this, worker.ErrorTail);
             }
         };
+        worker.Exited += _workerExitedHandler;
         _stoppedWorkerError = "";
         _worker = worker;
         try
@@ -543,7 +550,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
             _proxy = _rpc.Attach<IWorkspaceRpc>();
             AttachDiagnostics(_rpc);
             var rpc = _rpc;
-            _proxy.SemanticStateChanged += (_, _) =>
+            _semanticStateChangedHandler = (_, _) =>
             {
                 if (ReferenceEquals(_rpc, rpc) && ReferenceEquals(_worker, worker) && !_disposed)
                 {
@@ -551,16 +558,19 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
                     NotifyNameProjectionChanged();
                 }
             };
-            _proxy.ProjectDiagnosticsChanged += (_, _) =>
+            _projectDiagnosticsChangedHandler = (_, _) =>
             {
                 if (ReferenceEquals(_rpc, rpc) && ReferenceEquals(_worker, worker) && !_disposed)
                     ProjectDiagnosticsChanged?.Invoke(this, EventArgs.Empty);
             };
-            _proxy.ProjectErrorsChanged += (_, _) =>
+            _projectErrorsChangedHandler = (_, _) =>
             {
                 if (ReferenceEquals(_rpc, rpc) && ReferenceEquals(_worker, worker) && !_disposed)
                     ProjectErrorsChanged?.Invoke(this, EventArgs.Empty);
             };
+            _proxy.SemanticStateChanged += _semanticStateChangedHandler;
+            _proxy.ProjectDiagnosticsChanged += _projectDiagnosticsChangedHandler;
+            _proxy.ProjectErrorsChanged += _projectErrorsChangedHandler;
             _rpc.StartListening();
         }
         catch
@@ -591,11 +601,33 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     private WorkerProcessHost? DetachWorker()
     {
         var worker = _worker;
-        if (worker is not null) _stoppedWorkerError = worker.ErrorTail;
+        var proxy = _proxy;
+        var diagnostics = _diagnostics;
+        var exitedHandler = _workerExitedHandler;
+        var semanticHandler = _semanticStateChangedHandler;
+        var diagnosticsHandler = _projectDiagnosticsChangedHandler;
+        var errorsHandler = _projectErrorsChangedHandler;
+        if (worker is not null)
+        {
+            _stoppedWorkerError = worker.ErrorTail;
+            if (exitedHandler is not null) worker.Exited -= exitedHandler;
+        }
+        if (diagnostics is not null) diagnostics.SlowOperationReported -= OnSlowOperationReported;
+        if (proxy is not null)
+        {
+            if (semanticHandler is not null) proxy.SemanticStateChanged -= semanticHandler;
+            if (diagnosticsHandler is not null) proxy.ProjectDiagnosticsChanged -= diagnosticsHandler;
+            if (errorsHandler is not null) proxy.ProjectErrorsChanged -= errorsHandler;
+        }
         _worker = null;
         _proxy = null;
         _diagnostics = null;
-        _rpc?.Dispose(); _rpc = null;
+        _workerExitedHandler = null;
+        _semanticStateChangedHandler = null;
+        _projectDiagnosticsChangedHandler = null;
+        _projectErrorsChangedHandler = null;
+        _rpc?.Dispose();
+        _rpc = null;
         lock (_bufferGate) _acceptedDocumentTexts.Clear();
         if (worker is not null)
         {

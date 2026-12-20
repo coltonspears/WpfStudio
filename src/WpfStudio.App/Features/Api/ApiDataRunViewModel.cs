@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.Api.Requests;
 using WpfStudio.Api.Testing;
 using WpfStudio.Contracts;
@@ -34,14 +36,22 @@ public sealed record ApiDataRunPreviewRow(int Number, IReadOnlyList<ApiDataRunCe
 /// <summary>The header of a data row's results in the runner's list: the row's number and first two values, and how its requests went.</summary>
 public sealed partial class ApiDataRunGroupViewModel(int index, string title) : ObservableObject
 {
-    private int _passed, _failed, _errors;
+    private int _passed;
+    private int _failed;
+    private int _errors;
 
     /// <summary>The row, by index from 0.</summary>
     public int Index { get; } = index;
-    [ObservableProperty] public partial string Title { get; set; } = title;
+
+    [ObservableProperty]
+    public partial string Title { get; set; } = title;
+
     /// <summary>"2 requests passed", "1 of 2 failed".</summary>
-    [ObservableProperty] public partial string Outcome { get; private set; } = "";
-    [ObservableProperty] public partial string Tone { get; private set; } = "Success";
+    [ObservableProperty]
+    public partial string Outcome { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string Tone { get; private set; } = "Success";
 
     internal void Add(RequestRunResult result)
     {
@@ -67,15 +77,17 @@ public sealed partial class ApiDataRunViewModel : ObservableObject
     private const int MaxToolTipCharacters = 1000;
     private readonly ApiRunnerViewModel _runner;
     private readonly ApiClientViewModel _owner;
+    private readonly IMessenger _messenger;
     private readonly ApiDataRunSettings _settings;
     private CancellationTokenSource? _loading;
     private Task _load = Task.CompletedTask;
     private (long Length, DateTime WrittenUtc) _stamp;
 
-    internal ApiDataRunViewModel(ApiRunnerViewModel runner, ApiClientViewModel owner)
+    internal ApiDataRunViewModel(ApiRunnerViewModel runner, ApiClientViewModel owner, IMessenger? messenger = null)
     {
         _runner = runner;
         _owner = owner;
+        _messenger = messenger ?? owner.Messenger;
         _settings = owner.DataRunSettings;
         Restoring = RestoreAsync();
         Restoring.Forget();
@@ -88,26 +100,69 @@ public sealed partial class ApiDataRunViewModel : ObservableObject
     public ObservableCollection<ApiDataRunPreviewRow> Preview { get; } = [];
 
     /// <summary>The file in use, or null for a run that repeats the same values.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasFile), nameof(RowCount), nameof(LastRow), nameof(Summary), nameof(PreviewNote), nameof(HasSecretColumns), nameof(SelectedRows), nameof(SelectionText), nameof(IterationsText))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFile))]
+    [NotifyPropertyChangedFor(nameof(RowCount))]
+    [NotifyPropertyChangedFor(nameof(LastRow))]
+    [NotifyPropertyChangedFor(nameof(Summary))]
+    [NotifyPropertyChangedFor(nameof(PreviewNote))]
+    [NotifyPropertyChangedFor(nameof(HasSecretColumns))]
+    [NotifyPropertyChangedFor(nameof(SelectedRows))]
+    [NotifyPropertyChangedFor(nameof(SelectionText))]
+    [NotifyPropertyChangedFor(nameof(IterationsText))]
     public partial ApiDataRunFile? DataFile { get; private set; }
+
     /// <summary>The file's path, also while it could not be read, so the problem can be put right.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPath)), NotifyCanExecuteChangedFor(nameof(ClearCommand))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPath))]
+    [NotifyCanExecuteChangedFor(nameof(ClearCommand))]
     public partial string FilePath { get; private set; } = "";
+
     /// <summary>Why the file cannot be used, with its line when it is malformed.</summary>
-    [ObservableProperty] public partial string Problem { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Problem { get; private set; } = "";
+
     /// <summary>What was read in a way people may not expect, such as rows left out or nested JSON used as text.</summary>
-    [ObservableProperty] public partial string Notes { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Notes { get; private set; } = "";
+
     /// <summary>The variables the requests use that are not in the file and that no environment or collection defines.</summary>
-    [ObservableProperty] public partial string MissingVariables { get; private set; } = "";
-    [ObservableProperty] public partial bool IsLoading { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(SelectedRows), nameof(SelectionText), nameof(IterationsText))] public partial int FromRow { get; set; } = 1;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(SelectedRows), nameof(SelectionText), nameof(IterationsText))] public partial int ToRow { get; set; } = 1;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(SelectedRows), nameof(SelectionText), nameof(IterationsText))] public partial bool OnlyFailed { get; set; }
+    [ObservableProperty]
+    public partial string MissingVariables { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsLoading { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedRows))]
+    [NotifyPropertyChangedFor(nameof(SelectionText))]
+    [NotifyPropertyChangedFor(nameof(IterationsText))]
+    public partial int FromRow { get; set; } = 1;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedRows))]
+    [NotifyPropertyChangedFor(nameof(SelectionText))]
+    [NotifyPropertyChangedFor(nameof(IterationsText))]
+    public partial int ToRow { get; set; } = 1;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedRows))]
+    [NotifyPropertyChangedFor(nameof(SelectionText))]
+    [NotifyPropertyChangedFor(nameof(IterationsText))]
+    public partial bool OnlyFailed { get; set; }
+
     /// <summary>Rows, by index, where a request failed or could not be sent in the last run with this file.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasFailedRows), nameof(FailedRowsText), nameof(SelectedRows), nameof(SelectionText), nameof(IterationsText))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFailedRows))]
+    [NotifyPropertyChangedFor(nameof(FailedRowsText))]
+    [NotifyPropertyChangedFor(nameof(SelectedRows))]
+    [NotifyPropertyChangedFor(nameof(SelectionText))]
+    [NotifyPropertyChangedFor(nameof(IterationsText))]
     public partial IReadOnlyList<int> FailedRows { get; private set; } = [];
+
     /// <summary>Shows the values of columns whose names look secret, here only: saved results always hide them.</summary>
-    [ObservableProperty] public partial bool ShowSecrets { get; set; }
+    [ObservableProperty]
+    public partial bool ShowSecrets { get; set; }
 
     public bool HasFile => DataFile is not null;
     public bool HasPath => FilePath.Length > 0;
@@ -143,10 +198,19 @@ public sealed partial class ApiDataRunViewModel : ObservableObject
     /// <summary>What the iterations box says while a file is set: the passes are the rows.</summary>
     public string IterationsText => DataFile is null ? "" : SelectedRows.Count == 0 ? "No rows" : $"{SelectionText} ({SelectedRows.Count:N0})";
 
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.PropertyName is nameof(SelectedRows) or nameof(DataFile))
+        {
+            _messenger.Send(new ApiDataRunChangedMessage(this, e.PropertyName));
+        }
+    }
+
     partial void OnShowSecretsChanged(bool value)
     {
         RebuildPreview();
-        _runner.RefreshGroups();
+        _messenger.Send(new ApiDataRunChangedMessage(this, nameof(ShowSecrets)));
     }
 
     [RelayCommand]
@@ -289,8 +353,14 @@ public sealed partial class ApiDataRunViewModel : ObservableObject
     private async Task RestoreAsync()
     {
         ApiDataRunMemory? remembered;
-        try { remembered = await _settings.LoadAsync(_runner.Collection.Id); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or OperationCanceledException) { return; }
+        try
+        {
+            remembered = await _settings.LoadAsync(_runner.Collection.Id);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            return;
+        }
         // A file chosen while the settings were read wins.
         if (remembered is null || remembered.DataFile.Length == 0 || FilePath.Length > 0) return;
         await (_load = LoadAsync(remembered.DataFile, remembered));
@@ -299,14 +369,26 @@ public sealed partial class ApiDataRunViewModel : ObservableObject
     private async Task RememberAsync(IReadOnlyList<int> failed)
     {
         if (DataFile is not { Path.Length: > 0 } file) return;
-        try { await _settings.SaveAsync(_runner.Collection.Id, new ApiDataRunMemory { DataFile = file.Path, FailedRows = [.. failed], Length = _stamp.Length, WrittenUtc = _stamp.WrittenUtc }); }
+        try
+        {
+            await _settings.SaveAsync(
+                _runner.Collection.Id,
+                new ApiDataRunMemory { DataFile = file.Path, FailedRows = [.. failed], Length = _stamp.Length, WrittenUtc = _stamp.WrittenUtc });
+        }
         // Only a reminder: the run itself is not affected.
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or OperationCanceledException) { }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+        }
     }
 
     private async Task ForgetAsync()
     {
-        try { await _settings.SaveAsync(_runner.Collection.Id, null); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or OperationCanceledException) { }
+        try
+        {
+            await _settings.SaveAsync(_runner.Collection.Id, null);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+        }
     }
 }

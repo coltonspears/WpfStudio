@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.IO;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
@@ -86,6 +87,7 @@ internal interface IDocumentSessionHost
 /// </summary>
 internal sealed class DocumentSessionManager(IDocumentSessionHost host)
 {
+    private readonly Dictionary<EditorViewModel, (Action ContextChanged, NotifyCollectionChangedEventHandler DiagnosticsChanged)> _documentHandlers = new(ReferenceEqualityComparer.Instance);
     private Task? _recoveryLoop;
 
     public async Task OpenDocumentAsync(string path)
@@ -138,14 +140,17 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         host.ConfigureXamlContext(vm);
         vm.BreakpointRequested += line => _ = host.GuardAsync(() => host.Debugger.ToggleBreakpointAsync(state.Path, line));
         vm.ActionRequested += action => _ = host.GuardAsync(() => host.HandleEditorActionAsync(vm, action));
-        vm.ContextChanged += () =>
+        Action contextChanged = () =>
         {
             if (ReferenceEquals(vm, host.ActiveDocument))
             {
                 if (!host.IsNavigatingBindingSource && !host.IsRevealingDesignerSelection) host.Designer.SelectSource(vm.State.Path, vm.State.CaretOffset);
             }
         };
-        vm.Diagnostics.CollectionChanged += (_, _) => host.RefreshEditorDiagnostics();
+        NotifyCollectionChangedEventHandler diagnosticsChanged = (_, _) => host.RefreshEditorDiagnostics();
+        vm.ContextChanged += contextChanged;
+        vm.Diagnostics.CollectionChanged += diagnosticsChanged;
+        _documentHandlers[vm] = (contextChanged, diagnosticsChanged);
         vm.OpenRequested += path => _ = host.GuardAsync(() => OpenDocumentAsync(path));
         if (vm.Preview is { } preview)
         {
@@ -173,7 +178,7 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
             if (decision == SaveDecision.Discard) await host.Store.DeleteRecoveryAsync(document.State.Path);
         }
         if (host.Designer.SourcePath == document.State.Path) await host.Designer.CloseAsync();
-        document.State.ContentChanged -= OnDocumentContentChanged;
+        DetachDocumentHandlers(document);
         host.TabClosing(document);
         document.Dispose(); host.Documents.Remove(document); host.Store.Close(document.State);
         // Update ActiveDocument immediately before awaiting worker close / WPF refresh so no disposed document remains active.
@@ -219,7 +224,7 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         {
             if (discard.Contains(doc)) await host.Store.DeleteRecoveryAsync(doc.State.Path);
             if (host.Designer.SourcePath == doc.State.Path) await host.Designer.CloseAsync();
-            doc.State.ContentChanged -= OnDocumentContentChanged;
+            DetachDocumentHandlers(doc);
             doc.Dispose(); host.Documents.Remove(doc); host.Store.Close(doc.State); host.XamlAnalysis.UntrackDocument(doc.State);
         }
         CloseImages();
@@ -254,7 +259,7 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
     public async Task UntrackAndDisposeDocumentAsync(EditorViewModel document)
     {
         if (host.Designer.SourcePath == document.State.Path) await host.Designer.CloseAsync();
-        document.State.ContentChanged -= OnDocumentContentChanged;
+        DetachDocumentHandlers(document);
         document.Dispose(); host.Documents.Remove(document); host.XamlAnalysis.UntrackDocument(document.State);
     }
 
@@ -339,8 +344,18 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
     {
         foreach (var document in host.Documents)
         {
-            document.State.ContentChanged -= OnDocumentContentChanged;
+            DetachDocumentHandlers(document);
             document.Dispose();
+        }
+    }
+
+    private void DetachDocumentHandlers(EditorViewModel document)
+    {
+        document.State.ContentChanged -= OnDocumentContentChanged;
+        if (_documentHandlers.Remove(document, out var handlers))
+        {
+            document.ContextChanged -= handlers.ContextChanged;
+            document.Diagnostics.CollectionChanged -= handlers.DiagnosticsChanged;
         }
     }
 

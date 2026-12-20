@@ -6,13 +6,6 @@
              xmlns:diff="clr-namespace:WpfStudio.App.Controls.Diff"
              xmlns:editor="http://icsharpcode.net/sharpdevelop/avalonedit">
   <!-- A request's kept responses: the list, the chosen one, or two side by side. DataContext is ApiHistoryViewModel. -->
-  <UserControl.Resources>
-    <ResourceDictionary>
-      <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="ApiStyles.xaml" />
-      </ResourceDictionary.MergedDictionaries>
-    </ResourceDictionary>
-  </UserControl.Resources>
 
   <Grid Background="{DynamicResource EditorBrush}">
     <Grid.ColumnDefinitions>
@@ -30,8 +23,16 @@
           <TextBlock Text="{Binding Summary}" Style="{StaticResource Caption}" TextWrapping="Wrap" VerticalAlignment="Center" />
         </DockPanel>
       </Border>
-      <ListBox ItemsSource="{Binding Entries}" SelectedItem="{Binding Selected}" BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch"
-               ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Kept responses">
+      <ListBox ItemsSource="{Binding Entries}"
+               SelectedItem="{Binding Selected}"
+               BorderThickness="0"
+               Background="Transparent"
+               HorizontalContentAlignment="Stretch"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+               VirtualizingPanel.IsVirtualizing="True"
+               VirtualizingPanel.VirtualizationMode="Recycling"
+               VirtualizingPanel.ScrollUnit="Pixel"
+               AutomationProperties.Name="Kept responses">
         <ListBox.ItemTemplate>
           <DataTemplate DataType="{x:Type api:ApiHistoryEntryViewModel}">
             <DockPanel Margin="2,3" ToolTip="{Binding ToolTip}">

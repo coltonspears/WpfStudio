@@ -38,17 +38,17 @@ public sealed class InspectionSourceVerifier(IInspectionSourceHost host, Documen
     private static readonly Guid Sha256Algorithm = new("8829d00f-11b8-4213-878b-770e8597ac16");
     private static readonly Guid Sha1Algorithm = new("ff1816ec-aa5e-4d10-87f7-6f4963833460");
     private const long MaximumSourceBytes = 8 * 1024 * 1024;
-    private IReadOnlyList<XamlBuildSource> _buildSources = [];
     private WorkspaceSnapshot? _workspace;
 
     /// <summary>Records the stable build inputs of the application that was just launched with inspection.</summary>
     public void Capture(IReadOnlyList<XamlBuildSource> buildSources, WorkspaceSnapshot? workspace)
     {
-        _buildSources = buildSources; _workspace = workspace;
+        BuildSources = buildSources;
+        _workspace = workspace;
     }
 
     /// <summary>The XAML files the running application was built from, as captured at launch; empty when source verification was off.</summary>
-    public IReadOnlyList<XamlBuildSource> BuildSources => _buildSources;
+    public IReadOnlyList<XamlBuildSource> BuildSources { get; private set; } = [];
 
     /// <summary>
     /// The captured build file a running element's source hint was compiled from, or null: the module's compiled resource must map to one
@@ -57,9 +57,10 @@ public sealed class InspectionSourceVerifier(IInspectionSourceHost host, Documen
     /// </summary>
     public async Task<XamlBuildSource?> ResolveBuildSourceAsync(InspectionSourceHint hint, InspectionModuleCatalog modules, CancellationToken token)
     {
-        var sources = _buildSources;
+        var sources = BuildSources;
         var resolved = await InspectionSourceResolver.ResolveAsync(hint, modules, token);
-        if (resolved.Document is not { } document || !ReferenceEquals(sources, _buildSources)) return null;
+        if (resolved.Document is not { } document || !ReferenceEquals(sources, BuildSources))
+            return null;
         var source = sources.SingleOrDefault(s => s.Path.Equals(document.Path, StringComparison.OrdinalIgnoreCase));
         var expected = source is null ? null : document.ChecksumAlgorithm == Sha256Algorithm ? source.Sha256 : document.ChecksumAlgorithm == Sha1Algorithm ? source.Sha1 : null;
         return expected is not null && expected.Equals(document.ChecksumHex, StringComparison.OrdinalIgnoreCase) ? source : null;
@@ -73,10 +74,11 @@ public sealed class InspectionSourceVerifier(IInspectionSourceHost host, Documen
     public async Task<(VerifiedInspectionSource? Source, string Status)> VerifyAsync(InspectionSourceHint hint, InspectionModuleCatalog modules, Func<bool> isCurrent,
         Func<string, string, XamlRuntimeSourceResult> locate, CancellationToken token)
     {
-        var workspace = _workspace; var sources = _buildSources;
+        var workspace = _workspace;
+        var sources = BuildSources;
         // The same solution or project, as opposed to the same snapshot of it: the project model is refreshed while the
         // application runs, and what proves a location is the build inputs captured at launch, checked below.
-        bool Current() => isCurrent() && string.Equals(workspace?.Path, host.Workspace?.Path, StringComparison.OrdinalIgnoreCase) && ReferenceEquals(sources, _buildSources);
+        bool Current() => isCurrent() && string.Equals(workspace?.Path, host.Workspace?.Path, StringComparison.OrdinalIgnoreCase) && ReferenceEquals(sources, BuildSources);
         if (!Current() || workspace == null) return (null, "The workspace changed since this application was built. Launch with inspection again to verify source.");
         var resolved = await InspectionSourceResolver.ResolveAsync(hint, modules, token);
         if (!Current()) return (null, "Source verification cancelled because the inspection context changed.");

@@ -30,7 +30,7 @@
    <TextBlock DockPanel.Dock="Bottom" Text="{Binding SelectedStash.Details, FallbackValue=''}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" Margin="2,6,0,0"/>
    <Grid>
     <ListBox ItemsSource="{Binding Stashes}" SelectedItem="{Binding SelectedStash}" AutomationProperties.Name="Stashes" b:Interaction.ActivateCommand="{Binding ShowStashCommand}"
-             ScrollViewer.HorizontalScrollBarVisibility="Disabled" Visibility="{Binding Stashes.Count, Converter={StaticResource Presence}}">
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled" Visibility="{Binding Stashes.Count, Converter={StaticResource Presence}}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
      <ListBox.ItemTemplate>
       <DataTemplate DataType="{x:Type git:GitStash}">
        <DockPanel Margin="0,3" ToolTip="{Binding Selector}">

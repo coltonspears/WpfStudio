@@ -1,6 +1,7 @@
 using System.Net;
 using System.Reflection;
 using System.Text;
+using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.App.Features.Packages;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Packages;
@@ -502,8 +503,16 @@ public sealed class PackageFeedTests : IDisposable
         {
             var password = Secret();
             var cleared = 0;
-            feeds.PasswordCleared += () => cleared++;
-            feeds.NewName = "Team feed"; feeds.NewAddress = "https://pkgs.example.test/team/v3/index.json"; feeds.NewUserName = "me";
+            feeds.Messenger.Register<object, PackageFeedPasswordClearedMessage>(this, (_, message) =>
+            {
+                if (ReferenceEquals(message.Source, feeds))
+                {
+                    cleared++;
+                }
+            });
+            feeds.NewName = "Team feed";
+            feeds.NewAddress = "https://pkgs.example.test/team/v3/index.json";
+            feeds.NewUserName = "me";
             feeds.SelectedTarget = UserConfig;
             feeds.SetPassword(password);
             await feeds.AddCommand.ExecuteAsync(null);

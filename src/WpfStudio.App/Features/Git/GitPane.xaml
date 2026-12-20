@@ -235,7 +235,7 @@
              Width="320" Effect="{StaticResource PopupShadow}">
       <StackPanel>
        <TextBlock Text="SWITCH BRANCH" Style="{StaticResource SectionLabel}"/>
-       <ListBox ItemsSource="{Binding Branches}" SelectedItem="{Binding SelectedBranch}" MaxHeight="220" AutomationProperties.Name="Local branches" b:Interaction.ActivateCommand="{Binding SwitchBranchCommand}">
+       <ListBox ItemsSource="{Binding Branches}" SelectedItem="{Binding SelectedBranch}" MaxHeight="220" AutomationProperties.Name="Local branches" b:Interaction.ActivateCommand="{Binding SwitchBranchCommand}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
         <ListBox.ItemTemplate>
          <DataTemplate>
           <StackPanel Orientation="Horizontal">
@@ -339,7 +339,7 @@
       <Grid Grid.Row="2">
        <ListBox ItemsSource="{Binding Staged}" SelectedItem="{Binding SelectedStaged}" ItemTemplate="{StaticResource StagedChangeTemplate}" ItemContainerStyle="{StaticResource StagedItem}"
                 MaxHeight="240" AutomationProperties.Name="Staged changes" b:Interaction.ActivateCommand="{Binding OpenFileCommand}" SelectionMode="Extended" SelectionChanged="StagedSelectionChanged"
-                Visibility="{Binding Staged.Count, Converter={StaticResource Presence}}"/>
+                Visibility="{Binding Staged.Count, Converter={StaticResource Presence}}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"/>
        <TextBlock Text="Stage files to include them in the next commit." Style="{StaticResource EmptyHint}" Visibility="{Binding Staged.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}"/>
       </Grid>
       <DockPanel Grid.Row="3" Margin="0,10,0,4">
@@ -351,7 +351,7 @@
       <Grid Grid.Row="4">
        <ListBox ItemsSource="{Binding Unstaged}" SelectedItem="{Binding SelectedUnstaged}" ItemTemplate="{StaticResource WorkingChangeTemplate}" ItemContainerStyle="{StaticResource WorkingItem}"
                 AutomationProperties.Name="Working changes" b:Interaction.ActivateCommand="{Binding OpenFileCommand}" VerticalAlignment="Top" SelectionMode="Extended" SelectionChanged="WorkingSelectionChanged"
-                Visibility="{Binding Unstaged.Count, Converter={StaticResource Presence}}"/>
+                Visibility="{Binding Unstaged.Count, Converter={StaticResource Presence}}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"/>
        <TextBlock Text="No working changes." Style="{StaticResource EmptyHint}" Visibility="{Binding Unstaged.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}"/>
       </Grid>
      </Grid>
@@ -472,7 +472,7 @@
               Visibility="{Binding HasMoreHistory, Converter={StaticResource BooleanToVisibility}}"/>
       <Grid>
        <ListBox ItemsSource="{Binding VisibleHistory}" SelectedItem="{Binding SelectedCommit}" ItemTemplate="{StaticResource CommitTemplate}" ItemContainerStyle="{StaticResource CommitItem}"
-                ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Commits"/>
+                ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Commits" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"/>
        <TextBlock Text="No loaded commit matches the filter." Style="{StaticResource EmptyHint}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,24,0,0">
         <TextBlock.Visibility><Binding Path="HistoryFilterHasNoMatches" Converter="{StaticResource BooleanToVisibility}"/></TextBlock.Visibility>
        </TextBlock>
@@ -555,7 +555,7 @@
                      Visibility="{Binding SelectedCommit.IsMerge, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}"/>
          </StackPanel>
          <ListBox ItemsSource="{Binding CommitFiles}" SelectedItem="{Binding SelectedCommitFile}" ItemTemplate="{StaticResource CommitFileTemplate}" ItemContainerStyle="{StaticResource CommitFileItem}"
-                  AutomationProperties.Name="Files changed in commit" b:Interaction.ActivateCommand="{Binding OpenCommitFileCommand}"/>
+                  AutomationProperties.Name="Files changed in commit" b:Interaction.ActivateCommand="{Binding OpenCommitFileCommand}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"/>
         </DockPanel>
         <GridSplitter x:Name="CommitSplitter" Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" ResizeBehavior="PreviousAndNext"/>
         <Border x:Name="CommitDivider" Grid.Column="1" Width="1" HorizontalAlignment="Center" Background="{DynamicResource BorderBrush}" IsHitTestVisible="False"/>

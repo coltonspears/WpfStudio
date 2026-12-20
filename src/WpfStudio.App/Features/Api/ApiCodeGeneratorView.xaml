@@ -7,9 +7,6 @@
   <!-- Generate C# models: where they come from and how they are written on the left, the code on the right, where it is saved below. DataContext is ApiCodeGeneratorViewModel. -->
   <UserControl.Resources>
     <ResourceDictionary>
-      <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="ApiStyles.xaml" />
-      </ResourceDictionary.MergedDictionaries>
       <Style x:Key="Option" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
         <Setter Property="Margin" Value="0,5" />
         <Setter Property="VerticalContentAlignment" Value="Top" />

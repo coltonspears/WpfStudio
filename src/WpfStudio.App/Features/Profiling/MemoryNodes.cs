@@ -14,7 +14,9 @@ public sealed partial class ObjectNodeViewModel : ObservableObject
 
     public ObjectNodeViewModel(MemoryChildItem item, Func<ObjectNodeViewModel, Task>? load, int depth = 0)
     {
-        Item = item; _load = load; Depth = depth;
+        Item = item;
+        _load = load;
+        Depth = depth;
         if (item.HasChildren && load is not null) Children.Add(Placeholder);
     }
 
@@ -42,17 +44,26 @@ public sealed partial class ObjectNodeViewModel : ObservableObject
     /// <summary>Paging state when this row is a collection with more children than one page.</summary>
     public int NextSkip { get; set; }
     public ObjectNodeViewModel? MoreParent { get; init; }
-    [ObservableProperty] public partial bool IsExpanded { get; set; }
-    [ObservableProperty] public partial bool IsLoading { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsLoading { get; set; }
 
     partial void OnIsExpandedChanged(bool value) { if (value) LoadChildrenAsync().Forget(); }
 
     private async Task LoadChildrenAsync()
     {
         if (_loaded || _load is null) return;
-        _loaded = true; IsLoading = true;
+        _loaded = true;
+        IsLoading = true;
         try { await _load(this); }
-        catch { Children.Clear(); _loaded = false; }
+        catch
+        {
+            Children.Clear();
+            _loaded = false;
+        }
         finally { IsLoading = false; }
     }
 
@@ -67,17 +78,21 @@ public sealed partial class ObjectNodeViewModel : ObservableObject
 public sealed partial class DominatorNodeViewModel : ObservableObject
 {
     private readonly Func<DominatorNodeViewModel, Task>? _load;
-    private bool _loaded;
 
     public DominatorNodeViewModel(MemoryDominatorNode node, int? parentId, long heapBytes, Func<DominatorNodeViewModel, Task>? load, DominatorNodeViewModel? parent = null)
     {
-        Node = node; ParentId = parentId; HeapBytes = heapBytes; _load = load; Parent = parent;
+        Node = node;
+        ParentId = parentId;
+        HeapBytes = heapBytes;
+        _load = load;
+        Parent = parent;
         if (HasChildren && load is not null) Children.Add(new DominatorNodeViewModel("Loading…"));
     }
 
     private DominatorNodeViewModel(string text)
     {
-        Node = new("", text, 0, 0, 0, 0, null); IsPlaceholder = true;
+        Node = new("", text, 0, 0, 0, 0, null);
+        IsPlaceholder = true;
     }
 
     public static DominatorNodeViewModel More(int count, long bytes, long heapBytes) =>
@@ -102,18 +117,31 @@ public sealed partial class DominatorNodeViewModel : ObservableObject
     public string Detail => IsMoreRow ? MemorySize.Format(Node.RetainedBytes) : IsGroup ? $"{Node.Count:N0} objects · own {MemorySize.Format(Node.ShallowBytes)}"
         : Node.Object is { } obj ? $"{obj.Address} · own {MemorySize.Format(obj.ShallowBytes)}" + (Node.ChildCount > 0 ? $" · dominates {Node.ChildCount:N0}" : "") : "";
     public ObservableCollection<DominatorNodeViewModel> Children { get; } = [];
-    public bool IsLoaded => _loaded;
-    [ObservableProperty] public partial bool IsExpanded { get; set; }
-    [ObservableProperty] public partial bool IsSelected { get; set; }
+    public bool IsLoaded { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
 
     partial void OnIsExpandedChanged(bool value) { if (value) EnsureLoadedAsync().Forget(); }
 
     public async Task EnsureLoadedAsync()
     {
-        if (_loaded || _load is null || !HasChildren) return;
-        _loaded = true;
-        try { await _load(this); }
-        catch { _loaded = false; }
+        if (IsLoaded || _load is null || !HasChildren)
+        {
+            return;
+        }
+        IsLoaded = true;
+        try
+        {
+            await _load(this);
+        }
+        catch
+        {
+            IsLoaded = false;
+        }
     }
 
     internal void ReplaceChildren(IEnumerable<DominatorNodeViewModel> children)

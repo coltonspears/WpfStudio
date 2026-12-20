@@ -11,15 +11,26 @@ public sealed partial class DebugVariableViewModel : ObservableObject
     private bool loaded;
     public DebugVariableViewModel(string name, string value, string? type, int reference, Func<int, Task<IReadOnlyList<DebugVariableViewModel>>>? loader = null)
     {
-        Name = name; Value = value; Type = type; Reference = reference; this.loader = loader;
+        Name = name;
+        Value = value;
+        Type = type;
+        Reference = reference;
+        this.loader = loader;
         if (reference > 0) Children.Add(new DebugVariableViewModel("Expand to load", "", null, 0));
     }
     public string Name { get; }
-    public string Value { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ValueToolTip))]
+    [NotifyPropertyChangedFor(nameof(CanVisualise))]
+    [NotifyPropertyChangedFor(nameof(VisualiserToolTip))]
+    public partial string Value { get; private set; } = "";
     public string? Type { get; }
     public int Reference { get; private set; }
     public ObservableCollection<DebugVariableViewModel> Children { get; } = [];
-    [ObservableProperty] public partial bool IsExpanded { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
     partial void OnIsExpandedChanged(bool value) { if (value && !loaded && Reference > 0) LoadAsync().Forget(); }
     private async Task LoadAsync()
     {
@@ -27,9 +38,15 @@ public sealed partial class DebugVariableViewModel : ObservableObject
         try
         {
             var values = loader is null ? [] : await loader(Reference);
-            Children.Clear(); foreach (var value in values) Children.Add(value);
+            Children.Clear();
+            foreach (var value in values) Children.Add(value);
         }
-        catch (Exception ex) { Children.Clear(); Children.Add(new DebugVariableViewModel("Error", ex.Message, null, 0)); loaded = false; }
+        catch (Exception ex)
+        {
+            Children.Clear();
+            Children.Add(new DebugVariableViewModel("Error", ex.Message, null, 0));
+            loaded = false;
+        }
     }
 
     /// <summary>Shown in the error colour: an Immediate window line the debugger could not evaluate.</summary>
@@ -45,27 +62,52 @@ public sealed partial class DebugVariableViewModel : ObservableObject
     public bool CanEdit => Assign is not null;
     public string ValueToolTip => CanEdit ? "Double-click or press F2 to change the value" : ReadOnlyReason.Length > 0 ? ReadOnlyReason : Value;
 
-    [ObservableProperty] public partial bool IsEditing { get; set; }
-    [ObservableProperty] public partial string EditText { get; set; } = "";
-    /// <summary>The debugger's message for an assignment it refused; empty otherwise.</summary>
-    [ObservableProperty] public partial string EditError { get; set; } = "";
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CommitEditCommand))] public partial bool IsAssigning { get; set; }
+    [ObservableProperty]
+    public partial bool IsEditing { get; set; }
 
-    [RelayCommand] private void BeginEdit()
+    [ObservableProperty]
+    public partial string EditText { get; set; } = "";
+
+    /// <summary>The debugger's message for an assignment it refused; empty otherwise.</summary>
+    [ObservableProperty]
+    public partial string EditError { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CommitEditCommand))]
+    public partial bool IsAssigning { get; set; }
+
+    [RelayCommand]
+    private void BeginEdit()
     {
         if (!CanEdit || IsEditing) return;
-        EditText = Value; EditError = ""; IsEditing = true;
+        EditText = Value;
+        EditError = "";
+        IsEditing = true;
     }
-    [RelayCommand] private void CancelEdit() { if (IsAssigning) return; IsEditing = false; EditError = ""; }
+
+    [RelayCommand]
+    private void CancelEdit()
+    {
+        if (IsAssigning) return;
+        IsEditing = false;
+        EditError = "";
+    }
 
     private bool CanCommitEdit() => !IsAssigning;
+
     /// <summary>Sends the typed value. A refused one keeps the box open with the debugger's message beside it.</summary>
-    [RelayCommand(CanExecute = nameof(CanCommitEdit))] private async Task CommitEditAsync()
+    [RelayCommand(CanExecute = nameof(CanCommitEdit))]
+    private async Task CommitEditAsync()
     {
         if (Assign is not { } assign || !IsEditing) return;
         var text = EditText.Trim();
-        if (text.Length == 0 || text == Value) { CancelEdit(); return; }
-        IsAssigning = true; EditError = "";
+        if (text.Length == 0 || text == Value)
+        {
+            CancelEdit();
+            return;
+        }
+        IsAssigning = true;
+        EditError = "";
         try
         {
             var shown = await assign(text);
@@ -73,7 +115,11 @@ public sealed partial class DebugVariableViewModel : ObservableObject
             Update(shown.Length > 0 ? shown : text, Reference);
             IsEditing = false;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException) { IsAssigning = false; EditError = ex.Message; }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            IsAssigning = false;
+            EditError = ex.Message;
+        }
         finally { IsAssigning = false; }
     }
 
@@ -83,11 +129,12 @@ public sealed partial class DebugVariableViewModel : ObservableObject
     /// </summary>
     internal void Update(string value, int reference)
     {
-        if (value != Value) { Value = value; OnPropertyChanged(nameof(Value)); OnPropertyChanged(nameof(ValueToolTip)); }
+        Value = value;
         var changedReference = reference != Reference;
         Reference = reference;
         if (!loaded && !changedReference) return;
-        loaded = false; Children.Clear();
+        loaded = false;
+        Children.Clear();
         if (reference > 0) Children.Add(new DebugVariableViewModel("Expand to load", "", null, 0));
         if (IsExpanded && reference > 0) LoadAsync().Forget();
     }

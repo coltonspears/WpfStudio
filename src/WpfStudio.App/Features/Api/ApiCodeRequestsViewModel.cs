@@ -18,7 +18,9 @@ public sealed partial class ApiCodeRequestItem(HttpCallEntry entry) : Observable
     public string KindLabel => ApiCodeRequestsViewModel.Describe(Entry.Kind);
     public string Location => Path.GetFileName(Entry.Path) + ":" + Entry.Line;
     public string ToolTip => $"{KindLabel} in {Entry.ProjectName}{Environment.NewLine}{Entry.Path}:{Entry.Line}{Environment.NewLine}{Entry.Code}";
-    [ObservableProperty] public partial bool IsVisible { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool IsVisible { get; set; } = true;
 }
 
 /// <summary>
@@ -40,9 +42,15 @@ public sealed partial class ApiCodeRequestsViewModel : ObservableObject
     }
 
     public ObservableCollection<ApiCodeRequestItem> Results { get; } = [];
-    [ObservableProperty] public partial string Filter { get; set; } = "";
-    [ObservableProperty] public partial string Summary { get; set; } = "Find the calls your code makes and the endpoints it declares, ready to send.";
-    [ObservableProperty] public partial ApiCodeRequestItem? Selected { get; set; }
+
+    [ObservableProperty]
+    public partial string Filter { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Summary { get; set; } = "Find the calls your code makes and the endpoints it declares, ready to send.";
+
+    [ObservableProperty]
+    public partial ApiCodeRequestItem? Selected { get; set; }
 
     public bool HasResults => Results.Count > 0;
     public bool CanSearch => _find is not null && _hasWorkspace;
@@ -60,20 +68,36 @@ public sealed partial class ApiCodeRequestsViewModel : ObservableObject
         FindCancelCommand.Execute(null);
         _hasWorkspace = workspace is not null;
         Results.Clear();
-        OnPropertyChanged(nameof(HasResults)); OnPropertyChanged(nameof(CanSearch));
+        OnPropertyChanged(nameof(HasResults));
+        OnPropertyChanged(nameof(CanSearch));
         Summary = _hasWorkspace ? "Find the calls your code makes and the endpoints it declares, ready to send." : "Open a solution to find the HTTP calls and endpoints in its code.";
     }
 
     [RelayCommand(IncludeCancelCommand = true)]
     private async Task FindAsync(CancellationToken cancellationToken)
     {
-        if (_find is null || !_hasWorkspace) { Summary = "Open a solution to find the HTTP calls and endpoints in its code."; return; }
+        if (_find is null || !_hasWorkspace)
+        {
+            Summary = "Open a solution to find the HTTP calls and endpoints in its code.";
+            return;
+        }
         Summary = "Reading the solution's code…";
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _owner.Lifetime);
         HttpCallSearchResult result;
-        try { result = await _find(new HttpCallSearchRequest(MaxResults), linked.Token); }
-        catch (OperationCanceledException) { Summary = "Search stopped."; return; }
-        catch (InvalidOperationException exception) { Summary = "The solution's code could not be read: " + exception.Message; return; }
+        try
+        {
+            result = await _find(new HttpCallSearchRequest(MaxResults), linked.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            Summary = "Search stopped.";
+            return;
+        }
+        catch (InvalidOperationException exception)
+        {
+            Summary = "The solution's code could not be read: " + exception.Message;
+            return;
+        }
         Results.Clear();
         foreach (var entry in result.Calls) Results.Add(new ApiCodeRequestItem(entry));
         ApplyFilter();

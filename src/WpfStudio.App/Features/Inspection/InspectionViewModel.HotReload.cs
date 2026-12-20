@@ -34,10 +34,17 @@ public sealed partial class InspectionViewModel
     private readonly Dictionary<string, IReadOnlyList<XamlRestartReason>> _hotReloadRestarts = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>On by default and remembered in the settings: Debug › XAML Hot Reload.</summary>
-    [ObservableProperty] public partial bool XamlHotReload { get; set; } = true;
+    [ObservableProperty]
+    public partial bool XamlHotReload { get; set; } = true;
+
     /// <summary>The chip beside the inspection controls: what the last edit did. Empty hides it.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasHotReloadStatus))] public partial string HotReloadStatus { get; set; } = "";
-    [ObservableProperty] public partial bool HotReloadNeedsRestart { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasHotReloadStatus))]
+    public partial string HotReloadStatus { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool HotReloadNeedsRestart { get; set; }
+
     public bool HasHotReloadStatus => HotReloadStatus.Length > 0;
     /// <summary>How long typing must pause before an edit is applied. Saving applies at once.</summary>
     public TimeSpan HotReloadDelay { get; set; } = TimeSpan.FromMilliseconds(400);
@@ -60,7 +67,8 @@ public sealed partial class InspectionViewModel
         {
             StopHotReload();
             _hotReloadPending.Clear();
-            HotReloadStatus = ""; HotReloadNeedsRestart = false;
+            HotReloadStatus = "";
+            HotReloadNeedsRestart = false;
         }
     }
 
@@ -82,8 +90,11 @@ public sealed partial class InspectionViewModel
 
     private void StopHotReload()
     {
-        _hotReloadWatch?.Dispose(); _hotReloadWatch = null;
-        _hotReloadDelay?.Cancel(); _hotReloadDelay?.Dispose(); _hotReloadDelay = null;
+        _hotReloadWatch?.Dispose();
+        _hotReloadWatch = null;
+        _hotReloadDelay?.Cancel();
+        _hotReloadDelay?.Dispose();
+        _hotReloadDelay = null;
     }
 
     /// <summary>Forgets the session's files: called when a session ends or another replaces it.</summary>
@@ -91,8 +102,13 @@ public sealed partial class InspectionViewModel
     {
         StopHotReload();
         _hotReloadSources = null;
-        _launchTexts.Clear(); _hotReloadDocuments.Clear(); _hotReloadUris.Clear(); _hotReloadPending.Clear(); _hotReloadRestarts.Clear();
-        HotReloadStatus = ""; HotReloadNeedsRestart = false;
+        _launchTexts.Clear();
+        _hotReloadDocuments.Clear();
+        _hotReloadUris.Clear();
+        _hotReloadPending.Clear();
+        _hotReloadRestarts.Clear();
+        HotReloadStatus = "";
+        HotReloadNeedsRestart = false;
     }
 
     private void HotReloadDocumentChanged(long generation, DocumentState document, XamlDocumentEvent change)
@@ -104,24 +120,43 @@ public sealed partial class InspectionViewModel
             _launchTexts[document.Path] = document.SavedText;
         if (change == XamlDocumentEvent.Opened) return;
         _hotReloadPending.Add(document.Path);
-        _hotReloadDelay?.Cancel(); _hotReloadDelay?.Dispose();
+        _hotReloadDelay?.Cancel();
+        _hotReloadDelay?.Dispose();
         _hotReloadDelay = new CancellationTokenSource();
         ApplyHotReloadAfterAsync(change == XamlDocumentEvent.Saved ? TimeSpan.Zero : HotReloadDelay, _hotReloadDelay.Token).Forget(ReportFault);
     }
 
     private async Task ApplyHotReloadAfterAsync(TimeSpan delay, CancellationToken cancellationToken)
     {
-        try { if (delay > TimeSpan.Zero) await Task.Delay(delay, cancellationToken); }
-        catch (OperationCanceledException) { return; }
+        try
+        {
+            if (delay > TimeSpan.Zero)
+                await Task.Delay(delay, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         if (cancellationToken.IsCancellationRequested) return;
-        if (_hotReloadRunning) { _hotReloadAgain = true; return; }
+        if (_hotReloadRunning)
+        {
+            _hotReloadAgain = true;
+            return;
+        }
         _hotReloadRunning = true;
         try
         {
-            do { _hotReloadAgain = false; await ApplyHotReloadAsync(); }
+            do
+            {
+                _hotReloadAgain = false;
+                await ApplyHotReloadAsync();
+            }
             while (_hotReloadAgain && !_disposed);
         }
-        finally { _hotReloadRunning = false; }
+        finally
+        {
+            _hotReloadRunning = false;
+        }
     }
 
     private XamlHotReloadDocument? HotReloadDocumentFor(string path)
@@ -167,7 +202,11 @@ public sealed partial class InspectionViewModel
             // Parsing a long file is kept off the UI thread. Only this loop uses the document, one apply at a time.
             var result = await Task.Run(() => document.Update(text));
             if (!Current()) return;
-            if (result.State == XamlHotReloadState.NotReady) { HotReloadStatus = $"XAML Hot Reload ({name}): {result.Status}"; continue; }
+            if (result.State == XamlHotReloadState.NotReady)
+            {
+                HotReloadStatus = $"XAML Hot Reload ({name}): {result.Status}";
+                continue;
+            }
             _hotReloadRestarts[path] = result.RestartReasons;
             batch.Add(new(path, document, result));
         }
@@ -190,7 +229,9 @@ public sealed partial class InspectionViewModel
     /// <summary>Sends each live change to the running elements built from its file. False when the session went away meanwhile.</summary>
     private async Task<bool> ApplyHotReloadChangesAsync(IInspectionSession session, List<HotReloadFile> batch, Func<bool> current)
     {
-        var generation = _generation; var revision = _revision; var nodes = _lastNodes;
+        var generation = _generation;
+        var revision = _revision;
+        var nodes = _lastNodes;
         var token = _poll?.Token ?? default;
         IsPropertyOperationRunning = true;
         try
@@ -254,7 +295,15 @@ public sealed partial class InspectionViewModel
                             break;
                         }
                         if (!current()) return false;
-                        if (refused is null) took++; else { refusedCount++; error ??= refused; }
+                        if (refused is null)
+                        {
+                            took++;
+                        }
+                        else
+                        {
+                            refusedCount++;
+                            error ??= refused;
+                        }
                     }
                     // A value that reached any instance, or may have, is recorded, so undoing the edit restores that instance and the same value is
                     // not sent again; a restore is recorded only once every instance has it, so the next edit asks again for the ones that still

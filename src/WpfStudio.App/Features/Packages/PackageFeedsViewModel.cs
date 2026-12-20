@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Packages;
 
@@ -36,6 +37,7 @@ public sealed partial class PackageFeedsViewModel : ObservableObject
     private readonly Func<IProgress<string>> _output;
     private readonly Func<CancellationToken, Task> _sourcesChanged;
     private readonly Func<Task> _afterChange;
+    private readonly IMessenger _messenger;
     private string? _password;
     private string? _loadedFor;
     private bool _shown;
@@ -45,40 +47,67 @@ public sealed partial class PackageFeedsViewModel : ObservableObject
     /// <param name="run">Runs a change as a package operation: busy, cancellable, one at a time.</param>
     /// <param name="sourcesChanged">Reads the pane's source dropdown again, inside the operation.</param>
     /// <param name="afterChange">Searches again once the operation is over.</param>
-    public PackageFeedsViewModel(INuGetPackageService service, IUserDialogService dialogs, Func<string?> directory, Func<string?> solutionDirectory,
-        Func<string, Func<CancellationToken, Task>, Task> run, Func<Task<bool>> saveBeforeChange, Func<IProgress<string>> output,
-        Func<CancellationToken, Task> sourcesChanged, Func<Task> afterChange)
+    public PackageFeedsViewModel(
+        INuGetPackageService service,
+        IUserDialogService dialogs,
+        Func<string?> directory,
+        Func<string?> solutionDirectory,
+        Func<string, Func<CancellationToken, Task>, Task> run,
+        Func<Task<bool>> saveBeforeChange,
+        Func<IProgress<string>> output,
+        Func<CancellationToken, Task> sourcesChanged,
+        Func<Task> afterChange,
+        IMessenger? messenger = null)
     {
-        _service = service; _dialogs = dialogs; _files = dialogs as IFileDialogService;
-        _directory = directory; _solutionDirectory = solutionDirectory; _run = run; _saveBeforeChange = saveBeforeChange; _output = output;
-        _sourcesChanged = sourcesChanged; _afterChange = afterChange;
+        _service = service;
+        _dialogs = dialogs;
+        _files = dialogs as IFileDialogService;
+        _directory = directory;
+        _solutionDirectory = solutionDirectory;
+        _run = run;
+        _saveBeforeChange = saveBeforeChange;
+        _output = output;
+        _sourcesChanged = sourcesChanged;
+        _afterChange = afterChange;
+        _messenger = messenger ?? new WeakReferenceMessenger();
     }
 
-    /// <summary>Raised when the password box should be emptied (after a source was added, or the project changed).</summary>
-    public event Action? PasswordCleared;
+    internal IMessenger Messenger => _messenger;
 
     public ObservableCollection<PackageFeedSourceRow> Sources { get; } = [];
     public ObservableCollection<PackageFeedTarget> Targets { get; } = [];
 
-    [ObservableProperty] public partial bool IsLoading { get; private set; }
-    [ObservableProperty] public partial string Status { get; private set; } = "Open a project to see its package sources.";
-    [ObservableProperty] public partial string Problem { get; private set; } = "";
+    [ObservableProperty]
+    public partial bool IsLoading { get; private set; }
+
+    [ObservableProperty]
+    public partial string Status { get; private set; } = "Open a project to see its package sources.";
+
+    [ObservableProperty]
+    public partial string Problem { get; private set; } = "";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NameProblem))]
     [NotifyCanExecuteChangedFor(nameof(AddCommand))]
     public partial string NewName { get; set; } = "";
+
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AddressProblem), nameof(AddressWarning), nameof(CredentialProblem), nameof(AcceptsCredentials))]
+    [NotifyPropertyChangedFor(nameof(AddressProblem))]
+    [NotifyPropertyChangedFor(nameof(AddressWarning))]
+    [NotifyPropertyChangedFor(nameof(CredentialProblem))]
+    [NotifyPropertyChangedFor(nameof(AcceptsCredentials))]
     [NotifyCanExecuteChangedFor(nameof(AddCommand))]
     public partial string NewAddress { get; set; } = "";
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CredentialProblem))]
     [NotifyCanExecuteChangedFor(nameof(AddCommand))]
     public partial string NewUserName { get; set; } = "";
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddCommand))]
     public partial PackageFeedTarget? SelectedTarget { get; set; }
+
     /// <summary>Whether a password or token was typed; the value itself is never exposed.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CredentialProblem))]
@@ -115,11 +144,18 @@ public sealed partial class PackageFeedsViewModel : ObservableObject
     /// <summary>The project or workspace changed: forget the list (and a typed password), and read it again if the tab is showing.</summary>
     public void Invalidate()
     {
-        _loadedFor = null; _loadGeneration++;
-        Sources.Clear(); Targets.Clear(); Problem = ""; IsLoading = false;
+        _loadedFor = null;
+        _loadGeneration++;
+        Sources.Clear();
+        Targets.Clear();
+        Problem = "";
+        IsLoading = false;
         ClearPassword();
         Status = _directory() is null ? "Open a project to see its package sources." : "Package sources are read when this tab is shown.";
-        if (_shown && _directory() is not null) LoadAsync().Forget();
+        if (_shown && _directory() is not null)
+        {
+            LoadAsync().Forget();
+        }
     }
 
     [RelayCommand]
@@ -128,24 +164,53 @@ public sealed partial class PackageFeedsViewModel : ObservableObject
     /// <summary>Reads the list. It does not make the pane busy (it changes nothing); a newer read replaces an older one.</summary>
     private async Task LoadAsync()
     {
-        if (_directory() is not { } directory) { Invalidate(); return; }
+        if (_directory() is not { } directory)
+        {
+            Invalidate();
+            return;
+        }
         var generation = ++_loadGeneration;
-        IsLoading = true; Status = "Reading package sources…";
+        IsLoading = true;
+        Status = "Reading package sources…";
         try
         {
             var list = await _service.ListFeedSourcesAsync(directory, _solutionDirectory(), CancellationToken.None);
-            if (generation != _loadGeneration) return;
+            if (generation != _loadGeneration)
+            {
+                return;
+            }
             Apply(list, directory);
         }
-        catch (Exception ex) { if (generation == _loadGeneration) { Problem = "The sources could not be read: " + ex.Message; Status = ""; } }
-        finally { if (generation == _loadGeneration) IsLoading = false; }
+        catch (Exception ex)
+        {
+            if (generation == _loadGeneration)
+            {
+                Problem = "The sources could not be read: " + ex.Message;
+                Status = "";
+            }
+        }
+        finally
+        {
+            if (generation == _loadGeneration)
+            {
+                IsLoading = false;
+            }
+        }
     }
 
     private void Apply(PackageFeedSourceList list, string directory)
     {
         var target = SelectedTarget?.Path;
-        Sources.Clear(); foreach (var source in list.Sources) Sources.Add(new(source));
-        Targets.Clear(); foreach (var item in list.Targets) Targets.Add(item);
+        Sources.Clear();
+        foreach (var source in list.Sources)
+        {
+            Sources.Add(new(source));
+        }
+        Targets.Clear();
+        foreach (var item in list.Targets)
+        {
+            Targets.Add(item);
+        }
         SelectedTarget = Targets.FirstOrDefault(item => item.Path.Equals(target, StringComparison.OrdinalIgnoreCase)) ?? Targets.FirstOrDefault();
         Problem = list.Problem ?? "";
         var enabled = list.Sources.Count(source => source.Enabled);
@@ -170,7 +235,10 @@ public sealed partial class PackageFeedsViewModel : ObservableObject
         if (row is null) return;
         if (!await _dialogs.ConfirmAsync("Remove package source",
                 $"Remove {row.Name} ({row.Address}) from {row.Source.ConfigFile ?? "the NuGet configuration"}? Packages from it will no longer restore unless another source has them."))
-        { Status = "Nothing was removed."; return; }
+        {
+            Status = "Nothing was removed.";
+            return;
+        }
         await ChangeAsync($"Removing {row.Name}…", new(PackageFeedChangeKind.Remove, row.Name, row.Source.ConfigFile), null, $"{row.Name} was removed.");
     }
 
@@ -182,28 +250,42 @@ public sealed partial class PackageFeedsViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanAdd))]
     private async Task AddAsync()
     {
-        var name = NewName.Trim(); var address = NewAddress.Trim(); var user = AcceptsCredentials ? NewUserName.Trim() : "";
+        var name = NewName.Trim();
+        var address = NewAddress.Trim();
+        var user = AcceptsCredentials ? NewUserName.Trim() : "";
         var target = SelectedTarget!;
         var added = false;
         await ChangeAsync($"Adding {name}…", new(PackageFeedChangeKind.Add, name, target.Path, address, user.Length == 0 ? null : user),
             user.Length == 0 ? null : _password, $"{name} was added to {target.Path}.", () => added = true);
-        if (!added) return;
-        NewName = ""; NewAddress = ""; NewUserName = "";
+        if (!added)
+        {
+            return;
+        }
+        NewName = "";
+        NewAddress = "";
+        NewUserName = "";
         ClearPassword();
     }
 
     [RelayCommand]
     private async Task BrowseAsync()
     {
-        if (_files is null) return;
+        if (_files is null)
+        {
+            return;
+        }
         var folder = await _files.OpenFolderAsync("Choose the folder that holds the packages", Directory.Exists(NewAddress.Trim()) ? NewAddress.Trim() : _solutionDirectory());
-        if (folder is not null) NewAddress = folder;
+        if (folder is not null)
+        {
+            NewAddress = folder;
+        }
     }
 
     private void ClearPassword()
     {
-        _password = null; HasPassword = false;
-        PasswordCleared?.Invoke();
+        _password = null;
+        HasPassword = false;
+        _messenger.Send(new PackageFeedPasswordClearedMessage(this));
     }
 
     /// <summary>
@@ -212,34 +294,67 @@ public sealed partial class PackageFeedsViewModel : ObservableObject
     /// </summary>
     private async Task ChangeAsync(string busy, PackageFeedChange change, string? password, string done, Action? succeeded = null)
     {
-        if (_directory() is not { } directory) return;
+        if (_directory() is not { } directory)
+        {
+            return;
+        }
         var changed = false;
         await _run(busy, async token =>
         {
-            Status = busy; Problem = "";
+            Status = busy;
+            Problem = "";
             PackageProcessResult result;
             try
             {
-                if (!await _saveBeforeChange()) { Status = "Nothing was changed because modified documents could not be saved."; return; }
+                if (!await _saveBeforeChange())
+                {
+                    Status = "Nothing was changed because modified documents could not be saved.";
+                    return;
+                }
                 token.ThrowIfCancellationRequested();
                 result = await _service.ChangeFeedSourceAsync(directory, change, password, _output(), token);
             }
-            catch (OperationCanceledException) { Status = "The change was cancelled."; throw; }
+            catch (OperationCanceledException)
+            {
+                Status = "The change was cancelled.";
+                throw;
+            }
             // The pane's status says it too; the messages here never hold the password (it is not part of any command's error).
-            catch (Exception ex) { Status = ""; Problem = ex.Message; throw; }
+            catch (Exception ex)
+            {
+                Status = "";
+                Problem = ex.Message;
+                throw;
+            }
             changed = true;
-            if (result.ExitCode == 0) { Status = done; Problem = ""; succeeded?.Invoke(); }
-            else { Status = ""; Problem = Describe(result); }
+            if (result.ExitCode == 0)
+            {
+                Status = done;
+                Problem = "";
+                succeeded?.Invoke();
+            }
+            else
+            {
+                Status = "";
+                Problem = Describe(result);
+            }
             var list = await _service.ListFeedSourcesAsync(directory, _solutionDirectory(), token);
             token.ThrowIfCancellationRequested();
             _loadGeneration++;
-            var problem = Problem; var status = Status;
+            var problem = Problem;
+            var status = Status;
             Apply(list, directory);
-            if (problem.Length > 0) Problem = problem;
+            if (problem.Length > 0)
+            {
+                Problem = problem;
+            }
             Status = status;
             await _sourcesChanged(token);
         });
-        if (changed) await _afterChange();
+        if (changed)
+        {
+            await _afterChange();
+        }
     }
 
     /// <summary>The SDK's error lines, which name the problem ("The name specified has already been added…"), without the rest.</summary>

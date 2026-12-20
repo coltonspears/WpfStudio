@@ -12,7 +12,13 @@ namespace WpfStudio.App.Features.Designer;
 /// </summary>
 public sealed class DesignerSourceTracker : IAsyncDisposable
 {
-    private sealed record ProjectIdentity(string? Path, string? Framework, string? Output, string? Assembly, string? Assets = null);
+    private sealed record ProjectIdentity(
+        string? Path,
+        string? Framework,
+        string? Output,
+        string? Assembly,
+        string? Assets = null);
+
     private readonly DesignerViewModel _designer;
     private readonly IWorkbenchHost _host;
     private EditorViewModel? _editor;
@@ -21,7 +27,8 @@ public sealed class DesignerSourceTracker : IAsyncDisposable
 
     public DesignerSourceTracker(DesignerViewModel designer, IWorkbenchHost host)
     {
-        _designer = designer; _host = host;
+        _designer = designer;
+        _host = host;
         _designer.PropertyChanged += DesignerSourceChanged;
         _designer.SourceRequested += SourceRequested;
     }
@@ -30,7 +37,12 @@ public sealed class DesignerSourceTracker : IAsyncDisposable
     public Task PendingClose { get; private set; } = Task.CompletedTask;
 
     private static ProjectIdentity IdentityOf(EditorViewModel editor) => editor.XamlProjectPath is { } path
-        ? new(path, editor.XamlProject?.TargetFramework, editor.XamlProject?.OutputPath, editor.XamlProject?.AssemblyName, editor.XamlProject?.ProjectAssetsPath)
+        ? new(
+            path,
+            editor.XamlProject?.TargetFramework,
+            editor.XamlProject?.OutputPath,
+            editor.XamlProject?.AssemblyName,
+            editor.XamlProject?.ProjectAssetsPath)
         : new(null, null, null, null);
 
     /// <summary>Follows <paramref name="editor"/>, the document the designer is about to open.</summary>
@@ -44,22 +56,40 @@ public sealed class DesignerSourceTracker : IAsyncDisposable
 
     public void Detach()
     {
-        if (_editor is { } editor) editor.PropertyChanged -= EditorChanged;
-        _editor = null; _identity = null;
+        if (_editor is { } editor)
+        {
+            editor.PropertyChanged -= EditorChanged;
+        }
+
+        _editor = null;
+        _identity = null;
     }
 
-    private void SourceRequested(SourceLocation source) => _host.GuardAsync(() => _host.NavigateAsync(source.Path, source.Line, source.Column)).Forget();
+    private void SourceRequested(SourceLocation source) => _host
+        .GuardAsync(() => _host.NavigateAsync(source.Path, source.Line, source.Column))
+        .Forget();
 
     private void DesignerSourceChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName == nameof(DesignerViewModel.SourcePath) && _editor is { } editor
-            && !string.Equals(_designer.SourcePath, editor.State.Path, StringComparison.OrdinalIgnoreCase)) Detach();
+        if (args.PropertyName == nameof(DesignerViewModel.SourcePath)
+            && _editor is { } editor
+            && !string.Equals(_designer.SourcePath, editor.State.Path, StringComparison.OrdinalIgnoreCase))
+        {
+            Detach();
+        }
     }
 
     private void EditorChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (_disposed || args.PropertyName != nameof(EditorViewModel.XamlProjectPath) || _editor is not { } editor
-            || !ReferenceEquals(sender, editor) || IdentityOf(editor) == _identity) return;
+        if (_disposed
+            || args.PropertyName != nameof(EditorViewModel.XamlProjectPath)
+            || _editor is not { } editor
+            || !ReferenceEquals(sender, editor)
+            || IdentityOf(editor) == _identity)
+        {
+            return;
+        }
+
         Detach();
         // CloseAsync clears the document and invalidates its preview revision
         // synchronously before waiting for the owned process to stop. A pending
@@ -68,13 +98,19 @@ public sealed class DesignerSourceTracker : IAsyncDisposable
         {
             await _designer.CloseAsync();
             if (!_disposed && _designer.SourcePath is null)
+            {
                 _designer.Status = "XAML project context changed. Open Preview again to use the selected project.";
+            }
         });
     }
 
     public async ValueTask DisposeAsync()
     {
-        if (_disposed) return;
+        if (_disposed)
+        {
+            return;
+        }
+
         _disposed = true;
         Detach();
         _designer.PropertyChanged -= DesignerSourceChanged;

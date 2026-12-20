@@ -14,7 +14,7 @@
    </Grid>
    <TextBlock DockPanel.Dock="Top" Text="{Binding Heading}" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="2,8,0,6" TextTrimming="CharacterEllipsis"/>
    <ListBox ItemsSource="{Binding VisibleRefs}" SelectedItem="{Binding SelectedRef}" AutomationProperties.Name="Branches and tags" b:Interaction.ActivateCommand="{Binding SwitchCommand}"
-            ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
     <ListBox.ItemTemplate>
      <DataTemplate DataType="{x:Type git:GitRefInfo}">
       <DockPanel Margin="0,2" ToolTip="{Binding FullName}">

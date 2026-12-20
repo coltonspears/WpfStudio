@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using CommunityToolkit.Mvvm.Messaging;
 
 namespace WpfStudio.App.Features.Packages;
 
@@ -29,19 +30,26 @@ public partial class PackageFeedsView : UserControl
         PasswordInput.Clear();
         _model?.SetPassword(null);
         _model?.Shown(false);
-        // The view model outlives this view; its event must not keep the view alive.
+        // The view model outlives this view; its registration must not keep the view alive.
         Attach(null);
     }
 
     private void Attach(PackageFeedsViewModel? model)
     {
-        if (ReferenceEquals(model, _model)) return;
-        if (_model is not null) _model.PasswordCleared -= ClearPassword;
+        if (ReferenceEquals(model, _model))
+        {
+            return;
+        }
+        _model?.Messenger.UnregisterAll(this);
         _model = model;
-        if (_model is not null) _model.PasswordCleared += ClearPassword;
+        _model?.Messenger.Register<PackageFeedsView, PackageFeedPasswordClearedMessage>(this, static (view, message) =>
+        {
+            if (ReferenceEquals(message.Source, view._model))
+            {
+                view.PasswordInput.Clear();
+            }
+        });
     }
-
-    private void ClearPassword() => PasswordInput.Clear();
 
     private void OnPasswordChanged(object sender, RoutedEventArgs e) => _model?.SetPassword(PasswordInput.Password);
 }

@@ -29,7 +29,14 @@ public sealed class BreakpointStore(string? directory = null)
     public void Toggle(string path, int line)
     {
         var existing = Breakpoints.FirstOrDefault(x => x.Line == line && string.Equals(x.Path, path, StringComparison.OrdinalIgnoreCase));
-        if (existing is null) Breakpoints.Add(new BreakpointViewModel { Path = path, Line = line }); else Breakpoints.Remove(existing);
+        if (existing is null)
+        {
+            Breakpoints.Add(new BreakpointViewModel { Path = path, Line = line });
+        }
+        else
+        {
+            Breakpoints.Remove(existing);
+        }
     }
 
     /// <summary>The breakpoint a stop belongs to: the adapter's ids when it reports them, or else the source line it bound to.</summary>
@@ -40,8 +47,20 @@ public sealed class BreakpointStore(string? directory = null)
     public IEnumerable<BreakpointViewModel> Matching(DapBreakpoint changed) =>
         Breakpoints.Where(x => changed.Id is not null && x.AdapterId == changed.Id || x.Line == changed.Line && string.Equals(x.Path, changed.SourcePath, StringComparison.OrdinalIgnoreCase));
 
-    public void ResetForSession() { foreach (var breakpoint in Breakpoints) { breakpoint.HitCount = 0; breakpoint.AdapterId = null; breakpoint.BoundLine = null; } }
-    public void MarkPending() { foreach (var breakpoint in Breakpoints) breakpoint.Status = "Pending"; foreach (var function in FunctionBreakpoints) function.Status = "Pending"; }
+    public void ResetForSession()
+    {
+        foreach (var breakpoint in Breakpoints)
+        {
+            breakpoint.HitCount = 0;
+            breakpoint.AdapterId = null;
+            breakpoint.BoundLine = null;
+        }
+    }
+    public void MarkPending()
+    {
+        foreach (var breakpoint in Breakpoints) breakpoint.Status = "Pending";
+        foreach (var function in FunctionBreakpoints) function.Status = "Pending";
+    }
 
     /// <summary>Replaces the contents with the workspace's saved state. Throws <see cref="IOException"/> or <see cref="JsonException"/> when that cannot be read, leaving them empty.</summary>
     public async Task LoadAsync(string workspacePath)
@@ -51,7 +70,10 @@ public sealed class BreakpointStore(string? directory = null)
         try
         {
             statePath = Path.Combine(directory, hash + ".json");
-            Breakpoints.Clear(); WatchExpressions.Clear(); FunctionBreakpoints.Clear(); ExceptionSettings = ExceptionBreakSettings.Default;
+            Breakpoints.Clear();
+            WatchExpressions.Clear();
+            FunctionBreakpoints.Clear();
+            ExceptionSettings = ExceptionBreakSettings.Default;
             if (!File.Exists(statePath)) return;
             var state = JsonSerializer.Deserialize<DebugWorkspaceState>(await File.ReadAllTextAsync(statePath));
             if (state is null) return;

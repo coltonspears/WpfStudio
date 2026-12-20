@@ -14,7 +14,7 @@
   <TextBlock Text="{Binding Heading}" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="2,0,0,4"/>
 
   <ListBox ItemsSource="{Binding Worktrees}" SelectedItem="{Binding Selected}" MaxHeight="240" AutomationProperties.Name="Worktrees"
-           ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+           ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
    <ListBox.ItemTemplate>
     <DataTemplate DataType="{x:Type local:GitWorktreeRow}">
      <DockPanel Margin="0,2" ToolTip="{Binding DisplayPath}">

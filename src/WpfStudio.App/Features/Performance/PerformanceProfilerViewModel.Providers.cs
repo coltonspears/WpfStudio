@@ -10,8 +10,12 @@ public sealed partial class EventProviderRow(EventProviderChoice choice, Action<
     public EventProviderChoice Choice { get; } = choice;
     public string Name => Choice.Name;
     public string Description => Choice.Description;
-    [ObservableProperty] public partial bool IsChecked { get; set; }
-    [ObservableProperty] public partial int Level { get; set; } = choice.Level;
+
+    [ObservableProperty]
+    public partial bool IsChecked { get; set; }
+
+    [ObservableProperty]
+    public partial int Level { get; set; } = choice.Level;
 
     partial void OnIsCheckedChanged(bool value) { if (!_syncing) changed(this); }
     partial void OnLevelChanged(int value) { if (!_syncing && IsChecked) changed(this); }

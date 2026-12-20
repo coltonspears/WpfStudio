@@ -19,17 +19,41 @@ public sealed partial class GitViewModel
 
     public ObservableCollection<string> RecentMessages { get; } = [];
     public ObservableCollection<GitCommit> FixupTargets { get; } = [];
+
     /// <summary>The amend toggle: the next commit replaces the last one, with its message loaded into the box.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CommitActionText), nameof(CommitBlockedReason), nameof(CanCommitNow), nameof(AmendSummary))] public partial bool IsAmending { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CommitActionText))]
+    [NotifyPropertyChangedFor(nameof(CommitBlockedReason))]
+    [NotifyPropertyChangedFor(nameof(CanCommitNow))]
+    [NotifyPropertyChangedFor(nameof(AmendSummary))]
+    public partial bool IsAmending { get; set; }
+
     /// <summary>The last commit as read when amending started; null until it is read or without commits.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(AmendSummary), nameof(CommitBlockedReason), nameof(CanCommitNow), nameof(CommitAndPushBlockedReason))] public partial GitLastCommit? LastCommit { get; private set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AmendSummary))]
+    [NotifyPropertyChangedFor(nameof(CommitBlockedReason))]
+    [NotifyPropertyChangedFor(nameof(CanCommitNow))]
+    [NotifyPropertyChangedFor(nameof(CommitAndPushBlockedReason))]
+    public partial GitLastCommit? LastCommit { get; private set; }
+
     /// <summary>What the amended commit would hold: the last commit's files plus what is staged.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(AmendSummary))] public partial IReadOnlyList<GitCommitFile> AmendFiles { get; private set; } = [];
-    [ObservableProperty] public partial bool IsMessageHistoryOpen { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AmendSummary))]
+    public partial IReadOnlyList<GitCommitFile> AmendFiles { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial bool IsMessageHistoryOpen { get; set; }
+
     /// <summary>A message picked from <see cref="RecentMessages"/>; picking one puts it in the box.</summary>
-    [ObservableProperty] public partial string? ReusedMessage { get; set; }
-    [ObservableProperty] public partial bool IsFixupListOpen { get; set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(FixupIntoCommand))] public partial GitCommit? FixupTarget { get; set; }
+    [ObservableProperty]
+    public partial string? ReusedMessage { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsFixupListOpen { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(FixupIntoCommand))]
+    public partial GitCommit? FixupTarget { get; set; }
 
     public string CommitActionText => IsAmending ? "Amend last commit" : CommitButtonText;
     public bool CanCommitNow => CommitBlockedReason.Length == 0;
@@ -72,12 +96,20 @@ public sealed partial class GitViewModel
     partial void OnIsAmendingChanged(bool value)
     {
         if (_quietAmend) return;
-        if (value) { _messageBeforeAmend = CommitMessage; LoadLastCommit(fillMessage: true); }
+        if (value)
+        {
+            _messageBeforeAmend = CommitMessage;
+            LoadLastCommit(fillMessage: true);
+        }
         else
         {
             _amendLoad?.Cancel();
-            if (LastCommit is { } last && CommitMessage == last.Message) CommitMessage = _messageBeforeAmend ?? "";
-            LastCommit = null; AmendFiles = [];
+            if (LastCommit is { } last && CommitMessage == last.Message)
+            {
+                CommitMessage = _messageBeforeAmend ?? "";
+            }
+            LastCommit = null;
+            AmendFiles = [];
         }
         NotifyCommitState();
     }
@@ -125,7 +157,15 @@ public sealed partial class GitViewModel
             var last = await _service.GetLastCommitAsync(root, load.Token);
             var files = last is null ? [] : await _service.GetAmendedFilesAsync(root, last, load.Token);
             if (load.IsCancellationRequested || !IsAmending) return;
-            if (last is null) { Error = "There is no commit to amend yet."; _quietAmend = true; IsAmending = false; _quietAmend = false; NotifyCommitState(); return; }
+            if (last is null)
+            {
+                Error = "There is no commit to amend yet.";
+                _quietAmend = true;
+                IsAmending = false;
+                _quietAmend = false;
+                NotifyCommitState();
+                return;
+            }
             // The last commit is set last: it is what says the read is done, so whoever sees it set also sees the files and
             // the message that came with it.
             AmendFiles = files;
@@ -153,15 +193,19 @@ public sealed partial class GitViewModel
 
     private void NotifyCommitState()
     {
-        foreach (var name in new[] { nameof(CommitBlockedReason), nameof(CommitAndPushBlockedReason), nameof(CanCommitNow), nameof(CommitActionText) }) OnPropertyChanged(name);
+        OnPropertyChanged(nameof(CommitActionText));
         NotifyCommitCommands();
     }
 
     private void NotifyCommitCommands()
     {
         foreach (var command in new IRelayCommand[] { CommitChangesCommand, CommitAndPushCommand, UndoLastCommitCommand, FixupIntoCommand })
+        {
             command.NotifyCanExecuteChanged();
-        OnPropertyChanged(nameof(CommitBlockedReason)); OnPropertyChanged(nameof(CanCommitNow)); OnPropertyChanged(nameof(CommitAndPushBlockedReason));
+        }
+        OnPropertyChanged(nameof(CommitBlockedReason));
+        OnPropertyChanged(nameof(CanCommitNow));
+        OnPropertyChanged(nameof(CommitAndPushBlockedReason));
     }
 
     private bool CanCommitAndPush() => CommitAndPushBlockedReason.Length == 0;
@@ -193,8 +237,16 @@ public sealed partial class GitViewModel
             var output = await _service.CommitAsync(root, CommitMessage, amend, token);
             committed = true;
             _quietAmend = true;
-            try { IsAmending = false; } finally { _quietAmend = false; }
-            LastCommit = null; AmendFiles = [];
+            try
+            {
+                IsAmending = false;
+            }
+            finally
+            {
+                _quietAmend = false;
+            }
+            LastCommit = null;
+            AmendFiles = [];
             CommitMessage = "";
             return output;
         }, cancel);

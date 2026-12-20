@@ -24,14 +24,32 @@ public sealed partial class CommitHistoryViewModel(GitService service, IGitOpera
     /// <summary>The loaded commits that match <see cref="HistoryFilter"/>.</summary>
     public ObservableCollection<GitCommit> VisibleHistory { get; } = [];
     public ObservableCollection<GitCommitFile> CommitFiles { get; } = [];
-    [ObservableProperty] public partial GitCommit? SelectedCommit { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsHistoryFiltered))] public partial string HistoryFilter { get; set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HistoryHeading)), NotifyCanExecuteChangedFor(nameof(LoadMoreHistoryCommand))] public partial bool HasMoreHistory { get; set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(OpenCommitOnRemoteCommand))] public partial GitCommitDetails? CommitDetails { get; set; }
-    [ObservableProperty] public partial bool IsCommitLoading { get; set; }
-    [ObservableProperty] public partial GitCommitFile? SelectedCommitFile { get; set; }
+
+    [ObservableProperty]
+    public partial GitCommit? SelectedCommit { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsHistoryFiltered))]
+    public partial string HistoryFilter { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HistoryHeading))]
+    [NotifyCanExecuteChangedFor(nameof(LoadMoreHistoryCommand))]
+    public partial bool HasMoreHistory { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OpenCommitOnRemoteCommand))]
+    public partial GitCommitDetails? CommitDetails { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsCommitLoading { get; set; }
+
+    [ObservableProperty]
+    public partial GitCommitFile? SelectedCommitFile { get; set; }
+
     /// <summary>The selected commit file's diff against the commit's first parent.</summary>
-    [ObservableProperty] public partial GitDiff? CommitDiff { get; set; }
+    [ObservableProperty]
+    public partial GitDiff? CommitDiff { get; set; }
 
     public bool IsHistoryFiltered => HistoryFilter.Trim().Length > 0;
     public bool HistoryFilterHasNoMatches => IsHistoryFiltered && SearchKind == GitHistorySearchKind.Loaded && VisibleHistory.Count == 0 && History.Count > 0;
@@ -198,7 +216,11 @@ public sealed partial class CommitHistoryViewModel(GitService service, IGitOpera
         }
         finally
         {
-            if (ReferenceEquals(_commitLoad, load)) { _commitLoad = null; IsCommitLoading = false; }
+            if (ReferenceEquals(_commitLoad, load))
+            {
+                _commitLoad = null;
+                IsCommitLoading = false;
+            }
             load.Dispose();
         }
     }
@@ -265,7 +287,13 @@ public sealed partial class CommitHistoryViewModel(GitService service, IGitOpera
             if (!Matches(commit)) continue;
             var existing = -1;
             for (var index = visible; index < VisibleHistory.Count; index++)
-                if (VisibleHistory[index] == commit) { existing = index; break; }
+            {
+                if (VisibleHistory[index] == commit)
+                {
+                    existing = index;
+                    break;
+                }
+            }
             if (existing < 0) VisibleHistory.Insert(visible, commit);
             else
                 for (var index = existing - 1; index >= visible; index--) VisibleHistory.RemoveAt(index);

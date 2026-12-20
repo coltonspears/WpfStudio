@@ -55,7 +55,7 @@
           </DockPanel>
         </Border>
         <Grid>
-          <ListBox x:Name="PaletteList" ItemsSource="{Binding Palette.Results}" SelectedItem="{Binding Palette.Selected}" b:Interaction.ActivateCommand="{Binding Palette.ExecuteCommand}" b:Interaction.ActivateOnClick="True" b:Interaction.FollowSelection="True" Padding="0,6" Focusable="False">
+          <ListBox x:Name="PaletteList" ItemsSource="{Binding Palette.Results}" SelectedItem="{Binding Palette.Selected}" b:Interaction.ActivateCommand="{Binding Palette.ExecuteCommand}" b:Interaction.ActivateOnClick="True" b:Interaction.FollowSelection="True" Padding="0,6" Focusable="False" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
             <ListBox.InputBindings>
               <KeyBinding Key="Escape" Command="{Binding Palette.CloseCommand}" />
             </ListBox.InputBindings>

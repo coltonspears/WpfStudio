@@ -46,7 +46,7 @@
    <Grid>
     <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" ItemTemplate="{StaticResource PullRequestTemplate}"
              ItemContainerStyle="{StaticResource PullRequestItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Pull requests"
-             b:Interaction.ActivateCommand="{Binding OpenInBrowserCommand}"/>
+             b:Interaction.ActivateCommand="{Binding OpenInBrowserCommand}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"/>
     <TextBlock Text="{Binding EmptyText}" Style="{StaticResource EmptyHint}" Visibility="{Binding Items.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}"/>
    </Grid>
   </DockPanel>
@@ -161,7 +161,7 @@
 
         <TextBlock Style="{StaticResource Heading}"><Run Text="CHECKS · "/><Run Text="{Binding ChecksSummary, Mode=OneWay}"/></TextBlock>
         <ListBox ItemsSource="{Binding Details.Checks}" ItemTemplate="{StaticResource CheckTemplate}" BorderThickness="0" Background="Transparent" AutomationProperties.Name="Checks"
-                 b:Interaction.ActivateCommand="{Binding OpenCheckCommand}" Visibility="{Binding HasChecks, Converter={StaticResource BooleanToVisibility}}" ToolTip="Double-click a check to open its results"/>
+                 b:Interaction.ActivateCommand="{Binding OpenCheckCommand}" Visibility="{Binding HasChecks, Converter={StaticResource BooleanToVisibility}}" ToolTip="Double-click a check to open its results" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"/>
 
         <StackPanel Visibility="{Binding HasWorkItems, Converter={StaticResource BooleanToVisibility}}">
          <TextBlock Text="LINKED WORK ITEMS" Style="{StaticResource Heading}"/>
@@ -229,7 +229,7 @@
       <Grid>
        <Grid.ColumnDefinitions><ColumnDefinition Width="280" MinWidth="180"/><ColumnDefinition Width="5"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
        <ListBox ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}" ItemTemplate="{StaticResource FileTemplate}" Margin="8" AutomationProperties.Name="Changed files"
-                b:Interaction.ActivateCommand="{Binding OpenFileCommand}" ToolTip="Double-click to open your working copy of the file"/>
+                b:Interaction.ActivateCommand="{Binding OpenFileCommand}" ToolTip="Double-click to open your working copy of the file" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"/>
        <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent" ResizeBehavior="PreviousAndNext"/>
        <Border Grid.Column="1" Width="1" HorizontalAlignment="Center" Background="{DynamicResource BorderBrush}" IsHitTestVisible="False"/>
        <diff:DiffView Grid.Column="2" Before="{Binding FileDiff.Before}" After="{Binding FileDiff.After}" Message="{Binding FileDiff.Message}" FilePath="{Binding FileDiff.Path}"
@@ -247,7 +247,7 @@
         </Border>
        </StackPanel>
       </TabItem.Header>
-      <ListBox ItemsSource="{Binding Details.Commits}" Margin="10" AutomationProperties.Name="Commits" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox ItemsSource="{Binding Details.Commits}" Margin="10" AutomationProperties.Name="Commits" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
        <ListBox.ItemTemplate>
         <DataTemplate DataType="{x:Type core:DevOpsCommit}">
          <DockPanel Margin="0,3">

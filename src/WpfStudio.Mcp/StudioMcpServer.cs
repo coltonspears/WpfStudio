@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -33,8 +32,9 @@ public sealed class StudioMcpServer : IAsyncDisposable
 
     /// <exception cref="InvalidOperationException">The port is taken, or two providers offer a tool of the same name.</exception>
     public static async Task<StudioMcpServer> StartAsync(StudioMcpOptions options, IEnumerable<IMcpToolProvider> providers, McpActivityLog? activity = null,
-        ILoggerProvider? logging = null, CancellationToken cancellationToken = default)
+        ILoggerProvider? logging = null, CancellationToken cancellationToken = default, TimeProvider? time = null)
     {
+        time ??= TimeProvider.System;
         if (options.Token.Length < 32) throw new ArgumentException("The token is too short to be a secret.");
         if (options.Port is < 1024 or > 65535) throw new ArgumentException($"{options.Port} is not a usable port. Choose one between 1024 and 65535.");
         var offered = new List<StudioMcpTool>();
@@ -80,23 +80,23 @@ public sealed class StudioMcpServer : IAsyncDisposable
             {
                 string tool = request.Params?.Name ?? "";
                 string client = request.Server.ClientInfo is { } info ? $"{info.Name} {info.Version}".Trim() : "";
-                var clock = Stopwatch.StartNew();
+                var startedAt = time.GetTimestamp();
                 try
                 {
                     var result = await next(request, token).ConfigureAwait(false);
-                    activity?.Add(new(DateTimeOffset.Now, tool, client, clock.Elapsed.TotalMilliseconds, result.IsError == true ? ErrorText(result) : null));
+                    activity?.Add(new(time.GetLocalNow(), tool, client, time.GetElapsedTime(startedAt).TotalMilliseconds, result.IsError == true ? ErrorText(result) : null));
                     return result;
                 }
                 // What went wrong and what to do about it is the one thing a model can act on, so the IDE's own
                 // messages reach it. Anything else is a defect, and gets the protocol's generic answer.
                 catch (Exception ex) when (ToolError.IsExpected(ex) && !(ex is OperationCanceledException && token.IsCancellationRequested))
                 {
-                    activity?.Add(new(DateTimeOffset.Now, tool, client, clock.Elapsed.TotalMilliseconds, ex.Message));
+                    activity?.Add(new(time.GetLocalNow(), tool, client, time.GetElapsedTime(startedAt).TotalMilliseconds, ex.Message));
                     return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = ex.Message }] };
                 }
                 catch (Exception ex)
                 {
-                    activity?.Add(new(DateTimeOffset.Now, tool, client, clock.Elapsed.TotalMilliseconds, ex is OperationCanceledException ? "Cancelled." : ex.GetType().Name));
+                    activity?.Add(new(time.GetLocalNow(), tool, client, time.GetElapsedTime(startedAt).TotalMilliseconds, ex is OperationCanceledException ? "Cancelled." : ex.GetType().Name));
                     throw;
                 }
             }));

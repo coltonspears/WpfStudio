@@ -1,9 +1,10 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using WpfStudio.Api.Models;
 
 namespace WpfStudio.Api.Mocking;
@@ -34,9 +35,17 @@ public sealed class MockServerOptions
 /// nothing: it only answers with the routes it is given. Requests whose Host is not a loopback name are refused, so
 /// a web page cannot reach it through a DNS name that points at this computer.
 /// </summary>
-public sealed class MockServer(MockServerOptions? options = null) : IAsyncDisposable
+/// <param name="options">Optional limits for requests, delays, and concurrency.</param>
+/// <param name="time">Optional clock used for request timestamps and durations.</param>
+/// <param name="logger">Optional logger for recoverable connection and handler diagnostics.</param>
+public sealed class MockServer(
+    MockServerOptions? options = null,
+    TimeProvider? time = null,
+    ILogger<MockServer>? logger = null) : IAsyncDisposable
 {
     private readonly MockServerOptions _options = options ?? new MockServerOptions();
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+    private readonly ILogger<MockServer> _logger = logger ?? NullLogger<MockServer>.Instance;
     private readonly ConcurrentDictionary<string, int> _turns = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
     private Run? _run;
@@ -84,7 +93,11 @@ public sealed class MockServer(MockServerOptions? options = null) : IAsyncDispos
     public async Task StopAsync()
     {
         Run? run;
-        lock (_gate) { run = _run; _run = null; }
+        lock (_gate)
+        {
+            run = _run;
+            _run = null;
+        }
         if (run is null) return;
         // Synchronously, so a stop requested as the IDE exits releases the port before anything else runs.
         run.Stop.Cancel();
@@ -116,7 +129,11 @@ public sealed class MockServer(MockServerOptions? options = null) : IAsyncDispos
             {
                 await started.Task.ConfigureAwait(false);
                 try { await ServeAsync(client, stop).ConfigureAwait(false); }
-                finally { client.Dispose(); run.Connections.TryRemove(id, out _); }
+                finally
+                {
+                    client.Dispose();
+                    run.Connections.TryRemove(id, out _);
+                }
             }, CancellationToken.None);
             run.Connections[id] = (client, task);
             started.SetResult();
@@ -131,8 +148,8 @@ public sealed class MockServer(MockServerOptions? options = null) : IAsyncDispos
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
             timeout.CancelAfter(_options.RequestTimeout);
             var stream = client.GetStream();
-            var watch = Stopwatch.StartNew();
-            var time = DateTimeOffset.Now;
+            var startedAt = _time.GetTimestamp();
+            var time = _time.GetLocalNow();
             MockHttpRequest? request = null;
             try
             {
@@ -140,25 +157,31 @@ public sealed class MockServer(MockServerOptions? options = null) : IAsyncDispos
                 var reader = new MockHttpReader(stream, _options);
                 request = await reader.ReadAsync(() => stream.WriteAsync("HTTP/1.1 100 Continue\r\n\r\n"u8.ToArray(), timeout.Token).AsTask(), timeout.Token).ConfigureAwait(false);
                 if (request is null) return;
-                await AnswerAsync(stream, request, time, watch, timeout).ConfigureAwait(false);
+                await AnswerAsync(stream, request, time, startedAt, timeout).ConfigureAwait(false);
             }
             catch (MockHttpException exception)
             {
                 var body = Encoding.UTF8.GetBytes(Error(exception.Message));
                 await MockHttpWriter.WriteAsync(stream, exception.StatusCode, [new KeyValue("Content-Type", "application/json; charset=utf-8")], body, true, timeout.Token).ConfigureAwait(false);
-                Log(new MockLogEntry(time, request?.Method ?? "", request?.Target ?? "", null, exception.StatusCode, watch.ElapsedMilliseconds, request?.Headers ?? [], "", 0, exception.Message));
+                Log(new MockLogEntry(time, request?.Method ?? "", request?.Target ?? "", null, exception.StatusCode, ElapsedMillisecondsSince(startedAt), request?.Headers ?? [], "", 0, exception.Message));
                 // The rest of what the client sends is read and dropped, a bounded amount, so it receives the answer rather than a reset connection.
                 await DrainAsync(client, stream, timeout.Token).ConfigureAwait(false);
                 return;
             }
             client.Client.Shutdown(SocketShutdown.Send);
         }
-        catch (Exception exception) when (exception is IOException or SocketException or OperationCanceledException or ObjectDisposedException) { }
+        catch (Exception exception) when (exception is IOException or SocketException or OperationCanceledException or ObjectDisposedException)
+        {
+            if (exception is IOException or SocketException && _logger.IsEnabled(LogLevel.Debug))
+            {
+                _logger.LogDebug(exception, "Mock server connection ended with a transport error.");
+            }
+        }
         finally { Interlocked.Decrement(ref _active); }
     }
 
     /// <param name="deadline">The request's time limit, which also ends when the server stops.</param>
-    private async Task AnswerAsync(Stream stream, MockHttpRequest request, DateTimeOffset time, Stopwatch watch, CancellationTokenSource deadline)
+    private async Task AnswerAsync(Stream stream, MockHttpRequest request, DateTimeOffset time, long startedAt, CancellationTokenSource deadline)
     {
         var settings = _settings;
         var info = new MockRequestInfo(request.Method, request.Target, request.Headers);
@@ -233,7 +256,7 @@ public sealed class MockServer(MockServerOptions? options = null) : IAsyncDispos
         }
         await MockHttpWriter.WriteAsync(stream, status, headers, body, info.Method != "HEAD", deadline.Token).ConfigureAwait(false);
         var logged = request.Body.Length > MockServerOptions.LogBodyLimit ? request.Body.AsSpan(0, MockServerOptions.LogBodyLimit) : request.Body;
-        Log(new MockLogEntry(time, info.Method, request.Target, routeLabel, status, watch.ElapsedMilliseconds, request.Headers, Encoding.UTF8.GetString(logged), request.Body.Length));
+        Log(new MockLogEntry(time, info.Method, request.Target, routeLabel, status, ElapsedMillisecondsSince(startedAt), request.Headers, Encoding.UTF8.GetString(logged), request.Body.Length));
     }
 
     private static async Task DrainAsync(TcpClient client, Stream stream, CancellationToken cancellationToken)
@@ -249,10 +272,19 @@ public sealed class MockServer(MockServerOptions? options = null) : IAsyncDispos
         }
     }
 
+    private long ElapsedMillisecondsSince(long startedAt) =>
+        (long)_time.GetElapsedTime(startedAt).TotalMilliseconds;
+
     private void Log(MockLogEntry entry)
     {
         try { RequestHandled?.Invoke(entry); }
-        catch (Exception exception) when (exception is InvalidOperationException or ObjectDisposedException) { }
+        catch (Exception exception) when (exception is InvalidOperationException or ObjectDisposedException)
+        {
+            if (_logger.IsEnabled(LogLevel.Debug))
+            {
+                _logger.LogDebug(exception, "Mock server RequestHandled subscriber threw during shutdown.");
+            }
+        }
     }
 
     private static bool IsFramingHeader(string name) =>

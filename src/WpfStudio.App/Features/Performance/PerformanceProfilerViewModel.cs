@@ -45,7 +45,11 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
 
     public PerformanceProfilerViewModel(ISharedTraceProfiler profiler, IFileDialogService files, IClipboardService clipboard, IUiDispatcher dispatcher, IMessenger messenger, IOptions<StudioPaths> paths)
     {
-        _profiler = profiler; _files = files; _clipboard = clipboard; _dispatcher = dispatcher; _messenger = messenger;
+        _profiler = profiler;
+        _files = files;
+        _clipboard = clipboard;
+        _dispatcher = dispatcher;
+        _messenger = messenger;
         _traceDirectory = Path.Combine(paths.Value.DataDirectory, "traces");
         profiler.Changed += ProfilerChanged;
         messenger.Register<PerformanceProfilerViewModel, WorkspaceChangedMessage>(this, static (model, message) => model.SetWorkspace(message.Workspace));
@@ -58,18 +62,43 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
     public ObservableCollection<RecordingItem> Recordings { get; } = [];
     public ObservableCollection<TraceTab> Traces { get; } = [];
 
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(StartCommand))] public partial ProfileProcess? SelectedProcess { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasTrace))] public partial TraceTab? SelectedTrace { get; set; }
-    [ObservableProperty] public partial string Status { get; set; } = "Record a running .NET process, start a program under the profiler, or open a trace file.";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsIdle)), NotifyCanExecuteChangedFor(nameof(StartCommand), nameof(LaunchCommand), nameof(OpenTraceCommand))] public partial bool IsBusy { get; set; }
-    [ObservableProperty] public partial string BusyMessage { get; set; } = "";
-    [ObservableProperty] public partial bool ShowOptions { get; set; }
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StartCommand))]
+    public partial ProfileProcess? SelectedProcess { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTrace))]
+    public partial TraceTab? SelectedTrace { get; set; }
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = "Record a running .NET process, start a program under the profiler, or open a trace file.";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    [NotifyCanExecuteChangedFor(nameof(StartCommand))]
+    [NotifyCanExecuteChangedFor(nameof(LaunchCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenTraceCommand))]
+    public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
+    public partial string BusyMessage { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool ShowOptions { get; set; }
+
     /// <summary>Allocation samples with their stacks: what allocates, at a small cost while recording.</summary>
-    [ObservableProperty] public partial bool RecordAllocations { get; set; } = true;
+    [ObservableProperty]
+    public partial bool RecordAllocations { get; set; } = true;
+
     /// <summary>Activities of every ActivitySource. The target then creates activities it would otherwise skip.</summary>
-    [ObservableProperty] public partial bool RecordSpans { get; set; } = true;
+    [ObservableProperty]
+    public partial bool RecordSpans { get; set; } = true;
+
     /// <summary>More EventSource providers, in dotnet-trace syntax, separated by commas or spaces.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ProvidersProblem)), NotifyCanExecuteChangedFor(nameof(StartCommand), nameof(LaunchCommand))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ProvidersProblem))]
+    [NotifyCanExecuteChangedFor(nameof(StartCommand))]
+    [NotifyCanExecuteChangedFor(nameof(LaunchCommand))]
     public partial string ExtraProviders { get; set; } = "";
     /// <summary>The first provider entry the recorder could not read, said while it is typed; recording waits until it is fixed.</summary>
     public string? ProvidersProblem => ChoiceInputProviders.Problem(ExtraProviders);
@@ -95,7 +124,11 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
             SelectedTrace ??= Traces.LastOrDefault();
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) when (IsExpected(ex)) { _initialized = false; Status = ex.Message; }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            _initialized = false;
+            Status = ex.Message;
+        }
     }
 
     private bool CanRecord() => !_disposed && !IsBusy;
@@ -129,7 +162,11 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
     {
         string? path = target?.Path ?? await _files.OpenFileAsync("Start a .NET program under the profiler", "Programs|*.exe;*.dll|All files|*.*", LaunchTargets.Select(t => Path.GetDirectoryName(t.Path)).FirstOrDefault(Directory.Exists));
         if (path is null) return;
-        if (!File.Exists(path)) { Status = $"{Path.GetFileName(path)} has not been built yet. Build the project, then start it here."; return; }
+        if (!File.Exists(path))
+        {
+            Status = $"{Path.GetFileName(path)} has not been built yet. Build the project, then start it here.";
+            return;
+        }
         await RecordAsync(new(_traceDirectory, Launch: LaunchRequest(path), Options: Options()), "Starting " + Path.GetFileName(path) + "…");
     }
 
@@ -147,7 +184,8 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
 
     private async Task RecordAsync(TraceRecordingRequest request, string message)
     {
-        IsBusy = true; BusyMessage = message;
+        IsBusy = true;
+        BusyMessage = message;
         try
         {
             Directory.CreateDirectory(_traceDirectory);
@@ -157,7 +195,11 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) when (IsExpected(ex)) { Status = "Recording could not start: " + ex.Message; }
-        finally { IsBusy = false; BusyMessage = ""; }
+        finally
+        {
+            IsBusy = false;
+            BusyMessage = "";
+        }
     }
 
     /// <summary>Stops a recording and opens what it recorded.</summary>
@@ -189,7 +231,11 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
     {
         if (recording is null || recording.IsStopping) return;
         recording.IsStopping = true;
-        try { await _profiler.CancelRecordingAsync(recording.Id, _lifetime.Token); Status = "Recording discarded."; }
+        try
+        {
+            await _profiler.CancelRecordingAsync(recording.Id, _lifetime.Token);
+            Status = "Recording discarded.";
+        }
         catch (OperationCanceledException) { }
         catch (Exception ex) when (IsExpected(ex)) { Status = ex.Message; }
         RemoveRecording(recording.Id);
@@ -206,7 +252,8 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
     public async Task OpenAsync(string path)
     {
         if (Traces.FirstOrDefault(trace => trace.Path.Equals(path, StringComparison.OrdinalIgnoreCase)) is { } open) { SelectedTrace = open; return; }
-        IsBusy = true; BusyMessage = "Reading " + Path.GetFileName(path) + "…";
+        IsBusy = true;
+        BusyMessage = "Reading " + Path.GetFileName(path) + "…";
         try
         {
             var summary = await _profiler.OpenTraceAsync(path, _lifetime.Token);
@@ -215,7 +262,11 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) when (IsExpected(ex)) { Status = "The trace could not be opened: " + ex.Message; }
-        finally { IsBusy = false; BusyMessage = ""; }
+        finally
+        {
+            IsBusy = false;
+            BusyMessage = "";
+        }
     }
 
     [RelayCommand]
@@ -251,7 +302,8 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
         catch (Exception ex) when (IsExpected(ex)) { Status = "Export failed: " + ex.Message; }
     }
 
-    [RelayCommand] private void ToggleOptions() => ShowOptions = !ShowOptions;
+    [RelayCommand]
+    private void ToggleOptions() => ShowOptions = !ShowOptions;
 
     // ------------------------------------------------------------------ What the shared profiler reports
     private void ProfilerChanged(object? sender, TraceChange change) => _dispatcher.Post(() =>
@@ -259,15 +311,22 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
         if (_disposed) return;
         switch (change.Kind)
         {
-            case TraceChangeKind.RecordingStarted when change.Recording is { } recording: AddRecording(recording); break;
-            case TraceChangeKind.RecordingEnded: RemoveRecording(change.Id); break;
+            case TraceChangeKind.RecordingStarted when change.Recording is { } recording:
+                AddRecording(recording);
+                break;
+            case TraceChangeKind.RecordingEnded: RemoveRecording(change.Id);
+            break;
             case TraceChangeKind.TraceOpened when change.Trace is { } trace:
                 AddTrace(Tab(trace));
                 if (_pendingSession == trace.SessionId || SelectedTrace is null) Select(trace);
                 break;
-            case TraceChangeKind.TraceClosed: RemoveTrace(change.Id); break;
+            case TraceChangeKind.TraceClosed: RemoveTrace(change.Id);
+            break;
             case TraceChangeKind.Reset:
-                Recordings.Clear(); Traces.Clear(); SelectedTrace = null; NotifyLists();
+                Recordings.Clear();
+                Traces.Clear();
+                SelectedTrace = null;
+                NotifyLists();
                 Status = "The profiling worker stopped, and its recordings and open traces went with it. Trace files that were saved are still on disk.";
                 break;
         }
@@ -317,7 +376,9 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
 
     private void NotifyLists()
     {
-        OnPropertyChanged(nameof(HasRecordings)); OnPropertyChanged(nameof(HasSeveralTraces)); OnPropertyChanged(nameof(BaselineChoices));
+        OnPropertyChanged(nameof(HasRecordings));
+        OnPropertyChanged(nameof(HasSeveralTraces));
+        OnPropertyChanged(nameof(BaselineChoices));
     }
 
     private static TraceTab Tab(TraceSummary summary) => new(summary.SessionId, summary.ProcessName, $"{summary.StartedAt.LocalDateTime:t} · {TraceFormat.Ms(summary.DurationMs)}", summary.Source);

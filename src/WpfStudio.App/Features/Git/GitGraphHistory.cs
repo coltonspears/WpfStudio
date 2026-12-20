@@ -16,7 +16,8 @@ public sealed partial class CommitHistoryViewModel
     private GitGraphLayout? _graphLayout;
 
     /// <summary>The graph rows of <see cref="History"/>; null while the column is hidden.</summary>
-    [ObservableProperty] public partial GitGraphLayout? Graph { get; private set; }
+    [ObservableProperty]
+    public partial GitGraphLayout? Graph { get; private set; }
 
     /// <summary>The list shows the branch's history as Git walked it: not filtered and not a search.</summary>
     public bool ShowsGraph => SearchKind == GitHistorySearchKind.Loaded && _searchResults is null && !IsHistoryFiltered;
@@ -25,7 +26,11 @@ public sealed partial class CommitHistoryViewModel
     private void UpdateGraph()
     {
         var revision = ++_graphRevision;
-        if (!ShowsGraph || History.Count == 0) { Graph = null; return; }
+        if (!ShowsGraph || History.Count == 0)
+        {
+            Graph = null;
+            return;
+        }
         var commits = History.Select(GitGraphCommit.From).ToArray();
         var previous = _graphLayout ?? GitGraphLayout.Empty;
         // Rows already computed stay on screen while the new page's are worked out.

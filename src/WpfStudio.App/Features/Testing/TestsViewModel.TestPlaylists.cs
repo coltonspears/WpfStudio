@@ -46,7 +46,9 @@ public sealed partial class TestsViewModel
     public BulkObservableCollection<TestPlaylistMenuEntry> PlaylistMenu => field ??= [NewPlaylistEntry];
     private TestPlaylistMenuEntry NewPlaylistEntry => new("New playlist…", NewPlaylistCommand, null);
 
-    [ObservableProperty] public partial TestPlaylistChoice? SelectedPlaylist { get; set; } = TestPlaylistChoice.All;
+    [ObservableProperty]
+    public partial TestPlaylistChoice? SelectedPlaylist { get; set; } = TestPlaylistChoice.All;
+
     partial void OnSelectedPlaylistChanged(TestPlaylistChoice? oldValue, TestPlaylistChoice? newValue)
     {
         if (newValue?.Kind == TestPlaylistChoiceKind.Open)
@@ -63,8 +65,13 @@ public sealed partial class TestsViewModel
     }
 
     /// <summary>The Playlist list is open, and the playlists are looked for again.</summary>
-    [ObservableProperty] public partial bool IsPlaylistPickerOpen { get; set; }
-    partial void OnIsPlaylistPickerOpenChanged(bool value) { if (value) LookForPlaylists(); }
+    [ObservableProperty]
+    public partial bool IsPlaylistPickerOpen { get; set; }
+
+    partial void OnIsPlaylistPickerOpenChanged(bool value)
+    {
+        if (value) LookForPlaylists();
+    }
 
     partial void OnIsShownChanged(bool oldValue, bool newValue)
     {
@@ -75,15 +82,25 @@ public sealed partial class TestsViewModel
     public bool IsPlaylistShown => _playlist is not null;
 
     /// <summary>What the pane says about the playlist shown: the tests it names that the solution does not have, and what it says that is not read here.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPlaylistNote), nameof(IsPlaylistPanelShown))] public partial string PlaylistNote { get; private set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPlaylistNote))]
+    [NotifyPropertyChangedFor(nameof(IsPlaylistPanelShown))]
+    public partial string PlaylistNote { get; private set; } = "";
+
     public bool HasPlaylistNote => PlaylistNote.Length > 0;
+
     /// <summary>The tests the playlist shown names that the solution does not have. Empty while the language service, which knows them all, is not running.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasMissingTests)), NotifyCanExecuteChangedFor(nameof(RemoveMissingCommand))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMissingTests))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveMissingCommand))]
     public partial IReadOnlyList<TestPlaylistTest> MissingTests { get; private set; } = [];
+
     public bool HasMissingTests => MissingTests.Count > 0;
 
     /// <summary>The New playlist… form, while it is open.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsPlaylistPanelShown))] public partial TestPlaylistFormViewModel? PlaylistForm { get; private set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPlaylistPanelShown))]
+    public partial TestPlaylistFormViewModel? PlaylistForm { get; private set; }
     /// <summary>Something of the playlists or the repeated runs is shown over the tests, so that its panel is there. The note waits while the run setup is open.</summary>
     public bool IsPlaylistPanelShown => HasPlaylistNote && !IsRunSetupOpen || PlaylistForm is not null || RepeatReport is not null;
 
@@ -163,8 +180,15 @@ public sealed partial class TestsViewModel
         if (await host.PickPlaylistAsync(folder) is not { } picked) return;
         var path = Path.GetFullPath(picked);
         // Read first, so that a file that is no playlist is not listed.
-        try { await Task.Run(() => TestPlaylistFile.ReadAsync(path, _host.Lifetime), _host.Lifetime); }
-        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException) { _host.ReportStatus(Unreadable(path, exception)); return; }
+        try
+        {
+            await Task.Run(() => TestPlaylistFile.ReadAsync(path, _host.Lifetime), _host.Lifetime);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            _host.ReportStatus(Unreadable(path, exception));
+            return;
+        }
         await RememberPlaylistAsync(path);
         ListPlaylists([.. PlaylistChoices.Where(choice => choice.Path is not null).Select(choice => choice.Path!), path]);
         SelectedPlaylist = PlaylistChoices.FirstOrDefault(choice => SamePath(choice.Path, path)) ?? SelectedPlaylist;
@@ -175,7 +199,11 @@ public sealed partial class TestsViewModel
     private void ChoosePlaylist()
     {
         _messenger.Send(new ShowToolMessage(Workbenches.Tests));
-        if (_host.WorkspacePath is null) { _host.ReportStatus("Open a solution to choose one of its test playlists"); return; }
+        if (_host.WorkspacePath is null)
+        {
+            _host.ReportStatus("Open a solution to choose one of its test playlists");
+            return;
+        }
         IsPlaylistPickerOpen = true;
     }
 
@@ -196,7 +224,11 @@ public sealed partial class TestsViewModel
     private async Task ShowPlaylistAsync(string? path, bool reread = false)
     {
         int reading = ++_playlistReads;
-        if (path is null) { SetPlaylist(null); return; }
+        if (path is null)
+        {
+            SetPlaylist(null);
+            return;
+        }
         if (!reread && _playlist is { } shown && SamePath(shown.Path, path)) return;
         TestPlaylist playlist;
         try { playlist = await Task.Run(() => TestPlaylistFile.ReadAsync(path, _host.Lifetime), _host.Lifetime); }
@@ -231,12 +263,20 @@ public sealed partial class TestsViewModel
         _playlistsFoundFor = null;
         _playlistKeyOf.Clear();
         _playlistReads++;
-        _playlist = null; _playlistKeys = null; _playlistNoteClosed = null;
+        _playlist = null;
+        _playlistKeys = null;
+        _playlistNoteClosed = null;
         SelectedPlaylist = TestPlaylistChoice.All;
-        for (int i = PlaylistChoices.Count - 1; i >= 0; i--) if (PlaylistChoices[i].Kind == TestPlaylistChoiceKind.Playlist) PlaylistChoices.RemoveAt(i);
+        for (int i = PlaylistChoices.Count - 1; i >= 0; i--)
+        {
+            if (PlaylistChoices[i].Kind == TestPlaylistChoiceKind.Playlist)
+                PlaylistChoices.RemoveAt(i);
+        }
         PlaylistMenu.ReplaceAll([NewPlaylistEntry]);
-        PlaylistForm = null; RepeatReport = null;
-        PlaylistNote = ""; MissingTests = [];
+        PlaylistForm = null;
+        RepeatReport = null;
+        PlaylistNote = "";
+        MissingTests = [];
         OnPropertyChanged(nameof(IsPlaylistShown));
         if (IsShown) LookForPlaylists();
     }
@@ -273,7 +313,12 @@ public sealed partial class TestsViewModel
         // While tests run the list is only partly there.
         if (IsRunning) return;
         var playlist = _playlist;
-        if (playlist is null || SamePath(_playlistNoteClosed, playlist.Path)) { PlaylistNote = ""; MissingTests = []; return; }
+        if (playlist is null || SamePath(_playlistNoteClosed, playlist.Path))
+        {
+            PlaylistNote = "";
+            MissingTests = [];
+            return;
+        }
         IReadOnlyList<TestPlaylistTest> missing = [];
         // Without the language service only the tests that ran are known, and the others are not missing.
         if (_workspace.IsConnected && _all.Count > 0)
@@ -297,7 +342,8 @@ public sealed partial class TestsViewModel
     private void ClosePlaylistNote()
     {
         _playlistNoteClosed = _playlist?.Path;
-        PlaylistNote = ""; MissingTests = [];
+        PlaylistNote = "";
+        MissingTests = [];
     }
 
     // ------------------------------------------------------------------ Running them
@@ -345,7 +391,11 @@ public sealed partial class TestsViewModel
     {
         if (entry?.Path is not { } path) return;
         var tests = PlaylistTestsOf(Selected);
-        if (tests.Count == 0) { _host.ReportStatus("Select a test, a class or a project first"); return; }
+        if (tests.Count == 0)
+        {
+            _host.ReportStatus("Select a test, a class or a project first");
+            return;
+        }
         var name = Path.GetFileNameWithoutExtension(path);
         if (await EditPlaylistAsync(path, [.. tests.Select(test => test.Test.FullName).Distinct()], []) is not { } change) return;
         int added = change.After - change.Before;
@@ -360,7 +410,11 @@ public sealed partial class TestsViewModel
     {
         if (_playlist is not { } playlist) return;
         var tests = PlaylistTestsOf(row ?? Selected);
-        if (tests.Count == 0) { _host.ReportStatus("Select a test, a class or a project of the playlist first"); return; }
+        if (tests.Count == 0)
+        {
+            _host.ReportStatus("Select a test, a class or a project of the playlist first");
+            return;
+        }
         if (await EditPlaylistAsync(playlist.Path, [], [.. tests.Select(test => PlaylistKeyOf(test.Test)).Distinct()]) is not { } change) return;
         int removed = change.Before - change.After;
         _host.ReportStatus((removed == 1 ? $"1 test taken out of {playlist.Name}" : $"{removed:N0} tests taken out of {playlist.Name}") + change.Note);
@@ -416,7 +470,11 @@ public sealed partial class TestsViewModel
     [RelayCommand]
     private void NewPlaylist()
     {
-        if (_host.WorkspacePath is not { } workspace || FolderOf(workspace) is not { Length: > 0 } folder) { _host.ReportStatus("Open a solution to keep test playlists for it"); return; }
+        if (_host.WorkspacePath is not { } workspace || FolderOf(workspace) is not { Length: > 0 } folder)
+        {
+            _host.ReportStatus("Open a solution to keep test playlists for it");
+            return;
+        }
         _messenger.Send(new ShowToolMessage(Workbenches.Tests));
         var taken = PlaylistChoices.Where(choice => choice.Path is not null).Select(choice => Path.GetFileNameWithoutExtension(choice.Path!)).ToArray();
         RepeatReport = null;
@@ -438,9 +496,17 @@ public sealed partial class TestsViewModel
                 await AtomicFile.WriteAsync(path, TestPlaylistFile.Encode(text), _host.Lifetime);
                 return true;
             }, _host.Lifetime);
-            if (!created) { form.Fail($"There is a file named {name}{TestPlaylistFile.Extension} there already."); return; }
+            if (!created)
+            {
+                form.Fail($"There is a file named {name}{TestPlaylistFile.Extension} there already.");
+                return;
+            }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { form.Fail($"{name}{TestPlaylistFile.Extension} could not be saved: {exception.Message}"); return; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            form.Fail($"{name}{TestPlaylistFile.Extension} could not be saved: {exception.Message}");
+            return;
+        }
         if (ReferenceEquals(PlaylistForm, form)) PlaylistForm = null;
         ListPlaylists([.. PlaylistChoices.Where(choice => choice.Path is not null).Select(choice => choice.Path!), path]);
         _host.ReportStatus($"{name}{TestPlaylistFile.Extension} saved beside the solution" + (form.Tests.Count switch { 0 => "", 1 => " with 1 test", var count => $" with {count:N0} tests" })

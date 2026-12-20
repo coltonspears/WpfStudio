@@ -147,10 +147,16 @@ public sealed partial class ShellViewModel : ICompareHost
             return;
         }
         FollowDocumentsForComparisons();
-        session.Closed += closed => Comparisons.Remove(closed);
+        session.Closed += OnComparisonClosed;
         Comparisons.Add(session);
         Status = "Comparing " + session.Title;
         (ComparisonPresenter ?? (shown => CompareWindow.Show(shown, Theme)))(session);
+    }
+
+    private void OnComparisonClosed(CompareSessionViewModel closed)
+    {
+        closed.Closed -= OnComparisonClosed;
+        Comparisons.Remove(closed);
     }
 
     /// <summary>A tab that closes leaves its comparisons on the file on disk, which they then follow instead.</summary>

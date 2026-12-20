@@ -1,6 +1,7 @@
 using System.Reflection;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using WpfStudio.Api.Storage;
 using WpfStudio.App.Features.Agents;
@@ -80,6 +81,7 @@ public static class StudioServices
 
     public static IServiceCollection AddApiClient(this IServiceCollection services)
     {
+        services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton(sp => new ApiStore(System.IO.Path.Combine(DataDirectory(sp), "api"), new WindowsSecretProtector("WpfStudio.ApiClient.v1")));
         services.AddSingleton<ApiClientViewModel>();
         return services;
@@ -152,8 +154,19 @@ public static class StudioServices
 
     private const string DevOpsClientName = "devops";
 
-    public static IServiceCollection AddPackages(this IServiceCollection services) =>
-        services.AddSingleton<INuGetPackageService>(sp => new NuGetPackageService(new WpfStudio.Core.Packages.PackageSettingsStore(DataDirectory(sp))));
+    private const string NuGetClientName = "nuget";
+
+    public static IServiceCollection AddPackages(this IServiceCollection services)
+    {
+        services.AddHttpClient(NuGetClientName, client => client.Timeout = TimeSpan.FromSeconds(30))
+            .ConfigurePrimaryHttpMessageHandler(ProxiedHandler);
+        services.AddSingleton<INuGetPackageService>(sp => new NuGetPackageService(
+            sp.GetRequiredService<System.Net.Http.IHttpClientFactory>().CreateClient(NuGetClientName),
+            new PackageProcessRunner(),
+            new WpfStudio.Core.Packages.PackageSettingsStore(DataDirectory(sp)),
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<NuGetPackageService>>()));
+        return services;
+    }
 
     /// <summary>
     /// Help > Check for updates: GitHub's release feed through the proxy in Settings › Network, and the downloads staged

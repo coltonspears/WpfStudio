@@ -19,7 +19,9 @@ public sealed partial class LiveDataRow : ObservableObject, Behaviors.ITreeRow
     public LiveDataRow(string name, string path, LiveDataValue value, bool redacted, Action changed)
     {
         _changed = changed;
-        Name = name; Path = path; Redacted = redacted;
+        Name = name;
+        Path = path;
+        Redacted = redacted;
         CanInclude = value.Kind != LiveDataKinds.Omitted;
         Value = value.Kind switch
         {
@@ -40,8 +42,12 @@ public sealed partial class LiveDataRow : ObservableObject, Behaviors.ITreeRow
     public bool CanInclude { get; }
     public ObservableCollection<LiveDataRow> Children { get; } = [];
     System.Collections.IEnumerable Behaviors.ITreeRow.ChildRows => Children;
-    [ObservableProperty] public partial bool IsIncluded { get; set; } = true;
-    [ObservableProperty] public partial bool IsExpanded { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsIncluded { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
 
     partial void OnIsIncludedChanged(bool value) => _changed();
 
@@ -68,15 +74,39 @@ public sealed partial class LiveDataCaptureViewModel : ObservableObject
     public ObservableCollection<string> RedactedNames { get; } = [];
     public ObservableCollection<string> Notes { get; } = [];
     public ObservableCollection<LiveDataCaptureTarget> Views { get; } = [];
-    [ObservableProperty] public partial bool IsOpen { get; set; }
-    [ObservableProperty] public partial string Title { get; set; } = "";
-    [ObservableProperty] public partial string Summary { get; set; } = "";
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SaveCommand))] public partial LiveDataCaptureTarget? SelectedView { get; set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SaveCommand))] public partial string DataPath { get; set; } = "";
-    [ObservableProperty] public partial string FileDescription { get; set; } = "";
-    [ObservableProperty] public partial string Status { get; set; } = "";
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(OpenInDesignerCommand))] public partial bool IsSaving { get; set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(OpenInDesignerCommand))] public partial bool CanOpenInDesigner { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
+    [ObservableProperty]
+    public partial string Title { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Summary { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    public partial LiveDataCaptureTarget? SelectedView { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    public partial string DataPath { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string FileDescription { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenInDesignerCommand))]
+    public partial bool IsSaving { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OpenInDesignerCommand))]
+    public partial bool CanOpenInDesigner { get; set; }
+
     public bool HasRedactedNames => RedactedNames.Count > 0;
     public bool HasViews => Views.Count > 0;
 
@@ -84,7 +114,9 @@ public sealed partial class LiveDataCaptureViewModel : ObservableObject
     public void Open(LiveDataCaptureResult capture, IReadOnlyList<LiveDataCaptureTarget> targets, string? problem, ILiveDataCaptureHost host)
     {
         _saving?.Cancel();
-        _host = host; _capture = capture; _savedView = null;
+        _host = host;
+        _capture = capture;
+        _savedView = null;
         CanOpenInDesigner = false;
         var root = capture.Root ?? LiveDataValue.NullValue;
         var redacted = (capture.Redacted ?? []).ToHashSet(StringComparer.Ordinal);
@@ -95,7 +127,8 @@ public sealed partial class LiveDataCaptureViewModel : ObservableObject
         foreach (string name in redacted.Order(StringComparer.Ordinal)) RedactedNames.Add(name);
         Views.Clear();
         foreach (var target in targets) Views.Add(target);
-        OnPropertyChanged(nameof(HasRedactedNames)); OnPropertyChanged(nameof(HasViews));
+        OnPropertyChanged(nameof(HasRedactedNames));
+        OnPropertyChanged(nameof(HasViews));
         Title = "Capture as preview data · " + (root.Type is { } type ? type[(type.LastIndexOf('.') + 1)..] : "no data");
         Summary = (root.Kind == LiveDataKinds.Object ? $"{root.Type} with {root.Members?.Count ?? 0} properties, read from the running application." : "")
             + (capture.Truncated ? " Some values were not read because a depth, item, size or time limit was reached; they are marked below." : "")
@@ -117,13 +150,22 @@ public sealed partial class LiveDataCaptureViewModel : ObservableObject
     /// <summary>Writes the file again from the ticked rows, so the description and the notes match what Save would write.</summary>
     private void Recompose()
     {
-        if (_capture?.Root is not { } root) { _file = null; DescribeFile(); return; }
+        if (_capture?.Root is not { } root)
+        {
+            _file = null;
+            DescribeFile();
+            return;
+        }
         var excluded = new HashSet<string>(StringComparer.Ordinal);
         void Collect(IEnumerable<LiveDataRow> rows)
         {
             foreach (var row in rows)
             {
-                if (!row.IsIncluded && row.CanInclude) { excluded.Add(row.Path); continue; }
+                if (!row.IsIncluded && row.CanInclude)
+                {
+                    excluded.Add(row.Path);
+                    continue;
+                }
                 Collect(row.Children);
             }
         }
@@ -137,7 +179,11 @@ public sealed partial class LiveDataCaptureViewModel : ObservableObject
 
     private void DescribeFile()
     {
-        if (_file is null || !_file.Success) { FileDescription = _file?.Error ?? ""; return; }
+        if (_file is null || !_file.Success)
+        {
+            FileDescription = _file?.Error ?? "";
+            return;
+        }
         string kind = _file.Creatable
             ? "Plain design data: the designer builds each object with its constructor and sets its properties."
             : "Read without constructors (d:IsDesignTimeCreatable=\"False\"): the designer puts each value in the field behind its property. The notes say why.";
@@ -162,7 +208,11 @@ public sealed partial class LiveDataCaptureViewModel : ObservableObject
         if (!CanSave()) return;
         var view = SelectedView!;
         var (path, error) = LiveDataFileLocation.FromProjectRelative(view.ProjectDirectory, view.ViewPath, DataPath);
-        if (path is null) { Status = error!; return; }
+        if (path is null)
+        {
+            Status = error!;
+            return;
+        }
         var file = _file!;
         var capture = _capture;
         var saving = _saving = new CancellationTokenSource();
@@ -173,14 +223,26 @@ public sealed partial class LiveDataCaptureViewModel : ObservableObject
             var outcome = await _host!.SaveLiveDataAsync(view, path, file, saving.Token);
             if (!ReferenceEquals(capture, _capture) || saving.IsCancellationRequested) return;
             Status = outcome.Status;
-            if (outcome.Applied) { _savedView = view.ViewPath; CanOpenInDesigner = true; }
+            if (outcome.Applied)
+            {
+                _savedView = view.ViewPath;
+                CanOpenInDesigner = true;
+            }
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException)
+        {
+        }
         catch (Exception exception) when (exception is not OutOfMemoryException)
-        { if (ReferenceEquals(capture, _capture)) Status = "The data was not saved: " + exception.Message; }
+        {
+            if (ReferenceEquals(capture, _capture)) Status = "The data was not saved: " + exception.Message;
+        }
         finally
         {
-            if (ReferenceEquals(saving, _saving)) { IsSaving = false; _saving = null; }
+            if (ReferenceEquals(saving, _saving))
+            {
+                IsSaving = false;
+                _saving = null;
+            }
             saving.Dispose();
         }
     }

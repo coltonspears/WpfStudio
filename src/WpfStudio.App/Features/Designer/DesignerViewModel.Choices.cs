@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.Core.Inputs;
 using WpfStudio.Core.Wpf;
@@ -16,14 +17,21 @@ public sealed partial class DesignerViewModel
     /// both over <see cref="EditedValue"/>; how a value is validated and applied is the same for either.
     /// </summary>
     public EditableChoices ValueChoices => field ??= new(() => EditedValue, value => EditedValue = value);
+
     /// <summary>The project's views by class name, for <see cref="ViewTypeName"/>.</summary>
     public EditableChoices ViewTypes => field ??= new(() => ViewTypeName, value => ViewTypeName = value);
+
     /// <summary>The project's application XAML by project-relative path, for <see cref="ApplicationResourcePath"/>.</summary>
     public EditableChoices ApplicationResources => field ??= new(() => ApplicationResourcePath, value => ApplicationResourcePath = value);
-    /// <summary>The selected property's values are colours, so the dropdown shows each beside its name.</summary>
-    public bool ValueChoicesAreColors { get; private set; }
 
-    partial void OnEditedValueChanged(string value) => ValueChoices.NotifyTextChanged();
+    /// <summary>The selected property's values are colours, so the dropdown shows each beside its name.</summary>
+    [ObservableProperty]
+    public partial bool ValueChoicesAreColors { get; private set; }
+
+    partial void OnEditedValueChanged(string value)
+    {
+        ValueChoices.NotifyTextChanged();
+    }
 
     /// <summary>
     /// Offers the selected property's values. Not while an inspection replaces the property list: that clears the selection
@@ -34,15 +42,16 @@ public sealed partial class DesignerViewModel
         var property = SelectedProperty is { CanEdit: true } or { CanWriteSource: true } ? SelectedProperty : null;
         bool colors = property is not null && PropertyValueChoices.IsColor(property.Type);
         // The swatches are drawn from the items' own text, so they are never on while the list holds anything but colours.
-        if (!colors) ShowColorSwatches(false);
+        if (!colors)
+        {
+            ValueChoicesAreColors = false;
+        }
+
         ValueChoices.Replace(property is null ? [] : PropertyValueChoices.For(property.Type, property.StandardValues));
-        if (colors) ShowColorSwatches(true);
-    }
-    private void ShowColorSwatches(bool show)
-    {
-        if (show == ValueChoicesAreColors) return;
-        ValueChoicesAreColors = show;
-        OnPropertyChanged(nameof(ValueChoicesAreColors));
+        if (colors)
+        {
+            ValueChoicesAreColors = true;
+        }
     }
 
     /// <summary>
@@ -53,7 +62,8 @@ public sealed partial class DesignerViewModel
     private void RefreshCompiledChoices()
     {
         var choices = _document is not null && ProjectDirectory is { Length: > 0 } directory && _sourceHost is { } host
-            ? host.CompiledChoices(directory) : DesignerCompiledChoices.None;
+            ? host.CompiledChoices(directory)
+            : DesignerCompiledChoices.None;
         ViewTypes.Replace(choices.ViewTypes);
         ApplicationResources.Replace(choices.ApplicationResources);
     }

@@ -9,11 +9,23 @@ namespace WpfStudio.App.Features.Git;
 public sealed partial class GitViewModel
 {
     public ObservableCollection<GitStash> Stashes { get; } = [];
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ApplyStashCommand), nameof(PopStashCommand), nameof(DropStashCommand), nameof(ShowStashCommand))]
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyStashCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PopStashCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DropStashCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ShowStashCommand))]
     public partial GitStash? SelectedStash { get; set; }
-    [ObservableProperty] public partial string StashMessage { get; set; } = "";
-    [ObservableProperty] public partial bool StashIncludeUntracked { get; set; }
-    [ObservableProperty] public partial bool StashKeepStaged { get; set; }
+
+    [ObservableProperty]
+    public partial string StashMessage { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool StashIncludeUntracked { get; set; }
+
+    [ObservableProperty]
+    public partial bool StashKeepStaged { get; set; }
+
     public string StashesHeading => Stashes.Count == 0 ? "No stashes" : $"{Stashes.Count} stash{(Stashes.Count == 1 ? "" : "es")}";
 
     private void ApplyStashes(IReadOnlyList<GitStash> stashes)

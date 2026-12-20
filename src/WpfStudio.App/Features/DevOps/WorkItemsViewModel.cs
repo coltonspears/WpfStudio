@@ -23,20 +23,56 @@ public sealed partial class WorkItemsViewModel(IDevOpsHost host) : ObservableObj
     public ObservableCollection<DevOpsWorkItem> Items { get; } = [];
     public ObservableCollection<string> Types { get; } = [];
 
-    [ObservableProperty] public partial DevOpsWorkItemQuery? SelectedQuery { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSelection))] public partial DevOpsWorkItem? Selected { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(BranchPreview), nameof(HasDetails))] public partial DevOpsWorkItemDetails? Details { get; private set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SearchCommand))] public partial string SearchText { get; set; } = "";
-    [ObservableProperty] public partial string ListHeading { get; private set; } = "";
-    [ObservableProperty] public partial bool IsLoading { get; private set; }
-    [ObservableProperty] public partial bool IsDetailLoading { get; private set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ApplyStateCommand))] public partial string? NewState { get; set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(AddCommentCommand))] public partial string NewComment { get; set; } = "";
-    [ObservableProperty] public partial bool IsCreating { get; private set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CreateCommand))] public partial string? NewType { get; set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CreateCommand))] public partial string NewTitle { get; set; } = "";
-    [ObservableProperty] public partial string NewDescription { get; set; } = "";
-    [ObservableProperty] public partial bool AssignNewToMe { get; set; } = true;
+    [ObservableProperty]
+    public partial DevOpsWorkItemQuery? SelectedQuery { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    public partial DevOpsWorkItem? Selected { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BranchPreview))]
+    [NotifyPropertyChangedFor(nameof(HasDetails))]
+    public partial DevOpsWorkItemDetails? Details { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SearchCommand))]
+    public partial string SearchText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string ListHeading { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EmptyText))]
+    public partial bool IsLoading { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsDetailLoading { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyStateCommand))]
+    public partial string? NewState { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddCommentCommand))]
+    public partial string NewComment { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsCreating { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    public partial string? NewType { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    public partial string NewTitle { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string NewDescription { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool AssignNewToMe { get; set; } = true;
 
     public bool HasSelection => Selected is not null;
     public bool HasDetails => Details is not null;
@@ -53,7 +89,6 @@ public sealed partial class WorkItemsViewModel(IDevOpsHost host) : ObservableObj
     }
 
     partial void OnSelectedChanged(DevOpsWorkItem? value) { if (!_quiet) LoadDetails(); }
-    partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(EmptyText));
     partial void OnDetailsChanged(DevOpsWorkItemDetails? value)
     {
         NewState = value?.Item.State;

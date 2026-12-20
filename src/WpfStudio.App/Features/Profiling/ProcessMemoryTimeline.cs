@@ -12,13 +12,29 @@ public sealed partial class ProcessMemoryTimeline(IProcessMemorySampler sampler,
     private readonly List<ProcessMemorySample> _samples = [];
     private CancellationTokenSource? _monitor;
     public IReadOnlyList<string> Windows { get; } = ["1 min", "5 min", "15 min", "1 hour"];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Title))] public partial ProfileProcess? Process { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasLiveSamples), nameof(Title))] public partial IReadOnlyList<ProcessMemorySample> LiveSamples { get; private set; } = [];
-    [ObservableProperty] public partial string LiveMemoryText { get; private set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(WindowSeconds))] public partial string Window { get; set; } = "5 min";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Title))]
+    public partial ProfileProcess? Process { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLiveSamples))]
+    [NotifyPropertyChangedFor(nameof(Title))]
+    public partial IReadOnlyList<ProcessMemorySample> LiveSamples { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial string LiveMemoryText { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WindowSeconds))]
+    public partial string Window { get; set; } = "5 min";
+
     /// <summary>Set by the pane while it is visible; sampling stops when nobody is looking.</summary>
-    [ObservableProperty] public partial bool IsMonitorActive { get; set; }
-    [ObservableProperty] public partial bool MonitorMemory { get; set; } = true;
+    [ObservableProperty]
+    public partial bool IsMonitorActive { get; set; }
+
+    [ObservableProperty]
+    public partial bool MonitorMemory { get; set; } = true;
     /// <summary>Time between samples after the first. Tests that count the samples each start takes set it long.</summary>
     internal TimeSpan SampleInterval { get; set; } = TimeSpan.FromSeconds(1);
     public double WindowSeconds => Window switch { "1 min" => 60, "15 min" => 900, "1 hour" => 3600, _ => 300 };
@@ -36,14 +52,21 @@ public sealed partial class ProcessMemoryTimeline(IProcessMemorySampler sampler,
     {
         Stop();
         Process = process;
-        _samples.Clear(); LiveSamples = []; LiveMemoryText = "";
-        samplesChanged(); UpdateMonitor();
+        _samples.Clear();
+        LiveSamples = [];
+        LiveMemoryText = "";
+        samplesChanged();
+        UpdateMonitor();
     }
 
     private void UpdateMonitor()
     {
         var run = IsMonitorActive && MonitorMemory && Process is not null && !host.IsDisposed;
-        if (!run) { Stop(); return; }
+        if (!run)
+        {
+            Stop();
+            return;
+        }
         if (_monitor is not null) return;
         var monitor = CancellationTokenSource.CreateLinkedTokenSource(host.Lifetime);
         _monitor = monitor;
@@ -80,7 +103,11 @@ public sealed partial class ProcessMemoryTimeline(IProcessMemorySampler sampler,
         finally
         {
             // A loop that ended for any reason must not leave its source registered, or monitoring could never restart.
-            if (ReferenceEquals(_monitor, monitor)) { monitor.Dispose(); _monitor = null; }
+            if (ReferenceEquals(_monitor, monitor))
+            {
+                monitor.Dispose();
+                _monitor = null;
+            }
         }
     }
 
@@ -92,7 +119,11 @@ public sealed partial class ProcessMemoryTimeline(IProcessMemorySampler sampler,
     /// <summary>Adds a sample to the timeline. False when there is none, which means the process is gone for good.</summary>
     private bool Apply(ProcessMemorySample? sample)
     {
-        if (sample is null) { LiveMemoryText = "Process has exited"; return false; }
+        if (sample is null)
+        {
+            LiveMemoryText = "Process has exited";
+            return false;
+        }
         var first = _samples.Count == 0;
         _samples.Add(sample);
         if (_samples.Count > MaxSamples) _samples.RemoveRange(0, _samples.Count - MaxSamples);
@@ -102,5 +133,10 @@ public sealed partial class ProcessMemoryTimeline(IProcessMemorySampler sampler,
         return true;
     }
 
-    internal void Stop() { _monitor?.Cancel(); _monitor?.Dispose(); _monitor = null; }
+    internal void Stop()
+    {
+        _monitor?.Cancel();
+        _monitor?.Dispose();
+        _monitor = null;
+    }
 }

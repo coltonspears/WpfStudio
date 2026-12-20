@@ -19,12 +19,26 @@ public sealed partial class InspectionViewModel
     private bool _supportsPick, _supportsHighlight, _hasConnected;
     private bool _scanIncomplete;
     public ObservableCollection<RuntimeBindingIssueGroup> IssueGroups { get; } = [];
-    [ObservableProperty] public partial bool ShowIssueHistory { get; set; } = true;
-    [ObservableProperty] public partial string IssueSummary { get; set; } = "No binding observations yet.";
-    [ObservableProperty] public partial string PickStatus { get; set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(PickButtonLabel))] public partial bool IsPicking { get; set; }
-    [ObservableProperty] public partial bool HighlightSelection { get; set; } = true;
-    [ObservableProperty] public partial int SelectedTabIndex { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowIssueHistory { get; set; } = true;
+
+    [ObservableProperty]
+    public partial string IssueSummary { get; set; } = "No binding observations yet.";
+
+    [ObservableProperty]
+    public partial string PickStatus { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PickButtonLabel))]
+    public partial bool IsPicking { get; set; }
+
+    [ObservableProperty]
+    public partial bool HighlightSelection { get; set; } = true;
+
+    [ObservableProperty]
+    public partial int SelectedTabIndex { get; set; }
+
     public string PickButtonLabel => IsPicking ? "Cancel picking" : "Pick from app";
     public bool CanHighlight => IsConnected && !IsPaused && _supportsHighlight;
     private bool CanPick() => IsConnected && !IsPaused && _supportsPick;
@@ -34,11 +48,17 @@ public sealed partial class InspectionViewModel
     private void ResetDevTools()
     {
         LayoutDetails.Clear("Select an element to inspect its layout.");
-        _issues.Clear(); IssueGroups.Clear(); _pickSequence = 0; _selectedPickSequence = 0; _scanIncomplete = false;
+        _issues.Clear();
+        IssueGroups.Clear();
+        _pickSequence = 0;
+        _selectedPickSequence = 0;
+        _scanIncomplete = false;
         _pickAwaitingSelection = false;
         _hasConnected = false;
         ResetPropertyEditing();
-        IsPicking = false; PickStatus = ""; IssueSummary = "No binding observations yet.";
+        IsPicking = false;
+        PickStatus = "";
+        IssueSummary = "No binding observations yet.";
     }
 
     private void UpdateDevToolsState()
@@ -56,8 +76,12 @@ public sealed partial class InspectionViewModel
     private void EndDevToolsSession()
     {
         LayoutDetails.Clear("Inspector disconnected. Connect and refresh to observe current layout.");
-        _highlight?.Cancel(); _highlight?.Dispose(); _highlight = null;
-        IsPicking = false; _pickAwaitingSelection = false; PickStatus = "";
+        _highlight?.Cancel();
+        _highlight?.Dispose();
+        _highlight = null;
+        IsPicking = false;
+        _pickAwaitingSelection = false;
+        PickStatus = "";
         UpdatePropertyEditingState();
         _issues.EndSession();
         RefreshIssueGroups();
@@ -84,8 +108,15 @@ public sealed partial class InspectionViewModel
         if (!node.Node.IsVisual) ShowLogicalTree = true;
         _selectedPickSequence = pick.Sequence;
         _rebuilding = true;
-        try { SelectedNode = node; SelectedTabIndex = 1; }
-        finally { _rebuilding = false; }
+        try
+        {
+            SelectedNode = node;
+            SelectedTabIndex = 1;
+        }
+        finally
+        {
+            _rebuilding = false;
+        }
     }
 
     private void RefreshIssueGroups()
@@ -137,8 +168,15 @@ public sealed partial class InspectionViewModel
         var generation = _generation;
         if (!node.Node.IsVisual) ShowLogicalTree = true;
         _rebuilding = true;
-        try { SelectedNode = node; SelectedTabIndex = 1; }
-        finally { _rebuilding = false; }
+        try
+        {
+            SelectedNode = node;
+            SelectedTabIndex = 1;
+        }
+        finally
+        {
+            _rebuilding = false;
+        }
         var sourceEpoch = _sourceEpoch;
         var userSelection = BindingDeclarations.UserSelection;
         await InspectAndHighlightSelectedAsync();
@@ -163,9 +201,12 @@ public sealed partial class InspectionViewModel
 
     private async Task HighlightSelectedAsync(bool clear = false)
     {
-        _highlight?.Cancel(); _highlight?.Dispose(); _highlight = null;
+        _highlight?.Cancel();
+        _highlight?.Dispose();
+        _highlight = null;
         if (_session is not { IsConnected: true, IsDebuggerPaused: false } session || (!_supportsHighlight && !_supportsLayoutOverlay) || IsPicking) return;
-        var generation = _generation; var selection = _selection;
+        var generation = _generation;
+        var selection = _selection;
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_poll?.Token ?? default);
         _highlight = cancellation;
         try

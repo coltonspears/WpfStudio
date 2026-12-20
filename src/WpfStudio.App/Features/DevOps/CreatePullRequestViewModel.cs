@@ -28,17 +28,47 @@ public sealed partial class CreatePullRequestViewModel(IDevOpsHost host) : Obser
     /// <summary>The part of the work item list that is not a number, said while it is typed; null when every part is one.</summary>
     public string? WorkItemsProblem => ChoiceInputDevOps.WorkItems(WorkItems).Problem;
 
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CreateCommand))] public partial bool IsOpen { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(TargetBranchProblem)), NotifyCanExecuteChangedFor(nameof(CreateCommand))] public partial string SourceBranch { get; private set; } = "";
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CreateCommand)), NotifyPropertyChangedFor(nameof(TargetBranchProblem))] public partial string? TargetBranch { get; set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CreateCommand))] public partial string Title { get; set; } = "";
-    [ObservableProperty] public partial string Description { get; set; } = "";
-    [ObservableProperty] public partial bool IsDraft { get; set; }
-    [ObservableProperty] public partial bool AutoComplete { get; set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CreateCommand)), NotifyPropertyChangedFor(nameof(WorkItemsProblem))] public partial string WorkItems { get; set; } = "";
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CreateCommand))] public partial bool IsLoading { get; private set; }
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    public partial bool IsOpen { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TargetBranchProblem))]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    public partial string SourceBranch { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    [NotifyPropertyChangedFor(nameof(TargetBranchProblem))]
+    public partial string? TargetBranch { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    public partial string Title { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Description { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsDraft { get; set; }
+
+    [ObservableProperty]
+    public partial bool AutoComplete { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    [NotifyPropertyChangedFor(nameof(WorkItemsProblem))]
+    public partial string WorkItems { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    public partial bool IsLoading { get; private set; }
+
     /// <summary>An active request from this branch already exists; creating another would fail.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasExisting)), NotifyCanExecuteChangedFor(nameof(CreateCommand))] public partial DevOpsPullRequest? Existing { get; private set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasExisting))]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    public partial DevOpsPullRequest? Existing { get; private set; }
 
     public bool HasExisting => Existing is not null;
     public bool HasAutoComplete => host.Provider?.Capabilities.AutoComplete == true;
@@ -95,8 +125,16 @@ public sealed partial class CreatePullRequestViewModel(IDevOpsHost host) : Obser
         TargetChoices.NotifyTextChanged();
         // The commits a request carries depend on its target: read them for a branch the remote has, not for each letter typed.
         // When the remote's branches are not known, a typed name is read once typing pauses.
-        if (!IsOpen || IsLoading || string.IsNullOrWhiteSpace(value) || TargetBranchProblem is not null) { _typedTarget.Cancel(); return; }
-        if (TargetBranches.Contains(value, StringComparer.Ordinal)) { _typedTarget.Cancel(); StartPrefill(); }
+        if (!IsOpen || IsLoading || string.IsNullOrWhiteSpace(value) || TargetBranchProblem is not null)
+        {
+            _typedTarget.Cancel();
+            return;
+        }
+        if (TargetBranches.Contains(value, StringComparer.Ordinal))
+        {
+            _typedTarget.Cancel();
+            StartPrefill();
+        }
         else _typedTarget.RunAsync(_ => Task.FromResult(value), typed => { if (IsOpen && !IsLoading && TargetBranch == typed) StartPrefill(); }).Forget(host.ReportError);
     }
 
@@ -159,7 +197,11 @@ public sealed partial class CreatePullRequestViewModel(IDevOpsHost host) : Obser
     {
         IReadOnlyList<int> workItems;
         try { workItems = ParseWorkItems(); }
-        catch (InvalidOperationException ex) { host.ReportError(ex); return; }
+        catch (InvalidOperationException ex)
+        {
+            host.ReportError(ex);
+            return;
+        }
         if (NeedsPublish && !await host.ConfirmAsync("Branch not published",
                 $"{PublishText}\n\nCreate the pull request anyway? It will show only what the remote has.")) return;
         var request = new NewPullRequest(SourceBranch, TargetBranch!, Title.Trim(), Description.Trim(), IsDraft, workItems, HasAutoComplete && AutoComplete);
@@ -204,5 +246,9 @@ public sealed partial class CreatePullRequestViewModel(IDevOpsHost host) : Obser
         PublishCommand.NotifyCanExecuteChanged();
     }
 
-    public void Dispose() { _prefill.Cancel(); _typedTarget.Cancel(); }
+    public void Dispose()
+    {
+        _prefill.Cancel();
+        _typedTarget.Cancel();
+    }
 }

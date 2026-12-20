@@ -14,7 +14,13 @@ public sealed class TestPlaylistChoice
     public static TestPlaylistChoice All { get; } = new(TestPlaylistChoiceKind.All, null, "All tests", "Every test of the solution");
     public static TestPlaylistChoice Open { get; } = new(TestPlaylistChoiceKind.Open, null, "Open a playlist file…", "A .playlist file from anywhere, such as one Visual Studio's Test Explorer saved");
 
-    internal TestPlaylistChoice(TestPlaylistChoiceKind kind, string? path, string label, string detail) { Kind = kind; Path = path; Label = label; Detail = detail; }
+    internal TestPlaylistChoice(TestPlaylistChoiceKind kind, string? path, string label, string detail)
+    {
+        Kind = kind;
+        Path = path;
+        Label = label;
+        Detail = detail;
+    }
 
     public TestPlaylistChoiceKind Kind { get; }
     /// <summary>The playlist file; null for every test and for opening one.</summary>
@@ -41,7 +47,11 @@ public sealed partial class TestPlaylistFormViewModel : ObservableObject
 
     internal TestPlaylistFormViewModel(IReadOnlyList<string> tests, string folder, IReadOnlyList<string> taken, Func<TestPlaylistFormViewModel, Task> create, Action close)
     {
-        Tests = tests; Folder = folder; _taken = taken; _create = create; _close = close;
+        Tests = tests;
+        Folder = folder;
+        _taken = taken;
+        _create = create;
+        _close = close;
         Problem = TestPlaylistFile.NameProblem("", taken);
     }
 
@@ -57,11 +67,19 @@ public sealed partial class TestPlaylistFormViewModel : ObservableObject
     };
     public string Where => $"Saved as <name>.playlist in {Folder}, beside the solution, where Visual Studio's Test Explorer can open it too.";
 
-    [ObservableProperty] public partial string Name { get; set; } = "";
+    [ObservableProperty]
+    public partial string Name { get; set; } = "";
+
     partial void OnNameChanged(string value) => Problem = TestPlaylistFile.NameProblem(value, _taken);
+
     /// <summary>Why the name cannot be used; null when it can.</summary>
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CreateCommand))] public partial string? Problem { get; private set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CreateCommand))] public partial bool IsSaving { get; private set; }
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    public partial string? Problem { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    public partial bool IsSaving { get; private set; }
 
     /// <summary>Saving failed, as when a file of that name appeared meanwhile.</summary>
     internal void Fail(string problem) => Problem = problem;
@@ -76,5 +94,6 @@ public sealed partial class TestPlaylistFormViewModel : ObservableObject
         finally { IsSaving = false; }
     }
 
-    [RelayCommand] private void Cancel() => _close();
+    [RelayCommand]
+    private void Cancel() => _close();
 }

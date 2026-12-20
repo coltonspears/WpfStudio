@@ -17,6 +17,9 @@ public partial class GrpcRequestView : UserControl
 
     private void Shown()
     {
-        if (IsVisible && DataContext is ApiRequestTabViewModel { HasGrpcBody: true } tab) tab.Grpc.EnsureLoaded();
+        if (IsVisible && DataContext is ApiRequestTabViewModel { BodyEditor.HasGrpcBody: true } tab)
+        {
+            tab.BodyEditor.Grpc.EnsureLoaded();
+        }
     }
 }

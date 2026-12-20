@@ -13,18 +13,21 @@ public sealed partial class AzureDevOpsProvider : IDevOpsProvider
     private readonly DevOpsRestClient _rest;
     private readonly AzureDevOpsOrganization _organization;
     private readonly string _apiVersion;
+    private readonly TimeProvider _time;
     private readonly Lock _cacheGate = new();
     private (DateTimeOffset At, Task<bool> Valid)? _tokenCheck;
     private Task<DevOpsIdentity>? _me;
     private Task<JsonElement>? _repository;
 
     /// <param name="apiVersion">REST version; null picks 7.1 for Azure DevOps Services and 7.0 (Server 2022) for Azure DevOps Server.</param>
-    public AzureDevOpsProvider(HttpClient http, DevOpsTarget target, string token, string? apiVersion = null)
+    /// <param name="time">Optional clock used for the token-validity cache window.</param>
+    public AzureDevOpsProvider(HttpClient http, DevOpsTarget target, string token, string? apiVersion = null, TimeProvider? time = null)
     {
         if (target.Kind != DevOpsProviderKind.AzureDevOps || target.Organization is null) throw new ArgumentException("The target is not an Azure DevOps repository.", nameof(target));
         Target = target;
         _organization = target.Organization;
         _apiVersion = apiVersion ?? (_organization.Kind == OrganizationKind.Server ? "7.0" : "7.1");
+        _time = time ?? TimeProvider.System;
         var authorization = DevOpsRestClient.IsJwt(token) ? DevOpsRestClient.Bearer(token) : DevOpsRestClient.Basic(token);
         // X-TFS-FedAuthRedirect stops a refused request from being redirected to an interactive sign-in page.
         _rest = new(http, authorization, uri => AzureDevOpsUrls.IsOrganizationUrl(_organization, uri),
@@ -140,17 +143,18 @@ public sealed partial class AzureDevOpsProvider : IDevOpsProvider
         Task<bool> valid;
         lock (_cacheGate)
         {
+            var now = _time.GetUtcNow();
             if (_tokenCheck is { } check
                 && !check.Valid.IsFaulted
                 && !check.Valid.IsCanceled
-                && DateTimeOffset.UtcNow - check.At < TimeSpan.FromMinutes(1))
+                && now - check.At < TimeSpan.FromMinutes(1))
             {
                 valid = check.Valid;
             }
             else
             {
                 valid = CheckTokenAsync(CancellationToken.None);
-                _tokenCheck = (DateTimeOffset.UtcNow, valid);
+                _tokenCheck = (now, valid);
             }
         }
         return valid.WaitAsync(cancellationToken);

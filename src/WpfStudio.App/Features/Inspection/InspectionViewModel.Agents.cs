@@ -57,8 +57,8 @@ public sealed partial class InspectionViewModel
     private async Task RefreshForAgentAsync(CancellationToken token)
     {
         if (IsPaused) return;
-        var waited = System.Diagnostics.Stopwatch.StartNew();
-        while (_refreshing && waited.Elapsed < AgentRefreshWait) await Task.Delay(50, token);
+        var startedAt = _time.GetTimestamp();
+        while (_refreshing && _time.GetElapsedTime(startedAt) < AgentRefreshWait) await Task.Delay(TimeSpan.FromMilliseconds(50), _time, token);
         await RefreshAsync();
     }
 }

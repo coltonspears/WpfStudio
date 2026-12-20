@@ -17,10 +17,15 @@ public sealed record DebugVisualiserMessage(DebugVisualiserValue Value, DebugVis
 public sealed partial class DebuggerViewModel
 {
     /// <summary>Asks the shell to show the row in the visualiser that fits it. A row from an earlier stop is not opened: its members are gone.</summary>
-    [RelayCommand] private void Visualise(DebugVariableViewModel? row)
+    [RelayCommand]
+    private void Visualise(DebugVariableViewModel? row)
     {
         if (row is not { CanVisualise: true }) return;
-        if (row.ReadAt != stopVersion || !IsStopped) { Error = "The program has moved on since this value was read. Evaluate it again to view it."; return; }
+        if (row.ReadAt != stopVersion || !IsStopped)
+        {
+            Error = "The program has moved on since this value was read. Evaluate it again to view it.";
+            return;
+        }
         var value = new DebugVisualiserValue(row.Name, row.Value, row.Type ?? "", row.Reference, row.EvaluateName);
         messenger.Send(new DebugVisualiserMessage(value, row.VisualiserKind, new VisualiserSource(this, row.ReadAt, row.FrameId ?? SelectedFrame?.Id)));
     }
@@ -39,7 +44,9 @@ public sealed partial class DebuggerViewModel
 
         public VisualiserSource(DebuggerViewModel debugger, int version, int? frameId)
         {
-            this.debugger = debugger; this.version = version; this.frameId = frameId;
+            this.debugger = debugger;
+            this.version = version;
+            this.frameId = frameId;
             debugger.session.EventReceived += OnEvent;
             debugger.PropertyChanged += OnDebuggerChanged;
         }

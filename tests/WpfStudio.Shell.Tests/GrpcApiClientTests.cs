@@ -46,10 +46,10 @@ public sealed class GrpcApiClientTests : IAsyncLifetime
         client.NewRequestCommand.Execute(null);
         var tab = client.SelectedTab!;
         tab.UrlText = "http://localhost:5000";
-        tab.BodyMode = BodyMode.Grpc;
-        tab.Grpc.ProtoFiles.Add(protoPath);
-        await tab.Grpc.LoadCommand.ExecuteAsync(null);
-        Assert.False(tab.Grpc.DescriptorFailed, tab.Grpc.DescriptorStatus);
+        tab.BodyEditor.BodyMode = BodyMode.Grpc;
+        tab.BodyEditor.Grpc.ProtoFiles.Add(protoPath);
+        await tab.BodyEditor.Grpc.LoadCommand.ExecuteAsync(null);
+        Assert.False(tab.BodyEditor.Grpc.DescriptorFailed, tab.BodyEditor.Grpc.DescriptorStatus);
         return tab;
     }
 
@@ -59,9 +59,9 @@ public sealed class GrpcApiClientTests : IAsyncLifetime
         var client = await ClientAsync();
         var tab = await GrpcTabAsync(client, ProtoPath);
         Assert.Equal(ApiRequestTabViewModel.GrpcMethodLabel, tab.Method);
-        Assert.Contains("2 services and 3 methods", tab.Grpc.DescriptorStatus, StringComparison.Ordinal);
+        Assert.Contains("2 services and 3 methods", tab.BodyEditor.Grpc.DescriptorStatus, StringComparison.Ordinal);
 
-        tab.BodyMode = BodyMode.Json;
+        tab.BodyEditor.BodyMode = BodyMode.Json;
         Assert.Equal("POST", tab.Method);
     }
 
@@ -70,15 +70,15 @@ public sealed class GrpcApiClientTests : IAsyncLifetime
     {
         var client = await ClientAsync();
         var tab = await GrpcTabAsync(client, ProtoPath);
-        Assert.Equal(["demo.Greeter", "demo.Admin"], tab.Grpc.Services);
-        Assert.Equal("demo.Greeter", tab.Grpc.SelectedService);
-        Assert.Equal(["SayHello (unary)", "Upload (client stream)"], tab.Grpc.Methods.Select(method => method.Label));
+        Assert.Equal(["demo.Greeter", "demo.Admin"], tab.BodyEditor.Grpc.Services);
+        Assert.Equal("demo.Greeter", tab.BodyEditor.Grpc.SelectedService);
+        Assert.Equal(["SayHello (unary)", "Upload (client stream)"], tab.BodyEditor.Grpc.Methods.Select(method => method.Label));
 
-        tab.Grpc.SelectedService = "demo.Admin";
+        tab.BodyEditor.Grpc.SelectedService = "demo.Admin";
 
-        var ping = Assert.Single(tab.Grpc.Methods);
+        var ping = Assert.Single(tab.BodyEditor.Grpc.Methods);
         Assert.Equal("Ping", ping.Name);
-        Assert.Same(ping, tab.Grpc.SelectedMethod);
+        Assert.Same(ping, tab.BodyEditor.Grpc.SelectedMethod);
         Assert.Equal(("demo.Admin", "Ping"), (tab.ToModel().Grpc!.Service, tab.ToModel().Grpc!.Method));
     }
 
@@ -88,21 +88,21 @@ public sealed class GrpcApiClientTests : IAsyncLifetime
         var client = await ClientAsync();
         var tab = await GrpcTabAsync(client, ProtoPath);
         // The first method's template is filled in when the descriptors arrive.
-        Assert.Contains("\"name\"", tab.Body, StringComparison.Ordinal);
-        Assert.Contains("\"times\"", tab.Body, StringComparison.Ordinal);
+        Assert.Contains("\"name\"", tab.BodyEditor.Body, StringComparison.Ordinal);
+        Assert.Contains("\"times\"", tab.BodyEditor.Body, StringComparison.Ordinal);
 
-        tab.Grpc.SelectedService = "demo.Admin";
-        Assert.Contains("\"data\"", tab.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"name\"", tab.Body, StringComparison.Ordinal);
+        tab.BodyEditor.Grpc.SelectedService = "demo.Admin";
+        Assert.Contains("\"data\"", tab.BodyEditor.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"name\"", tab.BodyEditor.Body, StringComparison.Ordinal);
 
-        tab.Grpc.SelectedService = "demo.Greeter";
-        tab.Body = """{ "name": "Ada" }""";
-        tab.Grpc.SelectedMethod = tab.Grpc.Methods.Single(method => method.Name == "Upload");
-        Assert.Equal("""{ "name": "Ada" }""", tab.Body);
+        tab.BodyEditor.Grpc.SelectedService = "demo.Greeter";
+        tab.BodyEditor.Body = """{ "name": "Ada" }""";
+        tab.BodyEditor.Grpc.SelectedMethod = tab.BodyEditor.Grpc.Methods.Single(method => method.Name == "Upload");
+        Assert.Equal("""{ "name": "Ada" }""", tab.BodyEditor.Body);
         Assert.Contains("Reset message", client.Status, StringComparison.Ordinal);
 
-        tab.Grpc.ResetMessageCommand.Execute(null);
-        Assert.Contains("\"data\"", tab.Body, StringComparison.Ordinal);
+        tab.BodyEditor.Grpc.ResetMessageCommand.Execute(null);
+        Assert.Contains("\"data\"", tab.BodyEditor.Body, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -122,18 +122,18 @@ public sealed class GrpcApiClientTests : IAsyncLifetime
             """);
         var client = await ClientAsync();
         var tab = await GrpcTabAsync(client, path);
-        Assert.Contains("\"order\"", tab.Body, StringComparison.Ordinal);
+        Assert.Contains("\"order\"", tab.BodyEditor.Body, StringComparison.Ordinal);
 
-        tab.Grpc.SelectedService = "same.Customers";
-        Assert.Equal("Get", tab.Grpc.SelectedMethod?.Name);
-        Assert.Contains("\"email\"", tab.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"order\"", tab.Body, StringComparison.Ordinal);
+        tab.BodyEditor.Grpc.SelectedService = "same.Customers";
+        Assert.Equal("Get", tab.BodyEditor.Grpc.SelectedMethod?.Name);
+        Assert.Contains("\"email\"", tab.BodyEditor.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"order\"", tab.BodyEditor.Body, StringComparison.Ordinal);
 
         // A message the person edited is still kept.
         const string edited = """{ "email": "x" }""";
-        tab.Body = edited;
-        tab.Grpc.SelectedService = "same.Orders";
-        Assert.Equal(edited, tab.Body);
+        tab.BodyEditor.Body = edited;
+        tab.BodyEditor.Grpc.SelectedService = "same.Orders";
+        Assert.Equal(edited, tab.BodyEditor.Body);
         Assert.Contains("Reset message", client.Status, StringComparison.Ordinal);
     }
 
@@ -144,15 +144,15 @@ public sealed class GrpcApiClientTests : IAsyncLifetime
         var tab = await GrpcTabAsync(client, ProtoPath);
         Assert.True(tab.SendCommand.CanExecute(null));
 
-        tab.Grpc.SelectedMethod = tab.Grpc.Methods.Single(method => method.Name == "Upload");
+        tab.BodyEditor.Grpc.SelectedMethod = tab.BodyEditor.Grpc.Methods.Single(method => method.Name == "Upload");
 
         Assert.False(tab.SendCommand.CanExecute(null));
-        Assert.False(tab.Grpc.CanCall);
-        Assert.Contains("stream of messages from the client", tab.Grpc.CannotCallReason, StringComparison.Ordinal);
+        Assert.False(tab.BodyEditor.Grpc.CanCall);
+        Assert.Contains("stream of messages from the client", tab.BodyEditor.Grpc.CannotCallReason, StringComparison.Ordinal);
 
-        tab.Grpc.SelectedMethod = tab.Grpc.Methods.Single(method => method.Name == "SayHello");
+        tab.BodyEditor.Grpc.SelectedMethod = tab.BodyEditor.Grpc.Methods.Single(method => method.Name == "SayHello");
         Assert.True(tab.SendCommand.CanExecute(null));
-        Assert.Equal("", tab.Grpc.CannotCallReason);
+        Assert.Equal("", tab.BodyEditor.Grpc.CannotCallReason);
     }
 
     [Fact]
@@ -161,8 +161,8 @@ public sealed class GrpcApiClientTests : IAsyncLifetime
         var first = await ClientAsync();
         var tab = await GrpcTabAsync(first, ProtoPath);
         tab.Name = "Ping";
-        tab.Grpc.SelectedService = "demo.Admin";
-        tab.Grpc.DeadlineText = "3";
+        tab.BodyEditor.Grpc.SelectedService = "demo.Admin";
+        tab.BodyEditor.Grpc.DeadlineText = "3";
         var saving = tab.SaveCommand.ExecuteAsync(null);
         var dialog = Assert.IsType<SaveRequestViewModel>(first.SaveDialog);
         dialog.SelectedTarget = dialog.Targets[^1];
@@ -178,12 +178,12 @@ public sealed class GrpcApiClientTests : IAsyncLifetime
         Assert.Equal([ProtoPath], saved.Grpc.ProtoFiles);
 
         var reopened = Assert.Single(second.Tabs);
-        Assert.Equal([ProtoPath], reopened.Grpc.ProtoFiles);
+        Assert.Equal([ProtoPath], reopened.BodyEditor.Grpc.ProtoFiles);
         // Before the files are read again the boxes show the saved names; after, the real choices.
-        Assert.Equal("Ping", reopened.Grpc.SelectedMethod?.Name);
-        await reopened.Grpc.LoadCommand.ExecuteAsync(null);
-        Assert.Equal("demo.Admin", reopened.Grpc.SelectedService);
-        Assert.Equal("Ping (unary)", reopened.Grpc.SelectedMethod?.Label);
+        Assert.Equal("Ping", reopened.BodyEditor.Grpc.SelectedMethod?.Name);
+        await reopened.BodyEditor.Grpc.LoadCommand.ExecuteAsync(null);
+        Assert.Equal("demo.Admin", reopened.BodyEditor.Grpc.SelectedService);
+        Assert.Equal("Ping (unary)", reopened.BodyEditor.Grpc.SelectedMethod?.Label);
         Assert.False(reopened.IsDirty);
     }
 
@@ -195,14 +195,14 @@ public sealed class GrpcApiClientTests : IAsyncLifetime
         client.NewRequestCommand.Execute(null);
         var tab = client.SelectedTab!;
         tab.UrlText = "http://localhost:5000";
-        tab.BodyMode = BodyMode.Grpc;
-        tab.Grpc.ProtoFiles.Add(Path.Combine(_root, "protos", "broken.proto"));
+        tab.BodyEditor.BodyMode = BodyMode.Grpc;
+        tab.BodyEditor.Grpc.ProtoFiles.Add(Path.Combine(_root, "protos", "broken.proto"));
 
-        await tab.Grpc.LoadCommand.ExecuteAsync(null);
+        await tab.BodyEditor.Grpc.LoadCommand.ExecuteAsync(null);
 
-        Assert.True(tab.Grpc.DescriptorFailed);
-        Assert.Contains("broken.proto, line 3", tab.Grpc.DescriptorStatus, StringComparison.Ordinal);
-        Assert.Empty(tab.Grpc.Methods);
+        Assert.True(tab.BodyEditor.Grpc.DescriptorFailed);
+        Assert.Contains("broken.proto, line 3", tab.BodyEditor.Grpc.DescriptorStatus, StringComparison.Ordinal);
+        Assert.Empty(tab.BodyEditor.Grpc.Methods);
     }
 
     public Task InitializeAsync()

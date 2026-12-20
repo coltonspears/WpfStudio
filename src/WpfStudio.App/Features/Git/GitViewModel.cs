@@ -1,7 +1,10 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
+using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.App.Services;
 using WpfStudio.Contracts;
 using WpfStudio.Core.ChoiceInputs;
@@ -13,10 +16,14 @@ namespace WpfStudio.App.Features.Git;
 public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOperationHost
 {
     public const int ChangesTab = 0, HistoryTab = 1, OutputTab = 5;
+    private const string InitialOutput = "Git actions run only when you request them. Credentials use your existing Git configuration.\n";
 
     private readonly GitService _service;
     private readonly IDesktopService _desktop;
     private readonly Func<CancellationToken, Task<bool>>? _saveBeforeOperation;
+    private readonly TimeProvider _time;
+    private readonly IMessenger _messenger;
+    private readonly StringBuilder _outputBuffer = new(InitialOutput);
     private string? _workspacePath;
     private readonly OperationGate _operations;
     private Task _activeTask = Task.CompletedTask;
@@ -28,15 +35,24 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
     private Task _diffTask = Task.CompletedTask;
     private bool _quietSelection;
 
-    public GitViewModel(GitService service, IDesktopService desktop, Func<CancellationToken, Task<bool>>? saveBeforeOperation = null)
+    public GitViewModel(
+        GitService service,
+        IDesktopService desktop,
+        Func<CancellationToken, Task<bool>>? saveBeforeOperation = null,
+        TimeProvider? time = null,
+        IMessenger? messenger = null)
     {
         _service = service;
         _desktop = desktop;
         _saveBeforeOperation = saveBeforeOperation;
+        _time = time ?? TimeProvider.System;
+        _messenger = messenger ?? new WeakReferenceMessenger();
         _operations = new(busy => IsBusy = busy);
         CommitHistory = new(service, this);
         Resolver = new(service, this);
     }
+
+    internal IMessenger Messenger => _messenger;
 
     public CommitHistoryViewModel CommitHistory { get; }
     public ConflictResolverViewModel Resolver { get; }
@@ -49,33 +65,82 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
     public ObservableCollection<GitChange> Staged { get; } = [];
     public ObservableCollection<GitChange> Unstaged { get; } = [];
     public ObservableCollection<string> Branches { get; } = [];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRepository))] public partial string? RepositoryRoot { get; set; }
-    [ObservableProperty] public partial string Branch { get; set; } = "No repository";
-    [ObservableProperty] public partial string Tracking { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRepository))]
+    public partial string? RepositoryRoot { get; set; }
+
+    [ObservableProperty]
+    public partial string Branch { get; set; } = "No repository";
+
+    [ObservableProperty]
+    public partial string Tracking { get; set; } = "";
+
     /// <summary>The current branch's upstream, such as <c>origin/feature/x</c>; null when it has none or HEAD is detached.</summary>
-    [ObservableProperty] public partial string? Upstream { get; private set; }
+    [ObservableProperty]
+    public partial string? Upstream { get; private set; }
+
     /// <summary>The remote <see cref="GitViewModel.Remote"/> names: the upstream's, else origin, else the only one.</summary>
-    [ObservableProperty] public partial string? RemoteName { get; private set; }
+    [ObservableProperty]
+    public partial string? RemoteName { get; private set; }
+
     /// <summary>Commits on the current branch its upstream does not have.</summary>
-    [ObservableProperty] public partial int AheadCount { get; private set; }
-    [ObservableProperty] public partial string Status { get; set; } = "Open a solution or project to see its Git repository.";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasError))] public partial string Error { get; set; } = "";
-    [ObservableProperty] public partial string Output { get; set; } = "Git actions run only when you request them. Credentials use your existing Git configuration.\n";
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CommitCommand))] public partial string CommitMessage { get; set; } = "";
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CreateBranchCommand)), NotifyPropertyChangedFor(nameof(NewBranchProblem))] public partial string NewBranchName { get; set; } = "";
+    [ObservableProperty]
+    public partial int AheadCount { get; private set; }
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = "Open a solution or project to see its Git repository.";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError))]
+    public partial string Error { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Output { get; set; } = InitialOutput;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CommitCommand))]
+    public partial string CommitMessage { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateBranchCommand))]
+    [NotifyPropertyChangedFor(nameof(NewBranchProblem))]
+    public partial string NewBranchName { get; set; } = "";
+
     /// <summary>What Git would refuse about <see cref="NewBranchName"/>, shown under the box while it is typed; null when it is fine or empty.</summary>
     public string? NewBranchProblem => GitBranchNames.Problem(NewBranchName.Trim(), Branches);
+
     /// <summary>The folders the local branches are named under (feature/, users/ana/), which the new branch box offers.</summary>
     public EditableChoices NewBranchChoices => field ??= new(() => NewBranchName, value => NewBranchName = value);
+
     partial void OnNewBranchNameChanged(string value) => NewBranchChoices.NotifyTextChanged();
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SwitchBranchCommand))] public partial string? SelectedBranch { get; set; }
-    [ObservableProperty] public partial GitChange? SelectedStaged { get; set; }
-    [ObservableProperty] public partial GitChange? SelectedUnstaged { get; set; }
-    [ObservableProperty] public partial bool IsBusy { get; private set; }
-    [ObservableProperty] public partial int SelectedTab { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SwitchBranchCommand))]
+    public partial string? SelectedBranch { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedChange))]
+    [NotifyPropertyChangedFor(nameof(SelectedChangeIsStaged))]
+    public partial GitChange? SelectedStaged { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedChange))]
+    [NotifyPropertyChangedFor(nameof(SelectedChangeIsStaged))]
+    public partial GitChange? SelectedUnstaged { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsBusy { get; private set; }
+
+    [ObservableProperty]
+    public partial int SelectedTab { get; set; }
+
     /// <summary>The selected working or staged file's diff.</summary>
-    [ObservableProperty] public partial GitDiff? CurrentDiff { get; set; }
-    [ObservableProperty] public partial bool IsDiffLoading { get; set; }
+    [ObservableProperty]
+    public partial GitDiff? CurrentDiff { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsDiffLoading { get; set; }
 
     /// <summary>
     /// When the pane is on screen the first change and the newest commit are selected automatically, so the
@@ -93,7 +158,17 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
     public string ChangesPlaceholder => !HasRepository ? Status : ChangeCount == 0 ? "Nothing to commit. The working tree is clean." : "Select a file to see its changes.";
 
     /// <summary>The branch popup; the actions in it close it as they start.</summary>
-    [ObservableProperty] public partial bool IsBranchPickerOpen { get; set; }
+    [ObservableProperty]
+    public partial bool IsBranchPickerOpen { get; set; }
+
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.PropertyName is nameof(RepositoryRoot) or nameof(Branch) or nameof(IsBusy))
+        {
+            _messenger.Send(new GitRepositoryChangedMessage(this, e.PropertyName));
+        }
+    }
 
     partial void OnIsBusyChanged(bool value) => NotifyCommands();
     partial void OnRepositoryRootChanged(string? value) => NotifyCommands();
@@ -147,7 +222,14 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
             NotifyLists();
         }
         // Only the newest switch may lift the guard; an older one returning early leaves it to that switch. A failure must not leave Git disabled.
-        finally { if (version == _workspaceVersion) { _switchingWorkspace = false; NotifyCommands(); } }
+        finally
+        {
+            if (version == _workspaceVersion)
+            {
+                _switchingWorkspace = false;
+                NotifyCommands();
+            }
+        }
         await RunAsync("Refresh", token => RefreshCoreAsync(token), cancellationToken);
         // A refresh that failed or was cancelled never read a branch, so the label must stop saying it is loading.
         if (version == _workspaceVersion && Branch == "Loading repository…") Branch = RepositoryRoot is null ? "No repository" : "Branch unknown; refresh to retry";
@@ -257,8 +339,6 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
 
     private Task LoadSelectedDiff()
     {
-        OnPropertyChanged(nameof(SelectedChange));
-        OnPropertyChanged(nameof(SelectedChangeIsStaged));
         _diffLoad?.Cancel();
         _diffLoad = null;
         var change = SelectedChange;
@@ -287,7 +367,11 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
         }
         finally
         {
-            if (ReferenceEquals(_diffLoad, load)) { _diffLoad = null; IsDiffLoading = false; }
+            if (ReferenceEquals(_diffLoad, load))
+            {
+                _diffLoad = null;
+                IsDiffLoading = false;
+            }
             load.Dispose(); // This load owns its source; the field no longer offers it to anyone who would cancel it.
         }
     }
@@ -435,9 +519,20 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
 
     private void AppendOutput(string text)
     {
+        const int limit = 100_000;
         if (string.IsNullOrWhiteSpace(text)) return;
-        var next = Output + $"[{DateTime.Now:HH:mm:ss}] {GitDiagnosticSanitizer.Redact(text.Trim())}\n";
-        Output = next.Length > 100_000 ? next[^100_000..] : next;
+        _outputBuffer.Append('[')
+            .Append(_time.GetLocalNow().ToString("HH:mm:ss", System.Globalization.CultureInfo.CurrentCulture))
+            .Append("] ")
+            .Append(GitDiagnosticSanitizer.Redact(text.Trim()))
+            .Append('\n');
+        if (_outputBuffer.Length > limit)
+        {
+            var tail = _outputBuffer.ToString(_outputBuffer.Length - limit, limit);
+            _outputBuffer.Clear();
+            _outputBuffer.Append(tail);
+        }
+        Output = _outputBuffer.ToString();
     }
 
     private void NotifyLists()
@@ -472,6 +567,8 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
         _operations.Cancel();
         _diffLoad?.Cancel();
         CommitHistory.CancelLoads();
+        _branchManager?.Dispose();
+        _messenger.UnregisterAll(this);
         NotifyCommands();
     }
 

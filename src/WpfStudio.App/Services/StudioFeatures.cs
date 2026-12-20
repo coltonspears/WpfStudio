@@ -54,11 +54,31 @@ public sealed class StudioFeatures : IDisposable
         CodingAgents = codingAgents;
         ApiClient = apiClient;
         GitService = git;
-        Packages = new(packages, dialogs, () => Git?.IsBusy == true ? Task.FromException<bool>(new InvalidOperationException("Wait for the Git operation to finish.")) : Host.SaveBeforeMutationAsync(), () => Host.WorkspaceChangedAsync(),
-            (title, changes, warnings) => Host.ReviewChangesAsync(title, changes, warnings), desktop);
-        Packages.StatusReported += status => _host?.ReportStatus(status);
+        Packages = new(
+            packages,
+            dialogs,
+            () => Git?.IsBusy == true ? Task.FromException<bool>(new InvalidOperationException("Wait for the Git operation to finish.")) : Host.SaveBeforeMutationAsync(),
+            () => Host.WorkspaceChangedAsync(),
+            (title, changes, warnings) => Host.ReviewChangesAsync(title, changes, warnings),
+            desktop,
+            messenger: messenger);
+        messenger.Register<StudioFeatures, PackageStatusReportedMessage>(this, static (features, message) =>
+        {
+            if (ReferenceEquals(message.Source, features.Packages))
+            {
+                features._host?.ReportStatus(message.Status);
+            }
+        });
         Packages.RunInTerminal = (title, directory, arguments) => Host.RunDotNetInTerminalAsync(title, directory, arguments);
-        Git = new(git, desktop, _ => Packages.IsBusy ? Task.FromException<bool>(new InvalidOperationException("Wait for the package operation to finish.")) : Host.SaveBeforeMutationAsync()) { AutoSelect = true, Dialogs = dialogs };
+        Git = new(
+            git,
+            desktop,
+            _ => Packages.IsBusy ? Task.FromException<bool>(new InvalidOperationException("Wait for the package operation to finish.")) : Host.SaveBeforeMutationAsync(),
+            messenger: messenger)
+        {
+            AutoSelect = true,
+            Dialogs = dialogs,
+        };
         Git.OpenFileRequested += path => _host?.OpenFile(path);
         Git.RepositoryChanged += () => _host?.GitRepositoryChanged();
         Git.WorkspaceFilesChanged += () => _host?.GitWorkspaceFilesChanged();

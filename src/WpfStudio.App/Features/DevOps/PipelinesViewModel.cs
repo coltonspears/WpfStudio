@@ -34,18 +34,48 @@ public sealed partial class PipelinesViewModel(IDevOpsHost host) : ObservableObj
     public ObservableCollection<DevOpsApproval> Approvals { get; } = [];
     public ObservableCollection<TimelineNodeViewModel> Timeline { get; } = [];
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowsRuns), nameof(ShowsDefinitions), nameof(ShowsApprovals))] public partial PipelineViewChoice? SelectedView { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsRuns))]
+    [NotifyPropertyChangedFor(nameof(ShowsDefinitions))]
+    [NotifyPropertyChangedFor(nameof(ShowsApprovals))]
+    public partial PipelineViewChoice? SelectedView { get; set; }
+
     /// <summary>When set, the run list holds this pipeline's runs.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPipelineFilter), nameof(ShowsRuns), nameof(ShowsDefinitions))] public partial DevOpsPipeline? PipelineFilter { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRun))] public partial DevOpsRun? SelectedRun { get; set; }
-    [ObservableProperty] public partial DevOpsPipeline? SelectedDefinition { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRecord))] public partial TimelineNodeViewModel? SelectedNode { get; private set; }
-    [ObservableProperty] public partial string Log { get; private set; } = "";
-    [ObservableProperty] public partial bool KeepTimestamps { get; set; }
-    [ObservableProperty] public partial bool IsLoading { get; private set; }
-    [ObservableProperty] public partial bool IsRunLoading { get; private set; }
-    [ObservableProperty] public partial bool IsLogLoading { get; private set; }
-    [ObservableProperty] public partial string ListHeading { get; private set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPipelineFilter))]
+    [NotifyPropertyChangedFor(nameof(ShowsRuns))]
+    [NotifyPropertyChangedFor(nameof(ShowsDefinitions))]
+    public partial DevOpsPipeline? PipelineFilter { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRun))]
+    public partial DevOpsRun? SelectedRun { get; set; }
+
+    [ObservableProperty]
+    public partial DevOpsPipeline? SelectedDefinition { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRecord))]
+    public partial TimelineNodeViewModel? SelectedNode { get; private set; }
+
+    [ObservableProperty]
+    public partial string Log { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial bool KeepTimestamps { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EmptyText))]
+    public partial bool IsLoading { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsRunLoading { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsLogLoading { get; private set; }
+
+    [ObservableProperty]
+    public partial string ListHeading { get; private set; } = "";
 
     public bool ShowsRuns => PipelineFilter is not null || SelectedView?.View is PipelineView.Recent or PipelineView.Mine or PipelineView.CurrentBranch;
     public bool ShowsDefinitions => PipelineFilter is null && SelectedView?.View == PipelineView.Pipelines;
@@ -83,8 +113,6 @@ public sealed partial class PipelinesViewModel(IDevOpsHost host) : ObservableObj
         var start = newline >= 0 ? newline + 1 : cutoff;
         return $"… the first {start:N0} characters are left out; open the run on the web for the whole log.\n" + log[start..];
     }
-    partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(EmptyText));
-
     internal void EnsureLoaded()
     {
         if (_loadedVersion == host.Version || host.Provider is not { } provider) return;
@@ -336,16 +364,31 @@ public sealed partial class PipelinesViewModel(IDevOpsHost host) : ObservableObj
     private readonly LatestLoad _branches = new();
     private DevOpsPipeline? _runTarget;
 
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(StartRunCommand))] public partial bool IsRunFormOpen { get; private set; }
-    [ObservableProperty] public partial string RunFormTitle { get; private set; } = "";
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StartRunCommand))]
+    public partial bool IsRunFormOpen { get; private set; }
+
+    [ObservableProperty]
+    public partial string RunFormTitle { get; private set; } = "";
+
     /// <summary>The branch to run on, typed or chosen from the remote's branches; any ref Git would take can be sent.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(RunBranchProblem), nameof(RunBranchNote)), NotifyCanExecuteChangedFor(nameof(StartRunCommand))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RunBranchProblem))]
+    [NotifyPropertyChangedFor(nameof(RunBranchNote))]
+    [NotifyCanExecuteChangedFor(nameof(StartRunCommand))]
     public partial string RunBranch { get; set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(RunBranchNote))] public partial bool IsReadingBranches { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RunBranchNote))]
+    public partial bool IsReadingBranches { get; private set; }
+
     /// <summary>Why the branch list is missing, when it could not be read; the branch can still be typed.</summary>
-    [ObservableProperty] public partial string RunBranchStatus { get; private set; } = "";
+    [ObservableProperty]
+    public partial string RunBranchStatus { get; private set; } = "";
+
     /// <summary>Asks the view to focus the branch box; the view clears it once done.</summary>
-    [ObservableProperty] public partial bool FocusRunBranch { get; set; }
+    [ObservableProperty]
+    public partial bool FocusRunBranch { get; set; }
     public EditableChoices RunBranchChoices => field ??= new(() => RunBranch, value => RunBranch = value);
     /// <summary>Why the run cannot start on the typed branch (empty, or a name Git would refuse); Run waits for it.</summary>
     public string? RunBranchProblem => ChoiceInputDevOps.RunBranchProblem(RunBranch);
@@ -538,8 +581,12 @@ public sealed partial class TimelineNodeViewModel : ObservableObject
 
     public DevOpsTimelineRecord Record { get; }
     public ObservableCollection<TimelineNodeViewModel> Children { get; }
-    [ObservableProperty] public partial bool IsExpanded { get; set; }
-    [ObservableProperty] public partial bool IsSelected { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
 
     partial void OnIsSelectedChanged(bool value)
     {

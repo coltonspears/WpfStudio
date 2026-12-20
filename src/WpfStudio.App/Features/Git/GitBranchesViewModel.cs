@@ -12,40 +12,71 @@ namespace WpfStudio.App.Features.Git;
 /// switch, check out a remote branch as a tracking branch, merge, delete (naming any commits that would be lost), rename,
 /// set or remove the upstream, and start a new branch from it. The only free text is a new name, checked as it is typed.
 /// </summary>
-public sealed partial class GitBranchesViewModel(GitService service, IGitOperationHost host) : ObservableObject
+public sealed partial class GitBranchesViewModel(GitService service, IGitOperationHost host) : ObservableObject, IDisposable
 {
     private IReadOnlyList<GitRefInfo> _all = [];
+    private GitWorktreesViewModel? _worktrees;
 
     public ObservableCollection<GitRefInfo> VisibleRefs { get; } = [];
+
     /// <summary>Remote branches, for the upstream picker.</summary>
     public ObservableCollection<GitRefInfo> RemoteBranches { get; } = [];
-    [ObservableProperty] public partial string Filter { get; set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSelection), nameof(SelectionText), nameof(NameProblem), nameof(TrackingName))]
+
+    [ObservableProperty]
+    public partial string Filter { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    [NotifyPropertyChangedFor(nameof(SelectionText))]
+    [NotifyPropertyChangedFor(nameof(NameProblem))]
+    [NotifyPropertyChangedFor(nameof(TrackingName))]
     public partial GitRefInfo? SelectedRef { get; set; }
+
     /// <summary>A new name for Rename or New branch from; checked with Git's rules as it is typed.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(NameProblem))] public partial string NewName { get; set; } = "";
-    [ObservableProperty] public partial bool SwitchToNewBranch { get; set; } = true;
-    [ObservableProperty] public partial GitRefInfo? UpstreamChoice { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NameProblem))]
+    public partial string NewName { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool SwitchToNewBranch { get; set; } = true;
+
+    [ObservableProperty]
+    public partial GitRefInfo? UpstreamChoice { get; set; }
 
     public bool HasSelection => SelectedRef is not null;
+
     public string SelectionText => SelectedRef is null ? "Select a branch or tag." : $"{SelectedRef.KindText} {SelectedRef.Name} · {SelectedRef.Details}";
+
     public string Heading => _all.Count == 0 ? "No branches" : $"{_all.Count(r => r.IsLocal)} local · {_all.Count(r => r.IsRemote)} remote · {_all.Count(r => r.IsTag)} tags";
+
     /// <summary>What Git would refuse about <see cref="NewName"/>; null when it is fine. Empty is not shown as a problem.</summary>
     public string? NameProblem => NewName.Trim().Length == 0 ? null : GitRefNameRules.Problem(NewName.Trim(), _all.Where(r => r.IsLocal).Select(r => r.Name));
+
     /// <summary>The local name a remote branch is checked out as: its name on the remote.</summary>
     public string TrackingName => SelectedRef is { IsRemote: true } remote ? remote.RemoteBranch : "";
+
     /// <summary>The Worktrees section, made when the tab first shows it; it reads nothing until its view is on screen.</summary>
-    public GitWorktreesViewModel Worktrees => field ??= new(service, host);
+    public GitWorktreesViewModel Worktrees => _worktrees ??= new(service, host);
+
+    public void Dispose() => _worktrees?.Dispose();
 
     partial void OnFilterChanged(string value) => ApplyFilter();
+
     partial void OnSelectedRefChanged(GitRefInfo? value)
     {
         UpstreamChoice = value?.Upstream is { } upstream ? RemoteBranches.FirstOrDefault(r => r.Name == upstream) : null;
         NotifyCommands();
     }
-    partial void OnNewNameChanged(string value) { NameChoices.NotifyTextChanged(); NotifyCommands(); }
+
+    partial void OnNewNameChanged(string value)
+    {
+        NameChoices.NotifyTextChanged();
+        NotifyCommands();
+    }
+
     /// <summary>The folders the local branches are named under, which the new name box offers.</summary>
     public EditableChoices NameChoices => field ??= new(() => NewName, value => NewName = value);
+
     partial void OnUpstreamChoiceChanged(GitRefInfo? value) => SetUpstreamCommand.NotifyCanExecuteChanged();
 
     internal void Apply(IReadOnlyList<GitRefInfo> refs)
@@ -57,7 +88,8 @@ public sealed partial class GitBranchesViewModel(GitService service, IGitOperati
         ApplyFilter();
         SelectedRef = VisibleRefs.FirstOrDefault(r => r.FullName == selected);
         UpstreamChoice = RemoteBranches.FirstOrDefault(r => r.FullName == upstream) ?? UpstreamChoice;
-        OnPropertyChanged(nameof(Heading)); OnPropertyChanged(nameof(NameProblem));
+        OnPropertyChanged(nameof(Heading));
+        OnPropertyChanged(nameof(NameProblem));
         NameChoices.Replace(ChoiceInputGit.BranchFolders(refs.Where(r => r.IsLocal).Select(r => r.Name)));
     }
 
@@ -88,7 +120,8 @@ public sealed partial class GitBranchesViewModel(GitService service, IGitOperati
     private bool CanUnsetUpstream() => host.CanOperate && SelectedRef is { IsLocal: true, Upstream: not null };
     private bool CanCreateBranchFrom() => host.CanOperate && SelectedRef is not null && NameIsValid();
 
-    [RelayCommand] private void ClearFilter() => Filter = "";
+    [RelayCommand]
+    private void ClearFilter() => Filter = "";
 
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanSwitch))]
     private Task SwitchAsync(CancellationToken cancel)

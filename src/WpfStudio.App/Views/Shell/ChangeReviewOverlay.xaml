@@ -54,7 +54,7 @@
           <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0" Width="280" Visibility="{Binding ChangeReview.HasManyFiles, Converter={StaticResource BooleanToVisibility}}">
             <DockPanel>
               <TextBlock DockPanel.Dock="Top" Text="FILES" Style="{StaticResource SectionLabel}" Margin="14,10,0,4" />
-              <ListBox ItemsSource="{Binding ChangeReview.Files}" SelectedItem="{Binding ChangeReview.SelectedFile}" AutomationProperties.Name="Changed files">
+              <ListBox ItemsSource="{Binding ChangeReview.Files}" SelectedItem="{Binding ChangeReview.SelectedFile}" AutomationProperties.Name="Changed files" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
                 <ListBox.ItemTemplate>
                   <DataTemplate DataType="{x:Type review:ChangeReviewFile}">
                     <DockPanel ToolTip="{Binding Change.Path}">

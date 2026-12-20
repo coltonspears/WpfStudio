@@ -38,16 +38,24 @@ public sealed partial class TestsViewModel
         new(AffectedTestsBaseline.LastCommit, "Since the last commit", "Every file Git reports as changed, staged or not, and new files."),
     ];
 
-    [ObservableProperty] public partial AffectedTestsBaseline Baseline { get; set; }
+    [ObservableProperty]
+    public partial AffectedTestsBaseline Baseline { get; set; }
+
     /// <summary>Runs the affected tests each time a build or rebuild succeeds. Off unless chosen.</summary>
-    [ObservableProperty] public partial bool RunsAffectedAfterBuild { get; set; }
+    [ObservableProperty]
+    public partial bool RunsAffectedAfterBuild { get; set; }
+
     /// <summary>What the last Run affected tests found: how many tests, in how many projects, for how many changed files.</summary>
-    [ObservableProperty] public partial string AffectedSummary { get; private set; } = "";
+    [ObservableProperty]
+    public partial string AffectedSummary { get; private set; } = "";
+
     /// <summary>The changed files behind <see cref="AffectedSummary"/>, for its tooltip.</summary>
-    [ObservableProperty] public partial string AffectedDetail { get; private set; } = "";
+    [ObservableProperty]
+    public partial string AffectedDetail { get; private set; } = "";
 
     /// <summary>Works out the tests the changes affect, says how many, and runs them. Nothing runs when none is affected, and the pane says so.</summary>
-    [RelayCommand(CanExecute = nameof(CanRun))] private Task RunAffectedAsync() => _playlistKeys is null ? RunAffectedTestsAsync(quiet: false, default) : RunAffectedInPlaylistAsync();
+    [RelayCommand(CanExecute = nameof(CanRun))]
+    private Task RunAffectedAsync() => _playlistKeys is null ? RunAffectedTestsAsync(quiet: false, default) : RunAffectedInPlaylistAsync();
 
     /// <param name="quiet">Started by a build: when nothing is affected, only the pane says so and the build's status stays.</param>
     public Task RunAffectedTestsAsync(bool quiet, CancellationToken cancel) => RunAsync(token => ChooseAffectedAsync(quiet, token), debug: false, cancel, settles: true);
@@ -66,7 +74,13 @@ public sealed partial class TestsViewModel
         _changes[Path.GetFullPath(path)] = ++_saves;
     }
 
-    private void ForgetChanges() { _changes.Clear(); _hasTestedChanges = false; AffectedSummary = ""; AffectedDetail = ""; }
+    private void ForgetChanges()
+    {
+        _changes.Clear();
+        _hasTestedChanges = false;
+        AffectedSummary = "";
+        AffectedDetail = "";
+    }
 
     private Dictionary<string, int> SnapshotChanges() => new(_changes, StringComparer.OrdinalIgnoreCase);
 
@@ -81,10 +95,15 @@ public sealed partial class TestsViewModel
     {
         void Tell(string text, string detail = "")
         {
-            AffectedSummary = text; AffectedDetail = detail;
+            AffectedSummary = text;
+            AffectedDetail = detail;
             if (!quiet) _host.ReportStatus(text);
         }
-        if (!_workspace.IsConnected) { Tell("The language service is not running, so the affected tests are not known. Run all tests instead."); return null; }
+        if (!_workspace.IsConnected)
+        {
+            Tell("The language service is not running, so the affected tests are not known. Run all tests instead.");
+            return null;
+        }
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (Baseline == AffectedTestsBaseline.LastTestRun) paths.UnionWith(_changes.Keys);
         bool fromGit = Baseline == AffectedTestsBaseline.LastCommit || !_hasTestedChanges;

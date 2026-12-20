@@ -4,13 +4,6 @@
              xmlns:c="clr-namespace:WpfStudio.App.Controls"
              xmlns:api="clr-namespace:WpfStudio.App.Features.Api">
   <!-- A request's live stream: server-sent events as they arrive, or a WebSocket's messages and a composer. DataContext is ApiStreamViewModel. -->
-  <UserControl.Resources>
-    <ResourceDictionary>
-      <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="ApiStyles.xaml" />
-      </ResourceDictionary.MergedDictionaries>
-    </ResourceDictionary>
-  </UserControl.Resources>
 
   <DockPanel Background="{DynamicResource EditorBrush}">
     <!-- State, count, filter, and Stop or Disconnect. -->
@@ -67,7 +60,7 @@
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
             <ComboBox Style="{StaticResource ToolbarCombo}" ItemsSource="{Binding InvokeModes}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding InvokeMode}" Width="170" Margin="8,0,0,0"
                       AutomationProperties.Name="How to invoke" ToolTip="Wait for the method's result, send without waiting for one, or collect the items of a stream until it completes" />
-            <Button Style="{StaticResource AccentButton}" Content="Invoke" c:Ui.Icon="Play" MinWidth="88" Margin="8,0,0,0" Command="{Binding InvokeCommand}" IsEnabled="{Binding CanInvoke}"
+            <Button Style="{StaticResource AccentButton}" Content="Invoke" c:Ui.Icon="Play" MinWidth="88" Margin="8,0,0,0" Command="{Binding InvokeCommand}"
                     ToolTip="Call the hub method with the arguments (Ctrl+Enter in the arguments). {{variables}} are filled in." />
             <Button Style="{StaticResource ToolbarButton}" Content="Cancel stream" c:Ui.Icon="Stop" Margin="6,0,0,0" Command="{Binding CancelStreamCommand}" ToolTip="Ask the hub to stop the newest stream still running"
                     Visibility="{Binding HasRunningStream, Converter={StaticResource BooleanToVisibility}}" />

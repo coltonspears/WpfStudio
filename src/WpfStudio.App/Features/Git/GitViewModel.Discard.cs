@@ -18,9 +18,14 @@ public sealed partial class GitViewModel
     public IList? SelectedStagedChanges { get; set; }
 
     /// <summary>The changed lines of the diff's current change (navigated to or clicked in), from the diff view.</summary>
-    [ObservableProperty] public partial PatchSelection? CurrentChangeLines { get; set; }
+    [ObservableProperty]
+    public partial PatchSelection? CurrentChangeLines { get; set; }
+
     /// <summary>The changed lines inside the diff's text selection, from the diff view.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasDiffSelection))] public partial PatchSelection? DiffSelection { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDiffSelection))]
+    public partial PatchSelection? DiffSelection { get; set; }
+
     public bool HasDiffSelection => DiffSelection is not null;
 
     partial void OnCurrentChangeLinesChanged(PatchSelection? value) => NotifyDiscardCommands();
@@ -114,8 +119,15 @@ public sealed partial class GitViewModel
         var unstaged = "";
         if (unstage.Count > 0)
         {
-            try { await _service.DiscardAsync(root, new GitDiscardPlan([], [], unstage, [], []), CancellationToken.None); unstaged = " (new files among them were unstaged)"; }
-            catch (Exception git) when (git is InvalidOperationException or System.ComponentModel.Win32Exception or IOException) { unstaged = $" (new files among them are still staged: {git.Message})"; }
+            try
+            {
+                await _service.DiscardAsync(root, new GitDiscardPlan([], [], unstage, [], []), CancellationToken.None);
+                unstaged = " (new files among them were unstaged)";
+            }
+            catch (Exception git) when (git is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
+            {
+                unstaged = $" (new files among them are still staged: {git.Message})";
+            }
         }
         return text + $"\n\nAlready moved to {RecycleBin.Name}{unstaged}:\n{ListOf(recycled)}\n\nNo other file was changed.";
     }
@@ -132,14 +144,19 @@ public sealed partial class GitViewModel
 
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanStageCurrentChange))]
     private Task StageCurrentChangeAsync(CancellationToken cancel) => ApplyLinesAsync(CurrentChangeLines!, staged: false, discard: false, cancel);
+
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanStageCurrentChange))]
     private Task DiscardCurrentChangeAsync(CancellationToken cancel) => ApplyLinesAsync(CurrentChangeLines!, staged: false, discard: true, cancel);
+
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanUnstageCurrentChange))]
     private Task UnstageCurrentChangeAsync(CancellationToken cancel) => ApplyLinesAsync(CurrentChangeLines!, staged: true, discard: false, cancel);
+
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanStageSelectedLines))]
     private Task StageSelectedLinesAsync(CancellationToken cancel) => ApplyLinesAsync(DiffSelection!, staged: false, discard: false, cancel);
+
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanStageSelectedLines))]
     private Task DiscardSelectedLinesAsync(CancellationToken cancel) => ApplyLinesAsync(DiffSelection!, staged: false, discard: true, cancel);
+
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanUnstageSelectedLines))]
     private Task UnstageSelectedLinesAsync(CancellationToken cancel) => ApplyLinesAsync(DiffSelection!, staged: true, discard: false, cancel);
 
@@ -153,7 +170,8 @@ public sealed partial class GitViewModel
         {
             if (discard)
             {
-                var removed = lines.OldLines.Count; var added = lines.NewLines.Count;
+                var removed = lines.OldLines.Count;
+                var added = lines.NewLines.Count;
                 var what = string.Join(" and ", new[] { removed > 0 ? $"{removed} removed line{(removed == 1 ? "" : "s")} come back" : null, added > 0 ? $"{added} added line{(added == 1 ? "" : "s")} are deleted" : null }.OfType<string>());
                 if (!await ConfirmAsync("Discard these lines?", $"In {change.Path}, {what}. Other changes in the file stay.\n\nOpen documents are saved first. This cannot be undone from WpfStudio."))
                     throw new OperationCanceledException();

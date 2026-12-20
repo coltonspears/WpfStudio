@@ -10,13 +10,24 @@ public sealed partial class InspectionViewModel
 {
     private bool _openingSource;
     /// <summary>Source navigation's latest outcome, shown instead of the hint. Any outcome ends the verifying state.</summary>
-    private string? SourceStatus { get; set { field = value; _verifyingSource = false; } }
+    private string? SourceStatus
+    {
+        get;
+        set
+        {
+            field = value;
+            _verifyingSource = false;
+        }
+    }
+
     private bool _verifyingSource;
     private InspectionNode? _sourceStatusNode;
     private InspectionNode? _sourceContextNode;
     private bool _sourceContextPaused, _sourceContextConnected;
     private long _sourceEpoch;
-    [ObservableProperty] public partial bool VerifySourceOnBuild { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool VerifySourceOnBuild { get; set; } = true;
     public string SourceDescription => SourceStatus ?? (SelectedNode?.Node.Source is { } hint
         ? $"Source hint: {hint.Uri}:{hint.Line}:{hint.Column}. Show XAML verifies the running module, build source and editor buffer."
         : "WPF supplied no source location for this object. Code-created elements and some generated content cannot be mapped to XAML.");
@@ -30,7 +41,9 @@ public sealed partial class InspectionViewModel
         if (!SameSource(current, _sourceContextNode) || IsPaused != _sourceContextPaused || IsConnected != _sourceContextConnected)
         {
             _sourceEpoch++;
-            _sourceContextNode = current; _sourceContextPaused = IsPaused; _sourceContextConnected = IsConnected;
+            _sourceContextNode = current;
+            _sourceContextPaused = IsPaused;
+            _sourceContextConnected = IsConnected;
             if (_verifyingSource) SourceStatus = "Source navigation cancelled because the inspection context changed.";
         }
         if (clear || _sourceStatusNode is { } previous && (current == null || current.Id != previous.Id
@@ -48,11 +61,17 @@ public sealed partial class InspectionViewModel
     private async Task ShowSourceAsync()
     {
         if (!CanShowSource() || _session is not { } session || SelectedNode is not { } selected || _host is not { } host) return;
-        var generation = _generation; var node = selected.Node; var epoch = _sourceEpoch;
+        var generation = _generation;
+        var node = selected.Node;
+        var epoch = _sourceEpoch;
         bool Current() => generation == _generation && epoch == _sourceEpoch && ReferenceEquals(session, _session) && !_disposed
             && IsConnected && !IsPaused && SelectedNode?.Node is { } current && current.Id == node.Id
             && current.Source == node.Source && current.Type == node.Type && current.Name == node.Name;
-        _openingSource = true; _sourceStatusNode = node; SourceStatus = "Verifying compiled XAML source…"; _verifyingSource = true; RefreshSourceState();
+        _openingSource = true;
+        _sourceStatusNode = node;
+        SourceStatus = "Verifying compiled XAML source…";
+        _verifyingSource = true;
+        RefreshSourceState();
         try
         {
             var token = _poll?.Token ?? default;
@@ -61,13 +80,18 @@ public sealed partial class InspectionViewModel
             var status = await host.NavigateSourceAsync(new(node, modules, Current), token);
             if (Current()) SourceStatus = status;
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException)
+        {
+        }
         catch (Exception exception) when (exception is not OutOfMemoryException)
-        { if (Current()) SourceStatus = "Source navigation unavailable: " + exception.Message; }
+        {
+            if (Current()) SourceStatus = "Source navigation unavailable: " + exception.Message;
+        }
         finally
         {
             if (!Current() && _verifyingSource) SourceStatus = "Source navigation cancelled because the inspection context changed.";
-            _openingSource = false; RefreshSourceState();
+            _openingSource = false;
+            RefreshSourceState();
         }
     }
 }

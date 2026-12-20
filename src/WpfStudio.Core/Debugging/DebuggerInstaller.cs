@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using WpfStudio.Contracts;
@@ -9,7 +10,7 @@ namespace WpfStudio.Core.Debugging;
 /// portable copy without <c>debugger/</c> can debug without rebuilding. The archive is verified against the same
 /// checksum as <c>tools/Get-Debugger.ps1</c> before anything is extracted.
 /// </summary>
-public sealed class DebuggerInstaller(HttpMessageHandler? handler, string dataDirectory) : IDebugAdapterProvider
+public sealed class DebuggerInstaller(HttpMessageHandler? handler, string dataDirectory, Func<HttpMessageHandler>? handlerFactory = null) : IDebugAdapterProvider
 {
     public const string Version = "3.2.0-1092";
     public const string ArchiveUrl = "https://github.com/Samsung/netcoredbg/releases/download/" + Version + "/netcoredbg-win64.zip";
@@ -41,7 +42,11 @@ public sealed class DebuggerInstaller(HttpMessageHandler? handler, string dataDi
         var unique = Guid.NewGuid().ToString("N");
         var archive = Path.Combine(root, $"download-{unique}.zip");
         var staging = Path.Combine(root, $"staging-{unique}");
-        using var client = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
+        using var client = handler is not null
+            ? new HttpClient(handler, disposeHandler: false)
+            : handlerFactory is not null
+                ? new HttpClient(handlerFactory(), disposeHandler: true)
+                : new HttpClient();
         client.DefaultRequestHeaders.UserAgent.ParseAdd("WpfStudio");
         try
         {
@@ -53,15 +58,26 @@ public sealed class DebuggerInstaller(HttpMessageHandler? handler, string dataDi
                 if (total > MaximumArchiveBytes) throw new InvalidDataException("The debugger download is larger than expected.");
                 await using var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
                 await using var target = new FileStream(archive, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
-                var buffer = new byte[81920];
-                long received = 0, reported = 0;
-                int read;
-                while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+                var buffer = ArrayPool<byte>.Shared.Rent(81920);
+                try
                 {
-                    received += read;
-                    if (received > MaximumArchiveBytes) throw new InvalidDataException("The debugger download is larger than expected.");
-                    await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-                    if (total is > 0 && received - reported > total / 10) { reported = received; progress?.Report($"Downloading netcoredbg {Version}… {received * 100 / total}%"); }
+                    long received = 0, reported = 0;
+                    int read;
+                    while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+                    {
+                        received += read;
+                        if (received > MaximumArchiveBytes) throw new InvalidDataException("The debugger download is larger than expected.");
+                        await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                        if (total is > 0 && received - reported > total / 10)
+                        {
+                            reported = received;
+                            progress?.Report($"Downloading netcoredbg {Version}… {received * 100 / total}%");
+                        }
+                    }
+                }
+                finally
+                {
+                    ArrayPool<byte>.Shared.Return(buffer);
                 }
             }
             progress?.Report("Verifying the download…");

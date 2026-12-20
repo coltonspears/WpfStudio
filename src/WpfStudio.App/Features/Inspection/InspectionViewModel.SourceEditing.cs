@@ -17,9 +17,14 @@ public sealed partial class InspectionViewModel
     private SourceEditContext? _sourceEditContext;
     private long _sourceEditEpoch, _sourceEditOperation;
     private bool _preparingSourceEdit;
+
     partial void OnSourceEditStatusChanged(string value) => _preparingSourceEdit = false;
-    [ObservableProperty] public partial bool IsSourceEditRunning { get; set; }
-    [ObservableProperty] public partial string SourceEditStatus { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsSourceEditRunning { get; set; }
+
+    [ObservableProperty]
+    public partial string SourceEditStatus { get; set; } = "";
     public string SourcePropertyEditHint => _pendingEdit is not null
         ? "Resolve the unknown temporary edit outcome before preparing a source edit."
         : SelectedNode?.Node.Source is null ? "WPF supplied no source location for this element."
@@ -40,8 +45,11 @@ public sealed partial class InspectionViewModel
 
     private void ResetSourceEditing()
     {
-        _sourceEditOperation++; _sourceEditEpoch++; _sourceEditContext = null;
-        SourceEditStatus = ""; IsSourceEditRunning = false;
+        _sourceEditOperation++;
+        _sourceEditEpoch++;
+        _sourceEditContext = null;
+        SourceEditStatus = "";
+        IsSourceEditRunning = false;
     }
 
     private void UpdateSourceEditingState()
@@ -54,7 +62,8 @@ public sealed partial class InspectionViewModel
         // cannot revive an obsolete request.
         if (_sourceEditContext != context)
         {
-            _sourceEditContext = context; _sourceEditEpoch++;
+            _sourceEditContext = context;
+            _sourceEditEpoch++;
             SourceEditStatus = "";
         }
         if (_session is null || !IsConnected)
@@ -72,7 +81,12 @@ public sealed partial class InspectionViewModel
     {
         UpdatePropertyEditingState();
         AppearanceOperationChanged(value);
-        if (value) { BindingDeclarations.AdvanceEpoch(); ++_bindingOperationEpoch; ClearBindingExplanation("Source review in progress. Refresh to observe bindings after the review."); }
+        if (value)
+        {
+            BindingDeclarations.AdvanceEpoch();
+            ++_bindingOperationEpoch;
+            ClearBindingExplanation("Source review in progress. Refresh to observe bindings after the review.");
+        }
         RefreshBindingSourceState();
     }
 
@@ -86,9 +100,13 @@ public sealed partial class InspectionViewModel
     {
         if (!CanWritePropertySource() || _session is not { } session || _host is not { } host) return;
         UpdateSourceEditingState();
-        var generation = _generation; var epoch = _sourceEditEpoch; var sourceEpoch = _sourceEpoch;
-        var node = SelectedNode!.Node; var property = SelectedProperty!;
-        string value = EditedValue; bool isNull = EditAsNull;
+        var generation = _generation;
+        var epoch = _sourceEditEpoch;
+        var sourceEpoch = _sourceEpoch;
+        var node = SelectedNode!.Node;
+        var property = SelectedProperty!;
+        string value = EditedValue;
+        bool isNull = EditAsNull;
         long operation = ++_sourceEditOperation;
         var lifetime = _poll?.Token ?? default;
         bool Current() => generation == _generation && epoch == _sourceEditEpoch && sourceEpoch == _sourceEpoch

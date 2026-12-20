@@ -12,7 +12,8 @@ public sealed record TerminalShell(string Name, string Executable, string Argume
 /// <summary>One tab of the terminal pane: an interactive shell, or a task's program.</summary>
 public sealed partial class TerminalSessionViewModel(string title, ConPtySession session, string? taskLabel = null) : ObservableObject
 {
-    [ObservableProperty] public partial string Title { get; set; } = title;
+    [ObservableProperty]
+    public partial string Title { get; set; } = title;
     public ConPtySession Session { get; } = session;
     /// <summary>The task this tab runs; null for a shell.</summary>
     public string? TaskLabel { get; } = taskLabel;
@@ -27,6 +28,8 @@ public sealed partial class TerminalViewModel : ObservableObject, IAsyncDisposab
 {
     private readonly IUiDispatcher dispatcher;
     private readonly Func<IReadOnlyDictionary<string, string>?>? sharedEnvironment;
+    private readonly Dictionary<ConPtySession, Action<string>> errorHandlers = [];
+    private readonly Lock errorHandlersGate = new();
     private int sequence;
     private int disposed;
     /// <param name="sharedEnvironment">
@@ -46,11 +49,21 @@ public sealed partial class TerminalViewModel : ObservableObject, IAsyncDisposab
     }
     public ObservableCollection<TerminalShell> Shells { get; } = [];
     public ObservableCollection<TerminalSessionViewModel> Sessions { get; } = [];
-    [ObservableProperty] public partial TerminalShell? SelectedShell { get; set; }
-    [ObservableProperty] public partial TerminalSessionViewModel? SelectedSession { get; set; }
-    [ObservableProperty] public partial string WorkingDirectory { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-    [ObservableProperty] public partial string Error { get; set; } = "";
-    [RelayCommand] private async Task NewSessionAsync()
+
+    [ObservableProperty]
+    public partial TerminalShell? SelectedShell { get; set; }
+
+    [ObservableProperty]
+    public partial TerminalSessionViewModel? SelectedSession { get; set; }
+
+    [ObservableProperty]
+    public partial string WorkingDirectory { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+    [ObservableProperty]
+    public partial string Error { get; set; } = "";
+
+    [RelayCommand]
+    private async Task NewSessionAsync()
     {
         if (Volatile.Read(ref disposed) != 0) return;
         TerminalShell? shell = null;
@@ -58,22 +71,34 @@ public sealed partial class TerminalViewModel : ObservableObject, IAsyncDisposab
         await dispatcher.InvokeAsync(() =>
         {
             if (Volatile.Read(ref disposed) != 0) return;
-            shell = SelectedShell; directory = WorkingDirectory; Error = "";
+            shell = SelectedShell;
+            directory = WorkingDirectory;
+            Error = "";
         });
         if (shell is null) return;
         try
         {
             var session = await Task.Run(() => new ConPtySession(shell.Executable, shell.Arguments, directory, new ConPtyOptions { Environment = SharedEnvironment() }));
-            if (Volatile.Read(ref disposed) != 0) { await session.DisposeAsync(); return; }
-            session.Error += value => dispatcher.Post(() => Error = value);
+            if (Volatile.Read(ref disposed) != 0)
+            {
+                await session.DisposeAsync();
+                return;
+            }
+            AttachSession(session);
             bool accepted = false;
             await dispatcher.InvokeAsync(() =>
             {
                 if (Volatile.Read(ref disposed) != 0) return;
                 var viewModel = new TerminalSessionViewModel($"{shell.Name} {++sequence}", session);
-                Sessions.Add(viewModel); SelectedSession = viewModel; accepted = true;
+                Sessions.Add(viewModel);
+                SelectedSession = viewModel;
+                accepted = true;
             });
-            if (!accepted) await session.DisposeAsync();
+            if (!accepted)
+            {
+                DetachSession(session);
+                await session.DisposeAsync();
+            }
         }
         catch (Exception ex) { await dispatcher.InvokeAsync(() => Error = ex.Message); }
     }
@@ -89,7 +114,7 @@ public sealed partial class TerminalViewModel : ObservableObject, IAsyncDisposab
             var options = new ConPtyOptions { Environment = ProxyEnvironment.Merge(SharedEnvironment(), start.Environment), ObserveOutput = start.ObserveOutput, KeepOutputFlowing = true };
             return new ConPtySession(start.Executable, start.Arguments, start.WorkingDirectory, options);
         });
-        session.Error += value => dispatcher.Post(() => Error = value);
+        AttachSession(session);
         TerminalSessionViewModel? accepted = null;
         TerminalSessionViewModel? replaced = null;
         await dispatcher.InvokeAsync(() =>
@@ -97,12 +122,26 @@ public sealed partial class TerminalViewModel : ObservableObject, IAsyncDisposab
             if (Volatile.Read(ref disposed) != 0) return;
             accepted = new TerminalSessionViewModel(start.Title, session, start.TaskLabel);
             var index = start.Replacing is { } previous ? Sessions.IndexOf(previous) : -1;
-            if (index >= 0) { replaced = start.Replacing; Sessions[index] = accepted; }
+            if (index >= 0)
+            {
+                replaced = start.Replacing;
+                Sessions[index] = accepted;
+            }
             else Sessions.Add(accepted);
-            SelectedSession = accepted; Error = "";
+            SelectedSession = accepted;
+            Error = "";
         });
-        if (accepted is null) { await session.DisposeAsync(); return null; }
-        if (replaced is not null) await replaced.Session.DisposeAsync();
+        if (accepted is null)
+        {
+            DetachSession(session);
+            await session.DisposeAsync();
+            return null;
+        }
+        if (replaced is not null)
+        {
+            DetachSession(replaced.Session);
+            await replaced.Session.DisposeAsync();
+        }
         return accepted;
     }
     /// <summary>Closes a tab, ending its program.</summary>
@@ -114,23 +153,43 @@ public sealed partial class TerminalViewModel : ObservableObject, IAsyncDisposab
             removed = Sessions.Remove(tab);
             if (removed && (SelectedSession is null || ReferenceEquals(SelectedSession, tab))) SelectedSession = Sessions.LastOrDefault();
         });
-        if (removed) await tab.Session.DisposeAsync();
+        if (removed)
+        {
+            DetachSession(tab.Session);
+            await tab.Session.DisposeAsync();
+        }
     }
-    [RelayCommand] private async Task CloseSessionAsync()
+
+    [RelayCommand]
+    private async Task CloseSessionAsync()
     {
         TerminalSessionViewModel? selected = null;
         await dispatcher.InvokeAsync(() =>
         {
             selected = SelectedSession;
             if (selected is null) return;
-            Sessions.Remove(selected); SelectedSession = Sessions.LastOrDefault();
+            Sessions.Remove(selected);
+            SelectedSession = Sessions.LastOrDefault();
         });
-        if (selected is not null) await selected.Session.DisposeAsync();
+        if (selected is not null)
+        {
+            DetachSession(selected.Session);
+            await selected.Session.DisposeAsync();
+        }
     }
-    [RelayCommand] private async Task InterruptAsync()
+
+    [RelayCommand]
+    private async Task InterruptAsync()
     {
         if (SelectedSession is not { } selected) return;
-        try { await selected.Session.WriteAsync("\u0003"); } catch (Exception ex) { Error = ex.Message; }
+        try
+        {
+            await selected.Session.WriteAsync("\u0003");
+        }
+        catch (Exception ex)
+        {
+            Error = ex.Message;
+        }
     }
     public async ValueTask DisposeAsync()
     {
@@ -140,12 +199,32 @@ public sealed partial class TerminalViewModel : ObservableObject, IAsyncDisposab
         await dispatcher.InvokeAsync(() =>
         {
             sessions = Sessions.ToArray();
-            Sessions.Clear(); SelectedSession = null;
+            Sessions.Clear();
+            SelectedSession = null;
             pendingOperations = new[] { NewSessionCommand.ExecutionTask, CloseSessionCommand.ExecutionTask }.OfType<Task>().ToArray();
         }).ConfigureAwait(false);
         // A creation already running observes disposed and tears down its new process before returning.
         await Task.WhenAll(pendingOperations).ConfigureAwait(false);
-        foreach (var session in sessions) await session.Session.DisposeAsync().ConfigureAwait(false);
+        foreach (var session in sessions)
+        {
+            DetachSession(session.Session);
+            await session.Session.DisposeAsync();
+        }
+    }
+    private void AttachSession(ConPtySession session)
+    {
+        Action<string> handler = value => dispatcher.Post(() => Error = value);
+        lock (errorHandlersGate) errorHandlers[session] = handler;
+        session.Error += handler;
+    }
+    private void DetachSession(ConPtySession session)
+    {
+        Action<string>? handler;
+        lock (errorHandlersGate)
+        {
+            if (!errorHandlers.Remove(session, out handler)) return;
+        }
+        session.Error -= handler;
     }
     /// <summary>The shared variables for a program starting now. One that cannot be read leaves the program WpfStudio's own environment rather than keep it from starting.</summary>
     private IReadOnlyDictionary<string, string>? SharedEnvironment()

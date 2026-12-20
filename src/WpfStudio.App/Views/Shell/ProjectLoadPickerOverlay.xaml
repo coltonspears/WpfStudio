@@ -37,7 +37,7 @@
         </StackPanel>
         <Grid>
           <ListBox ItemsSource="{Binding Projects}" Height="340" Margin="-4,0,-4,0" Padding="0" AutomationProperties.Name="Projects to load"
-                   VirtualizingPanel.IsVirtualizing="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                   VirtualizingPanel.IsVirtualizing="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
             <ListBox.ItemContainerStyle>
               <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                 <Setter Property="Padding" Value="8,4" />

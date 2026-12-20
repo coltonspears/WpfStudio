@@ -36,13 +36,24 @@ public sealed partial class GitViewModel
     public GitCompareViewModel Compare => _compare ??= Created(new GitCompareViewModel(_service, this), compare => compare.Apply(_refs));
 
     // The tabs are made when first shown, after the refresh that read the branches: they start from what it read.
-    private static T Created<T>(T model, Action<T> apply) { apply(model); return model; }
+    private static T Created<T>(T model, Action<T> apply)
+    {
+        apply(model);
+        return model;
+    }
 
     /// <summary>How Pull integrates the upstream, remembered per repository.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(PullToolTip))] public partial GitPullMode PullMode { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PullToolTip))]
+    public partial GitPullMode PullMode { get; set; }
+
     public IReadOnlyList<GitChoice<GitPullMode>> PullModes { get; } = [.. new[] { GitPullMode.FastForwardOnly, GitPullMode.Merge, GitPullMode.Rebase }.Select(mode => new GitChoice<GitPullMode>(mode, GitWorkflow.PullModeText(mode)))];
+
     public string PullToolTip => $"Save documents, then pull ({GitWorkflow.PullModeText(PullMode)}). Requires no uncommitted changes to tracked files.";
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(StashAndRetryCommand))] public partial bool CanStashAndRetry { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StashAndRetryCommand))]
+    public partial bool CanStashAndRetry { get; set; }
 
     partial void OnPullModeChanged(GitPullMode value)
     {
@@ -52,8 +63,15 @@ public sealed partial class GitViewModel
 
     private async Task SavePullModeAsync(string root, GitPullMode mode)
     {
-        try { await _service.SetPullModeAsync(root, mode); AppendOutput($"Pull now uses {GitWorkflow.PullModeText(mode)} in this repository."); }
-        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception) { Error = GitDiagnosticSanitizer.Redact(exception.Message); }
+        try
+        {
+            await _service.SetPullModeAsync(root, mode);
+            AppendOutput($"Pull now uses {GitWorkflow.PullModeText(mode)} in this repository.");
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            Error = GitDiagnosticSanitizer.Redact(exception.Message);
+        }
     }
 
     private void ApplyDaily(GitSnapshot snapshot)
@@ -66,7 +84,11 @@ public sealed partial class GitViewModel
         _branchManager?.Apply(_refs);
         _compare?.Apply(_refs);
         // The offer stands while there is something to stash.
-        if (!snapshot.Changes.Any(change => change.IndexStatus != '?')) { _stashRetry = null; CanStashAndRetry = false; }
+        if (!snapshot.Changes.Any(change => change.IndexStatus != '?'))
+        {
+            _stashRetry = null;
+            CanStashAndRetry = false;
+        }
         ApplyCommitOptions();
     }
 
@@ -138,7 +160,8 @@ public sealed partial class GitViewModel
     private Task StashAndRetryAsync(CancellationToken cancel)
     {
         var retry = _stashRetry!;
-        _stashRetry = null; CanStashAndRetry = false;
+        _stashRetry = null;
+        CanStashAndRetry = false;
         return MutateAsync(retry.Label + " after stashing", async token =>
         {
             var message = "Before " + retry.Label.ToLowerInvariant();
@@ -157,7 +180,11 @@ public sealed partial class GitViewModel
 
     private async Task<bool> ConfirmAsync(string title, string message)
     {
-        if (Dialogs is null) { Error = "This action needs a confirmation, which cannot be shown here."; return false; }
+        if (Dialogs is null)
+        {
+            Error = "This action needs a confirmation, which cannot be shown here.";
+            return false;
+        }
         return await Dialogs.ConfirmAsync(title, message);
     }
 

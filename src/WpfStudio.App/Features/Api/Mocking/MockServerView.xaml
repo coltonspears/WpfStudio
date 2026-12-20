@@ -7,9 +7,6 @@
   <!-- The mock server: start and stop, its address, the routes and their responses, and the requests it received. DataContext is MockServerViewModel. -->
   <UserControl.Resources>
     <ResourceDictionary>
-      <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="/WpfStudio;component/Features/Api/ApiStyles.xaml" />
-      </ResourceDictionary.MergedDictionaries>
       <!-- Editing a cell's control selects its row, so the editor beside the grid follows. -->
       <Style x:Key="RouteRow" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
         <Style.Triggers>
@@ -204,7 +201,16 @@
                               Width="260" HorizontalAlignment="Left" AutomationProperties.Name="Which response"
                               ToolTip="Which response a request gets. With the header, send x-mock-response: 404, or a response's name." />
                   </DockPanel>
-                  <ListBox DockPanel.Dock="Top" ItemsSource="{Binding Responses}" SelectedItem="{Binding SelectedResponse}" DisplayMemberPath="Label" MaxHeight="96" Margin="0,0,0,8" AutomationProperties.Name="Responses" />
+                  <ListBox DockPanel.Dock="Top"
+                           ItemsSource="{Binding Responses}"
+                           SelectedItem="{Binding SelectedResponse}"
+                           DisplayMemberPath="Label"
+                           MaxHeight="96"
+                           Margin="0,0,0,8"
+                           VirtualizingPanel.IsVirtualizing="True"
+                           VirtualizingPanel.VirtualizationMode="Recycling"
+                           VirtualizingPanel.ScrollUnit="Pixel"
+                           AutomationProperties.Name="Responses" />
                   <DockPanel DataContext="{Binding SelectedResponse}">
                     <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
                       <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>

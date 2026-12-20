@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using WpfStudio.Api.Models;
 
 namespace WpfStudio.Api.GraphQL;
 
@@ -340,7 +341,7 @@ public static class GraphQLQueryBuilder
             values[variable.Name] = Placeholder(variable.Type, schema);
             changed = true;
         }
-        return changed ? values.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) : json;
+        return changed ? values.ToJsonString(ApiJson.Readable) : json;
     }
 
     private static JsonNode? Placeholder(GraphQLTypeRef type, GraphQLSchema? schema)

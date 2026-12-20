@@ -4,6 +4,8 @@ using System.ComponentModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
+using Microsoft.Extensions.Logging;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Documents;
 using WpfStudio.Core.Packages;
@@ -21,12 +23,12 @@ public partial class PackagesViewModel
     public const string SolutionScopeId = "*solution*";
     private readonly Func<string, IReadOnlyList<FileChange>, string, Task<bool>>? _reviewChanges;
     private readonly IDesktopService? _desktop;
+    private readonly HashSet<PackageVersionRow> _observedUpdates = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<PackageVersionRow> _observedVulnerabilities = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<PackageVersionRow> _observedConsolidation = new(ReferenceEqualityComparer.Instance);
     private CancellationTokenSource _versionLoads = new();
     private string? _checkedOnOpen;
     private bool _applyingSettings;
-
-    /// <summary>A sentence for the shell's status bar, such as the result of the check after a solution opens.</summary>
-    public event Action<string>? StatusReported;
 
     public ObservableCollection<PackageUpdateRow> Updates { get; } = [];
     public ObservableCollection<VulnerablePackageRow> Vulnerabilities { get; } = [];
@@ -34,14 +36,29 @@ public partial class PackagesViewModel
     public IReadOnlyList<PackageOfferChoice> OfferChoices { get; } =
         [new("Latest version", PackageUpdateRange.Latest), new("Latest minor version", PackageUpdateRange.Minor), new("Latest patch version", PackageUpdateRange.Patch)];
 
-    [ObservableProperty] public partial PackageOfferChoice SelectedOffer { get; set; } = new("Latest version", PackageUpdateRange.Latest);
-    [ObservableProperty] public partial bool IncludeUpdatePrerelease { get; set; }
-    [ObservableProperty] public partial bool CheckVulnerabilitiesOnOpen { get; set; }
-    [ObservableProperty] public partial bool ShowTransitive { get; set; }
-    [ObservableProperty] public partial bool ShowDeprecated { get; set; }
-    [ObservableProperty] public partial string UpdatesSummary { get; set; } = "Not checked yet. Check now asks the package sources for newer versions.";
-    [ObservableProperty] public partial string VulnerabilitiesSummary { get; set; } = "Not checked yet. Check now asks the package sources for known advisories, including transitive packages.";
-    [ObservableProperty] public partial string ConsolidationSummary { get; set; } = "Not checked yet. Check now compares the versions each project references.";
+    [ObservableProperty]
+    public partial PackageOfferChoice SelectedOffer { get; set; } = new("Latest version", PackageUpdateRange.Latest);
+
+    [ObservableProperty]
+    public partial bool IncludeUpdatePrerelease { get; set; }
+
+    [ObservableProperty]
+    public partial bool CheckVulnerabilitiesOnOpen { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowTransitive { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowDeprecated { get; set; }
+
+    [ObservableProperty]
+    public partial string UpdatesSummary { get; set; } = "Not checked yet. Check now asks the package sources for newer versions.";
+
+    [ObservableProperty]
+    public partial string VulnerabilitiesSummary { get; set; } = "Not checked yet. Check now asks the package sources for known advisories, including transitive packages.";
+
+    [ObservableProperty]
+    public partial string ConsolidationSummary { get; set; } = "Not checked yet. Check now compares the versions each project references.";
 
     public bool IsSolutionScope => SelectedProject?.Id == SolutionScopeId;
     public int VulnerabilityCount => Vulnerabilities.Count;
@@ -50,17 +67,72 @@ public partial class PackagesViewModel
     private void InitializeSolutionTools()
     {
         SelectedOffer = OfferChoices[0];
-        Vulnerabilities.CollectionChanged += (_, _) => { OnPropertyChanged(nameof(VulnerabilityCount)); OnPropertyChanged(nameof(HasVulnerabilities)); };
+        Vulnerabilities.CollectionChanged += OnVulnerabilitiesChanged;
         Updates.CollectionChanged += OnRowsChanged;
         Vulnerabilities.CollectionChanged += OnRowsChanged;
         Consolidation.CollectionChanged += OnRowsChanged;
     }
 
+    private void DisposeSolutionTools()
+    {
+        Vulnerabilities.CollectionChanged -= OnVulnerabilitiesChanged;
+        Updates.CollectionChanged -= OnRowsChanged;
+        Vulnerabilities.CollectionChanged -= OnRowsChanged;
+        Consolidation.CollectionChanged -= OnRowsChanged;
+        DetachAllRows(_observedUpdates);
+        DetachAllRows(_observedVulnerabilities);
+        DetachAllRows(_observedConsolidation);
+    }
+
+    private void OnVulnerabilitiesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(VulnerabilityCount));
+        OnPropertyChanged(nameof(HasVulnerabilities));
+    }
+
+    private HashSet<PackageVersionRow> TrackedRowsFor(object? sender) =>
+        ReferenceEquals(sender, Updates)
+            ? _observedUpdates
+            : ReferenceEquals(sender, Vulnerabilities)
+                ? _observedVulnerabilities
+                : _observedConsolidation;
+
+    private void DetachAllRows(HashSet<PackageVersionRow> tracked)
+    {
+        foreach (var row in tracked)
+            row.PropertyChanged -= OnRowPropertyChanged;
+        tracked.Clear();
+    }
+
     /// <summary>Row selections and target versions decide what the commands can do.</summary>
     private void OnRowsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        foreach (var row in e.NewItems?.OfType<PackageVersionRow>() ?? []) row.PropertyChanged += OnRowPropertyChanged;
-        foreach (var row in e.OldItems?.OfType<PackageVersionRow>() ?? []) row.PropertyChanged -= OnRowPropertyChanged;
+        var tracked = TrackedRowsFor(sender);
+        if (e.Action == NotifyCollectionChangedAction.Reset)
+        {
+            DetachAllRows(tracked);
+            if (sender is IEnumerable<PackageVersionRow> current)
+            {
+                foreach (var row in current)
+                {
+                    if (tracked.Add(row))
+                        row.PropertyChanged += OnRowPropertyChanged;
+                }
+            }
+        }
+        else
+        {
+            foreach (var row in e.OldItems?.OfType<PackageVersionRow>() ?? [])
+            {
+                if (tracked.Remove(row))
+                    row.PropertyChanged -= OnRowPropertyChanged;
+            }
+            foreach (var row in e.NewItems?.OfType<PackageVersionRow>() ?? [])
+            {
+                if (tracked.Add(row))
+                    row.PropertyChanged += OnRowPropertyChanged;
+            }
+        }
         NotifySolutionCommands();
     }
     private void OnRowPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -71,15 +143,22 @@ public partial class PackagesViewModel
     partial void OnIsBusyChanged(bool value) => NotifySolutionCommands();
     private void NotifySolutionCommands()
     {
-        CheckUpdatesCommand.NotifyCanExecuteChanged(); UpdateSelectedCommand.NotifyCanExecuteChanged(); UpdateAllCommand.NotifyCanExecuteChanged();
-        CheckVulnerabilitiesCommand.NotifyCanExecuteChanged(); FixVulnerabilityCommand.NotifyCanExecuteChanged();
-        CheckConsolidationCommand.NotifyCanExecuteChanged(); ConsolidateCommand.NotifyCanExecuteChanged(); ConvertToCentralCommand.NotifyCanExecuteChanged();
+        CheckUpdatesCommand.NotifyCanExecuteChanged();
+        UpdateSelectedCommand.NotifyCanExecuteChanged();
+        UpdateAllCommand.NotifyCanExecuteChanged();
+        CheckVulnerabilitiesCommand.NotifyCanExecuteChanged();
+        FixVulnerabilityCommand.NotifyCanExecuteChanged();
+        CheckConsolidationCommand.NotifyCanExecuteChanged();
+        ConsolidateCommand.NotifyCanExecuteChanged();
+        ConvertToCentralCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>Lists belong to the workspace they were checked in; a new one starts empty.</summary>
     private void ResetSolutionTools()
     {
-        _versionLoads.Cancel(); _versionLoads.Dispose(); _versionLoads = new();
+        _versionLoads.Cancel();
+        _versionLoads.Dispose();
+        _versionLoads = new();
         ForgetChecksExcept(null);
     }
 
@@ -92,9 +171,24 @@ public partial class PackagesViewModel
     private void ForgetChecksExcept(string? target)
     {
         bool Stale((string Target, string Scope)? from) => from is null || !string.Equals(from.Value.Target, target, StringComparison.OrdinalIgnoreCase);
-        if (Stale(_updatesFrom)) { _updatesFrom = null; Updates.Clear(); UpdatesSummary = "Not checked yet. Check now asks the package sources for newer versions."; }
-        if (Stale(_vulnerabilitiesFrom)) { _vulnerabilitiesFrom = null; Vulnerabilities.Clear(); VulnerabilitiesSummary = "Not checked yet. Check now asks the package sources for known advisories, including transitive packages."; }
-        if (Stale(_consolidationFrom)) { _consolidationFrom = null; Consolidation.Clear(); ConsolidationSummary = "Not checked yet. Check now compares the versions each project references."; }
+        if (Stale(_updatesFrom))
+        {
+            _updatesFrom = null;
+            Updates.Clear();
+            UpdatesSummary = "Not checked yet. Check now asks the package sources for newer versions.";
+        }
+        if (Stale(_vulnerabilitiesFrom))
+        {
+            _vulnerabilitiesFrom = null;
+            Vulnerabilities.Clear();
+            VulnerabilitiesSummary = "Not checked yet. Check now asks the package sources for known advisories, including transitive packages.";
+        }
+        if (Stale(_consolidationFrom))
+        {
+            _consolidationFrom = null;
+            Consolidation.Clear();
+            ConsolidationSummary = "Not checked yet. Check now compares the versions each project references.";
+        }
     }
 
     private static bool IsSolutionFile(string? path) => Path.GetExtension(path ?? "").ToLowerInvariant() is ".sln" or ".slnx" or ".slnf";
@@ -112,8 +206,16 @@ public partial class PackagesViewModel
     private async Task SaveSettingsAsync(bool checkOnOpen)
     {
         // The other settings (the source remembered for each workspace) are kept as they are.
-        try { await EnsureSettingsAsync(); _settings = _settings with { CheckVulnerabilitiesOnOpen = checkOnOpen }; await _service.SaveSettingsAsync(_settings); }
-        catch (Exception ex) { Warning = "The setting could not be saved: " + ex.Message; }
+        try
+        {
+            await EnsureSettingsAsync();
+            _settings = _settings with { CheckVulnerabilitiesOnOpen = checkOnOpen };
+            await _service.SaveSettingsAsync(_settings);
+        }
+        catch (Exception ex)
+        {
+            Warning = "The setting could not be saved: " + ex.Message;
+        }
     }
 
     /// <summary>
@@ -126,21 +228,36 @@ public partial class PackagesViewModel
         {
             await EnsureSettingsAsync();
             if (!CheckVulnerabilitiesOnOpen) return;
-            await Task.Delay(TimeSpan.FromSeconds(3));
+            await Task.Delay(TimeSpan.FromSeconds(3), _time, _lifetime.Token);
             if (_disposed || IsBusy || !string.Equals(_workspacePath, path, StringComparison.OrdinalIgnoreCase)) return;
             var target = IsSolutionFile(path) ? path : RealProjects.FirstOrDefault()?.ProjectPath;
             if (target is null) return;
             await RunAsync("Checking the solution for vulnerable packages…", token => CheckVulnerabilitiesCoreAsync(target, IsSolutionFile(path) ? "the solution" : Path.GetFileNameWithoutExtension(target), token));
             if (Vulnerabilities.Count > 0 && !_disposed)
-                StatusReported?.Invoke($"{Vulnerabilities.Count} vulnerable package{(Vulnerabilities.Count == 1 ? "" : "s")} found. Open Tools > NuGet packages > Vulnerabilities to fix them.");
+            {
+                _messenger.Send(new PackageStatusReportedMessage(
+                    this,
+                    $"{Vulnerabilities.Count} vulnerable package{(Vulnerabilities.Count == 1 ? "" : "s")} found. Open Tools > NuGet packages > Vulnerabilities to fix them."));
+            }
         }
-        catch (Exception ex) { Warning = "The vulnerability check could not run: " + ex.Message; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested || _disposed)
+        {
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Vulnerability check on open failed");
+            Warning = "The vulnerability check could not run: " + ex.Message;
+        }
     }
 
     private void ScheduleCheckOnOpen(WorkspaceSnapshot? workspace)
     {
         // Closing the solution forgets it, so opening it again checks again.
-        if (workspace is null) { _checkedOnOpen = null; return; }
+        if (workspace is null)
+        {
+            _checkedOnOpen = null;
+            return;
+        }
         if (workspace.Cached || string.Equals(_checkedOnOpen, workspace.Path, StringComparison.OrdinalIgnoreCase)) return;
         _checkedOnOpen = workspace.Path;
         CheckOnOpenAsync(workspace.Path).Forget();
@@ -159,7 +276,11 @@ public partial class PackagesViewModel
         var report = await _service.ListAsync(new(target, PackageListKind.Outdated, IncludePrerelease: IncludeUpdatePrerelease, Range: SelectedOffer.Range), token);
         token.ThrowIfCancellationRequested();
         var rows = PackageSummaries.Updates(report);
-        Updates.Clear(); foreach (var row in rows) Updates.Add(new(row, LoadRowVersionsAsync));
+        Updates.Clear();
+        foreach (var row in rows)
+        {
+            Updates.Add(new(row, LoadRowVersionsAsync));
+        }
         _updatesFrom = (target, scope);
         UpdatesSummary = rows.Count == 0 ? $"Every package in {scope} is up to date ({SelectedOffer.Label.ToLowerInvariant()})."
             : $"{rows.Count} package{(rows.Count == 1 ? " has" : "s have")} newer versions in {scope}{Truncated(rows)}. Choose the versions, then update.";
@@ -176,7 +297,11 @@ public partial class PackagesViewModel
         var report = await _service.ListAsync(new(target, PackageListKind.Vulnerable, IncludeTransitive: true), token);
         token.ThrowIfCancellationRequested();
         var summaries = PackageSummaries.Vulnerabilities(report);
-        Vulnerabilities.Clear(); foreach (var summary in summaries) Vulnerabilities.Add(new(summary, LoadRowVersionsAsync));
+        Vulnerabilities.Clear();
+        foreach (var summary in summaries)
+        {
+            Vulnerabilities.Add(new(summary, LoadRowVersionsAsync));
+        }
         _vulnerabilitiesFrom = (target, scope);
         VulnerabilitiesSummary = summaries.Count == 0 ? $"No known vulnerabilities in {scope} with the configured sources."
             : $"{summaries.Count} vulnerable package{(summaries.Count == 1 ? "" : "s")} in {scope}{Truncated(summaries)}. Open an advisory to see the fixed versions.";
@@ -208,7 +333,11 @@ public partial class PackagesViewModel
         var report = await _service.ListAsync(new(target, PackageListKind.Installed), token);
         token.ThrowIfCancellationRequested();
         var rows = PackageSummaries.Consolidation(report);
-        Consolidation.Clear(); foreach (var row in rows) Consolidation.Add(new(row, LoadRowVersionsAsync));
+        Consolidation.Clear();
+        foreach (var row in rows)
+        {
+            Consolidation.Add(new(row, LoadRowVersionsAsync));
+        }
         _consolidationFrom = (target, scope);
         ConsolidationSummary = rows.Count == 0 ? $"Each package is at one version across {scope}."
             : $"{rows.Count} package{(rows.Count == 1 ? " is" : "s are")} referenced at more than one version in {scope}{Truncated(rows)}.";
@@ -247,7 +376,11 @@ public partial class PackagesViewModel
     private async Task LoadRowVersionsAsync(PackageVersionRow row)
     {
         var source = SelectedSource ?? Sources.FirstOrDefault();
-        if (source is null) { row.AllowReload(); return; }
+        if (source is null)
+        {
+            row.AllowReload();
+            return;
+        }
         var token = _versionLoads.Token;
         try
         {
@@ -257,7 +390,14 @@ public partial class PackagesViewModel
             row.SetVersions(versions);
         }
         catch (OperationCanceledException) { row.AllowReload(); }
-        catch (Exception ex) { row.AllowReload(); if (!token.IsCancellationRequested) Warning = $"The versions of {row.Id} could not be loaded from {source.Name}: {ex.Message}"; }
+        catch (Exception ex)
+        {
+            row.AllowReload();
+            if (!token.IsCancellationRequested)
+            {
+                Warning = $"The versions of {row.Id} could not be loaded from {source.Name}: {ex.Message}";
+            }
+        }
     }
 
     private string AssetsPath(string projectPath) =>
@@ -277,6 +417,7 @@ public partial class PackagesViewModel
 
     [RelayCommand(CanExecute = nameof(CanUpdateSelected))]
     private Task UpdateSelectedAsync() => UpdateAsync(Updates.Where(row => row.IsSelected).ToArray());
+
     [RelayCommand(CanExecute = nameof(CanUpdateAll))]
     private Task UpdateAllAsync() => UpdateAsync(Updates.ToArray());
 
@@ -300,8 +441,15 @@ public partial class PackagesViewModel
         var update = row.Summary.Usages.Where(usage => !usage.IsTransitive).Select(usage => new PackageVersionChange(usage.ProjectPath, row.Id, version)).ToArray();
         var add = row.Summary.Usages.Where(usage => usage.IsTransitive).Select(usage => new PackageVersionChange(usage.ProjectPath, row.Id, version)).ToArray();
         var (target, scope) = _vulnerabilitiesFrom ?? (SelectedProject!.ProjectPath, ScopeName);
-        return ApplyEditsAsync($"Fix {row.Id} {row.Version}", planner => { planner.SetVersions(update); return planner.AddDirectReferences(add); },
-            $"{row.Id} is now at {version}.", token => CheckVulnerabilitiesCoreAsync(target, scope, token));
+        return ApplyEditsAsync(
+            $"Fix {row.Id} {row.Version}",
+            planner =>
+            {
+                planner.SetVersions(update);
+                return planner.AddDirectReferences(add);
+            },
+            $"{row.Id} is now at {version}.",
+            token => CheckVulnerabilitiesCoreAsync(target, scope, token));
     }
 
     [RelayCommand]
@@ -353,7 +501,11 @@ public partial class PackagesViewModel
         await RunAsync(title + "…", async token =>
         {
             if (_reviewChanges is null) throw new InvalidOperationException("Package edits need the change review, which is not available here.");
-            if (!await _saveBeforeChange()) { Status = "Package change cancelled because modified documents could not be saved."; return; }
+            if (!await _saveBeforeChange())
+            {
+                Status = "Package change cancelled because modified documents could not be saved.";
+                return;
+            }
             token.ThrowIfCancellationRequested();
             var plan = await Task.Run(() => build(new PackageEditPlanner(PackageEditFiles.ReadText)), token);
             token.ThrowIfCancellationRequested();
@@ -365,10 +517,14 @@ public partial class PackagesViewModel
             }
             var changes = plan.Files.Select(file => new FileChange(file.Path, file.Before, file.After, file.Summary)).ToArray();
             var notes = plan.Skipped.Count == 0 ? "Restore runs once after the files are written." : "Left alone:" + Environment.NewLine + string.Join(Environment.NewLine, plan.Skipped);
-            if (!await _reviewChanges(title, changes, notes)) { Status = "Package change cancelled. Nothing was written."; return; }
+            if (!await _reviewChanges(title, changes, notes))
+            {
+                Status = "Package change cancelled. Nothing was written.";
+                return;
+            }
             token.ThrowIfCancellationRequested();
             var written = await PackageEditFiles.WriteAsync(plan, token);
-            Output = "";
+            SetOutput("");
             var output = NewOutput();
             try
             {
@@ -394,7 +550,11 @@ public partial class PackagesViewModel
                 if (!_disposed)
                 {
                     try { await _workspaceChanged(); }
-                    catch (Exception ex) { AppendOutput("Workspace refresh failed: " + ex.Message); Warning = "Package files changed. Reopen the workspace if language services are stale."; }
+                    catch (Exception ex)
+                    {
+                        AppendOutput("Workspace refresh failed: " + ex.Message);
+                        Warning = "Package files changed. Reopen the workspace if language services are stale.";
+                    }
                 }
             }
             var status = Status;
@@ -425,9 +585,20 @@ public partial class PackagesViewModel
     /// <summary>Turning an option on reads the project again; turning it off only takes the extra rows or marks away.</summary>
     private void ReloadInstalled(bool on, Func<InstalledPackage, InstalledPackage?> strip)
     {
-        if (on) { if (_active && CanRefresh()) RefreshCommand.Execute(null); return; }
+        if (on)
+        {
+            if (_active && CanRefresh())
+            {
+                RefreshCommand.Execute(null);
+            }
+            return;
+        }
         var rows = Installed.Select(strip).OfType<InstalledPackage>().ToArray();
-        Installed.Clear(); foreach (var row in rows) Installed.Add(row);
+        Installed.Clear();
+        foreach (var row in rows)
+        {
+            Installed.Add(row);
+        }
     }
 
     private async Task AddInstalledExtrasAsync(WorkspaceProject project, CancellationToken token)

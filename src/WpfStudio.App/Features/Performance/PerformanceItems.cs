@@ -8,12 +8,22 @@ public sealed partial class RecordingItem(TraceRecordingStatus status) : Observa
 {
     public string Id { get; } = status.RecordingId;
     public string Title { get; } = $"{status.ProcessName} · PID {status.ProcessId}";
-    [ObservableProperty] public partial string Elapsed { get; set; } = "0:00";
-    [ObservableProperty] public partial string Size { get; set; } = "";
-    [ObservableProperty] public partial string Counters { get; set; } = "";
-    [ObservableProperty] public partial bool TargetExited { get; set; }
+
+    [ObservableProperty]
+    public partial string Elapsed { get; set; } = "0:00";
+
+    [ObservableProperty]
+    public partial string Size { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Counters { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool TargetExited { get; set; }
+
     /// <summary>Stopping reads the whole trace, which can take a while; the row says so instead of looking stuck.</summary>
-    [ObservableProperty] public partial bool IsStopping { get; set; }
+    [ObservableProperty]
+    public partial bool IsStopping { get; set; }
 
     public void Update(TraceRecordingStatus status)
     {
@@ -118,8 +128,12 @@ public sealed partial class CallTreeRow(TraceCallTreeNode node, int depth, strin
     public double Ratio => Node.Share;
     public System.Windows.Thickness Indent => new(Depth * 14, 0, 0, 0);
     public string ToolTip => $"{Node.Method}\n{Node.Module}\nTotal {Inclusive} ({Share})" + (Node.Self > 0 ? $" · Self {Self}" : "");
-    [ObservableProperty] public partial bool IsExpanded { get; set; }
-    [ObservableProperty] public partial bool IsLoading { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsLoading { get; set; }
 }
 
 public sealed record TraceEventItem(TraceEventRow Row, string ThreadName)

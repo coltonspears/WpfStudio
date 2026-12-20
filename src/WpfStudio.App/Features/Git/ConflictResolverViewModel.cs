@@ -16,29 +16,48 @@ public sealed partial class ConflictItem(int number, ConflictBlock block, Action
     public string Current => Block.Current.Length == 0 ? "(nothing)" : Block.Current.TrimEnd('\r', '\n');
     public string Incoming => Block.Incoming.Length == 0 ? "(nothing)" : Block.Incoming.TrimEnd('\r', '\n');
     public bool HasBase => Block.Base is not null;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ChoiceText), nameof(IsResolved))] public partial ConflictChoice Choice { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ChoiceText))]
+    [NotifyPropertyChangedFor(nameof(IsResolved))]
+    public partial ConflictChoice Choice { get; set; }
+
     public string ChoiceText => Choice switch
     {
         ConflictChoice.Current => "Keeps current", ConflictChoice.Incoming => "Keeps incoming",
         ConflictChoice.CurrentThenIncoming => "Keeps both, current first", ConflictChoice.IncomingThenCurrent => "Keeps both, incoming first",
         ConflictChoice.Base => "Keeps the common ancestor", _ => "Not resolved"
     };
+
     public bool IsResolved => Choice != ConflictChoice.Unresolved;
+
     partial void OnChoiceChanged(ConflictChoice value) => changed();
-    [RelayCommand] private void Choose(ConflictChoice choice) => Choice = choice;
+
+    [RelayCommand]
+    private void Choose(ConflictChoice choice) => Choice = choice;
 }
 
 /// <summary>The conflict resolver: one conflicted file's blocks, the side chosen for each, and the result they make.</summary>
 public sealed partial class ConflictResolverViewModel(GitService service, IGitOperationHost host) : ObservableObject
 {
     public ObservableCollection<ConflictItem> Conflicts { get; } = [];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsResolving), nameof(ResolverHeading))] public partial GitConflictFile? ConflictFile { get; set; }
-    [ObservableProperty] public partial string ResolvedPreview { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsResolving))]
+    [NotifyPropertyChangedFor(nameof(ResolverHeading))]
+    public partial GitConflictFile? ConflictFile { get; set; }
+
+    [ObservableProperty]
+    public partial string ResolvedPreview { get; set; } = "";
+
     public bool IsResolving => ConflictFile is not null;
+
     public string ResolverHeading => ConflictFile is null ? "" : $"{ConflictFile.RelativePath} · {Conflicts.Count(c => c.IsResolved)} of {Conflicts.Count} resolved";
+
     public bool AllConflictsChosen => Conflicts.Count > 0 && Conflicts.All(c => c.IsResolved);
 
     private bool CanResolve(GitChange? change) => host.CanOperate && change is { IsConflict: true };
+
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanResolve))]
     private Task ResolveConflictsAsync(GitChange? change, CancellationToken cancel) => host.RunAsync("Open conflicts", async token =>
     {
@@ -53,8 +72,18 @@ public sealed partial class ConflictResolverViewModel(GitService service, IGitOp
         UpdateResolution();
         host.ReportStatus($"{file.Blocks.Count} conflict{(file.Blocks.Count == 1 ? "" : "s")} in {file.RelativePath}");
     }, cancel);
-    [RelayCommand] private void ChooseAll(ConflictChoice choice) { foreach (var conflict in Conflicts) conflict.Choice = choice; }
+
+    [RelayCommand]
+    private void ChooseAll(ConflictChoice choice)
+    {
+        foreach (var conflict in Conflicts)
+        {
+            conflict.Choice = choice;
+        }
+    }
+
     private bool CanApplyResolution() => host.CanOperate && ConflictFile is not null && AllConflictsChosen;
+
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanApplyResolution))]
     private Task ApplyResolutionAsync(CancellationToken cancel)
     {
@@ -67,7 +96,14 @@ public sealed partial class ConflictResolverViewModel(GitService service, IGitOp
             return $"Resolved and staged {file.RelativePath}. " + result;
         }, cancel, changesWorkspaceFiles: true);
     }
-    [RelayCommand] private void CloseResolver() { ConflictFile = null; Conflicts.Clear(); ResolvedPreview = ""; }
+
+    [RelayCommand]
+    private void CloseResolver()
+    {
+        ConflictFile = null;
+        Conflicts.Clear();
+        ResolvedPreview = "";
+    }
 
     /// <summary>Closes the open file once the repository no longer lists it as conflicted.</summary>
     internal void CloseIfResolved(IEnumerable<GitChange> changes)
@@ -83,9 +119,14 @@ public sealed partial class ConflictResolverViewModel(GitService service, IGitOp
 
     private void UpdateResolution()
     {
-        OnPropertyChanged(nameof(ResolverHeading)); OnPropertyChanged(nameof(AllConflictsChosen));
+        OnPropertyChanged(nameof(ResolverHeading));
+        OnPropertyChanged(nameof(AllConflictsChosen));
         ApplyResolutionCommand.NotifyCanExecuteChanged();
-        if (ConflictFile is not { } file) { ResolvedPreview = ""; return; }
+        if (ConflictFile is not { } file)
+        {
+            ResolvedPreview = "";
+            return;
+        }
         // Unresolved blocks keep their markers in the preview so it shows what is left.
         var output = new System.Text.StringBuilder();
         var cursor = 0;

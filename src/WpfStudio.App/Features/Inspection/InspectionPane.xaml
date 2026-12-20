@@ -53,7 +53,7 @@
   <TextBlock DockPanel.Dock="Bottom" Text="{Binding Status}" TextWrapping="Wrap" Margin="12,6" Foreground="{DynamicResource MutedBrush}"/>
   <Grid>
    <Grid.ColumnDefinitions><ColumnDefinition Width="310" MinWidth="180"/><ColumnDefinition Width="5"/><ColumnDefinition Width="*" MinWidth="300"/></Grid.ColumnDefinitions>
-   <TreeView ItemsSource="{Binding Tree}" b:Interaction.TrackSelection="True" b:Interaction.SelectionSource="{Binding SelectedNode}" b:Interaction.FollowSelection="True" BorderThickness="0">
+   <TreeView ItemsSource="{Binding Tree}" b:Interaction.TrackSelection="True" b:Interaction.SelectionSource="{Binding SelectedNode}" b:Interaction.FollowSelection="True" BorderThickness="0" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
     <TreeView.ItemContainerStyle><Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}"><Setter Property="IsExpanded" Value="True"/><Setter Property="IsSelected" Value="{Binding IsSelected,Mode=TwoWay}"/></Style></TreeView.ItemContainerStyle>
    </TreeView>
    <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource BorderBrush}"/>
@@ -145,7 +145,7 @@
        <TextBlock Text="{Binding SourceEditStatus}" TextWrapping="Wrap" Margin="0,4,0,0"/>
        </StackPanel>
        </ScrollViewer>
-      <DataGrid ItemsSource="{Binding Properties}" SelectedItem="{Binding SelectedProperty}" b:Interaction.FollowSelection="True" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column">
+      <DataGrid ItemsSource="{Binding Properties}" SelectedItem="{Binding SelectedProperty}" b:Interaction.FollowSelection="True" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
        <DataGrid.Columns>
         <DataGridTextColumn Header="Property" Binding="{Binding Name}" Width="180"/>
         <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="*"/>
@@ -159,7 +159,7 @@
     <TabItem Header="Binding trace history">
      <DockPanel>
       <TextBlock DockPanel.Dock="Top" Text="Historical trace messages are grouped and bounded. A quiet trace does not prove that a binding recovered; select its element for the current status." TextWrapping="Wrap" Margin="8" Foreground="{DynamicResource MutedBrush}"/>
-      <ListBox ItemsSource="{Binding Traces}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox ItemsSource="{Binding Traces}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
        <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="6">
         <TextBlock><Run Text="{Binding Timestamp}"/><Run Text=" · count "/><Run Text="{Binding Count}"/></TextBlock>
         <TextBlock Text="{Binding Message}" TextWrapping="Wrap"/>

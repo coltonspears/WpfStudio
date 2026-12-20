@@ -13,18 +13,26 @@ public sealed partial class DebuggerViewModel
 
     /// <summary>What the Immediate window printed, oldest first; the oldest go past <see cref="ImmediateLimit"/> lines.</summary>
     public ObservableCollection<DebugVariableViewModel> ImmediateResults { get; } = [];
-    [ObservableProperty] public partial string ImmediateInput { get; set; } = "";
 
-    [RelayCommand] private void ImmediatePrevious() { if (immediateHistory.Previous(ImmediateInput) is { } line) ImmediateInput = line; }
-    [RelayCommand] private void ImmediateNext() { if (immediateHistory.Next() is { } line) ImmediateInput = line; }
-    [RelayCommand] private void ClearImmediate() => ImmediateResults.Clear();
+    [ObservableProperty]
+    public partial string ImmediateInput { get; set; } = "";
+
+    [RelayCommand]
+    private void ImmediatePrevious() { if (immediateHistory.Previous(ImmediateInput) is { } line) ImmediateInput = line; }
+
+    [RelayCommand]
+    private void ImmediateNext() { if (immediateHistory.Next() is { } line) ImmediateInput = line; }
+
+    [RelayCommand]
+    private void ClearImmediate() => ImmediateResults.Clear();
 
     /// <summary>
     /// Evaluates the typed line in the selected frame (context <c>repl</c>) and prints the result, which opens like a
     /// watch when it has members. An assignment goes through <c>setExpression</c> when the adapter has it. A line that
     /// can change the program's state reads the locals and watches again.
     /// </summary>
-    [RelayCommand] private Task EvaluateImmediateAsync() => GuardAsync(async () =>
+    [RelayCommand]
+    private Task EvaluateImmediateAsync() => GuardAsync(async () =>
     {
         var line = ImmediateInput.Trim();
         var command = ImmediateCommand.Parse(line);

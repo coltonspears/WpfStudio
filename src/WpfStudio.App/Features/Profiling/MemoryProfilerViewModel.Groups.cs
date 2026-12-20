@@ -14,10 +14,20 @@ public sealed partial class MemoryProfilerViewModel
     private long _groupsRevision;
     public IReadOnlyList<string> InstanceGroupings { get; } = ["None", "Retention", "Owner", "Generation", "Value"];
     public ObservableCollection<InstanceGroupViewModel> GroupRows { get; } = [];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsGrouped), nameof(GroupingHint))] public partial string InstanceGrouping { get; set; } = "None";
-    [ObservableProperty] public partial MemoryInstanceGroups? InstanceGroups { get; set; }
-    [ObservableProperty] public partial bool IsLoadingGroups { get; set; }
-    [ObservableProperty] public partial string GroupDescription { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsGrouped))]
+    [NotifyPropertyChangedFor(nameof(GroupingHint))]
+    public partial string InstanceGrouping { get; set; } = "None";
+
+    [ObservableProperty]
+    public partial MemoryInstanceGroups? InstanceGroups { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsLoadingGroups { get; set; }
+
+    [ObservableProperty]
+    public partial string GroupDescription { get; set; } = "";
     public bool IsGrouped => InstanceGrouping != "None";
     public string GroupingHint => InstanceGrouping switch
     {
@@ -28,22 +38,40 @@ public sealed partial class MemoryProfilerViewModel
         _ => ""
     };
 
-    partial void OnInstanceGroupingChanged(string value) { if (value == "None") ResetGroups(); else LoadGroupsAsync(_lifetime.Token).Forget(ReportFault); }
+    partial void OnInstanceGroupingChanged(string value)
+    {
+        if (value == "None") ResetGroups();
+        else LoadGroupsAsync(_lifetime.Token).Forget(ReportFault);
+    }
 
     internal void ResetGroups()
     {
-        _groupsRevision++; _groups?.Cancel(); _groups?.Dispose(); _groups = null;
-        GroupRows.Clear(); InstanceGroups = null; GroupDescription = ""; IsLoadingGroups = false;
+        _groupsRevision++;
+        _groups?.Cancel();
+        _groups?.Dispose();
+        _groups = null;
+        GroupRows.Clear();
+        InstanceGroups = null;
+        GroupDescription = "";
+        IsLoadingGroups = false;
     }
 
     private async Task LoadGroupsAsync(CancellationToken token)
     {
         if (_session is not { } session || _disposed || !IsGrouped) return;
-        if (SelectedType is not { } type) { ResetGroups(); GroupDescription = "Choose a type to group its instances."; return; }
+        if (SelectedType is not { } type)
+        {
+            ResetGroups();
+            GroupDescription = "Choose a type to group its instances.";
+            return;
+        }
         ResetGroups();
         _groups = CancellationTokenSource.CreateLinkedTokenSource(token, _lifetime.Token);
-        var groupsToken = _groups.Token; var revision = _revision; var groupsRevision = _groupsRevision;
-        IsLoadingGroups = true; GroupDescription = $"Grouping {type.Count:N0} instances by {InstanceGrouping.ToLowerInvariant()}…";
+        var groupsToken = _groups.Token;
+        var revision = _revision;
+        var groupsRevision = _groupsRevision;
+        IsLoadingGroups = true;
+        GroupDescription = $"Grouping {type.Count:N0} instances by {InstanceGrouping.ToLowerInvariant()}…";
         try
         {
             var groups = await session.GetInstanceGroupsAsync(new(type.Key, InstanceGrouping, HiddenRootKinds: HiddenRootKinds), groupsToken);
@@ -59,8 +87,11 @@ public sealed partial class MemoryProfilerViewModel
         finally { if (groupsRevision == _groupsRevision) IsLoadingGroups = false; }
     }
 
-    [RelayCommand] private void SetInstanceGrouping(string? by) { if (by is not null && InstanceGroupings.Contains(by)) InstanceGrouping = by; }
-    [RelayCommand] private void OpenGroupSample(MemoryObjectInfo? sample) { if (sample is not null) ShowObject(sample.Id); }
+    [RelayCommand]
+    private void SetInstanceGrouping(string? by) { if (by is not null && InstanceGroupings.Contains(by)) InstanceGrouping = by; }
+
+    [RelayCommand]
+    private void OpenGroupSample(MemoryObjectInfo? sample) { if (sample is not null) ShowObject(sample.Id); }
 
     [RelayCommand]
     private void InspectGroup(InstanceGroupViewModel? group)
@@ -74,7 +105,8 @@ public sealed partial class MemoryProfilerViewModel
     {
         if (!TryOpenType(typeKey)) return;
         TypeDetailTab = 1;
-        if (InstanceGrouping == "Retention") LoadGroupsAsync(_lifetime.Token).Forget(ReportFault); else InstanceGrouping = "Retention";
+        if (InstanceGrouping == "Retention") LoadGroupsAsync(_lifetime.Token).Forget(ReportFault);
+        else InstanceGrouping = "Retention";
     }
 }
 
@@ -104,5 +136,7 @@ public sealed partial class InstanceGroupViewModel(MemoryInstanceGroup group, do
     };
     public string ToolTipText => group.Title + (group.Steps.Count > 1 ? "\n" + string.Join("\n  → ", group.Steps) : group.Detail.Length > 0 ? "\n" + group.Detail : "") +
         $"\n{CountText} · retain {RetainedText}" + (HasWaste ? " · " + WastedText : "");
-    [ObservableProperty] public partial bool IsExpanded { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
 }

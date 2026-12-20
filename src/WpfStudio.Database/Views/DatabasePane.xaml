@@ -60,7 +60,14 @@
   <Expander Grid.Row="2" Header="Database objects" IsExpanded="False">
    <DockPanel MaxHeight="250">
     <WrapPanel DockPanel.Dock="Bottom"><Button Content="Use database" Command="{Binding Explorer.UseDatabaseCommand}"/><Button Content="Open definition" Command="{Binding Explorer.OpenDefinitionCommand}"/></WrapPanel>
-    <TreeView ItemsSource="{Binding Explorer.Schema}" behaviors:DatabaseViewBehaviors.TrackSelection="True" behaviors:DatabaseViewBehaviors.SelectedNode="{Binding Explorer.SelectedSchema, Mode=TwoWay}" MinHeight="70" AutomationProperties.Name="SQL schema"/>
+    <TreeView ItemsSource="{Binding Explorer.Schema}"
+              VirtualizingPanel.IsVirtualizing="True"
+              VirtualizingPanel.VirtualizationMode="Recycling"
+              VirtualizingPanel.ScrollUnit="Pixel"
+              behaviors:DatabaseViewBehaviors.TrackSelection="True"
+              behaviors:DatabaseViewBehaviors.SelectedNode="{Binding Explorer.SelectedSchema, Mode=TwoWay}"
+              MinHeight="70"
+              AutomationProperties.Name="SQL schema" />
    </DockPanel>
   </Expander>
   <DockPanel Grid.Row="3">

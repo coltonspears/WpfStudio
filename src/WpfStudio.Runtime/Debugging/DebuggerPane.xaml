@@ -65,14 +65,14 @@
      <ComboBox DockPanel.Dock="Top" ItemsSource="{Binding Threads}" SelectedItem="{Binding SelectedThread}" AutomationProperties.Name="Thread" ToolTip="The thread whose call stack is shown. Stepping and continuing act on it.">
       <ComboBox.ItemTemplate><DataTemplate DataType="{x:Type local:DebugThread}"><StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Name}"/><TextBlock Text="{Binding Id}" Foreground="{DynamicResource SubtleBrush}" Margin="8,0,0,0"/></StackPanel></DataTemplate></ComboBox.ItemTemplate>
      </ComboBox>
-     <ListBox ItemsSource="{Binding Frames}" SelectedItem="{Binding SelectedFrame}" AutomationProperties.Name="Call stack" ToolTip="Choose a frame to see its locals, evaluate watches and the Immediate window in it, and show its line">
+     <ListBox ItemsSource="{Binding Frames}" SelectedItem="{Binding SelectedFrame}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Call stack" ToolTip="Choose a frame to see its locals, evaluate watches and the Immediate window in it, and show its line">
       <ListBox.ItemTemplate><DataTemplate DataType="{x:Type local:DebugFrame}"><StackPanel><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Location, Mode=OneWay}" ToolTip="{Binding Path, Mode=OneWay}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" TextTrimming="CharacterEllipsis">
         <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Location}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
        </TextBlock></StackPanel></DataTemplate></ListBox.ItemTemplate>
      </ListBox>
     </DockPanel>
-    <TreeView Grid.Column="1" ItemsSource="{Binding Locals}" KeyDown="VariablesKeyDown" AutomationProperties.Name="Locals"/></Grid></TabItem>
-   <TabItem Header="Watches"><DockPanel><StackPanel DockPanel.Dock="Top" Orientation="Horizontal"><TextBox Text="{Binding WatchExpression, UpdateSourceTrigger=PropertyChanged}" Width="250"/><Button Content="Add" Command="{Binding AddWatchCommand}"/><Button Content="Clear" Command="{Binding ClearWatchesCommand}"/></StackPanel><TreeView ItemsSource="{Binding Watches}" KeyDown="VariablesKeyDown" AutomationProperties.Name="Watches"/></DockPanel></TabItem>
+    <TreeView Grid.Column="1" ItemsSource="{Binding Locals}" KeyDown="VariablesKeyDown" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Locals"/></Grid></TabItem>
+   <TabItem Header="Watches"><DockPanel><StackPanel DockPanel.Dock="Top" Orientation="Horizontal"><TextBox Text="{Binding WatchExpression, UpdateSourceTrigger=PropertyChanged}" Width="250"/><Button Content="Add" Command="{Binding AddWatchCommand}"/><Button Content="Clear" Command="{Binding ClearWatchesCommand}"/></StackPanel><TreeView ItemsSource="{Binding Watches}" KeyDown="VariablesKeyDown" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Watches"/></DockPanel></TabItem>
    <TabItem Header="Breakpoints"><DockPanel>
     <TextBlock DockPanel.Dock="Top" Text="Click the editor gutter or press F9. Hollow circles are pending or unbound; solid circles are bound. A dot marks a condition; a diamond marks a tracepoint, which writes its message to Output and continues. Double-click a breakpoint to edit its condition, hit count and log message." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="3,5"/>
     <DockPanel DockPanel.Dock="Top" Margin="0,4,0,4" IsEnabled="{Binding CanUseFunctionBreakpoints}" ToolTip="{Binding FunctionBreakpointToolTip}" ToolTipService.ShowOnDisabled="True">
@@ -85,7 +85,7 @@
     <DockPanel DockPanel.Dock="Bottom" MaxHeight="130" Margin="0,6,0,0">
      <DockPanel.Style><Style TargetType="DockPanel"><Style.Triggers><DataTrigger Binding="{Binding FunctionBreakpoints.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></DockPanel.Style>
      <DockPanel DockPanel.Dock="Top"><Button DockPanel.Dock="Right" Content="Remove" Command="{Binding RemoveFunctionBreakpointCommand}" ToolTip="Remove the selected function breakpoint" AutomationProperties.Name="Remove function breakpoint"/><TextBlock Text="Function breakpoints" FontWeight="SemiBold" VerticalAlignment="Center" Margin="3,0"/></DockPanel>
-     <DataGrid ItemsSource="{Binding FunctionBreakpoints}" SelectedItem="{Binding SelectedFunctionBreakpoint}" AutoGenerateColumns="False" CanUserAddRows="False" AutomationProperties.Name="Function breakpoints">
+     <DataGrid ItemsSource="{Binding FunctionBreakpoints}" SelectedItem="{Binding SelectedFunctionBreakpoint}" AutoGenerateColumns="False" CanUserAddRows="False" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Function breakpoints">
       <DataGrid.Columns>
        <DataGridCheckBoxColumn Header="On" Binding="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}"/>
        <DataGridTextColumn Header="Function" Binding="{Binding Name, Mode=OneWay}" IsReadOnly="True" Width="*"/>
@@ -95,7 +95,7 @@
      </DataGrid>
     </DockPanel>
     <WrapPanel DockPanel.Dock="Top"><Button Content="Go to source" Command="{Binding NavigateBreakpointCommand}"/><Button Content="Edit settings…" Command="{Binding EditBreakpointCommand}" ToolTip="Condition, hit count and tracepoint message of the selected breakpoint"/><Button Content="Enable all" Command="{Binding EnableAllBreakpointsCommand}"/><Button Content="Disable all" Command="{Binding DisableAllBreakpointsCommand}"/><Button Content="Apply changes" Command="{Binding ApplyBreakpointsCommand}"/><Button Content="Remove selected" Command="{Binding RemoveBreakpointCommand}"/></WrapPanel>
-    <DataGrid ItemsSource="{Binding Breakpoints}" SelectedItem="{Binding SelectedBreakpoint}" AutoGenerateColumns="False" CanUserAddRows="False" AutomationProperties.Name="Breakpoints">
+    <DataGrid ItemsSource="{Binding Breakpoints}" SelectedItem="{Binding SelectedBreakpoint}" AutoGenerateColumns="False" CanUserAddRows="False" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Breakpoints">
      <DataGrid.InputBindings><MouseBinding Gesture="LeftDoubleClick" Command="{Binding EditBreakpointCommand}"/></DataGrid.InputBindings>
      <DataGrid.Columns>
       <DataGridCheckBoxColumn Header="On" Binding="{Binding Enabled}"><DataGridCheckBoxColumn.ElementStyle><Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}"><Setter Property="IsHitTestVisible" Value="False"/><Setter Property="Focusable" Value="False"/><Setter Property="HorizontalAlignment" Value="Center"/><Setter Property="Margin" Value="0"/></Style></DataGridCheckBoxColumn.ElementStyle><DataGridCheckBoxColumn.EditingElementStyle><Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}"><Setter Property="HorizontalAlignment" Value="Center"/><Setter Property="Margin" Value="0"/></Style></DataGridCheckBoxColumn.EditingElementStyle></DataGridCheckBoxColumn>
@@ -113,7 +113,7 @@
      <TextBox DockPanel.Dock="Left" Width="220" Text="{Binding ModuleFilter, UpdateSourceTrigger=PropertyChanged, Delay=150}" ToolTip="Filter by name, path or symbol status" AutomationProperties.Name="Filter modules"/>
      <TextBlock Text="{Binding ModuleSummary}" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"/>
     </DockPanel>
-    <DataGrid ItemsSource="{Binding Modules}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"><DataGrid.Columns><DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="220"/><DataGridTextColumn Header="Symbols" Binding="{Binding Symbols}" Width="160"/><DataGridTextColumn Header="Path" Binding="{Binding Path}" Width="*"/></DataGrid.Columns></DataGrid>
+    <DataGrid ItemsSource="{Binding Modules}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"><DataGrid.Columns><DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="220"/><DataGridTextColumn Header="Symbols" Binding="{Binding Symbols}" Width="160"/><DataGridTextColumn Header="Path" Binding="{Binding Path}" Width="*"/></DataGrid.Columns></DataGrid>
    </DockPanel></TabItem>
    <TabItem Header="Exceptions" AutomationProperties.Name="Exceptions"><DockPanel>
     <StackPanel DockPanel.Dock="Top" Margin="3,5,3,6">
@@ -131,7 +131,7 @@
        <ComboBox.InputBindings><KeyBinding Key="Enter" Command="{Binding AddExceptionTypeCommand}"/></ComboBox.InputBindings>
       </ComboBox>
      </DockPanel>
-     <ListBox ItemsSource="{Binding ExceptionTypes}" SelectedItem="{Binding SelectedExceptionType}" MaxHeight="110" Margin="0,4,0,0" AutomationProperties.Name="Listed exception types"/>
+     <ListBox ItemsSource="{Binding ExceptionTypes}" SelectedItem="{Binding SelectedExceptionType}" MaxHeight="110" Margin="0,4,0,0" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Listed exception types"/>
      <TextBlock Text="{Binding ExceptionSettingsNote}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
     </StackPanel>
     <Border DockPanel.Dock="Top" Padding="10,8" Margin="0,0,0,6" CornerRadius="4" Background="{DynamicResource WarningSoftBrush}" Visibility="{Binding HasExceptionReport, Converter={StaticResource DebuggerShownWhenTrue}}">
@@ -159,7 +159,7 @@
       <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding EvaluateImmediateCommand}"/></TextBox.InputBindings>
      </TextBox>
     </DockPanel>
-    <TreeView ItemsSource="{Binding ImmediateResults}" KeyDown="VariablesKeyDown" FontFamily="Cascadia Mono,Consolas" AutomationProperties.Name="Immediate results"/>
+    <TreeView ItemsSource="{Binding ImmediateResults}" KeyDown="VariablesKeyDown" FontFamily="Cascadia Mono,Consolas" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Immediate results"/>
    </DockPanel></TabItem>
   </TabControl>
  </DockPanel>

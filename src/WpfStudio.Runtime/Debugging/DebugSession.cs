@@ -64,7 +64,7 @@ public sealed class DebugSession : IAsyncDisposable
         stderr = Task.Run(async () => { while (await currentProcess.StandardError.ReadLineAsync() is { } line) Output?.Invoke(line + "\n"); });
         transport = new DapTransport(process.StandardOutput.BaseStream, process.StandardInput.BaseStream);
         transport.EventReceived += OnEvent;
-        transport.ConnectionClosed += ex => { if (!closeExpected) Error?.Invoke(ex.Message); };
+        transport.ConnectionClosed += OnConnectionClosed;
         transport.Start();
         Capabilities = await RequestAsync("initialize", new { clientID = "wpfstudio", clientName = "WpfStudio", adapterID = "coreclr", pathFormat = "path", linesStartAt1 = true, columnsStartAt1 = true, supportsVariableType = true, supportsVariablePaging = true, supportsRunInTerminalRequest = false }, cancellationToken).ConfigureAwait(false);
     }
@@ -170,6 +170,11 @@ public sealed class DebugSession : IAsyncDisposable
         EventReceived?.Invoke(new DebugEvent(name, body));
     }
 
+    private void OnConnectionClosed(Exception ex)
+    {
+        if (!closeExpected) Error?.Invoke(ex.Message);
+    }
+
     public async ValueTask DisposeAsync()
     {
         var disconnectSucceeded = false;
@@ -191,7 +196,12 @@ public sealed class DebugSession : IAsyncDisposable
         closeExpected = true;
         var activeTransport = transport;
         transport = null;
-        if (activeTransport is not null) await activeTransport.DisposeAsync().ConfigureAwait(false);
+        if (activeTransport is not null)
+        {
+            activeTransport.ConnectionClosed -= OnConnectionClosed;
+            activeTransport.EventReceived -= OnEvent;
+            await activeTransport.DisposeAsync().ConfigureAwait(false);
+        }
         var adapter = process;
         process = null;
         if (adapter is not null)

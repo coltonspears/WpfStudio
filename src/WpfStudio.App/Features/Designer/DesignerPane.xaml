@@ -194,7 +194,7 @@
     <TextBlock DockPanel.Dock="Bottom" Text="Click selects authored markup · Ctrl+click selects template parts" TextWrapping="Wrap"
                FontSize="11" Foreground="{DynamicResource SubtleBrush}" Margin="12,4,10,8"/>
     <TreeView ItemsSource="{Binding Tree}" b:Interaction.TrackSelection="True" b:Interaction.SelectionSource="{Binding SelectedNode}" b:Interaction.FollowSelection="True" BorderThickness="0"
-              AutomationProperties.Name="Preview element outline">
+              AutomationProperties.Name="Preview element outline" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
      <TreeView.ItemContainerStyle>
       <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
@@ -391,7 +391,7 @@
       </Border>
       <DataGrid x:Name="PreviewPropertiesGrid" ItemsSource="{Binding Properties}" SelectedItem="{Binding SelectedProperty}" b:Interaction.FollowSelection="True"
                 AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" RowHeight="26" GridLinesVisibility="None"
-                AutomationProperties.Name="Preview properties">
+                AutomationProperties.Name="Preview properties" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
        <DataGrid.Columns>
         <DataGridTemplateColumn Header="Property" Width="120" SortMemberPath="Name">
          <DataGridTemplateColumn.CellTemplate><DataTemplate>
@@ -451,7 +451,7 @@
      <DockPanel>
       <TextBlock DockPanel.Dock="Top" Text="No diagnostics for this preview." Margin="12,10" Foreground="{DynamicResource MutedBrush}"
                  Visibility="{Binding Diagnostics.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}"/>
-      <ListBox ItemsSource="{Binding Diagnostics}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Preview diagnostics list">
+      <ListBox ItemsSource="{Binding Diagnostics}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Preview diagnostics list" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
        <ListBox.ItemTemplate><DataTemplate>
         <DockPanel Margin="0,2">
          <c:Glyph x:Name="Severity" DockPanel.Dock="Left" Kind="Info" Width="16" Height="16" Margin="0,1,8,0" VerticalAlignment="Top" Foreground="{DynamicResource MutedBrush}"/>

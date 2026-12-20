@@ -46,10 +46,10 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
     {
         client.NewRequestCommand.Execute(null);
         var tab = client.SelectedTab!;
-        tab.BodyMode = BodyMode.GraphQL;
+        tab.BodyEditor.BodyMode = BodyMode.GraphQL;
         tab.UrlText = address;
-        tab.GraphQL.Activate();
-        await tab.GraphQL.AnalyzeNowAsync();
+        tab.BodyEditor.GraphQL.Activate();
+        await tab.BodyEditor.GraphQL.AnalyzeNowAsync();
         return tab;
     }
 
@@ -61,21 +61,21 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
         var tab = await GraphQLTabAsync(client, server.Address + "/graphql?key=1");
         tab.Headers.Rows[0].Key = "Authorization";
         tab.Headers.Rows[0].Value = "Bearer s3cret-token";
-        Assert.False(tab.GraphQL.HasSchema);
-        tab.Body = "{ version }";
+        Assert.False(tab.BodyEditor.GraphQL.HasSchema);
+        tab.BodyEditor.Body = "{ version }";
 
-        await tab.GraphQL.FetchSchemaCommand.ExecuteAsync(null);
+        await tab.BodyEditor.GraphQL.FetchSchemaCommand.ExecuteAsync(null);
 
-        Assert.True(tab.GraphQL.HasSchema, tab.GraphQL.SchemaStatus);
-        Assert.Contains("fetched", tab.GraphQL.SchemaStatus, StringComparison.Ordinal);
+        Assert.True(tab.BodyEditor.GraphQL.HasSchema, tab.BodyEditor.GraphQL.SchemaStatus);
+        Assert.Contains("fetched", tab.BodyEditor.GraphQL.SchemaStatus, StringComparison.Ordinal);
         var (head, body) = Assert.Single(server.Requests);
         Assert.StartsWith("POST /graphql?key=1 ", head, StringComparison.Ordinal);
         Assert.Contains("Authorization: Bearer s3cret-token", head, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("\"operationName\":\"IntrospectionQuery\"", body, StringComparison.Ordinal);
         Assert.Contains("__schema", body, StringComparison.Ordinal);
         // The request itself is unchanged by the fetch.
-        Assert.Equal(BodyMode.GraphQL, tab.BodyMode);
-        Assert.Equal("{ version }", tab.Body);
+        Assert.Equal(BodyMode.GraphQL, tab.BodyEditor.BodyMode);
+        Assert.Equal("{ version }", tab.BodyEditor.Body);
 
         var kept = Directory.GetFiles(Path.Combine(_root, "graphql-schemas"));
         Assert.Single(kept);
@@ -87,9 +87,9 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
         await client.DisposeAsync();
         var again = await ClientAsync();
         var other = await GraphQLTabAsync(again, server.Address + "/graphql");
-        await WaitForAsync(() => other.GraphQL.HasSchema);
+        await WaitForAsync(() => other.BodyEditor.GraphQL.HasSchema);
         Assert.Single(server.Requests);
-        Assert.Equal("Query", Assert.IsType<GraphQLExplorerViewModel>(other.GraphQL.Explorer).Roots[0].Label);
+        Assert.Equal("Query", Assert.IsType<GraphQLExplorerViewModel>(other.BodyEditor.GraphQL.Explorer).Roots[0].Label);
     }
 
     [Fact]
@@ -105,22 +105,22 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
         foreach (var environment in new[] { local, staging, secret, other }) client.Environments.Add(environment);
         client.ActiveEnvironment = local;
         var tab = await GraphQLTabAsync(client, "{{baseUrl}}/graphql");
-        await tab.GraphQL.FetchSchemaCommand.ExecuteAsync(null);
-        Assert.True(tab.GraphQL.HasSchema, tab.GraphQL.SchemaStatus);
+        await tab.BodyEditor.GraphQL.FetchSchemaCommand.ExecuteAsync(null);
+        Assert.True(tab.BodyEditor.GraphQL.HasSchema, tab.BodyEditor.GraphQL.SchemaStatus);
 
         client.ActiveEnvironment = staging;
-        await WaitForAsync(() => !tab.GraphQL.HasSchema);
-        Assert.Null(tab.GraphQL.Explorer);
+        await WaitForAsync(() => !tab.BodyEditor.GraphQL.HasSchema);
+        Assert.Null(tab.BodyEditor.GraphQL.Explorer);
         client.ActiveEnvironment = local;
-        await WaitForAsync(() => tab.GraphQL.HasSchema);
+        await WaitForAsync(() => tab.BodyEditor.GraphQL.HasSchema);
 
         // A secret base address shows masked in the preview, which then does not change; the switch is still seen.
         client.ActiveEnvironment = other;
-        await WaitForAsync(() => tab.GraphQL.HasSchema);
+        await WaitForAsync(() => tab.BodyEditor.GraphQL.HasSchema);
         client.ActiveEnvironment = secret;
-        await WaitForAsync(() => !tab.GraphQL.HasSchema);
+        await WaitForAsync(() => !tab.BodyEditor.GraphQL.HasSchema);
         client.ActiveEnvironment = other;
-        await WaitForAsync(() => tab.GraphQL.HasSchema);
+        await WaitForAsync(() => tab.BodyEditor.GraphQL.HasSchema);
         Assert.Single(server.Requests);
     }
 
@@ -131,11 +131,11 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
         var client = await ClientAsync();
         var tab = await GraphQLTabAsync(client, server.Address + "/graphql");
 
-        await tab.GraphQL.FetchSchemaCommand.ExecuteAsync(null);
+        await tab.BodyEditor.GraphQL.FetchSchemaCommand.ExecuteAsync(null);
 
-        Assert.False(tab.GraphQL.HasSchema);
-        Assert.Contains("introspection is not allowed", tab.GraphQL.SchemaStatus, StringComparison.Ordinal);
-        Assert.Contains("Load schema file", tab.GraphQL.SchemaStatus, StringComparison.Ordinal);
+        Assert.False(tab.BodyEditor.GraphQL.HasSchema);
+        Assert.Contains("introspection is not allowed", tab.BodyEditor.GraphQL.SchemaStatus, StringComparison.Ordinal);
+        Assert.Contains("Load schema file", tab.BodyEditor.GraphQL.SchemaStatus, StringComparison.Ordinal);
         Assert.Contains("not fetched", client.Status, StringComparison.Ordinal);
     }
 
@@ -145,21 +145,21 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
         await using var server = new GraphQLTestServer(Introspection);
         var client = await ClientAsync();
         var tab = await GraphQLTabAsync(client, server.Address + "/graphql");
-        tab.Body = "{ version(";
-        await tab.GraphQL.AnalyzeNowAsync();
-        Assert.NotEmpty(tab.GraphQL.Diagnostics);
-        Assert.Contains("problem", tab.GraphQL.ProblemSummary, StringComparison.Ordinal);
+        tab.BodyEditor.Body = "{ version(";
+        await tab.BodyEditor.GraphQL.AnalyzeNowAsync();
+        Assert.NotEmpty(tab.BodyEditor.GraphQL.Diagnostics);
+        Assert.Contains("problem", tab.BodyEditor.GraphQL.ProblemSummary, StringComparison.Ordinal);
 
-        await tab.GraphQL.FetchSchemaCommand.ExecuteAsync(null);
-        tab.Body = "{ hero(id: 1) { nmae } }";
-        await tab.GraphQL.AnalyzeNowAsync();
+        await tab.BodyEditor.GraphQL.FetchSchemaCommand.ExecuteAsync(null);
+        tab.BodyEditor.Body = "{ hero(id: 1) { nmae } }";
+        await tab.BodyEditor.GraphQL.AnalyzeNowAsync();
 
-        var problem = Assert.Single(tab.GraphQL.Diagnostics);
+        var problem = Assert.Single(tab.BodyEditor.GraphQL.Diagnostics);
         Assert.Contains("name", problem.Message, StringComparison.Ordinal);
-        Assert.Equal(tab.Body.IndexOf("nmae", StringComparison.Ordinal), problem.Start);
-        Assert.Contains("line 1", tab.GraphQL.ProblemSummary, StringComparison.Ordinal);
+        Assert.Equal(tab.BodyEditor.Body.IndexOf("nmae", StringComparison.Ordinal), problem.Start);
+        Assert.Contains("line 1", tab.BodyEditor.GraphQL.ProblemSummary, StringComparison.Ordinal);
 
-        var completion = tab.GraphQL.Complete("{ hero(id: 1) { n } }", "{ hero(id: 1) { n".Length);
+        var completion = tab.BodyEditor.GraphQL.Complete("{ hero(id: 1) { n } }", "{ hero(id: 1) { n".Length);
         Assert.Contains(completion.Items, item => item.Label == "name");
         Assert.DoesNotContain(completion.Items, item => item.Label == "version");
     }
@@ -170,8 +170,8 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
         await using var server = new GraphQLTestServer(Introspection);
         var client = await ClientAsync();
         var tab = await GraphQLTabAsync(client, server.Address + "/graphql");
-        await tab.GraphQL.FetchSchemaCommand.ExecuteAsync(null);
-        var explorer = tab.GraphQL.Explorer!;
+        await tab.BodyEditor.GraphQL.FetchSchemaCommand.ExecuteAsync(null);
+        var explorer = tab.BodyEditor.GraphQL.Explorer!;
         var query = explorer.Roots[0];
         Assert.True(query.IsExpanded);
         var hero = query.Children.Single(node => node.Label == "hero");
@@ -179,29 +179,29 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
 
         hero.IsChecked = true;
 
-        Assert.Contains("$id: ID!", tab.Body, StringComparison.Ordinal);
-        Assert.Contains("hero(id: $id)", tab.Body, StringComparison.Ordinal);
-        Assert.Contains("\"id\"", tab.GraphQLVariables, StringComparison.Ordinal);
+        Assert.Contains("$id: ID!", tab.BodyEditor.Body, StringComparison.Ordinal);
+        Assert.Contains("hero(id: $id)", tab.BodyEditor.Body, StringComparison.Ordinal);
+        Assert.Contains("\"id\"", tab.BodyEditor.GraphQLVariables, StringComparison.Ordinal);
         Assert.Contains("$id", client.Status, StringComparison.Ordinal);
 
-        await tab.GraphQL.AnalyzeNowAsync();
-        Assert.Empty(tab.GraphQL.Diagnostics);
+        await tab.BodyEditor.GraphQL.AnalyzeNowAsync();
+        Assert.Empty(tab.BodyEditor.GraphQL.Diagnostics);
         hero.IsExpanded = true;
         var name = hero.Children.Single(node => node.Label == "name");
         Assert.False(name.IsChecked);
         name.IsChecked = true;
-        await tab.GraphQL.AnalyzeNowAsync();
-        Assert.Contains("name", tab.Body, StringComparison.Ordinal);
+        await tab.BodyEditor.GraphQL.AnalyzeNowAsync();
+        Assert.Contains("name", tab.BodyEditor.Body, StringComparison.Ordinal);
         Assert.True(name.IsChecked);
 
         // Typing in the query moves the ticks with it, and unticking takes the field and its variable away.
-        tab.Body = tab.Body.Replace("name", "", StringComparison.Ordinal);
-        await tab.GraphQL.AnalyzeNowAsync();
+        tab.BodyEditor.Body = tab.BodyEditor.Body.Replace("name", "", StringComparison.Ordinal);
+        await tab.BodyEditor.GraphQL.AnalyzeNowAsync();
         Assert.False(name.IsChecked);
         Assert.True(hero.IsChecked);
         hero.IsChecked = false;
-        Assert.DoesNotContain("hero", tab.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("$id", tab.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("hero", tab.BodyEditor.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("$id", tab.BodyEditor.Body, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -210,14 +210,14 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
         await using var server = new GraphQLTestServer("""{"data":{"version":"1"}}""");
         var client = await ClientAsync();
         var tab = await GraphQLTabAsync(client, server.Address + "/graphql");
-        tab.Body = "query First { version }\nquery Second { version }";
-        await tab.GraphQL.AnalyzeNowAsync();
+        tab.BodyEditor.Body = "query First { version }\nquery Second { version }";
+        await tab.BodyEditor.GraphQL.AnalyzeNowAsync();
 
-        Assert.Equal(["First", "Second"], tab.GraphQL.Operations);
-        Assert.True(tab.GraphQL.HasOperationChoice);
-        Assert.Equal("First", tab.GraphQL.SelectedOperation);
-        tab.GraphQL.SelectedOperation = "Second";
-        Assert.Equal("Second", tab.GraphQLOperation);
+        Assert.Equal(["First", "Second"], tab.BodyEditor.GraphQL.Operations);
+        Assert.True(tab.BodyEditor.GraphQL.HasOperationChoice);
+        Assert.Equal("First", tab.BodyEditor.GraphQL.SelectedOperation);
+        tab.BodyEditor.GraphQL.SelectedOperation = "Second";
+        Assert.Equal("Second", tab.BodyEditor.GraphQLOperation);
 
         await tab.SendCommand.ExecuteAsync(null);
         var (_, body) = Assert.Single(server.Requests);
@@ -225,7 +225,7 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
 
         await client.DisposeAsync();
         var reopened = Assert.Single((await ClientAsync()).Tabs);
-        Assert.Equal("Second", reopened.GraphQLOperation);
+        Assert.Equal("Second", reopened.BodyEditor.GraphQLOperation);
         Assert.Equal("Second", reopened.ToModel().GraphQLOperation);
     }
 
@@ -239,12 +239,12 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
         Assert.Equal("GET", tab.Method);
 
         // A new request is a GET; the GraphQL body makes it a POST and says so.
-        tab.BodyMode = BodyMode.GraphQL;
+        tab.BodyEditor.BodyMode = BodyMode.GraphQL;
         Assert.Equal("POST", tab.Method);
         Assert.Contains("POST", client.Status, StringComparison.Ordinal);
 
         tab.UrlText = server.Address + "/graphql";
-        tab.Body = "query Version { version }";
+        tab.BodyEditor.Body = "query Version { version }";
         await tab.SendCommand.ExecuteAsync(null);
         var (postHead, postBody) = Assert.Single(server.Requests);
         Assert.StartsWith("POST /graphql ", postHead, StringComparison.Ordinal);
@@ -252,7 +252,7 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
 
         // GET chosen afterwards stays, and puts the query in the address with no body.
         tab.Method = "GET";
-        Assert.Equal(BodyMode.GraphQL, tab.BodyMode);
+        Assert.Equal(BodyMode.GraphQL, tab.BodyEditor.BodyMode);
         await tab.SendCommand.ExecuteAsync(null);
         Assert.Equal(2, server.Requests.Count);
         var (getHead, getBody) = server.Requests.Last();
@@ -262,7 +262,7 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
         // A request saved as a GET is loaded as a GET.
         await client.DisposeAsync();
         var reopened = Assert.Single((await ClientAsync()).Tabs);
-        Assert.Equal(BodyMode.GraphQL, reopened.BodyMode);
+        Assert.Equal(BodyMode.GraphQL, reopened.BodyEditor.BodyMode);
         Assert.Equal("GET", reopened.Method);
     }
 
@@ -271,15 +271,15 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
     {
         var client = await ClientAsync();
         var tab = await GraphQLTabAsync(client, "https://api.example.com/graphql");
-        tab.Body = "subscription Ticks { tick }";
-        await tab.GraphQL.AnalyzeNowAsync();
-        Assert.Contains("Subscriptions are not sent", tab.GraphQL.SubscriptionNote, StringComparison.Ordinal);
+        tab.BodyEditor.Body = "subscription Ticks { tick }";
+        await tab.BodyEditor.GraphQL.AnalyzeNowAsync();
+        Assert.Contains("Subscriptions are not sent", tab.BodyEditor.GraphQL.SubscriptionNote, StringComparison.Ordinal);
 
-        tab.Body = "query Q { me { id name } }";
-        await tab.GraphQL.AnalyzeNowAsync();
-        Assert.Equal("", tab.GraphQL.SubscriptionNote);
-        tab.GraphQL.PrettifyCommand.Execute(null);
-        Assert.Equal("query Q {\n  me {\n    id\n    name\n  }\n}", tab.Body.ReplaceLineEndings("\n"));
+        tab.BodyEditor.Body = "query Q { me { id name } }";
+        await tab.BodyEditor.GraphQL.AnalyzeNowAsync();
+        Assert.Equal("", tab.BodyEditor.GraphQL.SubscriptionNote);
+        tab.BodyEditor.GraphQL.PrettifyCommand.Execute(null);
+        Assert.Equal("query Q {\n  me {\n    id\n    name\n  }\n}", tab.BodyEditor.Body.ReplaceLineEndings("\n"));
     }
 
     [Fact]
@@ -292,8 +292,8 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
             await using var server = new GraphQLTestServer(Introspection);
             var client = await ClientAsync();
             var tab = await GraphQLTabAsync(client, server.Address + "/graphql");
-            await tab.GraphQL.FetchSchemaCommand.ExecuteAsync(null);
-            var explorer = tab.GraphQL.Explorer!;
+            await tab.BodyEditor.GraphQL.FetchSchemaCommand.ExecuteAsync(null);
+            var explorer = tab.BodyEditor.GraphQL.Explorer!;
 
             explorer.Search = "NAME";
             Assert.True(explorer.IsSearching);

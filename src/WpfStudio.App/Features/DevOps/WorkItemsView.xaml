@@ -37,7 +37,7 @@
    <TextBlock DockPanel.Dock="Top" Text="{Binding ListHeading}" Style="{StaticResource Meta}" Margin="2,8,0,6"/>
    <Grid>
     <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" ItemTemplate="{StaticResource WorkItemTemplate}" ItemContainerStyle="{StaticResource WorkItemListItem}"
-             ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Work items" b:Interaction.ActivateCommand="{Binding OpenInBrowserCommand}"/>
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Work items" b:Interaction.ActivateCommand="{Binding OpenInBrowserCommand}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"/>
     <TextBlock Text="{Binding EmptyText}" Style="{StaticResource EmptyHint}" Visibility="{Binding Items.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}"/>
    </Grid>
   </DockPanel>

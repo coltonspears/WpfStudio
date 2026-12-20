@@ -25,25 +25,39 @@ public sealed partial class TestsViewModel : ITestRunSetupHost
     /// <summary>The run setup form, shown over the list while <see cref="IsRunSetupOpen"/>.</summary>
     public TestRunSetupViewModel RunSetup => field ??= new(this);
 
-    [ObservableProperty] public partial bool IsRunSetupOpen { get; set; }
-    partial void OnIsRunSetupOpenChanged(bool value) { if (value) OpenRunSetupAsync().Forget(fault => _host.ReportStatus(fault.Message)); }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPlaylistPanelShown))]
+    public partial bool IsRunSetupOpen { get; set; }
+
+    partial void OnIsRunSetupOpenChanged(bool value)
+    {
+        if (value) OpenRunSetupAsync().Forget(fault => _host.ReportStatus(fault.Message));
+    }
 
     /// <summary>True when the setup changes anything, which the toolbar shows with a dot on its button.</summary>
-    [ObservableProperty] public partial bool HasRunSetup { get; private set; }
+    [ObservableProperty]
+    public partial bool HasRunSetup { get; private set; }
+
     /// <summary>What the setup changes, for the button's tooltip.</summary>
-    [ObservableProperty] public partial string RunSetupSummary { get; private set; } = "Run setup: a settings file, environment variables, a configuration, a framework and arguments for every test run";
+    [ObservableProperty]
+    public partial string RunSetupSummary { get; private set; } = "Run setup: a settings file, environment variables, a configuration, a framework and arguments for every test run";
 
     /// <summary>True when the selected row is one case of a parameterized test.</summary>
     public bool IsCaseSelected => Selected is { Kind: TestNodeKind.Case };
 
-    [RelayCommand] private void ToggleRunSetup() => IsRunSetupOpen = !IsRunSetupOpen;
+    [RelayCommand]
+    private void ToggleRunSetup() => IsRunSetupOpen = !IsRunSetupOpen;
 
     /// <summary>Opens the Tests pane with its run setup form.</summary>
     [RelayCommand]
     private void ShowRunSetup()
     {
         _messenger.Send(new ShowToolMessage(Workbenches.Tests));
-        if (_host.WorkspacePath is null) { _host.ReportStatus("Open a solution to set up its test runs"); return; }
+        if (_host.WorkspacePath is null)
+        {
+            _host.ReportStatus("Open a solution to set up its test runs");
+            return;
+        }
         IsRunSetupOpen = true;
     }
 
@@ -86,7 +100,8 @@ public sealed partial class TestsViewModel : ITestRunSetupHost
     private void ForgetRunSetup()
     {
         _setupSave?.Cancel();
-        _setupWorkspace = null; _setupLoading = null;
+        _setupWorkspace = null;
+        _setupLoading = null;
         IsRunSetupOpen = false;
         // Nothing is saved for a workspace while it is not the one read.
         RunSetup.Reset();
@@ -150,8 +165,11 @@ public sealed partial class TestsViewModel : ITestRunSetupHost
 
     // ------------------------------------------------------------------ One case
 
-    [RelayCommand(CanExecute = nameof(CanRun))] private Task RunCaseAsync(TestNode? row) => RunRowAsync(row ?? Selected, debug: false);
-    [RelayCommand(CanExecute = nameof(CanRun))] private Task DebugCaseAsync(TestNode? row) => RunRowAsync(row ?? Selected, debug: true);
+    [RelayCommand(CanExecute = nameof(CanRun))]
+    private Task RunCaseAsync(TestNode? row) => RunRowAsync(row ?? Selected, debug: false);
+
+    [RelayCommand(CanExecute = nameof(CanRun))]
+    private Task DebugCaseAsync(TestNode? row) => RunRowAsync(row ?? Selected, debug: true);
 
     /// <summary>
     /// Runs one case of a parameterized test, by the name its framework gives it. When the name cannot pick it out alone, the status says

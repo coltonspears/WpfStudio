@@ -17,9 +17,12 @@ public sealed partial class GitBlameLineToggles(string path, CancellationToken l
     private bool _changed;
 
     /// <summary>The author, age and subject of the caret line's last commit, after the line's end.</summary>
-    [ObservableProperty] public partial bool ShowCurrentLine { get; set; } = true;
+    [ObservableProperty]
+    public partial bool ShowCurrentLine { get; set; } = true;
+
     /// <summary>The blame margin left of the line numbers.</summary>
-    [ObservableProperty] public partial bool ShowEveryLine { get; set; }
+    [ObservableProperty]
+    public partial bool ShowEveryLine { get; set; }
     partial void OnShowCurrentLineChanged(bool value) => Save();
     partial void OnShowEveryLineChanged(bool value) => Save();
 
@@ -34,7 +37,11 @@ public sealed partial class GitBlameLineToggles(string path, CancellationToken l
             var saved = await GitBlameLineSettings.LoadAsync(path, lifetime);
             if (_changed) return;
             _loading = true;
-            try { ShowCurrentLine = saved.ShowCurrentLine; ShowEveryLine = saved.ShowEveryLine; }
+            try
+            {
+                ShowCurrentLine = saved.ShowCurrentLine;
+                ShowEveryLine = saved.ShowEveryLine;
+            }
             finally { _loading = false; }
         }
     }

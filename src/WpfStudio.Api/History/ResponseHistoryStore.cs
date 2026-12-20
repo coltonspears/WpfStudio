@@ -17,12 +17,15 @@ public sealed class ResponseHistoryStore
     public const long MaxBytes = 64L * 1024 * 1024;
     private const string NoWorkspace = "no-solution";
     private readonly SemaphoreSlim _writes = new(1, 1);
+    private readonly TimeProvider _time;
 
     /// <param name="root">The folder that holds a folder per solution.</param>
     /// <param name="workspacePath">The open solution or project; null when none is open.</param>
-    public ResponseHistoryStore(string root, string? workspacePath)
+    /// <param name="time">Optional clock used to timestamp set-aside unreadable files.</param>
+    public ResponseHistoryStore(string root, string? workspacePath, TimeProvider? time = null)
     {
         Directory = Path.Combine(root, ScopeOf(workspacePath));
+        _time = time ?? TimeProvider.System;
     }
 
     public string Directory { get; }
@@ -54,7 +57,7 @@ public sealed class ResponseHistoryStore
         catch (JsonException)
         {
             // Kept under another name rather than replaced by the next save, as the other API client files are.
-            try { File.Move(path, $"{path}.unreadable-{DateTime.Now:yyyyMMdd-HHmmss}"); }
+            try { File.Move(path, $"{path}.unreadable-{_time.GetLocalNow():yyyyMMdd-HHmmss}"); }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
             return empty;
         }

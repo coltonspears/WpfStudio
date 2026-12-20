@@ -7,11 +7,25 @@ using WpfStudio.Core.Git;
 
 namespace WpfStudio.App.Features.Git;
 
+/// <summary>The Git calls the Worktrees section makes; the shell tests give it a fake.</summary>
+public interface IGitWorktreeService
+{
+    /// <summary>Every worktree of the repository at <paramref name="root"/>, the main one first.</summary>
+    Task<IReadOnlyList<GitWorktreeInfo>> ListWorktreesAsync(string root, CancellationToken cancellationToken);
+    /// <summary>How many files are changed, staged or new in the worktree at <paramref name="worktreePath"/>.</summary>
+    Task<int> CountWorktreeChangesAsync(string worktreePath, CancellationToken cancellationToken);
+    /// <summary>
+    /// Runs one <c>git worktree</c> command built by <see cref="GitWorktreeArguments"/> and returns what Git printed. A failure throws
+    /// with Git's own message, credentials redacted.
+    /// </summary>
+    Task<string> RunWorktreeCommandAsync(string root, IReadOnlyList<string> arguments, CancellationToken cancellationToken);
+}
+
 /// <summary>
 /// Small Git CLI boundary. It never invokes a shell. Working files are discarded only by the explicit discard and reset
 /// actions (GitService.Daily.cs), which the pane confirms first.
 /// </summary>
-public sealed partial class GitService
+public sealed partial class GitService : IGitRecoverRunner, IGitWorktreeService
 {
     private const int OutputLimit = 2 * 1024 * 1024;
     private const string HistoryFormat = "--format=%H%x00%h%x00%an%x00%aI%x00%s%x00%D%x00%P%x00";
@@ -636,5 +650,60 @@ public sealed partial class GitService
         /// <summary>What a command that may not fail throws when it does.</summary>
         public GitResult EnsureSuccess() =>
             ExitCode == 0 ? this : throw new InvalidOperationException(string.IsNullOrWhiteSpace(Display) ? $"Git exited with code {ExitCode}." : Display);
+    }
+
+    // ------------------------------------------------------------------ Recover lost work
+
+    async Task<GitRecoverRun> IGitRecoverRunner.RunAsync(string directory, IReadOnlyList<string> arguments, GitRecoverRunOptions options, CancellationToken cancellationToken)
+    {
+        var result = await RunAsync(directory, arguments, cancellationToken, allowFailure: true, input: options.Input, readOnly: options.ReadOnly,
+            noEditor: options.NoEditor, literalPathspecs: !options.StashPathspecs);
+        return new(result.ExitCode, result.Output, GitDiagnosticSanitizer.Redact(result.Error));
+    }
+
+    // ------------------------------------------------------------------ Changed files
+
+    /// <summary>
+    /// The files that differ from the last commit in the repository around <paramref name="workspacePath"/>: staged, unstaged, new and
+    /// deleted ones, and both names of a renamed one, as full paths. Null outside a repository, or when Git cannot be run. It only reads.
+    /// </summary>
+    public async Task<IReadOnlyList<string>?> GetChangedFilesAsync(string workspacePath, CancellationToken cancellationToken = default)
+    {
+        var directory = Directory.Exists(workspacePath) ? workspacePath : Path.GetDirectoryName(workspacePath);
+        if (directory is null || !Directory.Exists(directory)) return null;
+        GitResult top, status;
+        try
+        {
+            top = await RunAsync(directory, ["rev-parse", "--show-toplevel"], cancellationToken, allowFailure: true, readOnly: true);
+            if (top.ExitCode != 0) return null;
+            var root = Path.GetFullPath(top.Output.TrimEnd('\r', '\n'));
+            status = await RunAsync(root, ["status", "--porcelain=v1", "-z", "--untracked-files=all"], cancellationToken, allowFailure: true, readOnly: true);
+            if (status.ExitCode != 0) return null;
+            return [.. GitOutput.ParseStatus(status.Output).SelectMany(change => change.OriginalPath is { } original ? [change.Path, original] : new[] { change.Path })
+                .Select(path => Path.GetFullPath(Path.Combine(root, path))).Distinct(StringComparer.OrdinalIgnoreCase)];
+        }
+        catch (Win32Exception) { return null; } // Git is not installed.
+        catch (GitOutputLimitException) { return null; } // More changes than are worth narrowing down.
+    }
+
+    // ------------------------------------------------------------------ Worktrees
+
+    public async Task<IReadOnlyList<GitWorktreeInfo>> ListWorktreesAsync(string root, CancellationToken cancellationToken)
+    {
+        var result = await RunAsync(root, GitWorktreeArguments.List(), cancellationToken, allowFailure: true, readOnly: true);
+        // -z arrived in Git 2.36. An older Git refuses the switch; its newline form quotes a reason that needs it, which the parser undoes.
+        if (result.ExitCode != 0 && (result.Error.Contains("unknown switch", StringComparison.OrdinalIgnoreCase) || result.Error.Contains("usage:", StringComparison.OrdinalIgnoreCase)))
+            result = await RunAsync(root, GitWorktreeArguments.List(nul: false), cancellationToken, allowFailure: true, readOnly: true);
+        return GitWorktreeListParser.Parse(result.EnsureSuccess().Output);
+    }
+
+    public async Task<int> CountWorktreeChangesAsync(string worktreePath, CancellationToken cancellationToken) =>
+        GitWorktreeListParser.CountChanges((await RunAsync(worktreePath, GitWorktreeArguments.Status(), cancellationToken, readOnly: true)).Output);
+
+    public async Task<string> RunWorktreeCommandAsync(string root, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    {
+        // Only worktree commands come through here; anything else has its own method with its own checks.
+        if (arguments.Count < 2 || arguments[0] != "worktree") throw new ArgumentException("Only git worktree commands can be run here.", nameof(arguments));
+        return (await RunAsync(root, arguments, cancellationToken)).Display;
     }
 }

@@ -20,6 +20,7 @@ public partial class GraphQLBodyView : UserControl
     private GraphQLEditorViewModel? _model;
     private CompletionWindow? _completion;
     private ToolTip? _hover;
+    private TextBlock? _hoverText;
 
     public GraphQLBodyView()
     {
@@ -40,7 +41,9 @@ public partial class GraphQLBodyView : UserControl
     // The model of the tab shown, while this editor is visible; none otherwise.
     private void Attach()
     {
-        var model = IsVisible && DataContext is ApiRequestTabViewModel { HasGraphQLBody: true } tab ? tab.GraphQL : null;
+        var model = IsVisible && DataContext is ApiRequestTabViewModel { BodyEditor.HasGraphQLBody: true } tab
+            ? tab.BodyEditor.GraphQL
+            : null;
         if (ReferenceEquals(model, _model)) return;
         Detach();
         _model = model;
@@ -114,9 +117,10 @@ public partial class GraphQLBodyView : UserControl
         var position = QueryEditor.GetPositionFromPoint(e.GetPosition(QueryEditor));
         if (position is null) return;
         if (_squiggles.At(QueryEditor.Document.GetOffset(position.Value.Location)) is not { } problem) return;
-        _hover ??= new ToolTip { Placement = PlacementMode.Mouse, MaxWidth = 480 };
+        _hoverText ??= new TextBlock { TextWrapping = TextWrapping.Wrap };
+        _hoverText.Text = problem.Message;
+        _hover ??= new ToolTip { Placement = PlacementMode.Mouse, MaxWidth = 480, Content = _hoverText };
         _hover.PlacementTarget = QueryEditor;
-        _hover.Content = new TextBlock { Text = problem.Message, TextWrapping = TextWrapping.Wrap };
         _hover.IsOpen = true;
         e.Handled = true;
     }

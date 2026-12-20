@@ -11,7 +11,9 @@ public sealed partial class InspectionViewModel
     private bool _appearanceElementAvailable;
     private AppearanceReader Appearance => field ??= new(RefreshAppearanceCommand.NotifyCanExecuteChanged);
     public AppearanceInspectorViewModel AppearanceDetails => Appearance.Details;
-    [ObservableProperty] public partial bool AppearanceTabIsActive { get; set; }
+
+    [ObservableProperty]
+    public partial bool AppearanceTabIsActive { get; set; }
 
     partial void OnAppearanceTabIsActiveChanged(bool value)
     {
@@ -48,12 +50,15 @@ public sealed partial class InspectionViewModel
         if (running) ClearAppearance("Property operation in progress. Refresh appearance after it completes.");
         RefreshAppearanceCommand.NotifyCanExecuteChanged();
     }
+
     [RelayCommand(CanExecute = nameof(CanRefreshAppearance))]
     private Task RefreshAppearanceAsync()
     {
         if (!CanRefreshAppearance() || _session is not { } session) return Task.CompletedTask;
         var property = SelectedProperty!;
-        var generation = _generation; var revision = _revision; var selection = _selection;
+        var generation = _generation;
+        var revision = _revision;
+        var selection = _selection;
         var request = new AppearanceRequest(revision, SelectedNode!.Node.Id, property.Name, property.OwnerType, property.OwnerAssembly, property.PropertyId);
         return Appearance.ReadAsync(request, property.ValueSource, property.IsOverridden, _poll?.Token ?? default,
             () => !_disposed && generation == _generation && revision == _revision

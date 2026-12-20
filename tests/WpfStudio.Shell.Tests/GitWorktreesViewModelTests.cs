@@ -1,5 +1,5 @@
-using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.App.Features.Git;
 using WpfStudio.Core.Git;
 
@@ -12,11 +12,13 @@ public sealed class GitWorktreesViewModelTests : IDisposable
     private readonly string _container = Path.Combine(Path.GetTempPath(), "WpfStudio-WorktreesVm-" + Guid.NewGuid().ToString("N"));
     private readonly string _root, _other, _gone;
     private readonly FakeGit _git = new();
-    private readonly FakeHost _host = new();
+    private readonly WeakReferenceMessenger _messenger = new();
+    private readonly FakeHost _host;
     private readonly FakeShell _shell = new();
 
     public GitWorktreesViewModelTests()
     {
+        _host = new FakeHost(_messenger);
         _root = Path.Combine(_container, "repo");
         _other = Path.Combine(_container, "repo.worktrees", "feature-b");
         _gone = Path.Combine(_container, "repo.worktrees", "gone");
@@ -38,7 +40,7 @@ public sealed class GitWorktreesViewModelTests : IDisposable
 
     private async Task<GitWorktreesViewModel> ShownAsync(bool withShell = true)
     {
-        var model = new GitWorktreesViewModel(_git, _host) { Shell = withShell ? _shell : null };
+        var model = new GitWorktreesViewModel(_git, _host, _messenger) { Shell = withShell ? _shell : null };
         model.Activate();
         await model.WhenLoadedAsync();
         return model;
@@ -47,7 +49,7 @@ public sealed class GitWorktreesViewModelTests : IDisposable
     [Fact]
     public async Task NothingIsReadUntilTheSectionIsShown()
     {
-        var model = new GitWorktreesViewModel(_git, _host);
+        var model = new GitWorktreesViewModel(_git, _host, _messenger);
         Assert.Equal(0, _git.ListCalls);
         Assert.Equal("Not read yet", model.Heading);
         model.Activate();
@@ -358,10 +360,9 @@ public sealed class GitWorktreesViewModelTests : IDisposable
     }
 
     /// <summary>The Git pane as the section sees it: one action at a time, failures shown in its error line, answers queued by the test.</summary>
-    private sealed class FakeHost : IGitOperationHost, INotifyPropertyChanged
+    private sealed class FakeHost(IMessenger messenger) : IGitOperationHost
     {
         private bool _busy;
-        public event PropertyChangedEventHandler? PropertyChanged;
         public string? RepositoryRoot { get; set { field = value; Changed(); } }
         public string Branch { get; set { field = value; Changed(); } } = "";
         public GitRemote? Remote => null;
@@ -375,7 +376,7 @@ public sealed class GitWorktreesViewModelTests : IDisposable
         public List<string> Messages { get; } = [];
 
         public void SetBusy(bool busy) { _busy = busy; Changed("IsBusy"); }
-        private void Changed([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new(name));
+        private void Changed([CallerMemberName] string? name = null) => messenger.Send(new GitRepositoryChangedMessage(this, name));
 
         public void ReportStatus(string status) { }
         public void ReportError(string error) => Error = error;

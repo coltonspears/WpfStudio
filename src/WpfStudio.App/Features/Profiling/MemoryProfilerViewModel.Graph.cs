@@ -12,12 +12,27 @@ public sealed partial class MemoryProfilerViewModel
     private CancellationTokenSource? _graphLoad;
     private long _graphRevision;
     private int? _graphObject;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(GraphSummary))] public partial MemoryGraph? Graph { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(GraphSummary))] public partial bool ShowFinalizerRoots { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(GraphSummary))] public partial bool ShowStackRoots { get; set; } = true;
-    [ObservableProperty] public partial bool ShowMinimap { get; set; } = true;
-    [ObservableProperty] public partial int? GraphSelectedObjectId { get; set; }
-    [ObservableProperty] public partial bool IsExpandingGraph { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GraphSummary))]
+    public partial MemoryGraph? Graph { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GraphSummary))]
+    public partial bool ShowFinalizerRoots { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GraphSummary))]
+    public partial bool ShowStackRoots { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowMinimap { get; set; } = true;
+
+    [ObservableProperty]
+    public partial int? GraphSelectedObjectId { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsExpandingGraph { get; set; }
 
     public IReadOnlyList<string>? HiddenRootKinds
     {
@@ -46,7 +61,14 @@ public sealed partial class MemoryProfilerViewModel
         if (InstanceGrouping == "Retention") LoadGroupsAsync(_lifetime.Token).Forget(ReportFault);
     }
 
-    private void CancelGraph() { _graphRevision++; _graphLoad?.Cancel(); _graphLoad?.Dispose(); _graphLoad = null; IsExpandingGraph = false; }
+    private void CancelGraph()
+    {
+        _graphRevision++;
+        _graphLoad?.Cancel();
+        _graphLoad?.Dispose();
+        _graphLoad = null;
+        IsExpandingGraph = false;
+    }
 
     [RelayCommand]
     private Task ResetGraphAsync() => Browser.Details?.Object.Id is int id ? ReloadGraphAsync(id, _lifetime.Token) : Task.CompletedTask;
@@ -56,12 +78,14 @@ public sealed partial class MemoryProfilerViewModel
         if (_session is not { } session || _disposed) return;
         CancelGraph();
         _graphLoad = CancellationTokenSource.CreateLinkedTokenSource(token, _lifetime.Token);
-        var revision = _revision; var graphRevision = _graphRevision;
+        var revision = _revision;
+        var graphRevision = _graphRevision;
         try
         {
             var graph = await session.GetGraphAsync(new(objectId, HiddenRootKinds: HiddenRootKinds), _graphLoad.Token);
             if (_disposed || revision != _revision || graphRevision != _graphRevision || Browser.Details?.Object.Id != objectId) return;
-            Graph = graph; _graphObject = objectId;
+            Graph = graph;
+            _graphObject = objectId;
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { if (!_disposed && graphRevision == _graphRevision) Status = "Graph update failed: " + ex.Message; }
@@ -72,7 +96,9 @@ public sealed partial class MemoryProfilerViewModel
     private async Task ExpandGraphAsync(GraphExpandRequest? request)
     {
         if (request is null || _session is not { } session || Graph is not { } current) return;
-        var revision = _revision; var graphRevision = _graphRevision; var anchor = _graphObject;
+        var revision = _revision;
+        var graphRevision = _graphRevision;
+        var anchor = _graphObject;
         IsExpandingGraph = true;
         try
         {
@@ -96,5 +122,6 @@ public sealed partial class MemoryProfilerViewModel
         return current with { Nodes = nodes.Values.ToArray(), References = references.Values.ToArray(), IsTruncated = current.IsTruncated || more.IsTruncated };
     }
 
-    [RelayCommand] private void InspectGraphSelection() { if (GraphSelectedObjectId is int id) Browser.InspectObjectAsync(id, _lifetime.Token).Forget(ReportFault); }
+    [RelayCommand]
+    private void InspectGraphSelection() { if (GraphSelectedObjectId is int id) Browser.InspectObjectAsync(id, _lifetime.Token).Forget(ReportFault); }
 }

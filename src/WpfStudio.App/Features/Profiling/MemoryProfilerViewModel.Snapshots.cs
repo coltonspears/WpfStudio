@@ -19,18 +19,42 @@ public sealed partial class MemoryProfilerViewModel
     private string? _pendingSourceKey, _pendingSourceName;
     public ObservableCollection<SnapshotCard> Snapshots { get; } = [];
     public IReadOnlyList<string> ComparisonFilters { get; } = ["Changed", "Growing", "New", "All"];
-    [ObservableProperty] public partial SnapshotCard? CurrentSnapshot { get; set; }
-    [ObservableProperty] public partial SnapshotCard? BaselineSnapshot { get; set; }
-    [ObservableProperty] public partial bool AutoCompare { get; set; } = true;
-    [ObservableProperty] public partial IReadOnlyList<ComparisonRow> ComparisonRows { get; set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<KpiTile> ComparisonTiles { get; set; } = [];
-    [ObservableProperty] public partial string ComparisonFilter { get; set; } = "Changed";
-    [ObservableProperty] public partial string ComparisonSearch { get; set; } = "";
-    [ObservableProperty] public partial bool ComparisonOnlyMyCode { get; set; }
-    [ObservableProperty] public partial string ComparisonHeadline { get; set; } = "";
-    [ObservableProperty] public partial string ComparisonCountText { get; set; } = "";
-    [ObservableProperty] public partial IReadOnlyList<LeakStep> LeakSteps { get; set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<TimelineMarker> TimelineMarkers { get; set; } = [];
+
+    [ObservableProperty]
+    public partial SnapshotCard? CurrentSnapshot { get; set; }
+
+    [ObservableProperty]
+    public partial SnapshotCard? BaselineSnapshot { get; set; }
+
+    [ObservableProperty]
+    public partial bool AutoCompare { get; set; } = true;
+
+    [ObservableProperty]
+    public partial IReadOnlyList<ComparisonRow> ComparisonRows { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<KpiTile> ComparisonTiles { get; set; } = [];
+
+    [ObservableProperty]
+    public partial string ComparisonFilter { get; set; } = "Changed";
+
+    [ObservableProperty]
+    public partial string ComparisonSearch { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool ComparisonOnlyMyCode { get; set; }
+
+    [ObservableProperty]
+    public partial string ComparisonHeadline { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string ComparisonCountText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<LeakStep> LeakSteps { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<TimelineMarker> TimelineMarkers { get; set; } = [];
     public bool HasComparison => BaselineSnapshot is not null && CurrentSnapshot is not null && !ReferenceEquals(BaselineSnapshot, CurrentSnapshot);
     public bool HasSnapshotHistory => Snapshots.Count > 1;
     public bool IsLiveSource => SelectedProcess is not null;
@@ -57,7 +81,11 @@ public sealed partial class MemoryProfilerViewModel
     /// <summary>Records where the next capture comes from, so snapshots of the same process line up.</summary>
     private void PrepareSnapshotSource(HeapCaptureRequest request)
     {
-        if (request.DumpPath is string path) { _pendingSourceKey = "dump:" + System.IO.Path.GetFullPath(path).ToUpperInvariant(); _pendingSourceName = System.IO.Path.GetFileName(path); }
+        if (request.DumpPath is string path)
+        {
+            _pendingSourceKey = "dump:" + System.IO.Path.GetFullPath(path).ToUpperInvariant();
+            _pendingSourceName = System.IO.Path.GetFileName(path);
+        }
         else
         {
             var process = Processes.FirstOrDefault(p => p.Id == request.ProcessId) ?? SelectedProcess;
@@ -86,11 +114,13 @@ public sealed partial class MemoryProfilerViewModel
     {
         _baselinePinned = pinned && baseline is not null;
         BaselineSnapshot = baseline;
-        _baseline = baseline?.Summary;
-        RefreshTypes(); UpdateComparison(); RefreshOverview(); RefreshComparison(); RefreshSnapshotCards();
-        OnPropertyChanged(nameof(HasBaseline)); OnPropertyChanged(nameof(Baseline)); OnPropertyChanged(nameof(BaselineDescription));
+        Baseline = baseline?.Summary;
+        RefreshTypes();
+        UpdateComparison();
+        RefreshOverview();
+        RefreshComparison();
+        RefreshSnapshotCards();
         OnPropertyChanged(nameof(HasComparison));
-        ClearBaselineCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>Compares the current snapshot with an earlier one and keeps that choice for later captures.</summary>
@@ -98,7 +128,11 @@ public sealed partial class MemoryProfilerViewModel
     private void CompareWith(SnapshotCard? card)
     {
         if (card is null || !Snapshots.Contains(card)) return;
-        if (ReferenceEquals(card, CurrentSnapshot)) { Status = "That is the snapshot you are viewing. Choose an earlier snapshot to compare with."; return; }
+        if (ReferenceEquals(card, CurrentSnapshot))
+        {
+            Status = "That is the snapshot you are viewing. Choose an earlier snapshot to compare with.";
+            return;
+        }
         ApplyComparison(card, pinned: true);
         if (SelectedView != SnapshotsView && SelectedView != OverviewView) SelectedView = SnapshotsView;
         Status = $"Comparing #{CurrentSnapshot?.Number} with #{card.Number}. Later captures keep comparing with #{card.Number} until you clear it.";
@@ -110,7 +144,12 @@ public sealed partial class MemoryProfilerViewModel
         if (card is null || ReferenceEquals(card, CurrentSnapshot)) return;
         Snapshots.Remove(card);
         if (ReferenceEquals(card, BaselineSnapshot)) ApplyComparison(null, pinned: false);
-        else { RefreshSnapshotCards(); RefreshComparison(); RefreshOverview(); }
+        else
+        {
+            RefreshSnapshotCards();
+            RefreshComparison();
+            RefreshOverview();
+        }
     }
 
     [RelayCommand]
@@ -126,8 +165,10 @@ public sealed partial class MemoryProfilerViewModel
             card.Update(ReferenceEquals(card, CurrentSnapshot), ReferenceEquals(card, BaselineSnapshot), (double)card.Summary.ManagedBytes / max, before);
             previous = card;
         }
-        OnPropertyChanged(nameof(HasSnapshotHistory)); OnPropertyChanged(nameof(SnapshotsTabText));
-        RefreshTimelineMarkers(); RefreshLeakSteps();
+        OnPropertyChanged(nameof(HasSnapshotHistory));
+        OnPropertyChanged(nameof(SnapshotsTabText));
+        RefreshTimelineMarkers();
+        RefreshLeakSteps();
     }
 
     private void RefreshTimelineMarkers()
@@ -154,9 +195,12 @@ public sealed partial class MemoryProfilerViewModel
     private void RefreshComparison()
     {
         if (_disposed) return;
-        if (!HasComparison || Summary is not { } current || _baseline is not { } baseline)
+        if (!HasComparison || Summary is not { } current || Baseline is not { } baseline)
         {
-            ComparisonRows = []; ComparisonTiles = []; ComparisonHeadline = ""; ComparisonCountText = "";
+            ComparisonRows = [];
+            ComparisonTiles = [];
+            ComparisonHeadline = "";
+            ComparisonCountText = "";
             OnPropertyChanged(nameof(HasComparison));
             return;
         }
@@ -167,7 +211,8 @@ public sealed partial class MemoryProfilerViewModel
         var seriesTypes = series.Select(s => s.Summary.Types.ToDictionary(t => t.Key, t => (double)t.Bytes, StringComparer.Ordinal)).ToArray();
         var all = now.Keys.Concat(before.Keys).Distinct(StringComparer.Ordinal).Select(key =>
         {
-            before.TryGetValue(key, out var b); now.TryGetValue(key, out var n);
+            before.TryGetValue(key, out var b);
+            now.TryGetValue(key, out var n);
             var type = n ?? b!;
             var trend = seriesTypes.Length > 1 ? seriesTypes.Select(s => s.GetValueOrDefault(key)).ToArray() : [];
             return new ComparisonRow(key, type.Name, type.Module, b?.Count ?? 0, n?.Count ?? 0, b?.Bytes ?? 0, n?.Bytes ?? 0, b is null, n is null, steady.Contains(key), trend);
@@ -264,16 +309,28 @@ public sealed partial class SnapshotCard(int number, HeapSummary summary, string
     public int FindingCount => summary.Insights?.Count ?? 0;
     public string FindingText => FindingCount == 0 ? "" : FindingCount == 1 ? "1 finding" : $"{FindingCount} findings";
     public string ToolTipText => $"Snapshot #{number} · {sourceName}\nCaptured {summary.CapturedAt.LocalDateTime:G}\nManaged heap {SizeText} · {ObjectsText}\nKept alive {MemorySize.Format(summary.ReachableBytes)}";
-    [ObservableProperty] public partial bool IsCurrent { get; private set; }
-    [ObservableProperty] public partial bool IsBaseline { get; private set; }
-    [ObservableProperty] public partial double SizeRatio { get; private set; }
-    [ObservableProperty] public partial string DeltaText { get; private set; } = "";
-    [ObservableProperty] public partial bool IsGrowth { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsCurrent { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsBaseline { get; private set; }
+
+    [ObservableProperty]
+    public partial double SizeRatio { get; private set; }
+
+    [ObservableProperty]
+    public partial string DeltaText { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsGrowth { get; private set; }
     public bool CanCompare => !IsCurrent;
 
     internal void Update(bool current, bool baseline, double ratio, SnapshotCard? previous)
     {
-        IsCurrent = current; IsBaseline = baseline; SizeRatio = ratio;
+        IsCurrent = current;
+        IsBaseline = baseline;
+        SizeRatio = ratio;
         var delta = previous is null ? 0 : summary.ManagedBytes - previous.Summary.ManagedBytes;
         DeltaText = previous is null ? "first of this source" : delta == 0 ? "no change" : MemorySize.Signed(delta) + $" vs #{previous.Number}";
         IsGrowth = delta > 0;

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.Api.Grpc;
 using WpfStudio.Api.Models;
 using WpfStudio.Api.Requests;
@@ -37,13 +38,19 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
     public const int MaxStreamEntries = 2000;
     private readonly ApiClientViewModel _owner;
     private readonly ApiRequestTabViewModel _tab;
+    private readonly IMessenger _messenger;
     private string _service = "";
     private string _method = "";
     private string _lastTemplate = "";
     private bool _refreshing;
     private CancellationTokenSource? _loading;
 
-    internal GrpcRequestViewModel(ApiClientViewModel owner, ApiRequestTabViewModel tab) { _owner = owner; _tab = tab; }
+    internal GrpcRequestViewModel(ApiClientViewModel owner, ApiRequestTabViewModel tab)
+    {
+        _owner = owner;
+        _tab = tab;
+        _messenger = owner.Messenger;
+    }
 
     public ObservableCollection<string> ProtoFiles { get; } = [];
     public ObservableCollection<string> ImportFolders { get; } = [];
@@ -51,16 +58,34 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
     public ObservableCollection<GrpcMethodChoice> Methods { get; } = [];
     public ObservableCollection<GrpcStreamEntry> StreamMessages { get; } = [];
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(UsesFiles))] public partial bool UseReflection { get; set; }
-    [ObservableProperty] public partial string? SelectedService { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanCall), nameof(CannotCallReason))] public partial GrpcMethodChoice? SelectedMethod { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UsesFiles))]
+    public partial bool UseReflection { get; set; }
+
+    [ObservableProperty]
+    public partial string? SelectedService { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanCall))]
+    [NotifyPropertyChangedFor(nameof(CannotCallReason))]
+    public partial GrpcMethodChoice? SelectedMethod { get; set; }
+
     /// <summary>The deadline in seconds as typed; empty for none.</summary>
-    [ObservableProperty] public partial string DeadlineText { get; set; } = "";
+    [ObservableProperty]
+    public partial string DeadlineText { get; set; } = "";
+
     /// <summary>What was loaded, or what went wrong, in a sentence.</summary>
-    [ObservableProperty] public partial string DescriptorStatus { get; set; } = "";
-    [ObservableProperty] public partial bool DescriptorFailed { get; set; }
-    [ObservableProperty] public partial bool IsLoading { get; set; }
-    [ObservableProperty] public partial string StreamSummary { get; set; } = "";
+    [ObservableProperty]
+    public partial string DescriptorStatus { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool DescriptorFailed { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsLoading { get; set; }
+
+    [ObservableProperty]
+    public partial string StreamSummary { get; set; } = "";
 
     /// <summary>The descriptors in use; null until loaded.</summary>
     public GrpcProtoSet? Descriptors { get; private set; }
@@ -77,7 +102,10 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
         _refreshing = true;
         try
         {
-            ProtoFiles.Clear(); ImportFolders.Clear(); Services.Clear(); Methods.Clear();
+            ProtoFiles.Clear();
+            ImportFolders.Clear();
+            Services.Clear();
+            Methods.Clear();
             Descriptors = null;
             foreach (var path in settings?.ProtoFiles ?? []) ProtoFiles.Add(path);
             foreach (var path in settings?.ImportFolders ?? []) ImportFolders.Add(path);
@@ -86,34 +114,67 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
             _method = settings?.Method ?? "";
             DeadlineText = settings?.DeadlineSeconds is { } seconds ? seconds.ToString(CultureInfo.CurrentCulture) : "";
             // Until the descriptors are read, the boxes show the saved names so nothing is lost.
-            if (_service.Length > 0) { Services.Add(_service); SelectedService = _service; }
-            if (_method.Length > 0) { var saved = new GrpcMethodChoice(_method, _method, true, ""); Methods.Add(saved); SelectedMethod = saved; }
-            DescriptorStatus = ""; DescriptorFailed = false;
+            if (_service.Length > 0)
+            {
+                Services.Add(_service);
+                SelectedService = _service;
+            }
+            if (_method.Length > 0)
+            {
+                var saved = new GrpcMethodChoice(_method, _method, true, "");
+                Methods.Add(saved);
+                SelectedMethod = saved;
+            }
+            DescriptorStatus = "";
+            DescriptorFailed = false;
         }
-        finally { _refreshing = false; }
-        _tab.GrpcCallabilityChanged();
+        finally
+        {
+            _refreshing = false;
+        }
+        _messenger.Send(new RequestGrpcCallabilityChangedMessage(this));
     }
 
     /// <summary>The section as saved; null when nothing about gRPC was ever set, so other requests stay as they were.</summary>
     internal GrpcRequestSettings? ToModel()
     {
-        if (!_tab.HasGrpcBody && ProtoFiles.Count == 0 && ImportFolders.Count == 0 && !UseReflection && _service.Length == 0 && _method.Length == 0) return null;
+        if (!_tab.BodyEditor.HasGrpcBody && ProtoFiles.Count == 0 && ImportFolders.Count == 0 && !UseReflection && _service.Length == 0 && _method.Length == 0)
+        {
+            return null;
+        }
         return new GrpcRequestSettings
         {
-            ProtoFiles = [.. ProtoFiles], ImportFolders = [.. ImportFolders], UseReflection = UseReflection,
-            Service = _service, Method = _method, DeadlineSeconds = DeadlineSeconds,
+            ProtoFiles = [.. ProtoFiles],
+            ImportFolders = [.. ImportFolders],
+            UseReflection = UseReflection,
+            Service = _service,
+            Method = _method,
+            DeadlineSeconds = DeadlineSeconds,
         };
     }
 
     partial void OnUseReflectionChanged(bool value)
     {
         if (_refreshing) return;
-        _tab.GrpcEdited();
+        _messenger.Send(new RequestBodyEditedMessage(_tab.BodyEditor));
         Descriptors = null;
-        if (value) DescribeIdle(); else EnsureLoaded();
+        if (value)
+        {
+            DescribeIdle();
+        }
+        else
+        {
+            EnsureLoaded();
+        }
     }
 
-    partial void OnDeadlineTextChanged(string value) { if (!_refreshing) _tab.GrpcEdited(); }
+    partial void OnDeadlineTextChanged(string value)
+    {
+        if (!_refreshing)
+        {
+            _messenger.Send(new RequestBodyEditedMessage(_tab.BodyEditor));
+        }
+    }
 
     partial void OnSelectedServiceChanged(string? value)
     {
@@ -121,15 +182,15 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
         var serviceChanged = value != _service;
         _service = value;
         FillMethods(null, serviceChanged);
-        _tab.GrpcEdited();
+        _messenger.Send(new RequestBodyEditedMessage(_tab.BodyEditor));
     }
 
     partial void OnSelectedMethodChanged(GrpcMethodChoice? value)
     {
-        _tab.GrpcCallabilityChanged();
+        _messenger.Send(new RequestGrpcCallabilityChangedMessage(this));
         if (_refreshing || value is null) return;
         _method = value.Name;
-        _tab.GrpcEdited();
+        _messenger.Send(new RequestBodyEditedMessage(_tab.BodyEditor));
         FillTemplate(force: false);
     }
 
@@ -139,8 +200,11 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
     internal void EnsureLoaded()
     {
         if (Descriptors is not null || IsLoading) return;
-        if (UseReflection) { DescribeIdle(); return; }
-        if (ProtoFiles.Count == 0) { DescribeIdle(); return; }
+        if (UseReflection || ProtoFiles.Count == 0)
+        {
+            DescribeIdle();
+            return;
+        }
         LoadAsync().Forget(fault => DescriptorStatus = "The descriptors could not be read: " + fault.Message);
     }
 
@@ -185,7 +249,11 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is GrpcDescriptorException or ApiRequestException)
         {
-            if (ReferenceEquals(mine, _loading)) { DescriptorFailed = true; DescriptorStatus = exception.Message; }
+            if (ReferenceEquals(mine, _loading))
+            {
+                DescriptorFailed = true;
+                DescriptorStatus = exception.Message;
+            }
             if (cancellationToken.CanBeCanceled) throw;
             return null;
         }
@@ -235,9 +303,16 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
             SelectedMethod = chosen;
         }
         finally { _refreshing = false; }
-        _tab.GrpcCallabilityChanged();
-        if (_method != before || serviceChanged) { _tab.GrpcEdited(); FillTemplate(force: false); }
-        else if (_tab.Body.Trim().Length == 0) FillTemplate(force: false);
+        _messenger.Send(new RequestGrpcCallabilityChangedMessage(this));
+        if (_method != before || serviceChanged)
+        {
+            _messenger.Send(new RequestBodyEditedMessage(_tab.BodyEditor));
+            FillTemplate(force: false);
+        }
+        else if (_tab.BodyEditor.Body.Trim().Length == 0)
+        {
+            FillTemplate(force: false);
+        }
     }
 
     /// <summary>
@@ -249,19 +324,23 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
         var method = Descriptors?.FindMethod(_service, _method);
         if (method is null) return;
         var template = GrpcTemplate.For(method.Input);
-        if (!force && _tab.Body.Trim().Length > 0 && _tab.Body != _lastTemplate)
+        if (!force && _tab.BodyEditor.Body.Trim().Length > 0 && _tab.BodyEditor.Body != _lastTemplate)
         {
             _owner.Report($"The message was kept. Press Reset message for {method.Input.Name}'s shape.");
             return;
         }
         _lastTemplate = template;
-        _tab.Body = template;
+        _tab.BodyEditor.Body = template;
     }
 
     [RelayCommand]
     private void ResetMessage()
     {
-        if (Descriptors is null) { _owner.Report(UseReflection ? "Load the services from the server first." : "Add the .proto file first."); return; }
+        if (Descriptors is null)
+        {
+            _owner.Report(UseReflection ? "Load the services from the server first." : "Add the .proto file first.");
+            return;
+        }
         FillTemplate(force: true);
     }
 
@@ -301,9 +380,13 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
 
     private void FilesChanged()
     {
-        _tab.GrpcEdited();
+        _messenger.Send(new RequestBodyEditedMessage(_tab.BodyEditor));
         Descriptors = null;
-        if (ProtoFiles.Count == 0) { DescribeIdle(); return; }
+        if (ProtoFiles.Count == 0)
+        {
+            DescribeIdle();
+            return;
+        }
         LoadAsync().Forget(fault => DescriptorStatus = "The descriptors could not be read: " + fault.Message);
     }
 
@@ -312,7 +395,7 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
     internal void BeginStream()
     {
         StreamMessages.Clear();
-        _received = 0;
+        Received = 0;
         _streamOpen = true;
         StreamSummary = "Waiting for the first message…";
         OnPropertyChanged(nameof(HasStream));
@@ -327,21 +410,20 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
         OnPropertyChanged(nameof(HasStream));
     }
 
-    private int _received;
     // Messages are posted to this thread, so the last can come after the call has ended; the end's summary stays.
     private bool _streamOpen;
 
     /// <summary>How many messages the stream being shown has brought, including any no longer listed.</summary>
-    internal int Received => _received;
+    internal int Received { get; private set; }
 
     internal void StreamReceived(GrpcDecodedMessage message, DateTime at)
     {
-        _received++;
+        Received++;
         var text = message.Text;
-        StreamMessages.Add(new GrpcStreamEntry(_received, at, text, System.Text.Encoding.UTF8.GetByteCount(text)));
+        StreamMessages.Add(new GrpcStreamEntry(Received, at, text, System.Text.Encoding.UTF8.GetByteCount(text)));
         while (StreamMessages.Count > MaxStreamEntries) StreamMessages.RemoveAt(0);
-        if (_streamOpen) StreamSummary = _received == 1 ? "1 message so far" : _received.ToString("N0", CultureInfo.CurrentCulture) + " messages so far";
-        if (_received == 1) OnPropertyChanged(nameof(HasStream));
+        if (_streamOpen) StreamSummary = Received == 1 ? "1 message so far" : Received.ToString("N0", CultureInfo.CurrentCulture) + " messages so far";
+        if (Received == 1) OnPropertyChanged(nameof(HasStream));
     }
 
     internal void EndStream(string summary)

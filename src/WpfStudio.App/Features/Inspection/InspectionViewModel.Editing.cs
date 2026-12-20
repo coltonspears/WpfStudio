@@ -11,10 +11,19 @@ public sealed partial class InspectionViewModel
     private InspectionPropertyEdit? _pendingEdit;
     private bool _updatingProperties, _seedingEdit, _editDirty;
     private long _editInputStamp;
-    [ObservableProperty] public partial string EditedValue { get; set; } = "";
-    [ObservableProperty] public partial bool EditAsNull { get; set; }
-    [ObservableProperty] public partial bool IsPropertyOperationRunning { get; set; }
-    [ObservableProperty] public partial string EditStatus { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string EditedValue { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool EditAsNull { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsPropertyOperationRunning { get; set; }
+
+    [ObservableProperty]
+    public partial string EditStatus { get; set; } = "";
+
     public bool HasPropertySelection => SelectedProperty is not null;
     public bool IsEditStale => _editBase?.EditToken is { } token && token != SelectedProperty?.EditToken;
     public string PropertyEditHint => _pendingEdit is not null
@@ -34,18 +43,24 @@ public sealed partial class InspectionViewModel
 
     private void ResetPropertyEditing()
     {
-        _pendingEdit = null; _editBase = null; _editNodeId = null;
-        EditStatus = ""; _editDirty = false;
+        _pendingEdit = null;
+        _editBase = null;
+        _editNodeId = null;
+        EditStatus = "";
+        _editDirty = false;
         SeedPropertyEdit(SelectedProperty);
         ResetSourceEditing();
     }
 
     private void UpdatePropertyEditingState()
     {
-        ApplyPropertyCommand.NotifyCanExecuteChanged(); ResetPropertyCommand.NotifyCanExecuteChanged();
-        ValidatePropertyCommand.NotifyCanExecuteChanged(); ReloadPropertyValueCommand.NotifyCanExecuteChanged();
+        ApplyPropertyCommand.NotifyCanExecuteChanged();
+        ResetPropertyCommand.NotifyCanExecuteChanged();
+        ValidatePropertyCommand.NotifyCanExecuteChanged();
+        ReloadPropertyValueCommand.NotifyCanExecuteChanged();
         CheckEditOutcomeCommand.NotifyCanExecuteChanged();
-        OnPropertyChanged(nameof(HasPropertySelection)); OnPropertyChanged(nameof(IsEditStale)); OnPropertyChanged(nameof(PropertyEditHint));
+        OnPropertyChanged(nameof(IsEditStale));
+        OnPropertyChanged(nameof(PropertyEditHint));
         UpdateSourceEditingState();
     }
 
@@ -72,9 +87,12 @@ public sealed partial class InspectionViewModel
         _seedingEdit = true;
         try
         {
-            _editBase = value; _editNodeId = SelectedNode?.Node.Id;
-            EditedValue = value?.EditableValue ?? ""; EditAsNull = value?.IsNull == true;
-            _editDirty = false; _editInputStamp++;
+            _editBase = value;
+            _editNodeId = SelectedNode?.Node.Id;
+            EditedValue = value?.EditableValue ?? "";
+            EditAsNull = value?.IsNull == true;
+            _editDirty = false;
+            _editInputStamp++;
         }
         finally { _seedingEdit = false; }
     }
@@ -86,13 +104,24 @@ public sealed partial class InspectionViewModel
         _editDirty = EditedValue != (_editBase?.EditableValue ?? "") || EditAsNull != (_editBase?.IsNull == true);
         UpdatePropertyEditingState();
     }
-    partial void OnEditedValueChanged(string value) { ValueChoices.NotifyTextChanged(); EditInputChanged(); }
+    partial void OnEditedValueChanged(string value)
+    {
+        ValueChoices.NotifyTextChanged();
+        EditInputChanged();
+    }
+
     partial void OnEditAsNullChanged(bool value) => EditInputChanged();
+
     partial void OnIsPropertyOperationRunningChanged(bool value)
     {
         UpdatePropertyEditingState();
         AppearanceOperationChanged(value);
-        if (value) { BindingDeclarations.AdvanceEpoch(); ++_bindingOperationEpoch; ClearBindingExplanation("Property operation in progress. Waiting for a new binding observation…"); }
+        if (value)
+        {
+            BindingDeclarations.AdvanceEpoch();
+            ++_bindingOperationEpoch;
+            ClearBindingExplanation("Property operation in progress. Waiting for a new binding observation…");
+        }
         RefreshBindingSourceState();
     }
 
@@ -106,7 +135,8 @@ public sealed partial class InspectionViewModel
     [RelayCommand(CanExecute = nameof(CanReloadPropertyValue))]
     private void ReloadPropertyValue()
     {
-        SeedPropertyEdit(SelectedProperty); EditStatus = "Editor reloaded from the latest property observation.";
+        SeedPropertyEdit(SelectedProperty);
+        EditStatus = "Editor reloaded from the latest property observation.";
         UpdatePropertyEditingState();
     }
 
@@ -114,7 +144,8 @@ public sealed partial class InspectionViewModel
     private async Task ValidatePropertyAsync()
     {
         if (!CanApplyProperty() || _session is not { } session) return;
-        var generation = _generation; var stamp = _editInputStamp;
+        var generation = _generation;
+        var stamp = _editInputStamp;
         IsPropertyOperationRunning = true;
         try
         {
@@ -130,6 +161,7 @@ public sealed partial class InspectionViewModel
 
     [RelayCommand(CanExecute = nameof(CanApplyProperty))]
     private Task ApplyPropertyAsync() => ChangePropertyAsync(reset: false);
+
     [RelayCommand(CanExecute = nameof(CanResetProperty))]
     private Task ResetPropertyAsync() => ChangePropertyAsync(reset: true);
 
@@ -137,7 +169,8 @@ public sealed partial class InspectionViewModel
     {
         if (!(reset ? CanResetProperty() : CanApplyProperty()) || _session is not { } session) return;
         var request = CreatePropertyEdit(reset);
-        var generation = _generation; var stamp = _editInputStamp;
+        var generation = _generation;
+        var stamp = _editInputStamp;
         ++_selection;
         ClearLayout("Property changing. Refreshing layout after the edit completes…");
         IsPropertyOperationRunning = true;
@@ -183,7 +216,8 @@ public sealed partial class InspectionViewModel
         var applied = result.Element?.Properties.FirstOrDefault(property => property.PropertyId == request.PropertyId);
         if (applied?.EditToken is { } token && token == SelectedProperty.EditToken)
         {
-            _editBase = SelectedProperty; _editNodeId = request.NodeId;
+            _editBase = SelectedProperty;
+            _editNodeId = request.NodeId;
             _editDirty = EditedValue != (SelectedProperty.EditableValue ?? "") || EditAsNull != SelectedProperty.IsNull;
         }
         UpdatePropertyEditingState();
@@ -193,7 +227,8 @@ public sealed partial class InspectionViewModel
     private async Task CheckEditOutcomeAsync()
     {
         if (!CanCheckEditOutcome() || _pendingEdit is not { } request || _session is not { } session) return;
-        var generation = _generation; var stamp = _editInputStamp;
+        var generation = _generation;
+        var stamp = _editInputStamp;
         InspectionPropertyEditResult? result = null;
         IsPropertyOperationRunning = true;
         try

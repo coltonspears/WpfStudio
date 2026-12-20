@@ -32,18 +32,34 @@ public sealed partial class TestsViewModel
         new(TestGrouping.Duration, "Duration", "Slow, medium and fast, by how long each test last took"),
     ];
 
-    [ObservableProperty] public partial TestGrouping GroupBy { get; set; }
-    partial void OnGroupByChanged(TestGrouping value) { SelectedRow = null; ApplyFilter(); }
+    [ObservableProperty]
+    public partial TestGrouping GroupBy { get; set; }
+
+    partial void OnGroupByChanged(TestGrouping value)
+    {
+        SelectedRow = null;
+        ApplyFilter();
+    }
+
     /// <summary>Lists only the tests that did not run yet, beside those the other chips let through.</summary>
-    [ObservableProperty] public partial bool NotRunOnly { get; set; }
+    [ObservableProperty]
+    public partial bool NotRunOnly { get; set; }
+
     partial void OnNotRunOnlyChanged(bool value) => ApplyFilter();
+
     /// <summary>Lists only the tests that took longer than a second, beside those the other chips let through.</summary>
-    [ObservableProperty] public partial bool SlowOnly { get; set; }
+    [ObservableProperty]
+    public partial bool SlowOnly { get; set; }
+
     partial void OnSlowOnlyChanged(bool value) => ApplyFilter();
+
     /// <summary><see cref="AnyTrait"/>, then every trait the tests carry, as "Name: Value".</summary>
     public BulkObservableCollection<string> TraitChoices { get; } = [AnyTrait];
+
     /// <summary>The trait the list is narrowed to; <see cref="AnyTrait"/> or null for none.</summary>
-    [ObservableProperty] public partial string? SelectedTrait { get; set; } = AnyTrait;
+    [ObservableProperty]
+    public partial string? SelectedTrait { get; set; } = AnyTrait;
+
     partial void OnSelectedTraitChanged(string? value) => ApplyFilter();
     public bool HasTraits => TraitChoices.Count > 1;
 
@@ -91,7 +107,8 @@ public sealed partial class TestsViewModel
         {
             var key = GroupBy + "|" + named.Key;
             if (!_groups.TryGetValue(key, out var group)) _groups[key] = group = new(TestNodeKind.Group, null, "", default, named.Key);
-            group.All.Clear(); group.All.AddRange(named);
+            group.All.Clear();
+            group.All.AddRange(named);
             Show(group.Children, group.All);
             group.Recount();
             groups.Add(group);

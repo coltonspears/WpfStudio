@@ -37,7 +37,7 @@
         </ScrollViewer>
 
         <TextBlock Text="GROUP" Style="{StaticResource SectionLabel}" />
-        <ListBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}" MaxHeight="240" Margin="-4,0,-4,8" Padding="0" AutomationProperties.Name="File group">
+        <ListBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}" MaxHeight="240" Margin="-4,0,-4,8" Padding="0" AutomationProperties.Name="File group" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
           <ListBox.ItemContainerStyle>
             <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
               <Setter Property="Padding" Value="10,7" />

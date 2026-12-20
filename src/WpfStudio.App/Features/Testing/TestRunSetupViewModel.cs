@@ -33,20 +33,36 @@ public sealed partial class TestRunSetupChoice(TestRunSetupChoiceKind kind, stri
 {
     public TestRunSetupChoiceKind Kind { get; } = kind;
     public string? Path { get; } = path;
-    [ObservableProperty] public partial string Label { get; set; } = label;
+
+    [ObservableProperty]
+    public partial string Label { get; set; } = label;
+
     public string ToolTip => Path ?? Label;
 }
 
 /// <summary>One environment variable of the form. <see cref="Error"/> says what is wrong with its name; such a row is not used.</summary>
 public sealed partial class TestRunSetupVariableRow(TestRunSetupViewModel owner, string name, string value) : ObservableObject
 {
-    [ObservableProperty] public partial string Name { get; set; } = name;
-    [ObservableProperty] public partial string Value { get; set; } = value;
-    [ObservableProperty] public partial string? Error { get; internal set; }
+    [ObservableProperty]
+    public partial string Name { get; set; } = name;
+
+    [ObservableProperty]
+    public partial string Value { get; set; } = value;
+
+    [ObservableProperty]
+    public partial string? Error { get; internal set; }
+
     /// <summary>The value was saved for another Windows account, or cannot be read back, and has to be typed again.</summary>
-    [ObservableProperty] public partial bool IsUnreadable { get; internal set; }
+    [ObservableProperty]
+    public partial bool IsUnreadable { get; internal set; }
+
     partial void OnNameChanged(string value) => owner.VariablesChanged();
-    partial void OnValueChanged(string value) { IsUnreadable = false; owner.VariablesChanged(); }
+
+    partial void OnValueChanged(string value)
+    {
+        IsUnreadable = false;
+        owner.VariablesChanged();
+    }
 }
 
 /// <summary>
@@ -81,27 +97,52 @@ public sealed partial class TestRunSetupViewModel : ObservableObject
     public TestRunSetup Applied { get; private set; } = TestRunSetup.None;
 
     public ObservableCollection<TestRunSetupChoice> SettingsChoices { get; }
-    [ObservableProperty] public partial TestRunSetupChoice? SelectedSettings { get; set; }
-    [ObservableProperty] public partial bool IsFindingSettings { get; private set; }
+
+    [ObservableProperty]
+    public partial TestRunSetupChoice? SelectedSettings { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsFindingSettings { get; private set; }
+
     public ObservableCollection<TestRunSetupVariableRow> Variables { get; } = [];
-    [ObservableProperty] public partial IReadOnlyList<Choice<string>> ConfigurationChoices { get; private set; }
-    [ObservableProperty] public partial string SelectedConfiguration { get; set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<Choice<string>> ConfigurationChoices { get; private set; }
+
+    [ObservableProperty]
+    public partial string SelectedConfiguration { get; set; } = "";
+
     public ObservableCollection<Choice<string>> FrameworkChoices { get; }
-    [ObservableProperty] public partial string SelectedFramework { get; set; } = "";
-    [ObservableProperty] public partial string ExtraArguments { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string SelectedFramework { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string ExtraArguments { get; set; } = "";
+
     /// <summary>The command a run starts with this setup, without the variables' values.</summary>
-    [ObservableProperty] public partial string CommandPreview { get; private set; }
+    [ObservableProperty]
+    public partial string CommandPreview { get; private set; }
+
     /// <summary>Which variables had to be typed again, or empty.</summary>
-    [ObservableProperty] public partial string UnreadableNote { get; private set; } = "";
+    [ObservableProperty]
+    public partial string UnreadableNote { get; private set; } = "";
+
     /// <summary>The test projects that run on Microsoft.Testing.Platform or cannot run here, or empty.</summary>
-    [ObservableProperty] public partial string PlatformNote { get; private set; } = "";
+    [ObservableProperty]
+    public partial string PlatformNote { get; private set; } = "";
 
     public static string StorageNote => "Saved for this solution in your WpfStudio profile, never in the repository. Values are protected for your Windows account, "
         + "set on the test process only, and never shown in Output.";
 
     partial void OnSelectedSettingsChanged(TestRunSetupChoice? oldValue, TestRunSetupChoice? newValue)
     {
-        if (newValue?.Kind == TestRunSetupChoiceKind.Browse) { _previous = oldValue; BrowseAsync().Forget(); return; }
+        if (newValue?.Kind == TestRunSetupChoiceKind.Browse)
+        {
+            _previous = oldValue;
+            BrowseAsync().Forget();
+            return;
+        }
         Apply();
     }
     partial void OnSelectedConfigurationChanged(string value) => Apply();
@@ -177,7 +218,11 @@ public sealed partial class TestRunSetupViewModel : ObservableObject
         IReadOnlyList<string> files;
         try { files = await Task.Run(() => TestRunSetupFiles.FindRunSettings(root, finding.Token), finding.Token); }
         catch (OperationCanceledException) { return; }
-        finally { IsFindingSettings = false; if (ReferenceEquals(_finding, finding)) _finding = null; }
+        finally
+        {
+            IsFindingSettings = false;
+            if (ReferenceEquals(_finding, finding)) _finding = null;
+        }
         if (_host.WorkspacePath != workspace) return;
         _hasFoundFiles = true;
         foreach (var file in files) FileChoice(file);
@@ -186,7 +231,8 @@ public sealed partial class TestRunSetupViewModel : ObservableObject
     /// <summary>Forgets what was found for the last workspace.</summary>
     public void Reset()
     {
-        _finding?.Cancel(); _inspecting?.Cancel();
+        _finding?.Cancel();
+        _inspecting?.Cancel();
         _hasFoundFiles = false;
         _loading = true;
         try

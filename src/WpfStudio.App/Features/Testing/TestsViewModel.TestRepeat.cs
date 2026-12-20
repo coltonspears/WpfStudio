@@ -34,9 +34,13 @@ public sealed partial class TestsViewModel
     /// <summary>How many times Run until failure and the flaky check run the tests at most.</summary>
     public static IReadOnlyList<Choice<int>> RepeatCounts { get; } = [.. new[] { 5, 10, 25, 50, 100 }.Select(count => new Choice<int>(count, $"{count}×", $"Run them {count} times"))];
 
-    [ObservableProperty] public partial int RepeatCount { get; set; } = 10;
+    [ObservableProperty]
+    public partial int RepeatCount { get; set; } = 10;
+
     /// <summary>What the last flaky check found, over the tests until it is closed.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsPlaylistPanelShown))] public partial TestRepeatReportViewModel? RepeatReport { get; private set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPlaylistPanelShown))]
+    public partial TestRepeatReportViewModel? RepeatReport { get; private set; }
 
     partial void OnIsHostBusyChanged(bool value)
     {
@@ -47,25 +51,34 @@ public sealed partial class TestsViewModel
     // The run setup and these are shown in the same place, one at a time.
     partial void OnIsRunSetupOpenChanged(bool oldValue, bool newValue)
     {
-        if (newValue) { RepeatReport = null; PlaylistForm = null; }
-        OnPropertyChanged(nameof(IsPlaylistPanelShown));
+        if (newValue)
+        {
+            RepeatReport = null;
+            PlaylistForm = null;
+        }
     }
 
     /// <summary>
     /// Runs <paramref name="row"/>'s tests until a run fails, at most <see cref="RepeatCount"/> times. Without a row, the playlist shown, or
     /// else the selected tests.
     /// </summary>
-    [RelayCommand(CanExecute = nameof(CanRun))] private Task RunUntilFailureAsync(TestNode? row) => RepeatRowAsync(row ?? (_playlist is null ? Selected : null), stopOnFailure: true);
+    [RelayCommand(CanExecute = nameof(CanRun))]
+    private Task RunUntilFailureAsync(TestNode? row) => RepeatRowAsync(row ?? (_playlist is null ? Selected : null), stopOnFailure: true);
 
     /// <summary>Runs <paramref name="row"/>'s tests <see cref="RepeatCount"/> times and lists those that did not pass every time.</summary>
-    [RelayCommand(CanExecute = nameof(CanRun))] private Task CheckForFlakyTestsAsync(TestNode? row) => RepeatRowAsync(row ?? (_playlist is null ? Selected : null), stopOnFailure: false);
+    [RelayCommand(CanExecute = nameof(CanRun))]
+    private Task CheckForFlakyTestsAsync(TestNode? row) => RepeatRowAsync(row ?? (_playlist is null ? Selected : null), stopOnFailure: false);
 
     private Task RepeatRowAsync(TestNode? row, bool stopOnFailure)
     {
         int count = Math.Clamp(RepeatCount, 1, MaximumRepeat);
         if (row is null)
         {
-            if (_playlist is not { } playlist) { _host.ReportStatus("Select a test, a class or a project first, or choose a playlist"); return Task.CompletedTask; }
+            if (_playlist is not { } playlist)
+            {
+                _host.ReportStatus("Select a test, a class or a project first, or choose a playlist");
+                return Task.CompletedTask;
+            }
             return RepeatAsync(PlaylistKeys, playlist.Name, stopOnFailure, count, default, report: true);
         }
         IReadOnlyList<TestKey> keys = row.Kind == TestNodeKind.Case ? [CaseKey(row)]
@@ -99,7 +112,11 @@ public sealed partial class TestsViewModel
             await ReadTestsAsync(token);
             if (choose() is not { } keys) return [];
             plan = Plan(keys);
-            if (plan.Count == 0) { _host.ReportStatus("There is no test here"); return []; }
+            if (plan.Count == 0)
+            {
+                _host.ReportStatus("There is no test here");
+                return [];
+            }
             _last = keys;
             RunAgainCommand.NotifyCanExecuteChanged();
             RepeatReport = null;
@@ -132,10 +149,15 @@ public sealed partial class TestsViewModel
         {
             for (int run = 1; run <= count; run++)
             {
-                if (token.IsCancellationRequested) { cancelled = true; break; }
+                if (token.IsCancellationRequested)
+                {
+                    cancelled = true;
+                    break;
+                }
                 foreach (var test in chosen) test.IsAwaited = true;
                 Publish();
-                var silent = new List<string>(); var broken = new List<string>();
+                var silent = new List<string>();
+                var broken = new List<string>();
                 bool completed = true;
                 int failed = 0, ran = 0;
                 foreach (var target in plan)
@@ -143,9 +165,20 @@ public sealed partial class TestsViewModel
                     var name = Path.GetFileNameWithoutExtension(target.Path);
                     _host.ReportStatus($"Run {run} of {count} · running the tests of {name}…");
                     TestRunResult result;
-                    try { result = await RunTargetAsync(target, configuration, debug: false, token); }
-                    catch (OperationCanceledException) when (token.IsCancellationRequested) { completed = false; break; }
-                    if (result.Cancelled) { completed = false; break; }
+                    try
+                    {
+                        result = await RunTargetAsync(target, configuration, debug: false, token);
+                    }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
+                    {
+                        completed = false;
+                        break;
+                    }
+                    if (result.Cancelled)
+                    {
+                        completed = false;
+                        break;
+                    }
                     tally.Add(target.Path, result.Results);
                     ran += result.Results.Count;
                     failed += result.Results.Count(one => one.Outcome == TestOutcome.Failed);
@@ -155,11 +188,24 @@ public sealed partial class TestsViewModel
                 }
                 foreach (var test in chosen) test.IsAwaited = false;
                 tally.EndRun(completed);
-                if (!completed) { cancelled = true; break; }
-                if (silent.Count > 0) { problem = $"{string.Join(", ", silent)} ended without results in run {run}. Output says why."; break; }
+                if (!completed)
+                {
+                    cancelled = true;
+                    break;
+                }
+                if (silent.Count > 0)
+                {
+                    problem = $"{string.Join(", ", silent)} ended without results in run {run}. Output says why.";
+                    break;
+                }
                 if (broken.Count > 0) problem ??= $"{string.Join(", ", broken)} ended with an error in run {run}, so results can be missing. Output says why.";
                 if (failed == 0 && broken.Count == 0) continue;
-                if (failedRun == 0) { failedRun = run; failedInRun = failed; ranInRun = ran; }
+                if (failedRun == 0)
+                {
+                    failedRun = run;
+                    failedInRun = failed;
+                    ranInRun = ran;
+                }
                 if (stopOnFailure) break;
             }
         }

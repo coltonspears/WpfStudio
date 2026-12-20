@@ -7,10 +7,6 @@
   <!-- A GraphQL body: the query with completion and squiggles, its variables, and the schema explorer beside them. DataContext is ApiRequestTabViewModel; the GraphQL parts are its GraphQL. -->
   <UserControl.Resources>
     <ResourceDictionary>
-      <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="../ApiStyles.xaml" />
-      </ResourceDictionary.MergedDictionaries>
-
       <!-- The schema: a tree of the root types' fields whose ticks build the query, or search results, and the details of what is selected. -->
       <DataTemplate x:Key="GraphQLExplorer" DataType="{x:Type api:GraphQLExplorerViewModel}">
         <DockPanel>
@@ -79,26 +75,26 @@
         <RowDefinition Height="*" MinHeight="40" />
       </Grid.RowDefinitions>
       <DockPanel Margin="0,0,0,3">
-        <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Prettify" c:Ui.Icon="Braces" Command="{Binding GraphQL.PrettifyCommand}" ToolTip="Lay the query out one field per line, keeping comments" />
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,8,0" Visibility="{Binding GraphQL.HasOperationChoice, Converter={StaticResource BooleanToVisibility}}">
+        <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Prettify" c:Ui.Icon="Braces" Command="{Binding BodyEditor.GraphQL.PrettifyCommand}" ToolTip="Lay the query out one field per line, keeping comments" />
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,8,0" Visibility="{Binding BodyEditor.GraphQL.HasOperationChoice, Converter={StaticResource BooleanToVisibility}}">
           <TextBlock Text="Send" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,6,0" />
-          <ComboBox ItemsSource="{Binding GraphQL.Operations}" SelectedItem="{Binding GraphQL.SelectedOperation}" MinWidth="150" AutomationProperties.Name="Operation to send"
+          <ComboBox ItemsSource="{Binding BodyEditor.GraphQL.Operations}" SelectedItem="{Binding BodyEditor.GraphQL.SelectedOperation}" MinWidth="150" AutomationProperties.Name="Operation to send"
                     ToolTip="The document has several operations: this one is sent, as operationName" />
         </StackPanel>
         <TextBlock Text="Query" Style="{StaticResource Caption}" Margin="2,0,0,0" VerticalAlignment="Bottom" />
       </DockPanel>
       <Border Grid.Row="1" Style="{StaticResource EditorFrame}">
-        <editor:TextEditor x:Name="QueryEditor" api:ApiEditor.Text="{Binding Body}" Style="{StaticResource CodeEditor}" AutomationProperties.Name="GraphQL query" />
+        <editor:TextEditor x:Name="QueryEditor" api:ApiEditor.Text="{Binding BodyEditor.Body}" Style="{StaticResource CodeEditor}" AutomationProperties.Name="GraphQL query" />
       </Border>
       <StackPanel Grid.Row="2" Margin="2,4,0,0">
-        <TextBlock Text="{Binding GraphQL.ProblemSummary}" Foreground="{DynamicResource DangerBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding GraphQL.ProblemSummary}"
-                   Visibility="{Binding GraphQL.ProblemSummary, Converter={StaticResource Presence}}" />
-        <TextBlock Text="{Binding GraphQL.SubscriptionNote}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,2,0,0"
-                   Visibility="{Binding GraphQL.SubscriptionNote, Converter={StaticResource Presence}}" />
+        <TextBlock Text="{Binding BodyEditor.GraphQL.ProblemSummary}" Foreground="{DynamicResource DangerBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding BodyEditor.GraphQL.ProblemSummary}"
+                   Visibility="{Binding BodyEditor.GraphQL.ProblemSummary, Converter={StaticResource Presence}}" />
+        <TextBlock Text="{Binding BodyEditor.GraphQL.SubscriptionNote}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,2,0,0"
+                   Visibility="{Binding BodyEditor.GraphQL.SubscriptionNote, Converter={StaticResource Presence}}" />
       </StackPanel>
       <TextBlock Grid.Row="3" Text="Variables (JSON)" Style="{StaticResource Caption}" Margin="2,8,0,3" />
       <Border Grid.Row="4" Style="{StaticResource EditorFrame}">
-        <editor:TextEditor api:ApiEditor.Text="{Binding GraphQLVariables}" api:ApiEditor.Language="json" Style="{StaticResource CodeEditor}" AutomationProperties.Name="GraphQL variables" />
+        <editor:TextEditor api:ApiEditor.Text="{Binding BodyEditor.GraphQLVariables}" api:ApiEditor.Language="json" Style="{StaticResource CodeEditor}" AutomationProperties.Name="GraphQL variables" />
       </Border>
     </Grid>
 
@@ -107,26 +103,26 @@
     <Border Grid.Column="2" Style="{StaticResource EditorFrame}" Background="{DynamicResource SurfaceBrush}">
       <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="8,6,6,2">
-          <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="FolderOpen" Command="{Binding GraphQL.LoadSchemaFileCommand}" AutomationProperties.Name="Load schema file"
+          <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="FolderOpen" Command="{Binding BodyEditor.GraphQL.LoadSchemaFileCommand}" AutomationProperties.Name="Load schema file"
                   ToolTip="Load the schema from a file: SDL (.graphql) or an introspection result (.json), for servers that do not allow introspection" />
-          <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Cancel" c:Ui.Icon="Stop" Command="{Binding GraphQL.FetchSchemaCancelCommand}"
-                  Visibility="{Binding GraphQL.FetchSchemaCommand.IsRunning, Converter={StaticResource BooleanToVisibility}}" />
-          <Button DockPanel.Dock="Right" c:Ui.Icon="Refresh" Command="{Binding GraphQL.FetchSchemaCommand}"
+          <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Cancel" c:Ui.Icon="Stop" Command="{Binding BodyEditor.GraphQL.FetchSchemaCancelCommand}"
+                  Visibility="{Binding BodyEditor.GraphQL.FetchSchemaCommand.IsRunning, Converter={StaticResource BooleanToVisibility}}" />
+          <Button DockPanel.Dock="Right" c:Ui.Icon="Refresh" Command="{Binding BodyEditor.GraphQL.FetchSchemaCommand}"
                   ToolTip="Ask the server for its schema with the standard introspection query, sent with this request's address, headers, auth and environment"
-                  Visibility="{Binding GraphQL.FetchSchemaCommand.IsRunning, Converter={StaticResource Hidden}}">
+                  Visibility="{Binding BodyEditor.GraphQL.FetchSchemaCommand.IsRunning, Converter={StaticResource Hidden}}">
             <Button.Style>
               <Style TargetType="Button" BasedOn="{StaticResource ToolbarButton}">
                 <Setter Property="Content" Value="Fetch schema" />
                 <Style.Triggers>
-                  <DataTrigger Binding="{Binding GraphQL.HasSchema}" Value="True"><Setter Property="Content" Value="Refresh" /></DataTrigger>
+                  <DataTrigger Binding="{Binding BodyEditor.GraphQL.HasSchema}" Value="True"><Setter Property="Content" Value="Refresh" /></DataTrigger>
                 </Style.Triggers>
               </Style>
             </Button.Style>
           </Button>
           <TextBlock Text="SCHEMA" Style="{StaticResource SectionLabel}" Margin="0" VerticalAlignment="Center" />
         </DockPanel>
-        <TextBlock DockPanel.Dock="Top" Text="{Binding GraphQL.SchemaStatus}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="8,0,8,6" />
-        <ContentControl Content="{Binding GraphQL.Explorer}" ContentTemplate="{StaticResource GraphQLExplorer}" Focusable="False" />
+        <TextBlock DockPanel.Dock="Top" Text="{Binding BodyEditor.GraphQL.SchemaStatus}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="8,0,8,6" />
+        <ContentControl Content="{Binding BodyEditor.GraphQL.Explorer}" ContentTemplate="{StaticResource GraphQLExplorer}" Focusable="False" />
       </DockPanel>
     </Border>
   </Grid>

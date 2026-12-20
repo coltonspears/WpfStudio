@@ -13,10 +13,16 @@ public enum TestNodeKind { Project, Class, Method, Case, Group }
 /// <summary>A row of the Tests pane: a project, a class in it, a test, one case of a test that ran with several, or a group of them.</summary>
 public sealed partial class TestNode : ObservableObject, ITreeRow
 {
-    private IReadOnlyList<TestResult> _results = [];
-
     internal TestNode(TestNodeKind kind, TestNode? parent, string projectPath, TestName test, string name, string detail = "")
-    { Kind = kind; Parent = parent; ProjectPath = projectPath; Test = test; Name = name; Detail = detail; IsExpanded = kind is TestNodeKind.Project or TestNodeKind.Group; }
+    {
+        Kind = kind;
+        Parent = parent;
+        ProjectPath = projectPath;
+        Test = test;
+        Name = name;
+        Detail = detail;
+        IsExpanded = kind is TestNodeKind.Project or TestNodeKind.Group;
+    }
 
     public TestNodeKind Kind { get; }
     public TestNode? Parent { get; }
@@ -33,39 +39,59 @@ public sealed partial class TestNode : ObservableObject, ITreeRow
         get;
         internal set
         {
-            if (field is not null && value is not null && (field.Traits ?? []).SequenceEqual(value.Traits ?? [])) { field = value; return; }
+            if (field is not null && value is not null && (field.Traits ?? []).SequenceEqual(value.Traits ?? []))
+            {
+                field = value;
+                return;
+            }
             field = value;
             OnPropertyChanged(nameof(TraitText));
         }
     }
+
     /// <summary>The traits of a test, as "Category: Slow · Owner: Ann".</summary>
     public string TraitText => Entry?.Traits is { Count: > 0 } traits ? string.Join(" · ", traits.Select(trait => trait.ToString()).Distinct()) : "";
+
     /// <summary>For a project: "Microsoft.Testing.Platform" when it runs on that platform, or why it cannot run here; empty otherwise.</summary>
-    [ObservableProperty] public partial string PlatformNote { get; internal set; } = "";
+    [ObservableProperty]
+    public partial string PlatformNote { get; internal set; } = "";
+
     /// <summary>The class of a test, shown beside it when the list is grouped so that the test is not under its class.</summary>
-    [ObservableProperty] public partial string Context { get; internal set; } = "";
+    [ObservableProperty]
+    public partial string Context { get; internal set; } = "";
 
     /// <summary>Every row below this one; <see cref="Children"/> are those the filter lets through.</summary>
     internal List<TestNode> All { get; } = [];
+
     public BulkObservableCollection<TestNode> Children { get; } = [];
+
     IEnumerable ITreeRow.ChildRows => Children;
 
-    [ObservableProperty] public partial bool IsExpanded { get; set; }
-    [ObservableProperty] public partial bool IsSelected { get; set; }
-    [ObservableProperty] public partial TestOutcome Outcome { get; private set; }
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+
+    [ObservableProperty]
+    public partial TestOutcome Outcome { get; private set; }
+
     /// <summary>How long it took, and for a row with others below it how many of those did what.</summary>
-    [ObservableProperty] public partial string Summary { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Summary { get; private set; } = "";
+
     internal TestCounts Counts { get; private set; }
 
     /// <summary>True from the start of a run this test is part of until its result is there.</summary>
     internal bool IsAwaited { get; set; }
+
     /// <summary>What the test did when it last ran; several for one that ran with several cases.</summary>
     internal IReadOnlyList<TestResult> Results
     {
-        get => _results;
+        get;
         set
         {
-            _results = value;
+            field = value;
             if (Kind != TestNodeKind.Method) return;
             // A single result with a title of its own is still the test itself.
             var cases = value.Count > 1 || value is [{ Case: ['(', ..] }] ? value : [];
@@ -81,7 +107,7 @@ public sealed partial class TestNode : ObservableObject, ITreeRow
                 All.Add(row);
             }
         }
-    }
+    } = [];
 
     /// <summary>The result to show for this row: its own, or that of the first case that failed.</summary>
     public TestResult? Result => Results.FirstOrDefault(result => result.Outcome == TestOutcome.Failed) ?? Results.FirstOrDefault();

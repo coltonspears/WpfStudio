@@ -92,7 +92,11 @@ public sealed class TraceProfilerClient(string? hostPath = null) : ISharedTraceP
             (worker, _worker) = (_worker, null);
         }
         finally { _start.Release(); }
-        if (worker is not null) await worker.StopAsync().ConfigureAwait(false);
+        if (worker is not null)
+        {
+            worker.DetachLost();
+            await worker.StopAsync().ConfigureAwait(false);
+        }
     }
 
     private async Task<T> CallAsync<T>(Func<ITraceProfiler, CancellationToken, Task<T>> call, CancellationToken token, TimeSpan? timeout = null)
@@ -137,10 +141,14 @@ public sealed class TraceProfilerClient(string? hostPath = null) : ISharedTraceP
             if (_worker is { IsConnected: true } running) return running;
             var lost = _worker;
             _worker = null;
-            if (lost is not null) await lost.StopAsync().ConfigureAwait(false);
+            if (lost is not null)
+            {
+                lost.DetachLost();
+                await lost.StopAsync().ConfigureAwait(false);
+            }
             var path = hostPath ?? Path.Combine(AppContext.BaseDirectory, "ProfilingHost", "WpfStudio.ProfilingHost.dll");
             var worker = await Worker.StartAsync(path, token).ConfigureAwait(false);
-            worker.Lost += () => _ = DropAsync(worker);
+            worker.AttachLost(() => _ = DropAsync(worker));
             return _worker = worker;
         }
         finally { _start.Release(); }
@@ -156,6 +164,7 @@ public sealed class TraceProfilerClient(string? hostPath = null) : ISharedTraceP
             _worker = null;
         }
         finally { _start.Release(); }
+        worker.DetachLost();
         await worker.StopAsync().ConfigureAwait(false);
         Raise(new(TraceChangeKind.Reset, ""));
     }
@@ -174,12 +183,33 @@ public sealed class TraceProfilerClient(string? hostPath = null) : ISharedTraceP
     {
         private readonly WorkerProcessHost _process;
         private readonly JsonRpc _rpc;
+        private Action? _lostHandler;
         private int _stopped;
 
         private Worker(WorkerProcessHost process, JsonRpc rpc, ITraceProfiler proxy)
         {
             (_process, _rpc, Proxy) = (process, rpc, proxy);
-            rpc.Disconnected += (_, _) => { if (Volatile.Read(ref _stopped) == 0) Lost?.Invoke(); };
+            rpc.Disconnected += OnDisconnected;
+        }
+
+        private void OnDisconnected(object? sender, JsonRpcDisconnectedEventArgs args)
+        {
+            if (Volatile.Read(ref _stopped) == 0) Lost?.Invoke();
+        }
+
+        public void AttachLost(Action handler)
+        {
+            DetachLost();
+            _lostHandler = handler;
+            Lost += handler;
+        }
+
+        public void DetachLost()
+        {
+            if (Interlocked.Exchange(ref _lostHandler, null) is { } handler)
+            {
+                Lost -= handler;
+            }
         }
 
         public event Action? Lost;
@@ -220,6 +250,8 @@ public sealed class TraceProfilerClient(string? hostPath = null) : ISharedTraceP
         public async Task StopAsync()
         {
             if (Interlocked.Exchange(ref _stopped, 1) != 0) return;
+            DetachLost();
+            _rpc.Disconnected -= OnDisconnected;
             _rpc.Dispose();
             await _process.StopAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
         }

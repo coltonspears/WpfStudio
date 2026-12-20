@@ -1,9 +1,14 @@
-using System.Net;
+using System.Buffers;
+using System.Globalization;
 using System.IO;
+using System.Net;
 using System.Net.Http;
+using System.Numerics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using WpfStudio.Core.Packages;
 using WpfStudio.Workspace;
 
@@ -14,18 +19,45 @@ public sealed partial class NuGetPackageService : INuGetPackageService, IDisposa
 {
     private readonly HttpClient _http;
     private readonly IPackageProcessRunner _process;
+    private readonly ILogger<NuGetPackageService> _logger;
     private readonly bool _ownsHttp;
     private readonly SemaphoreSlim _mutation = new(1, 1);
-    private static readonly Regex PackageId = new(@"^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$", RegexOptions.CultureInvariant);
-    private static readonly Regex ExactVersion = new(@"^\d+(?:\.\d+){1,3}(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?(?:\+[A-Za-z0-9.-]+)?$", RegexOptions.CultureInvariant);
 
-    public NuGetPackageService() : this(new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, new PackageProcessRunner(), true) { }
+    [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$", RegexOptions.CultureInvariant)]
+    private static partial Regex PackageIdRegex();
+
+    [GeneratedRegex(@"^\d+(?:\.\d+){1,3}(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?(?:\+[A-Za-z0-9.-]+)?$", RegexOptions.CultureInvariant)]
+    private static partial Regex ExactVersionRegex();
+
+    [GeneratedRegex(@"\$\(([^)]+)\)", RegexOptions.CultureInvariant)]
+    private static partial Regex PropertyReferenceRegex();
+
+    public NuGetPackageService()
+        : this(new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, new PackageProcessRunner(), ownsHttp: true, logger: null)
+    {
+    }
+
     /// <summary>The application's service, which keeps the pane's settings in <paramref name="settings"/>.</summary>
-    public NuGetPackageService(PackageSettingsStore settings) : this() => _settings = settings;
-    public NuGetPackageService(HttpClient http, IPackageProcessRunner process) : this(http, process, false) { }
-    public NuGetPackageService(HttpClient http, IPackageProcessRunner process, PackageSettingsStore settings) : this(http, process, false) => _settings = settings;
-    private NuGetPackageService(HttpClient http, IPackageProcessRunner process, bool ownsHttp)
-    { _http = http; _process = process; _ownsHttp = ownsHttp; }
+    public NuGetPackageService(PackageSettingsStore settings, ILogger<NuGetPackageService>? logger = null)
+        : this(new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, new PackageProcessRunner(), ownsHttp: true, logger) =>
+        _settings = settings;
+
+    public NuGetPackageService(HttpClient http, IPackageProcessRunner process, ILogger<NuGetPackageService>? logger = null)
+        : this(http, process, ownsHttp: false, logger)
+    {
+    }
+
+    public NuGetPackageService(HttpClient http, IPackageProcessRunner process, PackageSettingsStore settings, ILogger<NuGetPackageService>? logger = null)
+        : this(http, process, ownsHttp: false, logger) =>
+        _settings = settings;
+
+    private NuGetPackageService(HttpClient http, IPackageProcessRunner process, bool ownsHttp, ILogger<NuGetPackageService>? logger)
+    {
+        _http = http;
+        _process = process;
+        _ownsHttp = ownsHttp;
+        _logger = logger ?? NullLogger<NuGetPackageService>.Instance;
+    }
 
     public async Task<PackageInventory> ReadProjectAsync(string projectPath, CancellationToken cancellationToken)
     {
@@ -40,7 +72,13 @@ public sealed partial class NuGetPackageService : INuGetPackageService, IDisposa
             sources = result.ExitCode == 0 ? ParseSources(result.Output) : [];
             if (result.ExitCode != 0) warnings.Add("Could not evaluate NuGet sources: " + ShortError(result.Display));
         }
-        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception) { sources = []; warnings.Add(ex.Message); }
+        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception)
+        {
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug(ex, "Failed to evaluate NuGet sources");
+            sources = [];
+            warnings.Add(ex.Message);
+        }
 
         IReadOnlyList<InstalledPackage> packages;
         if (ProjectDiscovery.FindPackagesConfig(projectPath) is { } packagesConfig)
@@ -62,6 +100,8 @@ public sealed partial class NuGetPackageService : INuGetPackageService, IDisposa
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException or InvalidOperationException or System.ComponentModel.Win32Exception)
             {
+                if (_logger.IsEnabled(LogLevel.Debug))
+                    _logger.LogDebug(ex, "SDK package evaluation failed; falling back to declared references");
                 packages = await ReadProjectReferencesAsync(projectPath, central, cancellationToken).ConfigureAwait(false);
                 warnings.Add("Showing declared references because SDK evaluation failed. Conditions/imports may differ; restore the project to obtain resolved versions. " + ex.Message);
             }
@@ -122,7 +162,7 @@ public sealed partial class NuGetPackageService : INuGetPackageService, IDisposa
         if (!Path.GetExtension(projectPath).Equals(".csproj", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Select a C# project.");
         if (ProjectDiscovery.FindPackagesConfig(projectPath) is not null) throw new ArgumentException(PackagesConfigNotice);
         if (remove) return ["remove", Path.GetFullPath(projectPath), "package", packageId];
-        if (version is null || !ExactVersion.IsMatch(version)) throw new ArgumentException("Choose an exact package version, for example 8.4.2 or 9.0.0-preview.1.");
+        if (version is null || !ExactVersionRegex().IsMatch(version)) throw new ArgumentException("Choose an exact package version, for example 8.4.2 or 9.0.0-preview.1.");
         // The legacy command order works with SDK 8, 9 and 10. The SDK owns CPM and source-mapping decisions.
         return ["add", Path.GetFullPath(projectPath), "package", packageId, "--version", version];
     }
@@ -182,7 +222,7 @@ public sealed partial class NuGetPackageService : INuGetPackageService, IDisposa
             .ToDictionary(x => x.Key, x => x.Last().Value, StringComparer.OrdinalIgnoreCase);
         if (central is not null)
             foreach (var property in central.Descendants().Where(x => x.Parent?.Name.LocalName == "PropertyGroup")) properties.TryAdd(property.Name.LocalName, property.Value);
-        string Resolve(string text) => Regex.Replace(text, @"\$\(([^)]+)\)", m => properties.GetValueOrDefault(m.Groups[1].Value, m.Value));
+        string Resolve(string text) => PropertyReferenceRegex().Replace(text, m => properties.GetValueOrDefault(m.Groups[1].Value, m.Value));
         return document.Descendants().Where(x => x.Name.LocalName == "PackageReference" && x.Attribute("Include") is not null).Select(x =>
         {
             var id = x.Attribute("Include")!.Value;
@@ -201,7 +241,7 @@ public sealed partial class NuGetPackageService : INuGetPackageService, IDisposa
     }
 
     public static IReadOnlyList<string> SortVersions(IEnumerable<string> versions, bool prerelease) => versions
-        .Where(x => ExactVersion.IsMatch(x) && (prerelease || !x.Split('+')[0].Contains('-')))
+        .Where(x => ExactVersionRegex().IsMatch(x) && (prerelease || !x.Split('+')[0].Contains('-')))
         .Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(x => x, PackageVersionComparer.Instance).ToArray();
 
     private async Task<(string? Search, string? Content)> GetEndpointsAsync(PackageSource source, CancellationToken token)
@@ -227,20 +267,43 @@ public sealed partial class NuGetPackageService : INuGetPackageService, IDisposa
             throw new InvalidOperationException("This feed requires authentication for browsing. CLI install/restore still uses your NuGet.Config credentials or credential provider. Search a public source, or enter the exact ID and version.");
         response.EnsureSuccessStatusCode();
         await using var input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
-        using var limited = new MemoryStream();
-        var buffer = new byte[8192];
-        int count;
-        while ((count = await input.ReadAsync(buffer, token).ConfigureAwait(false)) != 0)
-        {
-            if (limited.Length + count > 8 * 1024 * 1024) throw new InvalidDataException("NuGet response exceeded the 8 MiB browsing limit. Narrow the search.");
-            limited.Write(buffer, 0, count);
-        }
-        limited.Position = 0;
+        using var limited = await ReadBoundedAsync(
+            input,
+            8 * 1024 * 1024,
+            "NuGet response exceeded the 8 MiB browsing limit. Narrow the search.",
+            token).ConfigureAwait(false);
         return await JsonDocument.ParseAsync(limited, cancellationToken: token).ConfigureAwait(false);
     }
 
+    private static async Task<MemoryStream> ReadBoundedAsync(Stream input, int maxBytes, string tooLargeMessage, CancellationToken cancellationToken)
+    {
+        var limited = new MemoryStream();
+        var buffer = ArrayPool<byte>.Shared.Rent(8192);
+        try
+        {
+            int count;
+            while ((count = await input.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) != 0)
+            {
+                if (limited.Length + count > maxBytes)
+                    throw new InvalidDataException(tooLargeMessage);
+                limited.Write(buffer, 0, count);
+            }
+            limited.Position = 0;
+            return limited;
+        }
+        catch
+        {
+            limited.Dispose();
+            throw;
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
     private static string Text(JsonElement item, string name) => item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
-    private static void ValidatePackageId(string packageId) { if (!PackageId.IsMatch(packageId)) throw new ArgumentException("Enter a valid NuGet package ID (letters, digits, dots, hyphens or underscores)."); }
+    private static void ValidatePackageId(string packageId) { if (!PackageIdRegex().IsMatch(packageId)) throw new ArgumentException("Enter a valid NuGet package ID (letters, digits, dots, hyphens or underscores)."); }
     private static string ShortError(string error) => error.Length > 1200 ? error[^1200..].Trim() : error.Trim();
     private static string? FindAncestorFile(string directory, string name)
     {
@@ -266,26 +329,55 @@ public sealed partial class NuGetPackageService : INuGetPackageService, IDisposa
 internal sealed class PackageVersionComparer : IComparer<string>
 {
     public static readonly PackageVersionComparer Instance = new();
+
     public int Compare(string? x, string? y)
     {
         if (x is null || y is null) return string.CompareOrdinal(x, y);
-        var left = x.Split('+')[0].Split('-', 2); var right = y.Split('+')[0].Split('-', 2);
-        var a = left[0].Split('.'); var b = right[0].Split('.');
+        var left = x.Split('+')[0].Split('-', 2);
+        var right = y.Split('+')[0].Split('-', 2);
+        var a = left[0].Split('.');
+        var b = right[0].Split('.');
         for (var i = 0; i < Math.Max(a.Length, b.Length); i++)
         {
-            var value = (i < a.Length ? System.Numerics.BigInteger.Parse(a[i]) : 0).CompareTo(i < b.Length ? System.Numerics.BigInteger.Parse(b[i]) : 0);
+            var value = CompareNumeric(i < a.Length ? a[i] : "0", i < b.Length ? b[i] : "0");
             if (value != 0) return value;
         }
         if (left.Length != right.Length) return left.Length == 1 ? 1 : -1;
         if (left.Length == 1) return 0;
-        a = left[1].Split('.'); b = right[1].Split('.');
+        a = left[1].Split('.');
+        b = right[1].Split('.');
         for (var i = 0; i < Math.Min(a.Length, b.Length); i++)
         {
-            var numericA = System.Numerics.BigInteger.TryParse(a[i], out var numberA);
-            var numericB = System.Numerics.BigInteger.TryParse(b[i], out var numberB);
-            var value = numericA && numericB ? numberA.CompareTo(numberB) : numericA != numericB ? numericA ? -1 : 1 : StringComparer.OrdinalIgnoreCase.Compare(a[i], b[i]);
+            var value = ComparePrereleaseSegment(a[i], b[i]);
             if (value != 0) return value;
         }
         return a.Length.CompareTo(b.Length);
+    }
+
+    private static int CompareNumeric(string left, string right)
+    {
+        if (long.TryParse(left, NumberStyles.None, CultureInfo.InvariantCulture, out var leftNumber)
+            && long.TryParse(right, NumberStyles.None, CultureInfo.InvariantCulture, out var rightNumber))
+        {
+            return leftNumber.CompareTo(rightNumber);
+        }
+        return BigInteger.Parse(left, CultureInfo.InvariantCulture)
+            .CompareTo(BigInteger.Parse(right, CultureInfo.InvariantCulture));
+    }
+
+    private static int ComparePrereleaseSegment(string left, string right)
+    {
+        if (long.TryParse(left, NumberStyles.None, CultureInfo.InvariantCulture, out var leftNumber)
+            && long.TryParse(right, NumberStyles.None, CultureInfo.InvariantCulture, out var rightNumber))
+        {
+            return leftNumber.CompareTo(rightNumber);
+        }
+        var numericA = BigInteger.TryParse(left, NumberStyles.None, CultureInfo.InvariantCulture, out var numberA);
+        var numericB = BigInteger.TryParse(right, NumberStyles.None, CultureInfo.InvariantCulture, out var numberB);
+        return numericA && numericB
+            ? numberA.CompareTo(numberB)
+            : numericA != numericB
+                ? numericA ? -1 : 1
+                : StringComparer.OrdinalIgnoreCase.Compare(left, right);
     }
 }

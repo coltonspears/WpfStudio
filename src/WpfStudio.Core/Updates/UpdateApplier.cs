@@ -13,12 +13,13 @@ namespace WpfStudio.Core.Updates;
 /// left in place: the folder may hold things that are not WpfStudio's, such as a data folder set with
 /// WPFSTUDIO_DATA_DIRECTORY, and an unused file does no harm. The backup is removed the next time WpfStudio starts.
 /// </remarks>
-public sealed class UpdateApplier(TimeSpan? lockTimeout = null)
+public sealed class UpdateApplier(TimeSpan? lockTimeout = null, TimeProvider? time = null)
 {
     public const string BackupFolderName = ".update-backup";
     /// <summary>Written into a backup once its update is complete. A backup without it holds files an undo could not put back, and is kept.</summary>
     public const string CompletedMarkerName = ".completed";
     private readonly TimeSpan _lockTimeout = lockTimeout ?? TimeSpan.FromSeconds(30);
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
 
     /// <summary>Waits for a process to end. True once it has, or when it had already; false after the timeout.</summary>
     public static async Task<bool> WaitForExitAsync(int processId, TimeSpan timeout, CancellationToken cancellationToken)
@@ -53,7 +54,7 @@ public sealed class UpdateApplier(TimeSpan? lockTimeout = null)
             .OrderBy(relative => relative.Equals(InstalledPackage.ExecutableName, StringComparison.OrdinalIgnoreCase))
             .ThenBy(relative => relative, StringComparer.Ordinal)
             .ToArray();
-        var backup = Path.Combine(target, BackupFolderName, DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N")[..8]);
+        var backup = Path.Combine(target, BackupFolderName, _time.GetUtcNow().ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N")[..8]);
         var journal = new List<Change>(files.Length);
         try
         {
@@ -91,7 +92,7 @@ public sealed class UpdateApplier(TimeSpan? lockTimeout = null)
         try
         {
             Directory.CreateDirectory(backup);
-            await File.WriteAllTextAsync(Path.Combine(backup, CompletedMarkerName), DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture), CancellationToken.None).ConfigureAwait(false);
+            await File.WriteAllTextAsync(Path.Combine(backup, CompletedMarkerName), _time.GetUtcNow().ToString("O", System.Globalization.CultureInfo.InvariantCulture), CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
     }
@@ -128,13 +129,13 @@ public sealed class UpdateApplier(TimeSpan? lockTimeout = null)
     /// </summary>
     private async Task RetryAsync(Action action, CancellationToken cancellationToken)
     {
-        var waited = Stopwatch.StartNew();
+        var startedAt = _time.GetTimestamp();
         for (var delay = 100; ; delay = Math.Min(delay * 2, 1000))
         {
             try { action(); return; }
-            catch (Exception exception) when (IsHeldOpen(exception) && waited.Elapsed < _lockTimeout)
+            catch (Exception exception) when (IsHeldOpen(exception) && _time.GetElapsedTime(startedAt) < _lockTimeout)
             {
-                await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(TimeSpan.FromMilliseconds(delay), _time, cancellationToken).ConfigureAwait(false);
             }
         }
     }

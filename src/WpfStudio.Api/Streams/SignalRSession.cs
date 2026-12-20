@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
-using System.Net.Security;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -115,6 +114,7 @@ public sealed class SignalRSession : IAsyncDisposable
     private readonly ClientWebSocket _socket;
     private readonly HttpMessageInvoker _invoker;
     private readonly Action<SignalREvent> _report;
+    private readonly TimeProvider _time;
     private readonly SignalRConnectOptions _options;
     private readonly SignalRFramer _framer;
     private readonly CancellationTokenSource _lifetime = new();
@@ -122,15 +122,31 @@ public sealed class SignalRSession : IAsyncDisposable
     private readonly ConcurrentDictionary<string, SignalRInvocation> _pending = new(StringComparer.Ordinal);
     private readonly List<byte[]> _early;
     private Task _loops = Task.CompletedTask;
-    private long _lastReceived = Environment.TickCount64;
+    private long _lastReceived;
     private int _nextId;
     private string? _ending;
     private volatile bool _closing;
     private int _disposed;
 
-    private SignalRSession(ClientWebSocket socket, HttpMessageInvoker invoker, string address, SignalRConnectOptions options, SignalRFramer framer, List<byte[]> early, Action<SignalREvent> report)
+    private SignalRSession(
+        ClientWebSocket socket,
+        HttpMessageInvoker invoker,
+        string address,
+        SignalRConnectOptions options,
+        SignalRFramer framer,
+        List<byte[]> early,
+        Action<SignalREvent> report,
+        TimeProvider time)
     {
-        _socket = socket; _invoker = invoker; Address = address; _options = options; _framer = framer; _early = early; _report = report;
+        _socket = socket;
+        _invoker = invoker;
+        Address = address;
+        _options = options;
+        _framer = framer;
+        _early = early;
+        _report = report;
+        _time = time;
+        _lastReceived = time.GetTimestamp();
     }
 
     /// <summary>The WebSocket address, the access token left out.</summary>
@@ -147,15 +163,23 @@ public sealed class SignalRSession : IAsyncDisposable
     /// Negotiates (unless told not to), connects and shakes hands, reporting each step. Throws <see cref="ApiRequestException"/>
     /// with a sentence that says what went wrong: the hub refused, offers no WebSockets, or could not be reached.
     /// </summary>
-    public static async Task<SignalRSession> ConnectAsync(ApiSender sender, ApiRequest request, ApiCollection? collection, ApiEnvironment? environment, SignalRConnectOptions options,
-        Action<SignalREvent> report, CancellationToken cancellationToken)
+    public static async Task<SignalRSession> ConnectAsync(
+        ApiSender sender,
+        ApiRequest request,
+        ApiCollection? collection,
+        ApiEnvironment? environment,
+        SignalRConnectOptions options,
+        Action<SignalREvent> report,
+        CancellationToken cancellationToken,
+        TimeProvider? time = null)
     {
-        void Say(string text) => Report(report, SignalREventKind.Status, text);
+        time ??= TimeProvider.System;
+        void Say(string text) => Report(report, time, SignalREventKind.Status, text);
         var proxy = sender.ProxyFor(request, collection);
         if (proxy.Configuration.Validate() is { } proxyError) throw new ApiRequestException(proxyError + " (" + proxy.Source + ")");
         // A token renewed here stays in the request's or collection's sign-in for the caller to keep, as for a send.
-        await OAuthClient.EnsureTokenAsync(sender, request, collection, environment, TimeProvider.System, cancellationToken).ConfigureAwait(false);
-        var variables = new VariableResolver(collection?.Variables, environment?.Variables);
+        await OAuthClient.EnsureTokenAsync(sender, request, collection, environment, time, cancellationToken).ConfigureAwait(false);
+        var variables = new VariableResolver(collection?.Variables, environment?.Variables, time);
         var hubText = HttpForm(variables.Resolve(request.Url).Trim());
         var plain = ApiJson.Clone(request);
         plain.Url = hubText; plain.Method = "GET"; plain.BodyMode = BodyMode.None; plain.Body = "";
@@ -224,7 +248,7 @@ public sealed class SignalRSession : IAsyncDisposable
         var (socket, invoker) = await OpenAsync(address, shown, headers, settings, proxy.Configuration, sender.Cookies, cancellationToken).ConfigureAwait(false);
         var framer = new SignalRFramer(options.MaxMessageBytes);
         List<byte[]> early;
-        try { early = await HandshakeAsync(socket, framer, settings, report, cancellationToken).ConfigureAwait(false); }
+        try { early = await HandshakeAsync(socket, framer, settings, report, time, cancellationToken).ConfigureAwait(false); }
         catch
         {
             socket.Abort();
@@ -232,14 +256,14 @@ public sealed class SignalRSession : IAsyncDisposable
             invoker.Dispose();
             throw;
         }
-        var session = new SignalRSession(socket, invoker, shown, options, framer, early, report) { SentAccessToken = accessToken is not null };
+        var session = new SignalRSession(socket, invoker, shown, options, framer, early, report, time) { SentAccessToken = accessToken is not null };
         session.Start();
         return session;
     }
 
     private void Start()
     {
-        Interlocked.Exchange(ref _lastReceived, Environment.TickCount64);
+        Interlocked.Exchange(ref _lastReceived, _time.GetTimestamp());
         Completion = ReceiveAsync();
         _loops = Task.WhenAll(PingAsync(_lifetime.Token), WatchAsync(_lifetime.Token));
     }
@@ -266,13 +290,10 @@ public sealed class SignalRSession : IAsyncDisposable
         headers.FirstOrDefault(header => header.Key.Equals("Authorization", StringComparison.OrdinalIgnoreCase)).Value is { } value
         && value.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) && value[7..].Trim() is { Length: > 0 } token ? token : null;
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA5359", Justification = "Only for a request whose sender turned certificate verification off, which is on by default, to reach a development server with a self-signed certificate.")]
     private static async Task<(ClientWebSocket Socket, HttpMessageInvoker Invoker)> OpenAsync(Uri address, string shown, List<KeyValuePair<string, string>> headers, RequestSettings settings,
         ProxyConfiguration proxy, CookieContainer cookies, CancellationToken cancellationToken)
     {
-        var handler = new SocketsHttpHandler { Proxy = proxy.CreateProxy(), UseProxy = true, UseCookies = settings.UseCookies, ConnectTimeout = TimeSpan.FromSeconds(30) };
-        if (settings.UseCookies) handler.CookieContainer = cookies;
-        if (!settings.VerifyCertificates) handler.SslOptions = new SslClientAuthenticationOptions { RemoteCertificateValidationCallback = static (_, _, _, _) => true };
+        var handler = ApiHttpHandler.Create(proxy, settings.VerifyCertificates, settings.UseCookies, cookies);
         var invoker = new HttpMessageInvoker(handler, disposeHandler: true);
         var socket = new ClientWebSocket();
         try
@@ -300,14 +321,14 @@ public sealed class SignalRSession : IAsyncDisposable
     }
 
     // Sends the handshake and reads the hub's reply; messages that came in the same frames after it are returned, to be handled first.
-    private static async Task<List<byte[]>> HandshakeAsync(ClientWebSocket socket, SignalRFramer framer, RequestSettings settings, Action<SignalREvent> report, CancellationToken cancellationToken)
+    private static async Task<List<byte[]>> HandshakeAsync(ClientWebSocket socket, SignalRFramer framer, RequestSettings settings, Action<SignalREvent> report, TimeProvider time, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (settings.TimeoutSeconds > 0) timeout.CancelAfter(TimeSpan.FromSeconds(settings.TimeoutSeconds));
         try
         {
             await socket.SendAsync(SignalRProtocol.Handshake(), WebSocketMessageType.Text, endOfMessage: true, timeout.Token).ConfigureAwait(false);
-            Report(report, SignalREventKind.Status, $"Connected. Handshake sent: the JSON protocol, version {SignalRProtocol.ProtocolVersion}.");
+            Report(report, time, SignalREventKind.Status, $"Connected. Handshake sent: the JSON protocol, version {SignalRProtocol.ProtocolVersion}.");
             var buffer = new byte[16 * 1024];
             while (true)
             {
@@ -317,7 +338,7 @@ public sealed class SignalRSession : IAsyncDisposable
                 var messages = framer.Push(buffer.AsSpan(0, result.Count));
                 if (messages.Count == 0) continue;
                 if (SignalRProtocol.ReadHandshakeReply(messages[0]) is { } error) throw new ApiRequestException("The hub refused the handshake: " + error);
-                Report(report, SignalREventKind.Status, "Handshake accepted. Listening to the hub.");
+                Report(report, time, SignalREventKind.Status, "Handshake accepted. Listening to the hub.");
                 return messages.Skip(1).ToList();
             }
         }
@@ -391,7 +412,7 @@ public sealed class SignalRSession : IAsyncDisposable
             while (_socket.State is WebSocketState.Open or WebSocketState.CloseSent)
             {
                 var result = await _socket.ReceiveAsync(buffer.AsMemory(), token).ConfigureAwait(false);
-                Interlocked.Exchange(ref _lastReceived, Environment.TickCount64);
+                Interlocked.Exchange(ref _lastReceived, _time.GetTimestamp());
                 if (result.MessageType == WebSocketMessageType.Close)
                 {
                     var reason = _socket.CloseStatusDescription is { Length: > 0 } description ? ": " + description : ".";
@@ -502,7 +523,7 @@ public sealed class SignalRSession : IAsyncDisposable
         {
             while (!cancellationToken.IsCancellationRequested)
             {
-                await Task.Delay(_options.KeepAliveInterval, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(_options.KeepAliveInterval, _time, cancellationToken).ConfigureAwait(false);
                 await SendAsync(SignalRProtocol.Ping(), SignalREventKind.PingSent, null, null, cancellationToken).ConfigureAwait(false);
             }
         }
@@ -517,7 +538,7 @@ public sealed class SignalRSession : IAsyncDisposable
         {
             while (!cancellationToken.IsCancellationRequested)
             {
-                var silent = TimeSpan.FromMilliseconds(Environment.TickCount64 - Interlocked.Read(ref _lastReceived));
+                var silent = _time.GetElapsedTime(Interlocked.Read(ref _lastReceived));
                 var left = _options.ServerTimeout - silent;
                 if (left <= TimeSpan.Zero)
                 {
@@ -526,7 +547,7 @@ public sealed class SignalRSession : IAsyncDisposable
                     _socket.Abort();
                     return;
                 }
-                await Task.Delay(left, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(left, _time, cancellationToken).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) { }
@@ -535,11 +556,11 @@ public sealed class SignalRSession : IAsyncDisposable
     // The first ending sticks; later ones (the socket's own, after a Close message) do not replace it.
     private string? End(string ending) => Interlocked.CompareExchange(ref _ending, ending, null) is null ? ending : null;
 
-    private void Report(SignalREventKind kind, string text, string? id = null, string? target = null) => Report(_report, kind, text, id, target);
+    private void Report(SignalREventKind kind, string text, string? id = null, string? target = null) => Report(_report, _time, kind, text, id, target);
 
-    private static void Report(Action<SignalREvent> report, SignalREventKind kind, string text, string? id = null, string? target = null)
+    private static void Report(Action<SignalREvent> report, TimeProvider time, SignalREventKind kind, string text, string? id = null, string? target = null)
     {
-        try { report(new SignalREvent(kind, text, DateTimeOffset.Now, id, target)); }
+        try { report(new SignalREvent(kind, text, time.GetLocalNow(), id, target)); }
         catch (Exception exception) when (exception is InvalidOperationException or ObjectDisposedException) { }
     }
 

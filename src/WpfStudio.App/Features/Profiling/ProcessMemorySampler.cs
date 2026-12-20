@@ -13,8 +13,9 @@ public interface IProcessMemorySampler
     ProcessMemorySample? Sample(int processId, long startTimeUtcTicks);
 }
 
-public sealed class ProcessMemorySampler : IProcessMemorySampler, IDisposable
+public sealed class ProcessMemorySampler(TimeProvider? time = null) : IProcessMemorySampler, IDisposable
 {
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly Lock _gate = new();
     private Process? _process;
     private long _startTicks;
@@ -36,7 +37,7 @@ public sealed class ProcessMemorySampler : IProcessMemorySampler, IDisposable
                 }
                 _process.Refresh();
                 if (_process.HasExited) { ResetCore(); return null; }
-                return new(DateTimeOffset.Now, _process.PrivateMemorySize64, _process.WorkingSet64);
+                return new(_time.GetLocalNow(), _process.PrivateMemorySize64, _process.WorkingSet64);
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
             {

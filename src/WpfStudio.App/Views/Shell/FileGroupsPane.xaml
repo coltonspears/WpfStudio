@@ -14,7 +14,7 @@
       <TextBlock Text="Files you open together" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" />
     </DockPanel>
     <Grid>
-      <TreeView ItemsSource="{Binding FileGroups.Groups}" b:Interaction.SelectOnRightClick="True">
+      <TreeView ItemsSource="{Binding FileGroups.Groups}" b:Interaction.SelectOnRightClick="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
         <TreeView.Resources>
           <HierarchicalDataTemplate DataType="{x:Type workbench:FileGroupViewModel}" ItemsSource="{Binding Files}">
             <DockPanel Background="Transparent">

@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.Api.Import;
 using WpfStudio.Api.Mocking;
 using WpfStudio.Api.Models;
@@ -18,12 +19,13 @@ namespace WpfStudio.App.Features.Api;
 /// saved in a file of their own beside the collections. The server stops when the solution closes or the IDE exits.
 /// Nothing here runs at start: the routes are read when the mock server is first opened.
 /// </summary>
-public sealed partial class MockServerViewModel : ObservableObject
+public sealed partial class MockServerViewModel : ObservableObject, IRecipient<MockRouteChangedMessage>, IDisposable
 {
     /// <summary>The most requests the log keeps; older ones are dropped.</summary>
     public const int LogLimit = 500;
     private readonly ApiClientViewModel _owner;
     private readonly ApiStore _store;
+    private readonly IMessenger _messenger;
     private readonly CancellationToken _lifetime;
     private readonly MockServer _server;
     private MockDefinition _definition = new();
@@ -36,12 +38,37 @@ public sealed partial class MockServerViewModel : ObservableObject
 
     internal MockServerViewModel(ApiClientViewModel owner, ApiStore store, CancellationToken lifetime, MockServerOptions? options = null)
     {
-        _owner = owner; _store = store; _lifetime = lifetime;
+        _owner = owner;
+        _store = store;
+        _messenger = owner.Messenger;
+        _lifetime = lifetime;
         _server = new MockServer(options);
         _server.RequestHandled += Received;
         _workspace = owner.WorkspaceDirectory;
+        _messenger.RegisterAll(this);
         // The IDE closing ends the server with it; the port is released at once.
         lifetime.Register(() => _server.StopAsync().Forget());
+    }
+
+    public void Receive(MockRouteChangedMessage message)
+    {
+        if (Routes.Contains(message.Source))
+        {
+            RoutesChanged(immediately: message.Immediate);
+        }
+    }
+
+    public void Dispose()
+    {
+        _messenger.UnregisterAll(this);
+        _server.RequestHandled -= Received;
+        foreach (var route in Routes)
+        {
+            route.Dispose();
+        }
+        _pendingSave?.Cancel();
+        _pendingSave?.Dispose();
+        _pendingSave = null;
     }
 
     public static IReadOnlyList<Choice<int>> CommonStatuses { get; } = MockStatusCodes.Common.Select(entry => new Choice<int>(entry.Code, MockStatusCodes.Label(entry.Code))).ToList();
@@ -58,22 +85,51 @@ public sealed partial class MockServerViewModel : ObservableObject
     public ObservableCollection<MockLogEntryViewModel> Log { get; } = [];
     public ObservableCollection<ApiEnvironment> Environments => _owner.Environments;
     /// <summary>The collections to mock, as they were when the mock server was opened.</summary>
-    [ObservableProperty] public partial IReadOnlyList<ApiCollection> Collections { get; private set; } = [];
+    [ObservableProperty]
+    public partial IReadOnlyList<ApiCollection> Collections { get; private set; } = [];
 
-    [ObservableProperty] public partial bool IsOpen { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(BaseAddress), nameof(ButtonLabel), nameof(StateText)), NotifyCanExecuteChangedFor(nameof(CopyAddressCommand), nameof(UseInEnvironmentCommand))]
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BaseAddress))]
+    [NotifyPropertyChangedFor(nameof(ButtonLabel))]
+    [NotifyPropertyChangedFor(nameof(StateText))]
+    [NotifyCanExecuteChangedFor(nameof(CopyAddressCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UseInEnvironmentCommand))]
     public partial bool IsRunning { get; set; }
-    [ObservableProperty] public partial MockRouteViewModel? SelectedRoute { get; set; }
-    [ObservableProperty] public partial MockLogEntryViewModel? SelectedLogEntry { get; set; }
-    [ObservableProperty] public partial int Port { get; set; } = 5050;
-    [ObservableProperty] public partial bool UseFreePort { get; set; } = true;
-    [ObservableProperty] public partial bool Cors { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(VariableSuggestions))] public partial ApiEnvironment? Environment { get; set; }
-    [ObservableProperty] public partial string BaseUrlVariable { get; set; } = "baseUrl";
-    [ObservableProperty] public partial ApiCollection? SourceCollection { get; set; }
-    [ObservableProperty] public partial string Status { get; set; } = "";
+
+    [ObservableProperty]
+    public partial MockRouteViewModel? SelectedRoute { get; set; }
+
+    [ObservableProperty]
+    public partial MockLogEntryViewModel? SelectedLogEntry { get; set; }
+
+    [ObservableProperty]
+    public partial int Port { get; set; } = 5050;
+
+    [ObservableProperty]
+    public partial bool UseFreePort { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool Cors { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VariableSuggestions))]
+    public partial ApiEnvironment? Environment { get; set; }
+
+    [ObservableProperty]
+    public partial string BaseUrlVariable { get; set; } = "baseUrl";
+
+    [ObservableProperty]
+    public partial ApiCollection? SourceCollection { get; set; }
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = "";
+
     /// <summary>What the route editor shows: "Responses" or "Conditions".</summary>
-    [ObservableProperty] public partial string EditorSection { get; set; } = "Responses";
+    [ObservableProperty]
+    public partial string EditorSection { get; set; } = "Responses";
 
     /// <summary>The address requests go to while running, such as http://127.0.0.1:5050.</summary>
     public string BaseAddress => _server.BaseAddress ?? "";
@@ -117,10 +173,16 @@ public sealed partial class MockServerViewModel : ObservableObject
             Cors = _definition.Cors;
             BaseUrlVariable = _definition.BaseUrlVariable.Trim().Length > 0 ? _definition.BaseUrlVariable : "baseUrl";
             Environment = Environments.FirstOrDefault(environment => environment.Id.Length > 0 && environment.Id == _definition.EnvironmentId) ?? _owner.ActiveEnvironment;
-            foreach (var route in _definition.Routes) AddRoute(new MockRouteViewModel(route));
+            foreach (var route in _definition.Routes)
+            {
+                AddRoute(new MockRouteViewModel(route, _messenger));
+            }
             SelectedRoute = Routes.FirstOrDefault();
         }
-        finally { _applying = false; }
+        finally
+        {
+            _applying = false;
+        }
     }
 
     // ------------------------------------------------------------------ start and stop
@@ -132,9 +194,16 @@ public sealed partial class MockServerViewModel : ObservableObject
         if (IsRunning) return;
         _ui ??= SynchronizationContext.Current;
         var port = UseFreePort ? 0 : Port;
-        if (port is < 0 or > 65535) { Say("Choose a port from 1 to 65535, or turn on Free port."); return; }
+        if (port is < 0 or > 65535)
+        {
+            Say("Choose a port from 1 to 65535, or turn on Free port.");
+            return;
+        }
         Apply();
-        try { _server.Start(port); }
+        try
+        {
+            _server.Start(port);
+        }
         catch (SocketException exception)
         {
             Say(exception.SocketErrorCode is SocketError.AddressAlreadyInUse or SocketError.AccessDenied
@@ -178,9 +247,17 @@ public sealed partial class MockServerViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(IsRunning))]
     private async Task UseInEnvironmentAsync()
     {
-        if (Environment is not { Id.Length: > 0 } environment) { Say("Choose an environment first. Its variable is set to the mock's address."); return; }
+        if (Environment is not { Id.Length: > 0 } environment)
+        {
+            Say("Choose an environment first. Its variable is set to the mock's address.");
+            return;
+        }
         var name = BaseUrlVariable.Trim();
-        if (name.Length == 0 || name.Contains("{{", StringComparison.Ordinal) || name.Contains("}}", StringComparison.Ordinal)) { Say("Type the name of the variable to set, such as baseUrl."); return; }
+        if (name.Length == 0 || name.Contains("{{", StringComparison.Ordinal) || name.Contains("}}", StringComparison.Ordinal))
+        {
+            Say("Type the name of the variable to set, such as baseUrl.");
+            return;
+        }
         var address = BaseAddress;
         KeyValue[] values = [new KeyValue(name, address)];
         StoreMerge.SetVariables(environment.Variables, values);
@@ -197,10 +274,21 @@ public sealed partial class MockServerViewModel : ObservableObject
     private async Task MockCollectionAsync()
     {
         await LoadAsync();
-        if (SourceCollection is not { } collection) { Say("Choose a collection to mock."); return; }
+        if (SourceCollection is not { } collection)
+        {
+            Say("Choose a collection to mock.");
+            return;
+        }
         var routes = MockRouteBuilder.FromCollection(collection, LastResponse);
-        if (routes.Count == 0) { Say($"{collection.Name} has no saved requests to mock."); return; }
-        if (!await ReplaceFromAsync(collection.Name)) return;
+        if (routes.Count == 0)
+        {
+            Say($"{collection.Name} has no saved requests to mock.");
+            return;
+        }
+        if (!await ReplaceFromAsync(collection.Name))
+        {
+            return;
+        }
         AddRoutes(routes);
         Say($"Added {Count(routes.Count)} from {collection.Name}. Requests with an open tab answer with their last response; the others with an empty 200 to fill in.");
     }
@@ -210,19 +298,42 @@ public sealed partial class MockServerViewModel : ObservableObject
     private async Task MockFromOpenApiAsync()
     {
         await LoadAsync();
-        if (SourceCollection is not { } collection) { Say("Choose a collection imported from an OpenAPI description."); return; }
-        if (!collection.HasSpecification) { Say($"{collection.Name} was not imported from an OpenAPI description. Import the description with the import button in the sidebar, then choose its collection here."); return; }
+        if (SourceCollection is not { } collection)
+        {
+            Say("Choose a collection imported from an OpenAPI description.");
+            return;
+        }
+        if (!collection.HasSpecification)
+        {
+            Say($"{collection.Name} was not imported from an OpenAPI description. Import the description with the import button in the sidebar, then choose its collection here.");
+            return;
+        }
         var warnings = new List<string>();
         List<MockRoute> routes;
         try
         {
             var specification = await _store.LoadSpecificationAsync(collection.Id, _lifetime);
-            if (specification is null) { Say($"The OpenAPI description of {collection.Name} is no longer on disk. Import it again."); return; }
+            if (specification is null)
+            {
+                Say($"The OpenAPI description of {collection.Name} is no longer on disk. Import it again.");
+                return;
+            }
             routes = await Task.Run(() => MockRouteBuilder.FromOpenApi(StructuredText.Parse(specification), warnings), _lifetime);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or FormatException or JsonException) { Say("The OpenAPI description could not be read: " + exception.Message); return; }
-        catch (OperationCanceledException) { return; }
-        if (routes.Count == 0) { Say(string.Join(" ", warnings.DefaultIfEmpty("The description has no operations."))); return; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or FormatException or JsonException)
+        {
+            Say("The OpenAPI description could not be read: " + exception.Message);
+            return;
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        if (routes.Count == 0)
+        {
+            Say(string.Join(" ", warnings.DefaultIfEmpty("The description has no operations.")));
+            return;
+        }
         var source = routes[0].Source;
         if (!await ReplaceFromAsync(source)) return;
         AddRoutes(routes);
@@ -254,7 +365,7 @@ public sealed partial class MockServerViewModel : ObservableObject
         MockRouteViewModel? first = null;
         foreach (var route in routes)
         {
-            var added = new MockRouteViewModel(route);
+            var added = new MockRouteViewModel(route, _messenger);
             AddRoute(added);
             first ??= added;
         }
@@ -268,7 +379,14 @@ public sealed partial class MockServerViewModel : ObservableObject
     private async Task NewRouteAsync()
     {
         await LoadAsync();
-        var route = new MockRouteViewModel(new MockRoute { Method = "GET", Path = "/items/{id}", Responses = [new MockResponse { Name = "OK", StatusCode = 200, ContentType = "application/json", Body = "{\n  \"id\": \"{{id}}\"\n}" }] });
+        var route = new MockRouteViewModel(
+            new MockRoute
+            {
+                Method = "GET",
+                Path = "/items/{id}",
+                Responses = [new MockResponse { Name = "OK", StatusCode = 200, ContentType = "application/json", Body = "{\n  \"id\": \"{{id}}\"\n}" }],
+            },
+            _messenger);
         AddRoute(route);
         SelectedRoute = route;
         RoutesChanged(immediately: true);
@@ -282,9 +400,8 @@ public sealed partial class MockServerViewModel : ObservableObject
         var copy = route.ToModel();
         copy.Id = ApiRequest.NewId();
         copy.Source = "";
-        var added = new MockRouteViewModel(copy);
+        var added = new MockRouteViewModel(copy, _messenger);
         Routes.Insert(Routes.IndexOf(route) + 1, added);
-        added.Changed += RouteEdited;
         SelectedRoute = added;
         RoutesChanged(immediately: true);
     }
@@ -304,7 +421,9 @@ public sealed partial class MockServerViewModel : ObservableObject
     private void AddResponse()
     {
         if (SelectedRoute is not { } route) return;
-        var response = new MockResponseViewModel(new MockResponse { Name = "Not found", StatusCode = 404, ContentType = "application/json", Body = "{\n  \"error\": \"Not found\"\n}" });
+        var response = new MockResponseViewModel(
+            new MockResponse { Name = "Not found", StatusCode = 404, ContentType = "application/json", Body = "{\n  \"error\": \"Not found\"\n}" },
+            _messenger);
         route.Add(response);
         route.SelectedResponse = response;
         if (route.Rule == MockResponseRule.First) route.Rule = MockResponseRule.ByHeader;
@@ -319,21 +438,22 @@ public sealed partial class MockServerViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void ClearLog() { Log.Clear(); SelectedLogEntry = null; }
+    private void ClearLog()
+    {
+        Log.Clear();
+        SelectedLogEntry = null;
+    }
 
     private void AddRoute(MockRouteViewModel route)
     {
-        route.Changed += RouteEdited;
         Routes.Add(route);
     }
 
     private void RemoveRoute(MockRouteViewModel route)
     {
-        route.Changed -= RouteEdited;
         Routes.Remove(route);
+        route.Dispose();
     }
-
-    private void RouteEdited() => RoutesChanged(immediately: false);
 
     partial void OnPortChanged(int value) => SettingsChanged();
     partial void OnUseFreePortChanged(bool value) => SettingsChanged();
@@ -341,7 +461,13 @@ public sealed partial class MockServerViewModel : ObservableObject
     partial void OnEnvironmentChanged(ApiEnvironment? value) => RoutesChanged(immediately: true);
     partial void OnBaseUrlVariableChanged(string value) => SettingsChanged();
 
-    private void SettingsChanged() { if (!_applying) ScheduleSave(TimeSpan.FromMilliseconds(400), apply: false); }
+    private void SettingsChanged()
+    {
+        if (!_applying)
+        {
+            ScheduleSave(TimeSpan.FromMilliseconds(400), apply: false);
+        }
+    }
 
     /// <summary>
     /// Adding, removing or switching reaches the running server and the file at once. Typing, in a body or a path,
@@ -378,8 +504,17 @@ public sealed partial class MockServerViewModel : ObservableObject
 
     private async Task SaveLaterAsync(TimeSpan delay, bool apply, CancellationToken cancellationToken)
     {
-        try { if (delay > TimeSpan.Zero) await Task.Delay(delay, cancellationToken); }
-        catch (OperationCanceledException) { return; }
+        try
+        {
+            if (delay > TimeSpan.Zero)
+            {
+                await Task.Delay(delay, cancellationToken);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         var definition = ToDefinition();
         if (apply && IsRunning) _server.Configure(definition, Environment?.Variables);
         await SaveAsync(definition, cancellationToken);
@@ -410,8 +545,20 @@ public sealed partial class MockServerViewModel : ObservableObject
     // Raised on a pool thread by the server; the log is changed on the thread the server was started on.
     private void Received(MockLogEntry entry)
     {
-        if (_ui is { } ui) ui.Post(static state => { var (model, received) = ((MockServerViewModel, MockLogEntry))state!; model.AddToLog(received); }, (this, entry));
-        else AddToLog(entry);
+        if (_ui is { } ui)
+        {
+            ui.Post(
+                static state =>
+                {
+                    var (model, received) = ((MockServerViewModel, MockLogEntry))state!;
+                    model.AddToLog(received);
+                },
+                (this, entry));
+        }
+        else
+        {
+            AddToLog(entry);
+        }
     }
 
     // Locked as well, for a context that posts to the thread pool, as test runners do.

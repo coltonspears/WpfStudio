@@ -40,7 +40,7 @@
    </StackPanel>
   </Expander>
   <Grid>
-   <ListBox ItemsSource="{Binding Sources}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" BorderThickness="0" Foreground="{DynamicResource TextBrush}" VirtualizingPanel.IsVirtualizing="True" AutomationProperties.Name="Package sources">
+   <ListBox ItemsSource="{Binding Sources}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" BorderThickness="0" Foreground="{DynamicResource TextBrush}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Package sources">
     <ListBox.ItemTemplate><DataTemplate>
      <Grid Margin="2,5"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <StackPanel>

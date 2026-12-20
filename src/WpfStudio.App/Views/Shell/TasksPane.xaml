@@ -77,7 +77,7 @@
 
     <!-- The tasks -->
     <ListBox Grid.Row="2" ItemsSource="{Binding Tasks.Items}" SelectedItem="{Binding Tasks.SelectedItem}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-             b:Interaction.ActivateCommand="{Binding Tasks.RunCommand}" AutomationProperties.Name="Tasks">
+             b:Interaction.ActivateCommand="{Binding Tasks.RunCommand}" AutomationProperties.Name="Tasks" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
       <ListBox.ItemTemplate>
         <DataTemplate>
           <DockPanel ToolTip="{Binding ToolTip}" Margin="0,2">

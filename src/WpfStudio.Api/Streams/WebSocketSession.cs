@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Security;
 using System.Net.WebSockets;
 using System.Text;
 using WpfStudio.Api.Models;
@@ -89,14 +88,11 @@ public sealed class WebSocketSession : IAsyncDisposable
     }
 
     /// <summary>Connects, then reports every message until the connection ends. The request's timeout covers the handshake.</summary>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA5359", Justification = "Only for a request whose sender turned certificate verification off, which is on by default, to reach a development server with a self-signed certificate.")]
     public static async Task<WebSocketSession> ConnectAsync(WebSocketTarget target, RequestSettings settings, ProxyConfiguration proxy, CookieContainer? cookies, Action<WebSocketMessage> report,
         CancellationToken cancellationToken, TimeProvider? time = null)
     {
         time ??= TimeProvider.System;
-        var handler = new SocketsHttpHandler { Proxy = proxy.CreateProxy(), UseProxy = true, UseCookies = cookies is not null && settings.UseCookies, ConnectTimeout = TimeSpan.FromSeconds(30) };
-        if (cookies is not null && settings.UseCookies) handler.CookieContainer = cookies;
-        if (!settings.VerifyCertificates) handler.SslOptions = new SslClientAuthenticationOptions { RemoteCertificateValidationCallback = static (_, _, _, _) => true };
+        var handler = ApiHttpHandler.Create(proxy, settings.VerifyCertificates, settings.UseCookies, cookies);
         var invoker = new HttpMessageInvoker(handler, disposeHandler: true);
         var socket = new ClientWebSocket();
         try

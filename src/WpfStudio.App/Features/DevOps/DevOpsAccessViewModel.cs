@@ -19,15 +19,33 @@ public sealed partial class DevOpsAccessViewModel(IDevOpsHost host) : Observable
 
     public ObservableCollection<DevOpsAccessEntry> Entries { get; } = [];
 
-    [ObservableProperty] public partial bool IsChecking { get; private set; }
-    [ObservableProperty] public partial string Summary { get; private set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(BranchTemplateProblem), nameof(BranchTemplateNote)), NotifyCanExecuteChangedFor(nameof(SaveSettingsCommand))]
+    [ObservableProperty]
+    public partial bool IsChecking { get; private set; }
+
+    [ObservableProperty]
+    public partial string Summary { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BranchPreview))]
+    [NotifyPropertyChangedFor(nameof(BranchTemplateProblem))]
+    [NotifyPropertyChangedFor(nameof(BranchTemplateNote))]
+    [NotifyCanExecuteChangedFor(nameof(SaveSettingsCommand))]
     public partial string BranchTemplate { get; set; } = "";
-    [ObservableProperty] public partial string HiddenStates { get; set; } = "";
-    [ObservableProperty] public partial string RefreshSeconds { get; set; } = "";
-    [ObservableProperty] public partial bool KeepLogTimestamps { get; set; }
-    [ObservableProperty] public partial bool DeleteSourceBranch { get; set; }
-    [ObservableProperty] public partial bool CompleteWorkItems { get; set; }
+
+    [ObservableProperty]
+    public partial string HiddenStates { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string RefreshSeconds { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool KeepLogTimestamps { get; set; }
+
+    [ObservableProperty]
+    public partial bool DeleteSourceBranch { get; set; }
+
+    [ObservableProperty]
+    public partial bool CompleteWorkItems { get; set; }
 
     public bool IsAzureDevOps => host.Provider?.Target.Kind == DevOpsProviderKind.AzureDevOps;
     public string BranchPreview => DevOpsText.BranchName(BranchTemplate, 123, "Fix the login page", "Bug");
@@ -37,8 +55,6 @@ public sealed partial class DevOpsAccessViewModel(IDevOpsHost host) : Observable
     public string? BranchTemplateProblem => ChoiceInputDevOps.BranchTemplateProblem(BranchTemplate);
     /// <summary>A warning for braces that are not a placeholder; the template can still be saved.</summary>
     public string? BranchTemplateNote => ChoiceInputDevOps.BranchTemplateNote(BranchTemplate);
-
-    partial void OnBranchTemplateChanged(string value) => OnPropertyChanged(nameof(BranchPreview));
 
     internal void EnsureLoaded()
     {

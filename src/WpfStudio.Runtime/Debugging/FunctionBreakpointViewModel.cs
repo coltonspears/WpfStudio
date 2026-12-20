@@ -10,9 +10,15 @@ namespace WpfStudio.Runtime.Debugging;
 public sealed partial class FunctionBreakpointViewModel : ObservableObject
 {
     public required string Name { get; init; }
-    [ObservableProperty] public partial string Condition { get; set; } = "";
-    [ObservableProperty] public partial bool Enabled { get; set; } = true;
-    [ObservableProperty] public partial string Status { get; set; } = "Pending";
+
+    [ObservableProperty]
+    public partial string Condition { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool Enabled { get; set; } = true;
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = "Pending";
     public FunctionBreakpoint ToModel() => new(Name, Condition.Length == 0 ? null : Condition, Enabled);
 
     /// <summary>The adapter's answer to <c>setFunctionBreakpoints</c>.</summary>

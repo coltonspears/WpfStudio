@@ -203,7 +203,7 @@
     <TextBlock Grid.Column="3" Text="BYTES" FontWeight="SemiBold" HorizontalAlignment="Right"/>
     <TextBlock Grid.Column="4" Text="TREND" FontWeight="SemiBold" HorizontalAlignment="Right" ToolTip="Bytes in each snapshot of this process"/>
    </Grid>
-   <ListBox Grid.Row="4" ItemsSource="{Binding ComparisonRows}" HorizontalContentAlignment="Stretch" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Type changes"
+   <ListBox Grid.Row="4" ItemsSource="{Binding ComparisonRows}" HorizontalContentAlignment="Stretch" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Type changes"
     b:Interaction.ActivateCommand="{Binding OpenComparisonRowCommand}">
     <ListBox.ItemTemplate>
      <DataTemplate>

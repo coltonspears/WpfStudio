@@ -71,21 +71,59 @@ public sealed partial class DevOpsViewModel : ObservableObject, IDisposable, IDe
     /// <summary>Raised when the workbench asks to be shown: the Git pane opened a pull request in it.</summary>
     public event Action? ShowRequested;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ServiceName), nameof(Title), nameof(IsGitHub), nameof(WorkItemsTitle), nameof(PipelinesTitle), nameof(TokenHelp), nameof(TokenHost))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ServiceName))]
+    [NotifyPropertyChangedFor(nameof(Title))]
+    [NotifyPropertyChangedFor(nameof(IsGitHub))]
+    [NotifyPropertyChangedFor(nameof(WorkItemsTitle))]
+    [NotifyPropertyChangedFor(nameof(PipelinesTitle))]
+    [NotifyPropertyChangedFor(nameof(TokenHelp))]
+    [NotifyPropertyChangedFor(nameof(TokenHost))]
     public partial DevOpsTarget? Target { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Capabilities), nameof(WorkItemsTitle), nameof(PipelinesTitle))]
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Capabilities))]
+    [NotifyPropertyChangedFor(nameof(WorkItemsTitle))]
+    [NotifyPropertyChangedFor(nameof(PipelinesTitle))]
     public partial IDevOpsProvider? Provider { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(SignInText))] public partial DevOpsIdentity? User { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(SignInText))] public partial DevOpsSignInSource? SignInSource { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsConnected), nameof(NeedsSignIn), nameof(IsConnecting), nameof(HasFailed), nameof(ShowsMessage), nameof(StateMessage), nameof(SignInText))]
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SignInText))]
+    public partial DevOpsIdentity? User { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SignInText))]
+    public partial DevOpsSignInSource? SignInSource { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsConnected))]
+    [NotifyPropertyChangedFor(nameof(NeedsSignIn))]
+    [NotifyPropertyChangedFor(nameof(IsConnecting))]
+    [NotifyPropertyChangedFor(nameof(HasFailed))]
+    [NotifyPropertyChangedFor(nameof(ShowsMessage))]
+    [NotifyPropertyChangedFor(nameof(StateMessage))]
+    [NotifyPropertyChangedFor(nameof(SignInText))]
     public partial DevOpsConnectionState State { get; private set; }
-    [ObservableProperty] public partial string Status { get; private set; } = "Opens the pull requests, work items and pipelines of the repository in the Git pane.";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasError))] public partial string Error { get; private set; } = "";
-    [ObservableProperty] public partial bool IsBusy { get; private set; }
-    [ObservableProperty] public partial int SelectedTab { get; set; }
-    [ObservableProperty] public partial DevOpsSettings Settings { get; private set; } = new();
+
+    [ObservableProperty]
+    public partial string Status { get; private set; } = "Opens the pull requests, work items and pipelines of the repository in the Git pane.";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError))]
+    public partial string Error { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsBusy { get; private set; }
+
+    [ObservableProperty]
+    public partial int SelectedTab { get; set; }
+
+    [ObservableProperty]
+    public partial DevOpsSettings Settings { get; private set; } = new();
+
     /// <summary>The active pull request from the current branch, when there is one.</summary>
-    [ObservableProperty] public partial DevOpsPullRequest? BranchPullRequest { get; private set; }
+    [ObservableProperty]
+    public partial DevOpsPullRequest? BranchPullRequest { get; private set; }
 
     public int Version { get; private set; }
     public DevOpsCapabilities? Capabilities => Provider?.Capabilities;
@@ -251,10 +289,14 @@ public sealed partial class DevOpsViewModel : ObservableObject, IDisposable, IDe
         if (!IsConnected) return;
         switch (SelectedTab)
         {
-            case PullRequestsTab: PullRequests.EnsureLoaded(); break;
-            case WorkItemsTab: WorkItems.EnsureLoaded(); break;
-            case PipelinesTab: Pipelines.EnsureLoaded(); break;
-            case AccessTab: Access.EnsureLoaded(); break;
+            case PullRequestsTab: PullRequests.EnsureLoaded();
+            break;
+            case WorkItemsTab: WorkItems.EnsureLoaded();
+            break;
+            case PipelinesTab: Pipelines.EnsureLoaded();
+            break;
+            case AccessTab: Access.EnsureLoaded();
+            break;
         }
     }
 
@@ -307,10 +349,14 @@ public sealed partial class DevOpsViewModel : ObservableObject, IDisposable, IDe
         if (!IsConnected) return ConnectAsync(Target);
         switch (SelectedTab)
         {
-            case PullRequestsTab: PullRequests.Reload(); break;
-            case WorkItemsTab: WorkItems.Reload(); break;
-            case PipelinesTab: Pipelines.Reload(); break;
-            case AccessTab: Access.Reload(); break;
+            case PullRequestsTab: PullRequests.Reload();
+            break;
+            case WorkItemsTab: WorkItems.Reload();
+            break;
+            case PipelinesTab: Pipelines.Reload();
+            break;
+            case AccessTab: Access.Reload();
+            break;
         }
         RefreshBranchPullRequest();
         return Task.CompletedTask;
@@ -341,7 +387,11 @@ public sealed partial class DevOpsViewModel : ObservableObject, IDisposable, IDe
             await ConnectAsync(target, signIn);
         }
         // A failed sign-in leaves the current connection, if there is one, as it was.
-        catch (Exception ex) when (ex is not OperationCanceledException) { Error = Describe(ex); Status = StateMessage; }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Error = Describe(ex);
+            Status = StateMessage;
+        }
         // Cancelled: "Waiting for Git Credential Manager…" must not stay up as if it still were.
         catch (OperationCanceledException) when (!_disposed) { Status = StateMessage; }
         finally { lease.Dispose(); }
@@ -355,7 +405,11 @@ public sealed partial class DevOpsViewModel : ObservableObject, IDisposable, IDe
         try
         {
             token = token?.Trim();
-            if (string.IsNullOrEmpty(token)) { Error = "Paste a personal access token first."; return; }
+            if (string.IsNullOrEmpty(token))
+            {
+                Error = "Paste a personal access token first.";
+                return;
+            }
             Error = "";
             Status = $"Checking the token with {target.ServiceName}…";
             await _createProvider(target, token, Settings).GetCurrentUserAsync(lease.Token);
@@ -570,8 +624,16 @@ public sealed partial class DevOpsViewModel : ObservableObject, IDisposable, IDe
             var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             context.Post(_ =>
             {
-                if (cancellationToken.IsCancellationRequested) { completion.TrySetCanceled(cancellationToken); return; }
-                try { action(); completion.TrySetResult(); }
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    completion.TrySetCanceled(cancellationToken);
+                    return;
+                }
+                try
+                {
+                    action();
+                    completion.TrySetResult();
+                }
                 catch (Exception ex) { completion.TrySetException(ex); }
             }, null);
             return completion.Task;

@@ -15,9 +15,13 @@ public sealed partial class DebuggerViewModel
     private FunctionBreakpoint[] startingFunctions = [];
 
     public ObservableCollection<FunctionBreakpointViewModel> FunctionBreakpoints => store.FunctionBreakpoints;
+
     /// <summary>The name typed for a new function breakpoint.</summary>
-    [ObservableProperty] public partial string FunctionBreakpointName { get; set; } = "";
-    [ObservableProperty] public partial FunctionBreakpointViewModel? SelectedFunctionBreakpoint { get; set; }
+    [ObservableProperty]
+    public partial string FunctionBreakpointName { get; set; } = "";
+
+    [ObservableProperty]
+    public partial FunctionBreakpointViewModel? SelectedFunctionBreakpoint { get; set; }
 
     /// <summary>False once an adapter has said it cannot break at a function; before any session it is not known, so they can be set up.</summary>
     public bool CanUseFunctionBreakpoints => !AdapterCapabilities.IsKnown || AdapterCapabilities.FunctionBreakpoints;
@@ -25,19 +29,31 @@ public sealed partial class DebuggerViewModel
         ? "Break whenever a method with this name is called, such as Save, Order.Save or App.dll!Order.Save. Enter adds it."
         : DebugRequests.NoFunctionBreakpoints;
 
-    [RelayCommand] private Task AddFunctionBreakpointAsync() => GuardAsync(async () =>
+    [RelayCommand]
+    private Task AddFunctionBreakpointAsync() => GuardAsync(async () =>
     {
         var name = FunctionBreakpointName.Trim();
         if (name.Length == 0) return;
-        if (!CanUseFunctionBreakpoints) { Error = DebugRequests.NoFunctionBreakpoints; return; }
+        if (!CanUseFunctionBreakpoints)
+        {
+            Error = DebugRequests.NoFunctionBreakpoints;
+            return;
+        }
         FunctionBreakpointName = "";
-        if (FunctionBreakpoints.FirstOrDefault(item => item.Name == name) is { } existing) { SelectedFunctionBreakpoint = existing; existing.Enabled = true; return; }
+        if (FunctionBreakpoints.FirstOrDefault(item => item.Name == name) is { } existing)
+        {
+            SelectedFunctionBreakpoint = existing;
+            existing.Enabled = true;
+            return;
+        }
         var added = new FunctionBreakpointViewModel { Name = name };
-        FunctionBreakpoints.Add(added); SelectedFunctionBreakpoint = added;
+        FunctionBreakpoints.Add(added);
+        SelectedFunctionBreakpoint = added;
         await SaveAndApplyFunctionBreakpointsAsync();
     });
 
-    [RelayCommand] private Task RemoveFunctionBreakpointAsync() => GuardAsync(async () =>
+    [RelayCommand]
+    private Task RemoveFunctionBreakpointAsync() => GuardAsync(async () =>
     {
         if (SelectedFunctionBreakpoint is not { } selected || !FunctionBreakpoints.Remove(selected)) return;
         SelectedFunctionBreakpoint = FunctionBreakpoints.FirstOrDefault();
@@ -48,7 +64,10 @@ public sealed partial class DebuggerViewModel
     public Task RemoveAllBreakpointsAsync() => GuardAsync(async () =>
     {
         var files = store.Files.ToArray();
-        Breakpoints.Clear(); FunctionBreakpoints.Clear(); SelectedBreakpoint = null; SelectedFunctionBreakpoint = null;
+        Breakpoints.Clear();
+        FunctionBreakpoints.Clear();
+        SelectedBreakpoint = null;
+        SelectedFunctionBreakpoint = null;
         await store.SaveAsync();
         if (!IsActive) return;
         foreach (var path in files) await ApplyFileBreakpointsAsync(path);
@@ -58,11 +77,30 @@ public sealed partial class DebuggerViewModel
     /// <summary>Follows the list, so ticking a breakpoint on or off saves it and tells a running session.</summary>
     private void ObserveFunctionBreakpoints()
     {
-        if (!functionsSubscribed) { FunctionBreakpoints.CollectionChanged += FunctionBreakpointsChanged; functionsSubscribed = true; }
-        foreach (var removed in observedFunctions.Where(item => !FunctionBreakpoints.Contains(item)).ToArray()) { removed.PropertyChanged -= FunctionBreakpointChanged; observedFunctions.Remove(removed); }
+        if (!functionsSubscribed)
+        {
+            FunctionBreakpoints.CollectionChanged += FunctionBreakpointsChanged;
+            functionsSubscribed = true;
+        }
+        foreach (var removed in observedFunctions.Where(item => !FunctionBreakpoints.Contains(item)).ToArray())
+        {
+            removed.PropertyChanged -= FunctionBreakpointChanged;
+            observedFunctions.Remove(removed);
+        }
         foreach (var added in FunctionBreakpoints.Where(observedFunctions.Add)) added.PropertyChanged += FunctionBreakpointChanged;
     }
     private void FunctionBreakpointsChanged(object? sender, NotifyCollectionChangedEventArgs e) => ObserveFunctionBreakpoints();
+    internal void DetachFunctionBreakpoints()
+    {
+        if (functionsSubscribed)
+        {
+            FunctionBreakpoints.CollectionChanged -= FunctionBreakpointsChanged;
+            functionsSubscribed = false;
+        }
+        foreach (var item in observedFunctions)
+            item.PropertyChanged -= FunctionBreakpointChanged;
+        observedFunctions.Clear();
+    }
     private void FunctionBreakpointChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(FunctionBreakpointViewModel.Enabled) or nameof(FunctionBreakpointViewModel.Condition)) _ = GuardAsync(SaveAndApplyFunctionBreakpointsAsync);
@@ -79,7 +117,11 @@ public sealed partial class DebuggerViewModel
     {
         if (!IsActive) return;
         var items = FunctionBreakpoints.ToArray();
-        if (!AdapterCapabilities.FunctionBreakpoints) { foreach (var item in items) item.Status = "Not supported by the debugger in use"; return; }
+        if (!AdapterCapabilities.FunctionBreakpoints)
+        {
+            foreach (var item in items) item.Status = "Not supported by the debugger in use";
+            return;
+        }
         var enabled = items.Where(item => item.Enabled).ToArray();
         var answers = await Requests.SetFunctionBreakpointsAsync(enabled.Select(item => item.ToModel()));
         foreach (var item in items.Where(item => !item.Enabled)) item.Status = "Disabled";

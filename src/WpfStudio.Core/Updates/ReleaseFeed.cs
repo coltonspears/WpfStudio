@@ -24,12 +24,15 @@ public sealed class ReleaseFeed
     public const string DefaultApiAddress = "https://api.github.com/";
     private readonly HttpClient _http;
     private readonly string _userAgent;
+    private readonly TimeProvider _time;
 
-    public ReleaseFeed(HttpClient http, string repository, string? userAgentVersion = null, Uri? apiAddress = null)
+    public ReleaseFeed(HttpClient http, string repository, string? userAgentVersion = null, Uri? apiAddress = null, TimeProvider? time = null)
     {
         if (!IsRepositoryName(repository)) throw new ArgumentException($"'{repository}' is not a GitHub repository written as owner/name.", nameof(repository));
-        _http = http; Repository = repository;
+        _http = http;
+        Repository = repository;
         ApiAddress = apiAddress ?? new Uri(DefaultApiAddress);
+        _time = time ?? TimeProvider.System;
         // GitHub refuses API requests without a User-Agent. It names the product and its version, nothing about the person.
         _userAgent = "WpfStudio/" + (string.IsNullOrWhiteSpace(userAgentVersion) ? "0" : userAgentVersion);
     }
@@ -73,13 +76,13 @@ public sealed class ReleaseFeed
     }
 
     /// <summary>When GitHub refused the request for its unauthenticated rate limit, the time it allows the next one.</summary>
-    private static DateTimeOffset? RateLimitReset(HttpResponseMessage response)
+    private DateTimeOffset? RateLimitReset(HttpResponseMessage response)
     {
         if (response.StatusCode is not (HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)) return null;
         if (!response.Headers.TryGetValues("x-ratelimit-remaining", out var remaining) || remaining.FirstOrDefault() != "0") return null;
         return response.Headers.TryGetValues("x-ratelimit-reset", out var values) && long.TryParse(values.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
             ? DateTimeOffset.FromUnixTimeSeconds(seconds)
-            : DateTimeOffset.Now.AddHours(1);
+            : _time.GetLocalNow().AddHours(1);
     }
 
     /// <summary>A release from GitHub's JSON. A page that is not HTTPS is replaced by <paramref name="releasesPage"/>, since it is opened in the browser.</summary>

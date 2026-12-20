@@ -28,21 +28,59 @@ public sealed partial class PullRequestsViewModel(IDevOpsHost host) : Observable
     public ObservableCollection<DevOpsPullRequestFile> Files { get; } = [];
     public ObservableCollection<MergeStrategyChoice> Strategies { get; } = [];
 
-    [ObservableProperty] public partial PullRequestListChoice? SelectedList { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSelection))] public partial DevOpsPullRequest? Selected { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Current), nameof(ChecksSummary), nameof(HasChecks), nameof(HasWorkItems), nameof(MyVote), nameof(MyVoteText), nameof(IsAuthor), nameof(Reviewers))]
+    [ObservableProperty]
+    public partial PullRequestListChoice? SelectedList { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    public partial DevOpsPullRequest? Selected { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Current))]
+    [NotifyPropertyChangedFor(nameof(ChecksSummary))]
+    [NotifyPropertyChangedFor(nameof(HasChecks))]
+    [NotifyPropertyChangedFor(nameof(HasWorkItems))]
+    [NotifyPropertyChangedFor(nameof(MyVote))]
+    [NotifyPropertyChangedFor(nameof(MyVoteText))]
+    [NotifyPropertyChangedFor(nameof(IsAuthor))]
+    [NotifyPropertyChangedFor(nameof(Reviewers))]
+    [NotifyPropertyChangedFor(nameof(AutoCompleteText))]
     public partial DevOpsPullRequestDetails? Details { get; private set; }
-    [ObservableProperty] public partial DevOpsPullRequestFile? SelectedFile { get; set; }
-    [ObservableProperty] public partial GitDiff? FileDiff { get; private set; }
-    [ObservableProperty] public partial bool IsLoading { get; private set; }
-    [ObservableProperty] public partial bool IsDetailLoading { get; private set; }
-    [ObservableProperty] public partial bool IsFileLoading { get; private set; }
-    [ObservableProperty] public partial int DetailTab { get; set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(AddCommentCommand))] public partial string NewComment { get; set; } = "";
-    [ObservableProperty] public partial MergeStrategyChoice? Strategy { get; set; }
-    [ObservableProperty] public partial bool DeleteSourceBranch { get; set; } = true;
-    [ObservableProperty] public partial bool CompleteWorkItems { get; set; } = true;
-    [ObservableProperty] public partial bool IsCompleteOpen { get; set; }
+
+    [ObservableProperty]
+    public partial DevOpsPullRequestFile? SelectedFile { get; set; }
+
+    [ObservableProperty]
+    public partial GitDiff? FileDiff { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EmptyText))]
+    public partial bool IsLoading { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsDetailLoading { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsFileLoading { get; private set; }
+
+    [ObservableProperty]
+    public partial int DetailTab { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddCommentCommand))]
+    public partial string NewComment { get; set; } = "";
+
+    [ObservableProperty]
+    public partial MergeStrategyChoice? Strategy { get; set; }
+
+    [ObservableProperty]
+    public partial bool DeleteSourceBranch { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool CompleteWorkItems { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool IsCompleteOpen { get; set; }
 
     public bool HasSelection => Selected is not null;
     /// <summary>The selected request as most recently read: with its reviewers' votes once its details have loaded.</summary>
@@ -71,10 +109,8 @@ public sealed partial class PullRequestsViewModel(IDevOpsHost host) : Observable
     partial void OnSelectedListChanged(PullRequestListChoice? value) { if (!_quiet) LoadList(); }
     partial void OnSelectedChanged(DevOpsPullRequest? value) { if (!_quiet) LoadDetails(); }
     partial void OnSelectedFileChanged(DevOpsPullRequestFile? value) { if (!_quiet) LoadFile(); }
-    partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(EmptyText));
     partial void OnDetailsChanged(DevOpsPullRequestDetails? value)
     {
-        OnPropertyChanged(nameof(AutoCompleteText));
         NotifyCommands();
     }
 
@@ -519,8 +555,12 @@ public sealed partial class PullRequestThreadViewModel(DevOpsThread thread, Pull
     public bool ShowsResolve => CanResolveHere && !Thread.IsResolved;
     public bool ShowsReactivate => CanResolveHere && Thread.IsResolved;
 
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ReplyCommand))] public partial string ReplyText { get; set; } = "";
-    [ObservableProperty] public partial bool IsReplying { get; set; }
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ReplyCommand))]
+    public partial string ReplyText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsReplying { get; set; }
 
     private bool CanReply() => owner.CanReplyToThreads && !string.IsNullOrWhiteSpace(ReplyText);
     private bool CanResolve() => owner.CanReplyToThreads && CanResolveHere && !Thread.IsResolved;

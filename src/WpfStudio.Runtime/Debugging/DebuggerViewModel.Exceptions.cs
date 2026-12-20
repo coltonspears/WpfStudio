@@ -16,17 +16,26 @@ public sealed partial class DebuggerViewModel
     private ExceptionBreakSettings startingExceptions = ExceptionBreakSettings.Default;
 
     /// <summary>Stop where an exception leaves the solution's own code unhandled. On by default, as it always was.</summary>
-    [ObservableProperty] public partial bool BreakWhenUserUnhandled { get; set; } = true;
+    [ObservableProperty]
+    public partial bool BreakWhenUserUnhandled { get; set; } = true;
     partial void OnBreakWhenUserUnhandledChanged(bool value) => ExceptionSettingsChanged();
+
     /// <summary>Which thrown exceptions stop the program while <see cref="BreakOnThrown"/> is on.</summary>
-    [ObservableProperty] public partial ThrownExceptionScope ThrownScope { get; set; }
+    [ObservableProperty]
+    public partial ThrownExceptionScope ThrownScope { get; set; }
     partial void OnThrownScopeChanged(ThrownExceptionScope value) => ExceptionSettingsChanged();
     /// <summary>The exception types <see cref="ThrownScope"/> names, as full type names.</summary>
     public ObservableCollection<string> ExceptionTypes { get; } = [];
-    [ObservableProperty] public partial string ExceptionTypeInput { get; set; } = "";
-    [ObservableProperty] public partial string? SelectedExceptionType { get; set; }
+
+    [ObservableProperty]
+    public partial string ExceptionTypeInput { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string? SelectedExceptionType { get; set; }
+
     /// <summary>What the debugger in use cannot do of these settings; empty when it does them all.</summary>
-    [ObservableProperty] public partial string ExceptionSettingsNote { get; set; } = "";
+    [ObservableProperty]
+    public partial string ExceptionSettingsNote { get; set; } = "";
     public IReadOnlyList<string> CommonExceptionTypes => ExceptionBreakSettings.CommonTypes;
     public IReadOnlyList<ThrownScopeChoice> ThrownScopes { get; } =
     [
@@ -48,25 +57,44 @@ public sealed partial class DebuggerViewModel
     }.Normalized();
 
     /// <summary>The exception the program last stopped on, with its inner exceptions; null when the last stop was not one.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasExceptionReport), nameof(ExceptionText))] public partial DebugExceptionReport? ExceptionReport { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasExceptionReport))]
+    [NotifyPropertyChangedFor(nameof(ExceptionText))]
+    public partial DebugExceptionReport? ExceptionReport { get; set; }
     public bool HasExceptionReport => ExceptionReport is not null;
     /// <summary>The stack trace of the exception, or the adapter's raw details when it sent no trace.</summary>
     public string ExceptionText => ExceptionReport is { StackTrace.Length: > 0 } report ? report.StackTrace : ExceptionDetails;
 
-    [RelayCommand] private void AddExceptionType()
+    [RelayCommand]
+    private void AddExceptionType()
     {
-        if (ExceptionBreakSettings.NormalizeType(ExceptionTypeInput) is not { } type) { Error = "Enter a full type name, such as System.InvalidOperationException."; return; }
-        Error = ""; ExceptionTypeInput = "";
-        if (ExceptionTypes.Contains(type)) { SelectedExceptionType = type; return; }
-        ExceptionTypes.Add(type); SelectedExceptionType = type;
+        if (ExceptionBreakSettings.NormalizeType(ExceptionTypeInput) is not { } type)
+        {
+            Error = "Enter a full type name, such as System.InvalidOperationException.";
+            return;
+        }
+        Error = "";
+        ExceptionTypeInput = "";
+        if (ExceptionTypes.Contains(type))
+        {
+            SelectedExceptionType = type;
+            return;
+        }
+        ExceptionTypes.Add(type);
+        SelectedExceptionType = type;
         // Adding a type to an empty choice means "stop on this one".
         loadingExceptionSettings = true;
-        try { if (ThrownScope == ThrownExceptionScope.Every) ThrownScope = ThrownExceptionScope.OnlyListed; BreakOnThrown = true; }
+        try
+        {
+            if (ThrownScope == ThrownExceptionScope.Every) ThrownScope = ThrownExceptionScope.OnlyListed;
+            BreakOnThrown = true;
+        }
         finally { loadingExceptionSettings = false; }
         ExceptionSettingsChanged();
     }
 
-    [RelayCommand] private void RemoveExceptionType()
+    [RelayCommand]
+    private void RemoveExceptionType()
     {
         if (SelectedExceptionType is not { } type || !ExceptionTypes.Remove(type)) return;
         SelectedExceptionType = ExceptionTypes.FirstOrDefault();
@@ -92,9 +120,13 @@ public sealed partial class DebuggerViewModel
         loadingExceptionSettings = true;
         try
         {
-            BreakOnThrown = settings.BreakWhenThrown; ThrownScope = settings.ThrownScope; BreakWhenUserUnhandled = settings.BreakWhenUserUnhandled;
-            ExceptionTypes.Clear(); foreach (var type in settings.Types) ExceptionTypes.Add(type);
-            SelectedExceptionType = null; ExceptionSettingsNote = "";
+            BreakOnThrown = settings.BreakWhenThrown;
+            ThrownScope = settings.ThrownScope;
+            BreakWhenUserUnhandled = settings.BreakWhenUserUnhandled;
+            ExceptionTypes.Clear();
+            foreach (var type in settings.Types) ExceptionTypes.Add(type);
+            SelectedExceptionType = null;
+            ExceptionSettingsNote = "";
         }
         finally { loadingExceptionSettings = false; }
     }
@@ -120,7 +152,11 @@ public sealed partial class DebuggerViewModel
         string note;
         try { note = (await starting.SetExceptionBreakpointsAsync(startingExceptions, cancellationToken).ConfigureAwait(false)).Note; }
         catch (Exception ex) when (ex is not OperationCanceledException) { note = "The debugger did not take the exception settings: " + ex.Message; }
-        dispatcher.Post(() => { ExceptionSettingsNote = note; CapabilitiesChanged(); });
+        dispatcher.Post(() =>
+        {
+            ExceptionSettingsNote = note;
+            CapabilitiesChanged();
+        });
         try { await ConfigureFunctionBreakpointsAsync(starting, capabilities, startingFunctions, cancellationToken).ConfigureAwait(false); }
         catch (Exception ex) when (ex is not OperationCanceledException) { }
     }

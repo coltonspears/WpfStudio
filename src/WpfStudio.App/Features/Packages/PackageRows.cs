@@ -14,9 +14,15 @@ public abstract partial class PackageVersionRow(string id, IEnumerable<string> k
     private bool _versionsRequested;
     public string Id { get; } = id;
     public ObservableCollection<string> Versions { get; } = [.. knownVersions];
-    [ObservableProperty] public partial string TargetVersion { get; set; } = targetVersion;
-    [ObservableProperty] public partial bool IsVersionListOpen { get; set; }
-    [ObservableProperty] public partial bool IsSelected { get; set; }
+
+    [ObservableProperty]
+    public partial string TargetVersion { get; set; } = targetVersion;
+
+    [ObservableProperty]
+    public partial bool IsVersionListOpen { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
     /// <summary>Whether the dropdown offers a version the source lists; every version unless a row says otherwise.</summary>
     public virtual bool Offers(string version) => true;
 
@@ -33,7 +39,11 @@ public abstract partial class PackageVersionRow(string id, IEnumerable<string> k
         var target = TargetVersion;
         var offered = versions.Concat(Versions).Where(Offers)
             .Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(v => v, PackageVersions.Comparer).Take(60).ToArray();
-        Versions.Clear(); foreach (var version in offered) Versions.Add(version);
+        Versions.Clear();
+        foreach (var version in offered)
+        {
+            Versions.Add(version);
+        }
         // A row without a choice yet (a vulnerability) takes the newest version offered.
         TargetVersion = target.Length > 0 || Versions.Count == 0 ? target : Versions[0];
     }
@@ -70,7 +80,9 @@ public sealed partial class VulnerablePackageRow(VulnerablePackageSummary summar
     public string FixToolTip => IsTransitive
         ? "Reference this package directly at the chosen version, which overrides the vulnerable one (under central package management, a central version). Check the advisory for the first fixed version."
         : "Update the reference to the chosen version. Check the advisory for the first fixed version.";
-    [ObservableProperty] public partial string BroughtInBy { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string BroughtInBy { get; set; } = "";
     /// <summary>Only versions newer than the vulnerable one.</summary>
     public override bool Offers(string version) => PackageVersions.Compare(version, Summary.Version) > 0;
 }

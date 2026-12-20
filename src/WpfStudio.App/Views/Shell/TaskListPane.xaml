@@ -14,7 +14,7 @@
             <TextBox DockPanel.Dock="Left" Width="220" Text="{Binding TaskList.Filter, UpdateSourceTrigger=PropertyChanged, Delay=150}" c:Ui.Placeholder="Filter comments" />
             <TextBlock Text="{Binding TaskList.Status}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis" />
           </DockPanel>
-          <DataGrid ItemsSource="{Binding TaskList.Comments}" SelectedItem="{Binding TaskList.SelectedComment}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" b:Interaction.ActivateCommand="{Binding TaskList.NavigateCommentCommand}">
+          <DataGrid ItemsSource="{Binding TaskList.Comments}" SelectedItem="{Binding TaskList.SelectedComment}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" b:Interaction.ActivateCommand="{Binding TaskList.NavigateCommentCommand}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Token" Binding="{Binding Token}" Width="70" />
               <DataGridTextColumn Header="Description" Binding="{Binding Text}" Width="*" />
@@ -34,7 +34,7 @@
           <TextBlock DockPanel.Dock="Top" Margin="12,8" Text="No bookmarks yet. Press Ctrl+F2 on a line to keep your place there." Foreground="{DynamicResource SubtleBrush}"
                      Visibility="{Binding Bookmarks.HasItems, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
           <DataGrid ItemsSource="{Binding Bookmarks.Items}" SelectedItem="{Binding Bookmarks.Selected}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
-                    b:Interaction.ActivateCommand="{Binding Bookmarks.NavigateCommand}" AutomationProperties.Name="Bookmarks">
+                    b:Interaction.ActivateCommand="{Binding Bookmarks.NavigateCommand}" AutomationProperties.Name="Bookmarks" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Label" Binding="{Binding Label, UpdateSourceTrigger=LostFocus}" Width="140" />
               <DataGridTextColumn Header="Line" Binding="{Binding LineText, Mode=OneWay}" Width="*" IsReadOnly="True" FontFamily="{StaticResource CodeFont}" />
@@ -64,7 +64,7 @@
           <KeyBinding Key="Enter" Command="{Binding TaskList.AddCommand}" />
         </TextBox.InputBindings>
       </TextBox>
-      <ListBox ItemsSource="{Binding TaskList.UserTasks}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" b:Interaction.ActivateCommand="{Binding TaskList.NavigateUserTaskCommand}">
+      <ListBox ItemsSource="{Binding TaskList.UserTasks}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" b:Interaction.ActivateCommand="{Binding TaskList.NavigateUserTaskCommand}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
         <ListBox.ItemTemplate>
           <DataTemplate>
             <DockPanel>

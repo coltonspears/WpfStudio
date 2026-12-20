@@ -4,13 +4,6 @@
              xmlns:c="clr-namespace:WpfStudio.App.Controls"
              xmlns:api="clr-namespace:WpfStudio.App.Features.Api">
   <!-- The collection runner: how to run, then each request's result as it arrives. DataContext is ApiRunnerViewModel. -->
-  <UserControl.Resources>
-    <ResourceDictionary>
-      <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="ApiStyles.xaml" />
-      </ResourceDictionary.MergedDictionaries>
-    </ResourceDictionary>
-  </UserControl.Resources>
 
   <Grid Background="{DynamicResource OverlayBrush}">
     <Border Style="{StaticResource OverlayCard}" Width="920" Margin="24" Padding="0">

@@ -25,7 +25,7 @@
    </DockPanel>
    <TextBlock DockPanel.Dock="Top" Text="{Binding Heading}" Style="{StaticResource Caption}" Margin="2,8,0,6"/>
    <ListBox ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}" AutomationProperties.Name="Files that differ" b:Interaction.ActivateCommand="{Binding OpenFileCommand}"
-            ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
     <ListBox.ItemTemplate>
      <DataTemplate DataType="{x:Type git:GitCommitFile}">
       <DockPanel ToolTip="{Binding Path}" Background="Transparent" MinHeight="22">

@@ -4,6 +4,7 @@ using System.IO;
 using WpfStudio.Contracts;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.Core.Git;
 
 namespace WpfStudio.App.Features.Git;
@@ -37,7 +38,9 @@ public sealed partial class GitWorktreeRow(GitWorktreeState state) : ObservableO
     public bool IsMissing => State.IsMissing;
     public bool IsLocked => State.Info.IsLocked;
     /// <summary>Null until counted; a missing or bare worktree is never counted.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ChangesText))] public partial int? ChangeCount { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ChangesText))]
+    public partial int? ChangeCount { get; set; }
     public bool CanCount => !IsMissing && !State.Info.IsBare;
     public string ChangesText => !CanCount ? "" : ChangeCount switch
     {
@@ -60,10 +63,11 @@ public sealed partial class GitWorktreeRow(GitWorktreeState state) : ObservableO
 /// changes or the section leaves the screen. Every change goes through the Git pane's one busy-guarded action, and the list is read
 /// again after each.
 /// </summary>
-public sealed partial class GitWorktreesViewModel : ObservableObject
+public sealed partial class GitWorktreesViewModel : ObservableObject, IRecipient<GitRepositoryChangedMessage>, IDisposable
 {
     private readonly IGitWorktreeService _git;
     private readonly IGitOperationHost _host;
+    private readonly IMessenger _messenger;
     private IReadOnlyList<GitWorktreeInfo> _list = [];
     private CancellationTokenSource? _load;
     private Task _loadTask = Task.CompletedTask;
@@ -74,45 +78,87 @@ public sealed partial class GitWorktreesViewModel : ObservableObject
     /// <summary>The error line shows why the list could not be read; a later read that works takes it away, but never an action's failure.</summary>
     private bool _errorFromLoad;
 
-    public GitWorktreesViewModel(IGitWorktreeService git, IGitOperationHost host)
+    public GitWorktreesViewModel(IGitWorktreeService git, IGitOperationHost host, IMessenger? messenger = null)
     {
         _git = git;
         _host = host;
-        // The Git pane's view model says when a repository opens and when an action starts or ends.
-        if (host is INotifyPropertyChanged notifying) notifying.PropertyChanged += OnHostChanged;
+        _messenger = messenger ?? (host as GitViewModel)?.Messenger ?? new WeakReferenceMessenger();
+        // The Git pane's view model announces when a repository opens and when an action starts or ends.
+        _messenger.RegisterAll(this);
     }
 
+    public void Dispose() => _messenger.UnregisterAll(this);
+
     /// <summary>Set by the view from the main window, or by a test. Without it, the actions that need the shell say so.</summary>
-    public IGitWorktreeShell? Shell { get; set { field = value; NotifyCommands(); } }
+    public IGitWorktreeShell? Shell
+    {
+        get;
+        set
+        {
+            field = value;
+            NotifyCommands();
+        }
+    }
 
     public ObservableCollection<GitWorktreeRow> Worktrees { get; } = [];
+
     public ObservableCollection<GitWorktreeBranchChoice> BranchChoices { get; } = [];
+
     public ObservableCollection<string> StartPoints { get; } = [];
 
-    [ObservableProperty] public partial GitWorktreeRow? Selected { get; set; }
-    [ObservableProperty] public partial bool IsLoading { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasError))] public partial string Error { get; set; } = "";
+    [ObservableProperty]
+    public partial GitWorktreeRow? Selected { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsLoading { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError))]
+    public partial string Error { get; set; } = "";
+
     public bool HasError => Error.Length > 0;
+
     public string Heading => _loadedRoot is null ? "Not read yet" : Worktrees.Count == 1 ? "1 worktree" : $"{Worktrees.Count} worktrees";
 
     // ------------------------------------------------------------------ New worktree form
 
-    [ObservableProperty] public partial bool IsFormOpen { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsNewBranch))] public partial GitWorktreeBranchChoice? SelectedChoice { get; set; }
+    [ObservableProperty]
+    public partial bool IsFormOpen { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNewBranch))]
+    public partial GitWorktreeBranchChoice? SelectedChoice { get; set; }
+
     /// <summary>The name of the new branch when "New branch…" is chosen.</summary>
-    [ObservableProperty] public partial string NewBranchName { get; set; } = "";
+    [ObservableProperty]
+    public partial string NewBranchName { get; set; } = "";
+
     /// <summary>Where a new branch starts; defaults to the current branch.</summary>
-    [ObservableProperty] public partial string? StartPoint { get; set; }
+    [ObservableProperty]
+    public partial string? StartPoint { get; set; }
+
     /// <summary>Follows the branch until the reader types in it; emptying it makes it follow again.</summary>
-    [ObservableProperty] public partial string Folder { get; set; } = "";
-    [ObservableProperty] public partial bool OpenWhenReady { get; set; } = true;
-    [ObservableProperty] public partial string? BranchProblem { get; private set; }
-    [ObservableProperty] public partial string? FolderProblem { get; private set; }
+    [ObservableProperty]
+    public partial string Folder { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool OpenWhenReady { get; set; } = true;
+
+    [ObservableProperty]
+    public partial string? BranchProblem { get; private set; }
+
+    [ObservableProperty]
+    public partial string? FolderProblem { get; private set; }
+
     /// <summary>Why Create is disabled, shown beside it; null when it is enabled.</summary>
-    [ObservableProperty] public partial string? CreateProblem { get; private set; }
+    [ObservableProperty]
+    public partial string? CreateProblem { get; private set; }
+
     public bool IsNewBranch => SelectedChoice?.Kind == GitWorktreeBranchKind.New;
+
     /// <summary>A reason for Lock, optional.</summary>
-    [ObservableProperty] public partial string LockNote { get; set; } = "";
+    [ObservableProperty]
+    public partial string LockNote { get; set; } = "";
 
     partial void OnSelectedChoiceChanged(GitWorktreeBranchChoice? value) => FormChanged();
     partial void OnNewBranchNameChanged(string value) => FormChanged();
@@ -124,7 +170,14 @@ public sealed partial class GitWorktreesViewModel : ObservableObject
         Validate();
     }
     partial void OnSelectedChanged(GitWorktreeRow? value) => NotifyCommands();
-    partial void OnIsFormOpenChanged(bool value) { if (value) ResetForm(); NotifyCommands(); }
+    partial void OnIsFormOpenChanged(bool value)
+    {
+        if (value)
+        {
+            ResetForm();
+        }
+        NotifyCommands();
+    }
 
     // ------------------------------------------------------------------ Showing and loading
 
@@ -151,7 +204,11 @@ public sealed partial class GitWorktreesViewModel : ObservableObject
     private Task LoadAsync()
     {
         _load?.Cancel();
-        if (_host.RepositoryRoot is not { } root) { Clear(); return _loadTask = Task.CompletedTask; }
+        if (_host.RepositoryRoot is not { } root)
+        {
+            Clear();
+            return _loadTask = Task.CompletedTask;
+        }
         var load = _load = new CancellationTokenSource();
         return _loadTask = LoadCoreAsync(root, load);
     }
@@ -169,7 +226,11 @@ public sealed partial class GitWorktreesViewModel : ObservableObject
             var selected = Selected?.Path;
             _list = list;
             _loadedRoot = root;
-            if (_errorFromLoad) { Error = ""; _errorFromLoad = false; }
+            if (_errorFromLoad)
+            {
+                Error = "";
+                _errorFromLoad = false;
+            }
             GitViewModel.Replace(Worktrees, states.Select(state => new GitWorktreeRow(state)));
             Selected = Worktrees.FirstOrDefault(row => row.Path == selected);
             OnPropertyChanged(nameof(Heading));
@@ -184,11 +245,19 @@ public sealed partial class GitWorktreesViewModel : ObservableObject
         catch (OperationCanceledException) { }
         catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or IOException)
         {
-            if (!token.IsCancellationRequested) { Error = GitDiagnosticSanitizer.Redact(exception.Message); _errorFromLoad = true; }
+            if (!token.IsCancellationRequested)
+            {
+                Error = GitDiagnosticSanitizer.Redact(exception.Message);
+                _errorFromLoad = true;
+            }
         }
         finally
         {
-            if (ReferenceEquals(_load, load)) { IsLoading = false; _load = null; }
+            if (ReferenceEquals(_load, load))
+            {
+                IsLoading = false;
+                _load = null;
+            }
             load.Dispose();
         }
     }
@@ -206,15 +275,25 @@ public sealed partial class GitWorktreesViewModel : ObservableObject
         NotifyCommands();
     }
 
-    private void OnHostChanged(object? sender, PropertyChangedEventArgs args)
+    public void Receive(GitRepositoryChangedMessage message)
     {
-        switch (args.PropertyName)
+        if (!ReferenceEquals(message.Source, _host))
+        {
+            return;
+        }
+        switch (message.PropertyName)
         {
             case nameof(IGitOperationHost.RepositoryRoot):
                 // Another repository: what was read is about the old one.
                 _load?.Cancel();
-                if (_host.RepositoryRoot != _loadedRoot) Clear();
-                if (_active && _host.RepositoryRoot is not null) LoadAsync().Forget();
+                if (_host.RepositoryRoot != _loadedRoot)
+                {
+                    Clear();
+                }
+                if (_active && _host.RepositoryRoot is not null)
+                {
+                    LoadAsync().Forget();
+                }
                 break;
             case nameof(IGitOperationHost.Branch):
                 RebuildChoices();

@@ -3,6 +3,8 @@ using System.Data;
 using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using WpfStudio.Database.Models;
 using SqlBatch = WpfStudio.Database.Models.SqlBatch;
 
@@ -10,6 +12,14 @@ namespace WpfStudio.Database.Services;
 
 public sealed class SqlDatabaseService : IDatabaseService
 {
+    private readonly ILogger<SqlDatabaseService> _logger;
+    private readonly TimeProvider _time;
+
+    public SqlDatabaseService(ILogger<SqlDatabaseService>? logger = null, TimeProvider? time = null)
+    {
+        _logger = logger ?? NullLogger<SqlDatabaseService>.Instance;
+        _time = time ?? TimeProvider.System;
+    }
     public static string BuildConnectionString(ConnectionProfile profile, string? database = null)
     {
         if (string.IsNullOrWhiteSpace(profile.Server)) throw new ArgumentException("Enter a SQL Server name.");
@@ -25,7 +35,11 @@ public sealed class SqlDatabaseService : IDatabaseService
             PersistSecurityInfo = false,
             MultipleActiveResultSets = false,
         };
-        if (!profile.WindowsAuthentication) { builder.UserID = profile.UserName; builder.Password = profile.Password; }
+        if (!profile.WindowsAuthentication)
+        {
+            builder.UserID = profile.UserName;
+            builder.Password = profile.Password;
+        }
         return builder.ConnectionString;
     }
 
@@ -43,9 +57,23 @@ public sealed class SqlDatabaseService : IDatabaseService
     public async Task<IReadOnlyList<SchemaItem>> GetChildrenAsync(ConnectionProfile profile, SchemaItem parent, CancellationToken cancellationToken)
     {
         if (parent.Kind == SchemaNodeKind.Database)
-            return new[] { SchemaNodeKind.Tables, SchemaNodeKind.Views, SchemaNodeKind.Procedures }.Select(kind => new SchemaItem(kind.ToString(), kind, parent.Database)).ToArray();
+        {
+            return
+            [
+                new SchemaItem(nameof(SchemaNodeKind.Tables), SchemaNodeKind.Tables, parent.Database),
+                new SchemaItem(nameof(SchemaNodeKind.Views), SchemaNodeKind.Views, parent.Database),
+                new SchemaItem(nameof(SchemaNodeKind.Procedures), SchemaNodeKind.Procedures, parent.Database),
+            ];
+        }
         if (parent.Kind is SchemaNodeKind.Table or SchemaNodeKind.View)
-            return new[] { SchemaNodeKind.Columns, SchemaNodeKind.Keys, SchemaNodeKind.Indexes }.Select(kind => new SchemaItem(kind.ToString(), kind, parent.Database, parent.Schema, parent.ObjectId)).ToArray();
+        {
+            return
+            [
+                new SchemaItem(nameof(SchemaNodeKind.Columns), SchemaNodeKind.Columns, parent.Database, parent.Schema, parent.ObjectId),
+                new SchemaItem(nameof(SchemaNodeKind.Keys), SchemaNodeKind.Keys, parent.Database, parent.Schema, parent.ObjectId),
+                new SchemaItem(nameof(SchemaNodeKind.Indexes), SchemaNodeKind.Indexes, parent.Database, parent.Schema, parent.ObjectId),
+            ];
+        }
 
         (string sql, SchemaNodeKind kind) = parent.Kind switch
         {
@@ -96,7 +124,11 @@ public sealed class SqlDatabaseService : IDatabaseService
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
             string name = reader.GetString(0);
-            if (!reader.IsDBNull(9)) { columns.Add($"    {name} AS {reader.GetString(9)}"); continue; }
+            if (!reader.IsDBNull(9))
+            {
+                columns.Add($"    {name} AS {reader.GetString(9)}");
+                continue;
+            }
             string type = reader.GetString(2);
             string size = type switch
             {
@@ -117,7 +149,7 @@ public sealed class SqlDatabaseService : IDatabaseService
         var results = new List<QueryResultSet>();
         var messages = new QueryMessageBuffer();
         var display = new QueryDisplayBudget();
-        var clock = Stopwatch.StartNew();
+        var startedAt = _time.GetTimestamp();
         bool cancelled = false;
         int batchLine = startLine;
         await using var connection = new SqlConnection(BuildConnectionString(profile));
@@ -150,7 +182,12 @@ public sealed class SqlDatabaseService : IDatabaseService
                 do
                 {
                     if (reader.FieldCount <= 0) continue;
-                    var buffer = display.BeginResult(Enumerable.Range(0, reader.FieldCount).Select(reader.GetName));
+                    var columnNames = new string[reader.FieldCount];
+                    for (var column = 0; column < columnNames.Length; column++)
+                    {
+                        columnNames[column] = reader.GetName(column);
+                    }
+                    var buffer = display.BeginResult(columnNames);
                     if (buffer is null)
                     {
                         // Keep consuming to preserve later statements, transactions and GO batches.
@@ -161,7 +198,12 @@ public sealed class SqlDatabaseService : IDatabaseService
                     int rowCount = 0;
                     while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                     {
-                        if (!acceptingRows || rowCount >= ResultSetBuffer.MaximumRows || buffer.RemainingBytes < buffer.RowOverheadBytes) { buffer.MarkTruncated(); acceptingRows = false; continue; }
+                        if (!acceptingRows || rowCount >= ResultSetBuffer.MaximumRows || buffer.RemainingBytes < buffer.RowOverheadBytes)
+                        {
+                            buffer.MarkTruncated();
+                            acceptingRows = false;
+                            continue;
+                        }
                         var values = new string?[reader.FieldCount];
                         bool cellTruncated = false;
                         long rowBytes = 0;
@@ -196,10 +238,21 @@ public sealed class SqlDatabaseService : IDatabaseService
                 }
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { cancelled = true; messages.Add(new QueryMessage("Query cancelled. Batches that completed before cancellation may have committed changes.")); }
-        catch (SqlException) when (cancellationToken.IsCancellationRequested) { cancelled = true; messages.Add(new QueryMessage("Query cancelled. Batches that completed before cancellation may have committed changes.")); }
-        catch (SqlException exception) { AddErrors(exception); }
-        return new QueryExecutionResult(results, messages.Snapshot(display.Warning), clock.Elapsed, cancelled,
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            cancelled = true;
+            messages.Add(new QueryMessage("Query cancelled. Batches that completed before cancellation may have committed changes."));
+        }
+        catch (SqlException) when (cancellationToken.IsCancellationRequested)
+        {
+            cancelled = true;
+            messages.Add(new QueryMessage("Query cancelled. Batches that completed before cancellation may have committed changes."));
+        }
+        catch (SqlException exception)
+        {
+            AddErrors(exception);
+        }
+        return new QueryExecutionResult(results, messages.Snapshot(display.Warning), _time.GetElapsedTime(startedAt), cancelled,
             display.HasOmittedResults || messages.IsTruncated || results.Any(result => result.IsTruncated));
     }
 
@@ -270,7 +323,8 @@ public sealed class SqlDatabaseService : IDatabaseService
             var output = process.StandardOutput.ReadToEndAsync(deadline.Token);
             var error = process.StandardError.ReadToEndAsync(deadline.Token);
             await process.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
-            string text = await output.ConfigureAwait(false); await error.ConfigureAwait(false);
+            string text = await output.ConfigureAwait(false);
+            await error.ConfigureAwait(false);
             return process.ExitCode == 0 ? WpfStudio.Core.Inputs.SqlServerChoices.ParseLocalDbInfo(text) : [];
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return []; }
@@ -278,7 +332,7 @@ public sealed class SqlDatabaseService : IDatabaseService
         catch (InvalidOperationException) { return []; }
     }
 
-    private static string FindSqlLocalDb()
+    private string FindSqlLocalDb()
     {
         try
         {
@@ -293,7 +347,13 @@ public sealed class SqlDatabaseService : IDatabaseService
                 }
             }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            if (_logger.IsEnabled(LogLevel.Debug))
+            {
+                _logger.LogDebug(exception, "Could not probe installed SQL Server versions for SqlLocalDB.");
+            }
+        }
         return "SqlLocalDB.exe";
     }
 }

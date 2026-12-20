@@ -25,7 +25,6 @@ public sealed class InspectionBindingIssueTracker
     private readonly Dictionary<string, Tracked> _issues = new(StringComparer.Ordinal);
     private long _lastRevision = long.MinValue;
     private bool _ended;
-    private bool _retentionTruncated;
 
     public InspectionBindingIssueTracker(int maximumIssues = 500, TimeProvider? timeProvider = null)
     {
@@ -36,7 +35,7 @@ public sealed class InspectionBindingIssueTracker
 
     public IReadOnlyList<InspectionBindingIssue> Issues { get; private set; } = [];
     public bool IsTruncated { get; private set; }
-    public bool IsRetentionTruncated => _retentionTruncated;
+    public bool IsRetentionTruncated { get; private set; }
 
     public void Apply(InspectionTree tree)
     {
@@ -143,7 +142,7 @@ public sealed class InspectionBindingIssueTracker
             }
             tracked.Issue = issue with { State = state, Explanation = context + " " + tracked.FailureExplanation };
         }
-        IsTruncated = _retentionTruncated || incomplete;
+        IsTruncated = IsRetentionTruncated || incomplete;
         Publish();
     }
 
@@ -166,7 +165,7 @@ public sealed class InspectionBindingIssueTracker
         _issues.Clear();
         _lastRevision = long.MinValue;
         _ended = false;
-        _retentionTruncated = false;
+        IsRetentionTruncated = false;
         IsTruncated = false;
         Issues = [];
     }
@@ -177,7 +176,7 @@ public sealed class InspectionBindingIssueTracker
         var oldest = _issues.Values.OrderBy(item => item.Issue.State is "Active" or "NotObserved" ? 1 : 0)
             .ThenBy(item => item.Issue.LastObserved).ThenBy(item => item.Issue.FirstObserved).First();
         _issues.Remove(oldest.Issue.Id);
-        _retentionTruncated = true;
+        IsRetentionTruncated = true;
     }
 
     private void Publish() => Issues = _issues.Values.Select(item => item.Issue)

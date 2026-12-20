@@ -20,7 +20,8 @@ public sealed partial class DebuggerViewModel
     public TimeSpan FunctionSearchDelay { get; set; } = TimeSpan.FromMilliseconds(250);
 
     /// <summary>The names found for the latest text; empty while there is none or nothing matched.</summary>
-    [ObservableProperty] public partial IReadOnlyList<string> FunctionNameSuggestions { get; set; } = [];
+    [ObservableProperty]
+    public partial IReadOnlyList<string> FunctionNameSuggestions { get; set; } = [];
 
     partial void OnFunctionBreakpointNameChanged(string value)
     {
@@ -30,7 +31,11 @@ public sealed partial class DebuggerViewModel
         var query = value.Trim();
         // A name picked from the list is not searched again, so the list it came from stays as it is.
         if (FunctionNameSuggestions.Contains(query, StringComparer.Ordinal)) return;
-        if (FunctionNameSource is not { } source || query.Length < 2) { FunctionNameSuggestions = []; return; }
+        if (FunctionNameSource is not { } source || query.Length < 2)
+        {
+            FunctionNameSuggestions = [];
+            return;
+        }
         functionSearch = new CancellationTokenSource();
         _ = SuggestFunctionNamesAsync(source, query, functionSearch.Token);
     }

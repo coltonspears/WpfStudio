@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Net;
-using System.Net.Security;
 using WpfStudio.Api.Models;
 using WpfStudio.Api.Requests;
 using WpfStudio.Api.Testing;
@@ -182,25 +181,20 @@ public sealed class ApiLoadRunner
         return new ApiLoadConnection(proxy.Configuration, request.Settings.VerifyCertificates, request.Settings.FollowRedirects, request.Settings.UseCookies);
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA5359", Justification = "Only for a request whose sender turned certificate verification off, which is on by default, to reach a development server with a self-signed certificate; as a normal send does.")]
     private HttpMessageHandler CreateHandler(ApiLoadConnection connection, CookieContainer cookies)
     {
         if (_options.CreateHandler is { } create) return create(connection);
         // The same settings as a normal send's handler, so the load is what the client would send.
-        var handler = new SocketsHttpHandler
-        {
-            Proxy = connection.Proxy.CreateProxy(),
-            UseProxy = true,
-            AllowAutoRedirect = connection.FollowRedirects,
-            MaxAutomaticRedirections = 10,
-            UseCookies = connection.UseCookies,
-            AutomaticDecompression = DecompressionMethods.All,
-            ConnectTimeout = TimeSpan.FromSeconds(30),
-            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        };
-        if (connection.UseCookies) handler.CookieContainer = cookies;
-        if (!connection.VerifyCertificates) handler.SslOptions = new SslClientAuthenticationOptions { RemoteCertificateValidationCallback = static (_, _, _, _) => true };
-        return handler;
+        return ApiHttpHandler.Create(
+            connection.Proxy,
+            connection.VerifyCertificates,
+            connection.UseCookies,
+            cookies,
+            allowAutoRedirect: connection.FollowRedirects,
+            maxAutomaticRedirections: ApiHttpHandler.DefaultMaxAutomaticRedirections,
+            automaticDecompression: DecompressionMethods.All,
+            connectTimeout: ApiHttpHandler.DefaultConnectTimeout,
+            pooledConnectionLifetime: ApiHttpHandler.DefaultPooledConnectionLifetime);
     }
 
     private async Task UserAsync(int user, CancellationToken stop)

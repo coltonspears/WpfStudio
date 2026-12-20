@@ -3,6 +3,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using WpfStudio.Core.Packages;
 
 namespace WpfStudio.App.Features.Packages;
@@ -103,7 +104,12 @@ public sealed partial class NuGetPackageService
             var result = await _process.RunAsync(directory, ["--version"], null, limit.Token).ConfigureAwait(false);
             return result.ExitCode == 0 ? result.Output.Trim() : null;
         }
-        catch (Exception ex) when (ex is IOException or OperationCanceledException or System.ComponentModel.Win32Exception) { return null; }
+        catch (Exception ex) when (ex is IOException or OperationCanceledException or System.ComponentModel.Win32Exception)
+        {
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug(ex, "Failed to read SDK version");
+            return null;
+        }
     }
 
     /// <summary>Reads the service index of an HTTP source once (a folder is never probed). 401 and 403 mean sign-in; anything but V3 JSON means the SDK.</summary>
@@ -119,16 +125,7 @@ public sealed partial class NuGetPackageService
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) return PackageFeedProbe.NeedsSignIn;
             if (!response.IsSuccessStatusCode) return PackageFeedProbe.Failed;
             await using var input = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            using var limited = new MemoryStream();
-            var buffer = new byte[8192];
-            int count;
-            while ((count = await input.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) != 0)
-            {
-                // A service index is a few kilobytes; anything this large is not one.
-                if (limited.Length + count > 1024 * 1024) throw new InvalidDataException("The service index is too large.");
-                limited.Write(buffer, 0, count);
-            }
-            limited.Position = 0;
+            using var limited = await ReadBoundedAsync(input, 1024 * 1024, "The service index is too large.", cancellationToken).ConfigureAwait(false);
             using var json = await JsonDocument.ParseAsync(limited, cancellationToken: cancellationToken).ConfigureAwait(false);
             probe = json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("resources", out var resources) || resources.ValueKind != JsonValueKind.Array
                 ? PackageFeedProbe.NotV3
@@ -162,7 +159,12 @@ public sealed partial class NuGetPackageService
             return new(PackageFeedList.WithFiles(PackageFeedList.Parse(result.Output), config), config, targets, unreadable);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return new([], config, targets, "dotnet nuget list source did not finish within a minute."); }
-        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception) { return new([], config, targets, "dotnet could not be started: " + ex.Message); }
+        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception)
+        {
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug(ex, "Failed to start dotnet nuget list source");
+            return new([], config, targets, "dotnet could not be started: " + ex.Message);
+        }
     }
 
     public Task<PackageFeedConfigChain> ReadFeedConfigAsync(string directory, CancellationToken cancellationToken) =>

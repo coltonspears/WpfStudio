@@ -16,7 +16,7 @@
         <TextBlock Text="Generates the files together. You review every change before anything is written." Style="{StaticResource Caption}" FontSize="12" Margin="0,0,0,18" />
         <TextBlock Text="TYPE" Style="{StaticResource SectionLabel}" />
         <ListBox ItemsSource="{Binding XamlToolboxScaffoldChoices}" SelectedValuePath="Kind" SelectedValue="{Binding SelectedScaffoldKind}" Margin="-4,0,-4,14" Padding="0" MaxHeight="360"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
           <ListBox.ItemContainerStyle>
             <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
               <Setter Property="Padding" Value="10,7" />

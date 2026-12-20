@@ -34,13 +34,25 @@ public sealed partial class GraphQLExplorerViewModel : ObservableObject
     public GraphQLSchema Schema { get; }
     public IReadOnlyList<GraphQLExplorerNode> Roots { get; }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsSearching))] public partial string Search { get; set; } = "";
-    [ObservableProperty] public partial IReadOnlyList<GraphQLExplorerResult> Results { get; private set; } = [];
-    [ObservableProperty] public partial string ResultNote { get; private set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSearching))]
+    public partial string Search { get; set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<GraphQLExplorerResult> Results { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial string ResultNote { get; private set; } = "";
+
     /// <summary>What the details panel shows: a tree node or a search result.</summary>
-    [ObservableProperty] public partial object? Selected { get; set; }
-    [ObservableProperty] public partial string DetailsTitle { get; private set; } = "";
-    [ObservableProperty] public partial string Details { get; private set; } = "Tick fields to add them to the query. Select one to read about it.";
+    [ObservableProperty]
+    public partial object? Selected { get; set; }
+
+    [ObservableProperty]
+    public partial string DetailsTitle { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string Details { get; private set; } = "Tick fields to add them to the query. Select one to read about it.";
 
     public bool IsSearching => Search.Trim().Length > 0;
 
@@ -62,9 +74,20 @@ public sealed partial class GraphQLExplorerViewModel : ObservableObject
             case GraphQLExplorerNode node: DescribeType(Schema.Type(node.TypeName)); break;
             case GraphQLExplorerResult { FieldName: { } fieldName } result:
                 var owner = Schema.Type(result.TypeName);
-                if (owner?.Field(fieldName) is { } definition) Describe(owner.Name + "." + fieldName, definition, Schema.Type(definition.Type.NamedType));
-                else if (owner?.InputField(fieldName) is { } input) { DetailsTitle = owner.Name + "." + fieldName; Details = input.Type + (input.DefaultValue is null ? "" : " = " + input.DefaultValue) + Paragraph(input.Description); }
-                else if (owner?.EnumValues.FirstOrDefault(enumValue => enumValue.Name == fieldName) is { } enumValue) { DetailsTitle = owner.Name + "." + fieldName; Details = "A value of " + owner.Name + Paragraph(enumValue.Description) + (enumValue.IsDeprecated ? Paragraph("Deprecated: " + enumValue.DeprecationReason) : ""); }
+                if (owner?.Field(fieldName) is { } definition)
+                {
+                    Describe(owner.Name + "." + fieldName, definition, Schema.Type(definition.Type.NamedType));
+                }
+                else if (owner?.InputField(fieldName) is { } input)
+                {
+                    DetailsTitle = owner.Name + "." + fieldName;
+                    Details = input.Type + (input.DefaultValue is null ? "" : " = " + input.DefaultValue) + Paragraph(input.Description);
+                }
+                else if (owner?.EnumValues.FirstOrDefault(enumValue => enumValue.Name == fieldName) is { } enumValue)
+                {
+                    DetailsTitle = owner.Name + "." + fieldName;
+                    Details = "A value of " + owner.Name + Paragraph(enumValue.Description) + (enumValue.IsDeprecated ? Paragraph("Deprecated: " + enumValue.DeprecationReason) : "");
+                }
                 break;
             case GraphQLExplorerResult result: DescribeType(Schema.Type(result.TypeName)); break;
         }
@@ -115,7 +138,12 @@ public sealed partial class GraphQLExplorerViewModel : ObservableObject
 
     private async Task SearchLaterAsync(string text, CancellationToken cancellationToken)
     {
-        if (text.Length == 0) { Results = []; ResultNote = ""; return; }
+        if (text.Length == 0)
+        {
+            Results = [];
+            ResultNote = "";
+            return;
+        }
         try
         {
             await Task.Delay(SearchDelay, cancellationToken);
@@ -155,8 +183,15 @@ public sealed partial class GraphQLExplorerViewModel : ObservableObject
             if (at < 0) continue;
             total++;
             var nameStart = entry.FieldName is null ? 0 : entry.TypeName.Length + 1;
-            if (at == 0 || at == nameStart) { if (starts.Count < MaxResults) starts.Add(entry); }
-            else if (contains.Count < MaxResults) contains.Add(entry);
+            if (at == 0 || at == nameStart)
+            {
+                if (starts.Count < MaxResults)
+                    starts.Add(entry);
+            }
+            else if (contains.Count < MaxResults)
+            {
+                contains.Add(entry);
+            }
         }
         return ([.. starts.Concat(contains).Take(MaxResults)], total);
     }
@@ -186,7 +221,13 @@ public sealed partial class GraphQLExplorerNode : ObservableObject
     }
 
     private static GraphQLExplorerNode Placeholder(GraphQLExplorerViewModel explorer) => new(explorer);
-    private GraphQLExplorerNode(GraphQLExplorerViewModel explorer) { _explorer = explorer; Parent = null!; TypeName = ""; IsPlaceholder = true; }
+    private GraphQLExplorerNode(GraphQLExplorerViewModel explorer)
+    {
+        _explorer = explorer;
+        Parent = null!;
+        TypeName = "";
+        IsPlaceholder = true;
+    }
 
     internal static GraphQLExplorerNode Root(GraphQLExplorerViewModel explorer, GraphQLOperationKind kind, GraphQLNamedType type) =>
         new(explorer, type, null, new GraphQLFieldPath(kind, []), type.Name) { Label = kind.ToString(), Detail = type.Name, Description = type.Description };
@@ -206,7 +247,8 @@ public sealed partial class GraphQLExplorerNode : ObservableObject
     public bool IsDeprecated => Field?.IsDeprecated == true;
     public ObservableCollection<GraphQLExplorerNode> Children { get; } = [];
 
-    [ObservableProperty] public partial bool IsExpanded { get; set; }
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
 
     partial void OnIsExpandedChanged(bool value)
     {
@@ -251,7 +293,11 @@ public sealed partial class GraphQLExplorerNode : ObservableObject
         if (Path is { Fields.Count: > 0 } path)
         {
             var ticked = GraphQLQueryBuilder.Contains(document, operation, path);
-            if (ticked != _isChecked) { _isChecked = ticked; OnPropertyChanged(nameof(IsChecked)); }
+            if (ticked != _isChecked)
+            {
+                _isChecked = ticked;
+                OnPropertyChanged(nameof(IsChecked));
+            }
             // Below a field that is not selected nothing is: its made children need no lookups.
             if (!ticked)
             {
@@ -265,7 +311,11 @@ public sealed partial class GraphQLExplorerNode : ObservableObject
     private void Clear()
     {
         if (IsPlaceholder) return;
-        if (_isChecked) { _isChecked = false; OnPropertyChanged(nameof(IsChecked)); }
+        if (_isChecked)
+        {
+            _isChecked = false;
+            OnPropertyChanged(nameof(IsChecked));
+        }
         foreach (var child in Children) child.Clear();
     }
 

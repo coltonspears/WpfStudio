@@ -1,4 +1,5 @@
 using System.IO;
+using Microsoft.Extensions.Logging;
 using WpfStudio.Core.Packages;
 
 namespace WpfStudio.App.Features.Packages;
@@ -65,8 +66,18 @@ public sealed partial class NuGetPackageService
             var result = await _process.RunAsync(directory, PackageFeedCommand.List(), null, limit.Token).ConfigureAwait(false);
             return result.ExitCode == 0 ? ParseSources(result.Output) : [];
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return []; }
-        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception) { return []; }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug("Timed out reading NuGet sources");
+            return [];
+        }
+        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception)
+        {
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug(ex, "Failed to read NuGet sources");
+            return [];
+        }
     }
 
     public async Task<PackageProcessResult> RestoreAsync(string targetPath, IProgress<string>? output, CancellationToken cancellationToken)

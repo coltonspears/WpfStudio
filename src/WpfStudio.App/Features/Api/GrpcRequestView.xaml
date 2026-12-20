@@ -7,22 +7,18 @@
   <!-- A gRPC request: the service and method, the message as JSON, and where the descriptors come from. DataContext is ApiRequestTabViewModel; the gRPC parts are its Grpc. -->
   <UserControl.Resources>
     <ResourceDictionary>
-      <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="ApiStyles.xaml" />
-      </ResourceDictionary.MergedDictionaries>
-
       <!-- A path in the .proto file or import folder list, with a button that takes it off. -->
       <DataTemplate x:Key="GrpcProtoFileRow">
         <DockPanel Margin="0,1">
           <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" AutomationProperties.Name="Remove"
-                  Command="{Binding DataContext.Grpc.RemoveProtoFileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" ToolTip="Stop using this file" />
+                  Command="{Binding DataContext.BodyEditor.Grpc.RemoveProtoFileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" ToolTip="Stop using this file" />
           <TextBlock Text="{Binding}" ToolTip="{Binding}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontFamily="{StaticResource CodeFont}" />
         </DockPanel>
       </DataTemplate>
       <DataTemplate x:Key="GrpcImportFolderRow">
         <DockPanel Margin="0,1">
           <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" AutomationProperties.Name="Remove"
-                  Command="{Binding DataContext.Grpc.RemoveImportFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" ToolTip="Stop using this folder" />
+                  Command="{Binding DataContext.BodyEditor.Grpc.RemoveImportFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" ToolTip="Stop using this folder" />
           <TextBlock Text="{Binding}" ToolTip="{Binding}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontFamily="{StaticResource CodeFont}" />
         </DockPanel>
       </DataTemplate>
@@ -51,25 +47,25 @@
           <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <TextBlock Text="Service" Style="{StaticResource Caption}" Margin="2,0,0,2" />
-        <ComboBox Grid.Row="1" ItemsSource="{Binding Grpc.Services}" SelectedItem="{Binding Grpc.SelectedService}" AutomationProperties.Name="gRPC service" ToolTip="The service to call, by its full name" />
+        <ComboBox Grid.Row="1" ItemsSource="{Binding BodyEditor.Grpc.Services}" SelectedItem="{Binding BodyEditor.Grpc.SelectedService}" AutomationProperties.Name="gRPC service" ToolTip="The service to call, by its full name" />
         <TextBlock Grid.Column="2" Text="Method" Style="{StaticResource Caption}" Margin="2,0,0,2" />
-        <ComboBox Grid.Column="2" Grid.Row="1" ItemsSource="{Binding Grpc.Methods}" SelectedItem="{Binding Grpc.SelectedMethod}" DisplayMemberPath="Label" AutomationProperties.Name="gRPC method"
+        <ComboBox Grid.Column="2" Grid.Row="1" ItemsSource="{Binding BodyEditor.Grpc.Methods}" SelectedItem="{Binding BodyEditor.Grpc.SelectedMethod}" DisplayMemberPath="Label" AutomationProperties.Name="gRPC method"
                   ToolTip="The method to call. Choosing one fills the message with its fields." />
         <TextBlock Grid.Column="4" Text="Deadline (s)" Style="{StaticResource Caption}" Margin="2,0,0,2" />
-        <TextBox Grid.Column="4" Grid.Row="1" Width="90" Text="{Binding Grpc.DeadlineText, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="none" AutomationProperties.Name="Deadline in seconds"
+        <TextBox Grid.Column="4" Grid.Row="1" Width="90" Text="{Binding BodyEditor.Grpc.DeadlineText, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="none" AutomationProperties.Name="Deadline in seconds"
                  ToolTip="How long the server has for the call, sent as grpc-timeout. Empty: a unary call uses the request's timeout, a stream has none." />
       </Grid>
-      <TextBlock DockPanel.Dock="Top" Text="{Binding Grpc.CannotCallReason}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="2,2,0,4"
-                 Visibility="{Binding Grpc.CannotCallReason, Converter={StaticResource Presence}}" />
+      <TextBlock DockPanel.Dock="Top" Text="{Binding BodyEditor.Grpc.CannotCallReason}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="2,2,0,4"
+                 Visibility="{Binding BodyEditor.Grpc.CannotCallReason, Converter={StaticResource Presence}}" />
       <DockPanel DockPanel.Dock="Top" Margin="0,4,0,3">
-        <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Reset message" c:Ui.Icon="Refresh" Command="{Binding Grpc.ResetMessageCommand}"
+        <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Reset message" c:Ui.Icon="Refresh" Command="{Binding BodyEditor.Grpc.ResetMessageCommand}"
                 ToolTip="Replace the message with the method's fields and harmless values" />
-        <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Format JSON" c:Ui.Icon="Braces" Command="{Binding FormatBodyCommand}" />
+        <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Format JSON" c:Ui.Icon="Braces" Command="{Binding BodyEditor.FormatBodyCommand}" />
         <TextBlock Text="Message (JSON)" Style="{StaticResource Caption}" Margin="2,0,0,0" VerticalAlignment="Bottom"
                    ToolTip="The request message in the protobuf JSON mapping. Metadata is set in Headers; variables work in both." />
       </DockPanel>
       <Border Style="{StaticResource EditorFrame}">
-        <editor:TextEditor api:ApiEditor.Text="{Binding Body}" api:ApiEditor.Language="json" Style="{StaticResource CodeEditor}" AutomationProperties.Name="gRPC request message" />
+        <editor:TextEditor api:ApiEditor.Text="{Binding BodyEditor.Body}" api:ApiEditor.Language="json" Style="{StaticResource CodeEditor}" AutomationProperties.Name="gRPC request message" />
       </Border>
     </DockPanel>
 
@@ -80,38 +76,38 @@
       <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="8,6,8,8">
           <DockPanel>
-            <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Load" c:Ui.Icon="Refresh" Command="{Binding Grpc.LoadCommand}"
+            <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Load" c:Ui.Icon="Refresh" Command="{Binding BodyEditor.Grpc.LoadCommand}"
                     ToolTip="Read the .proto files again, or ask the server for its services with this request's address, headers, auth and environment" />
             <TextBlock Text="DESCRIPTORS" Style="{StaticResource SectionLabel}" Margin="0" VerticalAlignment="Center" />
           </DockPanel>
           <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" HorizontalAlignment="Left" Margin="0,6,0,6">
             <StackPanel Orientation="Horizontal">
-              <RadioButton Style="{StaticResource Segment}" GroupName="GrpcSource" Content=".proto files" IsChecked="{Binding Grpc.UseReflection, Converter={StaticResource Not}}"
+              <RadioButton Style="{StaticResource Segment}" GroupName="GrpcSource" Content=".proto files" IsChecked="{Binding BodyEditor.Grpc.UseReflection, Converter={StaticResource Not}}"
                            ToolTip="Read the service from .proto files on this computer" />
-              <RadioButton Style="{StaticResource Segment}" GroupName="GrpcSource" Content="Server reflection" IsChecked="{Binding Grpc.UseReflection}"
+              <RadioButton Style="{StaticResource Segment}" GroupName="GrpcSource" Content="Server reflection" IsChecked="{Binding BodyEditor.Grpc.UseReflection}"
                            ToolTip="Ask the server for its services. It must have the gRPC reflection service turned on." />
             </StackPanel>
           </Border>
-          <TextBlock Text="{Binding Grpc.DescriptorStatus}" TextWrapping="Wrap" Margin="0,0,0,6" Style="{StaticResource Caption}"
-                     Visibility="{Binding Grpc.DescriptorFailed, Converter={StaticResource Hidden}}" />
-          <TextBox Text="{Binding Grpc.DescriptorStatus, Mode=OneWay}" Style="{StaticResource SelectableText}" TextWrapping="Wrap" Foreground="{DynamicResource DangerBrush}" Margin="0,0,0,6"
-                   Visibility="{Binding Grpc.DescriptorFailed, Converter={StaticResource BooleanToVisibility}}" AutomationProperties.Name="Why the descriptors could not be read" />
-          <StackPanel Visibility="{Binding Grpc.UsesFiles, Converter={StaticResource BooleanToVisibility}}">
+          <TextBlock Text="{Binding BodyEditor.Grpc.DescriptorStatus}" TextWrapping="Wrap" Margin="0,0,0,6" Style="{StaticResource Caption}"
+                     Visibility="{Binding BodyEditor.Grpc.DescriptorFailed, Converter={StaticResource Hidden}}" />
+          <TextBox Text="{Binding BodyEditor.Grpc.DescriptorStatus, Mode=OneWay}" Style="{StaticResource SelectableText}" TextWrapping="Wrap" Foreground="{DynamicResource DangerBrush}" Margin="0,0,0,6"
+                   Visibility="{Binding BodyEditor.Grpc.DescriptorFailed, Converter={StaticResource BooleanToVisibility}}" AutomationProperties.Name="Why the descriptors could not be read" />
+          <StackPanel Visibility="{Binding BodyEditor.Grpc.UsesFiles, Converter={StaticResource BooleanToVisibility}}">
             <DockPanel Margin="0,4,0,2">
-              <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Plus" Command="{Binding Grpc.AddProtoFileCommand}" AutomationProperties.Name="Add .proto file" ToolTip="Add a .proto file" />
+              <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Plus" Command="{Binding BodyEditor.Grpc.AddProtoFileCommand}" AutomationProperties.Name="Add .proto file" ToolTip="Add a .proto file" />
               <TextBlock Text=".proto files" Style="{StaticResource RowName}" VerticalAlignment="Center" />
             </DockPanel>
-            <ItemsControl ItemsSource="{Binding Grpc.ProtoFiles}" ItemTemplate="{StaticResource GrpcProtoFileRow}" Focusable="False" />
+            <ItemsControl ItemsSource="{Binding BodyEditor.Grpc.ProtoFiles}" ItemTemplate="{StaticResource GrpcProtoFileRow}" Focusable="False" />
             <DockPanel Margin="0,10,0,2">
-              <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="FolderOpen" Command="{Binding Grpc.AddImportFolderCommand}" AutomationProperties.Name="Add import folder" ToolTip="Add a folder imports are found in" />
+              <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="FolderOpen" Command="{Binding BodyEditor.Grpc.AddImportFolderCommand}" AutomationProperties.Name="Add import folder" ToolTip="Add a folder imports are found in" />
               <TextBlock Text="Import folders" Style="{StaticResource RowName}" VerticalAlignment="Center" />
             </DockPanel>
-            <ItemsControl ItemsSource="{Binding Grpc.ImportFolders}" ItemTemplate="{StaticResource GrpcImportFolderRow}" Focusable="False" />
+            <ItemsControl ItemsSource="{Binding BodyEditor.Grpc.ImportFolders}" ItemTemplate="{StaticResource GrpcImportFolderRow}" Focusable="False" />
             <TextBlock Text="Imports are looked for in these folders, then beside the file. google/protobuf types are built in. Paths inside the collection's folder are saved relative to it."
                        Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" />
           </StackPanel>
           <TextBlock Text="The server is asked with this request's address, headers, auth and proxy. Nothing is asked until you load or send."
-                     Style="{StaticResource Caption}" TextWrapping="Wrap" Visibility="{Binding Grpc.UseReflection, Converter={StaticResource BooleanToVisibility}}" />
+                     Style="{StaticResource Caption}" TextWrapping="Wrap" Visibility="{Binding BodyEditor.Grpc.UseReflection, Converter={StaticResource BooleanToVisibility}}" />
         </StackPanel>
       </ScrollViewer>
     </Border>
