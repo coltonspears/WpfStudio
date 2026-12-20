@@ -38,6 +38,7 @@ public sealed partial class PipelinesViewModel(IDevOpsHost host) : ObservableObj
     [NotifyPropertyChangedFor(nameof(ShowsRuns))]
     [NotifyPropertyChangedFor(nameof(ShowsDefinitions))]
     [NotifyPropertyChangedFor(nameof(ShowsApprovals))]
+    [NotifyCanExecuteChangedFor(nameof(RunPipelineCommand))]
     public partial PipelineViewChoice? SelectedView { get; set; }
 
     /// <summary>When set, the run list holds this pipeline's runs.</summary>
@@ -45,6 +46,7 @@ public sealed partial class PipelinesViewModel(IDevOpsHost host) : ObservableObj
     [NotifyPropertyChangedFor(nameof(HasPipelineFilter))]
     [NotifyPropertyChangedFor(nameof(ShowsRuns))]
     [NotifyPropertyChangedFor(nameof(ShowsDefinitions))]
+    [NotifyCanExecuteChangedFor(nameof(RunPipelineCommand))]
     public partial DevOpsPipeline? PipelineFilter { get; private set; }
 
     [ObservableProperty]
@@ -52,6 +54,7 @@ public sealed partial class PipelinesViewModel(IDevOpsHost host) : ObservableObj
     public partial DevOpsRun? SelectedRun { get; set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RunPipelineCommand))]
     public partial DevOpsPipeline? SelectedDefinition { get; set; }
 
     [ObservableProperty]
@@ -89,7 +92,6 @@ public sealed partial class PipelinesViewModel(IDevOpsHost host) : ObservableObj
 
     partial void OnSelectedViewChanged(PipelineViewChoice? value)
     {
-        RunPipelineCommand.NotifyCanExecuteChanged();
         if (_quiet) return;
         PipelineFilter = null;
         LoadList();
@@ -546,9 +548,6 @@ public sealed partial class PipelinesViewModel(IDevOpsHost host) : ObservableObj
         foreach (var command in new IRelayCommand[] { RunPipelineCommand, RunAgainCommand, CancelRunCommand, RetryRunCommand, ApproveCommand, RejectCommand, StartRunCommand })
             command.NotifyCanExecuteChanged();
     }
-
-    partial void OnSelectedDefinitionChanged(DevOpsPipeline? value) => RunPipelineCommand.NotifyCanExecuteChanged();
-    partial void OnPipelineFilterChanged(DevOpsPipeline? value) => RunPipelineCommand.NotifyCanExecuteChanged();
 
     private void Quietly(Action action)
     {

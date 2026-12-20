@@ -46,6 +46,8 @@ public sealed partial class ProblemsViewModel : ObservableObject
     public partial bool ShowMessages { get; set; } = true;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanConfigureSelected))]
+    [NotifyPropertyChangedFor(nameof(HasSelectedHelpLink))]
     public partial WorkspaceDiagnostic? Selected { get; set; }
 
     partial void OnFilterChanged(string value) => Refresh();

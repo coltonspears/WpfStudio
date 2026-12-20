@@ -15,8 +15,6 @@ namespace WpfStudio.App.ViewModels;
 /// </summary>
 public sealed partial class ShellViewModel : ICodeMetricHost
 {
-    private WorkspaceStateStore<CodeMetricThresholds>? _codeMetricThresholds;
-
     public CodeMetricsViewModel CodeMetrics => field ??= CreateCodeMetrics();
 
     private CodeMetricsViewModel CreateCodeMetrics()
@@ -31,7 +29,7 @@ public sealed partial class ShellViewModel : ICodeMetricHost
     private Task ShowCodeMetricsAsync() => CodeMetrics.OpenCommand.ExecuteAsync(null);
 
     /// <summary>The thresholds, kept per workspace in the profile, never in the repository.</summary>
-    private WorkspaceStateStore<CodeMetricThresholds> CodeMetricThresholdStore => _codeMetricThresholds ??= new("code-metric-thresholds", _paths.DataDirectory);
+    private WorkspaceStateStore<CodeMetricThresholds> CodeMetricThresholdStore => field ??= new("code-metric-thresholds", _paths.DataDirectory);
 
     WorkspaceSnapshot? ICodeMetricHost.Workspace => Workspace;
     string? ICodeMetricHost.ActiveCSharpFile => ActiveDocument is { IsCSharp: true } editor ? editor.State.Path : null;

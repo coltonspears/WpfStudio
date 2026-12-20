@@ -84,7 +84,6 @@ public sealed partial class ShellViewModel
     /// <summary>The text search the list shows now, which Replace works from. Null when the list shows something else.</summary>
     private TextSearchRun? _textSearch;
     private int _searchGeneration;
-    private WorkspaceStateStore<SearchHistoryItem>? _searchHistoryStore;
     private string? _searchHistoryWorkspace;
 
     /// <summary>
@@ -313,7 +312,7 @@ public sealed partial class ShellViewModel
 
     // ------------------------------------------------------------------ Search history, per workspace
 
-    private WorkspaceStateStore<SearchHistoryItem> SearchHistoryStore => _searchHistoryStore ??= new("search-history", _paths.DataDirectory);
+    private WorkspaceStateStore<SearchHistoryItem> SearchHistoryStore => field ??= new("search-history", _paths.DataDirectory);
 
     /// <summary>Fills the query, include and exclude lists with what was used in this workspace, once per workspace.</summary>
     private async Task LoadSearchHistoryAsync()

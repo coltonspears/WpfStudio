@@ -131,13 +131,13 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     private readonly List<DebugModule> allModules = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ModuleSummary))]
     public partial string ModuleFilter { get; set; } = "";
 
     partial void OnModuleFilterChanged(string value)
     {
         Modules.Clear();
         foreach (var module in allModules.Where(MatchesModuleFilter)) Modules.Add(module);
-        OnPropertyChanged(nameof(ModuleSummary));
     }
 
     public string ModuleSummary => allModules.Count == 0 ? "Modules are listed while a program is being debugged."

@@ -11,10 +11,8 @@ namespace WpfStudio.App.ViewModels;
 /// </summary>
 public sealed partial class ShellViewModel : IQuickLookHost
 {
-    private QuickLookViewModel? _quickLook;
-
     /// <summary>The quick look overlay.</summary>
-    public QuickLookViewModel QuickLook => _quickLook ??= CreateQuickLook();
+    public QuickLookViewModel QuickLook => field ??= CreateQuickLook();
 
     private QuickLookViewModel CreateQuickLook()
     {

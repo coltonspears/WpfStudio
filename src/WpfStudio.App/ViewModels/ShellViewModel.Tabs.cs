@@ -21,12 +21,11 @@ public sealed partial class ShellViewModel
     private readonly RecentLocations _places = new();
     // The text each file had when its places were last moved, so an edit, even one made while it was not in front, moves them.
     private readonly Dictionary<string, string> _placeTexts = new(StringComparer.OrdinalIgnoreCase);
-    private WorkspaceStateStore<string>? _pinStore;
     private HashSet<string> _pinned = new(StringComparer.OrdinalIgnoreCase);
     private string? _pinsFor;
     private Task _pinsLoaded = Task.CompletedTask;
 
-    private WorkspaceStateStore<string> PinStore => _pinStore ??= new("pinned-tabs", _paths.DataDirectory);
+    private WorkspaceStateStore<string> PinStore => field ??= new("pinned-tabs", _paths.DataDirectory);
 
     /// <summary>The tab a command acts on: the one given, or the active one when the command came from a menu or a shortcut.</summary>
     private IDocumentTab? TabFor(object? tab) => tab is null ? ActiveTab : tab as IDocumentTab;

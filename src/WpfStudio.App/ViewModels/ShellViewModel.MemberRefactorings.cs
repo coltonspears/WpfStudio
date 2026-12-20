@@ -13,10 +13,9 @@ namespace WpfStudio.App.ViewModels;
 public sealed partial class ShellViewModel
 {
     private const string MemberRefactoringStale = "The document changed. Run the refactoring again.";
-    private MemberChoiceFormViewModel? _memberChoiceForm;
 
     /// <summary>The overlay form for the members, toggles, name and destination of a member refactoring.</summary>
-    public MemberChoiceFormViewModel MemberChoiceForm => _memberChoiceForm ??= new(SubmitMemberRefactoringAsync);
+    public MemberChoiceFormViewModel MemberChoiceForm => field ??= new(SubmitMemberRefactoringAsync);
 
     /// <summary>An editor's quick actions menu opens the form for the member refactoring chosen there.</summary>
     private void ConnectMemberRefactorings(EditorViewModel editor) => editor.MemberRefactoringApplier = (source, result, offer, position) =>

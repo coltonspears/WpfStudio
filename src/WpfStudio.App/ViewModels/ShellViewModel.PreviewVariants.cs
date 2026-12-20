@@ -20,8 +20,6 @@ namespace WpfStudio.App.ViewModels;
 /// </summary>
 public sealed partial class ShellViewModel : IPreviewVariantHost
 {
-    private WorkspaceStateStore<PreviewVariantChoices>? _previewVariantChoices;
-
     /// <summary>The preview variants overlay; null until it is first opened.</summary>
     public PreviewVariantsViewModel? PreviewVariants { get; private set; }
 
@@ -105,5 +103,5 @@ public sealed partial class ShellViewModel : IPreviewVariantHost
     Task IPreviewVariantHost.SaveChoicesAsync(string workspacePath, PreviewVariantChoices choices, CancellationToken token) =>
         PreviewVariantChoiceStore.SaveAsync(workspacePath, [choices], token);
 
-    private WorkspaceStateStore<PreviewVariantChoices> PreviewVariantChoiceStore => _previewVariantChoices ??= new("preview-variants", _paths.DataDirectory);
+    private WorkspaceStateStore<PreviewVariantChoices> PreviewVariantChoiceStore => field ??= new("preview-variants", _paths.DataDirectory);
 }

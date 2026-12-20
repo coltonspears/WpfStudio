@@ -30,6 +30,7 @@ public sealed partial class CommitHistoryViewModel(GitService service, IGitOpera
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsHistoryFiltered))]
+    [NotifyCanExecuteChangedFor(nameof(SearchHistoryCommand))]
     public partial string HistoryFilter { get; set; } = "";
 
     [ObservableProperty]
@@ -66,7 +67,6 @@ public sealed partial class CommitHistoryViewModel(GitService service, IGitOpera
         // Typing another name puts the author list back to its prompt, so the same author can be picked again.
         if (ChosenAuthor is not null && value.Trim() != ChosenAuthor) ChosenAuthor = null;
         ResetSearch();
-        SearchHistoryCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnSelectedCommitChanged(GitCommit? value)

@@ -155,6 +155,8 @@ public sealed partial class TestsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(RunAffectedCommand))]
     [NotifyCanExecuteChangedFor(nameof(RunCaseCommand))]
     [NotifyCanExecuteChangedFor(nameof(DebugCaseCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RunUntilFailureCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CheckForFlakyTestsCommand))]
     public partial bool IsHostBusy { get; set; }
 
     // ------------------------------------------------------------------ Finding the tests

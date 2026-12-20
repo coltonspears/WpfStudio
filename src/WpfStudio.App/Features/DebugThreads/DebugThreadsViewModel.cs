@@ -62,6 +62,7 @@ public sealed partial class DebugThreadsViewModel : ObservableObject
     public bool HasLists => Phase == DebugThreadsPhase.Ready;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Message))]
     public partial string ProgressText { get; private set; } = "";
 
     [ObservableProperty]
@@ -77,8 +78,6 @@ public sealed partial class DebugThreadsViewModel : ObservableObject
         DebugThreadsPhase.Failed => Error,
         _ => "",
     };
-
-    partial void OnProgressTextChanged(string value) => OnPropertyChanged(nameof(Message));
 
     /// <summary>The sentence about a possible deadlock or a blocked UI thread; empty when nothing stands out.</summary>
     [ObservableProperty]

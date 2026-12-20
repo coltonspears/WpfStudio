@@ -15,8 +15,6 @@ namespace WpfStudio.App.ViewModels;
 /// </summary>
 public sealed partial class ShellViewModel : IViewSnapshotHost, IViewSnapshotDesignerHost
 {
-    private WorkspaceStateStore<string>? _snapshotLocations;
-
     /// <summary>The view snapshots overlay. Created when the window first binds to it; it does nothing until asked.</summary>
     public ViewSnapshotsViewModel ViewSnapshots => field ??= CreateViewSnapshots();
 
@@ -92,5 +90,5 @@ public sealed partial class ShellViewModel : IViewSnapshotHost, IViewSnapshotDes
     Task IViewSnapshotHost.SaveSnapshotLocationAsync(string workspacePath, SnapshotLocation location, CancellationToken token) =>
         SnapshotLocations.SaveAsync(workspacePath, [location.ToString()], token);
 
-    private WorkspaceStateStore<string> SnapshotLocations => _snapshotLocations ??= new("view-snapshot-location", _paths.DataDirectory);
+    private WorkspaceStateStore<string> SnapshotLocations => field ??= new("view-snapshot-location", _paths.DataDirectory);
 }

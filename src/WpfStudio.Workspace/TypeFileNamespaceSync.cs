@@ -419,7 +419,6 @@ public static class TypeFileNamespaceSync
         {
             private readonly Dictionary<string, INamespaceSymbol?> _namespaces = new(StringComparer.Ordinal);
             private readonly Dictionary<string, bool> _existsAfter = new(StringComparer.Ordinal);
-            private List<MovedType>? _visible;
 
             public INamespaceSymbol? FindNamespace(string name)
             {
@@ -432,7 +431,7 @@ public static class TypeFileNamespaceSync
             }
 
             /// <summary>The moving types this compilation can see.</summary>
-            private List<MovedType> Visible => _visible ??= types.Values.Where(type => Types(type.Old, type.Name, type.Arity, after: false).Any(found => found.Assembly == type.Assembly)).ToList();
+            private List<MovedType> Visible => field ??= types.Values.Where(type => Types(type.Old, type.Name, type.Arity, after: false).Any(found => found.Assembly == type.Assembly)).ToList();
 
             /// <summary>The accessible types of a name in a namespace, as (assembly, namespace) pairs.</summary>
             public IReadOnlyList<(string Assembly, string Namespace)> Types(string space, string name, int arity, bool after)

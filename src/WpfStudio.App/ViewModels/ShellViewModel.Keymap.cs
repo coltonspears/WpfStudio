@@ -10,14 +10,13 @@ namespace WpfStudio.App.ViewModels;
 public sealed partial class ShellViewModel
 {
     private KeymapService? _keymap;
-    private KeyboardShortcutsViewModel? _keyboardShortcuts;
     private string? _chordWaitStatus, _statusBeforeChord;
 
     /// <summary>Made on first use, which is when the window loads; keymap.json is read then, off the UI thread.</summary>
     public KeymapService Keymap => _keymap ??= CreateKeymap();
 
     /// <summary>Settings › Keyboard shortcuts. Made when the page is first shown.</summary>
-    public KeyboardShortcutsViewModel KeyboardShortcuts => _keyboardShortcuts ??=
+    public KeyboardShortcutsViewModel KeyboardShortcuts => field ??=
         new(Keymap, EditorShortcuts().Select(entry => (entry.Label, entry.Category, entry.Shortcut)), _dialogs.ConfirmAsync);
 
     private KeymapService CreateKeymap()

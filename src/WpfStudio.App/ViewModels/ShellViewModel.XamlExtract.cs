@@ -14,10 +14,9 @@ namespace WpfStudio.App.ViewModels;
 public sealed partial class ShellViewModel
 {
     private const string XamlExtractStale = "The XAML document changed. Extract to UserControl again.";
-    private XamlExtractViewModel? _xamlExtract;
 
     /// <summary>The form, built the first time it is used.</summary>
-    public XamlExtractViewModel XamlExtract => _xamlExtract ??= new(SubmitXamlExtractAsync, place => GuardAsync(() => NavigateAsync(place.Path, place.Line, place.Column)));
+    public XamlExtractViewModel XamlExtract => field ??= new(SubmitXamlExtractAsync, place => GuardAsync(() => NavigateAsync(place.Path, place.Line, place.Column)));
 
     /// <summary>Plans the extraction of the element at the caret, or of the one element the selection covers, and opens the form.</summary>
     [RelayCommand]

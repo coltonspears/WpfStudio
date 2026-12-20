@@ -19,8 +19,6 @@ public sealed partial class ShellViewModel
     private readonly StartupSetChoice _chooseSeveralProjects = new("Several projects…", opensEditor: true);
     private StartupSetChoice? _chosenSetChoice;
     private bool _updatingStartupChoices;
-    private ILaunchSetPlumbing? _launchSetPlumbing;
-    private LaunchSetRunner? _launchSetRunner;
 
     /// <summary>The workspace's launch sets and their editor. Made when first asked for, by the run toolbar, and not before.</summary>
     public LaunchSetsViewModel LaunchSets => _launchSets ?? CreateLaunchSets();
@@ -64,11 +62,11 @@ public sealed partial class ShellViewModel
     /// <summary>The run plumbing launch sets start their projects through; tests replace it with a recording fake.</summary>
     internal ILaunchSetPlumbing LaunchSetPlumbing
     {
-        get => _launchSetPlumbing ??= new LaunchSetPlumbing(_build, Debugger);
-        set => _launchSetPlumbing = value;
+        get => field ??= new LaunchSetPlumbing(_build, Debugger);
+        set => field = value;
     }
 
-    private LaunchSetRunner LaunchSetRunner => _launchSetRunner ??= new(this, WorkspaceLifecycle, DocumentSessions, BuildAndLaunch, () => LaunchSetPlumbing);
+    private LaunchSetRunner LaunchSetRunner => field ??= new(this, WorkspaceLifecycle, DocumentSessions, BuildAndLaunch, () => LaunchSetPlumbing);
 
     private LaunchSetsViewModel CreateLaunchSets()
     {

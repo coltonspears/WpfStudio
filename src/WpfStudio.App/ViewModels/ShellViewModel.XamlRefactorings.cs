@@ -14,10 +14,9 @@ namespace WpfStudio.App.ViewModels;
 public sealed partial class ShellViewModel
 {
     private const string XamlRefactoringStale = "The XAML document changed. Press Ctrl+. again.";
-    private XamlRefactoringFormViewModel? _xamlRefactoringForm;
 
     /// <summary>The overlay form for refactorings that need a key, a dictionary, attributes, a container or binding options.</summary>
-    public XamlRefactoringFormViewModel XamlRefactoringForm => _xamlRefactoringForm ??= new(SubmitXamlRefactoringAsync);
+    public XamlRefactoringFormViewModel XamlRefactoringForm => field ??= new(SubmitXamlRefactoringAsync);
 
     Task IDocumentSessionHost.ApplyXamlRefactoringAsync(EditorViewModel editor, XamlRefactoringItem item) => ApplyXamlRefactoringAsync(editor, item);
 

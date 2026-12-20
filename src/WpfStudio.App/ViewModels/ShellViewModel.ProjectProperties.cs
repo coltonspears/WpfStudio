@@ -17,10 +17,8 @@ namespace WpfStudio.App.ViewModels;
 /// </summary>
 public sealed partial class ShellViewModel : IProjectPropertiesHost
 {
-    private ProjectPropertiesViewModel? _projectProperties;
-
     /// <summary>Created when the window first binds to it; it holds nothing until opened.</summary>
-    public ProjectPropertiesViewModel ProjectProperties => _projectProperties ??= CreateProjectProperties();
+    public ProjectPropertiesViewModel ProjectProperties => field ??= CreateProjectProperties();
 
     private ProjectPropertiesViewModel CreateProjectProperties()
     {

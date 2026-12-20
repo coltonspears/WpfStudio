@@ -213,6 +213,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     public partial ScaffoldKind SelectedScaffoldKind { get; set; } = ScaffoldKind.ViewAndViewModel;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ScaffoldNameProblem))]
     public partial string ScaffoldName { get; set; } = "CustomerView";
 
     [ObservableProperty]

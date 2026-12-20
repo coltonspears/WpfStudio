@@ -21,7 +21,6 @@ public sealed record ExplorerDrop(IReadOnlyList<ExplorerNode> Items, ExplorerNod
 /// </summary>
 public sealed partial class SolutionExplorerViewModel
 {
-    private ExplorerTreePatch? _patch;
     private (IReadOnlyList<string> Paths, bool Cut, string? ProjectPath)? _fileClipboard;
     private readonly Dictionary<string, ScaffoldProjectContext?> _projectContexts = new(StringComparer.OrdinalIgnoreCase);
     private (string? Sdk, IReadOnlyList<ProjectTemplate> Templates)? _templates;
@@ -41,7 +40,7 @@ public sealed partial class SolutionExplorerViewModel
     internal Func<string, CancellationToken, Task<ScaffoldProjectContext?>> EvaluateProject { get; set; } = (path, token) => ScaffoldProjectContext.TryEvaluateAsync(path, token);
 
     private ISolutionExplorerFileHost FileHost => _host as ISolutionExplorerFileHost ?? throw new InvalidOperationException("File commands are not available here.");
-    private ExplorerTreePatch Patch => _patch ??= new(Nodes, () => NestingMode);
+    private ExplorerTreePatch Patch => field ??= new(Nodes, () => NestingMode);
 
     /// <summary>Called once by the shell: keeps the tree patched across rebuilds and the menu's project items in step with the selection.</summary>
     public void AttachFileOperations()

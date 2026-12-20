@@ -55,6 +55,7 @@ public sealed partial class ViewSnapshotsViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CancelCommand), nameof(CompareAllCommand))]
+    [NotifyPropertyChangedFor(nameof(EmptyText))]
     public partial bool IsRunning { get; set; }
 
     [ObservableProperty]
@@ -98,7 +99,6 @@ public sealed partial class ViewSnapshotsViewModel : ObservableObject
     public string EmptyText => IsRunning ? "Looking for approved snapshots…" : "No results. Approve a snapshot from the designer, then compare.";
 
     partial void OnIsOpenChanged(bool value) => _host.SnapshotOverlayChanged(value);
-    partial void OnIsRunningChanged(bool value) => OnPropertyChanged(nameof(EmptyText));
 
     partial void OnLocationChanged(SnapshotLocation value)
     {

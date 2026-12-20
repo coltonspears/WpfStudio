@@ -33,8 +33,6 @@ internal sealed class BuildServicePublishRunner(BuildService build) : IPublishRu
 public sealed partial class ShellViewModel : IPublishHost
 {
     private PublishViewModel? _publish;
-    private WorkspaceStateStore<PublishHistoryRecord>? _publishHistory;
-    private IPublishRunner? _publishRunner;
 
     /// <summary>Created when the window first binds to it; it holds nothing until opened.</summary>
     public PublishViewModel Publish => _publish ??= CreatePublish();
@@ -42,11 +40,11 @@ public sealed partial class ShellViewModel : IPublishHost
     /// <summary>What runs a publish; a test replaces it before opening the dialog.</summary>
     internal IPublishRunner PublishRunner
     {
-        get => _publishRunner ??= new BuildServicePublishRunner(_build);
-        set => _publishRunner = value;
+        get => field ??= new BuildServicePublishRunner(_build);
+        set => field = value;
     }
 
-    private WorkspaceStateStore<PublishHistoryRecord> PublishHistory => _publishHistory ??= new("publish-history", _paths.DataDirectory);
+    private WorkspaceStateStore<PublishHistoryRecord> PublishHistory => field ??= new("publish-history", _paths.DataDirectory);
 
     private PublishViewModel CreatePublish()
     {

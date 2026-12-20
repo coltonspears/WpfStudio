@@ -253,6 +253,8 @@ public sealed partial class StructuralSearchViewModel : ObservableObject
     public partial string Pattern { get; set; } = "";
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ReplaceAllCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ReplaceSelectedCommand))]
     public partial string Replacement { get; set; } = "";
 
     /// <summary>What the pattern was read as, or why it could not be read.</summary>
@@ -288,8 +290,6 @@ public sealed partial class StructuralSearchViewModel : ObservableObject
     partial void OnReplacementChanged(string value)
     {
         if (!_applyingExample) Example = null;
-        ReplaceAllCommand.NotifyCanExecuteChanged();
-        ReplaceSelectedCommand.NotifyCanExecuteChanged();
         ScheduleAnalysis(AnalysisDelay);
     }
 

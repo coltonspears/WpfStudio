@@ -70,6 +70,7 @@ public sealed partial class TypeHierarchyViewModel : ObservableObject
 
     /// <summary>Narrows the rows to types and members containing this text, with the rows above them.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CountText))]
     public partial string Filter { get; set; } = "";
 
     /// <summary>"12 types", or "3 of 12 types" while a filter narrows them; the type asked about counts.</summary>
@@ -79,7 +80,6 @@ public sealed partial class TypeHierarchyViewModel : ObservableObject
     {
         var kept = TypeHierarchyRows.Matching(Result.Nodes, value);
         Rows = kept.Count == _all.Count ? _all : kept.Select(index => _all[index]).ToArray();
-        OnPropertyChanged(nameof(CountText));
         if (SelectedRow is null || !Rows.Contains(SelectedRow)) SelectedRow = Rows.FirstOrDefault(row => !row.IsStart && Matches(row, value)) ?? Rows.FirstOrDefault();
     }
 

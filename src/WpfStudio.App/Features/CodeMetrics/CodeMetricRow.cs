@@ -30,11 +30,11 @@ public sealed partial class CodeMetricRow : ObservableObject
     public bool HasChildren => Children.Count > 0;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsChildren))]
     public partial bool IsExpanded { get; set; }
 
     partial void OnIsExpandedChanged(bool value)
     {
-        OnPropertyChanged(nameof(ShowsChildren));
         if (_ready && !_quiet) _expandedChanged(this);
     }
 
@@ -42,9 +42,8 @@ public sealed partial class CodeMetricRow : ObservableObject
 
     /// <summary>Shown while a filter is on because a row below it matches; the row is then listed open whatever <see cref="IsExpanded"/> says.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsChildren))]
     public partial bool IsOpenedByFilter { get; set; }
-
-    partial void OnIsOpenedByFilterChanged(bool value) => OnPropertyChanged(nameof(ShowsChildren));
 
     /// <summary>Whether the rows below are listed: what the expander shows and sets. Closing a row a filter opened keeps it closed.</summary>
     public bool ShowsChildren

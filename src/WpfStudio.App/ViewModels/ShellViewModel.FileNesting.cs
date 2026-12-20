@@ -11,10 +11,9 @@ namespace WpfStudio.App.ViewModels;
 /// </summary>
 public sealed partial class ShellViewModel
 {
-    private FileNestingStore? _fileNestingStore;
     /// <summary>The save under way, which the next one waits for so that the last mode chosen is the one on disk.</summary>
     private Task _fileNestingSave = Task.CompletedTask;
-    private FileNestingStore FileNestingStore => _fileNestingStore ??= new(_paths.DataDirectory);
+    private FileNestingStore FileNestingStore => field ??= new(_paths.DataDirectory);
 
     private void InitializeFileNesting()
     {

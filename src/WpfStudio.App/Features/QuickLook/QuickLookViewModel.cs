@@ -67,6 +67,7 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
     public partial bool IsPicture { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanOpenAsText))]
     public partial bool IsHex { get; set; }
 
     /// <summary>Why the picture is not shown: a decoding error, or a file too large to decode. Empty otherwise.</summary>
@@ -178,7 +179,6 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
 
     /// <summary>A binary file up to the editor's size limit can still be opened as text.</summary>
     public bool CanOpenAsText => IsHex && IsSmallEnoughForText;
-    partial void OnIsHexChanged(bool value) => OnPropertyChanged(nameof(CanOpenAsText));
     /// <summary>Only pictures, PDF documents and fonts are handed to their app: anything else might be a program that would run.</summary>
     public bool CanOpenInDefaultApp => Path.Length > 0 && QuickLookFileTypes.OpensInViewer(Path);
 

@@ -15,11 +15,10 @@ namespace WpfStudio.App.ViewModels;
 public sealed partial class ShellViewModel
 {
     private const string BodyRefactoringStale = "The document changed while the refactoring was computed. Request it again.";
-    private ChangeSignatureFormViewModel? _changeSignatureForm;
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<EditorViewModel, EditorViewModel> _bodyRefactoringEditors = new();
 
     /// <summary>The change signature overlay's form, made when it is first opened.</summary>
-    public ChangeSignatureFormViewModel ChangeSignatureForm => _changeSignatureForm ??= new(SubmitChangeSignatureAsync);
+    public ChangeSignatureFormViewModel ChangeSignatureForm => field ??= new(SubmitChangeSignatureAsync);
 
     [RelayCommand]
     private Task ChangeSignatureAsync() => GuardAsync(async () =>

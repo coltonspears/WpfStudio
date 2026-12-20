@@ -46,6 +46,7 @@ public sealed partial class XamlExtractViewModel(Func<XamlExtractViewModel, Task
     public partial IReadOnlyList<XamlExtractFolder> Folders { get; private set; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Namespace))]
     public partial XamlExtractFolder? Folder { get; set; }
 
     [ObservableProperty]
@@ -136,7 +137,6 @@ public sealed partial class XamlExtractViewModel(Func<XamlExtractViewModel, Task
     partial void OnFolderChanged(XamlExtractFolder? value)
     {
         Error = "";
-        OnPropertyChanged(nameof(Namespace));
         Refresh();
     }
 

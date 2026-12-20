@@ -12,7 +12,6 @@ namespace WpfStudio.App.ViewModels;
 /// <summary>The Cleanup tab of WPF Explorer as the shell serves it: WPF > Find unused XAML… and the tab's host.</summary>
 public sealed partial class ShellViewModel : IXamlCleanupHost
 {
-    private WorkspaceStateStore<string>? _cleanupIgnored;
     private Action? _cleanupSourcesChanged;
 
     /// <summary>Connects the Cleanup tab; called once from the constructor.</summary>
@@ -80,5 +79,5 @@ public sealed partial class ShellViewModel : IXamlCleanupHost
     Task<IReadOnlyList<string>> IXamlCleanupHost.LoadIgnoredAsync(string workspacePath, CancellationToken token) => CleanupIgnored.LoadAsync(workspacePath, token);
     Task IXamlCleanupHost.SaveIgnoredAsync(string workspacePath, IReadOnlyList<string> keys, CancellationToken token) => CleanupIgnored.SaveAsync(workspacePath, keys, token);
     /// <summary>Ignored findings, kept per workspace in the profile like the Task List's own items, never in the repository.</summary>
-    private WorkspaceStateStore<string> CleanupIgnored => _cleanupIgnored ??= new("xaml-cleanup-ignored", _paths.DataDirectory);
+    private WorkspaceStateStore<string> CleanupIgnored => field ??= new("xaml-cleanup-ignored", _paths.DataDirectory);
 }

@@ -39,10 +39,8 @@ public sealed record XamlToolboxMember(string Name, string Type);
 /// <summary>The built-in entries of the Insert control palette and how an entry becomes snippet text.</summary>
 public static class XamlToolboxCatalog
 {
-    private static IReadOnlyList<XamlToolboxControl>? _all;
-
     /// <summary>Every built-in entry. Created on first use: nothing here is needed until the palette opens.</summary>
-    public static IReadOnlyList<XamlToolboxControl> All => _all ??= Create();
+    public static IReadOnlyList<XamlToolboxControl> All => field ??= Create();
 
     public static string Label(XamlToolboxCategory category) => category switch
     {

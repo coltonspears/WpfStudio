@@ -42,6 +42,7 @@ public sealed partial class TypeFileSyncViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(PreviewCommand))]
+    [NotifyPropertyChangedFor(nameof(Error))]
     public partial TypeFileScopeOption? Scope { get; set; }
 
     /// <summary>On by default: XAML that names a moved type, by xmlns or x:Class, changes with it.</summary>
@@ -49,8 +50,6 @@ public sealed partial class TypeFileSyncViewModel : ObservableObject
     public partial bool UpdateXaml { get; set; } = true;
 
     public string Error => Scope is null ? "Choose which files to look at." : Scope.Unavailable ?? "";
-
-    partial void OnScopeChanged(TypeFileScopeOption? value) => OnPropertyChanged(nameof(Error));
 
     /// <summary>
     /// Opens the form for the file at <paramref name="path"/> (null when no file is open) in the project at

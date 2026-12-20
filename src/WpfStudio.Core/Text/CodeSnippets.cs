@@ -84,7 +84,6 @@ public static partial class SnippetCatalog
         new("cmd", "Button bound to a command", ".xaml", "<Button Content=\"$text=Save$\" Command=\"{Binding $command=SaveCommand$}\" />$end$"),
     ];
 
-    private static IReadOnlyList<CodeSnippet> _user = [];
     private static IReadOnlyList<CodeSnippet> _effective = All;
 
     /// <summary>
@@ -93,14 +92,14 @@ public static partial class SnippetCatalog
     /// </summary>
     public static IReadOnlyList<CodeSnippet> User
     {
-        get => Volatile.Read(ref _user);
+        get => Volatile.Read(ref field);
         set
         {
             IReadOnlyList<CodeSnippet> user = value ?? [];
             Volatile.Write(ref _effective, UserSnippets.Merge(All, user));
-            Volatile.Write(ref _user, user);
+            Volatile.Write(ref field, user);
         }
-    }
+    } = [];
 
     /// <summary>Your snippets, then the built-in ones that none of yours overrides.</summary>
     public static IReadOnlyList<CodeSnippet> Effective => Volatile.Read(ref _effective);

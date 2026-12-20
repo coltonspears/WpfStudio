@@ -13,13 +13,11 @@ namespace WpfStudio.Workspace;
 /// </summary>
 public sealed partial class WorkspaceEngine
 {
-    private DecompiledSourceCache? _decompiledSources;
-
     /// <summary>Where decompiled files are kept; tests give their own folder.</summary>
     internal DecompiledSourceCache DecompiledSources
     {
-        get => LazyInitializer.EnsureInitialized(ref _decompiledSources, static () => new DecompiledSourceCache(DecompiledSourceCache.DefaultRoot));
-        set => _decompiledSources = value;
+        get => LazyInitializer.EnsureInitialized(ref field, static () => new DecompiledSourceCache(DecompiledSourceCache.DefaultRoot));
+        set => field = value;
     }
 
     public async Task<DecompiledSourceResult> GetDecompiledSourceAsync(DecompiledSourceRequest request, CancellationToken cancellationToken)

@@ -8,8 +8,6 @@ namespace WpfStudio.App.ViewModels;
 /// <summary>Code > Find unused code… as the shell serves it: the overlay, built the first time it opens, and its host.</summary>
 public sealed partial class ShellViewModel : IUnusedCodeHost
 {
-    private WorkspaceStateStore<string>? _unusedCodeIgnored;
-
     /// <summary>The Find unused code overlay; null until it is first opened.</summary>
     public UnusedCodeViewModel? UnusedCode { get; private set; }
 
@@ -58,5 +56,5 @@ public sealed partial class ShellViewModel : IUnusedCodeHost
     }
 
     /// <summary>Ignored declarations, kept per workspace in the profile, never in the repository.</summary>
-    private WorkspaceStateStore<string> UnusedCodeIgnored => _unusedCodeIgnored ??= new("unused-code-ignored", _paths.DataDirectory);
+    private WorkspaceStateStore<string> UnusedCodeIgnored => field ??= new("unused-code-ignored", _paths.DataDirectory);
 }

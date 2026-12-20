@@ -203,13 +203,6 @@ public sealed partial class ApiStreamViewModel
 
     partial void OnIsLiveChanged(bool value) => HubStateChanged();
 
-    partial void OnModeChanged(StreamMode value)
-    {
-        OnPropertyChanged(nameof(IsSignalR));
-        OnPropertyChanged(nameof(CanChooseKind));
-        OnPropertyChanged(nameof(EmptyText));
-    }
-
     [RelayCommand]
     private void Reconnect() => _tab.SendCommand.Execute(null);
 

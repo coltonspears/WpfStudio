@@ -222,10 +222,12 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable
     // ------------------------------------------------------------------ Rename (inline in the list)
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RenameError))]
     public partial bool IsRenaming { get; private set; }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CommitRenameCommand))]
+    [NotifyPropertyChangedFor(nameof(RenameError))]
     public partial string RenameText { get; set; } = "";
 
     public string RenameError => IsRenaming && RenameText.Trim().Length > 0 ? ScratchpadStore.NameError(RenameText) ?? _renameFailure : "";
@@ -234,10 +236,7 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable
     partial void OnRenameTextChanged(string value)
     {
         _renameFailure = "";
-        OnPropertyChanged(nameof(RenameError));
     }
-
-    partial void OnIsRenamingChanged(bool value) => OnPropertyChanged(nameof(RenameError));
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void Rename()

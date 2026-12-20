@@ -304,10 +304,8 @@ public sealed partial class XamlColourResources
         return paths.FirstOrDefault(path => string.Equals(path, combined, StringComparison.OrdinalIgnoreCase));
     }
 
-    private Dictionary<string, int> UsageCounts => _usageCounts ??=
+    private Dictionary<string, int> UsageCounts => field ??=
         _index.Usages.GroupBy(usage => usage.Key, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
-
-    private Dictionary<string, int>? _usageCounts;
 
     /// <summary>
     /// The distinct colours of the project: literals in its XAML and the colours of its resources, most used first, each with the keys

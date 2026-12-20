@@ -17,7 +17,6 @@ namespace WpfStudio.App.Features.Testing;
 /// </summary>
 public sealed partial class TestsViewModel : ITestRunSetupHost
 {
-    private TestRunSetupStore? _setupStore;
     private string? _setupWorkspace;
     private (string Workspace, Task Task)? _setupLoading;
     private CancellationTokenSource? _setupSave;
@@ -67,7 +66,7 @@ public sealed partial class TestsViewModel : ITestRunSetupHost
         await RunSetup.OpenedAsync();
     }
 
-    private TestRunSetupStore SetupStore => _setupStore ??= CreateSetupStore(_host.DataDirectory);
+    private TestRunSetupStore SetupStore => field ??= CreateSetupStore(_host.DataDirectory);
 
     private static TestRunSetupStore CreateSetupStore(string directory)
     {

@@ -20,7 +20,6 @@ public sealed partial class ShellViewModel
     /// <summary>How long the caret rests before the worker is asked what the type-file commands can do there.</summary>
     private static readonly TimeSpan TypeFileOfferDelay = TimeSpan.FromMilliseconds(250);
 
-    private TypeFileSyncViewModel? _typeFileSync;
     /// <summary>What the worker last said the type-file commands can do, for which file and version.</summary>
     private (string Path, long Version, TypeFileOffer Offer)? _typeFileOffer;
     private bool _typeFilesWatching;
@@ -28,7 +27,7 @@ public sealed partial class ShellViewModel
     private CancellationTokenSource? _typeFileRefresh;
 
     /// <summary>The Sync namespaces form. Its overlay is built the first time it opens.</summary>
-    public TypeFileSyncViewModel TypeFileSync => _typeFileSync ??= CreateTypeFileSync();
+    public TypeFileSyncViewModel TypeFileSync => field ??= CreateTypeFileSync();
 
     private TypeFileSyncViewModel CreateTypeFileSync()
     {

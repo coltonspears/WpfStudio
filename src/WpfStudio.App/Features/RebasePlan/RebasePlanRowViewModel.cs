@@ -46,6 +46,7 @@ public sealed partial class RebasePlanRowViewModel : ObservableObject
     public string Details => $"{Commit.Author} · {Commit.RelativeDate}" + (Commit.IsOnTarget ? " · already on the target" : "");
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDropped))]
     public partial RebasePlanAction Action { get; set; }
 
     /// <summary>The message of the commit this row starts, shown when it is a reword or others are squashed into it.</summary>
@@ -74,7 +75,6 @@ public sealed partial class RebasePlanRowViewModel : ObservableObject
 
     partial void OnActionChanged(RebasePlanAction value)
     {
-        OnPropertyChanged(nameof(IsDropped));
         if (!_quiet) _changed();
     }
 

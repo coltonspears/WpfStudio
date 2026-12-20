@@ -64,9 +64,8 @@ public sealed partial class XamlToolboxViewModel(IXamlToolboxHost host) : Observ
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(InsertCommand))]
+    [NotifyPropertyChangedFor(nameof(Preview))]
     public partial XamlToolboxRow? Selected { get; set; }
-
-    partial void OnSelectedChanged(XamlToolboxRow? value) => OnPropertyChanged(nameof(Preview));
 
     /// <summary>Where the bindings come from, or that they are placeholders.</summary>
     [ObservableProperty]
@@ -74,10 +73,10 @@ public sealed partial class XamlToolboxViewModel(IXamlToolboxHost host) : Observ
 
     /// <summary>A note about the place the element goes, such as a parent that already has its one child; empty when there is none.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPlaceNote))]
     public partial string PlaceNote { get; private set; } = "";
 
     public bool HasPlaceNote => PlaceNote.Length > 0;
-    partial void OnPlaceNoteChanged(string value) => OnPropertyChanged(nameof(HasPlaceNote));
 
     /// <summary>The XAML the selected entry inserts, with the bindings known so far.</summary>
     public string Preview => Selected is { } row ? XamlToolboxCatalog.Preview(Render(row.Control, Prefix(row.Control)?.Prefix)) : "";

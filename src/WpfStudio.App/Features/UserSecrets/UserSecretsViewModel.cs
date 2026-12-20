@@ -20,7 +20,6 @@ public sealed partial class UserSecretsViewModel : ObservableObject
     private readonly IUserSecretsHost _host;
     private readonly IClipboardService _clipboard;
     private readonly Func<UserSecretsStore> _createStore;
-    private UserSecretsStore? _storeInstance;
     /// <summary>Every secret of the table in file order, new ones last; <see cref="Rows"/> shows them filtered and sorted.</summary>
     private readonly List<UserSecretsRowViewModel> _rows = [];
     /// <summary>Deleted secrets, most recent last, so Undo can bring them back until the overlay closes.</summary>
@@ -43,7 +42,7 @@ public sealed partial class UserSecretsViewModel : ObservableObject
 
     public UserSecretsViewModel(IUserSecretsHost host, IClipboardService clipboard, UserSecretsStore store) : this(host, clipboard, () => store) { }
 
-    private UserSecretsStore Store => _storeInstance ??= _createStore();
+    private UserSecretsStore Store => field ??= _createStore();
 
     public ObservableCollection<WorkspaceProject> Projects { get; } = [];
     /// <summary>The secrets the filter lets through, sorted by key.</summary>
@@ -57,6 +56,7 @@ public sealed partial class UserSecretsViewModel : ObservableObject
     public partial bool IsOpen { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Title))]
     public partial WorkspaceProject? SelectedProject { get; set; }
 
     [ObservableProperty]
@@ -219,7 +219,6 @@ public sealed partial class UserSecretsViewModel : ObservableObject
 
     partial void OnSelectedProjectChanged(WorkspaceProject? oldValue, WorkspaceProject? newValue)
     {
-        OnPropertyChanged(nameof(Title));
         if (_switching || newValue is null) return;
         if (IsBusy)
         {

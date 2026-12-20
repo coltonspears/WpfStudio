@@ -27,7 +27,6 @@ public interface ITestPlaylistHost
 public sealed partial class TestsViewModel
 {
     private const int MaximumNamesInNote = 10;
-    private TestPlaylistStore? _playlistStore;
     private CancellationTokenSource? _playlistSearch;
     // The workspace the list of playlists was last filled for.
     private string? _playlistsFoundFor;
@@ -105,7 +104,7 @@ public sealed partial class TestsViewModel
     /// <summary>Something of the playlists or the repeated runs is shown over the tests, so that its panel is there. The note waits while the run setup is open.</summary>
     public bool IsPlaylistPanelShown => HasPlaylistNote && !IsRunSetupOpen || PlaylistForm is not null || RepeatReport is not null;
 
-    private TestPlaylistStore PlaylistStore => _playlistStore ??= new(_host.DataDirectory);
+    private TestPlaylistStore PlaylistStore => field ??= new(_host.DataDirectory);
 
     // ------------------------------------------------------------------ Finding them
 

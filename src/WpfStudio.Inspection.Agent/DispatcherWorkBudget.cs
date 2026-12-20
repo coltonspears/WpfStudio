@@ -17,7 +17,6 @@ internal sealed class DispatcherWorkBudget
     private readonly long _deadline;
     private readonly TimeSpan? _startTime;
     private long _nextReading;
-    private bool _spent;
 
     /// <param name="work">How long the thread may run.</param>
     /// <param name="deadline">A <see cref="Stopwatch"/> timestamp, from <see cref="Deadline"/>.</param>
@@ -40,13 +39,13 @@ internal sealed class DispatcherWorkBudget
     {
         get
         {
-            if (_spent) return true;
+            if (field) return true;
             long now = Stopwatch.GetTimestamp();
             if (now < _nextReading) return false;
-            if (now >= _deadline) return _spent = DeadlinePassed = true;
+            if (now >= _deadline) return field = DeadlinePassed = true;
             // Without the thread's time, the clock counts, as it did before.
             var remaining = _startTime is { } start && ThreadTime() is { } current ? _work - (current - start) : TimeSpan.Zero;
-            if (remaining <= TimeSpan.Zero) return _spent = true;
+            if (remaining <= TimeSpan.Zero) return field = true;
             _nextReading = Math.Min(After(now, remaining), _deadline);
             return false;
         }

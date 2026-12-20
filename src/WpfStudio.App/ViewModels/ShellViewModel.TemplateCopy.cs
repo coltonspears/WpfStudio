@@ -18,10 +18,9 @@ public sealed partial class ShellViewModel
     private const string TemplateCopyStale = "The XAML document changed. Put the caret on the control and try again.";
     /// <summary>At most this many project files are read to list the dictionaries a copy can go to.</summary>
     private const int TemplateCopyFileLimit = 200;
-    private TemplateCopyViewModel? _templateCopy;
 
     /// <summary>The overlay for the copy's choices.</summary>
-    public TemplateCopyViewModel TemplateCopy => _templateCopy ??= new(SubmitTemplateCopyAsync);
+    public TemplateCopyViewModel TemplateCopy => field ??= new(SubmitTemplateCopyAsync);
 
     [RelayCommand]
     private Task EditTemplateCopyAsync() => GuardAsync(() => OpenTemplateCopyAsync(ActiveDocument, TemplateCopyKind.Template));

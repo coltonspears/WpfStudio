@@ -34,6 +34,8 @@ public sealed partial class EditorPreferences : ObservableObject
     private string _savedFontFamily = EditorSettings.DefaultFontFamily;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EditorFont))]
+    [NotifyPropertyChangedFor(nameof(FontFamilyNote))]
     public partial string FontFamily { get; set; } = EditorSettings.DefaultFontFamily;
 
     /// <summary>The installed families, fixed-width first, with the saved family (or list of families) first when it is not one of them.</summary>
@@ -174,8 +176,6 @@ public sealed partial class EditorPreferences : ObservableObject
     partial void OnFontFamilyChanged(string value)
     {
         if (string.IsNullOrWhiteSpace(value)) FontFamily = EditorSettings.DefaultFontFamily;
-        OnPropertyChanged(nameof(EditorFont));
-        OnPropertyChanged(nameof(FontFamilyNote));
     }
 
     /// <summary>The configured font; a family that is not installed falls back to the next one in the list, then to Consolas.</summary>

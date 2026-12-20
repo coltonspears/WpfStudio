@@ -19,14 +19,12 @@ public sealed record BuildBeforeRunChoice(BuildBeforeRun Value, string Label);
 /// </summary>
 public sealed partial class ShellViewModel
 {
-    private WorkspaceStateStore<string>? _projectChoices;
-    private ProjectLoadPickerViewModel? _projectPicker;
     private WorkspaceProject? _currentProject;
 
     /// <summary>The projects chosen to load for each workspace. An empty list leaves it to the workspace file: all of a solution, or what a filter lists.</summary>
-    private WorkspaceStateStore<string> ProjectChoices => _projectChoices ??= new("loaded-projects", _paths.DataDirectory);
+    private WorkspaceStateStore<string> ProjectChoices => field ??= new("loaded-projects", _paths.DataDirectory);
     /// <summary>The overlay that chooses which of the solution's projects load.</summary>
-    public ProjectLoadPickerViewModel ProjectPicker => _projectPicker ??= new(projects => GuardAsync(() => ApplyProjectChoiceAsync(projects)));
+    public ProjectLoadPickerViewModel ProjectPicker => field ??= new(projects => GuardAsync(() => ApplyProjectChoiceAsync(projects)));
     /// <summary>The projects the user chose to load from the open solution, or null when the workspace file decides. Loads, refreshes and a build of the solution use them.</summary>
     public IReadOnlyList<string>? ChosenProjects { get; private set; }
 

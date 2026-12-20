@@ -14,13 +14,12 @@ namespace WpfStudio.App.ViewModels;
 public sealed partial class ShellViewModel
 {
     private const string SurroundQuery = "> Surround with: ";
-    private UserSnippetLibrary? _snippets;
     private XamlSurround? _xamlSurround;
 
     /// <summary>The XAML containers the Wrap refactoring offered for one editor's selection, at one version of its text.</summary>
     private sealed record XamlSurround(EditorViewModel Editor, XamlRefactoringRequest Request, IReadOnlyList<string> Containers);
 
-    public UserSnippetLibrary Snippets => _snippets ??= CreateSnippetLibrary();
+    public UserSnippetLibrary Snippets => field ??= CreateSnippetLibrary();
 
     private UserSnippetLibrary CreateSnippetLibrary()
     {

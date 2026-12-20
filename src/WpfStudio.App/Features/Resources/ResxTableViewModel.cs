@@ -97,6 +97,10 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
     public partial string Problem { get; private set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ClassSummary))]
+    [NotifyPropertyChangedFor(nameof(HasClass))]
+    [NotifyPropertyChangedFor(nameof(CanCreateClass))]
+    [NotifyCanExecuteChangedFor(nameof(CreateClassCommand))]
     public partial ResxClassInfo? ClassInfo { get; private set; }
 
     public string ClassSummary => ClassInfo?.Summary ?? "Strongly typed class: looking…";
@@ -106,14 +110,6 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     public partial bool CreatePublicClass { get; set; }
-
-    partial void OnClassInfoChanged(ResxClassInfo? value)
-    {
-        OnPropertyChanged(nameof(ClassSummary));
-        OnPropertyChanged(nameof(HasClass));
-        OnPropertyChanged(nameof(CanCreateClass));
-        CreateClassCommand.NotifyCanExecuteChanged();
-    }
 
     /// <summary>True while the table is shown; a hidden table only notes that it must read the files again.</summary>
     public bool IsActive

@@ -12,8 +12,6 @@ namespace WpfStudio.App.ViewModels;
 /// </summary>
 public sealed partial class ShellViewModel : IStructuralSearchHost
 {
-    private WorkspaceStateStore<StructuralSearchSavedSearch>? _structuralSearches;
-
     /// <summary>Built when first opened; it keeps its pattern and results while the shell lives.</summary>
     public StructuralSearchViewModel StructuralSearch => field ??= new(this);
 
@@ -77,5 +75,5 @@ public sealed partial class ShellViewModel : IStructuralSearchHost
     }
 
     /// <summary>The last search and the named ones, kept per workspace in the profile like search history, never in the repository.</summary>
-    private WorkspaceStateStore<StructuralSearchSavedSearch> StructuralSearches => _structuralSearches ??= new("structural-searches", _paths.DataDirectory);
+    private WorkspaceStateStore<StructuralSearchSavedSearch> StructuralSearches => field ??= new("structural-searches", _paths.DataDirectory);
 }

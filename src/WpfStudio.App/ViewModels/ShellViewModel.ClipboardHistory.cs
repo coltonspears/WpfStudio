@@ -13,10 +13,9 @@ public sealed partial class ShellViewModel : IClipboardHistoryHost
 {
     // Registering the copy handler is the only work done at startup, and it costs nothing until a copy happens.
     private readonly ClipboardHistoryStore _clipboardHistory = ClipboardHistoryCapture.Start();
-    private ClipboardHistoryViewModel? _clipboardHistoryPicker;
 
     /// <summary>The picker overlay. Made on first use; its view is built the first time it opens.</summary>
-    public ClipboardHistoryViewModel ClipboardHistory => _clipboardHistoryPicker ??= new(this, _clipboardHistory, _clipboard);
+    public ClipboardHistoryViewModel ClipboardHistory => field ??= new(this, _clipboardHistory, _clipboard);
 
     /// <summary>Keeps a copy or cut made in an editor. A copy too large to keep stays on the clipboard only.</summary>
     internal void RecordEditorCopy(ClipboardHistoryEntry entry) => _clipboardHistory.Add(entry);

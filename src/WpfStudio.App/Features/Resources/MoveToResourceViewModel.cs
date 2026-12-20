@@ -61,6 +61,7 @@ public sealed partial class MoveToResourceViewModel : ObservableObject
 
     /// <summary>A name that already holds the same text in the target; empty when none does.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ExistingNote))]
     public partial string ExistingKey { get; private set; } = "";
 
     public string ExistingNote => ExistingKey.Length == 0 ? "" : $"{ExistingKey} already holds this text.";
@@ -84,8 +85,6 @@ public sealed partial class MoveToResourceViewModel : ObservableObject
         if (!_keyEdited) Suggest();
         Validate();
     }
-
-    partial void OnExistingKeyChanged(string value) => OnPropertyChanged(nameof(ExistingNote));
 
     /// <summary>Opens the form and completes with the choice, or null when it was cancelled.</summary>
     public Task<MoveToResourceChoice?> ShowAsync(string source, IReadOnlyList<ResxMoveTarget> targets, string value)

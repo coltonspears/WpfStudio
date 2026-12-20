@@ -41,6 +41,7 @@ public sealed partial class GitBranchesViewModel(GitService service, IGitOperati
     public partial bool SwitchToNewBranch { get; set; } = true;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SetUpstreamCommand))]
     public partial GitRefInfo? UpstreamChoice { get; set; }
 
     public bool HasSelection => SelectedRef is not null;
@@ -76,8 +77,6 @@ public sealed partial class GitBranchesViewModel(GitService service, IGitOperati
 
     /// <summary>The folders the local branches are named under, which the new name box offers.</summary>
     public EditableChoices NameChoices => field ??= new(() => NewName, value => NewName = value);
-
-    partial void OnUpstreamChoiceChanged(GitRefInfo? value) => SetUpstreamCommand.NotifyCanExecuteChanged();
 
     internal void Apply(IReadOnlyList<GitRefInfo> refs)
     {
